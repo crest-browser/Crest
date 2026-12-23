@@ -3,7 +3,6 @@
     import { glyphs } from "@crest/design";
 
     import type { Browsing } from "../core/Browsing";
-    import { GlyphReplacement } from "../palette/CommandPalette/GlyphReplacement";
     import SymbolIcon from "../SymbolIcon.svelte";
     import ChromeButton from "./ChromeButton.svelte";
     import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
@@ -73,12 +72,13 @@
         className="navigation-button"
         onClick={() => reload.activate()}
     >
-        <span class="reload-glyph" bind:this={reload.icon} aria-hidden="true">
-            {#key reload.symbol}
-                <span transition:GlyphReplacement.control>
-                    <SymbolIcon name={reload.symbol} size={glyphs.toolbar.size} />
-                </span>
-            {/key}
+        <span class="reload-glyph" aria-hidden="true">
+            <span style:opacity={1 - reload.progress} style:transform={`rotate(${reload.rotation}deg)`}>
+                <SymbolIcon name="arrow.clockwise" size={glyphs.toolbar.size} />
+            </span>
+            <span style:opacity={reload.stopOpacity.current} style:transform={`scale(${reload.stopScale.current})`}>
+                <SymbolIcon name="xmark" size={glyphs.toolbar.size} />
+            </span>
         </span>
     </ChromeButton>
 </div>

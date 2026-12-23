@@ -353,6 +353,17 @@ public sealed class DesignMotion {
     /// How long a Space's settings wait for their card to move aside.
     public const int SpaceManagerSettingsDelayMilliseconds = 120;
 
+    /// One clockwise revolution of the reload arrow.
+    public static readonly DesignMotion ReloadTurn = new(
+        name: "reloadTurn", durationMilliseconds: 480, ease: DesignMotionEase.EaseInOut);
+
+    /// The Stop glyph grows from this scale while the arrow fades.
+    public const double StopEntranceScale = 0.75;
+
+    /// The Stop glyph settling at its full size.
+    public static readonly DesignMotion StopSettle = new(
+        name: "stopSettle", durationMilliseconds: 260, ease: DesignMotionEase.EaseInOut);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -363,7 +374,8 @@ public sealed class DesignMotion {
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
         LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback,
         Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim,
-        ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus
+        ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus,
+        ReloadTurn, StopSettle
     ];
 
     #endregion

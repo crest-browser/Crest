@@ -4,6 +4,8 @@ import SwiftUI
 /// iPad/macOS sidebar chrome. Local developer pages gain the adjacent menu
 /// without forking the control or its feedback animation.
 struct BrowserReloadControl: View {
+    // MARK: - Variables
+
     let isLoading: Bool
     let isDeveloperMode: Bool
     let reloadOrStop: () -> Void
@@ -22,8 +24,9 @@ struct BrowserReloadControl: View {
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var reloadPulse = 0
-    @State private var isPlayingReloadFeedback = false
+    @State private var degrees = 0.0
+    @State private var activeTurn: UUID?
+    @State private var holdsFinalArc = false
     @State private var isClearingSiteData = false
     /// Whether the control shows stop, once a load has run long enough to
     /// be seen.
@@ -33,11 +36,9 @@ struct BrowserReloadControl: View {
         HStack(spacing: 0) {
             Button(action: performPrimaryAction) {
                 BrowserReloadFeedbackIcon(
-                    systemName: symbolName,
-                    pulse: reloadPulse,
-                    animates: !reduceMotion,
-                    pointSize: symbolPointSize,
-                    feedbackDidComplete: finishReloadFeedback
+                    degrees: degrees - (holdsFinalArc ? 30 : 0),
+                    showsStop: showsStop && activeTurn == nil,
+                    pointSize: symbolPointSize
                 )
             }
             .buttonStyle(CrestChromeButtonStyle(controlSize: reloadControlSize))
@@ -95,14 +96,15 @@ struct BrowserReloadControl: View {
         .task(id: isLoading) {
             await showStop(isLoading)
         }
+        .onChange(of: reduceMotion) {
+            if reduceMotion { cancelTurn() }
+        }
+        .onDisappear(perform: cancelTurn)
     }
 
-    /// Stop while a load runs, unless the reload feedback is still turning.
-    private var symbolName: String {
-        showsStop && !isPlayingReloadFeedback ? "xmark" : "arrow.clockwise"
-    }
+    // MARK: - Actions - Reload and stop
 
-    /// Fades to stop once a load has run for `CrestMotion.stopSymbolDelay`,
+    /// Switches to stop once a load has run for `CrestMotion.stopSymbolDelay`,
     /// and back to reload as soon as it ends.
     private func showStop(_ loading: Bool) async {
         if loading {
@@ -112,6 +114,7 @@ struct BrowserReloadControl: View {
         guard showsStop != loading else { return }
         withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) {
             showsStop = loading
+            if !loading { holdsFinalArc = false }
         }
     }
 
@@ -124,28 +127,52 @@ struct BrowserReloadControl: View {
     }
 
     private func performAnimatedReload(_ action: () -> Void) {
-        beginReloadFeedback()
+        beginTurn()
         action()
+    }
+
+    private func beginTurn() {
+        guard !reduceMotion, activeTurn == nil, !showsStop else { return }
+        let turn = UUID()
+        activeTurn = turn
+        withAnimation(CrestMotion.reloadTurn) {
+            degrees += 270
+        } completion: {
+            guard activeTurn == turn else { return }
+            // Only a load already waiting at the handoff can reserve the last
+            // 30°. A later Stop fades in at rest once the full turn finishes.
+            let handoff = showsStop
+            withAnimation(CrestMotion.reloadFinish) {
+                degrees += 90
+                if handoff {
+                    holdsFinalArc = true
+                    activeTurn = nil
+                }
+            } completion: {
+                guard activeTurn == turn else { return }
+                withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) {
+                    activeTurn = nil
+                }
+            }
+        }
+    }
+
+    private func cancelTurn() {
+        withTransaction(Transaction(animation: nil)) {
+            activeTurn = nil
+            holdsFinalArc = false
+            degrees = 0
+        }
     }
 
     private func clearAndReload() {
         guard !isClearingSiteData else { return }
         isClearingSiteData = true
-        beginReloadFeedback()
+        beginTurn()
         Task { @MainActor in
             await clearCookiesAndReload()
             isClearingSiteData = false
         }
-    }
-
-    private func beginReloadFeedback() {
-        isPlayingReloadFeedback = !reduceMotion
-        reloadPulse += 1
-    }
-
-    private func finishReloadFeedback(_ completedPulse: Int) {
-        guard completedPulse == reloadPulse else { return }
-        isPlayingReloadFeedback = false
     }
 }
 

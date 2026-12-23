@@ -197,8 +197,8 @@ export interface MotionTokens {
     readonly downloadFlightTravel: EasedMotion & { readonly delay: number };
     readonly contentState: Spring;
     readonly controlState: EasedMotion;
-    readonly reloadTurnOut: EasedMotion;
-    readonly reloadTurnIn: EasedMotion;
+    readonly reloadTurn: EasedMotion;
+    readonly stopSettle: EasedMotion;
     readonly paletteOpening: Spring;
     /** `CrestMotion.reducedMotionFade`: what a motion becomes where the person asked for less. */
     readonly reducedMotionFade: EasedMotion;
@@ -215,6 +215,7 @@ export interface MotionTokens {
     /** `CrestMotion.spaceManagerSettingsDelay`: how long, in seconds, a Space's settings wait for their card. */
     readonly spaceManagerSettingsDelay: number;
     readonly stopSymbolDelay: number;
+    readonly stopEntranceScale: number;
     readonly completionHold: number;
     readonly completionSweep: number;
 }
@@ -442,8 +443,8 @@ export class DesignTokens {
             },
             contentState: this.spring(DesignMotion.contentState),
             controlState: this.eased(DesignMotion.controlState),
-            reloadTurnOut: this.eased(DesignMotion.reloadTurnOut),
-            reloadTurnIn: this.eased(DesignMotion.reloadTurnIn),
+            reloadTurn: this.eased(DesignMotion.reloadTurn),
+            stopSettle: this.eased(DesignMotion.stopSettle),
             paletteOpening: this.spring(DesignMotion.paletteOpening),
             reducedMotionFade: this.eased(DesignMotion.reducedMotionFade),
             spaceManagerCrossfade: this.spring(DesignMotion.spaceManagerCrossfade),
@@ -453,6 +454,7 @@ export class DesignTokens {
             spaceManagerFocus: this.spring(DesignMotion.spaceManagerFocus),
             spaceManagerSettingsDelay: DesignMotion.spaceManagerSettingsDelayMilliseconds / 1000,
             stopSymbolDelay: DesignMotion.stopSymbolDelayMilliseconds,
+            stopEntranceScale: DesignMotion.stopEntranceScale,
             completionHold: DesignMotion.completionHoldMilliseconds,
             completionSweep: DesignMotion.completionSweepMilliseconds,
             utilityFanReveal: this.spring(DesignMotion.utilityFanReveal),

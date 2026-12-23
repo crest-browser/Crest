@@ -1,75 +1,34 @@
 import SwiftUI
 
 struct BrowserReloadFeedbackIcon: View {
-    private static let restingRotation = 0.0
-    private static let pressedRotation = Double(CrestLayout.reloadQuarterTurn)
-    private static let phaseDuration = CrestMotion.reloadFeedbackPhaseDuration
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    let systemName: String
-    let pulse: Int
-    let animates: Bool
+    let degrees: Double
+    let showsStop: Bool
     let pointSize: CGFloat
-    let feedbackDidComplete: (Int) -> Void
-
-    @State private var rotation = Self.restingRotation
-    @State private var feedbackTask: Task<Void, Never>?
 
     var body: some View {
-        BrowserChromeSymbolLabel(
-            systemName: systemName,
-            pointSize: pointSize
-        )
-        .rotationEffect(.degrees(rotation), anchor: .center)
-        .onChange(of: pulse) {
-            playFeedback()
-        }
-        .onChange(of: animates) {
-            updateAnimationAvailability()
-        }
-        .onDisappear(perform: cancelFeedback)
-    }
+        // The SF Symbol's arrowhead sits above the ring. Center the ring on
+        // the pivot, then restore the symbol's original vertical alignment.
+        let ringOffset = pointSize * 0.1
+        ZStack {
+            BrowserChromeSymbolLabel(systemName: "arrow.clockwise", pointSize: pointSize)
+                .offset(y: -ringOffset)
+                .rotationEffect(.degrees(degrees))
+                .offset(y: ringOffset)
+                .opacity(showsStop ? 0 : 1)
 
-    private func playFeedback() {
-        cancelFeedback()
-        resetRotation()
-        guard animates else {
-            feedbackDidComplete(pulse)
-            return
-        }
-
-        let playingPulse = pulse
-        feedbackTask = Task { @MainActor in
-            withAnimation(CrestMotion.reloadTurnOut) {
-                rotation = Self.pressedRotation
-            }
-            try? await Task.sleep(for: Self.phaseDuration)
-            guard !Task.isCancelled else { return }
-            withAnimation(
-                CrestMotion.reloadTurnIn,
-                completionCriteria: .logicallyComplete
-            ) {
-                rotation = Self.restingRotation
-            } completion: {
-                feedbackDidComplete(playingPulse)
-            }
-        }
-    }
-
-    private func updateAnimationAvailability() {
-        guard !animates else { return }
-        cancelFeedback()
-        resetRotation()
-        feedbackDidComplete(pulse)
-    }
-
-    private func cancelFeedback() {
-        feedbackTask?.cancel()
-        feedbackTask = nil
-    }
-
-    private func resetRotation() {
-        withTransaction(Transaction(animation: nil)) {
-            rotation = Self.restingRotation
+            BrowserChromeSymbolLabel(systemName: "xmark", pointSize: pointSize)
+                .scaleEffect(showsStop ? 1 : CrestMotion.stopEntranceScale)
+                .animation(
+                    (showsStop ? CrestMotion.stopSettle : CrestMotion.controlState).unlessReducingMotion(reduceMotion),
+                    value: showsStop
+                )
+                .opacity(showsStop ? 1 : 0)
+                .animation(
+                    (showsStop ? CrestMotion.surface : CrestMotion.controlState).unlessReducingMotion(reduceMotion),
+                    value: showsStop
+                )
         }
     }
 }

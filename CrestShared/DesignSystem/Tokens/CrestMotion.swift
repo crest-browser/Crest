@@ -166,10 +166,12 @@ enum CrestMotion {
     /// How long the Space's settings wait to appear beside its card, until
     /// the card is well on its way.
     static let spaceManagerSettingsDelay: TimeInterval = 0.12
-    /// One half of the reload feedback cycle.
-    static let reloadFeedbackPhaseDuration: Duration = .milliseconds(120)
-    /// SwiftUI animation APIs express the reload phase in seconds.
-    static let reloadFeedbackPhaseSeconds: TimeInterval = 0.12
+    /// Let Stop become visible before it settles to the toolbar's glyph size.
+    static let stopEntranceScale: CGFloat = 0.75
+    static let stopSettle: Animation = .easeInOut(duration: 0.26)
+    /// Match angular velocity across both parts of a quick reload.
+    static let reloadTurn: Animation = .timingCurve(0.33, 0, 0.67, 0.72, duration: 0.28)
+    static let reloadFinish: Animation = .timingCurve(0.33, 0.60, 0.67, 1, duration: 0.20)
 
     static var step: Animation { .snappy(duration: stepTransition) }
     /// Moving from one onboarding step to the next.
@@ -297,10 +299,4 @@ enum CrestMotion {
     static var spaceBoardDealSpring: Spring { Spring(duration: spaceBoardDealTransition, bounce: 0.12) }
     static var spaceManagerCrossfadeSpring: Spring { .smooth(duration: spaceManagerCrossfadeTransition) }
     static var spaceManagerFocusSpring: Spring { Spring(duration: spaceManagerFocusTransition, bounce: 0.1) }
-    static var reloadTurnOut: Animation {
-        .easeOut(duration: reloadFeedbackPhaseSeconds)
-    }
-    static var reloadTurnIn: Animation {
-        .easeIn(duration: reloadFeedbackPhaseSeconds)
-    }
 }
