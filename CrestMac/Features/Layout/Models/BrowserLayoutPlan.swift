@@ -120,6 +120,16 @@ struct BrowserLayoutPlan {
         CGFloat(LayoutEdge.maximumBarRows) * fieldHeight + CGFloat(LayoutEdge.maximumBarRows - 1) * rowGap
     }
 
+    /// How the window draws its layout's pieces wherever they stand, which
+    /// the core sizes them by, while it switches between `spaceCount` Spaces.
+    static func drawingFacts(spaceCount: Int) -> LayoutDrawingFacts {
+        LayoutDrawingFacts(
+            heldWidth: Double(BrowserSiteControlMetrics.triggerSize.width),
+            heldHeight: Double(BrowserSiteControlMetrics.triggerSize.height),
+            spanningHeight: Double(spanningHeight), widgetsHeight: Double(widgetsHeight),
+            tabRowPitch: Double(rowPitch(of: .openTabs) ?? 0), spaceCount: spaceCount)
+    }
+
     /// Whether `piece` takes both rows of a two-row bar, as a piece with a
     /// form for that does at that breadth.
     nonisolated static func spansRows(_ piece: LayoutPiece) -> Bool {

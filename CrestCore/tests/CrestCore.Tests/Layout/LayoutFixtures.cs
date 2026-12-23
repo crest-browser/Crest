@@ -5,6 +5,14 @@ namespace CrestCore.Tests;
 
 /// The device's window layout as its core announces it and its store keeps it.
 internal static class LayoutFixtures {
+    #region Static Variables
+
+    /// How a Mac draws pieces at the standard sizes, with two Spaces.
+    internal static readonly LayoutDrawingFacts Drawing =
+        new(HeldWidth: 26, HeldHeight: 26, SpanningHeight: 74, WidgetsHeight: 64, TabRowPitch: 38, SpaceCount: 2);
+
+    #endregion
+
     #region Actions - Reading
 
     internal static DeviceLayout Layout(IReadOnlyList<Change> changes) => changes.OfType<DeviceLayoutChanged>().Last().Layout;

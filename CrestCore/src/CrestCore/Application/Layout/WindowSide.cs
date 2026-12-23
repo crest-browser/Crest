@@ -1,0 +1,73 @@
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+/// A side of a window as the pass resolves it: its region, the width its
+/// layout and window give it, the width it draws at, which the side across
+/// from the sidebar gives up some of so the page keeps its room, the
+/// narrowest it draws its rows whole at, how far its columns stand apart,
+/// whether it stands beside the page and takes its room, and whether it
+/// hides.
+internal sealed record WindowSide(LayoutRegion Region, double Width, double DrawnWidth, double LeastWidth, double Gap, bool Docks,
+    bool Hides, bool IsConcealed) {
+    #region Static Variables
+
+    /// How far short of its least width a wide side still draws whole, as a
+    /// width a platform rounds to its pixels may stand.
+    private const double WidthTolerance = 0.5;
+
+    #endregion
+
+    #region Variables
+
+    /// Whether the layout keeps the side a rail.
+    public bool IsRail => Region.IsRail;
+
+    /// How its pieces stand in it: down a rail where the layout keeps it one
+    /// or it draws too narrow for its rows, else down a wide side.
+    public LayoutForm Form => IsRail || DrawnWidth < LeastWidth - WidthTolerance ? LayoutForm.Rail : LayoutForm.Column;
+
+    /// How much of the window's width it takes from the page.
+    public double Reserve => Docks ? DrawnWidth : 0;
+
+    /// Whether it holds pieces of the Space's own at a width that pages them
+    /// with the Space, so the Library opens in it.
+    public bool PagesSpace => !IsRail && Region.Items.Any(IsSpacePiece);
+
+    /// Its items in the parts it draws them in. What stands beside one of
+    /// the Space's own pieces on its line pages with it, on the columns the
+    /// layout gives the side.
+    private LayoutEdgeParts Parts {
+        get {
+            var items = Region.Items.ToList();
+            var (first, last) = (items.FindIndex(IsSpacePiece), items.FindLastIndex(IsSpacePiece));
+            if (first < 0) return new([], items, [], [], []);
+            if (!IsRail) {
+                var start = 0;
+                foreach (var line in new LayoutSideColumn(items, LayoutGrid.Across(Region.Extent, Gap).Count, inRail: false).Placed()) {
+                    var end = start + line.Count - 1;
+                    if (first >= start && first <= end) first = start;
+                    if (last >= start && last <= end) last = end;
+                    start = end + 1;
+                }
+            }
+            return new([], items[..first], items[first..(last + 1)], items[(last + 1)..], []);
+        }
+    }
+
+    #endregion
+
+    #region Actions - Placing
+
+    /// How the side stands in `window`, stopping `start` short of its top
+    /// and `end` short of its bottom, and giving a top bar the pieces
+    /// `lends` whenever it hides.
+    public LayoutEdgePlacement Placed(LayoutFrame window, double start, double end, IReadOnlyList<LayoutPiece> lends) =>
+        new(Region.Edge, [.. Region.Items.OfType<LayoutRow>()], Lead: [], lends, Hides, IsConcealed,
+            Region.Edge.Strip(window.Inset(top: start, bottom: end), DrawnWidth), Reserve, Form, LayoutGrid.Across(DrawnWidth, Gap).Facts,
+            start, end, LeadWidth: 0, Parts);
+
+    private static bool IsSpacePiece(LayoutItem item) => item is LayoutPiece { Kind.IsPerSpace: true };
+
+    #endregion
+}

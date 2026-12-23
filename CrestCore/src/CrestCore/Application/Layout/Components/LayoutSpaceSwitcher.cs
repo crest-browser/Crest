@@ -33,12 +33,12 @@ internal sealed class LayoutSpaceSwitcher(LayoutPiece piece) : LayoutComponent(p
 
     /// Down a wide side, as tall as its well, wherever its side stands it.
     protected override double? FixedHeight(LayoutSizingFacts facts) =>
-        facts.Form == LayoutForm.Column && !facts.IsHeld && !facts.SpansRows ? WellHeight(facts.SpaceCount) : base.FixedHeight(facts);
+        facts.Form == LayoutForm.Column && !facts.IsHeld && !facts.SpansRows ? WellHeight(facts.Drawing.SpaceCount) : base.FixedHeight(facts);
 
     /// Down a rail, as tall as its column; down a wide side, as its well.
     protected override double UnitsHeight(LayoutSizingFacts facts) {
-        if (facts.Form.IsRail) return Column(facts.SpaceCount).Height;
-        return facts.Form == LayoutForm.Column ? WellHeight(facts.SpaceCount) : base.UnitsHeight(facts);
+        if (facts.Form.IsRail) return Column(facts.Drawing.SpaceCount).Height;
+        return facts.Form == LayoutForm.Column ? WellHeight(facts.Drawing.SpaceCount) : base.UnitsHeight(facts);
     }
 
     #endregion

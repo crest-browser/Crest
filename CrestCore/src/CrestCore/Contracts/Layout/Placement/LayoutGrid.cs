@@ -34,6 +34,9 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
     /// From one column's start to the next one's.
     public double Pitch => Column + Gap;
 
+    /// The columns as a piece that stands on them is sized by them.
+    internal LayoutGridFacts Facts => new(Count, Gap, Pitch);
+
     #endregion
 
     #region Actions - Making

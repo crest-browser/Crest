@@ -2,11 +2,32 @@ namespace CrestCore.Contracts;
 
 #region Types
 
+/// What a platform knows of how it draws a layout's pieces, wherever in a
+/// window they stand: how large it draws a button the address field holds,
+/// how tall a piece across both rows of a bar, how tall the widget deck down
+/// a side, how far apart the open tabs' rows stand, and how many Spaces the
+/// window switches between.
+public sealed record LayoutDrawingFacts(
+    double HeldWidth, double HeldHeight, double SpanningHeight, double WidgetsHeight, double TabRowPitch, int SpaceCount);
+
 /// What a window tells the core about itself before the core places its
 /// layout: its size, the sidebar's kept width and how it shows, whether it
-/// shows its page only, and how far its columns stand apart.
+/// shows its page only, how far its columns stand apart, and how it draws
+/// the layout's pieces.
 public sealed record WindowFacts(
-    double Width, double Height, double SidebarWidth, bool SidebarShown, bool SidebarDocked, bool PageOnly, double ColumnGap);
+    double Width, double Height, double SidebarWidth, bool SidebarShown, bool SidebarDocked, bool PageOnly, double ColumnGap,
+    LayoutDrawingFacts Drawing);
+
+/// An open edge's items in the parts it draws them in. A bar's `Leading` and
+/// `Trailing` pieces take both of its rows, at its start and its end, with
+/// its rows, or what they hold besides, in its `Body` between them. A side's
+/// `Body` pages with the Space: the Space's own pieces with whatever stands
+/// among them and beside them on their lines, under what stands in its
+/// `Head` and over what stands in its `Foot`. A side with no piece of the
+/// Space's own is all `Head`.
+public sealed record LayoutEdgeParts(
+    IReadOnlyList<LayoutItem> Leading, IReadOnlyList<LayoutItem> Head, IReadOnlyList<LayoutItem> Body,
+    IReadOnlyList<LayoutItem> Foot, IReadOnlyList<LayoutItem> Trailing);
 
 /// How an open edge of the window stands: its rows as they stand (a bar's
 /// one row in two where the window is too narrow for it, the sidebar's
@@ -15,9 +36,36 @@ public sealed record WindowFacts(
 /// sidebar gives the top bar whenever it hides, whether it hides until the
 /// pointer reveals it, and whether it does so for now, with the sidebar or
 /// for the page only, whatever its region says.
+///
+/// `Frame` is where it stands, a bar's where its own rows do, and where one
+/// that hides comes out; `Reserve` is how much of the window it takes from
+/// the page, nothing while it hides or floats. `Form` is how its pieces
+/// stand in it, a side too narrow for its rows drawing as a rail, on the
+/// columns of `Grid`. `StartInset` and `EndInset` are how far it stops short
+/// of the window's edges along its own length, for what holds the corners
+/// there, and `LeadWidth` how far in from the window's edge the pieces in
+/// `Lead` reach. `Parts` are its items as it draws them.
 public sealed record LayoutEdgePlacement(
     LayoutEdge Edge, IReadOnlyList<LayoutRow> Rows, IReadOnlyList<LayoutPiece> Lead, IReadOnlyList<LayoutPiece> Lends, bool Hides,
-    bool IsConcealed);
+    bool IsConcealed, LayoutFrame Frame, double Reserve, LayoutForm Form, LayoutGridFacts Grid, double StartInset, double EndInset,
+    double LeadWidth, LayoutEdgeParts Parts);
+
+/// A corner where an open side meets an open bar: who holds it for now, as a
+/// bar that hides gives its corner back to the side, where it stands, as
+/// wide as the side and as deep as the bar, and the row it draws its pieces
+/// in where it is a corner of its own.
+public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwner Owner, LayoutFrame Frame, LayoutRow? Row);
+
+/// What the window's edges leave the page: the room between those that take
+/// some, before the border a platform draws inside it; whether the address
+/// field stands on show as a field, in a bar, a wide side or a corner of its
+/// own; and whether the Library opens as a sidebar of its own over the page,
+/// as no wide sidebar holds the Space's pieces for it to cover.
+public sealed record LayoutStage(LayoutFrame Page, bool ShowsAddressField, bool LibraryStandsAlone);
+
+/// How a component sizes where it stands: a piece's, or a button's the
+/// address field holds.
+public sealed record LayoutComponentSizing(Guid ComponentId, LayoutPieceSizing Sizing);
 
 /// How wide a piece of a row stands as the platform measures it: its least,
 /// its full, and whether it grows into whatever room the row leaves.
@@ -152,13 +200,10 @@ public sealed record LayoutSteps(double Pitch, double Gap, double Margin);
 /// it stands there, and whether as a button the address field holds; the
 /// columns it stands on; whether it takes both rows of a two-row bar;
 /// whether the editor draws it; how far its pins reach along a bar, a row or
-/// a rail, where it holds the pinned tabs; and the sizes the platform draws
-/// a held button, a piece across both rows of a bar, the widget deck down a
-/// side, and the open tabs' rows at; and how many Spaces the window
-/// switches between.
+/// a rail, where it holds the pinned tabs; and how the platform draws a
+/// layout's pieces.
 public sealed record LayoutSizingFacts(
-    LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool InEditor, double? PinReach,
-    double HeldWidth, double HeldHeight, double SpanningHeight, double WidgetsHeight, double TabRowPitch, int SpaceCount);
+    LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool InEditor, double? PinReach, LayoutDrawingFacts Drawing);
 
 /// How a piece sizes where it draws: the width it stands at, or nothing
 /// where its row decides; the width its units reach while its row has room,
@@ -177,8 +222,14 @@ public sealed record LayoutPieceSizing(
 /// address field that names none; the window's side the Library's own
 /// sidebar slides in from, `LibraryEdge`; the address field that turns into
 /// the Library's search while the Library is open, `LibrarySearch`: one
-/// standing in the side whose pages slide with the Space; and the button new
-/// files pile on, `NewFilesCarrier`.
+/// standing in the side whose pages slide with the Space; the button new
+/// files pile on, `NewFilesCarrier`; the corners where an open side meets an
+/// open bar; what is left for the page, `Stage`; the columns the bars carry
+/// across it, `BarGrid`; how narrow the page and the sides may stand; and how
+/// each component sizes where it stands, `Sizings`. The pinned tabs have no
+/// sizing here, as how far they reach is each Space's own. Frames are
+/// measured from the window's top and its leading side.
 public sealed record WindowPlacement(
     IReadOnlyList<LayoutEdgePlacement> Edges, Guid? SiteRoute, LayoutHeldButton? AskingSiteControls, LayoutEdge LibraryEdge,
-    Guid? LibrarySearch, Guid? NewFilesCarrier);
+    Guid? LibrarySearch, Guid? NewFilesCarrier, IReadOnlyList<LayoutCornerPlacement> Corners, LayoutStage Stage,
+    LayoutGridFacts BarGrid, LayoutMeasures Measures, IReadOnlyList<LayoutComponentSizing> Sizings);

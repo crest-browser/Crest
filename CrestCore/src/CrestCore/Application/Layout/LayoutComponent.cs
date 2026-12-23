@@ -294,7 +294,7 @@ internal abstract class LayoutComponent {
                 ? UnitsHeight(facts) : null;
         return new(fixedWidth, unitsWidth, LeastWidthWhere(facts, fixedWidth, unitsWidth, growsAcross), growsAcross,
             !facts.Form.IsAcross && GrowsDown(facts.Form.IsRail), fixedHeight, unitsHeight,
-            unitsHeight is { } height ? LeastColumnHeight(height, facts.Form.IsRail, facts.TabRowPitch) : null);
+            unitsHeight is { } height ? LeastColumnHeight(height, facts.Form.IsRail, facts.Drawing.TabRowPitch) : null);
     }
 
     /// Whether it takes the room its row leaves, as it is set to.
@@ -308,7 +308,7 @@ internal abstract class LayoutComponent {
     /// columns, and across a row its units' where it neither grows nor sizes
     /// to what it holds; nothing where its row decides.
     private double? FixedWidth(LayoutSizingFacts facts, bool growsAcross) {
-        if (facts.IsHeld) return facts.HeldWidth;
+        if (facts.IsHeld) return facts.Drawing.HeldWidth;
         if (facts.Form.IsRail) return LayoutPieceKind.UnitPoints;
         if (Kind.ControlUnits is { } units) return facts.Grid.Span(units);
         if (!facts.Form.IsAcross || growsAcross || SizesToContent) return null;
@@ -335,9 +335,9 @@ internal abstract class LayoutComponent {
     /// it is given where it may grow there but doesn't; nothing where its
     /// side decides.
     protected virtual double? FixedHeight(LayoutSizingFacts facts) {
-        if (facts.IsHeld) return facts.HeldHeight;
-        if (facts.SpansRows) return facts.SpanningHeight;
-        if (facts.Form == LayoutForm.Column && !facts.InEditor && RowsHeight(facts.TabRowPitch) is { } rows) return rows;
+        if (facts.IsHeld) return facts.Drawing.HeldHeight;
+        if (facts.SpansRows) return facts.Drawing.SpanningHeight;
+        if (facts.Form == LayoutForm.Column && !facts.InEditor && RowsHeight(facts.Drawing.TabRowPitch) is { } rows) return rows;
         if (!facts.Form.IsRail && (Kind.Role.StandsAsFieldInColumn || (facts.Form.IsAcross && Kind.Role.StandsAsField)))
             return LayoutPieceKind.FieldPoints;
         return Kind.Role.KeepsHeight || facts.Form.IsAcross ? LayoutPieceKind.UnitPoints : null;
@@ -346,7 +346,7 @@ internal abstract class LayoutComponent {
     /// How tall its units reach down a rail, or down a side in the editor:
     /// its rows, as the open tabs count theirs in tab rows, or its cells.
     protected virtual double UnitsHeight(LayoutSizingFacts facts) =>
-        facts.Form == LayoutForm.Column && RowsHeight(facts.TabRowPitch) is { } rows ? rows : LayoutPieceKind.Span(Math.Max(1, Piece.Units));
+        facts.Form == LayoutForm.Column && RowsHeight(facts.Drawing.TabRowPitch) is { } rows ? rows : LayoutPieceKind.Span(Math.Max(1, Piece.Units));
 
     #endregion
 

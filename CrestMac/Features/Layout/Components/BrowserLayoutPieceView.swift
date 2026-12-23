@@ -76,12 +76,7 @@ struct BrowserLayoutPieceView: View {
         let facts = LayoutSizingFacts(
             form: form.layoutForm, isHeld: form.isHeld, grid: grid.facts,
             spansRows: spansRows, inEditor: context.isInEditor, pinReach: pinReach.map { Double($0) },
-            heldWidth: Double(BrowserSiteControlMetrics.triggerSize.width),
-            heldHeight: Double(BrowserSiteControlMetrics.triggerSize.height),
-            spanningHeight: Double(BrowserLayoutPlan.spanningHeight),
-            widgetsHeight: Double(BrowserLayoutPlan.widgetsHeight),
-            tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
-            spaceCount: context.sidebar.availableSpaces.count)
+            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: context.sidebar.availableSpaces.count))
         return (try? model.browser.core.query(MeasureSizing(piece: piece, facts: facts)))
             ?? LayoutPieceSizing(
                 fixedWidth: nil, unitsWidth: nil, leastWidth: nil, growsAcross: false, growsDown: false,

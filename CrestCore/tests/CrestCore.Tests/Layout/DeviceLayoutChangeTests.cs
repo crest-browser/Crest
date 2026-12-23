@@ -264,7 +264,7 @@ public sealed class DeviceLayoutChangeTests {
         Assert.Equal(LayoutEdge.Trailing, sidebar);
         // A window that hides its sidebar hides that side and no other.
         var hidden = app.Query(new PlaceWindow(shown, new WindowFacts(1280, 800, LayoutEdge.StandardSideWidth,
-            SidebarShown: false, SidebarDocked: true, PageOnly: false, LayoutGrid.DesignedGap)));
+            SidebarShown: false, SidebarDocked: true, PageOnly: false, LayoutGrid.DesignedGap, Drawing)));
         Assert.Equal([sidebar!], hidden.Edges.Where(edge => edge.Edge.IsSide && edge.IsConcealed).Select(edge => edge.Edge));
     }
 

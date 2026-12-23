@@ -11,7 +11,7 @@ internal sealed class LayoutWidgets(LayoutPiece piece) : LayoutComponent(piece) 
     /// Down a side in the editor, as tall as the deck's card.
     protected override double? FixedHeight(LayoutSizingFacts facts) =>
         !facts.IsHeld && !facts.SpansRows && facts.InEditor && facts.Form == LayoutForm.Column
-            ? facts.WidgetsHeight : base.FixedHeight(facts);
+            ? facts.Drawing.WidgetsHeight : base.FixedHeight(facts);
 
     #endregion
 }

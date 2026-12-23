@@ -17,8 +17,9 @@ extension BrowserRootModel {
         plans.placed(browser.core.state.deviceLayout, in: windowFacts, by: browser.core)
     }
 
-    /// What the core places the window's layout by: its size, and how its
-    /// sidebar shows. Nil until the window has a size.
+    /// What the core places the window's layout by: its size, how its
+    /// sidebar shows, and how its pieces draw. Nil until the window has a
+    /// size.
     private var windowFacts: WindowFacts? {
         let size = chrome.windowSize
         guard size.width > 0, size.height > 0 else { return nil }
@@ -26,7 +27,8 @@ extension BrowserRootModel {
             width: size.width, height: size.height, sidebarWidth: sidebarWidth,
             sidebarShown: chrome.columnVisibility != .detailOnly,
             sidebarDocked: sidebarPresentation.reservesSidebarWidth, pageOnly: chrome.showsPageOnly,
-            columnGap: BrowserLayoutGrid.spacedGap)
+            columnGap: BrowserLayoutGrid.spacedGap,
+            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: browser.availableSpaces.count))
     }
 
     /// Whether the sidebar stands docked beside the page, so the page draws
