@@ -276,7 +276,9 @@
                         onauxclick={(event) => host.pinnedAuxClick(tab, event)}
                         oncontextmenu={(event) => host.tabContextMenu(tab.id, event)}
                         {...PreviewState.shared.rowEvents(tab.id)}
-                        title={view.showsLocked ? undefined : host.tileTitle(tab)}
+                        {@attach CommandTooltip.of(() => ({
+                            title: view.showsLocked ? undefined : host.tileTitle(tab),
+                        }))}
                     >
                         <PinnedTileFace {session} {tab} {pageId} />
                     </div>

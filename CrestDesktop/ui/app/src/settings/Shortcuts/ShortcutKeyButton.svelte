@@ -2,6 +2,7 @@
     import { SettingsLabel, TextFormat } from "@crest/contracts";
 
     import { ShortcutKeys } from "../../core/ShortcutKeys";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -21,11 +22,11 @@
 <button
     type="button"
     class={["keys", recording && "recording", !row.hasKeys && "empty"]}
-    title={SettingsLabel.shortcutRecorderHelp.text}
     aria-label={`${label}, ${value}`}
     onclick={() => model.toggleRecording(row)}
     {@attach ChromeButtonPress.surface}
     {@attach recording && ((button) => model.rowKeys.wait(button))}
+    {@attach CommandTooltip.of(() => ({ title: SettingsLabel.shortcutRecorderHelp.text }))}
 >
     {#if prompt}
         <span class="prompt">{prompt}</span>

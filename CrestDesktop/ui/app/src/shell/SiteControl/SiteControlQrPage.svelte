@@ -31,7 +31,14 @@
 </script>
 
 <div class="subpage-header">
-    <button type="button" class="back" data-site-back aria-label="Back" title="Back" onclick={onBack}>
+    <button
+        type="button"
+        class="back"
+        data-site-back
+        aria-label="Back"
+        onclick={onBack}
+        {@attach CommandTooltip.of(() => ({ title: "Back" }))}
+    >
         <SymbolIcon name="chevron.left" role={glyphs.compactControl} />
     </button>
     <div class="titles">

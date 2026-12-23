@@ -149,8 +149,8 @@
                 type="button"
                 class="address-reader"
                 aria-label={savePassword}
-                title={savePassword}
                 onclick={reofferPassword}
+                {@attach CommandTooltip.of(() => ({ title: savePassword }))}
             >
                 <SymbolIcon name="key.fill" size={glyphs.menu.size} />
             </button>

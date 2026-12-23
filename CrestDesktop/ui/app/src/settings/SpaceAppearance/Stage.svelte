@@ -3,6 +3,7 @@
 
     import { Presence } from "../../animation/Presence";
     import { Timed } from "../../animation/Timed";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { BannerLayers } from "../../shell/SpaceBanner";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -31,11 +32,11 @@
     <button
         type="button"
         class={["forge-swatch", selected && "selected"]}
-        title={well.title}
         aria-label={well.title}
         {...{ "aria-description": well.drawn?.label.title }}
         aria-expanded={selected}
         onclick={(event) => editor.toggleWell(well, event.currentTarget)}
+        {@attach CommandTooltip.of(() => ({ title: well.title }))}
     >
         {#if well.drawn}<FillDot fill={well.drawn} size={28} ring />{/if}
         <span class="forge-swatch-title">{well.title}</span>
@@ -51,11 +52,11 @@
     <button
         type="button"
         class={["forge-swatch", selected && "selected", !layer.isDrawn && "undrawn"]}
-        title={layer.isDrawn ? layer.title : layer.hint}
         aria-label={layer.title}
         {...{ "aria-description": layer.isDrawn ? layer.drawn?.label.title : layer.hint }}
         aria-expanded={layer.isDrawn ? selected : undefined}
         onclick={(event) => editor.pressLayer(layer, event.currentTarget)}
+        {@attach CommandTooltip.of(() => ({ title: layer.isDrawn ? layer.title : layer.hint }))}
     >
         {#if layer.drawn}<FillDot fill={layer.drawn} size={28} ring />{/if}
         <span class="forge-swatch-title">{layer.title}</span>

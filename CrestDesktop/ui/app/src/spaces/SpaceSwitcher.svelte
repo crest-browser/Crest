@@ -28,9 +28,9 @@
         style:width="{SpaceSwitcherModel.overflowButtonWidth}px"
         style:height="{model.style.height}px"
         disabled={!model.canReveal(direction)}
-        {title}
         aria-label={title}
         onclick={() => model.reveal(direction)}
+        {@attach CommandTooltip.of(() => ({ title }))}
     >
         <SymbolIcon name={direction.symbol} size={11} strokeWidth={2.5} />
     </button>

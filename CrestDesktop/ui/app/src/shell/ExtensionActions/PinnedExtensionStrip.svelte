@@ -3,6 +3,7 @@
 
     import type { SpaceState } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import ActionArtwork from "./ActionArtwork.svelte";
@@ -87,12 +88,12 @@
                 style:translate={drag.position(slot)}
                 data-extension-pin={action.id}
                 aria-label={action.name}
-                title={action.name}
                 onpointerdown={(event) => drag.begin(event, slot)}
                 onclick={(event) =>
                     drag.strip.pointer.activates(event) &&
                     void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
                 oncontextmenu={(event) => void actionMenus.open(event, space, action, () => pageId)}
+                {@attach CommandTooltip.of(() => ({ title: action.name }))}
             >
                 <ActionArtwork {action} size={16} />
             </button>

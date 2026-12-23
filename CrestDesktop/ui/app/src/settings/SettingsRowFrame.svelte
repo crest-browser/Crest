@@ -3,6 +3,7 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Row } from "./controls";
     import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -36,10 +37,10 @@
         class={["settings-row-reset", "settings-row-reset-slot", frame.showsReset(row) && "shown"]}
         style:transition={frame.fade}
         aria-label={frame.resetName(row)}
-        title={frame.resetName(row)}
         inert={!frame.showsReset(row)}
         disabled={!row.isEnabled}
         onclick={() => frame.reset(row)}
+        {@attach CommandTooltip.of(() => ({ title: frame.resetName(row) }))}
     >
         <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
     </button>

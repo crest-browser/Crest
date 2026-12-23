@@ -3,6 +3,7 @@
 
     import { BrowserCommand, DesignGlyph, PeekLabel } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { CommandPalette } from "../palette/CommandPalette";
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -94,9 +95,9 @@
         >
             <button
                 class="peek-open-in"
-                title={model.destinationHelp}
                 disabled={!model.canKeep}
                 onclick={() => model.keepHere()}
+                {@attach CommandTooltip.of(() => ({ title: model.destinationHelp }))}
             >
                 {#if space}
                     <SpaceIdentityIcon
@@ -117,9 +118,9 @@
                     aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
-                    title={PeekLabel.openInAnotherSpace.text}
                     disabled={!model.canKeep}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
+                    {@attach CommandTooltip.of(() => ({ title: PeekLabel.openInAnotherSpace.text }))}
                 >
                     <SymbolIcon name="chevron.down" size={DesignGlyph.menuAccessory.size} />
                 </button>

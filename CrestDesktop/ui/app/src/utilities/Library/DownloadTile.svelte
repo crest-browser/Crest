@@ -3,6 +3,7 @@
     import { UtilitySurface } from "@crest/contracts";
 
     import type { Downloads } from "../../Downloads.svelte";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import type { DownloadRowMenus } from "../../shell/DownloadsPanel/DownloadRowMenus";
@@ -79,9 +80,9 @@
             type="button"
             class="chrome-button library-tile-action"
             aria-label={presentation.primaryAction.title}
-            title={presentation.primaryAction.title}
             onclick={() => model.runPrimaryAction()}
             {@attach ChromeButtonPress.surface}
+            {@attach CommandTooltip.of(() => ({ title: presentation.primaryAction.title }))}
         >
             <SymbolIcon name={presentation.primaryAction.symbol} size={14} />
         </button>

@@ -43,11 +43,10 @@
     aria-label={label}
     aria-labelledby={label ? undefined : rowTitleId}
     {disabled}
-    {title}
     class={[classes, checked && "on"]}
     onclick={() => onChange(!checked)}
     {@attach ChromeButtonPress.surface}
-    {@attach command && CommandTooltip.of(() => ({ command, title: label }))}
+    {@attach CommandTooltip.of(() => ({ command, title: title ?? (command && label) }))}
 >
     <span bind:this={knob} class={knobClass}></span>
 </button>

@@ -3,6 +3,7 @@
 
     import type { ShareSourcesOffered } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { ShareSourcePickerModel } from "./ShareSourcePickerModel.svelte";
@@ -35,8 +36,8 @@
                 class="share-source-cancel"
                 data-autofocus
                 aria-label={labels.cancelLabel}
-                title={labels.cancelLabel}
                 onclick={() => model.cancel()}
+                {@attach CommandTooltip.of(() => ({ title: labels.cancelLabel }))}
             >
                 <SymbolIcon name="xmark" size={14} />
             </button>

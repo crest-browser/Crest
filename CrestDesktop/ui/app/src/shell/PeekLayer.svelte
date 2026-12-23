@@ -95,8 +95,8 @@
                     class="peek-open-in"
                     aria-label={PeekLabel.openIn.text}
                     {...{ "aria-description": model.destination }}
-                    title={model.destinationHelp}
                     onclick={() => model.openIn()}
+                    {@attach CommandTooltip.of(() => ({ title: model.destinationHelp }))}
                 >
                     {#if space}
                         <SpaceIdentityIcon
@@ -116,8 +116,8 @@
                     aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
-                    title={PeekLabel.openInAnotherSpace.text}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
+                    {@attach CommandTooltip.of(() => ({ title: PeekLabel.openInAnotherSpace.text }))}
                 >
                     <SymbolIcon
                         name="chevron.down"

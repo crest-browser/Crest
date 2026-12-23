@@ -2,6 +2,7 @@
     import type { FolderState } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import FolderArtwork from "../FolderArtwork.svelte";
     import { PreviewState } from "../PreviewState.svelte";
@@ -130,9 +131,9 @@
             class="row-close folder-close-all"
             data-roving-action
             aria-label={model.closeName}
-            title={model.closing.tooltip}
             onpointerdown={(event) => model.stopRowGesture(event)}
             onclick={(event) => model.closeClicked(event)}
+            {@attach CommandTooltip.of(() => ({ title: model.closing.tooltip }))}
         >
             <SymbolIcon name={model.closing.symbol} role={glyphs.rowClose} />
         </button>
@@ -144,9 +145,9 @@
             data-roving-action
             aria-haspopup="menu"
             aria-label={model.actionsLabel}
-            title={model.actionsLabel}
             onpointerdown={(event) => model.stopRowGesture(event)}
             onclick={(event) => model.openActions(event)}
+            {@attach CommandTooltip.of(() => ({ title: model.actionsLabel }))}
         >
             <SymbolIcon name="ellipsis" role={glyphs.rowClose} />
         </button>

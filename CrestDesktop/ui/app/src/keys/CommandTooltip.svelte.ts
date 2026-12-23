@@ -34,9 +34,17 @@ export interface CommandTip {
  * person runs it by, as the Mac's `commandHelp` does:
  * `<button {@attach CommandTooltip.of(() => ({ command: BrowserCommand.back }))}>`.
  * It takes the place of `title`, so a control never wears both. Assistive
- * technology hears the keys as the control's `aria-keyshortcuts`.
+ * technology hears the keys as the control's `aria-keyshortcuts`, and the
+ * title as its description where the control calls itself something else and
+ * describes itself no other way.
  */
 export class CommandTooltip {
+    // #region Static Variables
+
+    private static readonly description = "aria-description";
+
+    // #endregion
+
     // #region Variables
 
     private readonly describe: () => CommandTip | null;
@@ -60,12 +68,20 @@ export class CommandTooltip {
     }
 
     private attach(element: Element): () => void {
+        const describesItself = element.hasAttribute(CommandTooltip.description);
         $effect(() => {
-            const announced = this.keysOf(this.describe()).announced;
-            if (announced) element.setAttribute("aria-keyshortcuts", announced);
-            else element.removeAttribute("aria-keyshortcuts");
+            const tip = this.describe();
+            CommandTooltip.set(element, "aria-keyshortcuts", this.keysOf(tip).announced);
+            if (describesItself) return;
+            const name = element.getAttribute("aria-label") ?? element.textContent.trim();
+            CommandTooltip.set(element, CommandTooltip.description, tip?.title === name ? undefined : tip?.title);
         });
         return TooltipPresenter.shared.watch(element, () => this.read());
+    }
+
+    private static set(element: Element, attribute: string, value: string | null | undefined): void {
+        if (value) element.setAttribute(attribute, value);
+        else element.removeAttribute(attribute);
     }
 
     // #endregion

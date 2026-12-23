@@ -88,9 +88,9 @@
         <button
             type="button"
             class="find-control"
-            title={FindLabel.closeFind.text}
             aria-label={FindLabel.closeFind.text}
             onclick={() => model.close()}
+            {@attach CommandTooltip.of(() => ({ title: FindLabel.closeFind.text }))}
         >
             <SymbolIcon name="xmark" size={glyphs.menuAccessory.size} />
         </button>

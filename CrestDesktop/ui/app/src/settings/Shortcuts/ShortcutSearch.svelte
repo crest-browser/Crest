@@ -1,6 +1,7 @@
 <script lang="ts">
     import { SettingsLabel } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -46,11 +47,11 @@
             <button
                 type="button"
                 class="clear"
-                title={clear}
                 aria-label={clear}
                 onmousedown={(event) => event.preventDefault()}
                 onclick={() => model.toggleKeySearch()}
                 {@attach returnsFocus}
+                {@attach CommandTooltip.of(() => ({ title: clear }))}
             >
                 <SymbolIcon name="xmark.circle.fill" size={13} />
             </button>
@@ -69,11 +70,11 @@
                 <button
                     type="button"
                     class="clear"
-                    title={clear}
                     aria-label={clear}
                     onmousedown={(event) => event.preventDefault()}
                     onclick={() => (model.search = "")}
                     {@attach returnsToWords}
+                    {@attach CommandTooltip.of(() => ({ title: clear }))}
                 >
                     <SymbolIcon name="xmark.circle.fill" size={13} />
                 </button>
@@ -84,11 +85,11 @@
         bind:this={byKeys}
         type="button"
         class={["settings-button", "by-keys", model.findsByKeys && "chosen"]}
-        title={SettingsLabel.findByKeysHelp.text}
         aria-pressed={model.findsByKeys}
         onmousedown={(event) => event.preventDefault()}
         onclick={() => model.toggleKeySearch()}
         {@attach ChromeButtonPress.surface}
+        {@attach CommandTooltip.of(() => ({ title: SettingsLabel.findByKeysHelp.text }))}
     >
         <SymbolIcon name="keyboard" size={14} />{SettingsLabel.findByKeys.text}
     </button>

@@ -62,9 +62,9 @@
             type="button"
             class="site-control-options"
             aria-label={more.label}
-            title={more.label}
             data-site-page={more.page}
             onclick={more.open}
+            {@attach CommandTooltip.of(() => ({ title: more.label }))}
         >
             <SymbolIcon name="chevron.right" role={glyphs.badge} />
         </button>

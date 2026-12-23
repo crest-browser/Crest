@@ -49,11 +49,10 @@
     aria-label={label}
     aria-haspopup={hasPopup}
     aria-pressed={pressed}
-    title={command ? undefined : label}
     {disabled}
     onclick={(event) => onClick?.(event.currentTarget, event)}
     {@attach ChromeButtonPress.surface}
-    {@attach command && CommandTooltip.of(() => ({ command, title: label, showsKeys: keysActHere }))}
+    {@attach CommandTooltip.of(() => ({ command, title: label, showsKeys: keysActHere }))}
 >
     {#if children}
         {@render children()}

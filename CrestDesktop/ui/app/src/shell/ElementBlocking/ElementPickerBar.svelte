@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { ElementPicker } from "./ElementPicker.svelte";
     import { ElementPickerKeys } from "./ElementPickerKeys";
@@ -31,20 +32,20 @@
         <button
             type="button"
             class="find-control icon"
-            title="Choose the Element Around It"
             aria-label="Choose the Element Around It"
             disabled={!picker.canWiden}
             onclick={() => picker.widen()}
+            {@attach CommandTooltip.of(() => ({ title: "Choose the Element Around It" }))}
         >
             <SymbolIcon name="arrow.up.left.and.arrow.down.right" size={13} />
         </button>
         <button
             type="button"
             class="find-control icon"
-            title="Choose the Element Inside"
             aria-label="Choose the Element Inside"
             disabled={!picker.canNarrow}
             onclick={() => picker.narrow()}
+            {@attach CommandTooltip.of(() => ({ title: "Choose the Element Inside" }))}
         >
             <SymbolIcon name="arrow.down.right.and.arrow.up.left" size={13} />
         </button>

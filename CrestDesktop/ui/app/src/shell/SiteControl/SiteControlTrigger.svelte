@@ -2,6 +2,7 @@
     import { type BlockedPopupNotice, SiteControlLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { ChromeButtonPress } from "../ChromeButtonPress";
     import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
@@ -34,7 +35,6 @@
     type="button"
     class={["site-control-trigger", open && "open", waits && "warning"]}
     aria-label={label}
-    title={label}
     aria-expanded={open}
     aria-haspopup="dialog"
     onpointerdown={(event) => controls.beginToggle(event)}
@@ -42,6 +42,7 @@
     onkeydown={(event) => controls.toggleFromKey(event)}
     onclick={(event) => controls.toggleFromActivation(event)}
     {@attach ChromeButtonPress.surface}
+    {@attach CommandTooltip.of(() => ({ title: label }))}
 >
     <SymbolIcon name="slider.horizontal.3" size={glyphs.addressSecurity.size} />
     {#if waits}<span class="site-control-dot" aria-hidden="true"></span>{/if}

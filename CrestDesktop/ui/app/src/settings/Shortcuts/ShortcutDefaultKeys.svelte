@@ -1,6 +1,7 @@
 <script lang="ts">
     import { SettingsLabel, TextFormat } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -23,11 +24,11 @@
 <button
     type="button"
     class={["settings-row-reset", row.isCustomized && "shown"]}
-    title={resetLabel}
     aria-label={resetLabel}
     inert={!row.isCustomized}
     onclick={() => model.reset(row)}
     {@attach ChromeButtonPress.surface}
+    {@attach CommandTooltip.of(() => ({ title: resetLabel }))}
 >
     <SymbolIcon name="arrow.counterclockwise" size={11} />
 </button>

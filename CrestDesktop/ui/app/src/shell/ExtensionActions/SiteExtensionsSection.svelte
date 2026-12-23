@@ -3,6 +3,7 @@
 
     import type { ExtensionAction, SpaceState } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
@@ -78,10 +79,10 @@
                     type="button"
                     class={["site-extension-action", !action.enabled && "unavailable"]}
                     aria-label={action.name}
-                    title={action.name}
                     onpointerdown={(event) => drag.begin(event, action)}
                     onclick={(event) => extensions.run(event, action)}
                     oncontextmenu={(event) => extensions.menu(event, action)}
+                    {@attach CommandTooltip.of(() => ({ title: action.name }))}
                 >
                     <ActionArtwork {action} size={18} />
                 </button>
@@ -89,8 +90,8 @@
                     type="button"
                     class={["site-extension-pin", action.pinned && "pinned"]}
                     aria-label={pin}
-                    title={pin}
                     onclick={() => void extensions.pin(action)}
+                    {@attach CommandTooltip.of(() => ({ title: pin }))}
                 >
                     <SymbolIcon name={action.pinned ? "pin.fill" : "pin"} size={9} />
                 </button>
@@ -101,8 +102,8 @@
                 type="button"
                 class="site-extension-action"
                 aria-label={install.title}
-                title={install.title}
                 onclick={install.run}
+                {@attach CommandTooltip.of(() => ({ title: install.title }))}
             >
                 <SymbolIcon name="plus.app" size={16} />
             </button>

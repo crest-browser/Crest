@@ -3,6 +3,7 @@
     import { motion } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import ShortcutDefaultKeys from "./ShortcutDefaultKeys.svelte";
@@ -52,8 +53,8 @@
                     class="settings-icon-button"
                     aria-haspopup="menu"
                     aria-label={actionsLabel}
-                    title={SettingsLabel.shortcutActions.text}
                     onclick={(event) => model.openMenuBelow(row, event.currentTarget)}
+                    {@attach CommandTooltip.of(() => ({ title: SettingsLabel.shortcutActions.text }))}
                 >
                     <SymbolIcon name="ellipsis" size={14} />
                 </button>
@@ -65,7 +66,7 @@
                     class="lock"
                     role="img"
                     aria-label={SettingsLabel.systemKeepsKeys.text}
-                    title={SettingsLabel.systemKeepsKeys.text}
+                    {@attach CommandTooltip.of(() => ({ title: SettingsLabel.systemKeepsKeys.text }))}
                 >
                     <SymbolIcon name="lock.fill" size={12} />
                 </span>

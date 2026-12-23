@@ -191,8 +191,10 @@
                                     class="space-chip"
                                     aria-haspopup="menu"
                                     aria-label={SiteControlLabel.spaceChip.text.replace("%@", space.name)}
-                                    title={SiteControlLabel.openInAnotherSpace.text}
                                     onclick={(event) => model.openSpaceMenu(event.currentTarget, menu)}
+                                    {@attach CommandTooltip.of(() => ({
+                                        title: SiteControlLabel.openInAnotherSpace.text,
+                                    }))}
                                 >
                                     <MenuIconView icon={space.icon} />
                                     <span>{space.name}</span>
