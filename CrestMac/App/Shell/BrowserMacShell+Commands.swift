@@ -65,7 +65,7 @@ extension BrowserMacShell {
         // browser workspace. Their editing and close shortcuts stay local.
         let context = windows.activeContext
         guard context != nil || windows.isQuickWindowKey else { return false }
-        if let command = application.shortcuts.command(for: event, isEnabled: canPerform) {
+        if let command = application.shortcuts.command(for: event, isEnabled: answersKeys(of:)) {
             if stage.viewSeesFirst, application.shortcuts.yieldsToTextEditing(command) { return false }
             if stage.pageSeesFirst, !runsBeforePage(command, pressed: event, shortcut: shortcut) { return false }
             if event.isARepeat, !application.shortcuts.repeatsWhileHeld(command) { return true }
@@ -119,10 +119,15 @@ extension BrowserMacShell {
     func menuBarReceives(_ event: NSEvent, editMenu: NSMenu?) -> Bool {
         if pageKeptShortcut.pageLetGo(event) { return true }
         guard let application, event.type == .keyDown, let shortcut = BrowserShortcut(event: event),
-            let command = application.shortcuts.command(for: shortcut, isEnabled: canPerform)
+            let command = application.shortcuts.command(for: shortcut, isEnabled: answersKeys(of:))
         else { return false }
         let leavesOutRepeat = event.isARepeat && !application.shortcuts.repeatsWhileHeld(command)
-        guard application.shortcuts.yieldsToTextEditing(command) else { return leavesOutRepeat }
+        guard application.shortcuts.yieldsToTextEditing(command) else {
+            if canPerform(command) || leavesOutRepeat { return leavesOutRepeat }
+            // Its item is dimmed, so the keys say why themselves.
+            perform(command)
+            return true
+        }
         if (NSApp.keyWindow?.firstResponder as? NSView)?.inputContext != nil, let editMenu,
             let item = editMenu.items.first(where: { BrowserShortcut(keyEquivalentOf: $0) == shortcut })
         {
@@ -149,10 +154,18 @@ extension BrowserMacShell {
         return actions(for: command)?.canPerform(command) == true
     }
 
+    /// Whether `command`'s keys do anything now: it can run, or its refusal
+    /// tells the person why it can't.
+    private func answersKeys(of command: BrowserCommand) -> Bool {
+        if canPerform(command) { return true }
+        guard !isQuitting, NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil else { return false }
+        return actions(for: command)?.answersKeys(of: command) == true
+    }
+
     /// Runs `command` in the key browser window, or on the page of a key
     /// Quick Window, or with neither, the commands that need no window.
     func perform(_ command: BrowserCommand) {
-        guard canPerform(command) else { return }
+        guard answersKeys(of: command) else { return }
         if let actions = actions(for: command) {
             actions.perform(command)
             return

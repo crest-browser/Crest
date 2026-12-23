@@ -45,6 +45,7 @@ struct BrowserMacCommand {
     static let reloadFromOrigin = BrowserMacCommand(.reloadFromOrigin) { $0.reload(.fromOrigin) }
     static let toggleSelectedTabPinned = BrowserMacCommand(
         .toggleSelectedTabPinned, isAvailable: { !$0.pinsAreFullForShownTab },
+        explainsRefusal: { $0.pinsAreFullForShownTab },
         title: { $0.pinsAreFullForShownTab ? "Pinned Tabs Is Full" : nil },
         run: { $0.toggleSelectedTabPinned() })
     static let toggleSelectedTabSaved = BrowserMacCommand(.toggleSelectedTabSaved) { $0.toggleSelectedTabSaved() }
@@ -243,6 +244,10 @@ struct BrowserMacCommand {
     /// it needs.
     private let allows: @MainActor (BrowserCommandActions, BrowserCommand) -> Bool
 
+    /// Whether the command's keys run it even though it can't do its work
+    /// now, so the core's refusal tells the person why.
+    let explainsRefusal: @MainActor (BrowserCommandActions) -> Bool
+
     /// What the menu bar calls the command now, or nil for its own title.
     let title: @MainActor (BrowserCommandActions) -> LocalizedStringResource?
 
@@ -268,6 +273,7 @@ struct BrowserMacCommand {
         needs: BrowserMacEngineNeed? = nil,
         runsInQuickWindow: Bool = true,
         isAvailable: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in true },
+        explainsRefusal: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in false },
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
         isOn: @escaping @MainActor (BrowserCommandActions) -> Bool? = { _ in nil },
         withoutWindow: BrowserMacWindowlessCommand? = nil,
@@ -275,7 +281,7 @@ struct BrowserMacCommand {
     ) {
         self.init(
             kind, needs: needs, runsInQuickWindow: runsInQuickWindow,
-            isAvailable: { actions, _ in isAvailable(actions) },
+            isAvailable: { actions, _ in isAvailable(actions) }, explainsRefusal: explainsRefusal,
             title: title, isOn: isOn, withoutWindow: withoutWindow, run: { actions, _ in run(actions) })
     }
 
@@ -284,6 +290,7 @@ struct BrowserMacCommand {
         needs: BrowserMacEngineNeed? = nil,
         runsInQuickWindow: Bool = true,
         isAvailable: @escaping @MainActor (BrowserCommandActions, BrowserCommand) -> Bool,
+        explainsRefusal: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in false },
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
         isOn: @escaping @MainActor (BrowserCommandActions) -> Bool? = { _ in nil },
         withoutWindow: BrowserMacWindowlessCommand? = nil,
@@ -293,6 +300,7 @@ struct BrowserMacCommand {
         self.needs = needs
         self.runsInQuickWindow = runsInQuickWindow
         self.allows = isAvailable
+        self.explainsRefusal = explainsRefusal
         self.title = title
         self.isOn = isOn
         self.withoutWindow = withoutWindow

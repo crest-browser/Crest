@@ -96,11 +96,11 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         chrome.copy(text)
     }
 
-    /// Runs `command` when the window and its page allow it, putting an open
-    /// palette away first unless the command opens or closes it itself.
+    /// Runs `command` when the window and its page allow it, or when the core's
+    /// refusal is what the person should hear, putting an open palette away
+    /// first unless the command opens or closes it itself.
     func perform(_ command: BrowserCommand) {
-        guard windowAllows(command), let action = BrowserMacCommand.of(command), action.isAvailable(command, in: self)
-        else { return }
+        guard answersKeys(of: command), let action = BrowserMacCommand.of(command) else { return }
         if !command.managesPalette { chrome.dismissCommandPalette() }
         action.run(self, command)
     }
@@ -121,6 +121,18 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// must leave text selection alone.
     func canPerform(_ command: BrowserCommand) -> Bool {
         windowAllows(command) && BrowserMacCommand.of(command)?.isAvailable(command, in: self) == true
+    }
+
+    /// Whether `command`'s keys do anything now: it can run, or the core's
+    /// refusal of it tells the person why it can't, such as a full pinned
+    /// section. A menu row for it still stays dimmed.
+    func answersKeys(of command: BrowserCommand) -> Bool {
+        canPerform(command) || explainsRefusal(of: command)
+    }
+
+    private func explainsRefusal(of command: BrowserCommand) -> Bool {
+        quickWindowPage == nil && chrome.layoutEditor == nil
+            && BrowserMacCommand.of(command)?.explainsRefusal(self) == true
     }
 
     /// Whether the engine of the page `command` acts on ever runs it, so
