@@ -57,8 +57,8 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand CapturePage = new(Kinds.CapturePage, name: "capturePage", CommandSection.CopyAndShare,
         title: "Capture Page", symbol: "camera", searchTerms: "screenshot snapshot region selection image clipboard",
         shortcuts: [
-            new(DevicePlatform.Desktop, Character("2", Command | Shift), YieldsToOverrides: true),
-            new(DevicePlatform.Windows, Character("s", Command | Shift), YieldsToOverrides: false)
+            new(DevicePlatform.Desktop, Character("2", Command | Shift)),
+            new(DevicePlatform.Windows, Character("s", Command | Shift))
         ],
         requiredCapability: EngineCapability.ViewportCapture,
         supportedOn: platform => platform.SupportsPageCapture,

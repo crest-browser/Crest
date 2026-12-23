@@ -17,7 +17,7 @@ internal static class CommandRegistry {
     /// platform.
     internal static IReadOnlyList<BrowserCommand> Sealed() {
         Distinguish("name", Declared.SelectMany(command => command.FormerNames.Prepend(command.Name).Select(name => (name, command))));
-        Distinguish("default keys", Declared.SelectMany(command => command.DefaultShortcuts.Select(shortcut =>
+        Distinguish("default keys", Declared.SelectMany(command => command.DefaultShortcuts.Concat(command.AlternateShortcuts).Select(shortcut =>
             ((shortcut.Platform.Name, shortcut.Keys), command))));
         return [.. CommandSection.All.SelectMany(section => Declared.Where(command => command.Section == section))];
     }

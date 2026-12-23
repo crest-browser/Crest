@@ -2,6 +2,17 @@ namespace CrestCore.Contracts;
 
 #region Queries
 
+/// Who answers to a chord: every command that holds it, or the one it is a
+/// second chord of, and what the platform keeps it for. Nobody does when
+/// `Commands` is empty and `Fixed` is null.
+public sealed record ShortcutHolders(IReadOnlyList<BrowserCommand> Commands, FixedShortcut? Fixed);
+
+/// The keys the platform keeps for itself.
+public sealed record FixedShortcutList(IReadOnlyList<FixedShortcutBinding> Shortcuts);
+
+/// One of them, with its keys as the platform shows them.
+public sealed record FixedShortcutBinding(FixedShortcut Shortcut, IReadOnlyList<KeyCap> Caps);
+
 /// Each numbered command that reaches something, in catalog order.
 public sealed record NumberedSelectionList(IReadOnlyList<NumberedSelection> Selections);
 
@@ -22,21 +33,60 @@ public sealed record ShortcutAssignmentRejected(SettingsText Message) : Shortcut
 
 #region Changes
 
-/// The chord each offered command answers to changed. `Bindings` covers every
-/// offered command, and the first that can run of those holding the same keys
-/// answers them; the settings list keeps the order of `BrowserCommand.All`
-/// instead. `IsCustomized` says whether the person changed any shortcut,
-/// including one this device does not offer.
-public sealed record ShortcutsChanged(IReadOnlyList<ShortcutBinding> Bindings, bool IsCustomized) : Change;
+/// The keys each offered command answers to, or how they behave, changed.
+/// `Bindings` covers every offered command, and the first that can run of
+/// those holding the same keys answers them; the settings list keeps the order
+/// of `BrowserCommand.All` instead. `Numbered` holds the numbered ones again,
+/// as a row for each target rather than one for each number. `IsCustomized` says whether the person
+/// changed any shortcut, including one this device does not offer.
+public sealed record ShortcutsChanged(IReadOnlyList<ShortcutBinding> Bindings, IReadOnlyList<NumberedShortcuts> Numbered,
+    bool IsCustomized) : Change;
 
-/// The keys one command answers to now, or null when it has none; whether the
-/// keys or the preference are the person's choice rather than the default; who
-/// answers the keys while a focused page uses them too, and whether a person
-/// may choose that; and whether the keys are ones a focused text field edits
-/// with, which the command then takes only when the field has nothing to do
-/// with them.
-public sealed record ShortcutBinding(BrowserCommand Command, KeyCombination? Keys, bool IsCustomized, ShortcutPreference Preference,
-    bool ChoosesPreference, bool YieldsToTextEditing);
+/// The keys one command answers to now, or null when it has none, as they are
+/// and as the platform shows them; the other chords it answers to while it
+/// holds its default ones, which it shows nowhere but the shortcut settings;
+/// its default keys as the platform shows them, empty for none; the command
+/// that answers to its default keys because the person gave them to it, which
+/// leaves this one without any; whether anything here is the person's choice
+/// rather than the default; who answers the keys while a focused page uses
+/// them too, and whether a person may choose that; whether the keys are ones a
+/// focused text field edits with, which the command then takes only when the
+/// field has nothing to do with them; and whether holding them runs the
+/// command again and again rather than once.
+public sealed record ShortcutBinding(BrowserCommand Command, KeyCombination? Keys, IReadOnlyList<KeyCap> Caps,
+    IReadOnlyList<ShortcutAlternate> Alternates, IReadOnlyList<KeyCap> DefaultCaps, BrowserCommand? DefaultTakenBy, bool IsCustomized,
+    ShortcutPreference Preference, bool ChoosesPreference, bool YieldsToTextEditing, bool RepeatsWhileHeld) {
+    #region Actions - Equality
+
+    public bool Equals(ShortcutBinding? other) => other is not null && Command == other.Command && Keys == other.Keys
+        && Caps.SequenceEqual(other.Caps) && Alternates.SequenceEqual(other.Alternates)
+        && DefaultCaps.SequenceEqual(other.DefaultCaps) && DefaultTakenBy == other.DefaultTakenBy
+        && IsCustomized == other.IsCustomized && Preference == other.Preference && ChoosesPreference == other.ChoosesPreference
+        && YieldsToTextEditing == other.YieldsToTextEditing && RepeatsWhileHeld == other.RepeatsWhileHeld;
+
+    public override int GetHashCode() => HashCode.Combine(Command, Keys, IsCustomized, Preference, RepeatsWhileHeld);
+
+    #endregion
+}
+
+/// Another chord a command answers to beside the one it shows, such as ⌘= for
+/// Zoom In's ⌘+: its keys, as they are and as the platform shows them.
+public sealed record ShortcutAlternate(KeyCombination Keys, IReadOnlyList<KeyCap> Caps) {
+    #region Actions - Equality
+
+    public bool Equals(ShortcutAlternate? other) => other is not null && Keys == other.Keys && Caps.SequenceEqual(other.Caps);
+
+    public override int GetHashCode() => Keys.GetHashCode();
+
+    #endregion
+}
+
+/// The numbered commands of `Target` as one row: the modifiers they all hold
+/// with their own digit, or null when they do not, those keys as the platform
+/// shows them, with every digit as one, whether the numbers differ rather than
+/// all being without keys, and whether any of them is the person's choice.
+public sealed record NumberedShortcuts(NumberedSelectionTarget Target, ShortcutModifiers? Modifiers, IReadOnlyList<KeyCap> Caps,
+    bool Differs, bool IsCustomized);
 
 #endregion
 
@@ -49,6 +99,9 @@ public sealed record InvalidShortcut(KeyCombination Keys) : Rejection;
 
 /// Other offered commands answer to the keys already.
 public sealed record ShortcutInUse(IReadOnlyList<BrowserCommand> Commands) : Rejection;
+
+/// The platform keeps the keys for `Shortcut`, so no command can have them.
+public sealed record ShortcutIsFixed(FixedShortcut Shortcut) : Rejection;
 
 #endregion
 
@@ -72,11 +125,8 @@ public sealed record NumberedSelection(BrowserCommand Command, NumberedSelection
 /// and the digit it types alone.
 public sealed record ShiftedDigit(string Symbol, string Digit);
 
-/// A command's default key combination on one platform. A default that
-/// `YieldsToOverrides` stays unbound while the person has given its keys to
-/// another command, so a default added after people could customize never
-/// takes keys they already chose; resetting that command restores it.
-public sealed record ShortcutDefault(DevicePlatform Platform, KeyCombination Keys, bool YieldsToOverrides);
+/// Keys Crest gives a command on one platform.
+public sealed record ShortcutDefault(DevicePlatform Platform, KeyCombination Keys);
 
 /// The modifier keys held with a shortcut's key. The values are the bits of
 /// the native modifier mask that persisted shortcuts store. Command is the

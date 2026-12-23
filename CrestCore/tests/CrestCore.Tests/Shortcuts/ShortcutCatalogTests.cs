@@ -6,7 +6,7 @@ using Xunit;
 namespace CrestCore.Tests;
 
 /// The shortcut catalog and the rules for the person's choices: stored
-/// names, defaults, conflicts, yielding defaults and which keys make a chord.
+/// names, defaults, conflicts, second chords and which keys make a chord.
 public sealed class ShortcutCatalogTests {
     /// Every command name persisted overrides are keyed by.
     private static readonly string[] Commands = [
@@ -52,7 +52,7 @@ public sealed class ShortcutCatalogTests {
     public void EverySpecialKeyKeepsTheNameOverridesArePersistedUnder() => Assert.Equal([
         "tab", "leftArrow", "rightArrow", "upArrow", "downArrow", "escape", "returnKey", "delete", "forwardDelete", "home", "end",
         "pageUp", "pageDown", "space", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12", "f13", "f14",
-        "f15", "f16", "f17", "f18", "f19", "f20"
+        "f15", "f16", "f17", "f18", "f19", "f20", "keypadPlus", "keypadMinus", "keypadZero"
     ], ShortcutSpecialKey.All.Select(key => key.Name));
 
     /// Every name that ever shipped, in a stored shortcut, on the row on top
@@ -88,34 +88,38 @@ public sealed class ShortcutCatalogTests {
         BrowserCommand.All.Select(command => command.DefaultShortcut(DevicePlatform.Windows)).OfType<ShortcutDefault>(),
         shortcut => Assert.False(shortcut.Keys.Modifiers.HasFlag(ShortcutModifiers.Control)));
 
+    /// A chord a person chose keeps running its command when a release gives it
+    /// to another by default, whichever command that is.
     [Theory]
     [InlineData("newQuickWindow", "newBlankWindow", "n", ShortcutChord.Command | ShortcutChord.Option)]
-    [InlineData("newTab", "newQuickWindow", "n", ShortcutChord.Command | ShortcutChord.Option | ShortcutChord.Shift)]
-    [InlineData("newTab", "findNext", "g", ShortcutChord.Command)]
-    [InlineData("newTab", "findPrevious", "g", ShortcutChord.Command | ShortcutChord.Shift)]
     [InlineData("newTab", "capturePage", "2", ShortcutChord.Command | ShortcutChord.Shift)]
-    [InlineData("newTab", "openNextExtension", "e", ShortcutChord.Command)]
     [InlineData("newTab", "archiveTab", "e", ShortcutChord.Command | ShortcutChord.Shift)]
-    public void MacDefaultsAddedLaterYieldToAPersistedCustomChord(string owner, string displaced, string key, int modifiers) {
+    [InlineData("showDownloads", "findInPage", "f", ShortcutChord.Command)]
+    public void AStoredChordStillRunsItsCommandWhenANewDefaultUsesIt(string owner, string displaced, string key, int modifiers) {
         var overrides = ShortcutOverrides.Restore([new(owner, Key(key, modifiers)), new("showHistory", null)]);
         var bindings = overrides.Bindings(Offered, DevicePlatform.Desktop).ToDictionary(binding => binding.Command.Name);
         Assert.Equal(Key(key, modifiers).Keys, bindings[owner].Keys);
         Assert.Null(bindings[displaced].Keys);
+        Assert.Equal(owner, bindings[displaced].DefaultTakenBy?.Name);
         Assert.False(bindings[displaced].IsCustomized);
         Assert.Null(bindings["showHistory"].Keys);
         Assert.True(bindings["showHistory"].IsCustomized);
-        Assert.Equal(Key(key, modifiers), overrides.Resetting(BrowserCommand.Named(owner)!)
+        Assert.Equal(Key(key, modifiers), overrides.Resetting(BrowserCommand.Named(owner)!, Offered, DevicePlatform.Desktop)
             .Effective(BrowserCommand.Named(displaced)!, Offered, DevicePlatform.Desktop));
     }
 
-    /// Control-Shift-Tab arrives after people could have customised shortcuts,
-    /// so it stays unbound while a person holds its keys.
+    /// A second chord runs its command only while the command holds its own
+    /// default, and never takes a chord a person gave another.
     [Fact]
-    public void TheBackwardMostRecentTabDefaultYieldsToAPersistedCustomChord() {
-        var keys = BrowserCommand.MostRecentTabBackward.DefaultShortcut(DevicePlatform.Desktop)!.Keys;
-        var overrides = ShortcutOverrides.Restore([new("newTab", ShortcutChord.Of(keys))]);
-        var bindings = overrides.Bindings(Offered, DevicePlatform.Desktop).ToDictionary(binding => binding.Command.Name);
-        Assert.Null(bindings["mostRecentTabBackward"].Keys);
-        Assert.NotNull(BrowserCommand.MostRecentTabBackward.DefaultShortcut(DevicePlatform.Mobile));
+    public void ASecondChordFollowsTheDefaultAndGivesWayToAPersonsChoice() {
+        var keypad = new KeyCombination("keypadPlus", IsSpecialKey: true, ShortcutModifiers.Command);
+        var shifted = Key("=", ShortcutChord.Command | ShortcutChord.Shift);
+        IEnumerable<KeyCombination> ZoomInAlso(params KeyValuePair<string, ShortcutChord?>[] chosen) =>
+            ShortcutOverrides.Restore(chosen).Bindings(Offered, DevicePlatform.Windows)
+                .Single(binding => binding.Command == BrowserCommand.ZoomIn).Alternates.Select(alternate => alternate.Keys);
+        Assert.Equal([shifted.Keys, keypad], ZoomInAlso());
+        Assert.Equal([keypad], ZoomInAlso(new KeyValuePair<string, ShortcutChord?>("zoomOut", shifted)));
+        Assert.Empty(ZoomInAlso(new KeyValuePair<string, ShortcutChord?>("zoomIn", Key("j", ShortcutChord.Command))));
+        Assert.Empty(ZoomInAlso(new KeyValuePair<string, ShortcutChord?>("zoomIn", null)));
     }
 }

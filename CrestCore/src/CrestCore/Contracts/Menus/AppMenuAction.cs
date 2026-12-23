@@ -18,7 +18,7 @@ public sealed class AppMenuAction {
         symbol: "arrow.triangle.2.circlepath", _ => new CheckForUpdates());
 
     public static readonly AppMenuAction Settings = Requesting(name: "settings", MenuLabel.SettingsEllipsis, symbol: "gearshape",
-        _ => new OpenSettings(), keys: new KeyCombination(",", IsSpecialKey: false, ShortcutModifiers.Command));
+        _ => new OpenSettings(), keys: FixedShortcut.Settings.Keys(DevicePlatform.Windows));
 
     /// Ends every agent's connection and keeps agents out of the tabs they
     /// used until Crest quits, while any agent is connected, where agents may

@@ -15,10 +15,16 @@ public sealed class ShortcutMenuAction {
         symbol: "delete.left", allows: binding => binding.Keys is not null,
         perform: (binding, turn) => turn.Commit(new UnassignShortcut(binding.Command)));
 
-    /// Gives the command back its default keys, once a person chose others.
+    /// Puts the command back on its defaults, once a person chose otherwise,
+    /// asking first while another command holds its default keys.
     public static readonly ShortcutMenuAction ResetToDefault = new(name: "resetToDefault", MenuLabel.ResetToDefault,
         symbol: "arrow.counterclockwise", allows: binding => binding.IsCustomized,
-        perform: (binding, turn) => turn.Commit(new ResetShortcut(binding.Command)));
+        perform: (binding, turn) => {
+            if (turn.App.Device.CheckShortcutReset(binding.Command, turn.Turn.Offered) is SettingsConfirmedCommit question)
+                turn.Request(new ConfirmShortcut(question));
+            else
+                turn.Commit(new ResetShortcut(binding.Command));
+        });
 
     public static IReadOnlyList<ShortcutMenuAction> All { get; } = [ClearShortcut, ResetToDefault];
 

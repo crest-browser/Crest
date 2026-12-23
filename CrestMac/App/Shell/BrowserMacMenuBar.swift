@@ -12,11 +12,6 @@ import Observation
 /// a command acts on enables it through its own engine.
 @MainActor
 final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
-    // MARK: - Static Variables
-
-    /// The Mac's own keys for hiding the application.
-    private static let hideShortcut = BrowserShortcut(key: .character("h"), modifiers: .command)
-
     // MARK: - Variables
 
     private unowned let shell: BrowserMacShell
@@ -267,7 +262,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     private func refreshBindings() {
         if let hideItem {
-            bind(hideItem, to: shortcuts.commands(assignedTo: Self.hideShortcut).isEmpty ? Self.hideShortcut : nil)
+            let keys = FixedShortcut.hide.shortcut
+            bind(hideItem, to: keys.map { shortcuts.commands(assignedTo: $0).isEmpty } == true ? keys : nil)
         }
         for (command, item, _) in commandItems { bind(item, to: shortcuts.shortcut(for: command)) }
         refreshAlternates()

@@ -4,7 +4,6 @@ import { BrowserCommand, type ShortcutBinding, TaskbarCommands } from "@crest/co
 import type { ShellShortcut } from "@crest/core-client";
 
 import { KeyCapture } from "../core/KeyCapture.svelte";
-import { PunctuationKey } from "../core/PunctuationKey";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
@@ -30,22 +29,6 @@ export class WindowShortcuts {
 
     /** The notice that says how to run a command whose keys a page kept. */
     private static readonly pressAgainKey = "press-again";
-
-    /**
-     * Extra chords for the default page zoom keys. Chromium reports
-     * distinct virtual-key codes for keypad Add, Subtract and 0.
-     */
-    private static readonly zoomAlternates = [
-        {
-            command: BrowserCommand.zoomIn,
-            source: PunctuationKey.equal.code,
-            key: PunctuationKey.equal.code,
-            shift: true,
-        },
-        { command: BrowserCommand.zoomIn, source: PunctuationKey.equal.code, key: 0x6b, shift: false },
-        { command: BrowserCommand.zoomOut, source: PunctuationKey.minus.code, key: 0x6d, shift: false },
-        { command: BrowserCommand.actualSize, source: 0x30, key: 0x60, shift: false },
-    ] as const;
 
     /** The input types that take no typing. */
     private static readonly untypedInputs: ReadonlySet<string> = new Set([
@@ -132,39 +115,33 @@ export class WindowShortcuts {
     }
 
     /**
-     * Resolves the commands' effective bindings for the shell. Shift+= and
-     * the keypad zoom keys follow their default chords and preferences.
-     * Check for conflicts before filtering out the currently unavailable
-     * commands so the meaning of a person's shortcut stays consistent.
+     * The shell's table of the keys each command answers to, its other chords
+     * after the ones it shows, without the commands this window has no use
+     * for now.
      */
     public static commandBindings(
         bindings: readonly ShortcutBinding[],
         unavailable: readonly BrowserCommand[] = [],
     ): ShellShortcut[] {
-        const table = bindings.flatMap((binding) => WindowShortcuts.boundKey(binding));
-        const controlKeys = table.filter((shortcut) => shortcut.control && !shortcut.alt);
-        for (const { command, source, key, shift } of WindowShortcuts.zoomAlternates) {
-            const binding = controlKeys.find(
-                (shortcut) => shortcut.command === command.name && shortcut.key === source && !shortcut.shift,
-            );
-            if (binding && !controlKeys.some((shortcut) => shortcut.key === key && shortcut.shift === shift)) {
-                table.push({ ...binding, key, shift });
-            }
-        }
-        const unavailableNames = new Set(unavailable.map((command) => command.name));
-        return table.filter((shortcut) => !unavailableNames.has(shortcut.command));
+        return bindings
+            .filter((binding) => !unavailable.includes(binding.command))
+            .flatMap((binding) => {
+                const alternates = binding.alternates.map((alternate) => alternate.keys);
+                return (binding.keys ? [binding.keys, ...alternates] : alternates).flatMap((keys) =>
+                    WindowShortcuts.boundKey(binding, new ShortcutKeys(keys)),
+                );
+            });
     }
 
     /**
-     * The shell's binding of `binding`'s keys, or none for keys Windows has no
+     * The shell's binding of `keys` to `binding`'s command, or none for keys Windows has no
      * code for or that hold the Windows key, which are the system's. The keys
      * that step through recent tabs reach the interface, or a page, before the
      * shell takes them: Chromium drops the key-ups that follow a key-down the
      * browser takes from a document, and the switcher needs the release.
      */
-    private static boundKey(binding: ShortcutBinding): ShellShortcut[] {
-        const keys = binding.keys ? new ShortcutKeys(binding.keys) : null;
-        if (!keys || keys.code === null || keys.belongToSystem) return [];
+    private static boundKey(binding: ShortcutBinding, keys: ShortcutKeys): ShellShortcut[] {
+        if (keys.code === null || keys.belongToSystem) return [];
         return [
             {
                 command: binding.command.name,
@@ -244,7 +221,13 @@ export class WindowShortcuts {
         );
         if (!bound || (bound.yieldsToText && WindowShortcuts.editsText(document.activeElement))) return;
         event.preventDefault();
+        if (event.repeat && !this.repeats(bound.command)) return;
         this.ran(bound.command);
+    }
+
+    /** Whether holding the keys of what the table names `name` keeps running it. */
+    private repeats(name: string): boolean {
+        return this.bindings.some((binding) => binding.command.name === name && binding.repeatsWhileHeld);
     }
 
     /** A page kept the keys, so the window says how to run the command instead, as the Mac's does. */

@@ -459,7 +459,10 @@ internal sealed partial class SqliteConnection : IDisposable {
             if (ShortcutPreference.Named(Sqlite.ColumnText(statement, 1)) is { } preference)
                 preferences.Add(new(Sqlite.ColumnText(statement, 0), preference));
         });
-        return ShortcutOverrides.Restore(choices, preferences);
+        var repeats = new List<KeyValuePair<string, bool>>();
+        Rows("SELECT command, repeats FROM device_shortcut_repeat ORDER BY command", statement =>
+            repeats.Add(new(Sqlite.ColumnText(statement, 0), Sqlite.sqlite3_column_int(statement, 1) != 0)));
+        return ShortcutOverrides.Restore(choices, preferences, repeats);
     }
 
     /// The link preferences, each value that does not read keeping its
@@ -786,10 +789,16 @@ internal sealed partial class SqliteConnection : IDisposable {
     internal void WriteShortcuts(ShortcutOverrides shortcuts) {
         Execute("DELETE FROM device_shortcut");
         Execute("DELETE FROM device_shortcut_preference");
+        Execute("DELETE FROM device_shortcut_repeat");
         foreach (var (command, preference) in shortcuts.Preferences)
             Insert("INSERT INTO device_shortcut_preference(command, preference) VALUES(?,?)", statement => {
                 Bind(statement, 1, command);
                 Bind(statement, 2, preference.Name);
+            });
+        foreach (var (command, repeats) in shortcuts.Repeats)
+            Insert("INSERT INTO device_shortcut_repeat(command, repeats) VALUES(?,?)", statement => {
+                Bind(statement, 1, command);
+                Checked(Sqlite.sqlite3_bind_int64(statement, 2, repeats ? 1 : 0));
             });
         foreach (var (command, chord) in shortcuts.Chords)
             Insert("INSERT INTO device_shortcut(command, key, special, modifiers) VALUES(?,?,?,?)", statement => {

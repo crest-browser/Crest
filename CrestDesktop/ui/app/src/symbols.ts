@@ -356,6 +356,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     clock: Clock,
     "square.stack": Layers2,
     gearshape: Settings,
+    "filemenu.and.selection": SquareMenu,
     equal: Equal,
     "doc.on.clipboard": ClipboardPaste,
     "line.3.horizontal.decrease": ListFilter,

@@ -15,9 +15,9 @@ public sealed class NumberedSelectionTarget {
 
     #region Static Variables
 
-    public static readonly NumberedSelectionTarget Tab = new(Kinds.Tab, name: "tab",
+    public static readonly NumberedSelectionTarget Tab = new(Kinds.Tab, name: "tab", title: "Select Tab 1–9",
         choosing: (choices, index) => index < choices.Tabs.Count ? (choices.ShownSpaceId, choices.Tabs[index]) : null);
-    public static readonly NumberedSelectionTarget Space = new(Kinds.Space, name: "space",
+    public static readonly NumberedSelectionTarget Space = new(Kinds.Space, name: "space", title: "Select Space 1–9",
         choosing: (choices, index) => index < choices.Spaces.Count ? (choices.Spaces[index], null) : null);
 
     public static IReadOnlyList<NumberedSelectionTarget> All { get; } = [Tab, Space];
@@ -29,6 +29,10 @@ public sealed class NumberedSelectionTarget {
     public Kinds Kind { get; }
     public string Name { get; }
 
+    /// What the one row for every number of the target is called.
+    [Localized]
+    public string Title { get; }
+
     /// The Space, and the tab in it for a tab, at a zero-based position among
     /// what a window chooses from, or null when there is nothing there.
     private readonly Func<NumberedChoices, int, (Guid SpaceId, Guid? TabId)?> choosing;
@@ -37,9 +41,11 @@ public sealed class NumberedSelectionTarget {
 
     #region Constructors
 
-    private NumberedSelectionTarget(Kinds kind, string name, Func<NumberedChoices, int, (Guid SpaceId, Guid? TabId)?> choosing) {
+    private NumberedSelectionTarget(Kinds kind, string name, string title,
+        Func<NumberedChoices, int, (Guid SpaceId, Guid? TabId)?> choosing) {
         Kind = kind;
         Name = name;
+        Title = title;
         this.choosing = choosing;
     }
 

@@ -239,9 +239,7 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     }
 
     private async assign(command: BrowserCommand, keys: KeyCombination): Promise<void> {
-        const result = await this.session.core.query(
-            CheckShortcutAssignment({ command, keys, keysTitle: new ShortcutKeys(keys).text }),
-        );
+        const result = await this.session.core.query(CheckShortcutAssignment({ command, keys }));
         visitShortcutAssignment(result, this);
     }
 

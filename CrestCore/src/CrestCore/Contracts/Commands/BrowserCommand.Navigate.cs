@@ -12,14 +12,14 @@ public sealed partial class BrowserCommand {
         symbol: "chevron.backward", summary: "Goes back to the page before.",
         button: new(CommandButtonView.HistoryStep, FoldPriority: 11),
         shortcuts: ElseOnWindows(Character("[", Command), Special(ShortcutSpecialKey.LeftArrow, Option)),
-        actsOnPage: true,
+        alternates: [new(DevicePlatform.Mobile, Special(ShortcutSpecialKey.LeftArrow, Command))], actsOnPage: true,
         perform: PageHistoryDirection.Back.Step);
 
     public static readonly BrowserCommand Forward = new(Kinds.Forward, name: "forward", CommandSection.Navigate,
         title: "Forward", symbol: "chevron.forward", summary: "Goes forward to the page after.",
         button: new(CommandButtonView.HistoryStep, FoldPriority: 10),
         shortcuts: ElseOnWindows(Character("]", Command), Special(ShortcutSpecialKey.RightArrow, Option)),
-        actsOnPage: true,
+        alternates: [new(DevicePlatform.Mobile, Special(ShortcutSpecialKey.RightArrow, Command))], actsOnPage: true,
         perform: PageHistoryDirection.Forward.Step);
 
     public static readonly BrowserCommand ReloadPage = new(Kinds.ReloadPage, name: "reloadPage", CommandSection.Navigate,
@@ -43,6 +43,7 @@ public sealed partial class BrowserCommand {
         offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, availableWhen: ShowingWebPage,
         actsOnPage: true, shortTitle: "Reload", summary: "Loads the page again, or stops it loading.",
         button: new(CommandButtonView.Reload, FoldPriority: 3), formerNames: ["reload"],
+        standsFor: [ReloadPage, StopLoading],
         perform: run => (run.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage).Perform(run));
 
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",

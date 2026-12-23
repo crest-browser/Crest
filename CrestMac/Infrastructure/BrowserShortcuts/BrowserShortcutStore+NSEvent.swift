@@ -12,14 +12,6 @@ extension BrowserShortcutStore {
         guard shortcut.isValid else { return nil }
         let assigned = commands(assignedTo: shortcut)
         if !assigned.isEmpty { return assigned.first(where: isEnabled) }
-        // Match AppKit's implicit Shift for the default plus key equivalent.
-        if [.character("="), .character("+")].contains(shortcut.key),
-            shortcut.modifiers == .command || shortcut.modifiers == [.command, .shift],
-            self.shortcut(for: .zoomIn) == BrowserCommand.zoomIn.defaultShortcut,
-            isEnabled(.zoomIn)
-        {
-            return .zoomIn
-        }
-        return nil
+        return commands(alsoAnsweringTo: shortcut).first(where: isEnabled)
     }
 }

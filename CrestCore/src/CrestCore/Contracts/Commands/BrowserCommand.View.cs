@@ -18,7 +18,7 @@ public sealed partial class BrowserCommand {
     /// edge, and brings them back as they were.
     public static readonly BrowserCommand TogglePageOnly = new(Kinds.TogglePageOnly, name: "togglePageOnly",
         CommandSection.View, title: "Show Page Only", symbol: "rectangle.dashed",
-        shortcuts: [new(DevicePlatform.Desktop, Character("p", Command | Control), YieldsToOverrides: true)], menuTitle: "Page Only",
+        shortcuts: [new(DevicePlatform.Desktop, Character("p", Command | Control))], menuTitle: "Page Only",
         searchTerms: "page only focus hide chrome bars sidebar distraction", whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsLayoutEditor,
         perform: run => run.Request(new TogglePageOnly()));

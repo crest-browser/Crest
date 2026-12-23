@@ -123,10 +123,14 @@ final class BrowserShortcutSettingsModel {
 
     func replacePendingConflict() {
         guard let pendingConflict else { return }
-        _ = shortcuts.reassign(
-            pendingConflict.shortcut,
-            to: pendingConflict.command
-        )
+        if pendingConflict.resetsCommand {
+            shortcuts.reclaim(pendingConflict.command)
+        } else {
+            _ = shortcuts.reassign(
+                pendingConflict.shortcut,
+                to: pendingConflict.command
+            )
+        }
         self.pendingConflict = nil
         validationIssue = nil
     }
@@ -136,8 +140,11 @@ final class BrowserShortcutSettingsModel {
     }
 
     func reset(_ command: BrowserCommand) {
-        shortcuts.reset(command)
+        let result = shortcuts.reset(command)
         validationIssue = nil
+        guard let shortcut = command.defaultShortcut else { return }
+        result.apply(to: self, recording: shortcut, for: command)
+        pendingConflict?.resetsCommand = true
     }
 
     func resetAllCrestShortcuts() {

@@ -27,7 +27,7 @@ public sealed partial class BrowserCommand {
         CommandSection.SplitView, title: "Focus Next Split Card", symbol: "rectangle.righthalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.RightArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
-        availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
+        availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,
         perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Next, run));
 
     public static readonly BrowserCommand FocusPreviousSplitCard = new(Kinds.FocusPreviousSplitCard,
@@ -35,7 +35,7 @@ public sealed partial class BrowserCommand {
         symbol: "rectangle.lefthalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.LeftArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
-        availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
+        availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,
         perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Previous, run));
 
     // A fixed-direction arrow, not a mirroring backward or forward one: the
@@ -48,14 +48,14 @@ public sealed partial class BrowserCommand {
         CommandSection.SplitView, title: "Move Split Card Left", symbol: "arrow.left.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
-        availableWhen: ShowingSplit,
+        availableWhen: ShowingSplit, repeatsWhileHeld: true,
         perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.LeftOffset, run));
 
     public static readonly BrowserCommand MoveSplitCardRight = new(Kinds.MoveSplitCardRight, name: "moveSplitCardRight",
         CommandSection.SplitView, title: "Move Split Card Right", symbol: "arrow.right.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
-        availableWhen: ShowingSplit,
+        availableWhen: ShowingSplit, repeatsWhileHeld: true,
         perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.RightOffset, run));
 
     public static readonly BrowserCommand RemoveTabFromSplit = new(Kinds.RemoveTabFromSplit, name: "removeTabFromSplit",

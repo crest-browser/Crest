@@ -170,6 +170,8 @@ public sealed class ShortcutStoreTests {
             Assert.Empty(app.Send(new ChooseShortcutPreference(BrowserCommand.NewTab, ShortcutPreference.PreferWebsite))
                 .OfType<ShortcutsChanged>());
             Assert.False(preferred[BrowserCommand.NewTab].ChoosesPreference);
+            Assert.False(preferred[BrowserCommand.CloseTabOrWindow].RepeatsWhileHeld);
+            app.Send(new ChooseShortcutRepeat(BrowserCommand.CloseTabOrWindow, RepeatsWhileHeld: true));
 
             // Keys a text field edits with stay the field's first, whatever the command prefers.
             var undo = Bindings(app.Send(new AssignShortcut(BrowserCommand.ReopenClosedTab, Typed("z", ShortcutModifiers.Command))));
@@ -185,6 +187,7 @@ public sealed class ShortcutStoreTests {
         Assert.Null(restored[BrowserCommand.ShowHistory].Keys);
         Assert.Equal(Typed("t", ShortcutModifiers.Command), restored[BrowserCommand.NewTab].Keys);
         Assert.Equal(ShortcutPreference.PreferWebsite, restored[BrowserCommand.ToggleSidebar].Preference);
+        Assert.True(restored[BrowserCommand.CloseTabOrWindow].RepeatsWhileHeld);
         Assert.Equal(ShortcutPreference.UseBoth,
             Bindings(relaunched.Send(new ResetShortcut(BrowserCommand.ToggleSidebar)))[BrowserCommand.ToggleSidebar].Preference);
 
@@ -193,5 +196,33 @@ public sealed class ShortcutStoreTests {
         Assert.False(cleared.IsCustomized);
         Assert.All(cleared.Bindings, binding => Assert.False(binding.IsCustomized));
         Assert.Empty(relaunched.Send(new ResetShortcuts()).OfType<ShortcutsChanged>());
+    }
+
+    /// Resetting a command whose default keys another now holds waits for the
+    /// person, and confirming takes them, so no chord ever has two holders.
+    [Fact]
+    public void ResettingNeverLeavesTwoCommandsHoldingOneChord() {
+        using var directory = new StorageDirectory();
+        var (app, _, _) = DeviceApp(directory);
+        using var disposal = app;
+        app.Send(new AdoptShortcuts(null));
+        var newTab = Typed("t", ShortcutModifiers.Command);
+        app.Send(new ReassignShortcut(BrowserCommand.ShowDownloads, newTab));
+        Assert.Equal([BrowserCommand.ShowDownloads], Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
+            app.Send(new ResetShortcut(BrowserCommand.NewTab))).Rejection).Commands);
+        var question = Assert.IsType<SettingsConfirmedCommit>(app.Query(new CheckShortcutReset(BrowserCommand.NewTab)));
+        var reclaimed = Bindings(app.Send(question.Intent));
+        Assert.Equal(newTab, reclaimed[BrowserCommand.NewTab].Keys);
+        Assert.Null(reclaimed[BrowserCommand.ShowDownloads].Keys);
+
+        // A row of numbers moves as one, and asks for the chords others hold.
+        var numbers = new AssignNumberedShortcuts(NumberedSelectionTarget.Tab, ShortcutModifiers.Command | ShortcutModifiers.Option, false);
+        app.Send(new AssignShortcut(BrowserCommand.ShowArchive, Typed("4", numbers.Modifiers)));
+        Assert.Equal([BrowserCommand.ShowArchive], Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() => app.Send(numbers)).Rejection)
+            .Commands);
+        var moved = Assert.Single(app.Send(numbers with { TakesKeys = true }).OfType<ShortcutsChanged>());
+        Assert.Equal(numbers.Modifiers, moved.Numbered[0].Modifiers);
+        Assert.All(moved.Bindings.Where(binding => binding.Keys is not null).GroupBy(binding => binding.Keys),
+            held => Assert.Single(held));
     }
 }

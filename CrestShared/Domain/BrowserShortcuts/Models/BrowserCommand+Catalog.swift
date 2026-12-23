@@ -35,6 +35,13 @@ extension BrowserCommand {
     }
 }
 
+extension FixedShortcut {
+    /// The keys this device keeps for it, if any.
+    var shortcut: BrowserShortcut? {
+        shortcuts.first { $0.platform == .current }.map { BrowserShortcut($0.keys) }
+    }
+}
+
 // MARK: - Identifiable
 
 extension BrowserCommand: Identifiable {

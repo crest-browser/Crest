@@ -9,7 +9,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Spaces, title: "Previous Space", symbol: "chevron.up",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
-        spaceDirection: AdjacentDirection.Previous,
+        spaceDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
         });
@@ -18,7 +18,7 @@ public sealed partial class BrowserCommand {
         title: "Next Space", symbol: "chevron.down",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
-        spaceDirection: AdjacentDirection.Next,
+        spaceDirection: AdjacentDirection.Next, repeatsWhileHeld: true,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
         });

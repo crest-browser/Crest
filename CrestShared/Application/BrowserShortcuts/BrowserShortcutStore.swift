@@ -90,6 +90,23 @@ final class BrowserShortcutStore {
         core.state.shortcuts[command]?.yieldsToTextEditing == true
     }
 
+    /// Whether holding `command`'s keys keeps running it.
+    func repeatsWhileHeld(_ command: BrowserCommand) -> Bool {
+        core.state.shortcuts[command]?.repeatsWhileHeld ?? command.repeatsWhileHeld
+    }
+
+    /// The other chords `command` answers to while it holds its default one.
+    func alternates(for command: BrowserCommand) -> [BrowserShortcut] {
+        core.state.shortcuts[command]?.alternates.compactMap { BrowserShortcut(boundKeys: $0.keys) } ?? []
+    }
+
+    /// The commands `shortcut` is a second chord of.
+    func commands(alsoAnsweringTo shortcut: BrowserShortcut) -> [BrowserCommand] {
+        let keys = shortcut.keys
+        return core.state.shortcutBindings.filter { binding in binding.alternates.contains { $0.keys == keys } }
+            .map(\.command)
+    }
+
     func commands(assignedTo shortcut: BrowserShortcut) -> [BrowserCommand] {
         let keys = shortcut.keys
         return core.state.shortcutBindings.filter { $0.keys == keys }.map(\.command)
@@ -117,8 +134,17 @@ final class BrowserShortcutStore {
         _ = answer(UnassignShortcut(command: command))
     }
 
-    func reset(_ command: BrowserCommand) {
-        _ = answer(ResetShortcut(command: command))
+    /// Puts `command` back on its defaults unless another command holds its
+    /// default keys.
+    @discardableResult
+    func reset(_ command: BrowserCommand) -> any BrowserShortcutAssignmentResult {
+        answer(ResetShortcut(command: command))
+    }
+
+    /// Puts `command` back on its defaults, taking its default keys from every
+    /// command that holds them.
+    func reclaim(_ command: BrowserCommand) {
+        _ = answer(ReclaimShortcut(command: command))
     }
 
     func resetAll() {
@@ -131,6 +157,8 @@ final class BrowserShortcutStore {
             return BrowserShortcutAssigned()
         } catch .shortcutInUse(let refusal) {
             return BrowserShortcutInUse(commands: refusal.commands)
+        } catch .shortcutIsFixed(let refusal) {
+            return BrowserShortcutReserved(shortcut: refusal.shortcut)
         } catch .invalidShortcut {
             return BrowserShortcutInvalid()
         } catch {

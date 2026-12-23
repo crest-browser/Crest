@@ -68,9 +68,9 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ArchiveTab = new(Kinds.ArchiveTab, name: "archiveTab", CommandSection.Tabs,
         title: "Archive Tab", symbol: "archivebox",
         shortcuts: [
-            new(DevicePlatform.Desktop, Character("e", Command | Shift), YieldsToOverrides: true),
-            new(DevicePlatform.Mobile, Character("e", Command), YieldsToOverrides: false),
-            new(DevicePlatform.Windows, Character("e", Command | Shift), YieldsToOverrides: false)
+            new(DevicePlatform.Desktop, Character("e", Command | Shift)),
+            new(DevicePlatform.Mobile, Character("e", Command)),
+            new(DevicePlatform.Windows, Character("e", Command | Shift))
         ],
         availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false } shown && !shown.Placement.IsDurable,
         perform: run => {
@@ -94,12 +94,11 @@ public sealed partial class BrowserCommand {
             }
         });
 
-    // Clear with Option: it archives the shown tab too. It came after people
-    // could customize, so it yields to keys someone already chose.
+    // Clear with Option: it archives the shown tab too.
     public static readonly BrowserCommand ClearAllTabs = new(Kinds.ClearAllTabs, name: "clearAllTabs", CommandSection.Tabs,
         title: "Clear All Tabs", symbol: "sparkles",
         shortcuts: [.. DevicePlatform.All.Select(platform =>
-            new ShortcutDefault(platform, Character("k", Command | Shift | Option), YieldsToOverrides: true))],
+            new ShortcutDefault(platform, Character("k", Command | Shift | Option)))],
         searchTerms: "clean archive unpinned open tabs every current", optionAlternate: true,
         perform: run => {
             if (run.WindowId is { } windowId && run.ShownSpace is { } space) {
@@ -125,7 +124,8 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand PreviousTab = new(Kinds.PreviousTab, name: "previousTab", CommandSection.Tabs,
         title: "Previous Tab", symbol: "chevron.up",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.UpArrow, Command | Option), Special(ShortcutSpecialKey.PageUp, Command)),
-        searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true,
+        alternates: [new(DevicePlatform.Mobile, Character("[", Command | Shift))],
+        searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true, repeatsWhileHeld: true,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentTab(windowId, AdjacentDirection.Previous));
         });
@@ -133,7 +133,8 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand NextTab = new(Kinds.NextTab, name: "nextTab", CommandSection.Tabs,
         title: "Next Tab", symbol: "chevron.down",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.DownArrow, Command | Option), Special(ShortcutSpecialKey.PageDown, Command)),
-        searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true,
+        alternates: [new(DevicePlatform.Mobile, Character("]", Command | Shift))],
+        searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true, repeatsWhileHeld: true,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentTab(windowId, AdjacentDirection.Next));
         });
@@ -143,6 +144,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Tabs, title: "Most Recent Tab", symbol: "arrow.left.arrow.right",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.Tab, Control), Special(ShortcutSpecialKey.Tab, Command)),
         searchTerms: "toggle recent switch tabs", reservedFromPages: true, recentTabDirection: AdjacentDirection.Next,
+        repeatsWhileHeld: true,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowMostRecentTab(windowId));
         });
@@ -152,11 +154,11 @@ public sealed partial class BrowserCommand {
         symbol: "arrow.left.arrow.right",
         shortcuts: [
             .. ApplePlatforms.Select(platform =>
-                new ShortcutDefault(platform, Special(ShortcutSpecialKey.Tab, Control | Shift), YieldsToOverrides: true)),
-            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.Tab, Command | Shift), YieldsToOverrides: false)
+                new ShortcutDefault(platform, Special(ShortcutSpecialKey.Tab, Control | Shift))),
+            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.Tab, Command | Shift))
         ],
         searchTerms: "toggle recent switch tabs oldest back", reservedFromPages: true,
-        recentTabDirection: AdjacentDirection.Previous,
+        recentTabDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowLeastRecentTab(windowId));
         });

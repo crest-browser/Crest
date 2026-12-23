@@ -79,20 +79,10 @@ extension BrowserShortcutValidationIssue {
             switch self {
             case .invalidShortcut:
                 BrowserShortcutSettingsPresentation.invalidShortcut
-            case .reservedByCrest(let shortcut, let commands):
-                "\(shortcut.displayString(locale: locale)) is reserved by Crest for \(localizedCommandList(commands, locale: locale))."
+            case .reservedByCrest(let shortcut, let holder):
+                "\(shortcut.displayString(locale: locale)) is reserved by Crest for \(BrowserShortcutLocalization.string(holder.title, locale: locale))."
             }
         return BrowserShortcutLocalization.resource(resource, locale: locale)
-    }
-
-    private func localizedCommandList(
-        _ commands: [BrowserCommand],
-        locale: Locale
-    ) -> String {
-        BrowserShortcutLocalization.list(
-            commands.map { $0.title(locale: locale) },
-            locale: locale
-        )
     }
 }
 

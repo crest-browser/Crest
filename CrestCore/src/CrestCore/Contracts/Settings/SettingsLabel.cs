@@ -155,6 +155,10 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel ShortcutAssignedMultiple = new(name: "shortcutAssignedMultiple",
         text: "%@ is assigned to %@. Replacing it will clear the shortcut from those commands.");
 
+    /// Warning when the platform keeps the recorded shortcut for itself.
+    public static readonly SettingsLabel ShortcutReservedByCrest = new(name: "shortcutReservedByCrest",
+        text: "%@ is reserved by Crest for %@.");
+
     // Feature Flags
 
     /// Shown when the engine's feature flags page cannot be displayed.
@@ -527,7 +531,7 @@ public sealed class SettingsLabel {
         ShortcutActionsForCommand, ShortcutAlreadyInUse, ReplaceExistingShortcut, ResetAllShortcutsQuestion,
         ResetAllShortcutsMessage, ResetCrestShortcuts, ShortcutGuidance, InvalidShortcutWithCommand,
         InvalidShortcutWithCtrl, TypeShortcut, ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
-        ShortcutAssignedSingle, ShortcutAssignedMultiple, FeatureFlagsUnavailable, ChromiumFeatureFlags,
+        ShortcutAssignedSingle, ShortcutAssignedMultiple, ShortcutReservedByCrest, FeatureFlagsUnavailable, ChromiumFeatureFlags,
         ResetSettingToDefault, ResetToDefault, Reset, ResetGroupToDefaults, Points, Borderless, Off, Full, Snap, NoneOfColor,
         Strong, Neutral, Accent, Thin, Compact, StandardSize, Comfortable, Large, Opaque, CustomValue, CustomAccent,
         ResetLookAndFeelQuestion, ResetLookAndFeelMessage, ResetAll, DefaultNamed, DefaultOn, DefaultOff, On,

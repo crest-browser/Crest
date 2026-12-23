@@ -51,7 +51,8 @@ internal sealed class DevicePart {
         [
             "CREATE TABLE IF NOT EXISTS device_shortcut (command TEXT PRIMARY KEY, key TEXT, special INTEGER NOT NULL, "
                 + "modifiers INTEGER NOT NULL)",
-            "CREATE TABLE IF NOT EXISTS device_shortcut_preference (command TEXT PRIMARY KEY, preference TEXT NOT NULL)"
+            "CREATE TABLE IF NOT EXISTS device_shortcut_preference (command TEXT PRIMARY KEY, preference TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_shortcut_repeat (command TEXT PRIMARY KEY, repeats INTEGER NOT NULL)"
         ],
         (records, other) => records.Shortcuts.SameAs(other.Shortcuts),
         (store, records, _) => store.WriteShortcuts(records.Shortcuts));

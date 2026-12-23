@@ -92,7 +92,7 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
     }
 
     func shortcut(for command: BrowserCommand) -> BrowserShortcut? {
-        shortcuts?.shortcut(for: command) ?? command.defaultShortcut
+        shortcuts.map { $0.shortcut(for: command) } ?? command.defaultShortcut
     }
 
     // MARK: - Actions - Page

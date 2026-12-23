@@ -49,15 +49,10 @@ struct MobileBrowserCommands: Commands {
 
             Divider()
 
-            // The arrow aliases are second chords for commands the table
-            // already carries, and the store holds exactly one binding per
-            // command. They stay literal on purpose: people with a hardware
-            // keyboard on iPad expect ⌘←/→ for history, and rebinding
-            // "Back" should not take that away.
             button(.back)
-            alias(.back, "Back (Arrow)", .leftArrow, modifiers: .command)
+            alias(.back, "Back (Arrow)")
             button(.forward)
-            alias(.forward, "Forward (Arrow)", .rightArrow, modifiers: .command)
+            alias(.forward, "Forward (Arrow)")
             button(.reloadPage)
             button(.stopLoading)
             button(.reloadFromOrigin)
@@ -75,8 +70,8 @@ struct MobileBrowserCommands: Commands {
 
             button(.previousTab)
             button(.nextTab)
-            alias(.previousTab, "Previous Tab (Bracket)", "[", modifiers: [.command, .shift])
-            alias(.nextTab, "Next Tab (Bracket)", "]", modifiers: [.command, .shift])
+            alias(.previousTab, "Previous Tab (Bracket)")
+            alias(.nextTab, "Next Tab (Bracket)")
             button(.mostRecentTab)
             button(.mostRecentTabBackward)
 
@@ -189,17 +184,17 @@ struct MobileBrowserCommands: Commands {
         }
     }
 
-    /// A second chord for `command`, which runs and enables as the command's
-    /// own item does.
-    private func alias(
-        _ command: BrowserCommand, _ title: LocalizedStringResource, _ key: KeyEquivalent,
-        modifiers: EventModifiers
-    ) -> some View {
-        Button(title, systemImage: command.symbol) {
-            context?.perform(command)
+    /// The second chord `command` answers to while it holds its default one,
+    /// which runs and enables as the command's own item does.
+    @ViewBuilder
+    private func alias(_ command: BrowserCommand, _ title: LocalizedStringResource) -> some View {
+        if let alternate = shortcuts.alternates(for: command).first {
+            Button(title, systemImage: command.symbol) {
+                context?.perform(command)
+            }
+            .keyboardShortcut(alternate.keyboardShortcut)
+            .disabled(context?.canPerform(command) != true)
         }
-        .keyboardShortcut(key, modifiers: modifiers)
-        .disabled(context?.canPerform(command) != true)
     }
 
     private func shortcut(

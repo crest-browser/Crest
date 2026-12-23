@@ -48,7 +48,7 @@ extension BrowserMacShell {
             (NSApp.keyWindow?.firstResponder as? ShortcutRecorderButton)?.isRecording != true,
             let shortcut = BrowserShortcut(event: event), shortcut.isValid
         else { return false }
-        if shortcut == BrowserShortcut(key: .character("q"), modifiers: .command) {
+        if shortcut == FixedShortcut.quit.shortcut {
             confirmPersonsQuit()
             return true
         }
@@ -57,7 +57,7 @@ extension BrowserMacShell {
         // so it cycles here for every page.
         if BrowserMacWindowCycling.cycle(for: event) { return true }
         // The application menu runs Settings once a page lets the key go.
-        if !stage.pageSeesFirst, shortcut == BrowserShortcut(key: .character(","), modifiers: .command) {
+        if !stage.pageSeesFirst, shortcut == FixedShortcut.settings.shortcut {
             BrowserMacApplicationAction.settings.perform(in: self)
             return true
         }
@@ -68,6 +68,7 @@ extension BrowserMacShell {
         if let command = application.shortcuts.command(for: event, isEnabled: canPerform) {
             if stage.viewSeesFirst, application.shortcuts.yieldsToTextEditing(command) { return false }
             if stage.pageSeesFirst, !runsBeforePage(command, pressed: event, shortcut: shortcut) { return false }
+            if event.isARepeat, !application.shortcuts.repeatsWhileHeld(command) { return true }
             if let direction = command.recentTabDirection,
                 recentTabSwitcher.begin(direction: RecentTabSwitchDirection(direction))
             {
@@ -110,9 +111,10 @@ extension BrowserMacShell {
     func menuBarReceives(_ event: NSEvent, editMenu: NSMenu?) -> Bool {
         if pageKeptShortcut.pageLetGo(event) { return true }
         guard let application, event.type == .keyDown, let shortcut = BrowserShortcut(event: event),
-            let command = application.shortcuts.command(for: shortcut, isEnabled: canPerform),
-            application.shortcuts.yieldsToTextEditing(command)
+            let command = application.shortcuts.command(for: shortcut, isEnabled: canPerform)
         else { return false }
+        let leavesOutRepeat = event.isARepeat && !application.shortcuts.repeatsWhileHeld(command)
+        guard application.shortcuts.yieldsToTextEditing(command) else { return leavesOutRepeat }
         if (NSApp.keyWindow?.firstResponder as? NSView)?.inputContext != nil, let editMenu,
             let item = editMenu.items.first(where: { BrowserShortcut(keyEquivalentOf: $0) == shortcut })
         {
@@ -121,7 +123,7 @@ extension BrowserMacShell {
                 return true
             }
         }
-        perform(command)
+        if !leavesOutRepeat { perform(command) }
         return true
     }
 

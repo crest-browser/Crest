@@ -145,6 +145,10 @@ public sealed partial class BrowserCommand {
     [Localized(Argument = nameof(Number))]
     public string Title { get; }
 
+    /// The title with the number it carries, for text the core writes itself.
+    internal string NumberedTitle => Number is { } number
+        ? Title.Replace("%lld", Digit(number), StringComparison.Ordinal) : Title;
+
     /// What its button's tile and settings call the command where the title
     /// says more than a tile needs, or null where they call it by its title.
     [Localized]
@@ -179,8 +183,23 @@ public sealed partial class BrowserCommand {
 
     public int? Number { get; }
 
-    /// The default keys on each platform that has one.
+    /// The default keys on each platform that has one. A default never takes
+    /// keys a person gave another command.
     public IReadOnlyList<ShortcutDefault> DefaultShortcuts { get; }
+
+    /// The other chords the command answers to while it holds its default keys,
+    /// such as the keypad's for zooming. They give way to a person's choice.
+    public IReadOnlyList<ShortcutDefault> AlternateShortcuts { get; }
+
+    /// The two commands this one is a button for: the one it runs on a page at
+    /// rest, then the one it runs on a page still loading. It has no keys of
+    /// its own, so it shows theirs. Empty for every other command.
+    public IReadOnlyList<BrowserCommand> StandsFor { get; }
+
+    /// Whether holding the command's keys runs it again and again until a
+    /// person chooses otherwise: for stepping through something, such as tabs
+    /// or zoom. Everything else runs once however long its keys are held.
+    public bool RepeatsWhileHeld { get; }
 
     /// Where the command stands among the actions the palette offers before
     /// anything is typed, counting from one, or null when it waits to be typed.
@@ -281,7 +300,8 @@ public sealed partial class BrowserCommand {
         AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
-        string? summary = null, CommandButton? button = null, bool standsInLayout = true) {
+        string? summary = null, CommandButton? button = null, bool standsInLayout = true, bool repeatsWhileHeld = false,
+        IReadOnlyList<ShortcutDefault>? alternates = null, IReadOnlyList<BrowserCommand>? standsFor = null) {
         Kind = kind;
         Name = name;
         FormerNames = formerNames ?? [];
@@ -296,6 +316,9 @@ public sealed partial class BrowserCommand {
         Selects = selects;
         Number = number;
         DefaultShortcuts = shortcuts ?? [];
+        AlternateShortcuts = alternates ?? [];
+        StandsFor = standsFor ?? [];
+        RepeatsWhileHeld = repeatsWhileHeld;
         PaletteRest = paletteRest;
         OffersInPalette = offersInPalette;
         OffersInShortcuts = offersInShortcuts;
@@ -329,6 +352,9 @@ public sealed partial class BrowserCommand {
     /// The command's default on `platform`, or null when it has none there.
     public ShortcutDefault? DefaultShortcut(DevicePlatform platform) =>
         DefaultShortcuts.FirstOrDefault(shortcut => shortcut.Platform == platform);
+
+    /// The digit a numbered command is held under, with `modifiers`.
+    internal KeyCombination NumberKeys(ShortcutModifiers modifiers) => Character(Digit(Number ?? 0), modifiers);
 
     /// Whether `platform` supports the command, by its capabilities.
     public bool SupportsPlatform(DevicePlatform platform) {
@@ -388,14 +414,14 @@ public sealed partial class BrowserCommand {
     /// The same keys on every platform. Command is each platform's shortcut
     /// key, so most commands read the same on Windows.
     private static IReadOnlyList<ShortcutDefault> Everywhere(KeyCombination keys) =>
-        [.. DevicePlatform.All.Select(platform => new ShortcutDefault(platform, keys, YieldsToOverrides: false))];
+        [.. DevicePlatform.All.Select(platform => new ShortcutDefault(platform, keys))];
 
     /// `keys` on the Mac and iPad, and on Windows `windows`: the keys its
     /// browsers use for the command, or none where the Apple keys would be the
     /// system's there or would type a character on some keyboards.
     private static IReadOnlyList<ShortcutDefault> ElseOnWindows(KeyCombination keys, KeyCombination? windows) => [
-        .. ApplePlatforms.Select(platform => new ShortcutDefault(platform, keys, YieldsToOverrides: false)),
-        .. windows is null ? [] : new[] { new ShortcutDefault(DevicePlatform.Windows, windows, YieldsToOverrides: false) }
+        .. ApplePlatforms.Select(platform => new ShortcutDefault(platform, keys)),
+        .. windows is null ? [] : new[] { new ShortcutDefault(DevicePlatform.Windows, windows) }
     ];
 
     private static KeyCombination Character(string character, ShortcutModifiers modifiers) => new(character, false, modifiers);

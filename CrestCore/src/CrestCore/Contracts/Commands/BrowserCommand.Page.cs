@@ -19,16 +19,15 @@ public sealed partial class BrowserCommand {
         });
 
     // The Mac steps through matches from its menus, and Windows with F3, as its
-    // browsers do; iPad has neither. The Mac's came after people could
-    // customize, so they yield to keys someone already chose.
+    // browsers do; iPad has neither.
     public static readonly BrowserCommand FindNext = new(Kinds.FindNext, name: "findNext", CommandSection.Page,
         title: "Find Next", symbol: "chevron.down", searchTerms: "next match search again",
         shortcuts: [
-            new(DevicePlatform.Desktop, Character("g", Command), YieldsToOverrides: true),
-            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, ShortcutModifiers.None), YieldsToOverrides: false)
+            new(DevicePlatform.Desktop, Character("g", Command)),
+            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, ShortcutModifiers.None))
         ],
         availableWhen: (facts, page) => ShowingWebPage(facts, page) && (page?.CanFindAgain ?? true),
-        actsOnPage: true, waitsInPaletteUntilAvailable: true,
+        actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
         perform: run => {
             if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
                 && run.PageAllows(facts => facts.CanFindAgain)) {
@@ -39,11 +38,11 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand FindPrevious = new(Kinds.FindPrevious, name: "findPrevious", CommandSection.Page,
         title: "Find Previous", symbol: "chevron.up", searchTerms: "previous match search again back",
         shortcuts: [
-            new(DevicePlatform.Desktop, Character("g", Command | Shift), YieldsToOverrides: true),
-            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, Shift), YieldsToOverrides: false)
+            new(DevicePlatform.Desktop, Character("g", Command | Shift)),
+            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, Shift))
         ],
         availableWhen: (facts, page) => ShowingWebPage(facts, page) && (page?.CanFindAgain ?? true),
-        actsOnPage: true, waitsInPaletteUntilAvailable: true,
+        actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
         perform: run => {
             if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
                 && run.PageAllows(facts => facts.CanFindAgain)) {
@@ -54,18 +53,26 @@ public sealed partial class BrowserCommand {
     // Windows keyboards type + with Shift, so Windows zooms in on Ctrl and =, as its browsers do.
     public static readonly BrowserCommand ZoomIn = new(Kinds.ZoomIn, name: "zoomIn", CommandSection.Page, title: "Zoom In",
         symbol: "plus.magnifyingglass", shortcuts: ElseOnWindows(Character("+", Command), Character("=", Command)),
+        // Plus is typed with Shift on the key that types =, and either half of that press zooms.
+        alternates: [
+            new(DevicePlatform.Desktop, Character("=", Command)), new(DevicePlatform.Desktop, Character("=", Command | Shift)),
+            new(DevicePlatform.Desktop, Character("+", Command | Shift)), new(DevicePlatform.Windows, Character("=", Command | Shift)),
+            new(DevicePlatform.Windows, Special(ShortcutSpecialKey.KeypadPlus, Command))
+        ],
         actsOnPage: true,
-        availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport),
+        availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport), repeatsWhileHeld: true,
         perform: PageZoomStep.In.Apply);
 
     public static readonly BrowserCommand ZoomOut = new(Kinds.ZoomOut, name: "zoomOut", CommandSection.Page,
         title: "Zoom Out", symbol: "minus.magnifyingglass", shortcuts: Everywhere(Character("-", Command)),
+        alternates: [new(DevicePlatform.Windows, Special(ShortcutSpecialKey.KeypadMinus, Command))],
         actsOnPage: true,
-        availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport),
+        availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport), repeatsWhileHeld: true,
         perform: PageZoomStep.Out.Apply);
 
     public static readonly BrowserCommand ActualSize = new(Kinds.ActualSize, name: "actualSize", CommandSection.Page,
         title: "Actual Size", symbol: "1.magnifyingglass", shortcuts: Everywhere(Character("0", Command)),
+        alternates: [new(DevicePlatform.Windows, Special(ShortcutSpecialKey.KeypadZero, Command))],
         searchTerms: "reset zoom zero", actsOnPage: true,
         availableWhen: (_, page) => page is null || (page.HasDocument && !page.HasDeveloperViewport),
         perform: PageZoomStep.Reset.Apply);

@@ -153,13 +153,13 @@ extension ShortcutSpecialKey {
 
     /// The key's glyph, or its name where no glyph stands for it.
     func displayString(locale: Locale = .current) -> String {
-        glyph ?? title.map { BrowserShortcutLocalization.string($0, locale: locale) } ?? name
+        glyph ?? appleName?.title.map { BrowserShortcutLocalization.string($0, locale: locale) } ?? name
     }
 
-    /// How assistive technology reads the key; a key without a spoken name is
-    /// read by its name.
+    /// How assistive technology reads the key; a function key is read as its
+    /// glyph.
     func spokenDescription(locale: Locale = .current) -> String {
-        spokenName.map { BrowserShortcutLocalization.string($0, locale: locale) } ?? name
+        appleName.map { BrowserShortcutLocalization.string($0.spokenName, locale: locale) } ?? glyph ?? name
     }
 
     var spokenDescription: String {

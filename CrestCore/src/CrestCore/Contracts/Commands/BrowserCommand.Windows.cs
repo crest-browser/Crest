@@ -12,7 +12,7 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand NewBlankWindow = new(Kinds.NewBlankWindow, name: "newBlankWindow",
         CommandSection.Windows, title: "New Blank Window", symbol: "macwindow.badge.plus",
-        shortcuts: [new(DevicePlatform.Desktop, Character("n", Command | Option), YieldsToOverrides: true)],
+        shortcuts: [new(DevicePlatform.Desktop, Character("n", Command | Option))],
         searchTerms: "temporary disposable unsynced window",
         supportedOn: platform => platform.SupportsBlankWindows,
         availableWhen: (facts, _) => facts.ShowsSpace && !facts.IsPrivate, reservedFromPages: true,
@@ -25,8 +25,8 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand NewQuickWindow = new(Kinds.NewQuickWindow, name: "newQuickWindow",
         CommandSection.Windows, title: "New Quick Window", symbol: "macwindow.badge.plus",
         shortcuts: [
-            new(DevicePlatform.Desktop, Character("n", Command | Option | Shift), YieldsToOverrides: true),
-            new(DevicePlatform.Mobile, Character("n", Command | Option), YieldsToOverrides: false)
+            new(DevicePlatform.Desktop, Character("n", Command | Option | Shift)),
+            new(DevicePlatform.Mobile, Character("n", Command | Option))
         ],
         searchTerms: "little arc quick lookup",
         availableWhen: ShowingSpace, reservedFromPages: true, runsWithoutWindow: true,
