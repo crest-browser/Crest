@@ -68,7 +68,7 @@ public sealed partial class ShortcutOverrides {
         IReadOnlyList<BrowserCommand> holders = [
             .. catalog.Offered.Where(other => other.Selects != target && Effective(other, catalog) is { } chord && taken.Contains(chord))
         ];
-        if (holders.Count > 0 && !takesKeys) throw new Rejected(new ShortcutInUse(holders));
+        if (holders.Count > 0 && !takesKeys) throw new Rejected(new ShortcutInUse(holders, Fixed: null));
         return holders.Aggregate(this, (revised, holder) => revised.Setting(holder, null, catalog));
     }
 

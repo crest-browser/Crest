@@ -51,7 +51,7 @@ final class BrowserWindowTitleBarSurfaceView: NSView {
         let item = NSMenuItem(
             title: String(localized: command.menuTitle ?? command.title), action: #selector(customizeLayout),
             keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: command.symbol, accessibilityDescription: nil)
+        item.show(symbol: command.symbol)
         item.target = self
         item.isEnabled = layoutCommands.actions.canPerform(command)
         item.setKeys(layoutCommands.menuKeys(of: command))

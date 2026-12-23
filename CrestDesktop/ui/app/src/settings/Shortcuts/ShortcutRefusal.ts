@@ -26,7 +26,7 @@ export class ShortcutRefusal extends RejectionResponder<RefusedShortcut, Shortcu
     // #region Actions - Asking
 
     public override shortcutInUse(refusal: ShortcutInUse, { request, caps }: RefusedShortcut): ShortcutQuestion {
-        return new KeysInUseQuestion(request, caps, refusal.commands);
+        return new KeysInUseQuestion(request, caps, refusal);
     }
 
     public override shortcutIsFixed(refusal: ShortcutIsFixed, { request, caps }: RefusedShortcut): ShortcutQuestion {

@@ -19,7 +19,8 @@ public sealed partial class TabMenuAction {
     /// address when it does.
     public static readonly TabMenuAction CopyLinkUrl = Requesting(name: "copyLinkUrl", MenuLabel.CopyLinkUrl, symbol: "link",
         subject => new CopyLinkUrls([CopiedLink.FromUrl(subject.Scope.App, subject.Scope.Address(subject.Tab)!, subject.Tab.DisplayTitle)]),
-        offers: subject => subject.Tab.Surface.ShowsPage, enables: subject => subject.Scope.Address(subject.Tab) is not null);
+        offers: subject => subject.Tab.Surface.ShowsPage, enables: subject => subject.Scope.Address(subject.Tab) is not null,
+        command: BrowserCommand.CopyPageLink);
 
     /// Starts renaming the tab where it stands.
     public static readonly TabMenuAction Rename = Requesting(name: "rename", MenuLabel.RenameTab, symbol: "pencil",

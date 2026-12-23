@@ -349,6 +349,11 @@ public sealed class DeviceLayoutChangeTests {
         }
         Assert.Equal([LayoutPart.Of(BrowserCommand.ToggleLibrary), LayoutPart.Of(BrowserCommand.ReloadOrStop), new(LayoutPieceKind.SpaceSwitcher),
             new(LayoutPieceKind.PinnedExtensions), LayoutPart.Of(BrowserCommand.Forward), LayoutPart.Of(BrowserCommand.Back)], folded);
+        // A wide piece that folds last leaves room for those that went before it.
+        var back = row.Pieces().Single(piece => piece.Parts.SequenceEqual([LayoutPart.Of(BrowserCommand.Back)])).Id;
+        var wide = measures.Select(measure => measure.ComponentId == back ? measure with { Least = 1000, Full = 1000 } : measure).ToList();
+        var standing = app.Query(new PlaceRow(row, 40 * (row.Pieces().Count() - 1), 0, Folds: true, 0, kept, wide, KeepsInReach: false)).Spots;
+        Assert.Equal([back], standing.Where(spot => spot.IsFolded).Select(spot => spot.ComponentId));
     }
 
     [Fact]

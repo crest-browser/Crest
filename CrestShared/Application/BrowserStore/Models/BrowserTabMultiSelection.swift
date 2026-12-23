@@ -89,6 +89,7 @@ final class BrowserTabMultiSelection {
     ) {
         guard let target = units.firstIndex(where: { $0.contains(id) }) else { return }
         interactionRevision &+= 1
+        if command || shift { forgetPressAway(from: activeItem, units: units) }
         focusedItem = units[target].first
         ownsKeyboardFocus = true
         if shift, anchorItem == nil, let activeItem, let active = units.first(where: { $0.contains(activeItem) }) {
@@ -156,6 +157,15 @@ final class BrowserTabMultiSelection {
     /// once the press turned out to carry it: nothing shows that row picked.
     func forgetPress() {
         guard !isEngaged else { return }
+        clear()
+    }
+
+    /// Forgets the tab a plain press marked once another one shows, as after a
+    /// move by keys or a menu: the mark was seen only while its tab showed.
+    private func forgetPressAway(from activeItem: BrowserSelectionItemID?, units: [[BrowserSelectionItemID]]) {
+        guard !isEngaged, let anchorItem, anchorItem.tabID != nil, let activeItem,
+            units.first(where: { $0.contains(anchorItem) })?.contains(activeItem) != true
+        else { return }
         clear()
     }
 

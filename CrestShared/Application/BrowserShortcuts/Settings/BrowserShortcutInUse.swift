@@ -1,14 +1,17 @@
 import Foundation
 
-/// Other commands hold the shortcut, so binding it waits for the person to
+/// Other commands or the system hold the shortcut, so binding it waits for the person to
 /// choose whether to take it from them.
 struct BrowserShortcutInUse: BrowserShortcutAssignmentResult {
     // MARK: - Variables
 
     let commands: [BrowserCommand]
+    /// What the system has it for where no command holds it.
+    let fixed: FixedShortcut?
 
     /// The holders by name, all the numbers of one row as that row.
     private var names: String {
+        if let fixed { return String(localized: fixed.title) }
         let titles = commands.map { command -> LocalizedStringResource in
             guard let target = command.selects, commands.count(where: { $0.selects == target }) > 1 else {
                 return command.title

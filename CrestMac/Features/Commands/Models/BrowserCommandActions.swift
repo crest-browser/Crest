@@ -107,9 +107,10 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     /// Runs `command` picked in the palette. The pick puts the palette away
     /// first, so the command acts on the window behind it, as Close Tab
-    /// closes the tab rather than only the palette.
+    /// closes the tab rather than only the palette. One the core refuses for a
+    /// reason the person should hear, such as a full pinned section, says it.
     func performFromPalette(_ command: BrowserCommand) -> Bool {
-        guard canPerform(command) else { return false }
+        guard answersKeys(of: command) else { return false }
         chrome.dismissCommandPalette()
         perform(command)
         return true

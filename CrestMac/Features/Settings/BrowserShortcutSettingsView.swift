@@ -35,7 +35,7 @@ private struct BrowserShortcutSettingsContent: View {
 
             BrowserShortcutList(model: model)
 
-            Text(SettingsLabel.shortcutGuidance.text)
+            Text((model.recording == nil ? SettingsLabel.shortcutGuidance : .shortcutWaitGuidance).text)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

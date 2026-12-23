@@ -99,6 +99,8 @@ struct BrowserLayoutEditorTray: View {
         }
         .frame(width: room.width, height: room.height, alignment: .topLeading)
         .background { BrowserLayoutEditorTrayWash(session: session) }
+        // The brand's blue rather than the Mac's own, as in Settings.
+        .tint(CrestBrandTheme.accent)
         // Picking something turns to its settings, as does picking another
         // button of the picked group, and clicking the empty canvas turns back.
         .onChange(of: session.selected) { _, selected in
@@ -260,10 +262,8 @@ struct BrowserLayoutEditorTray: View {
 
     private func undoRedo(pairSpacing: CGFloat) -> some View {
         HStack(spacing: pairSpacing) {
-            glyph("Undo", systemImage: "arrow.uturn.backward", isEnabled: session.canUndo, action: session.undo)
-                .keyboardShortcut("z", modifiers: .command)
-            glyph("Redo", systemImage: "arrow.uturn.forward", isEnabled: session.canRedo, action: session.redo)
-                .keyboardShortcut("z", modifiers: [.command, .shift])
+            glyph(.undo, isEnabled: session.canUndo, action: session.undo)
+            glyph(.redo, isEnabled: session.canRedo, action: session.redo)
         }
     }
 
@@ -301,14 +301,15 @@ struct BrowserLayoutEditorTray: View {
         .fixedSize()
     }
 
-    private func glyph(
-        _ title: LocalizedStringResource, systemImage: String, isEnabled: Bool, action: @escaping () -> Void
-    ) -> some View {
-        Button(String(localized: title), systemImage: systemImage, action: action)
+    /// A button that does here what the system's `keys` do.
+    private func glyph(_ keys: FixedShortcut, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+        let title = String(localized: keys.title)
+        return Button(title, systemImage: keys.symbol, action: action)
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle())
-            .help(Text(title))
+            .keyboardShortcut(keys.shortcut?.keyboardShortcut)
             .disabled(!isEnabled || !session.takesChanges)
+            .commandHelp(nil, fixed: keys, titled: title)
     }
 
     // MARK: - Actions - Sections

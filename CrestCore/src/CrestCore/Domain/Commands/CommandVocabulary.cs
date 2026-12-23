@@ -11,6 +11,8 @@ internal sealed class CommandVocabulary {
 
     /// The words that find a command without keys.
     private const string Unassigned = "unassigned none no shortcut";
+    /// The fewest letters that name a section.
+    private const int SectionPrefixLength = 3;
 
     /// The catalog's own names, which every language is searched by too.
     public static readonly CommandVocabulary English = new(words: null);
@@ -49,7 +51,7 @@ internal sealed class CommandVocabulary {
         });
         var keys = (words?.Keys ?? []).ToLookup(entry => entry.Key);
         spoken = KeyName.All.ToDictionary(key => key, key =>
-            string.Join(' ', [key.SpokenName, .. keys[key].Select(entry => entry.SpokenName)]));
+            string.Join(' ', [key.SpokenName, .. key.ShortForms, .. keys[key].Select(entry => entry.SpokenName)]));
         var fixedTitles = (words?.FixedShortcuts ?? []).ToLookup(entry => entry.Shortcut);
         kept = FixedShortcut.All.ToDictionary(shortcut => shortcut, shortcut =>
             Joined([.. fixedTitles[shortcut].Select(entry => entry.Title), shortcut.Title]));
@@ -78,14 +80,16 @@ internal sealed class CommandVocabulary {
         ], fixedKeys);
     }
 
-    /// The commands of `bindings` that `query` finds, by their names, by their
-    /// keys as written or read, or by having none, each with the word outside
-    /// its title that found it.
+    /// The commands of `bindings` that `query` finds, by the section it names,
+    /// which finds everything in it, by their names, by their keys as written
+    /// or read, or by having none, each with the word outside its title that
+    /// found it.
     private List<CommandMatch> Named(PaletteQuery query, IReadOnlyList<ShortcutBinding> bindings, DevicePlatform platform) {
         List<CommandMatch> found = [];
         foreach (var binding in bindings) {
             var command = this[binding.Command];
-            if (Names(query, command)) found.Add(new(binding.Command, query.WordOutside(command.Title, command.Detail)));
+            if (NamesSection(query, command)) found.Add(new(binding.Command, FoundBy: null));
+            else if (Names(query, command)) found.Add(new(binding.Command, query.WordOutside(command.Title, command.Detail)));
             else if (NamesKeys(query, binding.Caps, platform)) found.Add(new(binding.Command, FoundBy: null));
         }
         return found;
@@ -103,6 +107,11 @@ internal sealed class CommandVocabulary {
     private static bool Names(PaletteQuery query, SearchedCommand command) => query.IsOneKey
         ? query.Text == command.Command.Number?.ToString(CultureInfo.InvariantCulture)
         : command.Score(query) is not null;
+
+    /// Whether `query` is the start of the name of the section the settings
+    /// list `command` in, in the person's language or the catalog's own.
+    private static bool NamesSection(PaletteQuery query, SearchedCommand command) => query.Text.Length >= SectionPrefixLength
+        && (query.Prefixes(command.SectionTitle) || query.Prefixes(command.Command.Section.Title));
 
     /// Whether `query` names the keys `caps` show, or their absence, as they
     /// are written or read.

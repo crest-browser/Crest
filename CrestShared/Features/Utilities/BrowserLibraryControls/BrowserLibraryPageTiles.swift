@@ -71,7 +71,7 @@ struct BrowserLibraryPageTiles: View {
                 controlSize: nil, cornerRadius: style.cornerRadius(forHeight: style.height),
                 showsRestingFill: true)
         )
-        .help(Text(page.title))
+        .commandHelp(page.command, fixed: page.fixedKeys, titled: String(localized: page.title))
         .accessibilityLabel(Text(page.title))
         .accessibilityIdentifier("library-page-\(page.name)")
     }

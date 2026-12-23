@@ -152,6 +152,21 @@ public sealed class PaletteMatchesTests {
         Assert.Equal([FixedShortcut.Quit], device.Query(new FindShortcuts("quitter", ShortcutFilter.SetBySystem)).Fixed);
     }
 
+    /// A section's name lists the whole section among the shortcuts, without
+    /// a note on each row, and a key is found by its short form.
+    [Fact]
+    public void AShortcutIsFoundByItsSectionAndByAKeysShortForm() {
+        using var app = new CrestApp();
+        IReadOnlyList<CommandMatch> Listed(string text) => app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        var offered = Listed("").Select(match => match.Command).ToList();
+        foreach (var section in new[] { CommandSection.Library, CommandSection.CopyAndShare, CommandSection.Privacy }) {
+            var found = Listed(section.Title.ToLowerInvariant()).Where(match => match.Command.Section == section).ToList();
+            Assert.Equal(offered.Where(command => command.Section == section), found.Select(match => match.Command));
+            Assert.All(found, match => Assert.Null(match.FoundBy));
+        }
+        Assert.Equal(Listed("command y"), Listed("cmd y"));
+    }
+
     /// Every search of commands leaves out a name that only holds the letters
     /// typed scattered, once another is named, and finds it where none is.
     [Fact]
@@ -400,6 +415,7 @@ public sealed class PaletteMatchesTests {
         Assert.Equal(new LoadPage(blank, "https://destination.example"), binding.Commands[^1]);
         Assert.Equal(start, device.Tab(window, space));
         Assert.True(device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start).IsStartPage);
+        Assert.Contains(BrowserCommand.DuplicateTab, device.Shown(window).UnavailableCommands);
 
         device.Report(new NavigationStarted(blank, "https://destination.example/", SameDocument: false));
 
@@ -407,6 +423,8 @@ public sealed class PaletteMatchesTests {
         Assert.False(tab.IsStartPage);
         Assert.Equal("https://destination.example/", tab.Url);
         Assert.Single(binding.Commands, command => command is LoadPage);
+        // The commands follow the page as soon as the tab has it.
+        Assert.DoesNotContain(BrowserCommand.DuplicateTab, device.Shown(window).UnavailableCommands);
     }
 
     /// The Start Page gives its tab only the address its pick loads, at the page's first start. A document the page

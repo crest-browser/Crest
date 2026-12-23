@@ -5,8 +5,9 @@ using static CrestCore.Contracts.ShortcutModifiers;
 namespace CrestCore.Contracts;
 
 /// Keys a platform keeps for something of its own rather than one of Crest's
-/// commands, which nobody can change: the shortcut settings list them, so a
-/// person can see who holds their keys. `All` is append-only, since one
+/// commands: the shortcut settings list them, so a person can see who holds
+/// their keys. Nobody can change them, though a command may take those that
+/// give way. `All` is append-only, since one
 /// travels as its index.
 public sealed class FixedShortcut {
     #region Static Variables
@@ -42,8 +43,22 @@ public sealed class FixedShortcut {
         title: "Go to the Previous Part of the Window", symbol: "arrow.left.square",
         [new(DevicePlatform.Windows, new(ShortcutSpecialKey.F6.Name, IsSpecialKey: true, Shift))]);
 
-    public static IReadOnlyList<FixedShortcut> All { get; } =
-        [Settings, Quit, Hide, ToggleFullScreen, ClosePeek, ShowAppMenu, FocusNextRegion, FocusPreviousRegion];
+    public static readonly FixedShortcut HideOthers = OnMac(name: "hideOthers", title: "Hide Others", symbol: "eye.slash", "h", Command | Option);
+    public static readonly FixedShortcut Minimize = OnMac(name: "minimize", title: "Minimize", symbol: "minus.rectangle", "m");
+
+    /// A text field keeps its own editing keys whatever command a person
+    /// gives them to: the command then has them everywhere else.
+    public static readonly FixedShortcut Undo = OnMac(name: "undo", title: "Undo", symbol: "arrow.uturn.backward", "z");
+    public static readonly FixedShortcut Redo = OnMac(name: "redo", title: "Redo", symbol: "arrow.uturn.forward", "z", Command | Shift);
+    public static readonly FixedShortcut Cut = OnMac(name: "cut", title: "Cut", symbol: "scissors", "x");
+    public static readonly FixedShortcut Copy = OnMac(name: "copy", title: "Copy", symbol: "doc.on.doc", "c");
+    public static readonly FixedShortcut Paste = OnMac(name: "paste", title: "Paste", symbol: "clipboard", "v");
+    public static readonly FixedShortcut SelectAll = OnMac(name: "selectAll", title: "Select All", symbol: "square.dashed", "a");
+
+    public static IReadOnlyList<FixedShortcut> All { get; } = [
+        Settings, Quit, Hide, ToggleFullScreen, ClosePeek, ShowAppMenu, FocusNextRegion, FocusPreviousRegion, HideOthers, Minimize,
+        Undo, Redo, Cut, Copy, Paste, SelectAll
+    ];
 
     #endregion
 
@@ -62,7 +77,7 @@ public sealed class FixedShortcut {
     public IReadOnlyList<ShortcutDefault> Shortcuts { get; }
 
     /// Whether a person may still give the keys to a command, which then has
-    /// them instead.
+    /// them instead, once they are told who has them now.
     public bool GivesWay { get; }
 
     #endregion
@@ -76,6 +91,10 @@ public sealed class FixedShortcut {
         Shortcuts = shortcuts;
         GivesWay = givesWay;
     }
+
+    /// Keys of the Mac's own menus, which give way to a command.
+    private static FixedShortcut OnMac(string name, string title, string symbol, string key, ShortcutModifiers modifiers = Command) =>
+        new(name, title, symbol, [new(DevicePlatform.Desktop, new(key, IsSpecialKey: false, modifiers))], givesWay: true);
 
     #endregion
 

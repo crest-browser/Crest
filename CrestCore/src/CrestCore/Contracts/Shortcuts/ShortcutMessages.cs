@@ -92,8 +92,9 @@ public sealed record NumberedShortcuts(NumberedSelectionTarget Target, ShortcutM
 /// field, or they name no key.
 public sealed record InvalidShortcut(KeyCombination Keys) : Rejection;
 
-/// Other offered commands answer to the keys already.
-public sealed record ShortcutInUse(IReadOnlyList<BrowserCommand> Commands) : Rejection;
+/// Other offered commands answer to the keys already, or none does and the
+/// platform has them for `Fixed`, which gives way once the person agrees.
+public sealed record ShortcutInUse(IReadOnlyList<BrowserCommand> Commands, FixedShortcut? Fixed) : Rejection;
 
 /// The platform keeps the keys for `Shortcut`, so no command can have them.
 public sealed record ShortcutIsFixed(FixedShortcut Shortcut) : Rejection;
