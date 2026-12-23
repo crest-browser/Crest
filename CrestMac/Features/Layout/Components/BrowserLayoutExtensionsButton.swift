@@ -3,8 +3,6 @@ import SwiftUI
 /// The Extensions button: a button's cell with the puzzle piece, which opens
 /// the list of every extension the shown Space has
 /// (``BrowserLayoutExtensionsList``), and stays lit while it stands open.
-/// Where the window's engine runs no extensions, or the shown Space is
-/// locked, it does nothing.
 struct BrowserLayoutExtensionsButton: View {
     // MARK: - Variables
 
@@ -12,18 +10,13 @@ struct BrowserLayoutExtensionsButton: View {
     let form: BrowserLayoutPieceForm
     /// The plate the button fills.
     let plate: CGSize
+    /// What it says as the pointer rests on it.
+    let help: String
 
     /// Where the button stands in the window, which its list grows out of.
     @State private var frame = CGRect.zero
 
     private var presentation: BrowserLayoutPlatePresentation { context.extensionsList }
-
-    /// Whether the Space has extensions to list here.
-    private var offers: Bool {
-        guard let space = context.space, !context.isSpaceLocked else { return false }
-        return BrowserEngineExtensionsList.offers(
-            space, page: context.page(shownIn: space), browser: context.model.browser)
-    }
 
     // MARK: - Actions - Presentation
 
@@ -36,8 +29,7 @@ struct BrowserLayoutExtensionsButton: View {
         .font(form.isHeld ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil)
         .foregroundStyle(form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate, isSelected: presentation.phase.isListed))
-        .help(Text(command.title))
-        .disabled(!offers)
+        .help(Text(verbatim: help))
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: { frame in

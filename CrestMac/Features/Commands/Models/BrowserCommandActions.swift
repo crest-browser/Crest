@@ -8,6 +8,15 @@ import SwiftUI
 struct BrowserWindowCommands {
     let actions: BrowserCommandActions
     let shortcuts: BrowserShortcutStore?
+
+    // MARK: - Actions - Naming
+
+    /// What a button that runs `command`, called `title`, says as the pointer
+    /// rests on it: its name, and the keys the person runs it by now.
+    @MainActor func help(for command: BrowserCommand, titled title: String) -> String {
+        guard let shortcut = shortcuts?.shortcut(for: command) else { return title }
+        return "\(title) (\(shortcut.displayString))"
+    }
 }
 
 extension EnvironmentValues {
@@ -80,7 +89,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Runs `command` when the window and its page allow it, putting an open
     /// palette away first unless the command opens or closes it itself.
     func perform(_ command: BrowserCommand) {
-        guard windowAllows(command), let action = BrowserMacCommand.of(command), action.isAvailable(self, command)
+        guard windowAllows(command), let action = BrowserMacCommand.of(command), action.isAvailable(command, in: self)
         else { return }
         if !command.managesPalette { chrome.dismissCommandPalette() }
         action.run(self, command)
@@ -101,7 +110,14 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// page and its engine can do. In particular, a disabled split shortcut
     /// must leave text selection alone.
     func canPerform(_ command: BrowserCommand) -> Bool {
-        windowAllows(command) && BrowserMacCommand.of(command)?.isAvailable(self, command) == true
+        windowAllows(command) && BrowserMacCommand.of(command)?.isAvailable(command, in: self) == true
+    }
+
+    /// Whether the engine of the page `command` acts on ever runs it, so
+    /// that where it can't run now, such as with no page to go back to, that
+    /// may pass.
+    func engineRuns(_ command: BrowserCommand) -> Bool {
+        BrowserMacCommand.of(command)?.isInEngine(command, in: self) == true
     }
 
     /// Whether a key no command claims may go on to the page in front and its
@@ -176,18 +192,15 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         canPerform(.stopLoading) ? .stopLoading : .reloadPage
     }
 
-    /// Whether the page the page commands act on has a search to find again.
-    var canFindAgain: Bool {
-        commandPageSupports(.find) && commandPage?.canFindAgain == true
-    }
-
     /// Whether the page the page commands act on has loaded a document.
     var hasCommandPage: Bool {
         commandPage?.live.documentURL != nil
     }
 
-    var canZoom: Bool {
-        commandPageSupports(.zoom) && commandPage?.developerViewport == nil
+    /// Whether the page the page commands act on fills its card, rather than
+    /// a developer's viewport, which has a zoom of its own.
+    var zoomsWithWindow: Bool {
+        commandPage?.developerViewport == nil
     }
 
     /// The same question as `supportsPageCapability` for the page the page

@@ -34,6 +34,7 @@ struct BrowserLayoutAddressPicture: View {
                         width: BrowserSiteControlMetrics.triggerSize.width,
                         height: BrowserSiteControlMetrics.triggerSize.height
                     )
+                    .modifier(BrowserLayoutEditorHidingMark(isOn: button.held.hides))
                     .opacity(button.held.id == carried ? 0 : button.held.showsOnHover ? 0.45 : 1)
             }
             .modifier(SurfaceToneAppearance())

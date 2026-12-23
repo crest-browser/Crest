@@ -105,6 +105,13 @@ struct BrowserLayoutPieceContext {
         return BrowserEngineLayoutExtensions.pinCount(in: space, page: page(shownIn: space), browser: model.browser)
     }
 
+    /// Whether the Space the pieces show has extensions to list: not while it
+    /// is locked, nor on an engine that runs none.
+    @MainActor var listsExtensions: Bool {
+        guard let space, !isSpaceLocked else { return false }
+        return BrowserEngineExtensionsList.offers(space, page: page(shownIn: space), browser: model.browser)
+    }
+
     /// The widget in front of the deck of `runtime`, which a piece of `kind`
     /// shows across a bar or down a rail, and which a private window never
     /// shows.

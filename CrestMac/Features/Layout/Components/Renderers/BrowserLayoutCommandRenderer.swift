@@ -35,16 +35,28 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         }
     }
 
-    /// `button` outside the editor, and in it the button's glyph where it
-    /// stands, which does nothing of its own there.
+    /// The button for `command` outside the editor, dimmed while it can't
+    /// run, and in it the button's glyph where it stands, which does nothing
+    /// of its own there.
     @ViewBuilder private func live<Button: View>(
-        glyphSize: CGFloat? = nil, @ViewBuilder _ button: () -> Button
+        _ command: BrowserCommand, glyphSize: CGFloat? = nil, @ViewBuilder _ button: () -> Button
     ) -> some View {
         if context.isInEditor {
             controlPicture(glyphSize: glyphSize)
         } else {
             button()
+                .disabled(
+                    windowCommands.map { !BrowserLayoutCommandAction.isReady(command, in: context, for: $0.actions) }
+                        ?? false)
         }
+    }
+
+    /// What the button for `command` does here, opening what it opens out of
+    /// `origin`.
+    private func action(
+        for command: BrowserCommand, origin: BrowserLayoutAnchor? = nil
+    ) -> BrowserLayoutCommandAction {
+        BrowserLayoutCommandAction(command: command, context: context, commands: windowCommands, origin: origin)
     }
 
     /// A control as the editor draws it: its glyph where the button stands,
@@ -61,14 +73,10 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     // MARK: - Actions - Commands
 
     /// The command's glyph. Share's sheet comes out of the button toward the
-    /// window's middle, and the Space manager's button is the sidebar's own.
+    /// window's middle.
     @ViewBuilder func plain(_ command: BrowserCommand) -> some View {
-        live {
-            if command == .showSpaces {
-                BrowserSidebarSpaceManagerButton()
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-            } else if command == .sharePage {
+        live(command) {
+            if command == .sharePage {
                 actionButton(command, origin: shareAnchor)
                     .background { BrowserLayoutAnchorHost(anchor: shareAnchor) }
             } else if command == .toggleSidebar {
@@ -81,13 +89,13 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     /// Back or Forward, with the page's history behind it.
     func historyStep(_ command: BrowserCommand) -> some View {
-        live { historyControl(command == .forward ? .forward : .back) }
+        live(command) { historyControl(command == .forward ? .forward : .back, help: action(for: command).help) }
     }
 
     /// Reload, or Stop while the page loads, with a local page's menu beside
     /// it. The editor draws its glyph as large as the button does.
     func reload(_ command: BrowserCommand) -> some View {
-        live(glyphSize: metrics.reloadSymbolPointSize) { reloadControl }
+        live(command, glyphSize: metrics.reloadSymbolPointSize) { reloadControl(help: action(for: command).help) }
     }
 
     /// The page's Site Controls, which the editor draws as it stands in for
@@ -109,7 +117,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         } else if context.isBeside {
             libraryPicture(of: .library)
         } else {
-            library
+            live(command) { library(of: .library, action: action(for: command)) }
         }
     }
 
@@ -118,7 +126,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             libraryPicture(of: .downloads)
                 .disabled(!model.showsUtilityPane(in: context.plan))
         } else {
-            live { downloads }
+            live(command) { library(of: .downloads, action: action(for: command)) }
         }
     }
 
@@ -131,7 +139,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     }
 
     func extensions(_ command: BrowserCommand) -> some View {
-        live { BrowserLayoutExtensionsButton(context: context, form: form, plate: plate) }
+        live(command) {
+            BrowserLayoutExtensionsButton(context: context, form: form, plate: plate, help: action(for: command).help)
+        }
     }
 
     // MARK: - Actions - Controls
@@ -139,11 +149,13 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// The button running `command` as its action says, opening what it opens
     /// out of `origin`, marked while what it shows is showing.
     private func actionButton(_ command: BrowserCommand, origin: BrowserLayoutAnchor? = nil) -> some View {
-        let action = BrowserLayoutCommandAction(
-            command: command, context: context, commands: windowCommands, origin: origin)
-        return BrowserLayoutGlyphButton(title: action.title, symbol: action.symbol, slot: slot, action: action.perform)
-            .symbolVariant(action.isOn ? .fill : .none)
-            .disabled(!action.isEnabled)
+        let action = action(for: command, origin: origin)
+        return BrowserLayoutGlyphButton(
+            title: action.title, help: action.help, symbol: action.symbol, slot: slot, isSelected: action.isOn,
+            action: action.perform
+        )
+        .symbolVariant(action.isOn ? .fill : .none)
+        .disabled(!action.isEnabled)
     }
 
     private var navigationPort: BrowserSidebarNavigationPort {
@@ -155,10 +167,12 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         BrowserInteractionCapabilities().navigationControlMetrics
     }
 
-    private func historyControl(_ direction: BrowserSidebarNavigationControl) -> some View {
-        BrowserSidebarNavigationHistoryControl(direction: direction, port: navigationPort, metrics: metrics)
-            .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+    private func historyControl(_ direction: BrowserSidebarNavigationControl, help: String) -> some View {
+        BrowserSidebarNavigationHistoryControl(
+            direction: direction, port: navigationPort, metrics: metrics, help: help
+        )
+        .labelStyle(.iconOnly)
+        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
     }
 
     /// Whether the shown page is a local one, whose reload offers a menu.
@@ -166,7 +180,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         navigationPort.activeURL()?.isLocalDevelopmentAddress == true
     }
 
-    private var reloadControl: some View {
+    private func reloadControl(help: String) -> some View {
         let port = navigationPort
         return BrowserReloadControl(
             isLoading: port.isLoading(),
@@ -181,7 +195,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
                 ? CGSize(width: max(0, plate.width - metrics.reloadMenuControlSize.width), height: plate.height)
                 : plate,
             menuControlSize: metrics.reloadMenuControlSize,
-            symbolPointSize: metrics.reloadSymbolPointSize
+            symbolPointSize: metrics.reloadSymbolPointSize,
+            help: help
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
@@ -221,30 +236,26 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         }
     }
 
-    /// The Library's button, which new files pile on where the core says
-    /// they do: unless the layout places Downloads, which takes them.
-    private var library: some View {
-        BrowserSidebarLibraryButton(
-            context: context.sidebar, flyout: context.libraryFlyout,
-            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form
-        )
-        .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-    }
-
-    /// The Downloads button, as the Library's: new files pile on it, and
-    /// its pointer lists them.
-    private var downloads: some View {
-        BrowserSidebarLibraryButton(
-            context: context.sidebar, flyout: context.libraryFlyout, surface: .downloads,
-            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form
-        )
-        .labelStyle(.iconOnly)
-        .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
-        .disabled(!model.showsUtilityPane(in: context.plan))
+    /// The button of `surface`, the Library or its downloads, lit while what
+    /// it opens shows. New files pile on it, and its pointer lists them, where
+    /// the core says they do: on Downloads where the layout places it.
+    private func library(of surface: BrowserUtilitySurface, action: BrowserLayoutCommandAction) -> some View {
+        var button = BrowserSidebarLibraryButton(
+            context: context.sidebar, flyout: context.libraryFlyout, surface: surface,
+            carriesDownloads: context.plan.carriesNewFiles(slot.piece), form: form)
+        button.help = action.help
+        return
+            button
+            .labelStyle(.iconOnly)
+            .buttonStyle(CrestChromeButtonStyle(controlSize: plate, isSelected: action.isOn))
     }
 
     // MARK: - Actions - Outside a Piece
+
+    /// Whether the button leaves its row while it can't run.
+    static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutActionSettings {
+        BrowserLayoutActionSettings(editing: editing)
+    }
 
     /// The command, run from the menu as the button runs it.
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {

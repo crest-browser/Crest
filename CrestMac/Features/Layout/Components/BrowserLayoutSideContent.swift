@@ -123,6 +123,10 @@ struct BrowserLayoutSideContent: View {
         .padding(.top, CGFloat(stand.room.top))
         .padding(.bottom, CGFloat(stand.room.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .modifier(
+            BrowserLayoutButtonRun(
+                pieces: shown.isRail ? side.region.items.flatMap(BrowserLayoutPlan.pieces) : nil, context: context)
+        )
         // The room between its pieces moves the window, at any size.
         .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
         // Drawn as a rail for want of room, the side leads the Spaces' slide

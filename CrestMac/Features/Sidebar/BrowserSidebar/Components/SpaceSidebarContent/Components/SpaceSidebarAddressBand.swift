@@ -54,6 +54,7 @@ struct SpaceSidebarAddressBand: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
+    @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
     @State private var heading = SpacePagerHeading()
     /// Whether the field is wide enough to keep a button that gives way in a
     /// narrow field. Tracking only the threshold boolean avoids mutating view
@@ -139,8 +140,10 @@ struct SpaceSidebarAddressBand: View {
     /// Whether the field shows `held` now: one that shows with the site only
     /// while the field shows a live site and isn't being edited, one that
     /// gives way in a narrow field only where it has room or the pointer is
-    /// over it, and every other where the layout's pieces draw it.
+    /// over it, and every other where the layout's pieces draw it. One set to
+    /// hide while it can't run doesn't show while its run leaves it out.
     private func shows(_ held: LayoutHeldButton) -> Bool {
+        guard !held.hides || hiddenButtons?.ids.contains(held.id) != true else { return false }
         guard let button = held.command.button, button.showsWithSite else { return heldPieces != nil }
         guard !isEditing.wrappedValue, siteControl != nil else { return false }
         return !button.givesWayWhenNarrow || held.showsOnHover || isHovering || hasRoomForCopyURLButton

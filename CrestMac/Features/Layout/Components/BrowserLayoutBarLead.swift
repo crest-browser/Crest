@@ -25,6 +25,7 @@ struct BrowserLayoutBarLead: View {
         .padding(.trailing, grid.gap)
         .padding(.vertical, BrowserLayoutPlan.barRowInset)
         .frame(height: BrowserLayoutPlan.barHeight(rows: 1))
+        .modifier(BrowserLayoutButtonRun(pieces: bar.lead, context: context))
         // The room round the pieces moves the window as the bar's does.
         .background { BrowserWindowTitleBarSurface() }
     }

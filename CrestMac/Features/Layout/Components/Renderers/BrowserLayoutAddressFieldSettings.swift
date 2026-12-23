@@ -99,6 +99,12 @@ struct BrowserLayoutAddressFieldSettings: View {
                     ) {
                         editing.session.set(held, leads: !held.leads, showsOnHover: held.showsOnHover)
                     }
+                    if held.command.button?.view.mayHide == true {
+                        Toggle(
+                            String(localized: BrowserLayoutActionSettings.title), systemImage: "eye.slash",
+                            isOn: Binding(
+                                get: { held.hides }, set: { editing.session.setHides(held.id, $0) }))
+                    }
                     Button("Remove from Field", systemImage: "minus.circle", role: .destructive) {
                         editing.session.remove(id: held.id)
                     }

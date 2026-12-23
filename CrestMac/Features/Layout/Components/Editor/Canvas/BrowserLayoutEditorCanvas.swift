@@ -695,7 +695,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         if let measure, let hit = measure.frames.heldButton(at: point, in: measure.plan) {
-            press = Press(id: hit.field.piece.id, point: point, held: hit.held.part.unsized(id: hit.held.id))
+            press = Press(
+                id: hit.field.piece.id, point: point,
+                held: hit.held.part.unsized(id: hit.held.id, hides: hit.held.hides))
             return
         }
         guard let placement = measure?.frames.placement(at: point) else { return }

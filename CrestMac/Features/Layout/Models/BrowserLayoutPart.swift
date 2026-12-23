@@ -41,19 +41,39 @@ struct BrowserLayoutPart: Hashable {
     // MARK: - Actions - Making
 
     /// A new piece of this part with no size yet, a size no place allows, so
-    /// wherever it lands it starts at that place's standard size.
-    func unsized(id: UUID, cellID: UUID = UUID()) -> LayoutPiece {
+    /// wherever it lands it starts at that place's standard size. A button
+    /// that `hides` leaves its row while it can't run.
+    func unsized(id: UUID, cellID: UUID = UUID(), hides: Bool = false) -> LayoutPiece {
         LayoutPiece(
             id: id, kind: kind, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
             hidesTitle: false, keepsRoom: false, limitsPins: false, iconSize: nil,
-            actions: command.map { LayoutActions(cells: [LayoutActionCell(id: cellID, command: $0, hides: false)]) })
+            actions: command.map { LayoutActions(cells: [LayoutActionCell(id: cellID, command: $0, hides: hides)]) })
     }
 }
 
 extension LayoutPiece {
+    /// A button that leaves its row while its command can't run, standing on
+    /// its own or held in an address field.
+    struct HidingButton: Equatable {
+        let id: UUID
+        let command: BrowserCommand
+    }
+
     /// What the piece is to the person who placed it.
     var part: BrowserLayoutPart {
         actions?.cells.first?.command.map { BrowserLayoutPart($0) } ?? BrowserLayoutPart(kind)
+    }
+
+    /// Whether the piece is a button that leaves its row while its command
+    /// can't run.
+    var hides: Bool { actions?.cells.first?.hides == true }
+
+    /// The buttons the piece is or holds that leave their row while their
+    /// commands can't run.
+    var hidingButtons: [HidingButton] {
+        let own = hides ? part.command.map { HidingButton(id: id, command: $0) } : nil
+        return [own].compactMap(\.self)
+            + (holds ?? []).filter(\.hides).map { HidingButton(id: $0.id, command: $0.command) }
     }
 }
 

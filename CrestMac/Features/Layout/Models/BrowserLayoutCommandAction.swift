@@ -9,6 +9,8 @@ import SwiftUI
     // MARK: - Variables
 
     let title: String
+    /// The title, with the keys the person runs the command by now.
+    let help: String
     let symbol: String
     let isEnabled: Bool
     /// Whether what the command shows is showing, which its button marks.
@@ -25,17 +27,20 @@ import SwiftUI
         origin: BrowserLayoutAnchor? = nil
     ) {
         let part = BrowserLayoutPart(command)
-        guard let actions = commands?.actions else {
+        guard let commands else {
             // With no window to run it, the button only shows its command.
-            self.init(title: String(localized: part.title), symbol: part.symbol, isEnabled: false) {}
+            let title = String(localized: part.title)
+            self.init(title: title, help: title, symbol: part.symbol, isEnabled: false) {}
             return
         }
         // Reload is named and drawn as the one of its two it runs now, Stop
         // while the page loads. Any other draws the button's symbol, which
         // points at the side it shows.
-        let running = command == .reloadOrStop ? actions.reloadOrStopCommand : command
+        let actions = commands.actions
+        let running = Self.running(command, in: actions)
+        let title = actions.currentTitle(of: running)
         self.init(
-            title: actions.currentTitle(of: running),
+            title: title, help: commands.help(for: running, titled: title),
             symbol: running == command ? context.plan.symbol(of: part) : running.symbol,
             isEnabled: actions.canPerform(running), isOn: actions.isOn(running) == true
         ) {
@@ -49,12 +54,43 @@ import SwiftUI
     }
 
     private init(
-        title: String, symbol: String, isEnabled: Bool = true, isOn: Bool = false, perform: @escaping () -> Void
+        title: String, help: String, symbol: String, isEnabled: Bool = true, isOn: Bool = false,
+        perform: @escaping () -> Void
     ) {
         self.title = title
+        self.help = help
         self.symbol = symbol
         self.isEnabled = isEnabled
         self.isOn = isOn
         self.perform = perform
+    }
+
+    // MARK: - Actions - Availability
+
+    /// The command a press of the button for `command` runs now: Stop while
+    /// the page loads, for Reload.
+    private static func running(_ command: BrowserCommand, in actions: BrowserCommandActions) -> BrowserCommand {
+        command == .reloadOrStop ? actions.reloadOrStopCommand : command
+    }
+
+    /// Whether the button for `command` answers a press in the window
+    /// `context` draws. The Extensions button lists them itself, without the
+    /// page the command opens its list over, and Downloads needs the
+    /// sidebar's place to open in.
+    static func isReady(
+        _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
+    ) -> Bool {
+        guard command != .listExtensions else { return context.listsExtensions }
+        return actions.canPerform(running(command, in: actions))
+            && (command != .showDownloads || context.model.showsUtilityPane(in: context.plan))
+    }
+
+    /// Whether the button for `command` can't run now but may in a moment,
+    /// where one set to hide leaves its row. One the page's engine never runs
+    /// stays, dimmed.
+    static func waits(
+        _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
+    ) -> Bool {
+        !isReady(command, in: context, for: actions) && actions.engineRuns(running(command, in: actions))
     }
 }

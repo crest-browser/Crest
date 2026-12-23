@@ -756,6 +756,12 @@ final class BrowserLayoutEditorSession {
         change(.setLayoutHeldButton(SetLayoutHeldButton(id: held.id, leads: leads, showsOnHover: showsOnHover)))
     }
 
+    /// Has the button `id`, on its own or held in a field, leave its row
+    /// while it can't run when `hides`, or dim there again.
+    func setHides(_ id: UUID, _ hides: Bool) {
+        change(.hideLayoutAction(HideLayoutAction(id: id, hides: hides)))
+    }
+
     /// Stands the open tabs `piece` without the Space's title when `hides`,
     /// or under it again.
     func setHidesTitle(of piece: LayoutPiece, _ hides: Bool) {

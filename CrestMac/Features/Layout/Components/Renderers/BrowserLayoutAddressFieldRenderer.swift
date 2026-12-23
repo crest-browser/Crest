@@ -34,7 +34,8 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
     @ViewBuilder private var addressField: some View {
         if let space = context.space {
             if form.isRail {
-                BrowserLayoutGlyphButton(title: String(localized: kind.title), symbol: kind.symbol, slot: slot) {
+                let title = String(localized: kind.title)
+                BrowserLayoutGlyphButton(title: title, help: title, symbol: kind.symbol, slot: slot) {
                     model.chrome.openLocation(model.address)
                 }
             } else if form.isInSide {

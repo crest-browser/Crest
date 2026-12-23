@@ -16,6 +16,7 @@ struct BrowserLayoutPieceView: View {
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.browserLayoutColumns) private var columns
     @Environment(\.browserLayoutSpansRows) private var spansRows
+    @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
 
     private var model: BrowserRootModel { context.model }
     private var kind: LayoutPieceKind { piece.kind }
@@ -24,11 +25,21 @@ struct BrowserLayoutPieceView: View {
 
     var body: some View {
         // A widget across a bar or down a rail shows only while it has
-        // something to show, and keeps no room while it hasn't.
-        if !isAbsentWidget {
+        // something to show, and keeps no room while it hasn't. Nor does a
+        // button its run leaves out.
+        if !isAbsentWidget, !isLeftOut {
             let reach = pinReach
-            if reach != 0 { sized(sizing(reachingPins: reach)) }
+            if reach != 0 {
+                sized(sizing(reachingPins: reach))
+                    .transition(
+                        piece.hides ? .scale(scale: CrestMotion.entranceScale).combined(with: .opacity) : .opacity)
+            }
         }
+    }
+
+    /// Whether the piece is a button its run leaves out while it can't run.
+    private var isLeftOut: Bool {
+        piece.hides && !context.isInEditor && hiddenButtons?.ids.contains(piece.id) == true
     }
 
     /// The piece as its role's renderer draws it, and in the editor as it

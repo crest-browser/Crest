@@ -13,11 +13,15 @@ struct BrowserLayoutCornerView: View {
 
     var body: some View {
         let isTop = corner.corner.bar == .top
-        BrowserLayoutRow(row: BrowserLayoutPlan.row(of: corner), form: .bar, context: context)
+        let row = BrowserLayoutPlan.row(of: corner)
+        BrowserLayoutRow(row: row, form: .bar, context: context)
             .frame(height: BrowserLayoutPlan.fieldHeight)
             .modifier(BrowserLayoutTitleLine(isOn: isTop, band: BrowserLayoutPlan.titleBarHeight))
             .padding(.horizontal, BrowserLayoutGrid.inset)
             .padding(.vertical, BrowserLayoutPlan.barRowInset)
+            .modifier(
+                BrowserLayoutButtonRun(pieces: BrowserLayoutPlan.pieces(in: .layoutRow(row)), context: context)
+            )
             .frame(maxHeight: .infinity, alignment: isTop ? .top : .bottom)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(corner.owner.title))

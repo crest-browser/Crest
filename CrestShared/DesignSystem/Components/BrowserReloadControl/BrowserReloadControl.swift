@@ -20,6 +20,9 @@ struct BrowserReloadControl: View {
         height: CrestLayout.minimumHitTarget
     )
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
+    /// What the button says as the pointer rests on it where its shell names
+    /// the keys the person set, or nil for its name and first keys.
+    var help: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reloadPulse = 0
@@ -46,7 +49,7 @@ struct BrowserReloadControl: View {
             .buttonStyle(CrestChromeButtonStyle(controlSize: reloadControlSize))
             .accessibilityLabel(isLoading ? "Stop" : "Reload")
             .accessibilityIdentifier("reload-control")
-            .help(isLoading ? "Stop" : "Reload (⌘R)")
+            .help(help.map { Text(verbatim: $0) } ?? (isLoading ? Text("Stop") : Text("Reload (⌘R)")))
 
             if isDeveloperMode {
                 Menu {

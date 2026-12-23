@@ -15,6 +15,15 @@ struct BrowserLayoutSideItem: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
+        content
+            // A rail's buttons stand under one another, so the whole rail is
+            // one run.
+            .modifier(
+                BrowserLayoutButtonRun(pieces: side.isRail ? nil : BrowserLayoutPlan.pieces(in: item), context: context)
+            )
+    }
+
+    @ViewBuilder private var content: some View {
         if let row = BrowserLayoutPlan.row(item) {
             rowView(row)
         } else if let piece = BrowserLayoutPlan.piece(item) {

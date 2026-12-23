@@ -26,6 +26,10 @@ struct BrowserLayoutBarView: View {
         .modifier(BrowserLayoutTitleLine(isOn: bar.region.edge == .top, band: BrowserLayoutPlan.titleBarHeight))
         .padding(.horizontal, BrowserLayoutGrid.inset)
         .padding(.vertical, BrowserLayoutPlan.barRowInset)
+        .modifier(
+            BrowserLayoutButtonRun(
+                pieces: bar.lines.flatMap { BrowserLayoutPlan.pieces(in: .layoutRow($0)) }, context: context)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(bar.region.edge.seen.title))
     }

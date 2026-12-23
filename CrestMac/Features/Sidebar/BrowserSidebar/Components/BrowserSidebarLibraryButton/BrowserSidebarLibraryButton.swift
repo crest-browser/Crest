@@ -41,6 +41,8 @@ struct BrowserSidebarLibraryButton: View {
     var carriesDownloads = true
     /// How the button stands, which its list of downloads leaves it by.
     var form = BrowserLayoutPieceForm.row
+    /// What the button says as the pointer rests on it, or nil for its name.
+    var help: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The layout editor's picture of the button lists nothing.
@@ -163,7 +165,7 @@ struct BrowserSidebarLibraryButton: View {
             Button(String(localized: surface.title), systemImage: symbol, action: toggle)
                 .symbolVariant(isOpen ? .fill : .none)
                 .symbolEffect(.bounce, value: reduceMotion || !carriesDownloads ? nil : downloadFeedback?.arrivalCount)
-                .help(Text(surface.title))
+                .help(Text(verbatim: help ?? String(localized: surface.title)))
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
         }
     }

@@ -6,6 +6,8 @@ struct BrowserLayoutGlyphButton: View {
     // MARK: - Variables
 
     let title: String
+    /// What the button says as the pointer rests on it.
+    let help: String
     let symbol: String
     /// The slot the button stands in, whose form and plate it draws in.
     let slot: BrowserLayoutComponentSlot
@@ -25,6 +27,6 @@ struct BrowserLayoutGlyphButton: View {
             )
             .foregroundStyle(slot.form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             .buttonStyle(CrestChromeButtonStyle(controlSize: slot.plate, isSelected: isSelected))
-            .help(Text(title))
+            .help(Text(verbatim: help))
     }
 }

@@ -12,6 +12,7 @@ struct BrowserLayoutRow: View {
     /// The pieces the row folded away, which its overflow button offers.
     @State private var folded: Set<UUID> = []
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let space = "browser-layout-row"
@@ -38,7 +39,7 @@ struct BrowserLayoutRow: View {
                     // modifiers.
                     .layoutValue(key: BrowserLayoutRowFit.PieceID.self, value: piece.id)
             }
-            BrowserLayoutRowOverflow(folded: pieces.filter { folded.contains($0.id) }, context: context)
+            BrowserLayoutRowOverflow(folded: pieces.filter(isFolded), context: context)
                 .layoutValue(key: BrowserLayoutRowFit.IsOverflow.self, value: true)
         }
         .coordinateSpace(.named(Self.space))
@@ -56,6 +57,11 @@ struct BrowserLayoutRow: View {
         .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: makesRoomForPins)
         // The editor folds nothing, and its pieces' badges reach past the row.
         .clipShape(Rectangle().inset(by: context.isInEditor ? -60 : 0))
+    }
+
+    /// Whether the row folded `piece` away, rather than left it out for now.
+    private func isFolded(_ piece: LayoutPiece) -> Bool {
+        folded.contains(piece.id) && !(piece.hides && hiddenButtons?.ids.contains(piece.id) == true)
     }
 
     private var growsAcross: Bool {

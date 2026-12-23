@@ -19,7 +19,7 @@ struct BrowserMacCommand {
     static let openLocation = BrowserMacCommand(
         .openLocation, withoutWindow: .opensLocationInKeyQuickWindow, run: { $0.openLocation() })
     static let openFile = BrowserMacCommand(
-        .openFile, isAvailable: { $0.supportsEngineCapability(.localFiles) },
+        .openFile, needs: .window(.localFiles),
         run: { $0.openFile() })
     static let newQuickWindow = BrowserMacCommand(
         .newQuickWindow, withoutWindow: .opensQuickWindowBesideKeyQuickWindow, run: { $0.openQuickWindow() })
@@ -76,39 +76,37 @@ struct BrowserMacCommand {
     static let previousSpace = BrowserMacCommand(.previousSpace) { $0.selectPreviousSpace() }
     static let nextSpace = BrowserMacCommand(.nextSpace) { $0.selectNextSpace() }
     static let toggleReaderMode = BrowserMacCommand(
-        .toggleReaderMode,
-        isAvailable: { $0.supportsPageCapability(.reader) && $0.shownPage?.readerModeState.canToggle == true },
+        .toggleReaderMode, needs: .shownPage(.reader),
+        isAvailable: { $0.shownPage?.readerModeState.canToggle == true },
         title: { ($0.shownPage?.readerModeState ?? .unavailable).actionTitle },
         run: { $0.shownPage?.toggleReaderMode() })
     static let toggleContentBlocking = BrowserMacCommand(
-        .toggleContentBlocking,
-        isAvailable: { $0.supportsEngineCapability(.contentBlocking) && $0.siteContentBlocking != nil },
+        .toggleContentBlocking, needs: .window(.contentBlocking),
+        isAvailable: { $0.siteContentBlocking != nil },
         title: { $0.contentBlockingActionTitle }, run: { $0.toggleContentBlocking() })
     static let blockElement = BrowserMacCommand(
-        .blockElement,
-        isAvailable: {
-            $0.supportsEngineCapability(.contentBlocking) && $0.commandPageShowsSite
-                && $0.browser.core.state.filterLists.level.blocksContent
-        },
+        .blockElement, needs: .window(.contentBlocking),
+        isAvailable: { $0.commandPageShowsSite && $0.browser.core.state.filterLists.level.blocksContent },
         run: { $0.blockElement() })
     static let showBlockedElements = BrowserMacCommand(
-        .showBlockedElements,
-        isAvailable: { $0.supportsEngineCapability(.contentBlocking) && $0.commandPageBlockedElements.exist },
+        .showBlockedElements, needs: .window(.contentBlocking),
+        isAvailable: { $0.commandPageBlockedElements.exist },
         run: { $0.showBlockedElements() })
     static let findInPage = BrowserMacCommand(
         .findInPage, isAvailable: { $0.canFind },
         run: { $0.presentFind() })
     static let findNext = BrowserMacCommand(
-        .findNext, isAvailable: { $0.canFindAgain },
+        .findNext, needs: .commandPage(.find), isAvailable: { $0.commandPage?.canFindAgain == true },
         run: { $0.commandPage?.findAgain(.forward) })
     static let findPrevious = BrowserMacCommand(
-        .findPrevious, isAvailable: { $0.canFindAgain },
+        .findPrevious, needs: .commandPage(.find), isAvailable: { $0.commandPage?.canFindAgain == true },
         run: { $0.commandPage?.findAgain(.backward) })
-    static let zoomIn = BrowserMacCommand(.zoomIn, isAvailable: { $0.canZoom }, run: { $0.zoomIn() })
+    static let zoomIn = BrowserMacCommand(
+        .zoomIn, needs: .commandPage(.zoom), isAvailable: { $0.zoomsWithWindow }, run: { $0.zoomIn() })
     static let zoomOut = BrowserMacCommand(
-        .zoomOut, isAvailable: { $0.canZoom }, run: { $0.zoomOut() })
+        .zoomOut, needs: .commandPage(.zoom), isAvailable: { $0.zoomsWithWindow }, run: { $0.zoomOut() })
     static let actualSize = BrowserMacCommand(
-        .actualSize, isAvailable: { $0.canZoom }, run: { $0.resetZoom() })
+        .actualSize, needs: .commandPage(.zoom), isAvailable: { $0.zoomsWithWindow }, run: { $0.resetZoom() })
     static let copyPageLink = BrowserMacCommand(
         .copyPageLink, isAvailable: { $0.hasCommandPage },
         run: { $0.copyPageLink() })
@@ -132,13 +130,13 @@ struct BrowserMacCommand {
         .sharePage, isAvailable: { $0.hasCommandPage },
         run: { $0.sharePage() })
     static let exportPDF = BrowserMacCommand(
-        .exportPDF, isAvailable: { $0.commandPageSupports(.pdf) },
+        .exportPDF, needs: .commandPage(.pdf),
         run: { $0.commandPage?.exportPDF() })
     static let saveWebArchive = BrowserMacCommand(
-        .saveWebArchive, isAvailable: { $0.commandPageSupports(.webArchive) },
+        .saveWebArchive, needs: .commandPage(.webArchive),
         run: { $0.commandPage?.exportWebArchive() })
     static let printPage = BrowserMacCommand(
-        .printPage, isAvailable: { $0.commandPageSupports(.print) },
+        .printPage, needs: .commandPage(.print),
         run: { $0.commandPage?.printPage() })
     static let capturePage = BrowserMacCommand(
         .capturePage, isAvailable: { $0.commandPage?.canCapture == true },
@@ -170,14 +168,14 @@ struct BrowserMacCommand {
     static let showArchive = BrowserMacCommand(
         .showArchive, isOn: { $0.showsUtility(.archive) }, run: { $0.chrome.toggleUtility(.archive) })
     static let showDownloads = BrowserMacCommand(
-        .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) },
+        .showDownloads, needs: .window(.downloads),
         isOn: { $0.showsUtility(.downloads) }, run: { $0.chrome.toggleUtility(.downloads) })
     static let showWebInspector = BrowserMacCommand(
-        .showWebInspector, isAvailable: { $0.supportsPageCapability(.inspector) },
+        .showWebInspector, needs: .shownPage(.inspector),
         run: { _ = $0.shownPage?.showWebInspector() })
     static let toggleTranslationToolbar = BrowserMacCommand(
-        .toggleTranslationToolbar,
-        isAvailable: { $0.supportsPageCapability(.translation) && $0.shownPage?.readerModeState.isActive != true },
+        .toggleTranslationToolbar, needs: .shownPage(.translation),
+        isAvailable: { $0.shownPage?.readerModeState.isActive != true },
         isOn: { $0.shownPage?.translation.showsToolbar == true },
         run: { actions in
             guard let page = actions.shownPage, !page.readerModeState.isActive else { return }
@@ -237,8 +235,13 @@ struct BrowserMacCommand {
     /// The kind of command this runs.
     let kind: BrowserCommand.Kinds
 
-    /// Whether the window can run the command now, as far as the page and its engine go.
-    let isAvailable: @MainActor (BrowserCommandActions, BrowserCommand) -> Bool
+    /// What the command needs of its page's engine, or nil where the core
+    /// names all it needs, or it needs nothing.
+    private let needs: BrowserMacEngineNeed?
+
+    /// Whether the page allows the command now, on an engine that does what
+    /// it needs.
+    private let allows: @MainActor (BrowserCommandActions, BrowserCommand) -> Bool
 
     /// What the menu bar calls the command now, or nil for its own title.
     let title: @MainActor (BrowserCommandActions) -> LocalizedStringResource?
@@ -262,6 +265,7 @@ struct BrowserMacCommand {
 
     private init(
         _ kind: BrowserCommand.Kinds,
+        needs: BrowserMacEngineNeed? = nil,
         runsInQuickWindow: Bool = true,
         isAvailable: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in true },
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
@@ -270,12 +274,14 @@ struct BrowserMacCommand {
         run: @escaping @MainActor (BrowserCommandActions) -> Void
     ) {
         self.init(
-            kind, runsInQuickWindow: runsInQuickWindow, isAvailable: { actions, _ in isAvailable(actions) },
+            kind, needs: needs, runsInQuickWindow: runsInQuickWindow,
+            isAvailable: { actions, _ in isAvailable(actions) },
             title: title, isOn: isOn, withoutWindow: withoutWindow, run: { actions, _ in run(actions) })
     }
 
     private init(
         _ kind: BrowserCommand.Kinds,
+        needs: BrowserMacEngineNeed? = nil,
         runsInQuickWindow: Bool = true,
         isAvailable: @escaping @MainActor (BrowserCommandActions, BrowserCommand) -> Bool,
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
@@ -284,12 +290,27 @@ struct BrowserMacCommand {
         run: @escaping @MainActor (BrowserCommandActions, BrowserCommand) -> Void
     ) {
         self.kind = kind
+        self.needs = needs
         self.runsInQuickWindow = runsInQuickWindow
-        self.isAvailable = isAvailable
+        self.allows = isAvailable
         self.title = title
         self.isOn = isOn
         self.withoutWindow = withoutWindow
         self.run = run
+    }
+
+    // MARK: - Actions - Availability
+
+    /// Whether the window can run `command`, one of this kind, now, as far as
+    /// the page and its engine go.
+    func isAvailable(_ command: BrowserCommand, in actions: BrowserCommandActions) -> Bool {
+        needs?.isMet(actions) != false && allows(actions, command)
+    }
+
+    /// Whether the engine of the page `command` acts on ever runs it, so that
+    /// where it can't run now, that may pass.
+    func isInEngine(_ command: BrowserCommand, in actions: BrowserCommandActions) -> Bool {
+        (needs ?? command.requiredCapability.map(BrowserMacEngineNeed.commandPage))?.isInEngine(actions) != false
     }
 
     // MARK: - Actions - Lookup

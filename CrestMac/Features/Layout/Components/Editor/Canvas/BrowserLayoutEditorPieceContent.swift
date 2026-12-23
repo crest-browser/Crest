@@ -43,6 +43,7 @@ struct BrowserLayoutEditorPieceContent: View {
                 )
                 .scaleEffect(scale)
                 .frame(width: proxy.size.width, height: proxy.size.height)
+                .modifier(BrowserLayoutEditorHidingMark(isOn: piece.hides))
         }
         .allowsHitTesting(false)
         .environment(\.browserLayoutIsPicture, true)
@@ -56,6 +57,7 @@ struct BrowserLayoutEditorPieceContent: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(piece.part.title))
+        .accessibilityValue(piece.hides ? Text(BrowserLayoutActionSettings.title) : Text(""))
         .accessibilityAddTraits(session.selection == piece.id ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { session.selected = .piece(piece.id) }
         .accessibilityActions {

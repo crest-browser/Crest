@@ -4,6 +4,8 @@ import SwiftUI
 /// page's cleaned link, and waits while the page has none to copy.
 struct BrowserAddressCopyURLButton: View {
     let page: BrowserPage
+    /// What the button says as the pointer rests on it.
+    let help: String
 
     var body: some View {
         Button(action: copy) {
@@ -29,7 +31,7 @@ struct BrowserAddressCopyURLButton: View {
         .disabled(page.live.documentURL == nil)
         .accessibilityLabel(Text(BrowserLayoutPart(.copyPageLink).title))
         .accessibilityIdentifier("browser-address-copy-url")
-        .help(Text(BrowserLayoutPart(.copyPageLink).title))
+        .help(Text(verbatim: help))
     }
 
     private func copy() {

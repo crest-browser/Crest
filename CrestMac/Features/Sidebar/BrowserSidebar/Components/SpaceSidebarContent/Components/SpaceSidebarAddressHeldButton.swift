@@ -17,6 +17,8 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
     /// itself, or nil where it draws only its own.
     let pieces: BrowserLayoutPieceContext?
 
+    @Environment(\.browserWindowCommands) private var windowCommands
+
     // MARK: - Actions - Presentation
 
     var body: some View {
@@ -45,7 +47,9 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
         if command != .copyPageLink {
             asPiece
         } else if let page {
-            BrowserAddressCopyURLButton(page: page)
+            let title = String(localized: held.part.title)
+            BrowserAddressCopyURLButton(
+                page: page, help: windowCommands?.help(for: command, titled: title) ?? title)
         }
     }
 
@@ -61,7 +65,8 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
     @ViewBuilder private var asPiece: some View {
         if let pieces {
             BrowserLayoutPieceView(
-                piece: held.part.unsized(id: held.id, cellID: held.id).sized(units: 1), form: .held, context: pieces)
+                piece: held.part.unsized(id: held.id, cellID: held.id, hides: held.hides).sized(units: 1), form: .held,
+                context: pieces)
         }
     }
 }
