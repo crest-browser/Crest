@@ -56,6 +56,7 @@ extension CatalogWords {
                 CommandTagWords(tag: $0, title: words($0.title), searchTerms: words($0.searchTerms))
             },
             keys: KeyName.all.map { KeyNameWords(key: $0, spokenName: words($0.spokenName)) },
+            fixedShortcuts: FixedShortcut.all.map { FixedShortcutWords(shortcut: $0, title: words($0.title)) },
             unassigned: BrowserShortcutLocalization.string("unassigned none no shortcut", locale: locale),
             settings: SettingsDestination.all.map {
                 SettingsWords(destination: $0, title: words($0.title), terms: words($0.subtitle, $0.searchTerms))

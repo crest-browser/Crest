@@ -142,6 +142,21 @@ public sealed partial class ShortcutOverrides {
 
     #endregion
 
+    #region Actions - Fixed keys
+
+    /// The keys `platform` keeps for itself, each as it stands now: without
+    /// any where it gives them to an offered command that holds them.
+    public IReadOnlyList<FixedShortcutBinding> Fixed(IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) => [
+        .. FixedShortcut.All.Select(shortcut => (Shortcut: shortcut, Keys: shortcut.Keys(platform))).Where(kept => kept.Keys is not null)
+            .Select(kept => {
+                var taker = kept.Shortcut.GivesWay
+                    ? offered.FirstOrDefault(command => Effective(command, offered, platform) == ShortcutChord.Of(kept.Keys!)) : null;
+                return new FixedShortcutBinding(kept.Shortcut, taker is null ? KeyCap.Of(kept.Keys!, platform) : [], taker);
+            })
+    ];
+
+    #endregion
+
     #region Actions - Changes
 
     /// `command` answering to `chord`. Throws `Rejected` with `ShortcutInUse`

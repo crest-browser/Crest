@@ -306,6 +306,15 @@ public sealed class DesignLayout {
     /// Size of the card behind the page's icon in the Site Controls header.
     public static readonly DesignLayout SiteControlsIcon = new(name: "siteControlsIcon", points: 36);
 
+    /// Height and least width of the box around one key of a shortcut.
+    public static readonly DesignLayout KeyCapSize = new(name: "keyCapSize", points: 20);
+
+    /// The same in a line of small text, such as a tooltip.
+    public static readonly DesignLayout CompactKeyCapSize = new(name: "compactKeyCapSize", points: 16);
+
+    /// Corner radius of the box around one key of a shortcut.
+    public static readonly DesignLayout KeyCapRadius = new(name: "keyCapRadius", points: 5);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -325,7 +334,8 @@ public sealed class DesignLayout {
         SiteControlsRowHeight, SiteControlsChipHeight, SidebarWidgetArtwork, SidebarWidgetBadge, SidebarWidgetFavicon,
         SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold,
         SidePanelWidth, SidePanelMinimum, SidePanelMaximum, SidePanelHeader, SiteControlsToggleHeight,
-        SiteControlsToggleSymbol, SiteControlsIcon, PointerHitTarget, TouchHitTarget, GlassIconButton
+        SiteControlsToggleSymbol, SiteControlsIcon, PointerHitTarget, TouchHitTarget, GlassIconButton,
+        KeyCapSize, CompactKeyCapSize, KeyCapRadius
     ];
 
     #endregion

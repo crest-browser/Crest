@@ -2,23 +2,18 @@ namespace CrestCore.Contracts;
 
 #region Queries
 
-/// Who answers to a chord: every command that holds it, or the one it is a
-/// second chord of, and what the platform keeps it for. Nobody does when
-/// `Commands` is empty and `Fixed` is null.
-public sealed record ShortcutHolders(IReadOnlyList<BrowserCommand> Commands, FixedShortcut? Fixed);
+/// Who answers to a chord, which the platform shows as `Caps`: every command
+/// that holds it, or the one it is a second chord of, and what the platform
+/// keeps it for. Nobody does when `Commands` is empty and `Fixed` is null.
+public sealed record ShortcutHolders(IReadOnlyList<KeyCap> Caps, IReadOnlyList<BrowserCommand> Commands, FixedShortcut? Fixed);
 
-/// The commands a search of the shortcut settings found.
-public sealed record ShortcutMatches(IReadOnlyList<CommandMatch> Matches);
+/// What a search of the shortcut settings found: commands, and keys the
+/// platform keeps for itself.
+public sealed record ShortcutMatches(IReadOnlyList<CommandMatch> Matches, IReadOnlyList<FixedShortcut> Fixed);
 
 /// A command a search found, with the word it was found by where its title
 /// does not show why, or null.
 public sealed record CommandMatch(BrowserCommand Command, string? FoundBy);
-
-/// The keys the platform keeps for itself.
-public sealed record FixedShortcutList(IReadOnlyList<FixedShortcutBinding> Shortcuts);
-
-/// One of them, with its keys as the platform shows them.
-public sealed record FixedShortcutBinding(FixedShortcut Shortcut, IReadOnlyList<KeyCap> Caps);
 
 /// Each numbered command that reaches something, in catalog order.
 public sealed record NumberedSelectionList(IReadOnlyList<NumberedSelection> Selections);
@@ -44,10 +39,15 @@ public sealed record ShortcutAssignmentRejected(SettingsText Message) : Shortcut
 /// `Bindings` covers every offered command, and the first that can run of
 /// those holding the same keys answers them; the settings list keeps the order
 /// of `BrowserCommand.All` instead. `Numbered` holds the numbered ones again,
-/// as a row for each target rather than one for each number. `IsCustomized` says whether the person
+/// as a row for each target rather than one for each number, and `Fixed` the
+/// keys the platform keeps for itself. `IsCustomized` says whether the person
 /// changed any shortcut, including one this device does not offer.
 public sealed record ShortcutsChanged(IReadOnlyList<ShortcutBinding> Bindings, IReadOnlyList<NumberedShortcuts> Numbered,
-    bool IsCustomized) : Change;
+    IReadOnlyList<FixedShortcutBinding> Fixed, bool IsCustomized) : Change;
+
+/// Keys the platform keeps for itself, as it shows them: none while the
+/// person gave them to `TakenBy`, a command.
+public sealed record FixedShortcutBinding(FixedShortcut Shortcut, IReadOnlyList<KeyCap> Caps, BrowserCommand? TakenBy);
 
 /// The keys one command answers to now, or null when it has none, as they are
 /// and as the platform shows them; the other chords it answers to while it
@@ -90,10 +90,11 @@ public sealed record ShortcutAlternate(KeyCombination Keys, IReadOnlyList<KeyCap
 
 /// The numbered commands of `Target` as one row: the modifiers they all hold
 /// with their own digit, or null when they do not, those keys as the platform
-/// shows them, with every digit as one, whether the numbers differ rather than
-/// all being without keys, and whether any of them is the person's choice.
+/// shows them, with every digit as one, and their default ones likewise,
+/// whether the numbers differ rather than all being without keys, and whether
+/// any of them is the person's choice.
 public sealed record NumberedShortcuts(NumberedSelectionTarget Target, ShortcutModifiers? Modifiers, IReadOnlyList<KeyCap> Caps,
-    bool Differs, bool IsCustomized);
+    IReadOnlyList<KeyCap> DefaultCaps, bool Differs, bool IsCustomized);
 
 #endregion
 

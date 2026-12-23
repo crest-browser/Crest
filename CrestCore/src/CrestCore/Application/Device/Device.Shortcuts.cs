@@ -48,7 +48,7 @@ internal sealed partial class Device {
     /// chord for both. The caller holds the device lock.
     internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) =>
         new(shortcuts.Bindings([.. offered.Where(command => command.OffersInShortcuts)], platform), shortcuts.Numbered(offered, platform),
-            shortcuts.IsCustomized);
+            shortcuts.Fixed(offered, platform), shortcuts.IsCustomized);
 
     /// The binding for one `command` over `offered`, or null when `command` is
     /// not offered. Takes the device lock.
@@ -102,7 +102,8 @@ internal sealed partial class Device {
 
     /// Who answers to `keys` over `offered`. Takes the device lock.
     internal ShortcutHolders ShortcutHolders(KeyCombination keys, IReadOnlyList<BrowserCommand> offered) {
-        if (ShortcutChord.Usable(keys) is not { } chord) return new([], Fixed: null);
+        var caps = KeyCap.Of(keys, platform);
+        if (ShortcutChord.Usable(keys) is not { } chord) return new(caps, [], Fixed: null);
         IReadOnlyList<ShortcutBinding> bindings;
         lock (gate) bindings = Shortcuts(offered).Bindings;
         IReadOnlyList<BrowserCommand> Answering(Func<ShortcutBinding, bool> answers) =>
@@ -111,7 +112,7 @@ internal sealed partial class Device {
         var holders = Answering(binding => IsChord(binding.Keys));
         if (holders.Count == 0) holders = Answering(binding => binding.Alternates.Any(alternate => IsChord(alternate.Keys)));
         var kept = FixedShortcut.Holding(chord, platform);
-        return new(holders, kept is { GivesWay: true } && holders.Count > 0 ? null : kept);
+        return new(caps, holders, kept is { GivesWay: true } && holders.Count > 0 ? null : kept);
     }
 
     /// The chord `keys` spell, `InvalidShortcut` for keys that can never be

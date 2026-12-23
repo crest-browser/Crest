@@ -15,11 +15,23 @@ public sealed partial class ShortcutOverrides {
     private NumberedShortcuts Numbered(NumberedSelectionTarget target, IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) {
         var members = Members(target, offered);
         var chords = members.Select(member => Effective(member, offered, platform)).ToList();
-        ShortcutModifiers? shared = chords[0]?.Keys.Modifiers is { } modifiers
-            && members.Zip(chords).All(pair => pair.Second == ShortcutChord.Of(pair.First.NumberKeys(modifiers))) ? modifiers : null;
-        string range = $"{members[0].NumberKeys(ShortcutModifiers.None).Key}–{members[^1].NumberKeys(ShortcutModifiers.None).Key}";
-        return new(target, shared, shared is { } held ? KeyCap.Of(new(range, IsSpecialKey: false, held), platform) : [],
+        var shared = Shared(members, chords);
+        return new(target, shared, RangeCaps(members, shared, platform),
+            RangeCaps(members, Shared(members, [.. members.Select(member => Default(member, platform))]), platform),
             Differs: shared is null && chords.Exists(chord => chord is not null), members.Any(IsCustomizing));
+    }
+
+    /// The modifiers every one of `members` holds with its own digit in
+    /// `chords`, or null when they do not.
+    private static ShortcutModifiers? Shared(List<BrowserCommand> members, List<ShortcutChord?> chords) =>
+        chords[0]?.Keys.Modifiers is { } modifiers
+            && members.Zip(chords).All(pair => pair.Second == ShortcutChord.Of(pair.First.NumberKeys(modifiers))) ? modifiers : null;
+
+    /// `modifiers` held with the digits of `members`, which show as one key.
+    private static IReadOnlyList<KeyCap> RangeCaps(List<BrowserCommand> members, ShortcutModifiers? modifiers, DevicePlatform platform) {
+        if (modifiers is not { } held) return [];
+        string range = $"{members[0].NumberKeys(ShortcutModifiers.None).Key}–{members[^1].NumberKeys(ShortcutModifiers.None).Key}";
+        return KeyCap.Of(new(range, IsSpecialKey: false, held), platform);
     }
 
     /// Every number of `target` held with `modifiers`. Throws `Rejected` with

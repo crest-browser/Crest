@@ -5,7 +5,8 @@ namespace CrestCore.Contracts;
 /// and searches these words beside its own English ones. `Unassigned` holds
 /// the words that find a command without keys.
 public sealed record CatalogWords(IReadOnlyList<CommandWords> Commands, IReadOnlyList<CommandTagWords> Tags,
-    IReadOnlyList<KeyNameWords> Keys, string Unassigned, IReadOnlyList<SettingsWords> Settings);
+    IReadOnlyList<KeyNameWords> Keys, IReadOnlyList<FixedShortcutWords> FixedShortcuts, string Unassigned,
+    IReadOnlyList<SettingsWords> Settings);
 
 /// A command's title and its section's, with its short title and search terms
 /// in one text.
@@ -16,6 +17,9 @@ public sealed record CommandTagWords(CommandTag Tag, string Title, string Search
 
 /// How a key is read.
 public sealed record KeyNameWords(KeyName Key, string SpokenName);
+
+/// What the keys a platform keeps for itself do.
+public sealed record FixedShortcutWords(FixedShortcut Shortcut, string Title);
 
 /// The title and searchable text of a Settings destination.
 public sealed record SettingsWords(SettingsDestination Destination, string Title, string Terms);

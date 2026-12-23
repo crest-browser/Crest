@@ -11,6 +11,7 @@ import {
     type ShortcutAssignmentRejected,
     type ShortcutAssignmentVisitor,
     type ShortcutBinding,
+    ShortcutFilter,
     ShortcutRowMenu,
     type ShortcutsChanged,
     TextFormat,
@@ -129,7 +130,9 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
         this.session = session;
         this.menus = menus;
         this.commits = commits;
-        this.found = new CoreAnswer(session, () => (this.search.trim() ? FindShortcuts({ text: this.search }) : null));
+        this.found = new CoreAnswer(session, () =>
+            this.search.trim() ? FindShortcuts({ text: this.search, filter: ShortcutFilter.everything }) : null,
+        );
         $effect(() => () => this.endCapture());
     }
 

@@ -94,7 +94,7 @@ final class BrowserShortcutStore {
     /// core searches them, in the order the settings list them.
     func commands(matching search: String) -> [BrowserCommand] {
         guard !search.isEmpty else { return offeredCommands }
-        return (try? core.query(FindShortcuts(text: search)))?.matches.map(\.command) ?? []
+        return (try? core.query(FindShortcuts(text: search, filter: .everything)))?.matches.map(\.command) ?? []
     }
 
     /// Whether holding `command`'s keys keeps running it.

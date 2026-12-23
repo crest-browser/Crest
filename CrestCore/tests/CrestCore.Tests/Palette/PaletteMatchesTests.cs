@@ -135,7 +135,7 @@ public sealed class PaletteMatchesTests {
         device.Send(new UseCatalogWords(new([
             new(BrowserCommand.ShowHistory, "Afficher le journal", "Bibliothèque", "pages visitées"),
             new(BrowserCommand.FindNext, "Journal suivant", "Page", "")
-        ], [new(CommandTag.CleanUp, "Nettoyage", "ranger")], [new(KeyName.Command, "commande")], "aucun",
+        ], [new(CommandTag.CleanUp, "Nettoyage", "ranger")], [new(KeyName.Command, "commande")], [new(FixedShortcut.Quit, "Quitter Crest")], "aucun",
             [new(SettingsDestination.Search, "Recherche", "commandes de recherche")])));
 
         IReadOnlyList<PaletteRankedRow> Found(string text) => Ranked(device.Query(Matching(origin, text)));
@@ -145,10 +145,11 @@ public sealed class PaletteMatchesTests {
         var destination = Assert.Single(Found("commandes de recherche"), row => row.Row.SettingsPage == SettingsDestination.Search.Name);
         Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
 
-        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new FindShortcuts(text)).Matches;
+        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
         Assert.Contains(new CommandMatch(BrowserCommand.ClearOtherTabs, "Nettoyage"), Shortcuts("nettoyage"));
         Assert.Equal([BrowserCommand.SelectTab3], Shortcuts("select tab 3").Select(match => match.Command));
         Assert.Equal([BrowserCommand.ShowHistory], Shortcuts("commande y").Select(match => match.Command));
+        Assert.Equal([FixedShortcut.Quit], device.Query(new FindShortcuts("quitter", ShortcutFilter.SetBySystem)).Fixed);
     }
 
     /// A preview ranks for the Space's remembered card, which it lists as the Start Page shown in its place does, and cannot

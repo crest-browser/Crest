@@ -60,11 +60,11 @@ internal sealed partial class Device {
     /// `command` under the names a person reads and is searched by.
     internal SearchedCommand Searched(BrowserCommand command) => words[command];
 
-    /// The commands of the shortcut settings that `text` finds.
-    internal ShortcutMatches FindShortcuts(string text, IReadOnlyList<BrowserCommand> offered) {
-        IReadOnlyList<ShortcutBinding> bindings;
-        lock (gate) bindings = Shortcuts(offered).Bindings;
-        return new(words.Find(text, bindings, platform));
+    /// What `text` finds in the shortcut settings among what `filter` lists.
+    internal ShortcutMatches FindShortcuts(string text, ShortcutFilter filter, IReadOnlyList<BrowserCommand> offered) {
+        ShortcutsChanged shown;
+        lock (gate) shown = Shortcuts(offered);
+        return new(words.Find(text, filter.Listing(shown.Bindings), platform), words.Find(text, filter.Listing(shown.Fixed), platform));
     }
 
     /// Applies the command catalog's window availability rules to the current question.
