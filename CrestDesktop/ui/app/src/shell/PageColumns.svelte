@@ -75,6 +75,8 @@
     );
 </script>
 
+<svelte:window onresize={() => model.reorder.strip.cancel()} />
+
 {#snippet member(slot: ColumnMemberSlot)}
     {@const focused = slot.tabId === focusedTabId}
     <!-- A press in a card, or its page taking the keys, focuses it, and the event goes on to the page. -->
@@ -144,7 +146,7 @@
     role={model.several ? "group" : undefined}
     aria-label={model.columnsLabel}
     tabindex={reorder && model.several ? -1 : undefined}
-    onpointerdowncapture={(event) => model.reorder.begin(event, event.currentTarget)}
+    onpointerdowncapture={(event) => model.reorder.begin(event)}
 >
     <!-- Each entry's block stays in its own mount point. Its attachment places
          the element in the row, where an atomic move can keep the guest live. -->

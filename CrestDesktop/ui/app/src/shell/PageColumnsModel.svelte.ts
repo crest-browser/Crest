@@ -92,6 +92,16 @@ export class PageColumnsModel {
         return PointerHold.shared.isHeld;
     }
 
+    /** The cards the row shows. */
+    public get cards(): SpaceCards {
+        return this.source.cards;
+    }
+
+    /** Whether the row may pick its cards up, while it is the window's own and nothing is dropped among them. */
+    public get carrying(): SplitCardDragContext | undefined {
+        return this.source.interactive && this.placeholder === null ? this.source.reorder : undefined;
+    }
+
     /** The column shares, including a local width awaiting core publication. */
     private get shares(): readonly number[] {
         return this.draft.sharesFor(this.source.cards) ?? this.source.cards.shares;
@@ -124,7 +134,8 @@ export class PageColumnsModel {
         () => this.source.extensionPanels?.width.resolved(this.panelMaximumWidth) ?? 0,
     );
 
-    private readonly memberRowWidth = $derived(
+    /** The room the cards share, beside an extension's panel. */
+    public readonly memberRowWidth = $derived(
         this.panelWidth ? this.rowWidth - this.panelWidth - SplitColumnLayout.gap : this.rowWidth,
     );
 
@@ -191,12 +202,7 @@ export class PageColumnsModel {
         this.identities = new CardIdentities();
         this.motion = new RowMotion();
         this.draft = new SplitDividerDraft(splitColumns, () => this.memberRowWidth);
-        this.reorder = new SplitCardDrag(
-            splitColumns,
-            () => (this.source.interactive && this.placeholder === null ? this.source.reorder : undefined),
-            () => this.source.cards,
-            () => this.memberRowWidth,
-        );
+        this.reorder = new SplitCardDrag(splitColumns, this);
         this.drawnMembers = [];
         this.drawnPlaceholder = null;
 

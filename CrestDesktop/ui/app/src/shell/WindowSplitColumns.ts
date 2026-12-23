@@ -16,7 +16,7 @@ export class WindowSplitColumns {
 
     // #region Variables
 
-    private readonly session: Session;
+    public readonly session: Session;
     private orderConfirmed = true;
     private readingOrder = false;
 
