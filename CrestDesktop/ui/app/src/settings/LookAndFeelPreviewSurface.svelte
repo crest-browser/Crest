@@ -39,7 +39,7 @@
 </script>
 
 {#snippet address()}
-    <div class={["address-field", preview.inlinesPath && "one-line"]} style:--field-accent="var(--chrome-accent)">
+    <div class={["address-field", preview.inlinesPath && "one-line"]}>
         <span class="address-glyph"><SymbolIcon name="lock.fill" size={10} strokeWidth={2.5} /></span>
         <span class="address-summary">
             <span class="address-swap">

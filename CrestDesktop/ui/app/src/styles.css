@@ -5732,8 +5732,10 @@ embed.page-frame {
 
 /* The address field's fill and edge in its accent, as the Mac's
    BrowserSidebarAddressFieldSurface, and the address on one line or the site
-   alone. */
+   alone. The accent is the Space's until the field that wears this sets one. */
 .address-field {
+    --field-accent: var(--chrome-accent);
+
     background:
         linear-gradient(color-mix(in srgb, var(--field-accent) calc(var(--address-fill, 0) * 40%), transparent) 0 0),
         var(--field);
