@@ -355,9 +355,10 @@ public sealed unsafe class SessionStorageTests {
         [.. app.Query(new RecordsToUpload(app.Query(new PendingUploads()).Records)).Records
             .Select(record => new UploadedRecord(new(record.Kind, record.Id), record.Version))];
 
-    /// Waits until everything `app` accepted is on disk, as a quit does.
+    /// Waits until everything `app` accepted is on disk, as a quit does. A
+    /// save that already finished leaves nothing to wait for.
     private static void Flush(CrestApp app) {
-        long pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
+        if (app.Query(new PendingSave()).Revision is not { } pending) return;
         _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
     }
 
