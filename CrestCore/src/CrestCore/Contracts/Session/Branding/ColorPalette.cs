@@ -38,10 +38,10 @@ public sealed record ColorPalette(IReadOnlyList<BrandColor> Colors) {
 
     /// The tone that reads best over this palette drawn at <paramref name="strength"/> over a
     /// window whose own text reads <paramref name="window"/>, under a readability fade of
-    /// <paramref name="readabilityFade"/>, as the Mac's `ColorPalette.foregroundTone`. Each color is
-    /// measured with APCA, the perceptual contrast method WCAG 3 takes up, as the sidebar draws it
-    /// beneath the fade, which darkens the colors under light text and lightens them under dark text;
-    /// the tone whose weakest contrast across the palette is the strongest wins, light on a tie.
+    /// <paramref name="readabilityFade"/>. Each color is measured with APCA, the perceptual contrast
+    /// method WCAG 3 takes up, as the sidebar draws it beneath the fade, which darkens the colors under
+    /// light text and lightens them under dark text; the tone whose weakest contrast across the palette
+    /// is the strongest wins, light on a tie.
     internal SpaceTextTone TextTone(double strength, double readabilityFade, SpaceTextTone window) {
         ArgumentNullException.ThrowIfNull(window);
         double ground = window.ReadsLight ? DarkWindowLevel : LightWindowLevel;

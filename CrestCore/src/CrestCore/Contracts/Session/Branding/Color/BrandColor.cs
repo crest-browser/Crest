@@ -5,8 +5,7 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
     #region Static Variables
 
     /// How bright a fully dimmed color draws, from its darkest to its
-    /// brightest: a charcoal base tinted with its hue, as the Mac's
-    /// `BrandColor.dimmed(by:)`.
+    /// brightest: a charcoal base tinted with its hue.
     private const double DimmedDarkest = 0.08;
     private const double DimmedBrightest = 0.12;
 

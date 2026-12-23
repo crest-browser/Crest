@@ -1,8 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// A color of a Space's sidebar, by what it paints there and its place in the Space's palette,
-/// as the Mac's `BrowserSpaceBrandColorRole`. A well travels as its index in <see cref="All"/>, so
-/// <see cref="All"/> is append-only.
+/// A color of a Space's sidebar, by what it paints there and its place in the Space's palette. A well
+/// travels as its index in <see cref="All"/>, so <see cref="All"/> is append-only.
 public sealed class SpaceWell {
     #region Static Variables
 
