@@ -117,6 +117,19 @@ public sealed class PageLiveStateTests {
         Begins(next, named: current);
         Shows(next, isSecure: false);
 
+        // Going back again before it gets there goes one entry further, on an
+        // engine that shows the entry it left until then.
+        entries = [new PageHistoryEntry(Guid.NewGuid(), other, "Other"), .. entries];
+        Commits(current);
+        Report(new PageHistoryReported(page, entries, 2));
+        app.Send(new StepHistory(page, -1));
+        Begins(next, named: current);
+        app.Send(new StepHistory(page, -1));
+        Assert.Equal(new GoToHistoryEntry(page, entries[0].Id), binding.Commands[^1]);
+        Commits(other);
+        Report(new PageHistoryReported(page, entries, 0));
+        Commits(current);
+
         // A tab the page opens for an address names it while its first load
         // heads there, even when its engine names the empty document first.
         // One opened empty never does, whatever its engine reports first. A
