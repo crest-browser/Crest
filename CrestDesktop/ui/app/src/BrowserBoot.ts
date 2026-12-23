@@ -13,7 +13,7 @@ import {
     SiteContentBlockingChanged,
     WindowChromeLabel,
 } from "@crest/contracts";
-import { ShellTransport } from "@crest/core-client";
+import { type CrestCore, ShellTransport } from "@crest/core-client";
 
 import { LegacyAppearance } from "./appearance/LegacyAppearance";
 import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
@@ -21,7 +21,7 @@ import type { BootHost } from "./BootHost";
 import { AnswerRefreshCheck } from "./core/AnswerRefreshCheck";
 import { HeldAnswer } from "./core/HeldAnswer.svelte";
 import { OpenedWorkspace } from "./core/OpenedWorkspace";
-import { type HeldLaunch, Session } from "./Session";
+import { type HeldLaunch, Session, type SessionCatalogs } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { ShellBootHost } from "./ShellBootHost";
@@ -74,66 +74,26 @@ export class BrowserBoot {
         return ShellBootHost.connect();
     }
 
+    /**
+     * The steps every window starts by, in the order they depend on: a launch
+     * that only opens Quick Windows ends before this window claims it, and
+     * Setup is held before the core's window would open.
+     */
     private async open(host: BootHost): Promise<Session | null> {
-        const { shell, role } = host;
         const core = await host.startCore(this.configuration);
-        const workspace = new OpenedWorkspace().firstIn(await host.openWorkspace(core));
-        if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
-        await host.workspaceOpened(core);
-        // Carry any legacy desktop appearance keys once and receive the device's appearance from the core.
-        await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));
-        const appearance = new WindowAppearance(core);
-        const faviconColors = new FaviconColorReader(core);
-        // A launch restores the search catalog for the person's language and
-        // region once the session that keeps the device's preferences is open, as
-        // the Mac's launch does before any window shows.
-        if (host.restoresSearchCatalog) {
-            const locale = new Intl.Locale(navigator.language);
-            await core.send(RestoreSearchCatalog({ language: locale.language, region: locale.region ?? null }));
-        }
-        // Read again after the startup intents. Apply catch-up as soon as it
-        // answers so a later change can take effect while the other reads finish.
-        const privateWorkspaceId = host.quick?.isPrivate ? host.quick.workspaceId : null;
-        const [, lists, sites] = await Promise.all([
-            core.query(CatchUp({ privateWorkspaceId })).then(({ changes }) => core.state.apply(changes)),
-            core.query(GetFilterLists()),
-            core.query(GetSiteContentBlocking()),
-        ]);
-        core.state.apply([FilterListsChanged({ lists }), SiteContentBlockingChanged({ sites })]);
-        if (!(await host.presentsWindow(core, workspace.workspaceId))) return null;
-        // Settings and Setup each present their catalogs whole. An ordinary
-        // browsing window has no use for these answers until one of them opens.
-        const settings = new SettingsDestinations(core, shell === null);
-        const looks = HeldAnswer.ask(core, LookTiles(), new AnswerRefreshCheck(core, shell === null));
-        const catalogs = Promise.all([settings.ready, looks]).then(([, lookTiles]) => ({ settings, looks: lookTiles }));
-        // A restored surface awaits these in boot. Otherwise the mounted
-        // window reports a preparation failure when it takes over the session.
-        void catalogs.catch(() => undefined);
+        const openedWorkspaceId = await this.openWorkspace(host, core);
+        const appearance = await this.adoptAppearance(core);
+        if (host.restoresSearchCatalog) await this.restoreSearchCatalog(core);
+        await this.catchUp(host, core);
+        if (!(await host.presentsWindow(core, openedWorkspaceId))) return null;
+        const catalogs = this.askCatalogs(host, core);
         const setup: { current: HeldLaunch | null } = { current: await host.claimLaunch(core) };
         host.requireOpenFrame();
-        const workspaceId = await host.browsedWorkspace(core, workspace.workspaceId);
-        if (!setup.current && role.opensCoreWindow && !role.borrowsSpace) {
-            // Crest's own browser windows are saved windows, which the next launch
-            // reopens as they were; the private window and a development window
-            // start afresh and are never remembered.
-            await core.send(
-                OpenWindow({
-                    windowId: host.windowId,
-                    workspaceId,
-                    saved: host.savesWindow,
-                    copyingWindowId: null,
-                    showingSpaceId: null,
-                    showingTabs: [],
-                    restoresTabs: host.savesWindow,
-                }),
-            );
-            await host.windowOpened(core, workspaceId);
-        }
+        const workspaceId = await host.browsedWorkspace(core, openedWorkspaceId);
+        if (!setup.current) await this.openWindow(host, core, workspaceId);
         host.requireOpenFrame();
         host.startServices(core);
-        // A window that dims Space colors in the dark draws its first frame with the dimmed paints in.
-        const paints = new SpacePaints({ core, shell, appearance, workspaceId });
-        await paints.whenReady();
+        const paints = await this.prepareFirstFrame(host, core, appearance, workspaceId);
         host.readyToPresent();
         host.requireOpenFrame();
         const session = new Session({
@@ -141,14 +101,14 @@ export class BrowserBoot {
             installedBuild: host.installedBuild,
             platform: this.configuration.platform,
             appearance,
-            faviconColors,
+            faviconColors: new FaviconColorReader(core),
             paints,
             engine: host.engine,
             guests: host.guests,
-            shell,
+            shell: host.shell,
             workspaceId,
             windowId: host.windowId,
-            role,
+            role: host.role,
             shellWindowId: host.shellWindowId,
             quick: host.quick,
             closing: host.closing,
@@ -158,6 +118,102 @@ export class BrowserBoot {
         host.sessionMade(session);
         if (setup.current || this.restoresSettings(session)) await session.catalogs;
         return session;
+    }
+
+    // #endregion
+
+    // #region Actions - Steps
+
+    /** Opens the host's workspace and answers its identity. */
+    private async openWorkspace(host: BootHost, core: CrestCore): Promise<string> {
+        const workspace = new OpenedWorkspace().firstIn(await host.openWorkspace(core));
+        if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
+        await host.workspaceOpened(core);
+        return workspace.workspaceId;
+    }
+
+    /** Carries any legacy desktop appearance keys once and receives the device's appearance from the core. */
+    private async adoptAppearance(core: CrestCore): Promise<WindowAppearance> {
+        await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));
+        return new WindowAppearance(core);
+    }
+
+    /**
+     * Restores the search catalog for the person's language and region once
+     * the session that keeps the device's preferences is open, as the Mac's
+     * launch does before any window shows.
+     */
+    private async restoreSearchCatalog(core: CrestCore): Promise<void> {
+        const locale = new Intl.Locale(navigator.language);
+        await core.send(RestoreSearchCatalog({ language: locale.language, region: locale.region ?? null }));
+    }
+
+    /**
+     * Reads the state again after the startup intents. Applies catch-up as
+     * soon as it answers so a later change can take effect while the other
+     * reads finish.
+     */
+    private async catchUp(host: BootHost, core: CrestCore): Promise<void> {
+        const privateWorkspaceId = host.quick?.isPrivate ? host.quick.workspaceId : null;
+        const [, lists, sites] = await Promise.all([
+            core.query(CatchUp({ privateWorkspaceId })).then(({ changes }) => core.state.apply(changes)),
+            core.query(GetFilterLists()),
+            core.query(GetSiteContentBlocking()),
+        ]);
+        core.state.apply([FilterListsChanged({ lists }), SiteContentBlockingChanged({ sites })]);
+    }
+
+    /**
+     * Asks for the catalogs Settings and Setup each present whole. An ordinary
+     * browsing window has no use for these answers until one of them opens.
+     */
+    private askCatalogs(host: BootHost, core: CrestCore): Promise<SessionCatalogs> {
+        const isDevelopment = host.shell === null;
+        const settings = new SettingsDestinations(core, isDevelopment);
+        const looks = HeldAnswer.ask(core, LookTiles(), new AnswerRefreshCheck(core, isDevelopment));
+        const catalogs = Promise.all([settings.ready, looks]).then(([, lookTiles]) => ({ settings, looks: lookTiles }));
+        // A restored surface awaits these in boot. Otherwise the mounted
+        // window reports a preparation failure when it takes over the session.
+        void catalogs.catch(() => undefined);
+        return catalogs;
+    }
+
+    /**
+     * Opens the core's window, for a window that is one of the core's own.
+     * Crest's own browser windows are saved windows, which the next launch
+     * reopens as they were; the private window and a development window start
+     * afresh and are never remembered.
+     */
+    private async openWindow(host: BootHost, core: CrestCore, workspaceId: string): Promise<void> {
+        if (!host.role.opensCoreWindow || host.role.borrowsSpace) return;
+        await core.send(
+            OpenWindow({
+                windowId: host.windowId,
+                workspaceId,
+                saved: host.savesWindow,
+                copyingWindowId: null,
+                showingSpaceId: null,
+                showingTabs: [],
+                restoresTabs: host.savesWindow,
+            }),
+        );
+        await host.windowOpened(core, workspaceId);
+    }
+
+    /**
+     * Waits for every answer the window's first frame is drawn from: whatever
+     * the window must not draw without belongs here. A window that dims Space
+     * colors in the dark draws that frame with the dimmed paints in.
+     */
+    private async prepareFirstFrame(
+        host: BootHost,
+        core: CrestCore,
+        appearance: WindowAppearance,
+        workspaceId: string,
+    ): Promise<SpacePaints> {
+        const paints = new SpacePaints({ core, shell: host.shell, appearance, workspaceId });
+        await paints.whenReady();
+        return paints;
     }
 
     private restoresSettings(session: Session): boolean {
