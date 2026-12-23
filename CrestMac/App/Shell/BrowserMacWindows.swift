@@ -544,6 +544,16 @@ final class BrowserMacWindows {
         quickWindow.chrome.toggleLocation(quickWindow.model.address)
     }
 
+    /// Puts away the palette open in the key Quick Window, and answers whether
+    /// there was one.
+    func dismissKeyQuickWindowPalette() -> Bool {
+        guard let key = controller(showing: NSApp.keyWindow), key.kind == .quick,
+            let chrome = quickWindows[key.windowID]?.chrome, chrome.isCommandPalettePresented
+        else { return false }
+        chrome.dismissCommandPalette()
+        return true
+    }
+
     /// The Quick Window named `id`, while it is open.
     func quickWindow(_ id: UUID) -> NSWindow? {
         controller(.quick, id: id)?.window
