@@ -40,7 +40,7 @@
             </span>
             {#if model.hasEmblems}
                 <div class="forge-gallery crest-emblem-grid">
-                    {#each model.shown as tile (tile.title)}
+                    {#each model.shown as tile (tile.name)}
                         <ChoiceTile title={tile.title} selected={tile.isWorn} onChoose={() => studio.choose(tile.edit)}>
                             <SpaceCrestIcon
                                 branding={tile.preview.look}

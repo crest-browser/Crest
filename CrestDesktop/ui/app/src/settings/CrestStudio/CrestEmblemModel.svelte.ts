@@ -133,7 +133,7 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
 
     /** The menu value for the current arrangement. */
     public get arrangement(): string {
-        return this.studio.tilesOf(CrestPart.arrangement).find((tile) => tile.isWorn)?.title ?? "";
+        return this.studio.tilesOf(CrestPart.arrangement).find((tile) => tile.isWorn)?.name ?? "";
     }
 
     /** The system symbol worn by the crest, when the current charge has one. */
@@ -188,7 +188,7 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
         );
         this.key = $derived(this.chargeKey(this.charge));
         this.arrangements = $derived(
-            studio.tilesOf(CrestPart.arrangement).map(({ title }) => ({ value: title, label: title })),
+            studio.tilesOf(CrestPart.arrangement).map(({ name, title }) => ({ value: name, label: title })),
         );
         this.emojiPopovers = $derived(this.picksEmoji ? [this.picksEmoji] : []);
         $effect(() => this.followCharge(this.key));
@@ -312,9 +312,9 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
 
     // #region Actions - Arrangement
 
-    /** Gives the crest the arrangement titled so in the menu, if the core offers it. */
-    public chooseArrangement(title: string): void {
-        const tile = this.studio.tilesOf(CrestPart.arrangement).find((each) => each.title === title);
+    /** Gives the crest the arrangement of that name, if the core offers it. */
+    public chooseArrangement(name: string): void {
+        const tile = this.studio.tilesOf(CrestPart.arrangement).find((each) => each.name === name);
         if (tile) this.studio.choose(tile.edit);
     }
 

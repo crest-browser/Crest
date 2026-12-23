@@ -7,8 +7,8 @@ namespace CrestCore.Contracts;
 public sealed class CrestPart {
     #region Types
 
-    /// A choice before it is drawn: its name, the edit that wears it, and whether the crest does.
-    private sealed record Choice(StudioText Title, SpaceLookEdit Edit, bool IsWorn);
+    /// A choice before it is drawn: its name and title, the edit that wears it, and whether the crest does.
+    private sealed record Choice(string Name, StudioText Title, SpaceLookEdit Edit, bool IsWorn);
 
     #endregion
 
@@ -28,7 +28,7 @@ public sealed class CrestPart {
 
     /// The heraldic figure the crest draws. A crest that draws a letter, an emoji or a glyph wears none of them.
     public static readonly CrestPart Emblem = new(name: "emblem", title: "Emblem",
-        crest => [.. CrestSymbol.All.Where(symbol => symbol.IsOffered).Select(symbol => new Choice(new CrestEmblemText(symbol),
+        crest => [.. CrestSymbol.All.Where(symbol => symbol.IsOffered).Select(symbol => new Choice(symbol.Name, new CrestEmblemText(symbol),
             new CrestChargeEdit(Charge: null, symbol), crest.ResolvedCharge == new CrestCharge(CrestChargeKind.Heraldic, symbol)))]);
 
     /// How many of its figure the crest draws, and how they stand.
@@ -41,8 +41,8 @@ public sealed class CrestPart {
 
     /// The crest's surface and the shadow under it.
     public static readonly CrestPart Finish = new(name: "finish", title: "Finish",
-        crest => [.. CrestFinishChoice.All.Select(finish => new Choice(new CrestFinishText(finish), new CrestFinishEdit(finish),
-            finish.IsWorn(crest)))]);
+        crest => [.. CrestFinishChoice.All.Select(finish => new Choice(finish.Name, new CrestFinishText(finish),
+            new CrestFinishEdit(finish), finish.IsWorn(crest)))]);
 
     /// Every part, in the order arms are composed.
     public static IReadOnlyList<CrestPart> All { get; } = [Shape, Field, Band, Emblem, Arrangement, Border, Finish];
@@ -85,7 +85,7 @@ public sealed class CrestPart {
         ArgumentNullException.ThrowIfNull(look);
         var crest = look with { IconStyle = SpaceIconStyle.LayeredCrest };
         return new(this, [.. choices(look.Crest).Select(choice =>
-            new CrestPartTile(choice.Title, choice.Edit, choice.Edit.Apply(crest).Painted(), choice.IsWorn))]);
+            new CrestPartTile(choice.Name, choice.Title, choice.Edit, choice.Edit.Apply(crest).Painted(), choice.IsWorn))]);
     }
 
     /// The parts a gallery `offered`, and then `worn` where it is none of them, since a crest that already
@@ -96,7 +96,7 @@ public sealed class CrestPart {
     private static IReadOnlyList<Choice> Options<TPart>(IReadOnlyList<TPart> offered, TPart worn, Func<TPart, CrestPartOption> option)
         where TPart : class => [.. Kept(offered, worn).Select(part => {
             var named = option(part);
-            return new Choice(named.Title, new CrestPartEdit(named), part == worn);
+            return new Choice(named.Name, named.Title, new CrestPartEdit(named), part == worn);
         })];
 
     #endregion

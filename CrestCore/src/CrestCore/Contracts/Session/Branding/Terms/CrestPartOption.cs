@@ -6,7 +6,10 @@ namespace CrestCore.Contracts;
 public abstract record CrestPartOption {
     #region Variables
 
-    /// The part's name in its gallery.
+    /// The part's own name, whatever the person reads.
+    internal abstract string Name { get; }
+
+    /// What its gallery calls the part.
     internal abstract StudioText Title { get; }
 
     #endregion
@@ -23,6 +26,8 @@ public abstract record CrestPartOption {
 
 /// The shape a crest is drawn on.
 public sealed record CrestShapeOption(CrestBackplate Shape) : CrestPartOption {
+    internal override string Name => Shape.Name;
+
     internal override StudioText Title => new CrestShapeText(Shape);
 
     internal override SpaceCrest Dressing(SpaceCrest crest) => crest with { Backplate = Shape };
@@ -30,6 +35,8 @@ public sealed record CrestShapeOption(CrestBackplate Shape) : CrestPartOption {
 
 /// How a crest's field is divided.
 public sealed record CrestFieldOption(CrestFieldDivision Field) : CrestPartOption {
+    internal override string Name => Field.Name;
+
     internal override StudioText Title => new CrestFieldText(Field);
 
     internal override SpaceCrest Dressing(SpaceCrest crest) => crest with { FieldDivision = Field };
@@ -37,6 +44,8 @@ public sealed record CrestFieldOption(CrestFieldDivision Field) : CrestPartOptio
 
 /// The band across a crest's field.
 public sealed record CrestBandOption(CrestOrdinary Band) : CrestPartOption {
+    internal override string Name => Band.Name;
+
     internal override StudioText Title => new CrestBandText(Band);
 
     internal override SpaceCrest Dressing(SpaceCrest crest) => crest with { Ordinary = Band };
@@ -44,6 +53,8 @@ public sealed record CrestBandOption(CrestOrdinary Band) : CrestPartOption {
 
 /// The border around a crest.
 public sealed record CrestBorderOption(CrestTrim Border) : CrestPartOption {
+    internal override string Name => Border.Name;
+
     internal override StudioText Title => new CrestBorderText(Border);
 
     internal override SpaceCrest Dressing(SpaceCrest crest) => crest with { Trim = Border };
@@ -51,6 +62,8 @@ public sealed record CrestBorderOption(CrestTrim Border) : CrestPartOption {
 
 /// How many of its figure a crest draws, and how they stand.
 public sealed record CrestArrangementOption(CrestChargeLayout Arrangement) : CrestPartOption {
+    internal override string Name => Arrangement.Name;
+
     internal override StudioText Title => new CrestArrangementText(Arrangement);
 
     internal override SpaceCrest Dressing(SpaceCrest crest) => crest with { ChargeLayout = Arrangement };

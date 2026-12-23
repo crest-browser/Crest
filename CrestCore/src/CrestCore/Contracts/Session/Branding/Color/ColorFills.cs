@@ -80,9 +80,10 @@ public sealed record CrestStepSummary(CrestStudioStep Step, StudioText Summary);
 /// One part of a crest with every choice Crest Studio offers for it, in the order its gallery shows them.
 public sealed record CrestPartGallery(CrestPart Part, IReadOnlyList<CrestPartTile> Tiles);
 
-/// One choice of a crest's part: its name, the edit that wears it, the look's crest wearing it as its
-/// tile draws it, and whether the look's crest wears it now.
-public sealed record CrestPartTile(StudioText Title, SpaceLookEdit Edit, PaintedLook Preview, bool IsWorn);
+/// One choice of a crest's part: the name that is its own among the part's choices whatever the person
+/// reads, its title, the edit that wears it, the look's crest wearing it as its tile draws it, and whether
+/// the look's crest wears it now.
+public sealed record CrestPartTile(string Name, StudioText Title, SpaceLookEdit Edit, PaintedLook Preview, bool IsWorn);
 
 /// A house's tile in the template gallery: the house and its look's paint.
 public sealed record HouseTilePaint(SpaceHouse House, SpacePaint Paint);

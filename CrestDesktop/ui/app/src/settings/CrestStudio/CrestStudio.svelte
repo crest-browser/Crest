@@ -34,7 +34,7 @@
             <CrestEmblem {editor} {studio} />
         {:else}
             <div class="forge-gallery" data-testid="space-forge-gallery">
-                {#each studio.tiles as tile (tile.title)}
+                {#each studio.tiles as tile (tile.name)}
                     <ChoiceTile title={tile.title} selected={tile.isWorn} onChoose={() => studio.choose(tile.edit)}>
                         <SpaceCrestIcon
                             branding={tile.preview.look}
