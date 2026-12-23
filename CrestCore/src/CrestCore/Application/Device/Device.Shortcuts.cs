@@ -43,7 +43,9 @@ internal sealed partial class Device {
         }
     }
 
-    /// Every offered command's binding. The caller holds the device lock.
+    /// Every offered command's binding, in `offered` order: the first of two
+    /// that hold the same keys runs, as when a reset gives a command back keys
+    /// another took from it. The caller holds the device lock.
     internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) =>
         new(shortcuts.Bindings([.. offered.Where(command => command.OffersInShortcuts)], platform), shortcuts.IsCustomized);
 

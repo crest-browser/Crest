@@ -32,8 +32,8 @@ public sealed partial class BrowserCommand {
     /// Each platform performs a command with its own code until it adopts
     /// `PerformCommand`, so platform code can still dispatch on the kind.
     /// Every numbered command selects what the core's numbered-selection rule
-    /// says, so they share one kind. The palette offers two commands that match
-    /// a search equally in the order of their kinds.
+    /// says, so they share one kind. The order of the kinds decides between two
+    /// commands, as `InPrecedence` says.
     public enum Kinds {
         NewWindow,
         NewBlankWindow,
@@ -118,6 +118,12 @@ public sealed partial class BrowserCommand {
     /// Every command, by section and then as its section's file declares them.
     public static IReadOnlyList<BrowserCommand> All { get; }
 
+    /// Every command in the order that decides between two of them: the first
+    /// of those holding the same keys runs, and the palette offers the first of
+    /// those matching a search equally above the rest. It is the order of the
+    /// kinds, with the numbered Spaces after Next Space.
+    internal static IReadOnlyList<BrowserCommand> InPrecedence { get; }
+
     #endregion
 
     #region Variables
@@ -168,9 +174,9 @@ public sealed partial class BrowserCommand {
     /// anything is typed, counting from one, or null when it waits to be typed.
     public int? PaletteRest { get; }
 
-    /// The palette offers the command, in catalog order, wherever the
-    /// platform performs it. The commands that open the palette itself leave
-    /// it out, and so do the numbered ones: they are chords rather than
+    /// The palette offers the command, in the order of the kinds, wherever
+    /// the platform performs it. The commands that open the palette itself
+    /// leave it out, and so do the numbered ones: they are chords rather than
     /// something anyone searches for by name, and the palette lists the tabs
     /// themselves.
     public bool OffersInPalette { get; }
@@ -241,7 +247,10 @@ public sealed partial class BrowserCommand {
 
     /// Runs after every partial file's static fields, which registered every
     /// command.
-    static BrowserCommand() => All = CommandRegistry.Sealed();
+    static BrowserCommand() {
+        All = CommandRegistry.Sealed();
+        InPrecedence = [.. All.OrderBy(command => command.Selects == NumberedSelectionTarget.Space ? Kinds.NextSpace : command.Kind)];
+    }
 
     private BrowserCommand(Kinds kind, string name, CommandSection section, string title, string symbol,
         Action<CommandExecution> perform,

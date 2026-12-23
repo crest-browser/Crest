@@ -163,8 +163,9 @@ final class CoreState {
         set { publish(newValue, into: \.sitePermissionRevisionStorage, as: \.sitePermissionRevision) }
     }
     @ObservationIgnored private var sitePermissionRevisionStorage: UInt64 = 0
-    /// The keys each command this device offers answers to, in the order the
-    /// settings list them, as the core last published them.
+    /// The keys each command this device offers answers to, as the core last
+    /// published them. The first that can run of those holding the same keys
+    /// answers them.
     var shortcutBindings: [ShortcutBinding] {
         get { observed(\.shortcutBindingsStorage, as: \.shortcutBindings) }
         set { publish(newValue, into: \.shortcutBindingsStorage, as: \.shortcutBindings) }

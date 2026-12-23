@@ -535,7 +535,7 @@ public sealed class CommandExecutionTests {
 
         foreach (var platform in DevicePlatform.All) {
             var bound = BindingsOn(platform);
-            Assert.Equal([.. BrowserCommand.All.Where(command => command.OffersInShortcuts && command.SupportsPlatform(platform))], bound);
+            Assert.Equal([.. BrowserCommand.InPrecedence.Where(command => command.OffersInShortcuts && command.SupportsPlatform(platform))], bound);
             Assert.All(bound, command => Assert.True(command.SupportsPlatform(platform)));
         }
 

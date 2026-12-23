@@ -87,9 +87,9 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
         return Boolean(this.shortcuts?.isCustomized);
     }
 
-    /** Command groups matching the current search filter, in catalog section order. */
+    /** Command groups matching the current search filter, in the catalog's order. */
     public get groups(): readonly CommandSectionGroup[] {
-        const bindings = this.filteredBindings;
+        const bindings = [...this.filteredBindings].sort((left, right) => left.command.tag - right.command.tag);
         const result: CommandSectionGroup[] = [];
         for (const section of CommandSection.all) {
             const rows = bindings.filter((binding) => binding.command.section === section);

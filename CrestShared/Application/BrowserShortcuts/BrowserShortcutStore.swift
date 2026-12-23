@@ -24,7 +24,8 @@ final class BrowserShortcutStore {
 
     /// The commands this device offers, in the order the settings list them.
     var offeredCommands: [BrowserCommand] {
-        core.state.shortcutBindings.map(\.command)
+        let bindings = core.state.shortcuts
+        return BrowserCommand.all.filter { bindings[$0] != nil }
     }
 
     // MARK: - Initializers

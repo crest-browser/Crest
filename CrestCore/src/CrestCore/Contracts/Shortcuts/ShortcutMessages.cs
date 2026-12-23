@@ -23,8 +23,10 @@ public sealed record ShortcutAssignmentRejected(SettingsText Message) : Shortcut
 #region Changes
 
 /// The chord each offered command answers to changed. `Bindings` covers every
-/// offered command in catalog order; `IsCustomized` says whether the person
-/// changed any shortcut, including one this device does not offer.
+/// offered command, and the first that can run of those holding the same keys
+/// answers them; the settings list keeps the order of `BrowserCommand.All`
+/// instead. `IsCustomized` says whether the person changed any shortcut,
+/// including one this device does not offer.
 public sealed record ShortcutsChanged(IReadOnlyList<ShortcutBinding> Bindings, bool IsCustomized) : Change;
 
 /// The keys one command answers to now, or null when it has none; whether the
