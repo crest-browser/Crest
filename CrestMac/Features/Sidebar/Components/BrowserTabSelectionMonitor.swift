@@ -285,71 +285,16 @@ struct BrowserTabSelectionMonitor: View {
 
         private func handleKey(_ event: NSEvent, browser: BrowserStore) -> NSEvent? {
             guard let sidebarInteraction else { return event }
-            let selection = browser.tabMultiSelection
             let units = BrowserSidebarSelection.itemUnits(in: browser)
-            selection.reconcile(units: units)
-            let command = event.modifierFlags.contains(.command)
-            let shift = event.modifierFlags.contains(.shift)
-            if BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .escape {
-                sidebarInteraction.sidebarReorderState.cancel()
-                selection.clear()
-                return nil
+            browser.tabMultiSelection.reconcile(units: units)
+            guard let shortcut = BrowserShortcut(event: event), let key = BrowserTabSelectionKey.of(shortcut) else {
+                return event
             }
-            let key = BrowserShortcutKey(event: event)
-            if command, key == .character("a") {
-                if shift { selection.clear() } else { selection.selectAll(units: units) }
-                return nil
-            }
-            // Command-W goes on to Close Tab, which closes the selection while
-            // it has the keyboard; see `BrowserCommandActions.closeTabOrWindow`.
-            if command, !shift, !event.modifierFlags.contains(.option),
-                !event.modifierFlags.contains(.control), let id = selection.focusedItem,
-                let request = BrowserSidebarSelection.capture(for: id, in: browser), let spaceAccess
-            {
-                let actions = BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess)
-                switch key {
-                case .character("c"):
-                    actions.copyLinks(request)
-                    return nil
-                case .character("d"):
-                    actions.perform(browser.duplicating(request), for: request)
-                    return nil
-                default: break
-                }
-                if BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .delete {
-                    actions.perform(browser.deleting(request), for: request)
-                    return nil
-                }
-            }
-            if let key = BrowserShortcutHardwareKeyCode(rawValue: event.keyCode),
-                [.leftArrow, .rightArrow, .downArrow, .upArrow, .home, .end].contains(key), !units.isEmpty
-            {
-                let current =
-                    units.firstIndex { $0.contains(selection.focusedItem ?? selection.anchorItem ?? units[0][0]) } ?? 0
-                let backwards = key == .leftArrow || key == .upArrow || key == .home
-                let edge = command || key == .home || key == .end
-                let index =
-                    edge
-                    ? (backwards ? 0 : units.count - 1) : min(max(current + (backwards ? -1 : 1), 0), units.count - 1)
-                selection.click(
-                    units[index][0], units: units, command: command && !edge, shift: shift,
-                    activeItem: assignment.flatMap { browser.selectedTabID(in: $0.spaceID) }.map(
-                        BrowserSelectionItemID.tab))
-                if !shift { selection.selectForKeyboard(units[index][0], units: units) }
-                return nil
-            }
-            if BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .returnKey, let id = selection.focusedItem {
-                if let tabID = id.tabID { activate?(tabID) }
-                if let folderID = id.folderID, let space = browser.shownSpace,
-                    let folder = space.folders.model(folderID)
-                {
-                    browser.setFolderCollapsed(
-                        folderID, matching: BrowserSpaceRuntimeAssignment(space: space),
-                        isCollapsed: !folder.isCollapsed)
-                }
-                return nil
-            }
-            return event
+            let press = BrowserTabSelectionKey.Press(
+                browser: browser, spaceAccess: spaceAccess, interaction: sidebarInteraction, assignment: assignment,
+                units: units, modifiers: shortcut.modifiers,
+                readsRightToLeft: userInterfaceLayoutDirection == .rightToLeft, activate: activate)
+            return key.perform(press) ? nil : event
         }
 
         override func selectAll(_ sender: Any?) {
@@ -374,25 +319,4 @@ extension BrowserTabMultiSelection {
         return !(responder is NSText) && !(responder is BrowserShortcutKeyCatcherView)
             && !BrowserWebHostView.isPageContent(responder)
     }
-
-    /// Whether the selection does something of its own with `shortcut` while
-    /// it has the keyboard, as `BrowserTabSelectionMonitor` handles its keys:
-    /// Escape, Return and the keys that move through the rows with any
-    /// modifiers, Select All, and Copy, Duplicate and Delete.
-    static func takes(_ shortcut: BrowserShortcut) -> Bool {
-        movingKeys.contains(shortcut.key)
-            || shortcut.modifiers.contains(.command) && shortcut.key == .character("a")
-            || shortcut.modifiers == .command && commandKeys.contains(shortcut.key)
-    }
-
-    /// The keys the selection takes with any modifiers.
-    private static let movingKeys: Set<BrowserShortcutKey> = [
-        .special(.escape), .special(.returnKey), .special(.leftArrow), .special(.rightArrow), .special(.upArrow),
-        .special(.downArrow), .special(.home), .special(.end),
-    ]
-
-    /// The keys the selection takes with Command alone.
-    private static let commandKeys: Set<BrowserShortcutKey> = [
-        .character("c"), .character("d"), .special(.delete),
-    ]
 }
