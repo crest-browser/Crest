@@ -2877,6 +2877,12 @@
     "Browsing and startup" : {
 
     },
+    "Button from a Newer Crest" : {
+
+    },
+    "Button Group" : {
+
+    },
     "Buttons" : {
 
     },
@@ -2890,9 +2896,6 @@
 
     },
     "Buttons go in a bar or in a button row." : {
-
-    },
-    "Buttons, each of which runs one action." : {
 
     },
     "Cache" : {
@@ -5691,6 +5694,9 @@
     "Draft" : {
 
     },
+    "Drag a button into the group, or add an action." : {
+
+    },
     "Drag a component onto an edge of the window to open another side or a bar." : {
 
     },
@@ -7909,6 +7915,12 @@
 
     },
     "Large" : {
+
+    },
+    "Large Below" : {
+
+    },
+    "Large Last" : {
 
     },
     "Large Phone" : {
@@ -16499,6 +16511,9 @@
 
     },
     "Up to four actions share one place. Another goes beside them." : {
+
+    },
+    "Up to four buttons that stand together and move as one. Drag buttons in and out of it." : {
 
     },
     "Update" : {
