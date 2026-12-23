@@ -57,6 +57,9 @@ struct BrowserLayoutEditorActions: View {
         }
         .pickerStyle(.menu)
         .labelsHidden()
+        // As tall and as round as the search beside it.
+        .controlSize(.large)
+        .buttonBorderShape(.roundedRectangle(radius: CrestFieldMetrics.cornerRadius))
         .fixedSize()
     }
 
