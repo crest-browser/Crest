@@ -64,48 +64,6 @@ extension BrowserStore {
     @discardableResult
     func moveTab(
         _ id: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment,
-        to placement: TabPlacement,
-        folderID: UUID? = nil,
-        before destinationTabID: UUID? = nil
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment), presentsSpace(assignment.spaceID),
-            let tab = space.shownTab(id)
-        else { return false }
-        if placement == .pinned, tab.placement != .pinned, refusesPin() { return false }
-        return moveSessionTab(id, in: assignment.spaceID, to: placement, folderID: folderID, before: destinationTabID)
-    }
-
-    func canMoveTab(_ id: UUID, from sourceSpaceID: UUID, into destinationSpaceID: UUID) -> Bool {
-        guard !isDeleting(sourceSpaceID), !isDeleting(destinationSpaceID), sourceSpaceID != destinationSpaceID,
-            spaceModel(sourceSpaceID)?.shownTab(id) != nil, spaceModel(destinationSpaceID) != nil
-        else { return false }
-        return family.canSend(
-            MoveTabToSpace(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: sourceSpaceID,
-                tabID: id, destinationSpaceID: destinationSpaceID, placement: nil, folderID: nil,
-                beforeTabID: nil),
-            from: self)
-    }
-
-    func canMoveTab(
-        _ id: UUID,
-        matching sourceAssignment: BrowserSpaceRuntimeAssignment,
-        into destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let source = spaceModel(matching: sourceAssignment), source.shownTab(id) != nil,
-            spaceModel(matching: destinationAssignment) != nil
-        else { return false }
-        return canMoveTab(
-            id,
-            from: sourceAssignment.spaceID,
-            into: destinationAssignment.spaceID
-        )
-    }
-
-    @discardableResult
-    func moveTab(
-        _ id: UUID,
         from sourceSpaceID: UUID,
         into destinationSpaceID: UUID
     ) -> Bool {
@@ -180,26 +138,6 @@ extension BrowserStore {
                 tabID: id, spaceID: destinationSpaceID, profileID: destination.profileID)
         }
         return true
-    }
-
-    @discardableResult
-    func moveTab(
-        _ id: UUID,
-        matching sourceAssignment: BrowserSpaceRuntimeAssignment,
-        into destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard
-            canMoveTab(
-                id,
-                matching: sourceAssignment,
-                into: destinationAssignment
-            )
-        else { return false }
-        return moveTab(
-            id,
-            from: sourceAssignment.spaceID,
-            into: destinationAssignment.spaceID
-        )
     }
 
     /// Copies a tab among the open tabs, under an identity the core gives it,

@@ -12,9 +12,6 @@ struct BrowserTabBatchActions {
 
     // MARK: - Actions - Performing
 
-    /// Whether the core would take the action now.
-    func isAvailable(_ batch: BrowserTabBatch) -> Bool { browser.canSend(batch) }
-
     /// What the person is told the action would be refused for, or nil when
     /// the core would take it.
     func reason(_ batch: BrowserTabBatch) -> String? { browser.refusal(of: batch)?.placementExplanation }

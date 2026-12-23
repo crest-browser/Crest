@@ -1,9 +1,9 @@
 import Foundation
 
 /// The actions a window takes on the tabs and folders its sidebar selected.
-/// Each is one intent whose rules the core owns: a caller asks `canSend` before
-/// it offers one, and `send` shows the window what the core did. The menus'
-/// rows run in the core instead, through `BrowserSidebarMenuTurn`.
+/// Each is one intent whose rules the core owns, and `send` shows the window
+/// what the core did. The menus' rows run in the core instead, through
+/// `BrowserSidebarMenuTurn`.
 extension BrowserStore {
     // MARK: - Actions - Batches
 
@@ -45,11 +45,6 @@ extension BrowserStore {
     }
 
     // MARK: - Actions - Sending
-
-    /// Whether the core would accept the action now.
-    func canSend(_ batch: BrowserTabBatch) -> Bool {
-        family.canSend(batch.intent, from: self)
-    }
 
     /// The rule that would refuse the action now, or nil when the core would take it.
     func refusal(of batch: BrowserTabBatch) -> Rejection? { family.refusal(of: batch.intent, from: self) }
