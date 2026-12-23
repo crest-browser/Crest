@@ -52,8 +52,9 @@ public sealed class CommandButtonView {
     public bool CarriesNewFiles { get; }
 
     /// Whether a page's prompts ask from the button wherever it stands, so a
-    /// row never folds it away.
-    internal bool AsksForSite { get; }
+    /// row never folds it away, and an address field that shows it on hover
+    /// brings it out while a site asks.
+    public bool AsksForSite { get; }
 
     /// Whether the button may leave its row while its command can't run: any
     /// but the one a page's prompts ask from.

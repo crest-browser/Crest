@@ -163,7 +163,7 @@ struct SpaceSidebarAddressBand: View {
     /// is over the field and the field isn't being edited, and the Site
     /// Controls while something needs them.
     private func isOut(_ held: LayoutHeldButton) -> Bool {
-        !isEditing.wrappedValue && (isHovering || (held.command == .showSiteControls && needsSiteControls))
+        !isEditing.wrappedValue && (isHovering || (held.command.button?.view.asksForSite == true && needsSiteControls))
     }
 
     /// Whether the Site Controls have something to show wherever the pointer

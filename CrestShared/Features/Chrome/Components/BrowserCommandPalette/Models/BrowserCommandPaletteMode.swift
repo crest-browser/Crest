@@ -26,10 +26,7 @@ enum BrowserCommandPaletteMode: Equatable, Hashable, Sendable {
     /// where one is in reach: always to edit the address, and for a new tab
     /// where the person chose so.
     func opensAtField(forNewTab newTabOpensAtField: Bool) -> Bool {
-        switch self {
-        case .newTab: newTabOpensAtField
-        case .editLocation: true
-        }
+        !surface.startsNewTab || newTabOpensAtField
     }
 
     /// The query a palette opened this way over a page at `address` starts
