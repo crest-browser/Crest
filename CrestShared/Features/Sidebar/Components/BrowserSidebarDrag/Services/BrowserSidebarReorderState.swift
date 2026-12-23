@@ -8,7 +8,9 @@ import Observation
 /// what the registry measured, at the column the pointer is over, so a lift
 /// reorders within its own Space's page and carries across to another's the
 /// same way. The picture holds what the core answered, and the landing what
-/// happens after the drop.
+/// happens after the drop. Nothing redraws the sidebar once a lift is over, so
+/// every value is stored before it is announced; see
+/// `BrowserStoreFirstObservable`.
 @Observable
 @MainActor
 final class BrowserSidebarReorderState {
@@ -29,6 +31,13 @@ final class BrowserSidebarReorderState {
         var rowIDs: Set<BrowserSidebarReorderItemID> = []
         /// The lift as the core carries it, or nil for a lift with no plan.
         var carried: CarryLift? = nil
+    }
+
+    /// A lift touch input readied, which begins as the pointer moves.
+    private struct StagedLift: Equatable {
+        let item: BrowserSidebarReorderItem
+        let section: BrowserSidebarReorderSection
+        let plan: BrowserSidebarLiftPlan?
     }
 
     // MARK: - Static Variables
@@ -56,10 +65,17 @@ final class BrowserSidebarReorderState {
     /// The lift last let go, on its way to its slot.
     let landing: BrowserSidebarLandingFlight
 
-    private(set) var lift: Lift?
+    private(set) var lift: Lift? {
+        get { observed(\.liftStorage, as: \.lift) }
+        set { publish(newValue, into: \.liftStorage, as: \.lift) }
+    }
+    @ObservationIgnored private var liftStorage: Lift?
     // Staging holds the pager still before native input confirms a moving lift.
-    private var stagedLift:
-        (item: BrowserSidebarReorderItem, section: BrowserSidebarReorderSection, plan: BrowserSidebarLiftPlan?)?
+    private var stagedLift: StagedLift? {
+        get { observed(\.stagedLiftStorage, as: \.stagedLift) }
+        set { publish(newValue, into: \.stagedLiftStorage, as: \.stagedLift) }
+    }
+    @ObservationIgnored private var stagedLiftStorage: StagedLift?
     @ObservationIgnored private var stagedLiftExpirationTask: Task<Void, Never>?
     @ObservationIgnored private let stagedLiftExpiration: Duration
     @ObservationIgnored private var sessionGeneration: UInt64 = 0
@@ -80,7 +96,11 @@ final class BrowserSidebarReorderState {
     @ObservationIgnored private var rests = false
     @ObservationIgnored private var restTask: Task<Void, Never>?
 
-    private(set) var isSuppressingActivation = false
+    private(set) var isSuppressingActivation: Bool {
+        get { observed(\.isSuppressingActivationStorage, as: \.isSuppressingActivation) }
+        set { publish(newValue, into: \.isSuppressingActivationStorage, as: \.isSuppressingActivation) }
+    }
+    @ObservationIgnored private var isSuppressingActivationStorage = false
     @ObservationIgnored private var activationSuppressionTask: Task<Void, Never>?
     /// The clock the drag's recovery deadlines wait on.
     @ObservationIgnored private let clock: any Clock<Duration>
@@ -268,7 +288,7 @@ final class BrowserSidebarReorderState {
     ) {
         cancel()
         sessionGeneration &+= 1
-        stagedLift = (item, section, plan)
+        stagedLift = StagedLift(item: item, section: section, plan: plan)
         armStagedLiftExpiration()
     }
 
@@ -440,6 +460,8 @@ final class BrowserSidebarReorderState {
         return preview
     }
 }
+
+extension BrowserSidebarReorderState: BrowserStoreFirstObservable {}
 
 /// A lift released where the core may take it: what was lifted, where the
 /// core lands it, and the plan it carried.

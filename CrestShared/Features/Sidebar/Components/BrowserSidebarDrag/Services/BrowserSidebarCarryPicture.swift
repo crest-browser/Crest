@@ -5,7 +5,9 @@ import Observation
 /// What the core last answered for a lift, as the views around it draw it:
 /// where it would land, what lights up there, and how the rows make room.
 /// Each part is observed on its own and set only where it changed, so a view
-/// redraws only for what it reads moving.
+/// redraws only for what it reads moving. The last answer of a lift is one
+/// nothing redraws after, so each is stored before it is announced; see
+/// `BrowserStoreFirstObservable`.
 @Observable
 @MainActor
 final class BrowserSidebarCarryPicture {
@@ -15,14 +17,22 @@ final class BrowserSidebarCarryPicture {
     /// one or two whose spacing changed.
     @Observable
     @MainActor
-    final class RowGapSlot {
-        fileprivate(set) var topSpace: CGFloat = 0
-        fileprivate(set) var bottomSpace: CGFloat = 0
+    final class RowGapSlot: BrowserStoreFirstObservable {
+        fileprivate(set) var topSpace: CGFloat {
+            get { observed(\.topSpaceStorage, as: \.topSpace) }
+            set { publish(newValue, into: \.topSpaceStorage, as: \.topSpace) }
+        }
+        @ObservationIgnored private var topSpaceStorage: CGFloat = 0
+        fileprivate(set) var bottomSpace: CGFloat {
+            get { observed(\.bottomSpaceStorage, as: \.bottomSpace) }
+            set { publish(newValue, into: \.bottomSpaceStorage, as: \.bottomSpace) }
+        }
+        @ObservationIgnored private var bottomSpaceStorage: CGFloat = 0
 
         /// Opens `space` on the side of the row the room stands on.
         fileprivate func show(_ space: (top: CGFloat, bottom: CGFloat)) {
-            if topSpace != space.top { topSpace = space.top }
-            if bottomSpace != space.bottom { bottomSpace = space.bottom }
+            topSpace = space.top
+            bottomSpace = space.bottom
         }
     }
 
@@ -30,14 +40,22 @@ final class BrowserSidebarCarryPicture {
     /// that section's room instead of every folder in the Space.
     @Observable
     @MainActor
-    final class SectionGapSlot {
-        fileprivate(set) var anchor: BrowserSidebarReorderGapAnchor?
-        fileprivate(set) var gapHeight: CGFloat = 0
+    final class SectionGapSlot: BrowserStoreFirstObservable {
+        fileprivate(set) var anchor: BrowserSidebarReorderGapAnchor? {
+            get { observed(\.anchorStorage, as: \.anchor) }
+            set { publish(newValue, into: \.anchorStorage, as: \.anchor) }
+        }
+        @ObservationIgnored private var anchorStorage: BrowserSidebarReorderGapAnchor?
+        fileprivate(set) var gapHeight: CGFloat {
+            get { observed(\.gapHeightStorage, as: \.gapHeight) }
+            set { publish(newValue, into: \.gapHeightStorage, as: \.gapHeight) }
+        }
+        @ObservationIgnored private var gapHeightStorage: CGFloat = 0
 
         /// Opens the room `gapHeight` tall at `anchor`, or closes it for nil.
         fileprivate func show(_ anchor: BrowserSidebarReorderGapAnchor?, gapHeight: CGFloat) {
-            if self.anchor != anchor { self.anchor = anchor }
-            if self.gapHeight != gapHeight { self.gapHeight = gapHeight }
+            self.anchor = anchor
+            self.gapHeight = gapHeight
         }
     }
 
@@ -52,57 +70,117 @@ final class BrowserSidebarCarryPicture {
     /// step. Views read the parts of it below.
     @ObservationIgnored private(set) var carry: CarryState?
     /// Where the lift would land if it dropped now.
-    private(set) var resolvedTarget: CarryTarget?
+    private(set) var resolvedTarget: CarryTarget? {
+        get { observed(\.resolvedTargetStorage, as: \.resolvedTarget) }
+        set { publish(newValue, into: \.resolvedTargetStorage, as: \.resolvedTarget) }
+    }
+    @ObservationIgnored private var resolvedTargetStorage: CarryTarget?
     /// Non-nil only while a drag hovers the page area for Split View insertion,
     /// keeping `BrowserRootPageSurface` completely idle during sidebar drags.
-    private(set) var splitInsertionTarget: CarryTarget?
+    private(set) var splitInsertionTarget: CarryTarget? {
+        get { observed(\.splitInsertionTargetStorage, as: \.splitInsertionTarget) }
+        set { publish(newValue, into: \.splitInsertionTargetStorage, as: \.splitInsertionTarget) }
+    }
+    @ObservationIgnored private var splitInsertionTargetStorage: CarryTarget?
     /// Folder currently targeted for dropping inside, or nil when reordering
     /// between rows, so folder surfaces stay idle during row reordering.
-    private var targetedFolderID: UUID?
+    private var targetedFolderID: UUID? {
+        get { observed(\.targetedFolderIDStorage, as: \.targetedFolderID) }
+        set { publish(newValue, into: \.targetedFolderIDStorage, as: \.targetedFolderID) }
+    }
+    @ObservationIgnored private var targetedFolderIDStorage: UUID?
     /// The parts across the open tab's row the lift would make a split or a
     /// folder with, lit where it is, or nil when reordering between rows, so
     /// tab rows stay idle during reordering.
-    private(set) var tabDropHighlight: BrowserSidebarTabDrop.Highlight?
+    private(set) var tabDropHighlight: BrowserSidebarTabDrop.Highlight? {
+        get { observed(\.tabDropHighlightStorage, as: \.tabDropHighlight) }
+        set { publish(newValue, into: \.tabDropHighlightStorage, as: \.tabDropHighlight) }
+    }
+    @ObservationIgnored private var tabDropHighlightStorage: BrowserSidebarTabDrop.Highlight?
     /// The parts a row too short across for them floats out of it, lit
     /// where the lift is, which the window's top layer draws; nil while the
     /// lift aims at no such row.
-    private(set) var floatingTabDrop: BrowserSidebarTabDrop.Highlight?
+    private(set) var floatingTabDrop: BrowserSidebarTabDrop.Highlight? {
+        get { observed(\.floatingTabDropStorage, as: \.floatingTabDrop) }
+        set { publish(newValue, into: \.floatingTabDropStorage, as: \.floatingTabDrop) }
+    }
+    @ObservationIgnored private var floatingTabDropStorage: BrowserSidebarTabDrop.Highlight?
     /// What the person is told of the target the lift is over when the core
     /// refuses it there, whatever the lift carries; releasing there commits
     /// nothing.
-    private(set) var constraintMessage: String?
+    private(set) var constraintMessage: String? {
+        get { observed(\.constraintMessageStorage, as: \.constraintMessage) }
+        set { publish(newValue, into: \.constraintMessageStorage, as: \.constraintMessage) }
+    }
+    @ObservationIgnored private var constraintMessageStorage: String?
     /// Whether the lift has been over the page, which latches its host for the
     /// drag so its web view does not change parents repeatedly.
-    private(set) var hasEnteredSplitContent = false
+    private(set) var hasEnteredSplitContent: Bool {
+        get { observed(\.hasEnteredSplitContentStorage, as: \.hasEnteredSplitContent) }
+        set { publish(newValue, into: \.hasEnteredSplitContentStorage, as: \.hasEnteredSplitContent) }
+    }
+    @ObservationIgnored private var hasEnteredSplitContentStorage = false
     /// The shape the lift takes over what it aims at, or nil for a lift that
     /// keeps its own art. It changes only as the preview morphs (row <->
     /// pinned tile <-> split card) rather than on every row crossed.
-    private(set) var previewShape: BrowserTabDragPreviewShape?
+    private(set) var previewShape: BrowserTabDragPreviewShape? {
+        get { observed(\.previewShapeStorage, as: \.previewShape) }
+        set { publish(newValue, into: \.previewShapeStorage, as: \.previewShape) }
+    }
+    @ObservationIgnored private var previewShapeStorage: BrowserTabDragPreviewShape?
     /// How the rows make room for the lift, as the core lays it out, or nil
     /// while it lays out none.
     @ObservationIgnored private(set) var layout: CarryLayout?
     /// Flips only when a reorder layout starts or ends, letting virtual runs
     /// avoid observing every gap movement across unrelated sections.
-    private(set) var isLayoutActive = false
+    private(set) var isLayoutActive: Bool {
+        get { observed(\.isLayoutActiveStorage, as: \.isLayoutActive) }
+        set { publish(newValue, into: \.isLayoutActiveStorage, as: \.isLayoutActive) }
+    }
+    @ObservationIgnored private var isLayoutActiveStorage = false
     /// Stable height of the lifted item/batch while a layout is active, so
     /// non-virtual containers never observe `layout` just for lifted height.
-    private(set) var activeLiftHeight: CGFloat = 0
+    private(set) var activeLiftHeight: CGFloat {
+        get { observed(\.activeLiftHeightStorage, as: \.activeLiftHeight) }
+        set { publish(newValue, into: \.activeLiftHeightStorage, as: \.activeLiftHeight) }
+    }
+    @ObservationIgnored private var activeLiftHeightStorage: CGFloat = 0
     /// How far each row steps aside: in the sidebar's list aimed into while
     /// the core lays out no room, and in a strip of the layout whenever the
     /// core moves its rows.
-    private var shifts: [BrowserSidebarReorderItemID: CarryRowShift] = [:]
+    private var shifts: [BrowserSidebarReorderItemID: CarryRowShift] {
+        get { observed(\.shiftsStorage, as: \.shifts) }
+        set { publish(newValue, into: \.shiftsStorage, as: \.shifts) }
+    }
+    @ObservationIgnored private var shiftsStorage: [BrowserSidebarReorderItemID: CarryRowShift] = [:]
     /// How far each mark drawn among a strip's rows stands from where it was
     /// drawn, by its key.
-    private var markShifts: [UUID: CGSize] = [:]
+    private var markShifts: [UUID: CGSize] {
+        get { observed(\.markShiftsStorage, as: \.markShifts) }
+        set { publish(newValue, into: \.markShiftsStorage, as: \.markShifts) }
+    }
+    @ObservationIgnored private var markShiftsStorage: [UUID: CGSize] = [:]
     /// Where the insertion line stands in the list aimed into, while the core
     /// lays out no room.
-    private var marker: BrowserSidebarReorderGapAnchor?
+    private var marker: BrowserSidebarReorderGapAnchor? {
+        get { observed(\.markerStorage, as: \.marker) }
+        set { publish(newValue, into: \.markerStorage, as: \.marker) }
+    }
+    @ObservationIgnored private var markerStorage: BrowserSidebarReorderGapAnchor?
     /// The room the list aimed into reserves for a row arriving from another,
     /// while the core lays out no room.
-    private var reservation: CGFloat = 0
+    private var reservation: CGFloat {
+        get { observed(\.reservationStorage, as: \.reservation) }
+        set { publish(newValue, into: \.reservationStorage, as: \.reservation) }
+    }
+    @ObservationIgnored private var reservationStorage: CGFloat = 0
     /// The tiles each Space's pinned tabs leave out and the slot they open,
     /// by Space.
-    private(set) var pinSlots: [UUID: CarryPinSlots] = [:]
+    private(set) var pinSlots: [UUID: CarryPinSlots] {
+        get { observed(\.pinSlotsStorage, as: \.pinSlots) }
+        set { publish(newValue, into: \.pinSlotsStorage, as: \.pinSlots) }
+    }
+    @ObservationIgnored private var pinSlotsStorage: [UUID: CarryPinSlots] = [:]
     /// The room each section and row that asked shows while the core lays
     /// room out, and none otherwise: a view asks again as room next opens, so
     /// no slot outlives the rows it was made for.
@@ -121,48 +199,35 @@ final class BrowserSidebarCarryPicture {
     func show(_ next: CarryState?) {
         carry = next
         let target = next?.target
-        if resolvedTarget != target { resolvedTarget = target }
-        let split = next?.splitInsertion == nil ? nil : target
-        if splitInsertionTarget != split { splitInsertionTarget = split }
-        if targetedFolderID != next?.targetedFolderID { targetedFolderID = next?.targetedFolderID }
+        resolvedTarget = target
+        splitInsertionTarget = next?.splitInsertion == nil ? nil : target
+        targetedFolderID = next?.targetedFolderID
         let tabDrop = next?.tabDrop.map(BrowserSidebarTabDrop.Highlight.init)
-        let onRow = tabDrop?.floating == nil ? tabDrop : nil
-        if tabDropHighlight != onRow { tabDropHighlight = onRow }
-        let floating = tabDrop?.floating == nil ? nil : tabDrop
-        if floatingTabDrop != floating { floatingTabDrop = floating }
-        let message = next?.refusal?.placementExplanation
-        if constraintMessage != message { constraintMessage = message }
-        let enteredPage = next?.enteredPage ?? false
-        if hasEnteredSplitContent != enteredPage { hasEnteredSplitContent = enteredPage }
-        let shape = next?.shape.flatMap(BrowserTabDragPreviewShape.carried)
-        if previewShape != shape { previewShape = shape }
+        tabDropHighlight = tabDrop?.floating == nil ? tabDrop : nil
+        floatingTabDrop = tabDrop?.floating == nil ? nil : tabDrop
+        constraintMessage = next?.refusal?.placementExplanation
+        hasEnteredSplitContent = next?.enteredPage ?? false
+        previewShape = next?.shape.flatMap(BrowserTabDragPreviewShape.carried)
         if layout != next?.layout {
             layout = next?.layout
             showRoom()
         }
-        let shifts = Dictionary(
+        shifts = Dictionary(
             (next?.shifts ?? []).map { (BrowserSidebarReorderItemID($0.row), $0) },
             uniquingKeysWith: { first, _ in first })
-        if self.shifts != shifts { self.shifts = shifts }
-        let markShifts = Dictionary(
+        markShifts = Dictionary(
             (next?.markShifts ?? []).map { ($0.mark, CGSize(width: $0.x, height: $0.y)) },
             uniquingKeysWith: { first, _ in first })
-        if self.markShifts != markShifts { self.markShifts = markShifts }
-        let marker = next?.marker?.gapAnchor
-        if self.marker != marker { self.marker = marker }
-        let reservation = CGFloat(next?.reservation ?? 0)
-        if self.reservation != reservation { self.reservation = reservation }
-        let pinSlots = Dictionary((next?.pins ?? []).map { ($0.spaceID, $0) }, uniquingKeysWith: { first, _ in first })
-        if self.pinSlots != pinSlots { self.pinSlots = pinSlots }
+        marker = next?.marker?.gapAnchor
+        reservation = CGFloat(next?.reservation ?? 0)
+        pinSlots = Dictionary((next?.pins ?? []).map { ($0.spaceID, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Opens the room the layout makes, closing it where it stood before, and
     /// lets every slot go once there is no layout.
     private func showRoom() {
-        let isActive = layout != nil
-        if isLayoutActive != isActive { isLayoutActive = isActive }
-        let liftHeight = CGFloat(layout?.sourceFrame.height ?? 0)
-        if activeLiftHeight != liftHeight { activeLiftHeight = liftHeight }
+        isLayoutActive = layout != nil
+        activeLiftHeight = CGFloat(layout?.sourceFrame.height ?? 0)
         // A strip of the layout opens its own room, by the rows it steps aside.
         let gap = layout?.gap.flatMap { $0.holder == nil ? $0 : nil }
         let anchor = gap?.anchor.gapAnchor
@@ -178,7 +243,7 @@ final class BrowserSidebarCarryPicture {
         }
         activeRowGapID = rowID
         if let rowID { rowGapSlots[rowID]?.show(gapSpace(beside: rowID)) }
-        if !isActive {
+        if layout == nil {
             sectionGapSlots = [:]
             rowGapSlots = [:]
         }
@@ -290,3 +355,5 @@ final class BrowserSidebarCarryPicture {
         return insertion
     }
 }
+
+extension BrowserSidebarCarryPicture: BrowserStoreFirstObservable {}

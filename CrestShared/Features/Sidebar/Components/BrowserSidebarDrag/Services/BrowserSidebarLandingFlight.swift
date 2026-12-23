@@ -4,7 +4,8 @@ import Observation
 
 /// A lift let go that flies to the slot the core placed it in: its art while
 /// it flies, and the rows that stay hidden and keep its height until it
-/// reaches them.
+/// reaches them. Its value is stored before it is announced; see
+/// `BrowserStoreFirstObservable`.
 @Observable
 @MainActor
 final class BrowserSidebarLandingFlight {
@@ -16,7 +17,11 @@ final class BrowserSidebarLandingFlight {
     // MARK: - Variables
 
     /// The lift's art while it flies, or nil with none in flight.
-    private(set) var preview: BrowserSidebarFloatingLift?
+    private(set) var preview: BrowserSidebarFloatingLift? {
+        get { observed(\.previewStorage, as: \.preview) }
+        set { publish(newValue, into: \.previewStorage, as: \.preview) }
+    }
+    @ObservationIgnored private var previewStorage: BrowserSidebarFloatingLift?
     @ObservationIgnored weak var presenter: (any BrowserSidebarLandingPresenter)?
     @ObservationIgnored private var destination: BrowserSidebarDropReceipt?
     @ObservationIgnored private var rowHeights: [BrowserSidebarReorderItemID: CGFloat] = [:]
@@ -112,3 +117,5 @@ final class BrowserSidebarLandingFlight {
             && destination?.rows.contains(id) == true
     }
 }
+
+extension BrowserSidebarLandingFlight: BrowserStoreFirstObservable {}
