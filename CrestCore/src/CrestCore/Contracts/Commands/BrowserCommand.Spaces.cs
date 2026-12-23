@@ -31,6 +31,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "space manager arrange order move tabs folders between spaces board cards",
         supportedOn: platform => platform.SupportsSpaceManager, availableWhen: ShowingSpace,
         shortTitle: "Space Manager", summary: "Lays every Space out over the window.", formerNames: ["spaceManager"],
+        tags: [CommandTag.Organizing],
         perform: run => {
             if (run.Window is { } window) run.CommitWindow(new PresentSpaceManager(window.Id, !window.ShowsSpaceManager));
         });

@@ -36,6 +36,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Windows, title: "New Private Window", symbol: "eyeglasses",
         shortcuts: Everywhere(Character("n", Command | Shift)), searchTerms: "incognito private browsing",
         reservedFromPages: true, runsWithoutWindow: true,
+        tags: [CommandTag.Privacy],
         perform: run => run.Request(new OpenPrivateWindow(InitialUrl: null)));
 
     public static readonly BrowserCommand CloseWindow = new(Kinds.CloseWindow, name: "closeWindow", CommandSection.Windows,

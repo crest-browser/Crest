@@ -5,12 +5,7 @@ struct BrowserShortcutSettingsView: View {
     @State private var model: BrowserShortcutSettingsModel
 
     init(shortcuts: BrowserShortcutStore) {
-        self.init(
-            model: BrowserShortcutSettingsModel(
-                shortcuts: shortcuts,
-                searchProvider: BrowserShortcutPresentationCatalog()
-            )
-        )
+        self.init(model: BrowserShortcutSettingsModel(shortcuts: shortcuts))
     }
 
     init(model: BrowserShortcutSettingsModel) {
@@ -89,11 +84,6 @@ private struct BrowserShortcutSettingsContent: View {
             Text(BrowserShortcutSettingsPresentation.resetAllDetail)
         }
         .onDisappear { model.cancelPendingConflict() }
-        .onChange(of: locale.identifier, initial: true) {
-            model.updateSearchProvider(
-                BrowserShortcutPresentationCatalog(locale: locale)
-            )
-        }
     }
 }
 

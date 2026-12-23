@@ -10,7 +10,7 @@ internal sealed record PaletteCatalog(
     /// The capabilities the catalogs were built from.
     IReadOnlyList<EngineCapability> Offered,
     /// The commands available on this device.
-    IReadOnlyList<PaletteCommand> Commands,
+    IReadOnlyList<SearchedCommand> Commands,
     /// The Settings pages available on this device.
     IReadOnlyList<PaletteSettingsPage> Pages);
 
@@ -21,6 +21,10 @@ internal sealed partial class Device {
 
     /// The most recently captured catalogs, read under the app lock.
     private PaletteCatalog? paletteCatalog;
+
+    /// What the person's language calls every command, read under the app
+    /// lock.
+    private CommandVocabulary words = CommandVocabulary.English;
 
     #endregion
 
@@ -37,23 +41,44 @@ internal sealed partial class Device {
         var settings = new SettingsCatalog().Answer(app).Offered
             .Where(destination => Platform.Palette.OffersExpandedAppearanceSettings || destination != SettingsDestination.MoreCustomization);
         return paletteCatalog = new(engines.Offered,
-            [.. commands.Select(command => new PaletteCommand(command))],
-            [.. settings.Select(destination =>
-                new PaletteSettingsPage(destination.Name, destination.Title, $"{destination.Subtitle} {destination.SearchTerms}"))]);
+            [.. commands.Select(command => words[command])],
+            [.. settings.Select(destination => {
+                string own = $"{destination.Subtitle} {destination.SearchTerms}";
+                return words.Settings[destination.Name].FirstOrDefault() is { } translated
+                    ? new PaletteSettingsPage(destination.Name, translated.Title, $"{translated.Terms} {destination.Title} {own}")
+                    : new PaletteSettingsPage(destination.Name, destination.Title, own);
+            })]);
+    }
+
+    /// Names the catalogs as `named` does from now on.
+    internal void UseWords(CatalogWords named) {
+        ArgumentNullException.ThrowIfNull(named);
+        words = new(named);
+        paletteCatalog = null;
+    }
+
+    /// `command` under the names a person reads and is searched by.
+    internal SearchedCommand Searched(BrowserCommand command) => words[command];
+
+    /// The commands of the shortcut settings that `text` finds.
+    internal ShortcutMatches FindShortcuts(string text, IReadOnlyList<BrowserCommand> offered) {
+        IReadOnlyList<ShortcutBinding> bindings;
+        lock (gate) bindings = Shortcuts(offered).Bindings;
+        return new(words.Find(text, bindings, platform));
     }
 
     /// Applies the command catalog's window availability rules to the current question.
-    internal IReadOnlyList<PaletteCommand> PaletteCommands(Window window, NativeSessionAuthority workspace, PaletteCatalog catalog,
+    internal IReadOnlyList<SearchedCommand> PaletteCommands(Window window, NativeSessionAuthority workspace, PaletteCatalog catalog,
         CommandPageFacts? pageFacts, Page? page) {
         var session = workspace.Current;
         WindowCommandFacts facts;
         lock (gate) facts = window.CommandFacts(session, workspace.IsPrivateBrowsing);
-        var commands = new List<PaletteCommand>();
+        var commands = new List<SearchedCommand>();
         foreach (var entry in catalog.Commands) {
             if (entry.Command.WaitsInPaletteUntilAvailable && !entry.Command.IsAvailable(facts)) continue;
             var toggle = entry.Command.PageToggle(Platform, pageFacts, page);
             if (toggle?.CanRun == false) continue;
-            commands.Add(toggle is null ? entry : entry with { Title = toggle.ActionTitle });
+            commands.Add(toggle is null ? entry : entry.Switching(toggle.ActionTitle));
         }
         return commands;
     }

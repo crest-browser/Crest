@@ -128,6 +128,7 @@ public sealed class AnswerRefreshTests {
             device.Hold(new CanPreviewSpace(workspace, space)),
             device.Hold(new DimmedSpaces(workspace)),
             device.Hold(new DownloadBadge(profile)),
+            device.Hold(new FindShortcuts("unassigned")),
             device.Hold(new PreparedCopiedLink("https://news.example/?utm_source=mail&id=7", "News")),
             device.Hold(new PrepareSidebarLift(workspace, window, space, tab, [tab], [])),
             device.Hold(new SettingsCatalog()),

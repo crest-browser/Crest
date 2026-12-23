@@ -2,6 +2,7 @@ import {
     type BrowserCommand,
     CheckShortcutAssignment,
     CommandSection,
+    FindShortcuts,
     type KeyCombination,
     ResetShortcuts,
     SettingsConfirmedCommit,
@@ -18,6 +19,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
+import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { KeyboardKey } from "../core/KeyboardKey";
 import { KeyCapture } from "../core/KeyCapture.svelte";
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -55,6 +57,8 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     private readonly session: Session;
     private readonly menus: CoreMenuPresenter;
     private readonly commits: SettingsCommits;
+    /** What the core finds for the current search; nothing is asked while it is empty. */
+    private readonly found: CoreAnswer<FindShortcuts>;
     private recordingCommand = $state.raw<BrowserCommand | null>(null);
     private releaseCapture: (() => void) | null = null;
 
@@ -110,14 +114,10 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
 
     private get filteredBindings(): readonly ShortcutBinding[] {
         const bindings = this.shortcuts?.bindings ?? [];
-        const query = this.search.trim().toLowerCase();
-        if (!query) return bindings;
-        return bindings.filter(
-            (binding) =>
-                binding.command.title.toLowerCase().includes(query) ||
-                (binding.command.searchTerms ?? "").toLowerCase().includes(query) ||
-                Boolean(binding.keys && new ShortcutKeys(binding.keys).text.toLowerCase().includes(query)),
-        );
+        const matches = this.found.current?.matches;
+        if (!matches) return bindings;
+        const commands = new Set(matches.map((match) => match.command));
+        return bindings.filter((binding) => commands.has(binding.command));
     }
 
     // #endregion
@@ -129,6 +129,7 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
         this.session = session;
         this.menus = menus;
         this.commits = commits;
+        this.found = new CoreAnswer(session, () => (this.search.trim() ? FindShortcuts({ text: this.search }) : null));
         $effect(() => () => this.endCapture());
     }
 

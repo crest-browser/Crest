@@ -49,17 +49,14 @@ public sealed partial class Palette {
     /// read, and `shownTabId` there, in a private workspace or not, whose
     /// default engine opens internal pages or not, under the device's
     /// `app` preferences and its search `catalog`, with what the Space's
-    /// `memory` holds, offering the workspace's other `spaces`, at `now`. One
-    /// that `searchesCommandTerms` ranks a command by its catalog's search
-    /// terms as well as its title.
+    /// `memory` holds, offering the workspace's other `spaces`, at `now`.
     public Palette(SpaceState? space, Guid? shownTabId, bool isPrivate, bool allowsInternalPages, AppPreferences app,
-        SearchCatalog catalog, PaletteMemory memory, IReadOnlyList<SpaceState> spaces, DateTimeOffset now,
-        bool searchesCommandTerms = false) {
+        SearchCatalog catalog, PaletteMemory memory, IReadOnlyList<SpaceState> spaces, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(spaces);
-        context = new(space, shownTabId, isPrivate, allowsInternalPages, app.Palette, catalog, memory, spaces, now, searchesCommandTerms);
+        context = new(space, shownTabId, isPrivate, allowsInternalPages, app.Palette, catalog, memory, spaces, now);
     }
 
     #endregion

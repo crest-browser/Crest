@@ -90,6 +90,13 @@ final class BrowserShortcutStore {
         core.state.shortcuts[command]?.yieldsToTextEditing == true
     }
 
+    /// The offered commands `search` finds by their names or their keys, as the
+    /// core searches them, in the order the settings list them.
+    func commands(matching search: String) -> [BrowserCommand] {
+        guard !search.isEmpty else { return offeredCommands }
+        return (try? core.query(FindShortcuts(text: search)))?.matches.map(\.command) ?? []
+    }
+
     /// Whether holding `command`'s keys keeps running it.
     func repeatsWhileHeld(_ command: BrowserCommand) -> Bool {
         core.state.shortcuts[command]?.repeatsWhileHeld ?? command.repeatsWhileHeld

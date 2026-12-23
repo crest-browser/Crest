@@ -8,6 +8,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand CollapseAllFolders = new(Kinds.CollapseAllFolders, name: "collapseAllFolders",
         CommandSection.Folders, title: "Collapse All Folders", symbol: "rectangle.compress.vertical",
         searchTerms: "close fold folders sidebar tidy", availableWhen: (facts, _) => facts.HasOpenFolder,
+        tags: [CommandTag.Organizing],
         perform: run => {
             if (run.ShownSpace is { } space) run.TryCommit(new CollapseAllFolders(run.WorkspaceId, space.Id));
         });

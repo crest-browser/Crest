@@ -31,6 +31,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "site data storage local session indexeddb service workers sign out delete remove",
         availableWhen: ShowingWebPage, actsOnPage: true,
         formerNames: ["clearCookies"],
+        tags: [CommandTag.CleanUp],
         perform: run => run.CommandPage?.ClearSiteData(BrowsingDataCategory.SiteData, run));
 
     public static readonly BrowserCommand ClearSiteCache = new(Kinds.ClearSiteCache, name: "clearSiteCache",
@@ -38,6 +39,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "cached images files empty delete remove",
         availableWhen: ShowingWebPage, actsOnPage: true,
         formerNames: ["clearCache"],
+        tags: [CommandTag.CleanUp],
         perform: run => run.CommandPage?.ClearSiteData(BrowsingDataCategory.Cache, run));
 
     // Opens the page's address in private browsing, which keeps nothing of

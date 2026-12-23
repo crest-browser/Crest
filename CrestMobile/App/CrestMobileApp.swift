@@ -46,6 +46,7 @@ private final class BrowserMobileApplication {
     /// The app's one passkey controller, which settings show.
     let passkeyAccess: BrowserPasskeyAccessController
     let shortcuts: BrowserShortcutStore
+    private let catalogWords: BrowserCatalogWords
     let sidebarWidgets: BrowserSidebarWidgetRuntime
     let permissionCenter: BrowserSitePermissionCenter
     let pageStoreRegistry: MobileBrowserPageStoreRegistry
@@ -169,6 +170,7 @@ private final class BrowserMobileApplication {
         // A hardware keyboard on iPad reads the same rebindable command table
         // the Mac menu bar does, composed exactly the way the Mac composes it.
         shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
+        catalogWords = BrowserCatalogWords(core: core)
         self.permissionCenter = permissionCenter
         let pageStoreRegistry = MobileBrowserPageStoreRegistry(primary: pages)
         self.pageStoreRegistry = pageStoreRegistry

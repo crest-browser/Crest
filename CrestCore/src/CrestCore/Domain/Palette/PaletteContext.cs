@@ -42,9 +42,6 @@ internal sealed class PaletteContext {
     /// Whether the Space suggests searches as a person types.
     public bool Suggests { get; }
 
-    /// Whether this path searches the command catalog's extra terms.
-    internal bool SearchesCommandTerms { get; }
-
     public PaletteMemory Memory { get; }
 
     /// The workspace's other Spaces the palette may offer.
@@ -65,8 +62,7 @@ internal sealed class PaletteContext {
     #region Constructors
 
     public PaletteContext(SpaceState? space, Guid? shownTabId, bool isPrivate, bool allowsInternalPages, PalettePreferences preferences,
-        SearchCatalog catalog, PaletteMemory memory, IReadOnlyList<SpaceState> spaces, DateTimeOffset now,
-        bool searchesCommandTerms) {
+        SearchCatalog catalog, PaletteMemory memory, IReadOnlyList<SpaceState> spaces, DateTimeOffset now) {
         Space = space;
         ShownTabId = shownTabId;
         IsPrivate = isPrivate;
@@ -78,7 +74,6 @@ internal sealed class PaletteContext {
         Memory = memory;
         Spaces = spaces;
         Now = now;
-        SearchesCommandTerms = searchesCommandTerms;
         History = space is null ? null : AddressIndex.Of(space.History);
         Tabs = space is null ? null : TabPaletteIndex.Of(space.Tabs);
     }

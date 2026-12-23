@@ -2,8 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Domain;
 
-/// The commands the platform offers in the palette whose title, section or
-/// initials match, once two letters are typed or the person narrowed the
+/// The commands the platform offers in the palette that what was typed names, once two letters are typed or the person narrowed the
 /// palette to them, and the few it offers before anything is typed, in the
 /// order each command says.
 internal sealed class CommandFinder : PaletteFinder {
@@ -13,7 +12,7 @@ internal sealed class CommandFinder : PaletteFinder {
         PaletteRankingInput question, bool narrowed) {
         if (!narrowed && query.Text.Length < 2) yield break;
         foreach (var command in question.Commands.Where(command => command.Command.OffersInPalette)) {
-            if (command.Score(query, context.SearchesCommandTerms) is not { } matched) continue;
+            if (command.Score(query) is not { } matched) continue;
             var row = Row(command);
             yield return Scored(context, source, row, context.Matched(query, row, matched), place: null, fallback: null);
         }
@@ -25,7 +24,7 @@ internal sealed class CommandFinder : PaletteFinder {
             .Take(Math.Min(context.Preferences.Limit(PaletteSource.Actions), PaletteSection.Actions.RestingLimit))
             .Select(Row)];
 
-    private static PaletteRow Row(PaletteCommand command) =>
+    private static PaletteRow Row(SearchedCommand command) =>
         PaletteRow.Of(PaletteRowKind.Command, command.Title, command.SectionTitle, command.Command.Symbol, command: command.Command);
 
     #endregion

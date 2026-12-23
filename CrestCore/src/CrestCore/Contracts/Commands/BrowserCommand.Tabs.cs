@@ -25,6 +25,7 @@ public sealed partial class BrowserCommand {
         menuTitle: "Pin or Unpin Tab", availableWhen: (facts, _) => facts.ShownTab is not null,
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         formerNames: ["pinTab"],
+        tags: [CommandTag.Organizing],
         perform: run => {
             if (run.ShownSpace is { } space && run.ShownTab is { } tab)
                 run.TryCommit(new TogglePin(run.WorkspaceId, space.Id, tab.Id, run.WindowId), announcesRejection: true);
@@ -37,6 +38,7 @@ public sealed partial class BrowserCommand {
         availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false },
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         formerNames: ["saveTab"],
+        tags: [CommandTag.Organizing],
         perform: run => {
             if (run.Workspace is not { } workspace || run.ShownSpace is not { } space
                 || run.ShownTab is not { IsStartPage: false } tab) {
@@ -73,6 +75,7 @@ public sealed partial class BrowserCommand {
             new(DevicePlatform.Windows, Character("e", Command | Shift))
         ],
         availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false } shown && !shown.Placement.IsDurable,
+        tags: [CommandTag.CleanUp],
         perform: run => {
             if (run.WindowId is { } windowId && run.ShownSpace is { } space && run.ShownTab is { IsStartPage: false } tab
                 && !tab.Placement.IsDurable) {
@@ -85,6 +88,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ClearOtherTabs = new(Kinds.ClearOtherTabs, name: "clearUnpinnedTabs",
         CommandSection.Tabs, title: "Clear Other Tabs", symbol: "sparkles",
         shortcuts: Everywhere(Character("k", Command | Shift)), searchTerms: "clean archive unpinned open tabs",
+        tags: [CommandTag.CleanUp],
         perform: run => {
             if (run.WindowId is { } windowId && run.ShownSpace is { } space) {
                 var clearId = run.NextId();
@@ -100,6 +104,7 @@ public sealed partial class BrowserCommand {
         shortcuts: [.. DevicePlatform.All.Select(platform =>
             new ShortcutDefault(platform, Character("k", Command | Shift | Option)))],
         searchTerms: "clean archive unpinned open tabs every current", optionAlternate: true,
+        tags: [CommandTag.CleanUp],
         perform: run => {
             if (run.WindowId is { } windowId && run.ShownSpace is { } space) {
                 var clearId = run.NextId();

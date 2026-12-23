@@ -7,7 +7,7 @@ import SwiftUI
 /// A question the palette asks the core off the main thread, the edit it
 /// answers, and whether its answer keeps the selected row selected.
 private struct PaletteRank {
-    let question: LocalizedPaletteMatches
+    let question: PaletteMatches
     let revision: Int
     let keepsSelection: Bool
 }
@@ -684,7 +684,7 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Answers
 
-    private func question(remote: PaletteRemoteReply? = nil) -> LocalizedPaletteMatches? {
+    private func question(remote: PaletteRemoteReply? = nil) -> PaletteMatches? {
         guard let origin else { return nil }
         let narrowing: PaletteNarrowing
         if let activeProvider {
@@ -694,14 +694,12 @@ final class BrowserCommandPaletteModel {
         } else {
             narrowing = .paletteUnfiltered(PaletteUnfiltered())
         }
-        let match = PaletteMatches(
+        return PaletteMatches(
             origin: origin, text: query, narrowing: narrowing,
             allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
             remote: remote, pageFacts: nil,
             externalApplicationName: isUnscoped ? commands?.externalApplicationName(query) : nil)
-        return LocalizedPaletteMatches(
-            match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
     }
 
     private func prepareInitialAnswer() {
@@ -852,7 +850,7 @@ final class BrowserCommandPaletteModel {
         }
     }
 
-    private nonisolated static func answer(_ question: LocalizedPaletteMatches, from core: CrestCore) async -> Result<
+    private nonisolated static func answer(_ question: PaletteMatches, from core: CrestCore) async -> Result<
         PaletteFrame, Rejection
     > {
         await Task.detached(priority: .userInitiated) {

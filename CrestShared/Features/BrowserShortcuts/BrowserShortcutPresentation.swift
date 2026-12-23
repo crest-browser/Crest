@@ -1,33 +1,5 @@
 import Foundation
 
-struct BrowserShortcutPresentationCatalog: BrowserShortcutSearchProviding {
-    let locale: Locale
-
-    init(locale: Locale = .current) {
-        self.locale = locale
-    }
-
-    func matches(
-        _ command: BrowserCommand,
-        currentShortcut: BrowserShortcut?,
-        query: String
-    ) -> Bool {
-        let searchTerms = command.searchTerms.map { BrowserShortcutLocalization.string($0, locale: locale) }
-        return BrowserShortcutSearchDocument(
-            fields: [
-                command.title(locale: locale),
-                command.section.title(locale: locale),
-                searchTerms,
-                currentShortcut?.spokenDescription(locale: locale)
-                    ?? BrowserShortcutLocalization.string(
-                        "unassigned none no shortcut",
-                        locale: locale
-                    ),
-            ].compactMap { $0 }
-        ).matches(query)
-    }
-}
-
 enum BrowserShortcutLocalization {
     static func string(
         _ resource: LocalizedStringResource,

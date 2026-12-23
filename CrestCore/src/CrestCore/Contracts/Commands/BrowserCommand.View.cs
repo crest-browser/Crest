@@ -12,6 +12,7 @@ public sealed partial class BrowserCommand {
         shortTitle: "Sidebar Button", summary: "Shows or hides the sidebar, as ⌘S does.",
         button: new(CommandButtonView.Plain, FoldPriority: 1, TrailingSymbol: "sidebar.right", KeepsWindowCorner: true),
         formerNames: ["sidebarButton"],
+        tags: [CommandTag.Appearance],
         perform: run => run.Request(new ToggleSidebar()));
 
     /// Hides every side and bar of one window until the pointer reaches its
@@ -21,6 +22,7 @@ public sealed partial class BrowserCommand {
         shortcuts: [new(DevicePlatform.Desktop, Character("p", Command | Control))], menuTitle: "Page Only",
         searchTerms: "page only focus hide chrome bars sidebar distraction", whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsLayoutEditor,
+        tags: [CommandTag.Appearance],
         perform: run => run.Request(new TogglePageOnly()));
 
     /// Opens the layout editor over the window, where a person arranges the
@@ -29,6 +31,7 @@ public sealed partial class BrowserCommand {
         CommandSection.View, title: "Customize Layout", symbol: "rectangle.3.group", menuTitle: "Customize Layout…",
         searchTerms: "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange",
         supportedOn: platform => platform.SupportsLayoutEditor,
+        tags: [CommandTag.Appearance],
         perform: run => run.Request(new PresentLayoutEditor()));
 
     #endregion

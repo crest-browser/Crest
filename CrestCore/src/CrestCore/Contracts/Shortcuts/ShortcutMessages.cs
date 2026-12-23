@@ -7,6 +7,13 @@ namespace CrestCore.Contracts;
 /// `Commands` is empty and `Fixed` is null.
 public sealed record ShortcutHolders(IReadOnlyList<BrowserCommand> Commands, FixedShortcut? Fixed);
 
+/// The commands a search of the shortcut settings found.
+public sealed record ShortcutMatches(IReadOnlyList<CommandMatch> Matches);
+
+/// A command a search found, with the word it was found by where its title
+/// does not show why, or null.
+public sealed record CommandMatch(BrowserCommand Command, string? FoundBy);
+
 /// The keys the platform keeps for itself.
 public sealed record FixedShortcutList(IReadOnlyList<FixedShortcutBinding> Shortcuts);
 

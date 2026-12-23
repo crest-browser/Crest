@@ -27,6 +27,7 @@ final class BrowserMacApplication {
     /// settings show it.
     let agentEndpoint = BrowserAgentEndpointStatus()
     let shortcuts: BrowserShortcutStore
+    private let catalogWords: BrowserCatalogWords
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     let softwareUpdates: BrowserSoftwareUpdateService
     let sidebarWidgets: BrowserSidebarWidgetRuntime
@@ -293,6 +294,7 @@ final class BrowserMacApplication {
         let shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
         if let layout = BrowserShortcutKeyboardLayout.current { shortcuts.adoptShiftedDigits(layout.shiftedDigits) }
         self.shortcuts = shortcuts
+        catalogWords = BrowserCatalogWords(core: core)
         self.passkeyAccess = passkeyAccess
         self.softwareUpdates = softwareUpdates
         self.sidebarWidgets = sidebarWidgets

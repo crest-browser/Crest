@@ -10,19 +10,12 @@ final class BrowserShortcutSettingsModel {
     var validationIssue: BrowserShortcutValidationIssue?
     var pendingConflict: BrowserShortcutPendingConflict?
 
-    @ObservationIgnored private var searchProvider: any BrowserShortcutSearchProviding
     @ObservationIgnored private var cachedGroupsQuery: String?
     @ObservationIgnored private var cachedGroupsShortcuts: [BrowserShortcut?] = []
-    @ObservationIgnored private var cachedGroupsRevision = 0
-    @ObservationIgnored private var cachedGroupsCachedRevision = -1
     @ObservationIgnored private var cachedGroups: [BrowserShortcutCommandGroup]?
 
-    init(
-        shortcuts: BrowserShortcutStore,
-        searchProvider: any BrowserShortcutSearchProviding
-    ) {
+    init(shortcuts: BrowserShortcutStore) {
         self.shortcuts = shortcuts
-        self.searchProvider = searchProvider
     }
 
     var isPresentingConflict: Bool {
@@ -68,23 +61,11 @@ final class BrowserShortcutSettingsModel {
         let offered = shortcuts.offeredCommands
         let currentShortcuts = offered.map { shortcuts.shortcut(for: $0) }
         if let cachedGroups, cachedGroupsQuery == query,
-            cachedGroupsCachedRevision == cachedGroupsRevision,
             cachedGroupsShortcuts == currentShortcuts
         {
             return cachedGroups
         }
-        let matches: [BrowserCommand]
-        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            matches = offered
-        } else {
-            matches = zip(offered, currentShortcuts).compactMap { command, shortcut in
-                searchProvider.matches(
-                    command,
-                    currentShortcut: shortcut,
-                    query: query
-                ) ? command : nil
-            }
-        }
+        let matches = shortcuts.commands(matching: query)
         var bySection: [CommandSection: [BrowserCommand]] = [:]
         for command in matches {
             bySection[command.section, default: []].append(command)
@@ -95,17 +76,8 @@ final class BrowserShortcutSettingsModel {
         }
         cachedGroupsQuery = query
         cachedGroupsShortcuts = currentShortcuts
-        cachedGroupsCachedRevision = cachedGroupsRevision
         cachedGroups = groups
         return groups
-    }
-
-    func updateSearchProvider(
-        _ searchProvider: any BrowserShortcutSearchProviding
-    ) {
-        self.searchProvider = searchProvider
-        cachedGroupsRevision &+= 1
-        cachedGroups = nil
     }
 
     func record(

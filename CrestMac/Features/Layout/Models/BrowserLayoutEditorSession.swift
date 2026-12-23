@@ -178,12 +178,6 @@ final class BrowserLayoutEditorSession {
     /// The actions the core offers over the layout they were last asked for,
     /// by what was searched for.
     @ObservationIgnored private var offeredActions: (layout: DeviceLayout, found: [String: [LayoutActionSection]])?
-    /// What the tray calls each action, which the core searches by.
-    private static let actionNames = BrowserCommand.all.filter { $0.button != nil }.map {
-        PaletteCommandAlias(
-            command: $0, title: String(localized: BrowserLayoutPart($0).title),
-            sectionTitle: String(localized: $0.section.title))
-    }
 
     /// What the core's edits need of this window.
     private var facts: LayoutEditFacts {
@@ -936,7 +930,7 @@ final class BrowserLayoutEditorSession {
         guard let shown else { return [] }
         if offeredActions?.layout != shown { offeredActions = (shown, [:]) }
         if let found = offeredActions?.found[search] { return found }
-        let offers = try? core.query(OfferLayoutActions(layout: shown, search: search, names: Self.actionNames))
+        let offers = try? core.query(OfferLayoutActions(layout: shown, search: search))
         let sections = offers?.sections ?? []
         offeredActions?.found[search] = sections
         return sections

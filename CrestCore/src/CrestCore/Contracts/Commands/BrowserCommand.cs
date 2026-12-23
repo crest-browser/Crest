@@ -159,8 +159,11 @@ public sealed partial class BrowserCommand {
     [Localized]
     public string? Summary { get; }
 
+    /// What else the command is about beside its section, in the tags' order.
+    public IReadOnlyList<CommandTag> Tags { get; }
+
     /// More words a search for the command should match, beyond its title and
-    /// section.
+    /// tags.
     [Localized]
     public string? SearchTerms { get; }
 
@@ -301,7 +304,8 @@ public sealed partial class BrowserCommand {
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
         string? summary = null, CommandButton? button = null, bool standsInLayout = true, bool repeatsWhileHeld = false,
-        IReadOnlyList<ShortcutDefault>? alternates = null, IReadOnlyList<BrowserCommand>? standsFor = null) {
+        IReadOnlyList<ShortcutDefault>? alternates = null, IReadOnlyList<BrowserCommand>? standsFor = null,
+        IReadOnlyList<CommandTag>? tags = null) {
         Kind = kind;
         Name = name;
         FormerNames = formerNames ?? [];
@@ -337,6 +341,7 @@ public sealed partial class BrowserCommand {
         this.availableWhen = availableWhen ?? ((_, _) => true);
         this.pageToggle = pageToggle;
         this.perform = perform;
+        Tags = CommandTag.Of(this, tags ?? []);
         CommandRegistry.Add(this);
     }
 
@@ -391,6 +396,9 @@ public sealed partial class BrowserCommand {
         ArgumentNullException.ThrowIfNull(facts);
         return availableWhen(facts, page);
     }
+
+    /// Whether the command turns something about the shown page on or off.
+    internal bool HasPageToggle => pageToggle is not null;
 
     /// The command's live toggle presentation, when the platform uses it.
     internal CommandPageToggle? PageToggle(DevicePlatform platform, CommandPageFacts? facts, Page? page) =>

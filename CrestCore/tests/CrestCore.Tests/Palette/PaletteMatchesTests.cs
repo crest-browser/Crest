@@ -123,25 +123,32 @@ public sealed class PaletteMatchesTests {
         Assert.Equal("https://www.google.com/search?q=fresh%20coffee", Assert.IsType<PaletteAddressTarget>(search.Commit.Target).Address);
     }
 
-    /// Local aliases may rename and find entries, but cannot offer an unavailable command.
+    /// The words a platform hands over once rename and find entries in every
+    /// search beside their English names, but cannot offer an unavailable
+    /// command.
     [Fact]
-    public void LocalizedPaletteAliasesUseTheOfferedCatalog() {
+    public void WordsHandedOverOnceNameAndFindTheOfferedCatalog() {
         var (session, space) = PaletteSession([]);
         using var device = new TestDevice(session);
         var window = device.Open(space);
         var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.Location);
-        var aliases = new PaletteTextAliases([
-            new(BrowserCommand.ShowHistory, "Afficher le journal", "Présentation"),
-            new(BrowserCommand.FindNext, "Journal suivant", "Modification")
-        ], [new(SettingsDestination.Search, "Recherche", "commandes de recherche")]);
+        device.Send(new UseCatalogWords(new([
+            new(BrowserCommand.ShowHistory, "Afficher le journal", "Bibliothèque", "pages visitées"),
+            new(BrowserCommand.FindNext, "Journal suivant", "Page", "")
+        ], [new(CommandTag.CleanUp, "Nettoyage", "ranger")], [new(KeyName.Command, "commande")], "aucun",
+            [new(SettingsDestination.Search, "Recherche", "commandes de recherche")])));
 
-        var commands = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "journal"), aliases)));
-        Assert.Contains(commands, row => row.Row.Command == BrowserCommand.ShowHistory && row.Row.Title == "Afficher le journal");
-        Assert.DoesNotContain(commands, row => row.Row.Command == BrowserCommand.FindNext);
-
-        var settings = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "commandes de recherche"), aliases)));
-        var destination = Assert.Single(settings, row => row.Row.SettingsPage == SettingsDestination.Search.Name);
+        IReadOnlyList<PaletteRankedRow> Found(string text) => Ranked(device.Query(Matching(origin, text)));
+        foreach (var text in new[] { "journal", "visitees", "show history" })
+            Assert.Contains(Found(text), row => row.Row.Command == BrowserCommand.ShowHistory && row.Row.Title == "Afficher le journal");
+        Assert.DoesNotContain(Found("journal"), row => row.Row.Command == BrowserCommand.FindNext);
+        var destination = Assert.Single(Found("commandes de recherche"), row => row.Row.SettingsPage == SettingsDestination.Search.Name);
         Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
+
+        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new FindShortcuts(text)).Matches;
+        Assert.Contains(new CommandMatch(BrowserCommand.ClearOtherTabs, "Nettoyage"), Shortcuts("nettoyage"));
+        Assert.Equal([BrowserCommand.SelectTab3], Shortcuts("select tab 3").Select(match => match.Command));
+        Assert.Equal([BrowserCommand.ShowHistory], Shortcuts("commande y").Select(match => match.Command));
     }
 
     /// A preview ranks for the Space's remembered card, which it lists as the Start Page shown in its place does, and cannot
