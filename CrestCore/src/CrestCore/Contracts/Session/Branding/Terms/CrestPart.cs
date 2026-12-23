@@ -90,7 +90,7 @@ public sealed class CrestPart {
 
     /// The parts a gallery `offered`, and then `worn` where it is none of them, since a crest that already
     /// wears another keeps it.
-    internal static IReadOnlyList<TPart> Kept<TPart>(IReadOnlyList<TPart> offered, TPart worn) =>
+    private static IReadOnlyList<TPart> Kept<TPart>(IReadOnlyList<TPart> offered, TPart worn) =>
         offered.Contains(worn) ? offered : [.. offered, worn];
 
     private static IReadOnlyList<Choice> Options<TPart>(IReadOnlyList<TPart> offered, TPart worn, Func<TPart, CrestPartOption> option)

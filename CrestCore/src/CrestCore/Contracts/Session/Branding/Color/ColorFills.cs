@@ -94,19 +94,15 @@ public sealed record PaletteTilePaint(SpacePalette Palette, DrawnFill Background
 
 #region Answers
 
-/// What the appearance editor and Crest Studio show for a Space's look: which house, palette
-/// and finish it wears, the starting look it resets to, whether its crest follows the Space's colors,
+/// What the appearance editor and Crest Studio show for a Space's look: which house and palette
+/// it wears, the starting look it resets to, whether its crest follows the Space's colors,
 /// whether its sidebar draws a pattern, and each crest layer's swatch and captions.
-/// `WornPattern` is the sidebar pattern its tile shows chosen. `Shapes`, `Fields`, `Bands`, `Borders` and
-/// `Arrangements` are the parts Crest Studio's Shape, Field, Band and Border galleries and the Emblem's
-/// Arrangement offer, in the Mac's order, each followed by the one the crest wears where it is another.
+/// `WornPattern` is the sidebar pattern its tile shows chosen.
 /// `StartingCharge` is the figure the starting look's crest draws, or null without a starting look.
 /// `Steps` are Crest Studio's steps, each with what the look has chosen there, and `Galleries` are the parts
 /// the step asked for picks, ready to draw, or none where no step was.
-public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? WornPalette, CrestFinishChoice? WornFinish,
-    SpaceBranding? StartingLook, bool CrestFollowsSpace, bool ShowsPattern, IReadOnlyList<CrestLayerPaint> CrestLayers,
-    SpaceBannerPattern WornPattern, IReadOnlyList<CrestBackplate> Shapes, IReadOnlyList<CrestFieldDivision> Fields,
-    IReadOnlyList<CrestOrdinary> Bands, IReadOnlyList<CrestTrim> Borders, IReadOnlyList<CrestChargeLayout> Arrangements,
+public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? WornPalette, SpaceBranding? StartingLook,
+    bool CrestFollowsSpace, bool ShowsPattern, IReadOnlyList<CrestLayerPaint> CrestLayers, SpaceBannerPattern WornPattern,
     CrestCharge? StartingCharge, IReadOnlyList<CrestStepSummary> Steps, IReadOnlyList<CrestPartGallery> Galleries);
 
 /// What every house and palette tile draws, in picker order.

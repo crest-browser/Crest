@@ -140,7 +140,8 @@ public sealed partial class SpaceColorTests {
             var actual = answers.Query(new LookChoices(look));
             choices.Case().Same(row[0]?.GetValue<string>(), actual.WornHouse?.Name, $"{name} worn house");
             choices.Same(row[1]?.GetValue<string>(), actual.WornPalette?.Name, $"{name} worn palette");
-            choices.Same(row[2]?.GetValue<string>(), actual.WornFinish?.Name, $"{name} worn finish");
+            choices.Same(row[2]?.GetValue<string>(), Assert.IsType<CrestFinishText>(
+                actual.Steps.Single(step => step.Step == CrestStudioStep.Finish).Summary).Finish.Name, $"{name} worn finish");
             choices.Same(row[3] is null, actual.StartingLook is null, $"{name} starting look presence");
             if (row[3] is { } expectedNode && actual.StartingLook is { } actualStart) {
                 var expectedStart = expectedNode.AsArray();
@@ -345,7 +346,7 @@ public sealed partial class SpaceColorTests {
 
         StandaloneAnswers answers = new();
         var look = SpaceHouse.Lion.Look;
-        var offered = answers.Query(new LookChoices(look with {
+        var offered = look with {
             Crest = look.Crest with {
                 Backplate = CrestBackplate.Seal,
                 FieldDivision = CrestFieldDivision.Barry,
@@ -353,14 +354,15 @@ public sealed partial class SpaceColorTests {
                 Trim = CrestTrim.Laurel,
                 ChargeLayout = CrestChargeLayout.Trio
             }
-        }));
-        Assert.Equal(CrestBackplate.Offered, offered.Shapes);
-        Assert.Equal(CrestFieldDivision.Offered, offered.Fields);
-        Assert.Equal(CrestOrdinary.Offered, offered.Bands);
-        Assert.Equal(CrestTrim.Offered, offered.Borders);
-        Assert.Equal(CrestChargeLayout.Offered, offered.Arrangements);
+        };
+        Assert.Equal(CrestBackplate.Offered, Gallery(offered, CrestStudioStep.Shape, CrestPart.Shape, crest => crest.Backplate));
+        Assert.Equal(CrestFieldDivision.Offered, Gallery(offered, CrestStudioStep.Field, CrestPart.Field, crest => crest.FieldDivision));
+        Assert.Equal(CrestOrdinary.Offered, Gallery(offered, CrestStudioStep.Band, CrestPart.Band, crest => crest.Ordinary));
+        Assert.Equal(CrestTrim.Offered, Gallery(offered, CrestStudioStep.Border, CrestPart.Border, crest => crest.Trim));
+        Assert.Equal(CrestChargeLayout.Offered,
+            Gallery(offered, CrestStudioStep.Emblem, CrestPart.Arrangement, crest => crest.ChargeLayout));
 
-        var kept = answers.Query(new LookChoices(look with {
+        var kept = look with {
             Crest = look.Crest with {
                 Backplate = CrestBackplate.RoundedSquare,
                 FieldDivision = CrestFieldDivision.Checky,
@@ -368,17 +370,27 @@ public sealed partial class SpaceColorTests {
                 Trim = CrestTrim.Seal,
                 ChargeLayout = CrestChargeLayout.Ring
             }
-        }));
-        Assert.Equal([.. CrestBackplate.Offered, CrestBackplate.RoundedSquare], kept.Shapes);
-        Assert.Equal([.. CrestFieldDivision.Offered, CrestFieldDivision.Checky], kept.Fields);
-        Assert.Equal([.. CrestOrdinary.Offered, CrestOrdinary.Pall], kept.Bands);
-        Assert.Equal([.. CrestTrim.Offered, CrestTrim.Seal], kept.Borders);
-        Assert.Equal([.. CrestChargeLayout.Offered, CrestChargeLayout.Ring], kept.Arrangements);
+        };
+        Assert.Equal([.. CrestBackplate.Offered, CrestBackplate.RoundedSquare],
+            Gallery(kept, CrestStudioStep.Shape, CrestPart.Shape, crest => crest.Backplate));
+        Assert.Equal([.. CrestFieldDivision.Offered, CrestFieldDivision.Checky],
+            Gallery(kept, CrestStudioStep.Field, CrestPart.Field, crest => crest.FieldDivision));
+        Assert.Equal([.. CrestOrdinary.Offered, CrestOrdinary.Pall],
+            Gallery(kept, CrestStudioStep.Band, CrestPart.Band, crest => crest.Ordinary));
+        Assert.Equal([.. CrestTrim.Offered, CrestTrim.Seal],
+            Gallery(kept, CrestStudioStep.Border, CrestPart.Border, crest => crest.Trim));
+        Assert.Equal([.. CrestChargeLayout.Offered, CrestChargeLayout.Ring],
+            Gallery(kept, CrestStudioStep.Emblem, CrestPart.Arrangement, crest => crest.ChargeLayout));
 
         var patterned = look with { ThemeMode = SpaceThemeMode.Banner, BannerPattern = SpaceBannerPattern.Chevron };
         Assert.Equal(SpaceBannerPattern.Chevron, answers.Query(new LookChoices(patterned)).WornPattern);
         Assert.Equal(SpaceBannerPattern.Solid,
             answers.Query(new LookChoices(patterned with { ThemeMode = SpaceThemeMode.Gradient })).WornPattern);
+
+        // The part each tile of `part`'s gallery wears.
+        IReadOnlyList<TPart> Gallery<TPart>(SpaceBranding shown, CrestStudioStep step, CrestPart part, Func<SpaceCrest, TPart> worn) =>
+            [.. answers.Query(new LookChoices(shown, step)).Galleries.Single(gallery => gallery.Part == part).Tiles
+                .Select(tile => worn(tile.Preview.Look.Crest))];
     }
 
     #endregion
