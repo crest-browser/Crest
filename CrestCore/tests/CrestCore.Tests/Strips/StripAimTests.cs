@@ -24,9 +24,10 @@ public sealed class StripAimTests : IDisposable {
 
     /// The answer with the middle of the item at `x` and `y`, asked of a strip
     /// that reads left to right and again of its mirror, which must agree.
-    private StripAim Aim(StripScene strip, int? lifted, double x, double y = 70, int? previous = null) {
-        var aim = device.Query(new AimStrip(strip, lifted, new(x + 3, y + 2), new(3, 2), previous));
-        var mirrored = device.Query(new AimStrip(strip.Reflected(), lifted, new(-x - 3, y + 2), new(-3, 2), previous)).Reflected();
+    private StripAim Aim(StripScene strip, int? lifted, double x, double y = 70, int? previous = null, bool broughtIn = false) {
+        var aim = device.Query(new AimStrip(strip, lifted, broughtIn, new(x + 3, y + 2), new(3, 2), previous));
+        var mirrored = device.Query(new AimStrip(strip.Reflected(), lifted, broughtIn, new(-x - 3, y + 2), new(-3, 2), previous))
+            .Reflected();
         Assert.Equal((aim.Index, aim.Landing, aim.TakesOut, aim.Moves), (mirrored.Index, mirrored.Landing, mirrored.TakesOut, mirrored.Moves));
         Assert.Equal(aim.Shifts, mirrored.Shifts);
         return aim;
@@ -86,15 +87,16 @@ public sealed class StripAimTests : IDisposable {
     #region Actions - Off the strip
 
     /// An action let go off the row leaves it unless it is the last, and one
-    /// brought from the list there changes nothing; any other strip keeps the
-    /// item.
+    /// brought from the list there changes nothing, on top already or not; any
+    /// other strip keeps the item.
     [Fact]
     public void OnlyAnActionLeavesItsStripAndNeverTheLast() {
         var actions = SiteControlTopActions.Default.Actions;
         var strip = Strip(StripKind.SiteActions, actions.Count);
 
         Assert.True(Aim(strip, lifted: 1, x: 170, y: 91).TakesOut);
-        Assert.Equal((null, false, false), Off(Aim(strip, lifted: null, x: 170, y: 91)));
+        Assert.Equal((null, false, false), Off(Aim(strip, lifted: null, x: 170, y: 91, broughtIn: true)));
+        Assert.Equal((null, false, false), Off(Aim(strip, lifted: 1, x: 170, y: 91, broughtIn: true)));
         Assert.Equal(1, Aim(strip, lifted: 1, x: 170, y: 89).Index);
         Assert.Equal(0, Aim(strip, lifted: 1, x: 89).Index);
         Assert.Equal(1, Aim(Strip(StripKind.PinnedExtensions, 4), lifted: 0, x: 170, y: 900).Index);
@@ -115,10 +117,23 @@ public sealed class StripAimTests : IDisposable {
         var actions = SiteControlTopActions.Default.Actions;
         var strip = Strip(StripKind.SiteActions, SiteControlTopActions.MaximumCount);
 
-        Assert.Equal(3, Aim(strip, lifted: null, x: 280).Index);
+        Assert.Equal(3, Aim(strip, lifted: null, x: 280, broughtIn: true).Index);
         foreach (var action in actions.Skip(1)) device.Send(new RemoveSiteControlTopAction(action));
-        Assert.Equal(1, Aim(strip, lifted: null, x: 280).Index);
-        Assert.Equal([new StripShift(0, 50, 0)], Aim(strip, lifted: null, x: 110).Shifts);
+        Assert.Equal(1, Aim(strip, lifted: null, x: 280, broughtIn: true).Index);
+        Assert.Equal([new StripShift(0, 50, 0)], Aim(strip, lifted: null, x: 110, broughtIn: true).Shifts);
+    }
+
+    /// An action already on top moves when it is brought from the list, as its
+    /// own tile would: the rest close up behind it and none is pushed out.
+    [Fact]
+    public void AnActionOnTopBroughtFromTheListMovesAsItsTileWould() {
+        var strip = Strip(StripKind.SiteActions, SiteControlTopActions.Default.Actions.Count);
+
+        var brought = Aim(strip, lifted: 0, x: 170, broughtIn: true);
+
+        Assert.Equal((1, true), (brought.Index, brought.Moves));
+        Assert.Equal([new StripShift(1, -50, 0)], brought.Shifts);
+        Assert.Equal(Aim(strip, lifted: 0, x: 170).Shifts, brought.Shifts);
     }
 
     #endregion

@@ -9,6 +9,7 @@ internal sealed class StripPass {
 
     private readonly StripScene scene;
     private readonly int? lifted;
+    private readonly bool broughtIn;
     private readonly CarryPoint pointer;
     private readonly CarryPoint middle;
     private readonly int? previous;
@@ -18,17 +19,18 @@ internal sealed class StripPass {
 
     private IReadOnlyList<LayoutFrame> Slots => scene.Slots;
 
-    /// How tall the carried item stands: as the one it was lifted as, or as
-    /// those of the strip it is brought to.
+    /// How tall the carried item stands: as its own place in the strip, or as
+    /// those of a strip it has none in.
     private double ItemHeight => Slots.Count == 0 ? 0 : Slots[lifted ?? 0].Height;
 
     #endregion
 
     #region Constructors
 
-    internal StripPass(StripScene scene, int held, int? lifted, CarryPoint pointer, CarryPoint grab, int? previous) {
+    internal StripPass(StripScene scene, int held, int? lifted, bool broughtIn, CarryPoint pointer, CarryPoint grab, int? previous) {
         this.scene = scene;
         this.lifted = lifted is { } place && place >= 0 && place < held ? place : null;
+        this.broughtIn = broughtIn;
         this.pointer = pointer;
         middle = new(pointer.X - grab.X, pointer.Y - grab.Y);
         this.previous = previous;
@@ -41,7 +43,8 @@ internal sealed class StripPass {
 
     internal StripAim Aim() {
         int? index = scene.Kind.Aim(this) ?? (scene.Kind.Exit == StripExit.HoldsLast ? previous ?? lifted : null);
-        bool takesOut = index is null && lifted is not null && scene.Kind.Exit == StripExit.TakesOut && rest.Count >= scene.Kind.Fewest;
+        bool takesOut = index is null && lifted is not null && !broughtIn && scene.Kind.Exit == StripExit.TakesOut
+            && rest.Count >= scene.Kind.Fewest;
         // An item over no place that would not leave goes back to its own.
         int? opened = index ?? (takesOut ? null : lifted);
         var standing = Standing(opened);

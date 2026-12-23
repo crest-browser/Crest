@@ -16,7 +16,7 @@ public sealed record StripShift(int Slot, double X, double Y);
 /// `Shifts` the items that move aside now. The last item of a full strip
 /// another is brought into has no place left and goes. `Landing` is where the
 /// item settles, let go now: in the place it aims at, or back in its own, and
-/// null for one that leaves the strip or never was in it. Letting go there
+/// null for one that leaves the strip or has no place in it. Letting go there
 /// `TakesOut` the item, or `Moves` it to `Index`; neither changes nothing.
 public sealed record StripAim(int? Index, IReadOnlyList<StripShift> Shifts, LayoutFrame? Landing, bool TakesOut, bool Moves) {
     #region Actions - Reflecting

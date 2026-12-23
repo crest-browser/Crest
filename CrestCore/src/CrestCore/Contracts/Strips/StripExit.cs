@@ -9,8 +9,8 @@ public sealed class StripExit {
     /// had, or the nearest.
     public static readonly StripExit HoldsLast = new(name: "holdsLast");
 
-    /// The item has no place away from the strip, and one let go there leaves
-    /// it.
+    /// The item has no place away from the strip, and one lifted from it and
+    /// let go there leaves it.
     public static readonly StripExit TakesOut = new(name: "takesOut");
 
     public static IReadOnlyList<StripExit> All { get; } = [HoldsLast, TakesOut];
