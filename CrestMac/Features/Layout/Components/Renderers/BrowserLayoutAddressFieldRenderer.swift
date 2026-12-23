@@ -56,6 +56,7 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                     value: context.sidebar.utilityPresentation.surface != nil)
             } else {
                 pagedAddress
+                    .modifier(BrowserLayoutFieldPlacing(place: context.isBeside ? nil : model.chrome.addressFieldPlace))
             }
         }
     }

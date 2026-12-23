@@ -21,7 +21,7 @@ public sealed class LayoutProblem {
         message: "Every layout keeps the window buttons.");
 
     public static readonly LayoutProblem MissingSiteRoute = new(name: "missingSiteRoute",
-        message: "Keep the address field or Site Controls, so sites can always ask for permission.");
+        message: "The address field keeps Site Controls unless they stand somewhere else.");
 
     public static readonly LayoutProblem WindowButtonsPlace = new(name: "windowButtonsPlace",
         message: "The window buttons go first on the window’s top edge: in a wide sidebar’s first row, the top bar’s first row, or a top corner of its own.");

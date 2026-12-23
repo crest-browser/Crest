@@ -2849,6 +2849,9 @@
     "At least %lld characters" : {
 
     },
+    "At the Field" : {
+
+    },
     "Audio visualizer" : {
 
     },
@@ -3653,6 +3656,9 @@
 
     },
     "Center" : {
+
+    },
+    "Centered" : {
 
     },
     "Certificate" : {
@@ -8390,9 +8396,6 @@
     "Keep saved tabs after unloading" : {
 
     },
-    "Keep the address field or Site Controls, so sites can always ask for permission." : {
-
-    },
     "Keeps its whole size in a Space that pins fewer." : {
 
     },
@@ -9472,6 +9475,9 @@
           }
         }
       }
+    },
+    "New Tab Palette" : {
+
     },
     "New tabs" : {
 
@@ -15439,6 +15445,9 @@
 
     },
     "That’s as many pieces as fit there." : {
+
+    },
+    "The address field keeps Site Controls unless they stand somewhere else." : {
 
     },
     "The address uses a format or protocol Crest doesn’t support." : {

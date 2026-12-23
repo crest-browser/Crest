@@ -51,6 +51,16 @@ final class BrowserChromeState {
         set { publish(newValue, into: \.commandPaletteModeStorage, as: \.commandPaletteMode) }
     }
     @ObservationIgnored private var commandPaletteModeStorage: BrowserCommandPaletteMode?
+    /// Where the address field stands in a bar of the window.
+    let addressFieldPlace = BrowserLayoutFieldPlace()
+    /// Whether the palette was opened at the address field in its bar, rather
+    /// than over the window's middle. It stays as it opened, whatever hides
+    /// or comes out meanwhile.
+    private(set) var paletteStandsAtField: Bool {
+        get { observed(\.paletteStandsAtFieldStorage, as: \.paletteStandsAtField) }
+        set { publish(newValue, into: \.paletteStandsAtFieldStorage, as: \.paletteStandsAtField) }
+    }
+    @ObservationIgnored private var paletteStandsAtFieldStorage = false
     private(set) var addressFocusRequest = 0
     /// The page of Site Controls a command asked to show, such as Show QR
     /// Code, which the Site Controls of the page it names open on.
@@ -236,6 +246,9 @@ final class BrowserChromeState {
     /// person types from now on until its field takes the keyboard.
     private func open(_ mode: BrowserCommandPaletteMode) {
         if commandPaletteMode != mode { BrowserCommandPaletteTypeahead.hold(in: NSApp.keyWindow) }
+        paletteStandsAtField =
+            mode.opensAtField(forNewTab: BrowserDeviceAppearanceStore.shared.address.opensNewTabAtField)
+            && addressFieldPlace.isInView(of: windowSize)
         commandPaletteMode = mode
     }
 
@@ -251,6 +264,12 @@ final class BrowserChromeState {
         }
         commandPaletteMode = nil
         startPageFocusRequest &+= 1
+    }
+
+    /// Whether the palette is open at the address field of the bar along
+    /// `edge`, which it keeps out while it is.
+    func holdsPalette(along edge: LayoutEdge) -> Bool {
+        isCommandPalettePresented && paletteStandsAtField && addressFieldPlace.place?.edge == edge
     }
 
     /// Asks the window to show its hidden sidebar for a moment, after a

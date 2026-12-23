@@ -166,13 +166,19 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.AnimatesTabSelection,
         setting: (appearance, on) => appearance with { AnimatesTabSelection = on });
 
+    /// New Tab opens the command palette at the address field where the field
+    /// stands along the window's top or bottom; off, over the window's middle.
+    public static readonly AppearanceSwitch OpensNewTabAtField = new(name: "opensNewTabAtField", standard: false,
+        isOn: appearance => appearance.Address.OpensNewTabAtField,
+        setting: (appearance, on) => appearance with { Address = appearance.Address with { OpensNewTabAtField = on } });
+
     public static IReadOnlyList<AppearanceSwitch> All { get; } = [
         SidebarOnRight, RevealsSidebarInFullScreen, RevealsSidebarOnSpaceShortcut, AnimatesSpacePages, PinsFillRow,
         ShowsPictureInPictureBorder, UsesSquarePictureInPictureCorners, AllowsFloatingSidebar, PreviewsTabsOnHover,
         PreviewsFoldersOnHover, OutlinesSelectedTabs, TintsSelectedPins, UsesWebsitePinColor, DimsUnloadedTabs, ShowsAudioVisualizer,
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
-        GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits
+        GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits, OpensNewTabAtField
     ];
 
     #endregion

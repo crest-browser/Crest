@@ -228,6 +228,38 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ALayoutLeavesOutTheAddressFieldForGoodAndItsPagesThenAskForThemselves() {
+        using var directory = new StorageDirectory();
+        static Guid? Route(CrestCore.Application.CrestApp app, DeviceLayout layout) => app.Query(new PlaceWindow(layout,
+            new WindowFacts(1280, 800, LayoutEdge.StandardSideWidth, SidebarShown: true, SidebarDocked: true, PageOnly: false, LayoutGrid.DesignedGap))).SiteRoute;
+        DeviceLayout without;
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var field = Piece(shown, LayoutPieceKind.AddressField);
+            Assert.Equal(field.Id, Route(app, shown));
+            without = Changed(app, shown, new RemoveLayoutPiece(field.Id));
+            Assert.Null(without.Problem());
+            // The Site Controls it held go with it.
+            Assert.DoesNotContain(without.Pieces(), piece => piece.Kind == LayoutPieceKind.AddressField || piece.Kind == LayoutPieceKind.SiteControls);
+            Assert.Null(Route(app, without));
+        }
+        {
+            var (relaunched, _, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            var kept = Layout(relaunched.Send(new AdoptDeviceLayout()));
+            Assert.Equal(without.Regions, kept.Regions);
+            // Either comes back, and the prompts go back to it.
+            var controls = Changed(relaunched, kept, new AddLayoutPiece(LayoutPieceKind.SiteControls, Guid.NewGuid()));
+            Assert.Equal(Piece(controls, LayoutPieceKind.SiteControls).Id, Route(relaunched, controls));
+            var undone = Layout(relaunched.Send(new UndoLayoutChange(controls.Revision)));
+            var again = Changed(relaunched, undone, new AddLayoutPiece(LayoutPieceKind.AddressField, Guid.NewGuid()));
+            Assert.Equal(Piece(again, LayoutPieceKind.AddressField).Id, Route(relaunched, again));
+        }
+    }
+
+    [Fact]
     public void TodaysLayoutHoldsEveryPinAndACustomizedOneAsManyAsItsPiece() {
         using var directory = new StorageDirectory();
         var (app, _, _) = DeviceApp(directory);

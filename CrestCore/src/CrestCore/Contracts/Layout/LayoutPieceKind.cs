@@ -59,8 +59,9 @@ public sealed class LayoutPieceKind {
         role: LayoutPieceRole.Command, command: LayoutCommand.ToggleSidebar, trailingSymbol: "sidebar.right",
         controlUnits: 1, foldPriority: 1, keepsWindowCorner: true);
 
-    /// The site's controls: its permissions, identity and passwords. A layout
-    /// without an address field keeps it, so a site can always ask.
+    /// The site's controls: its permissions, identity and passwords. A page's
+    /// prompts ask from it, or on the page in a layout with neither it nor an
+    /// address field.
     public static readonly LayoutPieceKind SiteControls = new(name: "siteControls", title: "Site Controls",
         symbol: "slider.horizontal.3",
         summary: "The site’s permissions, identity and passwords.",

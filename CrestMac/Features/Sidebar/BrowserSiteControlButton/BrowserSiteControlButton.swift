@@ -177,7 +177,9 @@ struct BrowserSiteControlButton: View {
         Binding {
             (isPresented || configuration.page.sitePermissionRequests.current != nil) && model != nil
         } set: { isPresented in
-            if !isPresented && configuration.page.sitePermissionRequests.current != nil {
+            if !isPresented, configuration.presentsRequests,
+                configuration.page.sitePermissionRequests.current != nil
+            {
                 dismissPermissionRequests()
             }
             if isPresented {

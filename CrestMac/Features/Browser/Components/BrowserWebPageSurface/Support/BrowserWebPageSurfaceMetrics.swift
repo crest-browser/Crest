@@ -33,6 +33,12 @@ enum BrowserWebPageSurfaceMetrics {
     /// around the corner stays even.
     static let sharePickerRowHighlightCornerRadius =
         sharePickerCornerRadius - (sharePickerPadding - sharePickerRowHighlightBleed)
+    /// The card a site asks with over its own page, beside the credential
+    /// prompt's panel in size and spacing.
+    static let permissionCardWidth: CGFloat = 330
+    static let permissionCardSpacing: CGFloat = 9
+    static let permissionCardIconSize: CGFloat = 28
+    static let permissionCardSymbolSize: CGFloat = 13
     static let feedbackZIndex: Double = 30
     static let feedbackHorizontalPadding: CGFloat = 14
     static let feedbackHeight: CGFloat = 38

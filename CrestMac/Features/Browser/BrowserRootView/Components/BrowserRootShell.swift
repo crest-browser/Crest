@@ -142,7 +142,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     commandSurfaceNamespace: commandSurfaceNamespace,
                     contentInsets: BrowserChromeAppearance.contentInsets(
                         for: rect, in: proxy.size, direction: layoutDirection
-                    )
+                    ),
+                    origin: proxy.frame(in: .global).origin
                 )
             }
         }

@@ -11,9 +11,10 @@ public sealed record TabAppearance(TabBorderScope Borders, bool OutlinesSelected
 
 /// How the address field and the command palette look on every Space on this
 /// device, as the Mac's `BrowserAddressAppearance`. `Color` is the accent the
-/// field wears, or null where it follows each Space's.
+/// field wears, or null where it follows each Space's. `OpensNewTabAtField`
+/// has New Tab open the palette at a field along the window's top or bottom.
 public sealed record AddressAppearance(double Fill, double Border, bool UsesAccentWhenEditing, bool AnimatesIntoCommandPalette,
-    bool TintsPaletteWithSpaceAccent, bool ShowsCopyUrlButton, AddressDisplay Display, BrandColor? Color);
+    bool TintsPaletteWithSpaceAccent, bool ShowsCopyUrlButton, bool OpensNewTabAtField, AddressDisplay Display, BrandColor? Color);
 
 /// How folders read in every Space on this device. A Space's own folder color
 /// travels with its branding.

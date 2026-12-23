@@ -67,6 +67,13 @@ struct BrowserCommandPalettePresentation: Equatable, Sendable {
         maximumResultHeight: BrowserCommandPaletteMetrics.maximumResultAreaHeight,
         fieldIdentifier: "address-command-palette-field")
 
+    /// Grown out of an address field in a bar along the top of a window, as
+    /// ``dropping`` is, or along its bottom, its results rising above the
+    /// field with the best match nearest it. One with too little room to the
+    /// window's trailing edge turns inward, ending where the field does.
+    static let droppingFromBar = grownFromBar(listsUpward: false)
+    static let risingFromBar = grownFromBar(listsUpward: true)
+
     /// Grown out of an address bar at the bottom of the screen, its results
     /// rising above the bar with the best match nearest it. It spans the
     /// screen over the controls beside the bar, so the results stay readable,
@@ -98,6 +105,9 @@ struct BrowserCommandPalettePresentation: Equatable, Sendable {
     /// allows it.
     let maximumResultHeight: CGFloat
     let fieldIdentifier: String
+    /// Whether a palette wider than the room from its field to the trailing
+    /// edge keeps its width and ends at the field's trailing edge instead.
+    let turnsInward: Bool
 
     /// The palette's corner radius: the address field's where it grows out of
     /// one, which on Mac follows Look and Feel and on iPhone and iPad is a
@@ -116,7 +126,7 @@ struct BrowserCommandPalettePresentation: Equatable, Sendable {
     private init(
         input: Input, centersOverWindow: Bool, growsFromField: Bool, listsUpward: Bool, keepsHeight: Bool,
         closesOnExit: Bool, showsCloseButton: Bool, minimumWidth: CGFloat, maximumResultHeight: CGFloat,
-        fieldIdentifier: String
+        fieldIdentifier: String, turnsInward: Bool = false
     ) {
         self.input = input
         self.centersOverWindow = centersOverWindow
@@ -128,6 +138,15 @@ struct BrowserCommandPalettePresentation: Equatable, Sendable {
         self.minimumWidth = minimumWidth
         self.maximumResultHeight = maximumResultHeight
         self.fieldIdentifier = fieldIdentifier
+        self.turnsInward = turnsInward
+    }
+
+    private static func grownFromBar(listsUpward: Bool) -> BrowserCommandPalettePresentation {
+        BrowserCommandPalettePresentation(
+            input: .inline, centersOverWindow: false, growsFromField: true, listsUpward: listsUpward,
+            keepsHeight: false, closesOnExit: true, showsCloseButton: false, minimumWidth: dropping.minimumWidth,
+            maximumResultHeight: BrowserCommandPaletteMetrics.maximumResultAreaHeight,
+            fieldIdentifier: dropping.fieldIdentifier, turnsInward: true)
     }
 }
 

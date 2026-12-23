@@ -535,14 +535,9 @@ public sealed partial class BrowserContractsTests {
         var crowded = WithTopRow(shown, [.. Enumerable.Range(0, 13).Select(_ => new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.FlexibleSpace, 1, true))]);
         Assert.Equal(LayoutProblem.TooManyPieces, app.Query(new CheckDeviceLayout(crowded)).Problem);
 
-        // A rail draws the address field as a search button, which shows no site's requests.
-        var rail = WithLeading(shown, region => region with { Extent = 60 });
-        var railField = WithLeading(rail, region => region with {
-            Items = [.. region.Items.Select(item => item is LayoutPiece { Kind: var kind } && kind == LayoutPieceKind.AddressField
-                ? (LayoutItem)new LayoutPiece(item.Id, kind, 1, false) : item)]
-        });
-        Assert.NotEqual(LayoutProblem.MissingSiteRoute, app.Query(new CheckDeviceLayout(shown)).Problem);
-        Assert.Contains(app.Query(new CheckDeviceLayout(railField)).Problem, new[] { LayoutProblem.MissingSiteRoute, LayoutProblem.NoForm, LayoutProblem.WindowButtonsPlace });
+        // An address field that names its buttons keeps the Site Controls unless they stand elsewhere.
+        var bare = WithPiece(shown, LayoutPieceKind.AddressField, piece => piece with { Holds = [] });
+        Assert.Equal(LayoutProblem.MissingSiteRoute, app.Query(new CheckDeviceLayout(bare)).Problem);
     }
 
     [Fact]
