@@ -88,6 +88,13 @@ final class BrowserShortcutStore {
         core.state.shortcuts[command]?.caps ?? []
     }
 
+    /// The keys the platform keeps for `fixed`, as it writes them: none where
+    /// it keeps none, or once the person gave them to a command.
+    func keyCaps(for fixed: FixedShortcut) -> [KeyCap] {
+        guard let shortcut = fixed.shortcut, commands(assignedTo: shortcut).isEmpty else { return [] }
+        return holders(of: shortcut).caps
+    }
+
     func binding(for command: BrowserCommand) -> ShortcutBinding? {
         core.state.shortcuts[command]
     }

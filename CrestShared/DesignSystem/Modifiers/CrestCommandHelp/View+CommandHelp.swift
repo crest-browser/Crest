@@ -14,10 +14,13 @@ extension View {
     /// the Mac it takes the place of `help`, so a control never wears both.
     /// Assistive technology hears the reason and the keys after the control's
     /// own label, which already says the title.
+    ///
+    /// Pass `fixed` in place of a command for a control whose keys the
+    /// platform keeps.
     func commandHelp(
-        _ command: BrowserCommand?, titled title: String? = nil, reason: String? = nil
+        _ command: BrowserCommand?, fixed: FixedShortcut? = nil, titled title: String? = nil, reason: String? = nil
     ) -> some View {
-        modifier(CrestCommandHelp(command: command, title: title, reason: reason))
+        modifier(CrestCommandHelp(command: command, fixed: fixed, title: title, reason: reason))
     }
 }
 
@@ -44,6 +47,7 @@ private struct CrestCommandHelp: ViewModifier {
     // MARK: - Variables
 
     let command: BrowserCommand?
+    let fixed: FixedShortcut?
     let title: String?
     let reason: String?
 
@@ -59,8 +63,13 @@ private struct CrestCommandHelp: ViewModifier {
             CrestPlatformCommandTooltip(
                 tooltip: CrestTooltip(
                     title: title ?? command?.title(locale: locale) ?? "", reason: reason,
-                    caps: keyed.flatMap { shortcuts?.keyCaps(for: $0) } ?? []),
+                    caps: keyed.flatMap { shortcuts?.keyCaps(for: $0) } ?? fixedCaps),
                 command: keyed))
+    }
+
+    private var fixedCaps: [KeyCap] {
+        guard keysActHere, let fixed else { return [] }
+        return shortcuts?.keyCaps(for: fixed) ?? []
     }
 }
 
