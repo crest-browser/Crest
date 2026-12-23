@@ -48,6 +48,8 @@ struct BrowserGettingStartedPracticeSidebar: View {
             }.padding(CrestSpacing.small)
         }
         .environment(practice.sidebarInteraction)
+        // The window's keys act on its own tabs, never on the practice ones.
+        .environment(\.commandKeysActHere, false)
         .browserNativeScrollState(practice.sidebarScroll)
         .scrollIndicators(.automatic)
         .background(CrestBrandTheme.surface)

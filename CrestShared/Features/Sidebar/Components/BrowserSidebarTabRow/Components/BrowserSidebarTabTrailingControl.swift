@@ -111,6 +111,7 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
 
 private struct BrowserSidebarTabCloseButton: View {
     @Environment(CrestCore.self) private var core: CrestCore?
+    @Environment(\.closeTabKeysCloseShownTab) private var keysCloseShownTab
     let configuration: BrowserSidebarTabRowConfiguration
     let isVisible: Bool
 
@@ -137,7 +138,8 @@ private struct BrowserSidebarTabCloseButton: View {
         .disabled(!configuration.canClose || !configuration.isAvailableForDisplay)
         .allowsHitTesting(isVisible)
         .commandHelp(
-            configuration.isSelected ? .closeTabOrWindow : nil, titled: String(localized: "Close Tab")
+            configuration.isSelected && keysCloseShownTab ? .closeTabOrWindow : nil,
+            titled: String(localized: "Close Tab")
         )
         .accessibilityLabel("Close \(configuration.tab.shownTitle(in: configuration.isLoaded ? core?.state : nil))")
         #if os(macOS)

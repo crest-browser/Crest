@@ -79,6 +79,7 @@
                         host={content.host}
                         onBack={() => model.back()}
                         onCopy={() => model.actions.copyLink(qrLink)}
+                        keysActHere={model.keysActHere(BrowserCommand.copyPageLink)}
                     />
                 </div>
             {:else if page && link}
@@ -289,7 +290,10 @@
                                                 aria-label={BrowserCommand.zoomOut.title}
                                                 onclick={() =>
                                                     model.actions.command(BrowserCommand.zoomOut, content.target)}
-                                                {@attach CommandTooltip.of(() => ({ command: BrowserCommand.zoomOut }))}
+                                                {@attach CommandTooltip.of(() => ({
+                                                    command: BrowserCommand.zoomOut,
+                                                    showsKeys: model.keysActHere(BrowserCommand.zoomOut),
+                                                }))}
                                             >
                                                 <SymbolIcon name="minus" role={glyphs.compactControl} />
                                             </button>
@@ -303,6 +307,7 @@
                                                     model.actions.command(BrowserCommand.actualSize, content.target)}
                                                 {@attach CommandTooltip.of(() => ({
                                                     command: BrowserCommand.actualSize,
+                                                    showsKeys: model.keysActHere(BrowserCommand.actualSize),
                                                 }))}
                                             >
                                                 {nav.zoom?.percentage}%
@@ -314,7 +319,10 @@
                                                 aria-label={BrowserCommand.zoomIn.title}
                                                 onclick={() =>
                                                     model.actions.command(BrowserCommand.zoomIn, content.target)}
-                                                {@attach CommandTooltip.of(() => ({ command: BrowserCommand.zoomIn }))}
+                                                {@attach CommandTooltip.of(() => ({
+                                                    command: BrowserCommand.zoomIn,
+                                                    showsKeys: model.keysActHere(BrowserCommand.zoomIn),
+                                                }))}
                                             >
                                                 <SymbolIcon name="plus" role={glyphs.compactControl} />
                                             </button>
@@ -399,6 +407,7 @@
                         title={action.title}
                         symbol={action.symbol}
                         command={action.action.command}
+                        keysActHere={model.keysActHere(action.action.command)}
                         inactive={!action.isAvailable}
                         onClick={() => model.actions.press(action, content.target)}
                     />

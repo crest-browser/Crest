@@ -76,4 +76,9 @@ extension EnvironmentValues {
     /// alone, nor where no keyboard is attached; the controls there show no
     /// keys.
     @Entry var commandKeysActHere = true
+
+    /// Whether Close Tab's keys, pressed now, close the tab the window shows,
+    /// rather than a card in front of it or nothing. The iPhone and iPad set
+    /// it; the Mac asks `BrowserWindowCommands` as the pointer rests.
+    @Entry var closeTabKeysCloseShownTab = true
 }

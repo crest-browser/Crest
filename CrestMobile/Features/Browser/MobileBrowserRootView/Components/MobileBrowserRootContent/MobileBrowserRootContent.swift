@@ -411,6 +411,9 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             commandContext
         )
         .environment(\.mobileBrowserCommandContext, commandContext)
+        // The sidebar stays in reach beside a Peek or a Quick Window, which
+        // Close Tab's keys close first.
+        .environment(\.closeTabKeysCloseShownTab, commandContext.canPerform(.closeTabOrWindow))
         .sheet(isPresented: settingsSheet(overPage: false)) { settingsSheetContent }
         .onChange(of: model.selectionSnapshot, initial: true) { _, _ in
             model.settings.reconcile()

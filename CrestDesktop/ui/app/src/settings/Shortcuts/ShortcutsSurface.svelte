@@ -53,6 +53,9 @@
 
 <style>
     .shortcuts {
+        /* One column for every row's keys, wide enough for Ctrl, Alt, Shift and a named key as Windows spells them. */
+        --shortcut-keys-width: 184px;
+
         position: relative;
         display: grid;
         gap: var(--crest-space-medium);

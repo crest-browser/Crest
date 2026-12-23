@@ -91,7 +91,11 @@ struct BrowserLibraryViewPicker: View {
             BrowserLibraryViewSegmentStyle(isSelected: isSelected, accent: accent, cornerRadius: cornerRadius)
         )
         .anchorPreference(key: BrowserLibraryViewFrames.self, value: .bounds) { [view: $0] }
-        .commandHelp(isSelected ? nil : view.command, titled: String(localized: title(of: view)))
+        // The Library's own keys close it whichever view it shows, so All
+        // names none.
+        .commandHelp(
+            isSelected || view == .library ? nil : view.command, titled: String(localized: title(of: view))
+        )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("library-view-\(view.name)")
     }

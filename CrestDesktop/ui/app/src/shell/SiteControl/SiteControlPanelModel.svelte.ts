@@ -1,6 +1,7 @@
 import { tick, untrack } from "svelte";
 
 import {
+    type BrowserCommand,
     DesignLayout,
     type PageState,
     type SiteControlActionReading,
@@ -49,6 +50,8 @@ export interface SiteControlPanelSource {
     readonly reader: ReaderModeControl | null;
     readonly notice: PagePopupNotice | null;
     readonly popover: SiteControlsPopover;
+    /** Whether the keys of a page's command act on `page`, rather than on a Peek over it. */
+    readonly pageKeysActHere: boolean;
 }
 
 // #endregion
@@ -190,6 +193,11 @@ export class SiteControlPanelModel {
 
     public pageTitle(link: SiteControlPageLink): string {
         return this.editing ? SiteControlLabel.editActions.text : link.title.text;
+    }
+
+    /** Whether `command`'s keys do what its control here does, to the page the controls are for. */
+    public keysActHere(command: BrowserCommand | null | undefined): boolean {
+        return this.source.pageKeysActHere || !command?.actsOnPage;
     }
 
     /** Switches blocking for the page's site, as the Ads and trackers tile and its page's switch do. */

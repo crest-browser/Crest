@@ -148,7 +148,16 @@ export class WindowSidebar {
 
     /** Whether Close, run by its keys now, closes the tab the window shows, with nothing to close before it. */
     public get closesShownTab(): boolean {
-        return !this.selection.current.engaged && !this.tabCover?.isShown;
+        return !this.selection.current.engaged && this.pageKeysActOnShownTab;
+    }
+
+    /**
+     * Whether the keys of a page's command act on the shown tab's page now,
+     * rather than on a Peek over it. Reader, content blocking and Open
+     * Location reach the tab under a Peek, so their keys always do.
+     */
+    public get pageKeysActOnShownTab(): boolean {
+        return !this.tabCover?.isShown;
     }
 
     /** Whether a tab, folder or split is being renamed. */

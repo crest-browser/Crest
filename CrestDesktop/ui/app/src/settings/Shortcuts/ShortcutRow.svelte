@@ -157,7 +157,7 @@
         display: flex;
         flex: none;
         justify-content: center;
-        width: var(--shortcut-keys-width, 184px);
+        width: var(--shortcut-keys-width);
         color: var(--settings-secondary);
     }
 

@@ -39,7 +39,6 @@
 </button>
 
 <style>
-    /* Wide enough for Ctrl, Alt, Shift and a named key as Windows spells them. */
     .keys {
         display: flex;
         flex: none;
@@ -47,7 +46,7 @@
         justify-content: center;
         gap: var(--crest-space-extraSmall);
         box-sizing: border-box;
-        width: var(--shortcut-keys-width, 184px);
+        width: var(--shortcut-keys-width);
         height: 28px;
         padding: 0 var(--crest-space-extraSmall);
         overflow: hidden;
