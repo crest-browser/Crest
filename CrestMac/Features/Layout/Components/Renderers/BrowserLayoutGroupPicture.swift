@@ -64,7 +64,7 @@ struct BrowserLayoutGroupPicture: View {
                 cornerRadius: CrestRadius.control, showsRestingSurface: true
             )
             .contentShape(.rect)
-            .offset(isCarried ? drag?.translation ?? .zero : .zero)
+            .offset(isCarried ? offset : .zero)
             .gesture(carrying(button))
             .onTapGesture { pick(button.id) }
             .padding(.leading, frame.minX)
@@ -109,6 +109,13 @@ struct BrowserLayoutGroupPicture: View {
     }
 
     // MARK: - Actions - Measuring
+
+    /// How far the carried button stands from its place. An offset counts from
+    /// the leading edge, and the pointer's travel from the left one.
+    private var offset: CGSize {
+        let travel = drag?.translation ?? .zero
+        return direction == .rightToLeft ? CGSize(width: -travel.width, height: travel.height) : travel
+    }
 
     /// The room `part` of the group takes in the picture, half a gap in from
     /// each of its edges.
