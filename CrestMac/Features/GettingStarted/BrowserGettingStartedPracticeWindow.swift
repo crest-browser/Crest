@@ -140,8 +140,9 @@ struct BrowserGettingStartedPracticeWindow: View {
             )
             .font(CrestTypography.sans(14)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            Button("Add Packing list", systemImage: "plus.rectangle.on.rectangle") { practice.makeSplit() }
-                .buttonStyle(.crestPrimary)
+            BrowserGettingStartedActionButton(
+                practice: practice, action: .splitExampleTabs, title: PracticeAction.splitExampleTabs.title,
+                symbol: PracticeAction.splitExampleTabs.symbol)
         } else if tab.title == "Packing list" {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.system(size: 32, weight: .light)).foregroundStyle(CrestBrandPalette.sage)

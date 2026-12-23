@@ -107,16 +107,6 @@ final class BrowserGettingStartedPractice {
             from: browser)
     }
 
-    func makeSplit() {
-        guard let packingID = tabID(.packing), let trailID = tabID(.trail),
-            space.tabs.contains(packingID), space.tabs.contains(trailID)
-        else { return }
-        browser.selectTab(trailID)
-        _ = browser.addTabToSplit(
-            BrowserTabDragItem(tabID: packingID, spaceID: space.id, profileID: space.profileID), joining: trailID,
-            at: nil)
-    }
-
     /// The practice has no pages, so the example tab opens as a loaded page
     /// would leave it: titled, and wearing the site's icon.
     func openExampleTab() {

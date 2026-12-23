@@ -65,8 +65,9 @@ public sealed class PracticeAction {
         isPrimary: true,
         perform: PerformClearOtherTabs);
 
-    /// Joins Packing list to A weekend away in a Split View. Refused with `UnknownTab`
-    /// when either tab is missing or `AlreadyInSplit` when already split.
+    /// Joins Packing list to A weekend away in a Split View. A split that already
+    /// holds both, or has no room for another card, only shows again, on A weekend
+    /// away. Refused with `UnknownTab` when either tab is missing.
     public static readonly PracticeAction SplitExampleTabs = new(
         name: "splitExampleTabs",
         title: "Add Packing list",
@@ -192,7 +193,13 @@ public sealed class PracticeAction {
         Guid workspaceId, Guid windowId, SpaceState space) {
         var packing = PracticeTabIn(space, PracticeTab.Packing);
         var trail = PracticeTabIn(space, PracticeTab.Trail);
-        return workspace.Joining(turn.Basis, space, BrowserTabCollection.Restore(space), windowId, packing.Id,
+        var organized = BrowserTabCollection.Restore(space);
+        var cards = organized.SplitMembers(trail.Id);
+        if (cards.Count >= SplitGroupState.MaximumMembers || cards.Any(card => card.Id == packing.Id)) {
+            return new(turn.Basis, SyncStaging.Edit,
+                new WindowFollowUp(workspace.IssuingWindow(windowId)).ShowTab(space.Id, trail.Id).ShowSpace(space.Id));
+        }
+        return workspace.Joining(turn.Basis, space, organized, windowId, packing.Id,
             trail.Id, index: null, turn.Pages, turn.Now, turn.Ids);
     }
 

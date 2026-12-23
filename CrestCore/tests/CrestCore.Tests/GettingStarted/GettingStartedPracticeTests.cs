@@ -127,12 +127,23 @@ public sealed class GettingStartedPracticeTests {
         _ = app.Send(new ShowTab(windowId, spaceId, packing.Id));
         Assert.IsType<NoCurrentTabs>(Assert.Throws<Rejected>(() =>
             app.Send(new PerformPracticeAction(workspaceId, windowId, PracticeAction.ClearOtherTabs))).Rejection);
+    }
 
-        // Running SplitExampleTabs twice is refused with AlreadyInSplit.
-        var (splitWorkspace, splitWindow, _) = OpenPractice(app);
-        _ = app.Send(new PerformPracticeAction(splitWorkspace, splitWindow, PracticeAction.SplitExampleTabs));
-        Assert.IsType<AlreadyInSplit>(Assert.Throws<Rejected>(() =>
-            app.Send(new PerformPracticeAction(splitWorkspace, splitWindow, PracticeAction.SplitExampleTabs))).Rejection);
+    /// Splitting the example tabs again shows the split they already form, from
+    /// whichever tab the window shows, and leaves the tabs as they are.
+    [Fact]
+    public void SplittingTheExampleTabsAgainShowsTheirSplit() {
+        using var app = NewApp();
+        var (workspaceId, windowId, spaceId) = OpenPractice(app);
+        _ = app.Send(new PerformPracticeAction(workspaceId, windowId, PracticeAction.SplitExampleTabs));
+        var split = PracticeSpace(app, workspaceId);
+        _ = app.Send(new ShowTab(windowId, spaceId, TabByUrl(split, PracticeTab.Mail).Id));
+
+        _ = app.Send(new PerformPracticeAction(workspaceId, windowId, PracticeAction.SplitExampleTabs));
+
+        Assert.Equal(TabByUrl(split, PracticeTab.Trail).Id, app.Device.Opened(windowId).Tab(spaceId));
+        Assert.Equal(split.Tabs.Select(tab => (tab.Id, tab.SplitGroupId)),
+            PracticeSpace(app, workspaceId).Tabs.Select(tab => (tab.Id, tab.SplitGroupId)));
     }
 
     #endregion
