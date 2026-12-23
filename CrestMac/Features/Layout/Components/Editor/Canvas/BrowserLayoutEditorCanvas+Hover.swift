@@ -43,15 +43,15 @@ extension BrowserLayoutEditorCanvas {
             setGrowHovered(growRect?.contains(point) == true)
             return
         }
-        // A grabber stands on the ring's line, past its piece's edge, and
-        // the badge on its corner.
+        // A grabber stands on the ring's line, past its piece's edge, the
+        // badge on its corner, and a group's grip may stand further out.
         if let (placement, _) = grip(at: point) {
             setHovered(placement.piece.id)
             setGrowHovered(false)
             setGripHovered(at: point)
             return
         }
-        if hovered != nil, badgeRect?.contains(point) == true {
+        if hovered != nil, badgeRect?.contains(point) == true || isOnWayToMoveGrip(point) {
             setHovered(hovered)
             setGrowHovered(false)
             setGripHovered(at: point)
@@ -145,6 +145,15 @@ extension BrowserLayoutEditorCanvas {
             } + Self.grips(of: group).map { $0.hitRect(of: group, around: ring, radius: radius) }
         return BrowserLayoutEditorGroupGrip(
             of: group, ring: ring, on: frame.size, handles: handles + badge, pieces: pieces)
+    }
+
+    /// Whether the pointer at `point` is between the group it was on and that
+    /// group's grip, over no other piece, so it reaches a grip that stands past
+    /// the end of the group's edge.
+    private func isOnWayToMoveGrip(_ point: CGPoint) -> Bool {
+        guard let hovered, hovered == movedPlacement?.piece.id, measure?.frames.placement(at: point) == nil
+        else { return false }
+        return moveGripPlace?.way.contains(point) == true
     }
 
     func setMoveHovered(_ isHovered: Bool) {

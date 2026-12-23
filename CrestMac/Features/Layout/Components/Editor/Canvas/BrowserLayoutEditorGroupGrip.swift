@@ -7,7 +7,7 @@ import SwiftUI
 /// close for one between them, the side toward the page or the other. It never
 /// meets the handle of a bar, a side or a corner, or the group's remove badge,
 /// nor stands over a button. A group with no such room has it just past the end
-/// of an edge.
+/// of an edge, and keeps the pointer on its `way` there.
 struct BrowserLayoutEditorGroupGrip {
     // MARK: - Static Variables
 
@@ -24,6 +24,9 @@ struct BrowserLayoutEditorGroupGrip {
     /// Where a press takes it: round it, and as far as the group's edge, so the
     /// pointer reaches it without leaving the group.
     let hitRect: CGRect
+    /// The group and the grip with what lies between them and a little round
+    /// them, which the pointer crosses from one to the other.
+    let way: CGRect
 
     // MARK: - Initializers
 
@@ -59,6 +62,7 @@ struct BrowserLayoutEditorGroupGrip {
                         dx: Self.isUpright(edge) ? -outward : -Self.reach,
                         dy: Self.isUpright(edge) ? -Self.reach : -outward
                     ).divided(atDistance: depth, from: edge).slice
+                way = group.union(hitRect).insetBy(dx: -Self.reach, dy: -Self.reach)
                 return
             }
         }
