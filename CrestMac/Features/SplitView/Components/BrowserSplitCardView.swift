@@ -56,6 +56,10 @@ struct BrowserSplitCardView: View {
     /// cards the layout's Site Controls don't serve do.
     var anchorsPermissionRequests = false
 
+    /// Tells the frames this view measures from those of another view of the
+    /// same card.
+    @State private var frameOwner = UUID()
+
     private var isSelectedSpace: Bool {
         browser.selectedSpaceID == space.id && !spaceAccess.isLocked(space)
     }
@@ -102,15 +106,15 @@ struct BrowserSplitCardView: View {
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: BrowserSplitCardFrameRegistry.coordinateSpace)
         } action: { frame in
-            cardFrames.register(frame, for: tab.id)
+            cardFrames.register(frame, for: tab.id, owner: frameOwner)
         }
         // A lone card shows another tab where it stands, at the same frame,
         // so its entry follows the tab rather than waiting for the geometry.
         .onChange(of: tab.id) { oldTabID, newTabID in
-            cardFrames.moveFrame(from: oldTabID, to: newTabID)
+            cardFrames.moveFrame(from: oldTabID, to: newTabID, owner: frameOwner)
         }
         .onDisappear {
-            cardFrames.removeFrame(for: tab.id)
+            cardFrames.removeFrame(for: tab.id, owner: frameOwner)
         }
         .browserSplitDropCardFrame(
             tabID: isSelectedSpace ? tab.id : nil,

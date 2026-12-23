@@ -195,19 +195,17 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         let surface = slotSurface(slot).frame(width: width)
 
         switch slot {
-        case .member(let member) where member.id == liftedTabID:
-            // The gap. It wears none of the adornments of a card that is
-            // present — no focus ring around an empty column, no invitation to
-            // focus a card nobody can see — and it leaves the accessibility tree
-            // for as long as the carry lasts. The card is still mounted
-            // underneath, keeping its host and its live page, but a card
-            // somebody is holding on the pointer is not one of the cards on
-            // show, and the gesture that put it there is a pointer's alone.
-            surface.accessibilityHidden(true)
         case .member(let member):
+            // One case for a card on show and the gap a carried one leaves, so
+            // picking a card up and letting it go never remounts it. The gap
+            // wears none of the adornments of a card that is present — no focus
+            // ring around an empty column — and it leaves the accessibility tree
+            // for as long as the carry lasts: a card somebody is holding on the
+            // pointer is not one of the cards on show.
+            let isGap = member.id == liftedTabID
             surface
                 .overlay {
-                    if members.count > 1 {
+                    if members.count > 1, !isGap {
                         BrowserSplitCardFocusIndicator(
                             isFocused: member.id == focusedTabID,
                             accent: accent,
@@ -218,6 +216,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                 .accessibilityAction(named: "Focus This Split View Card") {
                     onFocus(member.id)
                 }
+                .accessibilityHidden(isGap)
         case .placeholder:
             surface
                 // The drag that summoned it owns every event, so the column
