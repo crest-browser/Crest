@@ -176,7 +176,6 @@ export class SiteControlPanelModel {
         this.strip = new SiteControlActionStrip(session, this);
         $effect(() => this.align());
         $effect(() => this.listen());
-        $effect(() => () => this.strip.cancel());
         $effect(() => {
             if (this.showsQr) void this.focus(".subpage [data-site-back]");
         });
@@ -203,7 +202,7 @@ export class SiteControlPanelModel {
     public open(link: SiteControlPageLink, editing = false): void {
         const page = SiteControlPageView.of(link.title);
         if (!page) return;
-        this.strip.cancel();
+        this.strip.drag.cancel();
         this.strip.select(0);
         this.invoker = editing ? SiteControlLabel.editActions.name : link.title.name;
         this.editing = editing;
@@ -217,7 +216,7 @@ export class SiteControlPanelModel {
         item: SiteControlActionReading | null,
         target: SiteControlTarget,
     ): void {
-        if (!this.strip.activates(event)) return;
+        if (!this.strip.drag.pointer.activates(event)) return;
         if (this.editing) {
             if (index <= (this.content?.actions.length ?? 0)) this.strip.select(index);
             return;
@@ -252,7 +251,7 @@ export class SiteControlPanelModel {
     /** Done returns to the list without discarding any saved choices. */
     public toggleEditing(): void {
         if (this.editing) {
-            this.strip.cancel();
+            this.strip.drag.cancel();
             this.strip.select(0);
             this.editing = false;
             return;
@@ -273,7 +272,7 @@ export class SiteControlPanelModel {
 
     /** Goes back to the previous page, restoring its invoking control. */
     public back(): void {
-        this.strip.cancel();
+        this.strip.drag.cancel();
         if (this.source.popover.qrLink) {
             this.source.popover.showControls();
             void this.focus("[data-site-slot]");
@@ -299,7 +298,7 @@ export class SiteControlPanelModel {
     /** A new permission request returns to the root where the person can answer it. */
     private showWaitingRequest(): void {
         if (!this.showsSubpage) return;
-        this.strip.cancel();
+        this.strip.drag.cancel();
         this.source.popover.showControls();
         this.page = null;
         this.editing = false;
@@ -375,7 +374,6 @@ export class SiteControlPanelModel {
         const escape = (event: KeyboardEvent): void => {
             const panel = this.element;
             if (!panel || panel.inert || !SurfaceFocus.isFront(panel) || event.defaultPrevented) return;
-            if (!menus.showsMenu && this.strip.cancelFromKey(event)) return;
             if (this.showsSubpage && !menus.showsMenu && SpecialKey.escape.matches(event) && !event.repeat) {
                 event.preventDefault();
                 this.back();

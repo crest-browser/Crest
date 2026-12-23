@@ -7,6 +7,8 @@
 
     let { model, target }: { model: SiteControlPanelModel; target: SiteControlTarget } = $props();
     const strip = $derived(model.strip);
+    const drag = $derived(strip.drag);
+    const carried = $derived(drag.carried);
 </script>
 
 <!-- The Mac's SiteControlsActionTile: only the action's symbol, since the
@@ -15,13 +17,14 @@
     <SymbolIcon name={item.symbol} role={glyphs.paletteIntent} />
 {/snippet}
 
-<div class="action-strip" data-site-strip>
+<div class={["action-strip", drag.glides && "glides"]} data-site-strip>
     {#each strip.slots as item, index (item?.action ?? index)}
         {@const name =
             item && !model.editing ? item.title : SiteControlLabel.selectSlot.text.replace("%@", String(index + 1))}
         <button
             type="button"
-            class={["site-control-action", "tile", strip.carries(item) && "carried"]}
+            class={["site-control-action", "tile", item && drag.hides(index) && "away"]}
+            style:translate={drag.shift(index)}
             aria-label={model.editing && item ? `${name}, ${item.title}` : name}
             aria-pressed={model.editing
                 ? strip.selectedSlot === index
@@ -46,14 +49,14 @@
     {/each}
 </div>
 
-{#if strip.preview}
+{#if carried}
     <div
         class="site-control-action tile lift"
         aria-hidden="true"
-        style:width={strip.previewWidth}
-        style:transform={strip.previewTransform}
+        style:width={`${carried.frame.width}px`}
+        style:translate={`${carried.frame.x}px ${carried.frame.y}px`}
     >
-        {@render face(strip.preview)}
+        {@render face(carried.press.item)}
     </div>
 {/if}
 
@@ -79,8 +82,20 @@
         opacity: var(--crest-opacity-disabled);
     }
 
-    .tile.carried {
+    .tile.away {
         opacity: 0;
+    }
+
+    .glides > .tile {
+        transition:
+            translate var(--crest-drag-source-duration) var(--crest-drag-source-easing),
+            background 100ms ease-in-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .glides > .tile {
+            transition: background 100ms ease-in-out;
+        }
     }
 
     .rank {
