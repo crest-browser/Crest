@@ -18,6 +18,16 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
     var emptyTitle: LocalizedStringResource = ""
     var choose: (BrowserNavigationHistoryItem) -> Void = { _ in }
     var showFullHistory: () -> Void = {}
+    /// The commands of the window the control is in, or nil where they leave
+    /// it alone, as in a Quick Window or on another Space's card.
+    var windowCommands: BrowserWindowCommands?
+
+    /// The keys that show the full history as the menu's row does: Show
+    /// History's, which put the History away while it shows.
+    private var fullHistoryKeys: BrowserShortcut? {
+        guard let windowCommands, !windowCommands.actions.showsUtility(.history) else { return nil }
+        return windowCommands.menuKeys(of: .showHistory)
+    }
 
     // MARK: - Actions - Mouse
 
@@ -79,6 +89,7 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
         let fullHistory = NSMenuItem(
             title: String(localized: "Show Full History"), action: #selector(showHistory(_:)), keyEquivalent: "")
         fullHistory.target = self
+        fullHistory.setKeys(fullHistoryKeys)
         fullHistory.image = NSImage(systemSymbolName: BrowserCommand.showHistory.symbol, accessibilityDescription: nil)
         menu.addItem(fullHistory)
         return menu

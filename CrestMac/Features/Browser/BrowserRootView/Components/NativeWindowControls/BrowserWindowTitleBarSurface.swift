@@ -16,6 +16,6 @@ struct BrowserWindowTitleBarSurface: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: BrowserWindowTitleBarSurfaceView, context: Context) {
-        nsView.layoutCommands = customizesLayout ? windowCommands?.actions : nil
+        nsView.layoutCommands = customizesLayout ? windowCommands : nil
     }
 }

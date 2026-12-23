@@ -263,15 +263,10 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private func refreshBindings() {
         if let hideItem {
             let keys = FixedShortcut.hide.shortcut
-            bind(hideItem, to: keys.map { shortcuts.commands(assignedTo: $0).isEmpty } == true ? keys : nil)
+            hideItem.setKeys(keys.map { shortcuts.commands(assignedTo: $0).isEmpty } == true ? keys : nil)
         }
-        for (command, item, _) in commandItems { bind(item, to: shortcuts.shortcut(for: command)) }
+        for (command, item, _) in commandItems { item.setKeys(shortcuts.shortcut(for: command)) }
         refreshAlternates()
-    }
-
-    private func bind(_ item: NSMenuItem, to shortcut: BrowserShortcut?) {
-        item.keyEquivalent = shortcut.map { String($0.key.keyEquivalent.character) } ?? ""
-        item.keyEquivalentModifierMask = shortcut?.modifiers.appKitModifierFlags ?? []
     }
 
     /// Folds each Option alternate into the item before it, as Clear All Tabs

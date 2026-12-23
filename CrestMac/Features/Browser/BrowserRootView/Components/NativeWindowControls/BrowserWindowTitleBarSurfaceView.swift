@@ -19,7 +19,7 @@ final class BrowserWindowTitleBarSurfaceView: NSView {
 
     /// The window's commands, which customize its layout; nil where the
     /// chrome is no layout's, and has no menu.
-    var layoutCommands: BrowserCommandActions?
+    var layoutCommands: BrowserWindowCommands?
 
     // MARK: - Actions - Mouse
 
@@ -53,7 +53,8 @@ final class BrowserWindowTitleBarSurfaceView: NSView {
             keyEquivalent: "")
         item.image = NSImage(systemSymbolName: command.symbol, accessibilityDescription: nil)
         item.target = self
-        item.isEnabled = layoutCommands.canPerform(command)
+        item.isEnabled = layoutCommands.actions.canPerform(command)
+        item.setKeys(layoutCommands.menuKeys(of: command))
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(item)
@@ -61,6 +62,6 @@ final class BrowserWindowTitleBarSurfaceView: NSView {
     }
 
     @objc private func customizeLayout() {
-        layoutCommands?.perform(.customizeLayout)
+        layoutCommands?.actions.perform(.customizeLayout)
     }
 }
