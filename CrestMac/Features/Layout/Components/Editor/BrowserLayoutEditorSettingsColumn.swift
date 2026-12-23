@@ -116,28 +116,28 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let placement = session.frames.placement(of: piece.id)
         let span = placement?.span
         header(
-            symbol: piece.part.symbol, title: piece.part.title, detail: Text(place.holder),
-            summary: Text(piece.part.summary))
+            symbol: piece.part.symbol, title: piece.title, detail: Text(place.holder),
+            summary: Text(piece.summary))
         // Pins may hold a size's floor up to the most it takes; the size
         // still shows, to say so.
         let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || placement?.holdsPins == true }
-        if piece.kind.controlUnits == nil, let placement, placement.form == .column {
+        if let placement, placement.form == .column {
             columnSize(of: placement, sizes: sizes)
-        } else if piece.kind.controlUnits == nil, let span, sizes(span) {
+        } else if let span, sizes(span) {
             runSize(
                 of: piece, span: span, isAcross: placement?.form.isAcross ?? true,
                 stands: placement.map(Self.shownUnits(of:)) ?? Int(piece.units))
         }
-        if piece.kind.controlUnits == nil, let span, span.grows {
+        if let span, span.grows {
             option(
                 "Grow", note: "Takes a share of the room the other pieces leave.",
                 isOn: Binding(
                     get: { piece.grows },
                     set: { session.resize(placement?.growing($0) ?? piece.sized(grows: $0)) }))
         }
-        // In a two-row bar, a piece with a card that tall may take both
-        // rows, beside the others at the bar's nearer end.
-        if piece.kind.spansBarRows, let shown = session.shown,
+        // In a two-row bar, a piece with a card that tall, or a group, may
+        // take both rows, beside the others at the bar's nearer end.
+        if plan.maySpanRows.contains(piece.id), let shown = session.shown,
             BrowserLayoutEdit.rowsOfBar(holding: piece.id, in: shown) == LayoutEdge.maximumBarRows
         {
             option(
@@ -522,9 +522,10 @@ struct BrowserLayoutEditorSettingsColumn: View {
 
     /// The units the settings name for a placed piece: the size it stands
     /// at where it holds pins, which pins past its size raise, and its size
-    /// otherwise.
+    /// otherwise, a group's its columns.
     private static func shownUnits(of placement: BrowserLayoutEditorFrames.Placement) -> Int {
-        placement.holdsPins ? placement.standingUnits : Int(placement.piece.units)
+        if let columns = placement.piece.controlColumns { return columns }
+        return placement.holdsPins ? placement.standingUnits : Int(placement.piece.units)
     }
 
     /// The sizes a piece takes down a wide side, each way it may change.

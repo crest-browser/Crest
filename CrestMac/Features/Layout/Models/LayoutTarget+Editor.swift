@@ -98,6 +98,11 @@ extension LayoutTarget {
         .layoutCornerHandleTarget(LayoutCornerHandleTarget(corner: corner))
     }
 
+    /// In a group with the button or buttons of the piece `piece`.
+    static func group(_ piece: UUID) -> LayoutTarget {
+        .layoutGroupTarget(LayoutGroupTarget(pieceID: piece))
+    }
+
     /// Among the buttons the address field `field` holds, at its start when
     /// `leads` or at its end, before the button at `index` of those there.
     static func field(_ field: UUID, leads: Bool, index: Int) -> LayoutTarget {

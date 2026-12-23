@@ -198,7 +198,7 @@ struct BrowserLayoutEditorTray: View {
     private var selectionTitle: LocalizedStringResource {
         guard let shown = session.shown else { return "This Layout" }
         switch session.selected {
-        case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.part.title ?? "This Layout"
+        case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.title ?? "This Layout"
         case .region(let edge): return edge.seen.title
         case .corner(let corner): return corner.seen.title
         case nil: return "This Layout"
@@ -531,7 +531,7 @@ private struct BrowserLayoutEditorTrayStatus: View {
                 Label(message, systemImage: "info.circle")
             } else if let status = session.status {
                 if isTaking {
-                    Label("Release to remove \(Text(status.piece.part.title))", systemImage: "tray.and.arrow.down")
+                    Label("Release to remove \(Text(status.piece.title))", systemImage: "tray.and.arrow.down")
                 } else if Self.places(status.piece, in: session) {
                     Label("Drop it here to remove it", systemImage: "tray.and.arrow.down")
                 } else {
@@ -557,9 +557,10 @@ private struct BrowserLayoutEditorTrayStatus: View {
         return places(status.piece, in: session)
     }
 
-    /// Whether the layout the core holds places `piece` itself.
+    /// Whether the layout the core holds places `piece` itself, or the group
+    /// it was lifted out of.
     private static func places(_ piece: LayoutPiece, in session: BrowserLayoutEditorSession) -> Bool {
         guard let shown = session.shown else { return false }
-        return BrowserLayoutEdit.holds(piece.id, in: shown)
+        return ([piece.id] + (piece.actions?.cells ?? []).map(\.id)).contains { BrowserLayoutEdit.holds($0, in: shown) }
     }
 }

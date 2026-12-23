@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// A button's own setting in the editor's column: whether it leaves its row
-/// while what it does can't run. The Site Controls, which a site asks from,
-/// always stand.
+/// A button's own settings in the editor's column, and a group's: the group
+/// drawn large, whose buttons a drag reorders and a click picks, what the
+/// picked one does, how they share their room, the actions that may join
+/// them, and whether a button leaves its row while what it does can't run.
+/// The Site Controls, which a site asks from, always stand.
 struct BrowserLayoutActionSettings: View {
     // MARK: - Static Variables
 
@@ -14,16 +16,132 @@ struct BrowserLayoutActionSettings: View {
 
     let editing: BrowserLayoutPieceSettings
 
+    private var session: BrowserLayoutEditorSession { editing.session }
+    private var piece: LayoutPiece { editing.piece }
+
+    /// The button the settings are of: the one picked in a group, or its
+    /// first, and a plain button itself.
+    private var button: LayoutPiece? {
+        piece.buttons.first { $0.id == session.button } ?? piece.buttons.first
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if editing.piece.part.command?.button?.view.mayHide == true {
+        if piece.isGroup, let button {
+            let offers = (try? session.core.query(OfferLayoutSplits(piece: piece)))?.splits ?? []
+            BrowserLayoutSettingsSection(title: "Buttons") {
+                VStack(alignment: .leading, spacing: CrestSpacing.small) {
+                    if let current = offers.first(where: \.isCurrent) {
+                        BrowserLayoutGroupPicture(
+                            buttons: piece.buttons, frames: current.cells.map(\.rect), picked: button.id,
+                            pick: { session.pick($0) }, reorder: { session.reorder($0, to: $1) })
+                    }
+                    buttonRow(button)
+                }
+            }
+            if offers.count > 1 {
+                arrangements(offers)
+            }
+        }
+        joining
+        if let button, button.part.command?.button?.view.mayHide == true {
             BrowserLayoutSettingsOption(
                 title: Self.title,
                 note: "It leaves its place while it can’t be used, and comes back once you’ve moved away.",
                 isOn: Binding(
-                    get: { editing.piece.hides },
-                    set: { editing.session.setHides(editing.piece.id, $0) }))
+                    get: { button.hides },
+                    set: { session.setHides(button.id, $0) }))
+        }
+    }
+
+    // MARK: - Actions - A Group
+
+    /// The picked button by name, with a menu moving it among the others, out
+    /// to a place of its own, or out of the layout.
+    private func buttonRow(_ button: LayoutPiece) -> some View {
+        let index = piece.buttons.firstIndex { $0.id == button.id } ?? 0
+        return HStack(spacing: CrestSpacing.small) {
+            Label {
+                Text(button.part.title)
+            } icon: {
+                Image(systemName: button.part.symbol)
+            }
+            .fontWeight(.semibold)
+            .lineLimit(1)
+            Spacer(minLength: CrestSpacing.small)
+            Menu {
+                Group {
+                    Button("Move Earlier", systemImage: "arrow.backward") { session.reorder(button.id, to: index - 1) }
+                        .disabled(index == 0)
+                    Button("Move Later", systemImage: "arrow.forward") { session.reorder(button.id, to: index + 1) }
+                        .disabled(index == piece.buttons.count - 1)
+                    Button("Take Out of Group", systemImage: "arrow.up.forward.square") {
+                        session.takeOut(button.id, of: piece)
+                    }
+                    Button("Remove from Layout", systemImage: "minus.circle", role: .destructive) {
+                        session.remove(id: button.id)
+                    }
+                }
+                .crestMenuActionLabelStyle()
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(Text("More for \(Text(button.part.title))"))
+        }
+    }
+
+    /// The ways the buttons may share their room, each as a picture of it.
+    private func arrangements(_ offers: [LayoutSplitOffer]) -> some View {
+        BrowserLayoutSettingsSection(title: "Arrangement") {
+            HStack(spacing: CrestSpacing.small) {
+                ForEach(offers, id: \.split) { offer in
+                    BrowserLayoutSplitTile(offer: offer) { session.arrange(piece, as: offer.split) }
+                }
+            }
+            if editing.placement?.sharesBar == true {
+                Text("In one of a bar’s two rows they stand side by side.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: - Actions - Joining
+
+    /// The actions no button runs yet, by section, any of which joins the
+    /// piece.
+    private var joining: some View {
+        let sections = session.actions(matching: "").compactMap { section in
+            let free = section.actions.filter { $0.placedID == nil }.map { BrowserLayoutPart($0.command) }
+            return free.isEmpty ? nil : (section: section.section, parts: free)
+        }
+        return VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
+            Menu {
+                ForEach(sections, id: \.section) { section in
+                    Menu(String(localized: section.section.title), systemImage: section.section.symbol) {
+                        ForEach(section.parts, id: \.self) { part in
+                            Button(String(localized: part.title), systemImage: part.symbol) {
+                                guard let command = part.command else { return }
+                                session.join(command, with: piece)
+                            }
+                        }
+                        .crestMenuActionLabelStyle()
+                    }
+                }
+                .crestMenuActionLabelStyle()
+            } label: {
+                Label("Add Action…", systemImage: "plus")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(sections.isEmpty)
+            Text("Up to four actions share one place. Another goes beside them.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
