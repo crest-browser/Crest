@@ -15,7 +15,7 @@ public sealed record PlaceWindow(DeviceLayout Layout, WindowFacts Facts) : Query
 
     #region Actions - Answering
 
-    internal override WindowPlacement Answer(CrestApp app) => new WindowLayoutPass(Layout, Facts).Run();
+    internal override WindowPlacement Answer(CrestApp app) => new WindowLayoutPass(Layout, Facts, app.Device.Platform.WindowButtons).Run();
 
     #endregion
 }

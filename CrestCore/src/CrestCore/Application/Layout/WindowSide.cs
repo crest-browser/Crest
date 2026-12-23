@@ -30,6 +30,10 @@ internal sealed record WindowSide(LayoutRegion Region, double Width, double Draw
     /// How much of the window's width it takes from the page.
     public double Reserve => Docks ? DrawnWidth : 0;
 
+    /// Whether its first line is a row, which can stop short for the window's
+    /// own buttons beside it.
+    public bool StartsWithRow => !Form.IsRail && Region.Items.FirstOrDefault() is LayoutRow;
+
     /// Whether it holds pieces of the Space's own at a width that pages them
     /// with the Space, so the Library opens in it.
     public bool PagesSpace => !IsRail && Region.Items.Any(IsSpacePiece);
@@ -60,12 +64,13 @@ internal sealed record WindowSide(LayoutRegion Region, double Width, double Draw
     #region Actions - Placing
 
     /// How the side stands in `window`, stopping `start` short of its top
-    /// and `end` short of its bottom, and giving a top bar the pieces
-    /// `lends` whenever it hides.
-    public LayoutEdgePlacement Placed(LayoutFrame window, double start, double end, IReadOnlyList<LayoutPiece> lends) =>
+    /// and `end` short of its bottom, giving a top bar the pieces `lends`
+    /// whenever it hides, and its first row the window's own buttons
+    /// `headEnd` of its width.
+    public LayoutEdgePlacement Placed(LayoutFrame window, double start, double end, IReadOnlyList<LayoutPiece> lends, double headEnd) =>
         new(Region.Edge, [.. Region.Items.OfType<LayoutRow>()], Lead: [], lends, Hides, IsConcealed,
             Region.Edge.Strip(window.Inset(top: start, bottom: end), DrawnWidth), Reserve, Form, LayoutGrid.Across(DrawnWidth, Gap).Facts,
-            start, end, LeadWidth: 0, Parts);
+            start, end, LeadWidth: 0, Parts, headEnd);
 
     private static bool IsSpacePiece(LayoutItem item) => item is LayoutPiece { Kind.IsPerSpace: true };
 

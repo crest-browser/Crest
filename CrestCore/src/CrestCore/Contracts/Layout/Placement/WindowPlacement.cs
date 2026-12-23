@@ -12,11 +12,12 @@ public sealed record LayoutDrawingFacts(
 
 /// What a window tells the core about itself before the core places its
 /// layout: its size, the sidebar's kept width and how it shows, whether it
-/// shows its page only, how far its columns stand apart, and how it draws
-/// the layout's pieces.
+/// shows its page only, how far its columns stand apart, how it draws the
+/// layout's pieces, and whether it fills its screen, where its own buttons
+/// are away.
 public sealed record WindowFacts(
     double Width, double Height, double SidebarWidth, bool SidebarShown, bool SidebarDocked, bool PageOnly, double ColumnGap,
-    LayoutDrawingFacts Drawing);
+    LayoutDrawingFacts Drawing, bool IsFullScreen = false);
 
 /// An open edge's items in the parts it draws them in. A bar's `Leading` and
 /// `Trailing` pieces take both of its rows, at its start and its end, with
@@ -46,17 +47,32 @@ public sealed record LayoutEdgeParts(
 /// `StartInset` and `EndInset` are how far it stops short of the window's
 /// edges along its own length, for what holds the corners there, and
 /// `LeadWidth` how far in from the window's edge the pieces in `Lead` reach.
-/// `Parts` are its items as it draws them.
+/// `Parts` are its items as it draws them. `HeadEndInset` is how much of a
+/// side's first row the window's own buttons stand over, at its end.
 public sealed record LayoutEdgePlacement(
     LayoutEdge Edge, IReadOnlyList<LayoutRow> Rows, IReadOnlyList<LayoutPiece> Lead, IReadOnlyList<LayoutPiece> Lends, bool Hides,
     bool IsConcealed, LayoutFrame Frame, double Reserve, LayoutForm Form, LayoutGridFacts Grid, double StartInset, double EndInset,
-    double LeadWidth, LayoutEdgeParts Parts);
+    double LeadWidth, LayoutEdgeParts Parts, double HeadEndInset);
 
 /// A corner where an open side meets an open bar: who holds it for now, as a
 /// bar that hides gives its corner back to the side, where it stands, as
 /// wide as the side and as deep as the bar, and the row it draws its pieces
-/// in where it is a corner of its own.
-public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwner Owner, LayoutFrame Frame, LayoutRow? Row);
+/// in where it is a corner of its own, which stops `EndInset` short of the
+/// corner's end for the window's own buttons.
+public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwner Owner, LayoutFrame Frame, LayoutRow? Row, double EndInset);
+
+/// The band along the window's top where no top bar is open, which keeps
+/// room for the window's own buttons: where it stands, `Reserve`, how much
+/// of the window it takes from the page, and the pieces it holds in the
+/// window's corner for a sidebar that hides, `LeadWidth` in from the
+/// window's edge at most.
+public sealed record LayoutCaptionBand(LayoutFrame Frame, double Reserve, IReadOnlyList<LayoutPiece> Lead, double LeadWidth);
+
+/// How the window's own buttons stand where they are no piece of the layout:
+/// where, over whatever else reaches there, whether they hide until the
+/// pointer reveals them, with the top bar or for the page only, and the band
+/// they stand in where no top bar is open.
+public sealed record WindowButtonsPlacement(LayoutFrame Frame, bool Hides, LayoutCaptionBand? Band);
 
 /// What the window's edges leave the page: the room between those that take
 /// some, before the border a platform draws inside it; whether the address
@@ -248,9 +264,12 @@ public sealed record LayoutSplitOffers(IReadOnlyList<LayoutSplitOffer> Splits);
 /// open bar; what is left for the page, `Stage`; the columns the bars carry
 /// across it, `BarGrid`; how narrow the page and the sides may stand; and how
 /// each component sizes where it stands, `Sizings`. The pinned tabs have no
-/// sizing here, as how far they reach is each Space's own. Frames are
+/// sizing here, as how far they reach is each Space's own. `Buttons` is how
+/// the window's own buttons stand where the platform keeps them outside the
+/// layout, or null where they are a piece or the window shows none. Frames are
 /// measured from the window's top and its leading side.
 public sealed record WindowPlacement(
     IReadOnlyList<LayoutEdgePlacement> Edges, Guid? SiteRoute, LayoutHeldButton? AskingSiteControls, LayoutEdge LibraryEdge,
     Guid? LibrarySearch, Guid? NewFilesCarrier, IReadOnlyList<LayoutCornerPlacement> Corners, LayoutStage Stage,
-    LayoutGridFacts BarGrid, LayoutMeasures Measures, IReadOnlyList<LayoutComponentSizing> Sizings);
+    LayoutGridFacts BarGrid, LayoutMeasures Measures, IReadOnlyList<LayoutComponentSizing> Sizings,
+    WindowButtonsPlacement? Buttons);

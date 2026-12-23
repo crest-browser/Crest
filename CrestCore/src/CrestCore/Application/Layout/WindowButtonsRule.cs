@@ -29,6 +29,10 @@ internal abstract class WindowButtonsRule {
     /// as it does where the window's buttons aren't beside it at the head.
     public abstract bool TogglesSidebarAtFoot { get; }
 
+    /// How much of the window's width the buttons take from whatever reaches
+    /// the window's top right corner, or nothing where they are a piece.
+    public abstract double CornerWidth { get; }
+
     /// Whether a layout may hold a piece of `kind`.
     public abstract bool Offers(LayoutPieceKind kind);
 
@@ -39,6 +43,10 @@ internal abstract class WindowButtonsRule {
     /// The corners `regions`, a layout Crest makes, give away from their
     /// sides.
     public abstract IReadOnlyList<LayoutCornerRegion> Corners(IReadOnlyList<LayoutRegion> regions);
+
+    /// How the buttons stand in the window `pass` lays out, or null where the
+    /// layout's own piece stands for them or the window shows none.
+    public abstract WindowButtonsPlacement? Stand(WindowLayoutPass pass);
 
     #endregion
 }

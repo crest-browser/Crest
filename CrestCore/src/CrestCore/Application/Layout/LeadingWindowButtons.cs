@@ -11,6 +11,8 @@ internal sealed class LeadingWindowButtons : WindowButtonsRule {
 
     public override bool TogglesSidebarAtFoot => false;
 
+    public override double CornerWidth => 0;
+
     #endregion
 
     #region Actions - Checking
@@ -50,6 +52,9 @@ internal sealed class LeadingWindowButtons : WindowButtonsRule {
 
     /// None: a sidebar's head holds the buttons, so it keeps its corner.
     public override IReadOnlyList<LayoutCornerRegion> Corners(IReadOnlyList<LayoutRegion> regions) => [];
+
+    /// None: they stand where their piece does.
+    public override WindowButtonsPlacement? Stand(WindowLayoutPass pass) => null;
 
     #endregion
 }

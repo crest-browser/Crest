@@ -13,7 +13,8 @@ public sealed record MeasureLayout(DeviceLayout Layout, double ColumnGap) : Quer
 
     #region Actions - Answering
 
-    internal override LayoutMeasures Answer(CrestApp app) => new LayoutMeasuring(Layout, ColumnGap).Measures();
+    internal override LayoutMeasures Answer(CrestApp app) =>
+        new LayoutMeasuring(Layout, ColumnGap, app.Device.Platform.WindowButtons.CornerWidth).Measures();
 
     #endregion
 }

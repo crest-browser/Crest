@@ -28,7 +28,10 @@ extension BrowserRootModel {
             sidebarShown: chrome.columnVisibility != .detailOnly,
             sidebarDocked: sidebarPresentation.reservesSidebarWidth, pageOnly: chrome.showsPageOnly,
             columnGap: BrowserLayoutGrid.spacedGap,
-            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: browser.availableSpaces.count))
+            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: browser.availableSpaces.count),
+            // The window's buttons are a piece of the layout here, so nothing
+            // makes room for them that full screen would give back.
+            isFullScreen: false)
     }
 
     /// Whether the sidebar stands docked beside the page, so the page draws

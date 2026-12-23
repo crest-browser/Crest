@@ -5,8 +5,8 @@ namespace CrestCore.Application;
 internal sealed partial class WindowLayoutPass {
     #region Actions - Sizing
 
-    /// How each component of `edges` and of the corners' own rows sizes
-    /// where it stands, and each button the address fields among them hold,
+    /// How each component of `edges`, of the corners' own rows and of the band
+    /// for the window's own buttons sizes where it stands, and each button the address fields among them hold,
     /// the Site Controls `route` asks from included. The pinned tabs are left
     /// out: how far they reach is each Space's own.
     private IReadOnlyList<LayoutComponentSizing> Sizings(
@@ -30,7 +30,8 @@ internal sealed partial class WindowLayoutPass {
             foreach (var item in edge.Parts.Head.Concat(edge.Parts.Body).Concat(edge.Parts.Foot))
                 Stand(item.Pieces(), item is LayoutRow && !edge.Form.IsRail ? LayoutForm.Row : edge.Form, edge.Grid, sharesBar: sharesBar);
         }
-        foreach (var row in corners.Select(corner => corner.Row).OfType<LayoutRow>()) Stand(row.Pieces(), LayoutForm.Row, barGrid.Facts);
+        if (Band is { } band) Stand(band.Lead, LayoutForm.Row, BarGrid.Facts);
+        foreach (var row in corners.Select(corner => corner.Row).OfType<LayoutRow>()) Stand(row.Pieces(), LayoutForm.Row, BarGrid.Facts);
         return sizings;
     }
 
