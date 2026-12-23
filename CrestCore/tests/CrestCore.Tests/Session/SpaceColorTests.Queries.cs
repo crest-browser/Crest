@@ -8,14 +8,14 @@ using Xunit;
 
 namespace CrestCore.Tests.Session;
 
-/// The questions a platform asks about colors match the Mac's answers: a favicon's ring and
+/// The questions a platform asks about colors match the recorded answers: a favicon's ring and
 /// prominent colors from the Mac's `BrowserFaviconPaletteExtractor` and `BrowserTabIconAccent`, the
 /// color Add Color puts in a gradient from the Mac's `CrestColorStops` (over the tolerance-patched
 /// harmony, as the arithmetic cases), the popover's spectrum from `CrestColorPopover`, the setup room
 /// from `BrowserSetupPaperRoom`, and every Space's paint in a dimmed dark window from
 /// `SpaceBranding+ColorScheme`, asked through a Space as a platform asks. Each is asked through its
 /// query, so the query's own answer is what is compared. The favicons are drawn here from the
-/// recipe, as the generator draws them for the Mac.
+/// recipe, as they were for the record.
 public sealed partial class SpaceColorTests {
     #region Actions - Tests
 
@@ -93,16 +93,19 @@ public sealed partial class SpaceColorTests {
         Report(adding);
     }
 
-    /// The popover's twelve spectrum hues, in order: their titles and colors.
+    /// The popover's twelve spectrum hues, in order: their titles and colors, each the hue nearest its own color.
     [Fact]
     public void TheSpectrumMatchesTheMac() {
         RuleTally spectrum = new("spectrum");
+        StandaloneAnswers answers = new();
         var rows = Rows("spectrum");
         spectrum.Same(rows.Count, SpectrumHue.All.Count, "count");
         foreach (var (row, hue) in rows.Select(row => row!.AsArray()).Zip(SpectrumHue.All)) {
             spectrum.Case().Same(row[0]!.GetValue<string>(), hue.Title, $"{hue.Name} title");
             spectrum.Near(Slice(row, 1, 3), Channels(hue.Color), $"{hue.Name} color");
+            spectrum.Same(hue, answers.Query(new NearestHue(hue.Color)).Hue, $"{hue.Name} nearest");
         }
+        Assert.Null(answers.Query(new NearestHue(Tincture.NeutralGray.Color)).Hue);
         Report(spectrum);
     }
 

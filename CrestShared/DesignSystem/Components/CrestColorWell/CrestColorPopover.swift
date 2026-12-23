@@ -19,25 +19,6 @@ import SwiftUI
 /// with the pointer however much the fill redraws behind them, a whole
 /// browser window included.
 struct CrestColorPopover: View {
-    // MARK: - Static Variables
-
-    /// The spectrum's colors: hues evenly round the color wheel as the eye sees
-    /// them, each at the same soft chroma, a UI color rather than a vivid
-    /// one, and at a lightness leaning toward where its hue is most vivid,
-    /// so the yellows stay clear of mustard and the blues aren't washed out.
-    /// The spectrum's names, one for each hue in order from its red.
-    private static let spectrumNames: [LocalizedStringResource] = [
-        "Red", "Orange", "Yellow", "Lime", "Green", "Mint", "Teal", "Sky", "Blue", "Violet", "Purple", "Pink",
-    ]
-
-    private static let spectrum: [BrandColor] = (0..<CrestColorPopoverMetrics.spectrumHues).map { step in
-        let metrics = CrestColorPopoverMetrics.self
-        let degrees = metrics.spectrumFirstHue + Double(step) * 360 / Double(metrics.spectrumHues)
-        let cusp = CrestPerceptualColor.cuspLightness(degrees: degrees)
-        let lightness = metrics.spectrumLightness + metrics.spectrumCuspPull * (cusp - metrics.spectrumLightness)
-        return CrestPerceptualColor(lightness: lightness, chroma: metrics.spectrumChroma, hue: degrees / 360).color
-    }
-
     // MARK: - Variables
 
     @Binding var fill: ColorFill
@@ -78,20 +59,6 @@ struct CrestColorPopover: View {
         self.keepsColorsApart = keepsColorsApart
         self.preview = preview
         _draft = State(initialValue: FillDraft(fill.wrappedValue))
-    }
-
-    // MARK: - Actions - Naming
-
-    /// The spectrum's name for the hue `color` lies nearest, or Gray for a
-    /// color with no hue to speak of, as a well whose colors stand apart
-    /// names each one.
-    static func name(of color: BrandColor) -> LocalizedStringResource {
-        let metrics = CrestColorPopoverMetrics.self
-        let perceptual = CrestPerceptualColor(color)
-        guard perceptual.chroma >= metrics.namedChroma else { return "Gray" }
-        let step = 360 / Double(metrics.spectrumHues)
-        let index = Int(((perceptual.degrees - metrics.spectrumFirstHue) / step).rounded())
-        return spectrumNames[(index % metrics.spectrumHues + metrics.spectrumHues) % metrics.spectrumHues]
     }
 
     // MARK: - Actions - Drawing
@@ -217,7 +184,7 @@ struct CrestColorPopover: View {
     /// One row where the popover is wide enough for every hue, two of half
     /// as many where it is narrower, as beside a well on a phone.
     private var spectrum: some View {
-        let hues = Array(zip(Self.spectrum, Self.spectrumNames))
+        let hues = SpectrumHue.all
         let half = hues.count / 2
         return ViewThatFits(in: .horizontal) {
             spectrumRow(hues[...])
@@ -253,25 +220,25 @@ struct CrestColorPopover: View {
         }
     }
 
-    private func spectrumRow(_ hues: ArraySlice<(BrandColor, LocalizedStringResource)>) -> some View {
+    private func spectrumRow(_ hues: ArraySlice<SpectrumHue>) -> some View {
         HStack(spacing: 0) {
-            ForEach(hues, id: \.0) { color, name in
+            ForEach(hues, id: \.self) { hue in
                 CrestSelectableCard(
-                    isSelected: draft.fill.colors[chosenIndex].matches(color),
-                    accessibilityLabel: Text(name), density: .swatch, tint: nil
+                    isSelected: draft.fill.colors[chosenIndex].matches(hue.color),
+                    accessibilityLabel: Text(hue.title), density: .swatch, tint: nil
                 ) {
                     withAnimation(CrestMotion.colorPop.unlessReducingMotion(reduceMotion)) {
-                        draft.move(color, at: chosenIndex, linked: isLinked)
+                        draft.move(hue.color, at: chosenIndex, linked: isLinked)
                     }
                 } content: {
                     Circle()
-                        .fill(color.color)
+                        .fill(hue.color.color)
                         .overlay { Circle().strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
                         .frame(
                             width: CrestColorPopoverMetrics.swatchDiameter,
                             height: CrestColorPopoverMetrics.swatchDiameter)
                 }
-                .help(Text(name))
+                .help(Text(hue.title))
                 .frame(maxWidth: .infinity)
             }
         }
@@ -340,16 +307,6 @@ enum CrestColorPopoverMetrics {
     /// A spectrum swatch, small enough that all of them fit the popover's
     /// width with the ring each draws around it.
     static let swatchDiameter: CGFloat = 16
-    /// How many hues the spectrum shows, one every 30°, from a red.
-    static let spectrumHues = 12
-    static let spectrumFirstHue = 25.0
-    /// The spectrum's OKLCH lightness and chroma, and how far each hue's
-    /// lightness leans toward the lightness where it is most vivid.
-    static let spectrumLightness = 0.70
-    static let spectrumChroma = 0.12
-    static let spectrumCuspPull = 0.4
-    /// Below this OKLCH chroma a color has no hue to name, and is Gray.
-    static let namedChroma = 0.03
     /// How many steps a slider's track blends between, enough for the turn
     /// of a brightness track from black through the color to white.
     static let trackSteps = 8

@@ -19,12 +19,19 @@ extension BrandColor {
     static let folderDefault = FolderState.defaultColor
 
     private static let readableTones = CoreAnswerTable<ReadableTone>(capacity: 512)
+    private static let nearestHues = CoreAnswerTable<NearestHue>(capacity: 64)
 
     // MARK: - Variables
 
     /// The tone that reads best over this one solid color, as the core
     /// measures every Space's text.
     var readableTone: SpaceTextTone { Self.readableTones.answer(to: ReadableTone(over: self)) }
+
+    /// The name of the spectrum's hue the color lies nearest, as VoiceOver
+    /// says it, or Gray for one with no hue to speak of.
+    var hueTitle: LocalizedStringResource {
+        Self.nearestHues.answer(to: NearestHue(color: self)).hue?.title ?? ColorEditorLabel.gray.text
+    }
 
     // MARK: - Initializers
 
@@ -66,6 +73,12 @@ extension BrandColor {
 extension ReadableTone: Hashable {
     func hash(into hasher: inout Hasher) {
         hasher.combine(over)
+    }
+}
+
+extension NearestHue: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(color)
     }
 }
 

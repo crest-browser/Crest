@@ -67,7 +67,7 @@ struct CrestColorWell: View {
     /// each color by name where they stand apart.
     private var spokenValue: Text {
         guard drawn == nil else { return Text(fill.isGradient ? "Gradient" : "Color") }
-        return Text(fill.colors.map { String(localized: CrestColorPopover.name(of: $0)) }.formatted(.list(type: .and)))
+        return Text(fill.colors.map { String(localized: $0.hueTitle) }.formatted(.list(type: .and)))
     }
 }
 
