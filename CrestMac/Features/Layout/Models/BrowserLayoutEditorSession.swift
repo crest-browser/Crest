@@ -749,15 +749,20 @@ final class BrowserLayoutEditorSession {
         button = id
     }
 
+    /// Picks the button that runs `command`, once the layout holds it.
+    private func pick(_ command: BrowserCommand) {
+        guard let shown else { return }
+        let buttons = BrowserLayoutEdit.readingOrder(of: shown).flatMap(\.buttons)
+        if let button = buttons.first(where: { $0.part.command == command }) { pick(button.id) }
+    }
+
     // MARK: - Actions - Groups
 
     /// Has the piece `piece` share its place with a new button that runs
     /// `command`, or stands one too many beside it, and picks the new one.
     func join(_ command: BrowserCommand, with piece: LayoutPiece) {
         change(.joinLayoutAction(JoinLayoutAction(pieceID: piece.id, command: command, id: UUID())))
-        guard let shown else { return }
-        let buttons = BrowserLayoutEdit.readingOrder(of: shown).flatMap(\.buttons)
-        if let joined = buttons.first(where: { $0.part.command == command }) { pick(joined.id) }
+        pick(command)
     }
 
     /// Moves the button `id` to `index` among its group's.
@@ -790,7 +795,8 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Adds a piece that is `part` where it first fits: the top bar, then the
-    /// sidebar, then the other edges.
+    /// sidebar, then the other edges. A button is picked, as one that joins
+    /// another is.
     func add(_ part: BrowserLayoutPart) {
         guard let shown else { return }
         let edit =
@@ -798,6 +804,7 @@ final class BrowserLayoutEditorSession {
             ?? .addLayoutPiece(AddLayoutPiece(kind: part.kind, id: UUID()))
         guard editing(edit, in: shown).layout == shown else {
             change(edit)
+            if let command = part.command { pick(command) }
             return
         }
         message = String(localized: "There’s no room for \(String(localized: part.title)).")
