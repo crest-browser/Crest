@@ -392,13 +392,14 @@ internal sealed partial class WindowLayoutPass {
     private IReadOnlyList<LayoutRow> Wrapped(LayoutRow row, LayoutLength room) {
         // How far the room reaches past `columns` of the bars' columns.
         LayoutLength Spare(int columns) => room - 2 * LayoutGrid.Inset - Span(columns);
-        var columns = Math.Max(1, (int)Math.Floor((room - 2 * LayoutGrid.Inset + BarGrid.Gap) / Math.Max(1, BarGrid.Pitch)));
+        // A bar holds a column however narrow it is, and its first item.
+        bool Fits(int columns) => columns <= 1 || Spare(columns).Value >= 0;
         var first = new List<LayoutItem>();
         var rest = new List<LayoutItem>();
         var used = 0;
         foreach (var item in row.Items) {
             var needs = item.Pieces().Sum(piece => LayoutComponent.Of(piece).LeastColumns(facts.ColumnGap));
-            if (rest.Count == 0 && (first.Count == 0 || used + needs <= columns)) {
+            if (rest.Count == 0 && (first.Count == 0 || Fits(used + needs))) {
                 first.Add(item);
                 used += needs;
             } else {
@@ -406,7 +407,6 @@ internal sealed partial class WindowLayoutPass {
                 rest.Add(item);
             }
         }
-        // A bar holds a column however narrow it is, and its first item.
         if (first.Count > 1 && used > 1) holding.Turns(Spare(used));
         return rest.Count == 0 ? [row] : [row with { Items = first }, new LayoutRow(LayoutFixedIds.WrappedRow, rest)];
     }

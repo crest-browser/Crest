@@ -41,7 +41,7 @@ internal sealed class LayoutHolding(double width, double sidebar) {
 
     /// The shorter of the two.
     public LayoutLength Shorter(LayoutLength one, LayoutLength other) {
-        Turns(one - other);
+        Turns(other - one);
         return one.Value <= other.Value ? one : other;
     }
 

@@ -127,6 +127,7 @@ public sealed class LayoutHoldTests {
         // The far side starts to give way where the page reaches its least, by
         // the window's width or the sidebar's, and gives no more as a rail.
         Assert.Equal(289 + 240 + 320, Hold(wide, 1280).LeastWidth);
+        Assert.Equal(289 + 240 + 320, Hold(wide, 289 + 240 + 320).LeastWidth);
         Assert.Equal(860 - 240 - 320, Hold(wide, 860).MostSidebar);
         Assert.Equal(289 + LayoutEdge.RailMinimumWidth + 320, Hold(wide, 600).MostWidth);
         static (double, double) Rounded(LayoutHold hold) => (Math.Round(hold.LeastSidebar, 3), Math.Round(hold.MostSidebar, 3));
