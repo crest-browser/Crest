@@ -146,6 +146,9 @@ export class WindowSidebar {
     /** The window's Peek, which stands in front of the shown tab, once the window has one. */
     public tabCover: TabCover | null = null;
 
+    /** Whether the window's keys act on this sidebar's tabs at all, which they never do on the guide's practice ones. */
+    public keysActHere = true;
+
     /** Whether Close, run by its keys now, closes the tab the window shows, with nothing to close before it. */
     public get closesShownTab(): boolean {
         return !this.selection.current.engaged && this.pageKeysActOnShownTab;
@@ -157,7 +160,7 @@ export class WindowSidebar {
      * Location reach the tab under a Peek, so their keys always do.
      */
     public get pageKeysActOnShownTab(): boolean {
-        return !this.tabCover?.isShown;
+        return this.keysActHere && !this.tabCover?.isShown;
     }
 
     /** Whether a tab, folder or split is being renamed. */

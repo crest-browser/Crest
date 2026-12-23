@@ -61,7 +61,9 @@
 
     const view = $derived(host.pageView(space, live));
     /** Whether the window's keys act on this Space, and not on another it shows. */
-    const keysActHere = $derived(session.state.windows.get(session.windowId)?.shownSpaceId === space.id);
+    const keysActHere = $derived(
+        host.owner.keysActHere && session.state.windows.get(session.windowId)?.shownSpaceId === space.id,
+    );
 </script>
 
 {#snippet newTabRow()}

@@ -181,6 +181,7 @@ export class PracticeWindowModel {
             new HeldModifiers(),
             this.questions,
         );
+        this.sidebar.keysActHere = false;
         const context = new SidebarCommandContext(this.session, this.sidebar);
         this.menus = new SidebarMenus(this.session, this.sidebar, new CoreMenuPresenter(this.session, context, layer));
         const performer = new PracticeActionPerformer(this.sidebar, new WindowClipboard(this.session.shell));
