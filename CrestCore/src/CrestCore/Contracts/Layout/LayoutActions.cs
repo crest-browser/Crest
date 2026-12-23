@@ -35,8 +35,10 @@ public sealed record LayoutActions(LayoutSplit Split, IReadOnlyList<LayoutAction
     internal const double StackPoints = 44;
 
     /// How tall they stand across a side's row, whose band leaves no room
-    /// before what is under it: half a side's inset clear of either edge.
-    internal const double SideStackPoints = LayoutPieceKind.RowPoints - LayoutPieceKind.SideInsetPoints;
+    /// before what is under it: as tall as its fields, so there is room for an
+    /// editor's ring even where the row stands low, on the line of the
+    /// window's buttons.
+    internal const double SideStackPoints = LayoutPieceKind.FieldPoints;
 
     #endregion
 
