@@ -334,7 +334,15 @@ button {
 }
 
 .main-chrome
-    :is(.address-field, .pinned-tile, .extension-strip, .widget-surface, .sidebar-more-tabs-bubble, .split-card:hover),
+    :is(
+        .address-field,
+        .pinned-tile,
+        .extension-strip,
+        .widget-surface,
+        .sidebar-more-tabs-bubble,
+        .split-card:hover,
+        .lift-preview
+    ),
 .main-chrome:not(.paper-selection) :is(.tab-row.selected, .sidebar-selector),
 .main-chrome
     :is(
@@ -351,12 +359,12 @@ button {
     --field: var(--window-material-fill);
 }
 
-.main-chrome :is(.sidebar-more-tabs-bubble, .split-card:hover) {
+.main-chrome :is(.sidebar-more-tabs-bubble, .split-card:hover, .lift-preview) {
     background: var(--window-material-fill);
     color: var(--fg);
 }
 
-.main-chrome .sidebar-more-tabs-bubble {
+.main-chrome :is(.sidebar-more-tabs-bubble, .lift-preview) {
     backdrop-filter: var(--window-material-filter);
 }
 
@@ -2619,17 +2627,12 @@ button.settings-icon-button:hover {
     padding: 0 9px;
     border-radius: var(--sidebar-layer-radius);
     corner-shape: squircle;
-    color: var(--fg);
     font: var(--crest-type-body);
     transform-origin: 0 0;
     box-shadow:
         inset 0 0 0 0.5px var(--surface-border),
         var(--crest-elevation-dragged);
     pointer-events: none;
-}
-
-.lift-preview {
-    background: var(--crest-flyout);
 }
 
 .lift-preview.tile {
