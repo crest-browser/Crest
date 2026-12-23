@@ -803,35 +803,25 @@ public sealed class MenuTests {
         }
     }
 
-    /// A surface leaves out what it cannot carry out: a chip that edits
-    /// nothing in place offers no renaming, icon or color, one that picks no
-    /// items offers no selection rows, and a window without room for another
-    /// pinned tab says so instead of pinning.
+    /// A surface leaves out what it cannot carry out: one that picks no items
+    /// offers no selection rows, and a window without room for another pinned
+    /// tab says so instead of pinning.
     [Fact]
     public void ASurfaceIsOfferedOnlyTheRowsItCanCarryOut() {
         using var fixture = MenuFixture.Build();
-        var chip = new SidebarMenuSurface(EditsInPlace: false, SelectsItems: false, PinnedRoom: 0);
+        var chip = new SidebarMenuSurface(SelectsItems: false, PinnedRoom: 0);
         var tab = Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window,
             fixture.Space, fixture.Shown, InterfaceLayoutDirection.LeftToRight, Surface: chip)), choice => choice.Action);
-        TabMenuAction[] absent = [
-            TabMenuAction.Rename, TabMenuAction.ChangeIcon, TabMenuAction.Pin, TabMenuAction.AddToSelection, TabMenuAction.SelectAllTabs
-        ];
+        TabMenuAction[] absent = [TabMenuAction.Pin, TabMenuAction.AddToSelection, TabMenuAction.SelectAllTabs];
         Assert.DoesNotContain(tab, absent.Contains);
         Assert.Contains(TabMenuAction.PinnedTabsFull, tab);
         Assert.Contains(TabMenuAction.Close, tab);
 
         var folder = Actions<FolderMenuChoice, FolderMenuAction>(fixture.Answer(new FolderContextMenu(fixture.Workspace,
             fixture.Window, fixture.Space, fixture.Folder, chip)), choice => choice.Action);
-        FolderMenuAction[] absentFromFolder = [
-            FolderMenuAction.NewNestedFolder, FolderMenuAction.RenameFolder, FolderMenuAction.FolderIcon, FolderMenuAction.FolderColor,
-            FolderMenuAction.AddToSelection, FolderMenuAction.SelectAllItems
-        ];
+        FolderMenuAction[] absentFromFolder = [FolderMenuAction.AddToSelection, FolderMenuAction.SelectAllItems];
         Assert.DoesNotContain(folder, absentFromFolder.Contains);
         Assert.Contains(FolderMenuAction.DeleteFolder, folder);
-
-        Assert.Equal([SplitGroupMenuAction.SeparateAllTabs, SplitGroupMenuAction.CloseSplit],
-            Actions<SplitGroupMenuChoice, SplitGroupMenuAction>(fixture.Answer(new SplitGroupContextMenu(fixture.Workspace,
-                fixture.Window, fixture.Space, fixture.Split, chip)), choice => choice.Action));
 
         var pin = Choosable(fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space,
             [fixture.Shown, fixture.Filed], [], new SidebarMenuSurface(PinnedRoom: 1))).Rows).Single(row =>

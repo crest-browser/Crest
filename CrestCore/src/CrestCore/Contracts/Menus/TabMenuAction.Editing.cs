@@ -23,7 +23,7 @@ public sealed partial class TabMenuAction {
 
     /// Starts renaming the tab where it stands.
     public static readonly TabMenuAction Rename = Requesting(name: "rename", MenuLabel.RenameTab, symbol: "pencil",
-        subject => new BeginTabRename(subject.SpaceId, subject.Tab.Id), offers: subject => subject.Surface.EditsInPlace);
+        subject => new BeginTabRename(subject.SpaceId, subject.Tab.Id));
 
     /// Makes the address a pinned or saved tab shows now its saved one, once
     /// it has wandered from it.
@@ -65,7 +65,7 @@ public sealed partial class TabMenuAction {
 
     /// Opens the picker that chooses the tab's icon.
     public static readonly TabMenuAction ChangeIcon = Requesting(name: "changeIcon", MenuLabel.ChangeIcon, symbol: "face.smiling",
-        subject => new PickTabIcon(subject.SpaceId, subject.Tab.Id), offers: subject => subject.Surface.EditsInPlace);
+        subject => new PickTabIcon(subject.SpaceId, subject.Tab.Id));
 
     #endregion
 

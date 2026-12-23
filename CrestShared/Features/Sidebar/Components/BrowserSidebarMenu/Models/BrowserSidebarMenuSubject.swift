@@ -46,7 +46,7 @@ struct BrowserSidebarMenuSubject {
             return try? browser.core.query(
                 SplitGroupContextMenu(
                     workspaceID: browser.family.workspaceID, windowID: browser.windowID,
-                    spaceID: host.assignment.spaceID, groupID: groupID, surface: host.surface))
+                    spaceID: host.assignment.spaceID, groupID: groupID))
         }
     }
 

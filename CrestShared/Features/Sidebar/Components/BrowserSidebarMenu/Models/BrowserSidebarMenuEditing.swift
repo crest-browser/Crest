@@ -1,8 +1,7 @@
 import Foundation
 
 /// How a surface edits what its menu is for where it stands: a sidebar's row
-/// in place, a strip's chip in a popover. A menu given none leaves the rows
-/// that need it out.
+/// in place, a strip's chip in a popover.
 struct BrowserSidebarMenuEditing {
     // MARK: - Variables
 

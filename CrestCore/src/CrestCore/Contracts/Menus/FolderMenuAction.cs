@@ -124,11 +124,6 @@ public sealed partial class FolderMenuAction {
             BeforeFolderId: null, BeforeTabId: null),
         offers);
 
-    /// Whether the folder is of `kind` and the menu's surface edits it where
-    /// it stands.
-    private static Func<FolderMenuSubject, bool> EditingInPlace(FolderKind kind) =>
-        subject => subject.Kind == kind && subject.Surface.EditsInPlace;
-
     /// Whether the folder is of `kind`.
     private static Func<FolderMenuSubject, bool> Of(FolderKind kind) => subject => subject.Kind == kind;
 

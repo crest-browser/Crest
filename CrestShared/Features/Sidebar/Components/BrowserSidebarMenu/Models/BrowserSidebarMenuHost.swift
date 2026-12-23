@@ -14,7 +14,7 @@ struct BrowserSidebarMenuHost {
     let direction: InterfaceLayoutDirection
     let allowsMultiSelection: Bool
     let sidebarInteraction: BrowserSidebarInteractionState?
-    let editing: BrowserSidebarMenuEditing?
+    let editing: BrowserSidebarMenuEditing
     /// Asks before a folder goes with what it holds.
     let confirmDeletion: (() -> Void)?
 
@@ -23,7 +23,7 @@ struct BrowserSidebarMenuHost {
     init(
         context: BrowserSidebarListContext, assignment: BrowserSpaceRuntimeAssignment, layoutDirection: LayoutDirection,
         allowsMultiSelection: Bool, sidebarInteraction: BrowserSidebarInteractionState?,
-        editing: BrowserSidebarMenuEditing?, confirmDeletion: (() -> Void)?
+        editing: BrowserSidebarMenuEditing, confirmDeletion: (() -> Void)?
     ) {
         self.context = context
         self.assignment = assignment
@@ -39,8 +39,7 @@ struct BrowserSidebarMenuHost {
     /// What the core leaves out or dims because this surface can't do it.
     var surface: SidebarMenuSurface {
         SidebarMenuSurface(
-            editsInPlace: editing != nil, selectsItems: allowsMultiSelection,
-            pinnedRoom: context.browser.pinnedTabsRoom(in: context.space))
+            selectsItems: allowsMultiSelection, pinnedRoom: context.browser.pinnedTabsRoom(in: context.space))
     }
 
     /// The menu of `subject`, or of the window's selection while it holds it.

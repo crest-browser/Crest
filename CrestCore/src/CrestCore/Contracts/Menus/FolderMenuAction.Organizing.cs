@@ -10,7 +10,7 @@ public sealed partial class FolderMenuAction {
     /// Makes a folder inside this one, opens this one so it shows, and starts
     /// renaming the new folder.
     public static readonly FolderMenuAction NewNestedFolder = new(name: "newNestedFolder", MenuLabel.NewNestedFolder,
-        symbol: "folder.badge.plus", offers: subject => subject.Kind.HoldsFolders && subject.Surface.EditsInPlace,
+        symbol: "folder.badge.plus", offers: subject => subject.Kind.HoldsFolders,
         allows: subject => subject.Scope.Allows(Nesting(subject, MenuSpace.CheckIds.Next(), titles: null)),
         perform: (subject, turn) => {
             var folderId = turn.App.Ids.Next();
@@ -22,23 +22,23 @@ public sealed partial class FolderMenuAction {
         });
 
     public static readonly FolderMenuAction RenameFolder = Requesting(name: "renameFolder", MenuLabel.RenameFolder,
-        symbol: "pencil", subject => new BeginFolderRename(subject.SpaceId, subject.Folder.Id), EditingInPlace(FolderKind.Folder));
+        symbol: "pencil", subject => new BeginFolderRename(subject.SpaceId, subject.Folder.Id), Of(FolderKind.Folder));
 
     public static readonly FolderMenuAction RenameGroup = Requesting(name: "renameGroup", MenuLabel.RenameGroup,
-        symbol: "pencil", subject => new BeginFolderRename(subject.SpaceId, subject.Folder.Id), EditingInPlace(FolderKind.Group));
+        symbol: "pencil", subject => new BeginFolderRename(subject.SpaceId, subject.Folder.Id), Of(FolderKind.Group));
 
     /// Opens the picker of a folder's artwork; a group wears none.
     public static readonly FolderMenuAction FolderIcon = Requesting(name: "folderIcon", MenuLabel.FolderIcon,
         symbol: "face.smiling", subject => new PickFolderIcon(subject.SpaceId, subject.Folder.Id),
-        offers: subject => subject.Kind.ShowsArtwork && subject.Surface.EditsInPlace);
+        offers: subject => subject.Kind.ShowsArtwork);
 
     public static readonly FolderMenuAction FolderColor = Requesting(name: "folderColor", MenuLabel.FolderColor,
         symbol: "paintpalette", subject => new PickFolderColor(subject.SpaceId, subject.Folder.Id),
-        EditingInPlace(FolderKind.Folder));
+        Of(FolderKind.Folder));
 
     public static readonly FolderMenuAction GroupColor = Requesting(name: "groupColor", MenuLabel.GroupColor,
         symbol: "paintpalette", subject => new PickFolderColor(subject.SpaceId, subject.Folder.Id),
-        EditingInPlace(FolderKind.Group));
+        Of(FolderKind.Group));
 
     /// Turns a folder of the open tabs into a group.
     public static readonly FolderMenuAction ConvertToGroup = Converting(name: "convertToGroup", MenuLabel.ConvertToGroup,

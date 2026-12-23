@@ -98,11 +98,10 @@ public sealed class SplitGroupMenuAction {
 
     #region Actions - Catalog
 
-    /// A row that asks the platform for the action `action` makes, where the
-    /// menu's surface edits the split where it stands.
+    /// A row that asks the platform for the action `action` makes.
     private static SplitGroupMenuAction Requesting(string name, MenuLabel label, string symbol,
         Func<SplitGroupMenuSubject, PlatformAction> action) =>
-        new(name, label, symbol, subject => subject.Surface.EditsInPlace, _ => true, (subject, turn) => turn.Request(action(subject)), isDestructive: false);
+        new(name, label, symbol, _ => true, _ => true, (subject, turn) => turn.Request(action(subject)), isDestructive: false);
 
     /// A row that commits the intent `intent` makes, enabled while the
     /// session would take it.

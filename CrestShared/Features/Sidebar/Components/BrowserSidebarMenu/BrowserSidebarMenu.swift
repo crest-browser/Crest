@@ -9,7 +9,7 @@ struct BrowserSidebarMenu: View {
     let subject: BrowserSidebarMenuSubject
     let context: BrowserSidebarListContext
     let assignment: BrowserSpaceRuntimeAssignment
-    var editing: BrowserSidebarMenuEditing? = nil
+    let editing: BrowserSidebarMenuEditing
     var confirmDeletion: (() -> Void)? = nil
 
     @Environment(\.browserInteractionCapabilities) private var capabilities

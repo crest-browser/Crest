@@ -16,8 +16,8 @@ final class BrowserDurableTabCloseTests: XCTestCase {
             browser.sidebarListContext(for: context.assignment.spaceID, spaceAccess: access, pageAccess: pages))
         let menu = BrowserSidebarMenuHost(
             context: list, assignment: list.assignment,
-            layoutDirection: .leftToRight, allowsMultiSelection: true, sidebarInteraction: nil, editing: nil,
-            confirmDeletion: nil)
+            layoutDirection: .leftToRight, allowsMultiSelection: true, sidebarInteraction: nil,
+            editing: BrowserSidebarMenuEditing(rename: {}, changeIcon: {}), confirmDeletion: nil)
         let selection = browser.tabMultiSelection
         let units = [[context.tab.id], [context.copy.id]]
         selection.selectAll(units: units)
