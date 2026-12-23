@@ -97,9 +97,17 @@ public sealed record LayoutAcrossMeasures(IReadOnlyList<LayoutMeasure> Measures)
 /// nothing to show and takes no room.
 public sealed record LayoutRowSpot(Guid ComponentId, double X, double Width, bool IsFolded, bool IsHidden);
 
+/// How long an answer about lengths holds: the widths and the sidebar's kept
+/// widths strictly between which nothing changes place, wraps, folds or
+/// starts to give way, so only lengths change, each range with the other
+/// width as it is. A range runs from nothing, or on without end, where
+/// nothing turns that way.
+public sealed record LayoutHold(double LeastWidth, double MostWidth, double LeastSidebar, double MostSidebar);
+
 /// Where a row's pieces stand along it, and where its More menu stands, from
-/// the row's start, while anything is folded into it.
-public sealed record LayoutRowPlacement(IReadOnlyList<LayoutRowSpot> Spots, double? MoreX);
+/// the row's start, while anything is folded into it. `Hold` is the widths
+/// of the row between which the same pieces fold, whatever the sidebar's.
+public sealed record LayoutRowPlacement(IReadOnlyList<LayoutRowSpot> Spots, double? MoreX, LayoutHold Hold);
 
 /// How tall a block down a side stands as the platform measures it: while
 /// its side has room, the least it shrinks to where its side runs short,
@@ -266,10 +274,12 @@ public sealed record LayoutSplitOffers(IReadOnlyList<LayoutSplitOffer> Splits);
 /// each component sizes where it stands, `Sizings`. The pinned tabs have no
 /// sizing here, as how far they reach is each Space's own. `Buttons` is how
 /// the window's own buttons stand where the platform keeps them outside the
-/// layout, or null where they are a piece or the window shows none. Frames are
-/// measured from the window's top and its leading side.
+/// layout, or null where they are a piece or the window shows none. `Hold`
+/// is how far the window and its sidebar may widen or narrow with all of it
+/// standing the same way. Frames are measured from the window's top and its
+/// leading side.
 public sealed record WindowPlacement(
     IReadOnlyList<LayoutEdgePlacement> Edges, Guid? SiteRoute, LayoutHeldButton? AskingSiteControls, LayoutEdge LibraryEdge,
     Guid? LibrarySearch, Guid? NewFilesCarrier, IReadOnlyList<LayoutCornerPlacement> Corners, LayoutStage Stage,
     LayoutGridFacts BarGrid, LayoutMeasures Measures, IReadOnlyList<LayoutComponentSizing> Sizings,
-    WindowButtonsPlacement? Buttons);
+    WindowButtonsPlacement? Buttons, LayoutHold Hold);

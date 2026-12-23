@@ -8,7 +8,7 @@ namespace CrestCore.Application;
 /// narrowest it draws its rows whole at, how far its columns stand apart,
 /// whether it stands beside the page and takes its room, and whether it
 /// hides.
-internal sealed record WindowSide(LayoutRegion Region, double Width, double DrawnWidth, double LeastWidth, double Gap, bool Docks,
+internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, LayoutLength DrawnWidth, double LeastWidth, double Gap, bool Docks,
     bool Hides, bool IsConcealed) {
     #region Static Variables
 
@@ -25,10 +25,14 @@ internal sealed record WindowSide(LayoutRegion Region, double Width, double Draw
 
     /// How its pieces stand in it: down a rail where the layout keeps it one
     /// or it draws too narrow for its rows, else down a wide side.
-    public LayoutForm Form => IsRail || DrawnWidth < LeastWidth - WidthTolerance ? LayoutForm.Rail : LayoutForm.Column;
+    public LayoutForm Form => IsRail || RoomForRows < 0 ? LayoutForm.Rail : LayoutForm.Column;
+
+    /// How much wider it draws than the narrowest its rows stand whole at,
+    /// below nothing where they don't.
+    public LayoutLength RoomForRows => DrawnWidth - (LeastWidth - WidthTolerance);
 
     /// How much of the window's width it takes from the page.
-    public double Reserve => Docks ? DrawnWidth : 0;
+    public LayoutLength Reserve => Docks ? DrawnWidth : 0;
 
     /// Whether its first line is a row, which can stop short for the window's
     /// own buttons beside it.

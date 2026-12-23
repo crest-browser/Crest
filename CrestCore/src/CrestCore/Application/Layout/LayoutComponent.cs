@@ -94,10 +94,9 @@ internal abstract class LayoutComponent {
         return Math.Min(least, Math.Max(1, Piece.Units));
     }
 
-    /// How wide it stands across a row on `grid` when the row has room: its
-    /// units, or its least columns where it grows.
-    public double FullWidth(LayoutGrid grid) =>
-        ControlColumns is { } columns ? grid.Span(columns) : grid.Span(Math.Max(LeastColumns(grid.Gap), Piece.Units));
+    /// How many columns `gap` apart it takes across a row when the row has
+    /// room: its units, or its least columns where it grows.
+    public int FullColumns(double gap) => ControlColumns ?? Math.Max(LeastColumns(gap), Piece.Units);
 
     /// The piece sized as it starts at `landing`: the size it has kept
     /// where that place allows it, so moving a piece never undoes the size

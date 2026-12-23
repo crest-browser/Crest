@@ -59,20 +59,31 @@ internal sealed class LayoutRowFit {
 
     #region Actions - Fitting
 
-    /// Where each piece stands along `width`.
+    /// Where each piece stands along `width`, and the widths between which
+    /// the same pieces fold.
     public LayoutRowPlacement Fit(double width) {
         var shown = Enumerable.Range(0, entries.Count).Where(index => entries[index].Shows).ToList();
         var showsMore = false;
         double LeastNeeded() => shown.Sum(index => entries[index].Least) + (showsMore ? more : 0)
             + Math.Max(0, shown.Count + (showsMore ? 1 : 0) - 1) * gap;
+        // The widths between which the same pieces give way: from what the row
+        // still needs, to the least it needed each time it had to give more.
+        var (least, most) = (0.0, double.PositiveInfinity);
+        bool Fits() {
+            var needed = LeastNeeded();
+            var fits = needed <= width + Tolerance;
+            if (fits) least = Math.Max(0, needed - Tolerance);
+            else most = Math.Min(most, needed - Tolerance);
+            return fits;
+        }
         foreach (var index in shown.Where(index => entries[index].Component.Squeeze.VanishesFirst).Reverse().ToList()) {
-            if (LeastNeeded() <= width + Tolerance) break;
+            if (Fits()) break;
             shown.Remove(index);
         }
         var folded = new HashSet<int>();
-        foreach (var index in folds ? FoldOrder() : []) {
-            if (LeastNeeded() <= width + Tolerance) break;
-            if (!shown.Remove(index)) continue;
+        foreach (var index in folds ? FoldOrder().Where(shown.Contains).ToList() : []) {
+            if (Fits()) break;
+            shown.Remove(index);
             folded.Add(index);
             showsMore |= entries[index].Component.OffersMenuRow;
         }
@@ -90,7 +101,7 @@ internal sealed class LayoutRowFit {
                 spots.Add(new(id, x, 0, isFolded, IsHidden: !isFolded));
             }
         }
-        return new(spots, showsMore ? x : null);
+        return new(spots, showsMore ? x : null, new(least, most, LeastSidebar: 0, MostSidebar: double.PositiveInfinity));
     }
 
     /// How wide each of the `shown` pieces stands along `width`: those that
