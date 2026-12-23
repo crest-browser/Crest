@@ -50,10 +50,13 @@ extension MobileBrowserCommandContext {
 
     /// Whether the window can run `command` now, which the palette, the
     /// hardware-keyboard menu and Site Controls all ask: the device offers it,
-    /// what the window shows allows it, and so does the command itself.
+    /// what the window shows allows it or the command says why it doesn't, and
+    /// so does the command itself.
     @MainActor
     func canPerform(_ command: BrowserCommand) -> Bool {
-        isOffered(command) && isAllowed(command) && MobileBrowserCommand.of(command)?.isEnabled(self) == true
+        guard isOffered(command), let performed = MobileBrowserCommand.of(command), performed.isEnabled(self)
+        else { return false }
+        return performed.explainsRefusal || isAllowed(command)
     }
 
     /// Runs `command` as the platform does, when it can run now.

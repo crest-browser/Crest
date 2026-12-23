@@ -21,7 +21,8 @@ struct MobileBrowserCommand {
     static let reloadFromOrigin = MobileBrowserCommand(
         .reloadFromOrigin, isEnabled: { $0.hasActivePage }, run: { $0.reloadFromOrigin() })
     static let toggleSelectedTabPinned = MobileBrowserCommand(
-        .toggleSelectedTabPinned, isEnabled: { $0.hasSelectedTab }, run: { $0.toggleSelectedTabPinned() })
+        .toggleSelectedTabPinned, explainsRefusal: true, isEnabled: { $0.hasSelectedTab },
+        run: { $0.toggleSelectedTabPinned() })
     static let toggleSelectedTabSaved = MobileBrowserCommand(
         .toggleSelectedTabSaved, isEnabled: { $0.canSaveSelectedTab }, run: { $0.toggleSelectedTabSaved() })
     static let duplicateTab = MobileBrowserCommand(
@@ -133,6 +134,10 @@ struct MobileBrowserCommand {
     /// the core's own title; the menu calls on it with no window as well.
     let menuTitle: @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource?
 
+    /// Whether it runs even where the core does not allow it, so that the
+    /// core's refusal tells the person why.
+    let explainsRefusal: Bool
+
     /// Whether a window can run it now, beyond what the core allows. Ask
     /// `MobileBrowserCommandContext.canPerform(_:)`, which joins the two.
     let isEnabled: @MainActor (MobileBrowserCommandContext) -> Bool
@@ -145,11 +150,13 @@ struct MobileBrowserCommand {
     private init(
         _ command: BrowserCommand,
         menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
+        explainsRefusal: Bool = false,
         isEnabled: @escaping @MainActor (MobileBrowserCommandContext) -> Bool = { _ in true },
         run: @escaping @MainActor (MobileBrowserCommandContext) -> Void
     ) {
         self.command = command
         self.menuTitle = menuTitle
+        self.explainsRefusal = explainsRefusal
         self.isEnabled = isEnabled
         self.run = run
     }
