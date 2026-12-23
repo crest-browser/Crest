@@ -31,7 +31,7 @@ struct BrowserPlatformFolderDragSourceModifier: ViewModifier {
                     BrowserFolderDragPreview(
                         folder: folder,
                         favicons: reorder.browser.core.state.favicons,
-                        sourceHeight: reorder.state.frame(
+                        sourceHeight: reorder.state.geometry.frame(
                             ofRow: .folder(folder.id),
                             in: BrowserSpaceRuntimeAssignment(spaceID: spaceID, profileID: profileID)
                         )?.height
