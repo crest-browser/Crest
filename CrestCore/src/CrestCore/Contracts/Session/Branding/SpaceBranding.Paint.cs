@@ -56,7 +56,7 @@ public sealed partial record SpaceBranding {
     /// Everything a drawing of this look needs.
     internal SpacePaint Paint() => new(
         Wells: [.. SpaceWell.All.Select(well => well.Fill(this).Drawn())],
-        Slots: [.. Enumerable.Range(0, Colors.Colors.Count).Select(slot => SlotFill(slot).Drawn())],
+        Slots: [.. Enumerable.Range(0, Math.Max(Colors.Colors.Count, 1)).Select(slot => SlotFill(slot).Drawn())],
         CrestEntries: [.. Enumerable.Range(0, Crest.LayerColorCount(Colors)).Select(entry => CrestEntryFill(entry).Drawn())],
         SidebarColors: TextGround,
         Primary: PrimaryColor,

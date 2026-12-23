@@ -9,7 +9,7 @@ public sealed record FillStop(int Key, bool PlacedByCrest);
 
 #endregion
 
-/// A fill being edited in a color popover, as the Mac's `CrestColorStops` follows one:
+/// A fill being edited in a color popover:
 /// the `Fill`, what is known of each of its colors in the same order, the key the next color takes, and,
 /// while linked colors move together, the `Shape` they turn from. <see cref="OpenedFillDraft"/> makes one
 /// and <see cref="EditedFillDraft"/> applies each <see cref="FillEdit"/>. The platform holds it, and may

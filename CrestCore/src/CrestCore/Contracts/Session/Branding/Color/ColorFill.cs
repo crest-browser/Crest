@@ -1,10 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// A color as a person picks it in Crest, as the Mac's `CrestColorFill`: one color, or a
-/// gradient of two or three that runs as <see cref="Kind"/> toward <see cref="Degrees"/>, 0 left to
-/// right and 90 top to bottom. It keeps its first <see cref="MaximumColors"/> colors, and a fill made of
-/// none is the neutral gray of a folder. It draws as a <see cref="DrawnFill"/>. Equal to another that
-/// holds the same colors and runs the same way.
+/// A color as a person picks it in Crest: one color, or a gradient of two or three that runs as
+/// <see cref="Kind"/> toward <see cref="Degrees"/>, 0 left to right and 90 top to bottom. It keeps its
+/// first <see cref="MaximumColors"/> colors, and a fill made of none is the neutral gray of a folder. It
+/// draws as a <see cref="DrawnFill"/>. Equal to another that holds the same colors and runs the same way.
 public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKind Kind, double Degrees) {
     #region Static Variables
 
@@ -40,8 +39,7 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
     /// straight, so one of another kind takes a line, keeping its colors and direction; one color stays as it is.
     internal ColorFill Straight => IsGradient ? this with { Kind = SpaceGradientKind.Linear } : this;
 
-    /// The gradient this fill's colors after its first make, or the plain gradient for one color, as
-    /// the Mac's `SpaceBranding.gradient(after:)`.
+    /// The gradient this fill's colors after its first make, or the plain gradient for one color.
     internal BrandGradient GradientAfterFirst => IsGradient ? new(new([.. Colors.Skip(1)]), Kind.Stored, Degrees) : BrandGradient.Plain;
 
     #endregion
@@ -51,8 +49,7 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
     /// `color` alone.
     internal static ColorFill Of(BrandColor color) => new([color], SpaceGradientKind.Linear, DownDegrees);
 
-    /// `first` running on into `gradient`'s colors, as the gradient runs, or alone without one, as the
-    /// Mac's `SpaceBranding.fill(_:into:)`.
+    /// `first` running on into `gradient`'s colors, as the gradient runs, or alone without one.
     internal static ColorFill Running(BrandColor first, BrandGradient? gradient) => gradient is null || gradient.IsPlain
         ? Of(first)
         : new([first, .. gradient.Colors.Colors], gradient.Kind ?? SpaceGradientKind.Linear, gradient.Angle);
@@ -67,10 +64,9 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
 
     #region Actions - Adding
 
-    /// This fill with a color added where the harmony puts it, running the same way, as the
-    /// Mac's `CrestColorStops.add(to:)`: a second beside the first; a third that reruns Crest's run
-    /// from the first, putting the second back where the first now wants it, when
-    /// <paramref name="crestPlacedSecond"/> says Crest placed the second color and the person has not
+    /// This fill with a color added where the harmony puts it, running the same way: a second beside the first;
+    /// a third that reruns Crest's run from the first, putting the second back where the first now wants it,
+    /// when <paramref name="crestPlacedSecond"/> says Crest placed the second color and the person has not
     /// moved it since; or else a third that carries on the person's two. A fill that holds
     /// <see cref="MaximumColors"/> stays as it is.
     internal ColorFill Harmonized(bool crestPlacedSecond) {

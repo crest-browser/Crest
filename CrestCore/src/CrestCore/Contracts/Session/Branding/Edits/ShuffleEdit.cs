@@ -1,9 +1,8 @@
 namespace CrestCore.Contracts;
 
 /// Chooses a new crest and colors afresh from the parts More Customization offers, seeded by
-/// <see cref="Seed"/>, as the Mac's `BrowserCrestForge.shuffled(_:)`: a dark tincture for the Background,
-/// a light one for the Accent, each sometimes running on into its harmony partner, and the crest in the
-/// Space's colors.
+/// <see cref="Seed"/>: a dark tincture for the Background, a light one for the Accent, each sometimes
+/// running on into its harmony partner, and the crest in the Space's colors.
 public sealed record ShuffleEdit(int Seed) : SpaceLookEdit {
     #region Static Variables
 

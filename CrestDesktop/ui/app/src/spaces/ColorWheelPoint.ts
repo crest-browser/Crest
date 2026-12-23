@@ -17,7 +17,7 @@ export interface WheelPosition {
  * vivid at the rim; and its lightness, which the wheel is drawn at and
  * Brightness sets. These are its HSL hue, saturation and lightness, so a
  * color read here comes back exactly. It also orbits a linked gradient's
- * colors with one that moves, as the Mac's `CrestColorStops.move` does. It
+ * colors with one that moves, as the core's `LinkedShape` does. It
  * stays on the platform because the wheel's image is drawn from it, pixel by
  * pixel, and a handle wears the color under it.
  */
@@ -31,7 +31,7 @@ export class ColorWheelPoint {
     public static readonly edgeLightness = 0.004;
 
     /**
-     * CrestColorStopsMetrics.vibrancyRoom: the vibrancy added to both sides of
+     * The core's `ColorWheelPoint.VibrancyRoom`: the vibrancy added to both sides of
      * a linked move's reach, so a moved color at the wheel's center still
      * carries the others in and out smoothly rather than multiplying their
      * distance by nothing.
@@ -134,7 +134,7 @@ export class ColorWheelPoint {
 
     /**
      * This color as a linked gradient carries it when another of its colors
-     * moves from `from` to `to`, as the Mac's `CrestColorStops.move` orbits
+     * moves from `from` to `to`, as the core's `ColorWheelPoint` orbits
      * the rest: turned round the wheel's center by the same angle, drawn in or
      * out in proportion, and lightened or darkened by the same step, never
      * past the rim.

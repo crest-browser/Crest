@@ -74,13 +74,13 @@ public sealed class SpaceWell {
 
     #region Actions - Looks
 
-    /// The fill this well holds in `look`, as the Mac's `SpaceBranding.wellFill(_:)`.
+    /// The fill this well holds in `look`.
     internal ColorFill Fill(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
         return reading(look);
     }
 
-    /// `look` with this well holding `fill`, as the Mac's `SpaceBranding.setWellFill(_:of:)` sets it.
+    /// `look` with this well holding `fill`.
     internal SpaceBranding Setting(SpaceBranding look, ColorFill fill) {
         ArgumentNullException.ThrowIfNull(look);
         ArgumentNullException.ThrowIfNull(fill);

@@ -49,8 +49,7 @@ public sealed class SpaceGradientKind {
     [Localized]
     public string Title { get; }
 
-    /// Whether the kind runs in a direction the person can turn, as the Mac's
-    /// `CrestGradientKind.takesDirection`.
+    /// Whether the kind runs in a direction the person can turn.
     public bool TakesDirection { get; }
 
     /// The kind as a branding keeps it: a linear gradient as no kind.

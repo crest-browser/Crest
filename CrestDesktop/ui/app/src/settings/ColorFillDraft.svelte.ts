@@ -17,8 +17,8 @@ import type { EditedFill } from "./SpaceAppearance/EditedFill";
 
 /**
  * The color popover's copy of the fill its well holds, as the Mac's
- * `CrestColorPopover` keeps one with its `CrestColorStops`: each color with an
- * identity of its own while it stays, so a handle pops in and out as its
+ * `CrestColorPopover` keeps one in a `FillDraft`: each color with an identity
+ * of its own while it stays, so a handle pops in and out as its
  * color comes and goes; which colors Crest placed and the person has not
  * moved since; and, while the colors are linked, the shape they had when a
  * move began, which every linked move turns and scales as a whole. A color
