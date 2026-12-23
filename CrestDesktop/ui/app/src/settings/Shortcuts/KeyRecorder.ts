@@ -51,12 +51,20 @@ export class KeyRecorder {
         const listeners = new AbortController();
         const { signal } = listeners;
         control.focus({ preventScroll: true });
-        control.addEventListener("focusout", () => this.recorded.end(), { signal });
+        control.addEventListener("focusout", () => queueMicrotask(() => this.leave(signal)), { signal });
         window.addEventListener("keydown", (event) => this.press(event), { signal, capture: true });
         return () => {
             listeners.abort();
             release();
         };
+    }
+
+    /**
+     * Ends the wait once the keyboard has moved elsewhere. A control that has
+     * the keyboard as it goes loses it too, by which time nothing waits.
+     */
+    private leave(wait: AbortSignal): void {
+        if (!wait.aborted) this.recorded.end();
     }
 
     private press(event: KeyboardEvent): void {

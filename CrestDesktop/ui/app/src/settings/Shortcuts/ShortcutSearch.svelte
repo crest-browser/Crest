@@ -4,18 +4,22 @@
     import KeyCaps from "../../keys/KeyCaps.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { FocusReturn } from "./FocusReturn";
     import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
     /**
      * Looks for a shortcut by words or by pressing its keys, one field in the
      * other's place, and puts every one back, as the Mac's
      * BrowserShortcutSettingsControls. The buttons leave the keyboard where it
-     * is, since a field that waits for keys stops as it goes.
+     * is, since a field that waits for keys stops as it goes, and Find by Keys
+     * takes it from what goes.
      */
     let { model }: { model: ShortcutsModel } = $props();
 
     const search = SettingsLabel.searchShortcuts.text;
     const clear = SettingsLabel.clearSearch.text;
+    let byKeys = $state<HTMLElement>();
+    const returnsFocus = FocusReturn.to(() => byKeys);
 </script>
 
 <div class="controls">
@@ -31,6 +35,7 @@
                         role="status"
                         tabindex="-1"
                         {@attach (prompt) => model.searchKeys.wait(prompt)}
+                        {@attach returnsFocus}
                     >
                         {SettingsLabel.pressKeysToFind.text}
                     </span>
@@ -43,6 +48,7 @@
                 aria-label={clear}
                 onmousedown={(event) => event.preventDefault()}
                 onclick={() => model.toggleKeySearch()}
+                {@attach returnsFocus}
             >
                 <SymbolIcon name="xmark.circle.fill" size={13} />
             </button>
@@ -59,6 +65,7 @@
         </span>
     {/if}
     <button
+        bind:this={byKeys}
         type="button"
         class={["settings-button", "by-keys", model.findsByKeys && "chosen"]}
         title={SettingsLabel.findByKeysHelp.text}
