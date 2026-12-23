@@ -111,6 +111,7 @@ internal sealed partial class Device {
         setupCompleted = records.SetupCompleted;
         reopeningPages = quitWhileReopening = records.ReopeningPages;
         launchedRelease = records.LaunchedRelease;
+        saidNotices.UnionWith(records.SaidNotices);
         adopted.UnionWith(records.Adopted);
         keptTabGroups.AddRange(records.TabGroups);
         paletteMemories = records.PaletteMemories.ToImmutableDictionary();
@@ -389,6 +390,7 @@ internal sealed partial class Device {
         Agents = agents,
         ReopeningPages = reopeningPages,
         LaunchedRelease = launchedRelease,
+        SaidNotices = new HashSet<ToastNotice>(saidNotices),
         ContentBlockingLevel = contentBlocking.Level,
         FilterListChoices = contentBlocking.FilterListChoices,
         BlockingSites = contentBlocking.PersistentBlockingSites,

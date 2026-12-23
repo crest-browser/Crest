@@ -34,8 +34,6 @@ final class BrowserPage: NSObject {
     /// own before its surface shows it anyway.
     @ObservationIgnored private static let firstPaintWaitLimit = Duration.milliseconds(
         DesignMotion.pageFirstPaintWaitMilliseconds)
-    /// The Spaces this launch already told an extension handles passwords in.
-    @ObservationIgnored private static var spacesToldOfPasswordExtension: Set<UUID> = []
     /// The engine's settings pages for passwords, payment methods and
     /// addresses, under its `settings` host.
     @ObservationIgnored private static let engineAutofillSettingsPaths = [
@@ -920,11 +918,11 @@ final class BrowserPage: NSObject {
     // MARK: - Actions - Credentials
 
     /// Leaves passwords and codes to an extension that controls password
-    /// saving in the page's profile, and says so once for the Space.
+    /// saving in the page's profile. The core says so the first time on this
+    /// device.
     func setPasswordsHandledByExtension(_ handled: Bool) {
         credentialState.passwordsHandledElsewhere = handled
-        guard handled, Self.spacesToldOfPasswordExtension.insert(spaceID).inserted else { return }
-        BrowserNoticeCenter.shared.post(.passwordsLeftToExtension)
+        if handled { _ = try? downloadCenter.core.send(NotePasswordExtension()) }
     }
 
     /// Leaves one of the engine's own autofill pages, which Settings stands

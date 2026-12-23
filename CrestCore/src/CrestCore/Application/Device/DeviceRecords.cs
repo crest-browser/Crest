@@ -23,7 +23,8 @@ internal sealed record TabGroupRecord(Guid Id, Guid SpaceId, EngineKind Engine, 
 /// tab groups whose folders follow them, the site searches, what each
 /// persistent Space's palette remembers, the agent preferences, whether a
 /// launch is reopening its windows' pages, the release launched last, the
-/// actions on top of Site Controls, and how Crest looks on this device.
+/// notices said once, the actions on top of Site Controls, and how Crest looks
+/// on this device.
 internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOnlyList<Guid> Reopening,
     IReadOnlyList<SitePermissionRecord> SitePermissions, IReadOnlyList<SiteEngineChoice> SiteEngines, ShortcutOverrides Shortcuts,
     LinkPreferences Links, KeptSetupDraft? SetupDraft, bool SetupCompleted, IReadOnlySet<DeviceAdoption> Adopted,
@@ -53,6 +54,9 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// The release this device launched last, or null before a release that
     /// keeps it launched here.
     public string? LaunchedRelease { get; init; }
+
+    /// The notices this device has said, of those it says once.
+    public IReadOnlySet<ToastNotice> SaidNotices { get; init; } = new HashSet<ToastNotice>();
 
     /// The level ad blocking blocks at, or null before one was chosen or first
     /// answered.

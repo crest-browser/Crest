@@ -563,6 +563,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** The window still keeps its pages' media sessions itself. */
     public mediaSessionsChanged(): void {}
     public navigationRecorded(): void {}
+    /** The Mac says once that an extension handles passwords; the desktop interface does not say it. */
+    public noticeDue(): void {}
     public offeredPageAdopted(): void {}
     public pageRehosted(): void {}
     public pageUnloaded(): void {}

@@ -186,6 +186,7 @@ internal sealed partial class SqliteConnection : IDisposable {
             Agents = ReadAgents(),
             ReopeningPages = ReadReopeningPages(),
             LaunchedRelease = ReadLaunchedRelease(),
+            SaidNotices = ReadSaidNotices(),
             ContentBlockingLevel = ReadContentBlockingLevel(),
             FilterListChoices = ReadFilterListChoices(),
             BlockingSites = ReadBlockingSites(),
@@ -555,6 +556,14 @@ internal sealed partial class SqliteConnection : IDisposable {
         return version;
     }
 
+    private HashSet<ToastNotice> ReadSaidNotices() {
+        var said = new HashSet<ToastNotice>();
+        Rows("SELECT name FROM device_said_notice", statement => {
+            if (ToastNotice.Named(Sqlite.ColumnText(statement, 0)) is { } notice) said.Add(notice);
+        });
+        return said;
+    }
+
     private HashSet<DeviceAdoption> ReadAdoptions() {
         var adoptions = new HashSet<DeviceAdoption>();
         foreach (var table in new[] { "device_marker", "device_adoption" })
@@ -913,6 +922,13 @@ internal sealed partial class SqliteConnection : IDisposable {
         Execute("DELETE FROM device_release");
         if (version is null) return;
         Insert("INSERT INTO device_release(id, version) VALUES(0,?)", statement => Bind(statement, 1, version));
+    }
+
+    /// A notice said is never unsaid, so names are only ever added, and one a
+    /// later build wrote stays.
+    internal void WriteSaidNotices(IReadOnlySet<ToastNotice> notices) {
+        foreach (var notice in notices)
+            Insert("INSERT OR IGNORE INTO device_said_notice(name) VALUES(?)", statement => Bind(statement, 1, notice.Name));
     }
 
     internal void WriteSetupCompleted(bool completed) {

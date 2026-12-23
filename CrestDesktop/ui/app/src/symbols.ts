@@ -402,6 +402,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "person.crop.circle.badge.xmark": UserX,
     "rectangle.compress.vertical": FoldVertical,
     "puzzlepiece.extension": Puzzle,
+    "puzzlepiece.extension.fill": Puzzle,
     "checkmark.seal.fill": BadgeCheck,
     "checkmark.seal": BadgeCheck,
     "macbook.and.iphone": MonitorSmartphone,

@@ -136,6 +136,11 @@ internal sealed class DevicePart {
         (records, other) => records.LaunchedRelease == other.LaunchedRelease,
         (store, records, _) => store.WriteLaunchedRelease(records.LaunchedRelease));
 
+    public static readonly DevicePart SaidNotices = new(
+        ["CREATE TABLE IF NOT EXISTS device_said_notice (name TEXT PRIMARY KEY)"],
+        (records, other) => records.SaidNotices.SetEquals(other.SaidNotices),
+        (store, records, _) => store.WriteSaidNotices(records.SaidNotices));
+
     public static readonly DevicePart ContentBlockingLevel = new(
         ["CREATE TABLE IF NOT EXISTS device_content_blocking (id INTEGER PRIMARY KEY CHECK (id = 0), level TEXT NOT NULL)"],
         (records, other) => records.ContentBlockingLevel == other.ContentBlockingLevel,
@@ -222,8 +227,8 @@ internal sealed class DevicePart {
 
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
-        TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, ContentBlockingLevel, FilterListChoices,
-        BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
+        TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, SaidNotices, ContentBlockingLevel,
+        FilterListChoices, BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
         SiteControlExtensionOrder, SiteZoom, Appearance, Layout
     ];
 

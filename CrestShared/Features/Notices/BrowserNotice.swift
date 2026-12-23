@@ -8,8 +8,8 @@ import Foundation
 struct BrowserNotice: Equatable, Hashable {
     // MARK: - Static Variables
 
-    static let urlCopied = acknowledgement(.copiedURL)
-    static let copied = acknowledgement(.copied)
+    static let urlCopied = worded(by: .copiedURL)
+    static let copied = worded(by: .copied)
 
     static let openedInBackgroundTab = BrowserNotice(
         message: String(localized: "Opened in Background Tab"),
@@ -60,7 +60,8 @@ struct BrowserNotice: Equatable, Hashable {
 
     // MARK: - Actions - Notices
 
-    private static func acknowledgement(_ notice: ToastNotice) -> BrowserNotice {
+    /// The core's `notice`, in its words and with its symbol.
+    static func worded(by notice: ToastNotice) -> BrowserNotice {
         BrowserNotice(message: String(localized: notice.text), systemImage: notice.symbol)
     }
 
@@ -91,11 +92,6 @@ struct BrowserNotice: Equatable, Hashable {
             systemImage: "arrow.right.circle.fill"
         )
     }
-
-    /// An extension handles passwords in the Space, so Crest leaves them to it.
-    static let passwordsLeftToExtension = BrowserNotice(
-        message: String(localized: "Your password manager extension handles passwords here"),
-        systemImage: "puzzlepiece.extension.fill")
 
     static let cardSaved = BrowserNotice(
         message: String(localized: "Card Saved"), systemImage: "checkmark.circle.fill")

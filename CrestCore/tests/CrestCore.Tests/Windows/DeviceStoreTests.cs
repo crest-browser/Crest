@@ -413,6 +413,29 @@ public sealed class DeviceStoreTests {
         Assert.Empty(TakenNotes(mobile));
     }
 
+    /// The password extension notice is said once on a device, whichever
+    /// launch hears of it again, and a store from before it was kept opens.
+    [Fact]
+    public void APasswordExtensionIsAnnouncedOnceOnADevice() {
+        using var directory = new StorageDirectory();
+        static IEnumerable<NoticeDue> Noted(CrestApp app) => app.Send(new NotePasswordExtension()).OfType<NoticeDue>();
+        {
+            var (app, _, _) = DeviceApp(directory);
+            app.Dispose();
+        }
+        using (var older = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) older.Execute("DROP TABLE device_said_notice");
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            Assert.Equal([new NoticeDue(ToastNotice.PasswordsLeftToExtension)], Noted(app));
+            Assert.Empty(Noted(app));
+            _ = DrainUntil(app, _ => app.Query(new PendingSave()).Revision is null);
+        }
+        var (reopened, _, _) = DeviceApp(directory);
+        using var reopenedDisposal = reopened;
+        Assert.Empty(Noted(reopened));
+    }
+
     [Fact]
     public void ReleaseNotesStayDueUntilAWindowOpensThem() {
         using var directory = new StorageDirectory();
