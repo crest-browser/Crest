@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { ShortcutCommand, SiteControlLabel } from "@crest/contracts";
+    import { BrowserCommand, SiteControlLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
@@ -283,9 +283,9 @@
                                                 type="button"
                                                 class="quiet-button"
                                                 disabled={!nav.zoom?.canZoomOut}
-                                                aria-label={ShortcutCommand.zoomOut.title}
+                                                aria-label={BrowserCommand.zoomOut.title}
                                                 onclick={() =>
-                                                    model.actions.command(ShortcutCommand.zoomOut, content.target)}
+                                                    model.actions.command(BrowserCommand.zoomOut, content.target)}
                                             >
                                                 <SymbolIcon name="minus" role={glyphs.compactControl} />
                                             </button>
@@ -293,11 +293,11 @@
                                                 type="button"
                                                 class="quiet-button zoom-value"
                                                 disabled={!nav.zoom?.canReset}
-                                                title={ShortcutCommand.actualSize.title}
-                                                aria-label={ShortcutCommand.actualSize.title}
+                                                title={BrowserCommand.actualSize.title}
+                                                aria-label={BrowserCommand.actualSize.title}
                                                 {...{ "aria-description": `${nav.zoom?.percentage}%` }}
                                                 onclick={() =>
-                                                    model.actions.command(ShortcutCommand.actualSize, content.target)}
+                                                    model.actions.command(BrowserCommand.actualSize, content.target)}
                                             >
                                                 {nav.zoom?.percentage}%
                                             </button>
@@ -305,9 +305,9 @@
                                                 type="button"
                                                 class="quiet-button"
                                                 disabled={!nav.zoom?.canZoomIn}
-                                                aria-label={ShortcutCommand.zoomIn.title}
+                                                aria-label={BrowserCommand.zoomIn.title}
                                                 onclick={() =>
-                                                    model.actions.command(ShortcutCommand.zoomIn, content.target)}
+                                                    model.actions.command(BrowserCommand.zoomIn, content.target)}
                                             >
                                                 <SymbolIcon name="plus" role={glyphs.compactControl} />
                                             </button>
@@ -443,7 +443,7 @@
             <SiteControlRow
                 title={SiteControlLabel.showAllDownloads.text}
                 symbol="arrow.down.circle"
-                onClick={() => model.actions.command(ShortcutCommand.showDownloads, content.target, true)}
+                onClick={() => model.actions.command(BrowserCommand.showDownloads, content.target, true)}
             />
         </div>
     {/snippet}

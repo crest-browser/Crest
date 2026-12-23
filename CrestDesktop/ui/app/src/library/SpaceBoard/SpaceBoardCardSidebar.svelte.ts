@@ -1,10 +1,10 @@
 import {
+    BrowserCommand,
     CollapseFolder,
     ExpandSavedTabs,
     FolderMenuChoice,
     type FolderState,
     PagePhase,
-    ShortcutCommand,
     ShowTab,
     SidebarChromeLabel,
     type SpaceState,
@@ -87,7 +87,7 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
     }
 
     public get newTabLabel(): string {
-        return ShortcutCommand.newTab.title;
+        return BrowserCommand.newTab.title;
     }
 
     public get savedCaption(): string {

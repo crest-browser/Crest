@@ -20,7 +20,7 @@ struct MobileBrowserCommandContext {
     let canJumpToRecentTab: Bool
     let spaceCount: Int
     /// Where each numbered command leads in this window, per the core.
-    let numberedSelections: [ShortcutCommand: NumberedSelection]
+    let numberedSelections: [BrowserCommand: NumberedSelection]
     let isSelectedTabInSplit: Bool
     let canSplitWithNextTab: Bool
     /// Which way the cards are laid out, so a command that names a side of the
@@ -28,9 +28,9 @@ struct MobileBrowserCommandContext {
     let layoutDirection: LayoutDirection
     /// Whether the device offers a command at all: the default engine or an
     /// engine a page is open on supports the command's feature.
-    let isOffered: @MainActor (ShortcutCommand) -> Bool
+    let isOffered: @MainActor (BrowserCommand) -> Bool
     /// Whether what the window shows allows a command, per the core.
-    let isAllowed: @MainActor (ShortcutCommand) -> Bool
+    let isAllowed: @MainActor (BrowserCommand) -> Bool
     let readerModeActionTitle: LocalizedStringResource
     let canToggleReaderMode: Bool
     let canToggleTranslationToolbar: Bool

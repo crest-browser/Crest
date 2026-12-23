@@ -8,7 +8,7 @@ internal sealed record PaletteRankingInput(string Text, IReadOnlyList<PaletteCom
     PaletteScope? Scope, bool AllowsCompletion, string? Pasteboard, string? ExternalApplicationName = null);
 
 /// Command text authorized by the core's catalog and the window's availability.
-internal sealed record PaletteCommand(ShortcutCommand Command, string Title, string SectionTitle, string? ExtraTerms = null);
+internal sealed record PaletteCommand(BrowserCommand Command, string Title, string SectionTitle, string? ExtraTerms = null);
 
 /// Settings text authorized by the core's catalog.
 internal sealed record PaletteSettingsPage(string Name, string Title, string Terms);

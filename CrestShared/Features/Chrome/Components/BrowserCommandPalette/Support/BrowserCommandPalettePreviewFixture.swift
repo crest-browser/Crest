@@ -82,7 +82,7 @@ enum BrowserCommandPalettePreviewFixture {
         settingsPage: nil, scope: nil, reason: .recentlyUsed, iconTabIDs: [], httpFallback: nil)
 
     static let commandRow = PaletteRow(
-        kind: .command, title: "Show History", subtitle: "View", symbol: ShortcutCommand.showHistory.symbol,
+        kind: .command, title: "Show History", subtitle: "View", symbol: BrowserCommand.showHistory.symbol,
         subjectID: nil,
         tabID: nil, address: nil, command: .showHistory, provider: nil,
         settingsPage: nil, scope: nil, reason: nil, iconTabIDs: [], httpFallback: nil)

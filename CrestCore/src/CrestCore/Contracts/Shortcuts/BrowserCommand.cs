@@ -24,7 +24,7 @@ internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool
 /// append-only, and its order is the order the settings list shows within a
 /// section. Each command sits in one group of one `ShortcutMenu`, which is
 /// where the menu bar shows it.
-public sealed partial class ShortcutCommand {
+public sealed partial class BrowserCommand {
     #region Types
 
     /// Each platform performs a command with its own code until it adopts
@@ -108,7 +108,7 @@ public sealed partial class ShortcutCommand {
 
     #region Static Variables
 
-    public static IReadOnlyList<ShortcutCommand> All { get; }
+    public static IReadOnlyList<BrowserCommand> All { get; }
 
     #endregion
 
@@ -225,7 +225,7 @@ public sealed partial class ShortcutCommand {
 
     /// Builds `All` after every partial file's static command fields have
     /// initialized, preserving the append-only catalog order across sections.
-    static ShortcutCommand() {
+    static BrowserCommand() {
         All = [
             NewWindow, NewBlankWindow, NewTab, NewQuickWindow, NewPrivateWindow, CloseTabOrWindow, CloseWindow, OpenLocation,
             Back, Forward, ReloadPage, StopLoading, ReloadFromOrigin, ToggleSelectedTabPinned, DuplicateTab, ReopenClosedTab,
@@ -242,7 +242,7 @@ public sealed partial class ShortcutCommand {
         ];
     }
 
-    private ShortcutCommand(Kinds kind, string name, ShortcutSection section, string title, string symbol,
+    private BrowserCommand(Kinds kind, string name, ShortcutSection section, string title, string symbol,
         Action<CommandExecution> perform,
         IReadOnlyList<ShortcutDefault>? shortcuts = null, string? searchTerms = null, string? menuTitle = null,
         EngineCapability? requiredCapability = null, NumberedSelectionTarget? selects = null, int? number = null,
@@ -287,7 +287,7 @@ public sealed partial class ShortcutCommand {
 
     #region Actions - Lookup
 
-    public static ShortcutCommand? Named(string? name) => All.FirstOrDefault(command => command.Name == name);
+    public static BrowserCommand? Named(string? name) => All.FirstOrDefault(command => command.Name == name);
 
     /// The command's default on `platform`, or null when it has none there.
     public ShortcutDefault? DefaultShortcut(DevicePlatform platform) =>

@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// Runs one Site Controls `Action` in the window and page `Context` names, in
-/// one turn: delegating to its `ShortcutCommand` when it wraps one, or running
+/// one turn: delegating to its `BrowserCommand` when it wraps one, or running
 /// its own behavior directly when it has no command.
 public sealed record PerformSiteControlAction(SiteControlAction Action, CommandContext Context, SiteControlTarget? Target = null) : TurnIntent {
     #region Actions - Routing

@@ -223,10 +223,10 @@ struct BrowserMacCommand {
     // MARK: - Variables
 
     /// The kind of command this runs.
-    let kind: ShortcutCommand.Kinds
+    let kind: BrowserCommand.Kinds
 
     /// Whether the window can run the command now, as far as the page and its engine go.
-    let isAvailable: @MainActor (BrowserCommandActions, ShortcutCommand) -> Bool
+    let isAvailable: @MainActor (BrowserCommandActions, BrowserCommand) -> Bool
 
     /// What the menu bar calls the command now, or nil for its own title.
     let title: @MainActor (BrowserCommandActions) -> LocalizedStringResource?
@@ -236,7 +236,7 @@ struct BrowserMacCommand {
     let isOn: @MainActor (BrowserCommandActions) -> Bool?
 
     /// Runs the command in a window.
-    let run: @MainActor (BrowserCommandActions, ShortcutCommand) -> Void
+    let run: @MainActor (BrowserCommandActions, BrowserCommand) -> Void
 
     /// What the command does while no browser window is key, or nil for a
     /// command that needs one.
@@ -249,7 +249,7 @@ struct BrowserMacCommand {
     // MARK: - Initializers
 
     private init(
-        _ kind: ShortcutCommand.Kinds,
+        _ kind: BrowserCommand.Kinds,
         runsInQuickWindow: Bool = true,
         isAvailable: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in true },
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
@@ -263,13 +263,13 @@ struct BrowserMacCommand {
     }
 
     private init(
-        _ kind: ShortcutCommand.Kinds,
+        _ kind: BrowserCommand.Kinds,
         runsInQuickWindow: Bool = true,
-        isAvailable: @escaping @MainActor (BrowserCommandActions, ShortcutCommand) -> Bool,
+        isAvailable: @escaping @MainActor (BrowserCommandActions, BrowserCommand) -> Bool,
         title: @escaping @MainActor (BrowserCommandActions) -> LocalizedStringResource? = { _ in nil },
         isOn: @escaping @MainActor (BrowserCommandActions) -> Bool? = { _ in nil },
         withoutWindow: BrowserMacWindowlessCommand? = nil,
-        run: @escaping @MainActor (BrowserCommandActions, ShortcutCommand) -> Void
+        run: @escaping @MainActor (BrowserCommandActions, BrowserCommand) -> Void
     ) {
         self.kind = kind
         self.runsInQuickWindow = runsInQuickWindow
@@ -284,13 +284,13 @@ struct BrowserMacCommand {
 
     /// What `command` does in the Mac shell, or nil for a kind of command the
     /// shell does not run, which it then never offers.
-    static func of(_ command: ShortcutCommand) -> BrowserMacCommand? {
+    static func of(_ command: BrowserCommand) -> BrowserMacCommand? {
         byKind[command.kind]
     }
 
     /// Whether `command` runs on the page in front, a key Quick Window's page
     /// included.
-    static func runsOnPageInFront(_ command: ShortcutCommand) -> Bool {
+    static func runsOnPageInFront(_ command: BrowserCommand) -> Bool {
         command.actsOnPage && of(command)?.runsInQuickWindow == true
     }
 }

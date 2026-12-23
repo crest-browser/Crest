@@ -23,10 +23,10 @@ struct BrowserGettingStartedPracticeSidebar: View {
                                 Button("New Folder", systemImage: "folder.badge.plus") {
                                     practice.perform(.addFolder)
                                 }
-                                Button(ShortcutCommand.clearOtherTabs) {
+                                Button(BrowserCommand.clearOtherTabs) {
                                     _ = practice.tabActions.clearCurrentTabs(keepingShownTab: true)
                                 }
-                                Button(ShortcutCommand.clearAllTabs) {
+                                Button(BrowserCommand.clearAllTabs) {
                                     _ = practice.tabActions.clearCurrentTabs(keepingShownTab: false)
                                 }
                             }

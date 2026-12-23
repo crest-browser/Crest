@@ -85,7 +85,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
     let shownTabIDs: ObservedSet<UUID>
     /// The commands the window cannot run now, each observed on its own, so a
     /// menu item redraws only when its own command changes.
-    let unavailableCommands: ObservedSet<ShortcutCommand>
+    let unavailableCommands: ObservedSet<BrowserCommand>
     /// Whether the window lays every Space out over its pages, as the Space
     /// manager does.
     private(set) var showsSpaceManager: Bool {
@@ -98,7 +98,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         WindowState(
             id: id, workspaceID: workspaceID, shownSpaceID: shownSpaceID, shownTabs: shownTabs,
             splitColumnShares: splitColumnShares, cards: cards,
-            unavailableCommands: ShortcutCommand.all.filter(unavailableCommands.members.contains),
+            unavailableCommands: BrowserCommand.all.filter(unavailableCommands.members.contains),
             showsSpaceManager: showsSpaceManager)
     }
 

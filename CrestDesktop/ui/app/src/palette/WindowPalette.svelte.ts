@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import {
+    type BrowserCommand,
     type CommandPageFacts,
     type PaletteNativeOpenMove,
     type PaletteOrigin,
@@ -8,7 +9,6 @@ import {
     type PaletteSpaceMove,
     PaletteSurface,
     type SettingsDestination,
-    type ShortcutCommand,
     type ShortcutModifiers,
     TabSurface,
 } from "@crest/contracts";
@@ -271,7 +271,7 @@ export class WindowPalette implements PaletteHost {
     }
 
     /** Runs a picked command and returns the window's acceptance. */
-    public runCommand(command: ShortcutCommand): Promise<boolean> {
+    public runCommand(command: BrowserCommand): Promise<boolean> {
         return this.windowCommands.runFromPalette(command);
     }
 

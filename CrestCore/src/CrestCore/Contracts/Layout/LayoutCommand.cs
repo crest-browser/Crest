@@ -13,18 +13,18 @@ public sealed class LayoutCommand {
     #region Static Variables
 
     /// Goes back to the page before.
-    public static readonly LayoutCommand GoBack = new(name: "goBack", shortcut: ShortcutCommand.Back);
+    public static readonly LayoutCommand GoBack = new(name: "goBack", shortcut: BrowserCommand.Back);
 
     /// Goes forward to the page after.
-    public static readonly LayoutCommand GoForward = new(name: "goForward", shortcut: ShortcutCommand.Forward);
+    public static readonly LayoutCommand GoForward = new(name: "goForward", shortcut: BrowserCommand.Forward);
 
     /// Loads the page again, or stops it while it loads.
     public static readonly LayoutCommand ReloadOrStop = new(name: "reloadOrStop",
-        shortcut: ShortcutCommand.ReloadPage, whileLoading: ShortcutCommand.StopLoading);
+        shortcut: BrowserCommand.ReloadPage, whileLoading: BrowserCommand.StopLoading);
 
     /// Shows or hides the sidebar.
     public static readonly LayoutCommand ToggleSidebar = new(name: "toggleSidebar",
-        shortcut: ShortcutCommand.ToggleSidebar);
+        shortcut: BrowserCommand.ToggleSidebar);
 
     /// Shows the site's permissions, identity and passwords beside the
     /// button, so it never works from a menu. In an address field it shows
@@ -32,36 +32,36 @@ public sealed class LayoutCommand {
     public static readonly LayoutCommand ShowSiteControls = new(name: "showSiteControls", worksFromMenu: false, showsWithSite: true);
 
     /// Opens a new tab in the shown Space.
-    public static readonly LayoutCommand OpenNewTab = new(name: "openNewTab", shortcut: ShortcutCommand.NewTab);
+    public static readonly LayoutCommand OpenNewTab = new(name: "openNewTab", shortcut: BrowserCommand.NewTab);
 
     /// Opens the shown Space's Library, or closes it.
     public static readonly LayoutCommand ToggleLibrary = new(name: "toggleLibrary", opensLibrary: true, carriesNewFiles: true);
 
     /// Lays every Space out over the window, or puts them away.
     public static readonly LayoutCommand ShowSpaceManager = new(name: "showSpaceManager",
-        shortcut: ShortcutCommand.ShowSpaces);
+        shortcut: BrowserCommand.ShowSpaces);
 
     /// Opens the Library on the downloads. New files pile on its button,
     /// taking them from the Library's.
     public static readonly LayoutCommand ShowDownloads = new(name: "showDownloads",
-        shortcut: ShortcutCommand.ShowDownloads, opensLibrary: true, carriesNewFiles: true);
+        shortcut: BrowserCommand.ShowDownloads, opensLibrary: true, carriesNewFiles: true);
 
     /// Shares the shown page's cleaned link.
-    public static readonly LayoutCommand SharePage = new(name: "sharePage", shortcut: ShortcutCommand.SharePage);
+    public static readonly LayoutCommand SharePage = new(name: "sharePage", shortcut: BrowserCommand.SharePage);
 
     /// Copies the shown page's cleaned link. In an address field it shows
     /// only while the field shows a site, and gives way to the address in a
     /// narrow field.
     public static readonly LayoutCommand CopyLink = new(name: "copyLink",
-        shortcut: ShortcutCommand.CopyPageLink, showsWithSite: true, givesWayWhenNarrow: true);
+        shortcut: BrowserCommand.CopyPageLink, showsWithSite: true, givesWayWhenNarrow: true);
 
     /// Opens the Library on the shown Space's archive of closed tabs.
     public static readonly LayoutCommand ShowArchive = new(name: "showArchive",
-        shortcut: ShortcutCommand.ShowArchive, opensLibrary: true);
+        shortcut: BrowserCommand.ShowArchive, opensLibrary: true);
 
     /// Opens the Library on the shown Space's history.
     public static readonly LayoutCommand ShowHistory = new(name: "showHistory",
-        shortcut: ShortcutCommand.ShowHistory, opensLibrary: true);
+        shortcut: BrowserCommand.ShowHistory, opensLibrary: true);
 
     /// Lists the shown Space's extensions beside the button, so it never
     /// works from a menu.
@@ -82,12 +82,12 @@ public sealed class LayoutCommand {
     /// it shares, and which says whether it can run now; null for a button
     /// the menu bar has no command for: the Library, Site Controls and
     /// Extensions.
-    public ShortcutCommand? Shortcut { get; }
+    public BrowserCommand? Shortcut { get; }
 
     /// The menu bar's command the button runs instead while it can run, or
     /// null for a button that always runs `Shortcut`: Reload stops a page
     /// while it loads.
-    public ShortcutCommand? WhileLoading { get; }
+    public BrowserCommand? WhileLoading { get; }
 
     /// Whether a row's More menu runs the command once the row folds its
     /// button away. One that shows what it opens beside its button doesn't.
@@ -113,7 +113,7 @@ public sealed class LayoutCommand {
 
     #region Constructors
 
-    private LayoutCommand(string name, ShortcutCommand? shortcut = null, ShortcutCommand? whileLoading = null,
+    private LayoutCommand(string name, BrowserCommand? shortcut = null, BrowserCommand? whileLoading = null,
         bool worksFromMenu = true, bool opensLibrary = false, bool carriesNewFiles = false, bool showsWithSite = false,
         bool givesWayWhenNarrow = false) {
         Name = name;

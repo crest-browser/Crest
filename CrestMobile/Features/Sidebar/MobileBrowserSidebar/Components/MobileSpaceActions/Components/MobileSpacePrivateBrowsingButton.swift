@@ -9,7 +9,7 @@ struct MobileSpacePrivateBrowsingButton: View {
         Button(action: action) {
             MobileSpaceUtilityButtonLabel(
                 title: isPrivateBrowsing ? "Leave Private Browsing" : "Private Browsing",
-                systemImage: ShortcutCommand.newPrivateWindow.symbol
+                systemImage: BrowserCommand.newPrivateWindow.symbol
             )
         }
         .foregroundStyle(isPrivateBrowsing ? accentColor : Color.primary)

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DesignGlyph, PeekLabel, ShortcutCommand } from "@crest/contracts";
+    import { BrowserCommand, DesignGlyph, PeekLabel } from "@crest/contracts";
 
     import { CommandPalette } from "../palette/CommandPalette";
     import type { Session } from "../Session";
@@ -51,7 +51,7 @@
     class="quick-window"
     class:page-fullscreen={model.fullscreen.active}
     role="dialog"
-    aria-label={ShortcutCommand.newQuickWindow.title}
+    aria-label={BrowserCommand.newQuickWindow.title}
     tabindex="-1"
     {@attach SurfaceFocus.hold(false)}
     class:reads-light={model.readsLight}

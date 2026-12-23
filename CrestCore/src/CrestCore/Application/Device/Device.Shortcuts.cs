@@ -35,7 +35,7 @@ internal sealed partial class Device {
 
     /// The bindings over `offered` when the commands this device offers
     /// changed from `before`, or null when no binding differs.
-    public ShortcutsChanged? ShortcutsAfter(IReadOnlyList<ShortcutCommand> before, IReadOnlyList<ShortcutCommand> offered) {
+    public ShortcutsChanged? ShortcutsAfter(IReadOnlyList<BrowserCommand> before, IReadOnlyList<BrowserCommand> offered) {
         lock (gate) {
             var previous = Shortcuts(before);
             var next = Shortcuts(offered);
@@ -44,12 +44,12 @@ internal sealed partial class Device {
     }
 
     /// Every offered command's binding. The caller holds the device lock.
-    internal ShortcutsChanged Shortcuts(IReadOnlyList<ShortcutCommand> offered) =>
+    internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) =>
         new(shortcuts.Bindings(offered, platform), shortcuts.IsCustomized);
 
     /// The binding for one `command` over `offered`, or null when `command` is
     /// not offered. Takes the device lock.
-    internal ShortcutBinding? ShortcutBinding(ShortcutCommand command, IReadOnlyList<ShortcutCommand> offered) {
+    internal ShortcutBinding? ShortcutBinding(BrowserCommand command, IReadOnlyList<BrowserCommand> offered) {
         lock (gate) return Shortcuts(offered).Bindings.FirstOrDefault(binding => binding.Command == command);
     }
 
@@ -57,8 +57,8 @@ internal sealed partial class Device {
     /// does: an immediate assign commit, a confirmation commit when another
     /// offered command holds them, or a validation warning when the keys cannot
     /// be bound on this platform.
-    internal ShortcutAssignment CheckShortcutAssignment(ShortcutCommand command, KeyCombination keys, string keysTitle,
-        IReadOnlyList<ShortcutCommand> offered) {
+    internal ShortcutAssignment CheckShortcutAssignment(BrowserCommand command, KeyCombination keys, string keysTitle,
+        IReadOnlyList<BrowserCommand> offered) {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(keysTitle);
@@ -69,7 +69,7 @@ internal sealed partial class Device {
         if (!platform.HasCommandKey && (keys.Modifiers & ShortcutModifiers.Control) != 0)
             return new ShortcutAssignmentRejected(invalidMessage);
         if (ShortcutChord.Usable(keys) is not { } chord) return new ShortcutAssignmentRejected(invalidMessage);
-        IReadOnlyList<ShortcutCommand> holders;
+        IReadOnlyList<BrowserCommand> holders;
         lock (gate) holders = shortcuts.Holders(chord, command, offered, platform);
         if (holders.Count == 0)
             return new ShortcutAssignmentAccepted(new SettingsImmediateCommit(new AssignShortcut(command, keys)));

@@ -2,10 +2,10 @@ using static CrestCore.Contracts.ShortcutModifiers;
 
 namespace CrestCore.Contracts;
 
-public sealed partial class ShortcutCommand {
+public sealed partial class BrowserCommand {
     #region Static Variables
 
-    public static readonly ShortcutCommand ToggleSidebar = new(Kinds.ToggleSidebar, name: "toggleSidebar",
+    public static readonly BrowserCommand ToggleSidebar = new(Kinds.ToggleSidebar, name: "toggleSidebar",
         ShortcutSection.View, title: "Show or Hide Sidebar", symbol: "sidebar.left",
         shortcuts: Everywhere(Character("s", Command)), menuTitle: "Toggle Sidebar", paletteRest: 5,
         whenPageUsesKeys: ShortcutPreference.UseBoth,
@@ -13,7 +13,7 @@ public sealed partial class ShortcutCommand {
 
     /// Hides every side and bar of one window until the pointer reaches its
     /// edge, and brings them back as they were.
-    public static readonly ShortcutCommand TogglePageOnly = new(Kinds.TogglePageOnly, name: "togglePageOnly",
+    public static readonly BrowserCommand TogglePageOnly = new(Kinds.TogglePageOnly, name: "togglePageOnly",
         ShortcutSection.View, title: "Show Page Only", symbol: "rectangle.dashed",
         shortcuts: [new(DevicePlatform.Desktop, Character("p", Command | Control), YieldsToOverrides: true)], menuTitle: "Page Only",
         searchTerms: "page only focus hide chrome bars sidebar distraction", whenPageUsesKeys: ShortcutPreference.UseBoth,
@@ -21,16 +21,16 @@ public sealed partial class ShortcutCommand {
         perform: run => run.Request(new TogglePageOnly()));
 
     // Ctrl+Y is Redo on Windows, which shows history on Ctrl+H.
-    public static readonly ShortcutCommand ShowHistory = new(Kinds.ShowHistory, name: "showHistory", ShortcutSection.View,
+    public static readonly BrowserCommand ShowHistory = new(Kinds.ShowHistory, name: "showHistory", ShortcutSection.View,
         title: "Show History", symbol: "clock.arrow.circlepath", shortcuts: ElseOnWindows(Character("y", Command), Character("h", Command)),
         searchTerms: "visited pages history", paletteRest: 3, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => run.Request(new ToggleUtility(UtilitySurface.History)));
 
-    public static readonly ShortcutCommand ShowArchive = new(Kinds.ShowArchive, name: "showArchive", ShortcutSection.View,
+    public static readonly BrowserCommand ShowArchive = new(Kinds.ShowArchive, name: "showArchive", ShortcutSection.View,
         title: "Show Archive", symbol: "archivebox", searchTerms: "closed tabs archive", availableWhen: ShowingSpace,
         perform: run => run.Request(new ToggleUtility(UtilitySurface.Archive)));
 
-    public static readonly ShortcutCommand ShowDownloads = new(Kinds.ShowDownloads, name: "showDownloads",
+    public static readonly BrowserCommand ShowDownloads = new(Kinds.ShowDownloads, name: "showDownloads",
         ShortcutSection.View, title: "Show Downloads", symbol: "arrow.down.circle",
         shortcuts: ElseOnWindows(Character("j", Command | Shift), Character("j", Command)),
         searchTerms: "download files transfers", paletteRest: 4, whenPageUsesKeys: ShortcutPreference.UseBoth,
@@ -41,7 +41,7 @@ public sealed partial class ShortcutCommand {
 
     // The stored name is the one this command shipped with. Windows inspects
     // pages with F12, as its browsers do.
-    public static readonly ShortcutCommand ShowWebInspector = new(Kinds.ShowWebInspector, name: "webInspectorInstructions",
+    public static readonly BrowserCommand ShowWebInspector = new(Kinds.ShowWebInspector, name: "webInspectorInstructions",
         ShortcutSection.View, title: "Show Web Inspector", symbol: "hammer",
         shortcuts: ElseOnWindows(Character("i", Command | Option), Special(ShortcutSpecialKey.F12, ShortcutModifiers.None)),
         searchTerms: "developer tools inspect element webkit safari", whenPageUsesKeys: ShortcutPreference.UseBoth,
@@ -52,7 +52,7 @@ public sealed partial class ShortcutCommand {
                 run.Request(new ShowWebInspector(page.Id));
         });
 
-    public static readonly ShortcutCommand ToggleDeveloperToolbar = new(Kinds.ToggleDeveloperToolbar,
+    public static readonly BrowserCommand ToggleDeveloperToolbar = new(Kinds.ToggleDeveloperToolbar,
         name: "toggleDeveloperToolbar", ShortcutSection.View, title: "Show or Hide Developer Toolbar",
         symbol: "macbook.and.iphone", shortcuts: ElseOnWindows(Character("i", Command | Shift), Character("m", Command | Shift)),
         searchTerms: "developer toolbar viewport preview responsive custom size", menuTitle: "Show Developer Toolbar",
@@ -69,7 +69,7 @@ public sealed partial class ShortcutCommand {
             if (run.ShownPage is { } page) run.Request(new ToggleDeveloperToolbar(page.Id));
         });
 
-    public static readonly ShortcutCommand ToggleTranslationToolbar = new(Kinds.ToggleTranslationToolbar,
+    public static readonly BrowserCommand ToggleTranslationToolbar = new(Kinds.ToggleTranslationToolbar,
         name: "toggleTranslationToolbar", ShortcutSection.View, title: "Show or Hide Translation Toolbar", symbol: "translate",
         shortcuts: Everywhere(Character("l", Command | Shift)), searchTerms: "translate translation language toolbar show hide",
         menuTitle: "Show Translation Toolbar", requiredCapability: EngineCapability.Translation,
@@ -84,7 +84,7 @@ public sealed partial class ShortcutCommand {
 
     // Closes every open folder of the shown Space, however deep. It came after
     // people could customize, so it waits for the keys a person chooses.
-    public static readonly ShortcutCommand CollapseAllFolders = new(Kinds.CollapseAllFolders, name: "collapseAllFolders",
+    public static readonly BrowserCommand CollapseAllFolders = new(Kinds.CollapseAllFolders, name: "collapseAllFolders",
         ShortcutSection.View, title: "Collapse All Folders", symbol: "rectangle.compress.vertical",
         searchTerms: "close fold folders sidebar tidy", availableWhen: (facts, _) => facts.HasOpenFolder,
         perform: run => {
@@ -93,7 +93,7 @@ public sealed partial class ShortcutCommand {
 
     /// Opens the layout editor over the window, where a person arranges the
     /// chrome every window wears.
-    public static readonly ShortcutCommand CustomizeLayout = new(Kinds.CustomizeLayout, name: "customizeLayout",
+    public static readonly BrowserCommand CustomizeLayout = new(Kinds.CustomizeLayout, name: "customizeLayout",
         ShortcutSection.View, title: "Customize Layout", symbol: "rectangle.3.group", menuTitle: "Customize Layout…",
         searchTerms: "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange",
         supportedOn: platform => platform.SupportsLayoutEditor,

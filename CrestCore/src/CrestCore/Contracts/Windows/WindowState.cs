@@ -12,7 +12,7 @@ namespace CrestCore.Contracts;
 /// gains a field the model misses.
 public sealed record WindowState(Guid Id, Guid WorkspaceId, Guid ShownSpaceId, IReadOnlyList<ShownTab> ShownTabs,
     IReadOnlyList<SplitColumnShares> SplitColumnShares, IReadOnlyList<ShownCards> Cards,
-    IReadOnlyList<ShortcutCommand> UnavailableCommands, bool ShowsSpaceManager) {
+    IReadOnlyList<BrowserCommand> UnavailableCommands, bool ShowsSpaceManager) {
     #region Actions - Equality
 
     public bool Equals(WindowState? other) => other is not null

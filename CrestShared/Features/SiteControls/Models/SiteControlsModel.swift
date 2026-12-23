@@ -373,7 +373,7 @@ final class SiteControlsModel {
 
     /// Whether the page's engine blocks ads and trackers at all.
     var offersContentBlocking: Bool {
-        ShortcutCommand.toggleContentBlocking.isOffered(in: core.state)
+        BrowserCommand.toggleContentBlocking.isOffered(in: core.state)
     }
 
     var blockedElements: BrowserBlockedElements {

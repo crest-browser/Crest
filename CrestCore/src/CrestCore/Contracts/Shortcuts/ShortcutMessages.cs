@@ -33,7 +33,7 @@ public sealed record ShortcutsChanged(IReadOnlyList<ShortcutBinding> Bindings, b
 /// may choose that; and whether the keys are ones a focused text field edits
 /// with, which the command then takes only when the field has nothing to do
 /// with them.
-public sealed record ShortcutBinding(ShortcutCommand Command, KeyCombination? Keys, bool IsCustomized, ShortcutPreference Preference,
+public sealed record ShortcutBinding(BrowserCommand Command, KeyCombination? Keys, bool IsCustomized, ShortcutPreference Preference,
     bool ChoosesPreference, bool YieldsToTextEditing);
 
 #endregion
@@ -46,7 +46,7 @@ public sealed record ShortcutBinding(ShortcutCommand Command, KeyCombination? Ke
 public sealed record InvalidShortcut(KeyCombination Keys) : Rejection;
 
 /// Other offered commands answer to the keys already.
-public sealed record ShortcutInUse(IReadOnlyList<ShortcutCommand> Commands) : Rejection;
+public sealed record ShortcutInUse(IReadOnlyList<BrowserCommand> Commands) : Rejection;
 
 #endregion
 
@@ -64,7 +64,7 @@ public sealed record NumberedChoices(Guid ShownSpaceId, IReadOnlyList<Guid> Tabs
 
 /// A numbered command, what it selects from, and where it leads: the Space
 /// `SpaceId`, and for a tab the tab `TabId` the window shows there.
-public sealed record NumberedSelection(ShortcutCommand Command, NumberedSelectionTarget Target, Guid SpaceId, Guid? TabId);
+public sealed record NumberedSelection(BrowserCommand Command, NumberedSelectionTarget Target, Guid SpaceId, Guid? TabId);
 
 /// A digit key of the keyboard layout in use: the symbol Shift types on it,
 /// and the digit it types alone.
@@ -94,7 +94,7 @@ public enum ShortcutModifiers {
 /// shows a Space, in a private workspace or not, the tab it shows there, and
 /// what that Space and tab allow, such as whether the Space has a folder open.
 /// Commands carry their own rule over these facts; see
-/// `ShortcutCommand.IsAvailable`.
+/// `BrowserCommand.IsAvailable`.
 public sealed record WindowCommandFacts(bool ShowsSpace, bool IsPrivate, TabState? ShownTab, bool HasArchivedTabs,
     bool HasSplitCandidate, int CardCount, bool HasOpenFolder);
 

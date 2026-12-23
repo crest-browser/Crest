@@ -986,7 +986,7 @@ documents and sign-ins that arrived before it was ready.
   `SpaceDeletionUnderway` while a Space is deleted.
   `RememberWindowsForLaunch` keeps the windows open at an allowed quit. The
   menu bar builds the core's `ShortcutMenu`s, in their order and groups, and the
-  launcher offers each `ShortcutCommand` that `OffersInPalette`, in catalog
+  launcher offers each `BrowserCommand` that `OffersInPalette`, in catalog
   order; both show what `EnginesChanged` says the device offers.
 - **What stays native.** Window kinds (`BrowserMacWindowKind`: browser,
   temporary, private, Quick Window and setup), frames and

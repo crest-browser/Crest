@@ -1,11 +1,11 @@
 import {
     type BrandColor,
+    BrowserCommand,
     DesignBrandPalette,
     type GuideChapter,
     GuideLabel,
     PracticeAction,
     type PracticeDocument,
-    ShortcutCommand,
     type SpaceState,
     type TabState,
     TextFormat,
@@ -147,8 +147,8 @@ export class PracticeWindowModel {
     /** Formatted shortcut hint for moving a focused split card, or null if unbound. */
     public get moveShortcutText(): string | null {
         return this.shortcutPairText(
-            ShortcutCommand.moveSplitCardLeft,
-            ShortcutCommand.moveSplitCardRight,
+            BrowserCommand.moveSplitCardLeft,
+            BrowserCommand.moveSplitCardRight,
             GuideLabel.splitMoveShortcut.text,
         );
     }
@@ -156,8 +156,8 @@ export class PracticeWindowModel {
     /** Formatted shortcut hint for focusing adjacent split cards, or null if unbound. */
     public get focusShortcutText(): string | null {
         return this.shortcutPairText(
-            ShortcutCommand.focusPreviousSplitCard,
-            ShortcutCommand.focusNextSplitCard,
+            BrowserCommand.focusPreviousSplitCard,
+            BrowserCommand.focusNextSplitCard,
             GuideLabel.splitFocusShortcut.text,
         );
     }
@@ -301,7 +301,7 @@ export class PracticeWindowModel {
     /** Practice sidebars stay docked and ignore dock toggles. */
     public ignoreDockToggle(): void {}
 
-    private shortcutPairText(left: ShortcutCommand, right: ShortcutCommand, template: string): string | null {
+    private shortcutPairText(left: BrowserCommand, right: BrowserCommand, template: string): string | null {
         this.session.coreVersion;
         const bindings = this.session.core.state.shortcuts?.bindings ?? [];
         const firstKeys = bindings.find((binding) => binding.command === left)?.keys;

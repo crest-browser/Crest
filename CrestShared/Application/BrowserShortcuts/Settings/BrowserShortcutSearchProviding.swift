@@ -1,6 +1,6 @@
 protocol BrowserShortcutSearchProviding {
     func matches(
-        _ command: ShortcutCommand,
+        _ command: BrowserCommand,
         currentShortcut: BrowserShortcut?,
         query: String
     ) -> Bool

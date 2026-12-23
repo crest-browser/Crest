@@ -1,4 +1,5 @@
 import {
+    type BrowserCommand,
     CheckShortcutAssignment,
     type KeyCombination,
     ResetShortcuts,
@@ -8,7 +9,6 @@ import {
     type ShortcutAssignmentRejected,
     type ShortcutAssignmentVisitor,
     type ShortcutBinding,
-    type ShortcutCommand,
     ShortcutRowMenu,
     type ShortcutsChanged,
     ShortcutSection,
@@ -55,7 +55,7 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     private readonly session: Session;
     private readonly menus: CoreMenuPresenter;
     private readonly commits: SettingsCommits;
-    private recordingCommand = $state.raw<ShortcutCommand | null>(null);
+    private recordingCommand = $state.raw<BrowserCommand | null>(null);
     private releaseCapture: (() => void) | null = null;
 
     /** Placeholder and accessibility label for the search field. */
@@ -137,7 +137,7 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     // #region Actions - Reading
 
     /** Whether `command`'s recorder is currently armed for a new key chord. */
-    public isRecording(command: ShortcutCommand): boolean {
+    public isRecording(command: BrowserCommand): boolean {
         return this.recordingCommand === command;
     }
 
@@ -148,12 +148,12 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     }
 
     /** Accessibility label for `command`'s recorder button. */
-    public recorderLabel(command: ShortcutCommand): string {
+    public recorderLabel(command: BrowserCommand): string {
         return ShortcutsModel.textFormat.format(SettingsLabel.shortcutForCommand.text, [command.title]);
     }
 
     /** Accessibility label for `command`'s actions menu button. */
-    public actionsLabel(command: ShortcutCommand): string {
+    public actionsLabel(command: BrowserCommand): string {
         return ShortcutsModel.textFormat.format(SettingsLabel.shortcutActionsForCommand.text, [command.title]);
     }
 
@@ -167,7 +167,7 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     }
 
     /** Arms or disarms `command`'s recorder, capturing window keys while armed. */
-    public toggleRecord(command: ShortcutCommand, button: HTMLButtonElement): void {
+    public toggleRecord(command: BrowserCommand, button: HTMLButtonElement): void {
         this.warning = null;
         if (this.recordingCommand === command) {
             this.endCapture();
@@ -180,13 +180,13 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     }
 
     /** Disarms `command`'s recorder when focus leaves it. */
-    public stopRecording(command: ShortcutCommand): void {
+    public stopRecording(command: BrowserCommand): void {
         if (this.recordingCommand !== command) return;
         this.endCapture();
     }
 
     /** Handles a key press while `command`'s recorder is armed. */
-    public onRecorderKeyDown(command: ShortcutCommand, event: KeyboardEvent): void {
+    public onRecorderKeyDown(command: BrowserCommand, event: KeyboardEvent): void {
         if (this.recordingCommand !== command) return;
         event.preventDefault();
         event.stopPropagation();
@@ -220,12 +220,12 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     }
 
     /** Opens `command`'s shortcut context menu at the pointer location. */
-    public openContextMenu(command: ShortcutCommand, event: MouseEvent): void {
+    public openContextMenu(command: BrowserCommand, event: MouseEvent): void {
         this.menus.openAt(event, ShortcutRowMenu({ command }));
     }
 
     /** Opens `command`'s shortcut actions menu anchored below `target`. */
-    public openActionsMenu(command: ShortcutCommand, target: HTMLElement): void {
+    public openActionsMenu(command: BrowserCommand, target: HTMLElement): void {
         this.menus.openBelow(target, ShortcutRowMenu({ command }));
     }
 
@@ -238,14 +238,14 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
         this.warning = rejected.message;
     }
 
-    private async assign(command: ShortcutCommand, keys: KeyCombination): Promise<void> {
+    private async assign(command: BrowserCommand, keys: KeyCombination): Promise<void> {
         const result = await this.session.core.query(
             CheckShortcutAssignment({ command, keys, keysTitle: new ShortcutKeys(keys).text }),
         );
         visitShortcutAssignment(result, this);
     }
 
-    private clear(command: ShortcutCommand): void {
+    private clear(command: BrowserCommand): void {
         void this.session.core.send(UnassignShortcut({ command })).catch((error: unknown) => {
             if (!(error instanceof CoreRejection)) throw error;
         });

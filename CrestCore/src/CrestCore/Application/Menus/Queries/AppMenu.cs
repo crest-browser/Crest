@@ -36,7 +36,7 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
             menu.Submenu(new MenuShortcutMenuTitle(shortcuts), new SymbolMenuIcon(shortcuts.Symbol), commands => {
                 AddCommands(commands, shortcuts, subject);
                 if (shortcuts == ShortcutMenu.View) commands
-                    .Add(subject.Row(ShortcutCommand.ToggleReaderMode))
+                    .Add(subject.Row(BrowserCommand.ToggleReaderMode))
                     .Separator().Add(StandardMenuAction.ToggleFullScreen.Row(IsFullScreen));
             });
             if (shortcuts == ShortcutMenu.File) menu.Submenu(MenuLabel.Edit, "pencil", edit => AddEditing(edit, subject));
@@ -81,9 +81,9 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
         .Add(StandardMenuAction.SelectAll.Row())
         .Separator()
         .Submenu(MenuLabel.Find, "magnifyingglass", find => find
-            .Add(subject.Row(ShortcutCommand.FindInPage, MenuLabel.FindEllipsis.Plain()))
-            .Add(subject.Row(ShortcutCommand.FindNext))
-            .Add(subject.Row(ShortcutCommand.FindPrevious)));
+            .Add(subject.Row(BrowserCommand.FindInPage, MenuLabel.FindEllipsis.Plain()))
+            .Add(subject.Row(BrowserCommand.FindNext))
+            .Add(subject.Row(BrowserCommand.FindPrevious)));
 
     #endregion
 }

@@ -1,11 +1,11 @@
 import { untrack } from "svelte";
 
 import {
+    BrowserCommand,
     CollapseFolder,
     type FolderState,
     type SelectedTabs,
     SelectionMenuAction,
-    ShortcutCommand,
     ShowTab,
 } from "@crest/contracts";
 
@@ -240,7 +240,7 @@ export class SidebarInput {
         const command = (event: Event): void => {
             if (!(event instanceof SidebarCommand) || event.defaultPrevented) return;
             const taken =
-                (event.command === ShortcutCommand.closeTabOrWindow && this.takeClose()) ||
+                (event.command === BrowserCommand.closeTabOrWindow && this.takeClose()) ||
                 (event.keys !== null && this.takeKey(event.keys));
             if (taken) event.preventDefault();
         };

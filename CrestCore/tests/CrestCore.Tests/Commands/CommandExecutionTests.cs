@@ -148,27 +148,27 @@ public sealed class CommandExecutionTests {
 
         // Start Page with other tabs present closes the Start Page rather than the window.
         Assert.Equal(startPageId, device.Tab(window, spaceId));
-        var closedStart = device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
+        var closedStart = device.Send(new PerformCommand(BrowserCommand.CloseTabOrWindow, ContextFor(window)));
         Assert.Empty(PlatformActionsIn(closedStart));
         Assert.DoesNotContain(device.Authority.Current.Space(spaceId)!.Tabs, tab => tab.Id == startPageId);
 
         // Pinned tab keeps its record and puts its page away.
         device.Send(new ShowTab(window, spaceId, pinnedId));
-        var closedPinned = device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
+        var closedPinned = device.Send(new PerformCommand(BrowserCommand.CloseTabOrWindow, ContextFor(window)));
         Assert.Empty(PlatformActionsIn(closedPinned));
         Assert.Contains(device.Authority.Current.Space(spaceId)!.Tabs, tab => tab.Id == pinnedId);
         Assert.Contains(closedPinned.OfType<TabPagePutAway>(), putAway => putAway.TabId == pinnedId);
 
         // Saved tab keeps its record and puts its page away.
         device.Send(new ShowTab(window, spaceId, savedId));
-        var closedSaved = device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
+        var closedSaved = device.Send(new PerformCommand(BrowserCommand.CloseTabOrWindow, ContextFor(window)));
         Assert.Empty(PlatformActionsIn(closedSaved));
         Assert.Contains(device.Authority.Current.Space(spaceId)!.Tabs, tab => tab.Id == savedId);
         Assert.Contains(closedSaved.OfType<TabPagePutAway>(), putAway => putAway.TabId == savedId);
 
         // Ordinary tab is archived without closing the window.
         device.Send(new ShowTab(window, spaceId, ordinaryId));
-        var closedOrdinary = device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
+        var closedOrdinary = device.Send(new PerformCommand(BrowserCommand.CloseTabOrWindow, ContextFor(window)));
         Assert.Empty(PlatformActionsIn(closedOrdinary));
         Assert.DoesNotContain(device.Authority.Current.Space(spaceId)!.Tabs, tab => tab.Id == ordinaryId);
         Assert.Contains(device.Authority.Current.Space(spaceId)!.ArchivedTabs, archived => archived.Tab.Id == ordinaryId);
@@ -184,7 +184,7 @@ public sealed class CommandExecutionTests {
         }
         device.Send(new ShowTab(window, spaceId, loneStartId));
         Assert.Single(device.Authority.Current.Space(spaceId)!.Tabs);
-        var closedWindow = device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
+        var closedWindow = device.Send(new PerformCommand(BrowserCommand.CloseTabOrWindow, ContextFor(window)));
         Assert.Equal([new CloseHostWindow()], PlatformActionsIn(closedWindow));
         Assert.Single(device.Authority.Current.Space(spaceId)!.Tabs);
     }
@@ -204,15 +204,15 @@ public sealed class CommandExecutionTests {
             new TabContent("https://current.example/", null, "Current"), TabPlacement.Current,
             AfterTabId: null, Shows: true, TabOpening.Beside));
 
-        device.Send(new PerformCommand(ShortcutCommand.ToggleSelectedTabSaved, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabSaved, ContextFor(window)));
         Assert.Equal(TabPlacement.Saved, device.Authority.Current.Space(spaceId)!.Tabs.Single(tab => tab.Id == tabId).Placement);
 
-        device.Send(new PerformCommand(ShortcutCommand.ToggleSelectedTabSaved, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabSaved, ContextFor(window)));
         Assert.Equal(TabPlacement.Current, device.Authority.Current.Space(spaceId)!.Tabs.Single(tab => tab.Id == tabId).Placement);
 
         var startPageId = Guid.NewGuid();
         device.Send(new ShowStartPage(device.Workspace, window, spaceId, startPageId, OutsideSplits: true));
-        var startChanges = device.Send(new PerformCommand(ShortcutCommand.ToggleSelectedTabSaved, ContextFor(window)));
+        var startChanges = device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabSaved, ContextFor(window)));
         Assert.Empty(startChanges);
         Assert.Equal(TabPlacement.Current, device.Authority.Current.Space(spaceId)!.Tabs.Single(tab => tab.Id == startPageId).Placement);
     }
@@ -247,19 +247,19 @@ public sealed class CommandExecutionTests {
         Assert.Equal([first, second, third], Order());
 
         // In LTR, moving left steps `second` toward the head (index 0).
-        device.Send(new PerformCommand(ShortcutCommand.MoveSplitCardLeft, ContextFor(window, layout: InterfaceLayoutDirection.LeftToRight)));
+        device.Send(new PerformCommand(BrowserCommand.MoveSplitCardLeft, ContextFor(window, layout: InterfaceLayoutDirection.LeftToRight)));
         Assert.Equal([second, first, third], Order());
 
         // At the head in LTR, moving left again is a clean no-op (no exception).
-        Assert.Empty(device.Send(new PerformCommand(ShortcutCommand.MoveSplitCardLeft, ContextFor(window, layout: InterfaceLayoutDirection.LeftToRight))));
+        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.MoveSplitCardLeft, ContextFor(window, layout: InterfaceLayoutDirection.LeftToRight))));
         Assert.Equal([second, first, third], Order());
 
         // In RTL, the head sits on the right, so moving left steps `second` toward the tail (index 1).
-        device.Send(new PerformCommand(ShortcutCommand.MoveSplitCardLeft, ContextFor(window, layout: InterfaceLayoutDirection.RightToLeft)));
+        device.Send(new PerformCommand(BrowserCommand.MoveSplitCardLeft, ContextFor(window, layout: InterfaceLayoutDirection.RightToLeft)));
         Assert.Equal([first, second, third], Order());
 
         // In RTL, moving right steps `second` back toward the head (index 0).
-        device.Send(new PerformCommand(ShortcutCommand.MoveSplitCardRight, ContextFor(window, layout: InterfaceLayoutDirection.RightToLeft)));
+        device.Send(new PerformCommand(BrowserCommand.MoveSplitCardRight, ContextFor(window, layout: InterfaceLayoutDirection.RightToLeft)));
         Assert.Equal([second, first, third], Order());
     }
 
@@ -289,15 +289,15 @@ public sealed class CommandExecutionTests {
         device.Send(new ShowTab(window, spaceId, first));
 
         // Previous from the first card wraps to the last card.
-        device.Send(new PerformCommand(ShortcutCommand.FocusPreviousSplitCard, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.FocusPreviousSplitCard, ContextFor(window)));
         Assert.Equal(third, device.Tab(window, spaceId));
 
         // Next from the last card wraps back to the first card.
-        device.Send(new PerformCommand(ShortcutCommand.FocusNextSplitCard, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.FocusNextSplitCard, ContextFor(window)));
         Assert.Equal(first, device.Tab(window, spaceId));
 
         // Next again advances to the middle card.
-        device.Send(new PerformCommand(ShortcutCommand.FocusNextSplitCard, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.FocusNextSplitCard, ContextFor(window)));
         Assert.Equal(second, device.Tab(window, spaceId));
     }
 
@@ -327,21 +327,21 @@ public sealed class CommandExecutionTests {
             AfterTabId: firstTab, Shows: false, TabOpening.Beside));
         device.Send(new ShowTab(window, firstSpace, firstTab));
 
-        device.Send(new PerformCommand(ShortcutCommand.SelectTab2, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.SelectTab2, ContextFor(window)));
         Assert.Equal(secondTab, device.Tab(window, firstSpace));
 
-        device.Send(new PerformCommand(ShortcutCommand.SelectTab1, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.SelectTab1, ContextFor(window)));
         Assert.Equal(firstTab, device.Tab(window, firstSpace));
 
         // Out-of-range tab number changes nothing.
-        Assert.Empty(device.Send(new PerformCommand(ShortcutCommand.SelectTab9, ContextFor(window))));
+        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.SelectTab9, ContextFor(window))));
         Assert.Equal(firstTab, device.Tab(window, firstSpace));
 
-        device.Send(new PerformCommand(ShortcutCommand.SelectSpace2, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.SelectSpace2, ContextFor(window)));
         Assert.Equal(secondSpace, device.Space(window));
 
         // Out-of-range Space number changes nothing.
-        Assert.Empty(device.Send(new PerformCommand(ShortcutCommand.SelectSpace9, ContextFor(window))));
+        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.SelectSpace9, ContextFor(window))));
         Assert.Equal(secondSpace, device.Space(window));
     }
 
@@ -367,13 +367,13 @@ public sealed class CommandExecutionTests {
             Media: PageMediaActivity.None));
 
         var copyUrl = Assert.IsType<CopyLinkUrls>(Assert.Single(PlatformActionsIn(
-            device.Send(new PerformCommand(ShortcutCommand.CopyPageLink, ContextFor(window, pageId))))));
+            device.Send(new PerformCommand(BrowserCommand.CopyPageLink, ContextFor(window, pageId))))));
         var link = Assert.Single(copyUrl.Links);
         Assert.Equal(cleanedUrl, link.CleanedUrl);
         Assert.Equal(@"[\[Draft\] A\\B](https://example.com/wiki/Item_\(v2\)?id=7#top)", link.Markdown);
 
         var copyMd = Assert.IsType<CopyLinkMarkdown>(Assert.Single(PlatformActionsIn(
-            device.Send(new PerformCommand(ShortcutCommand.CopyPageLinkAsMarkdown, ContextFor(window, pageId))))));
+            device.Send(new PerformCommand(BrowserCommand.CopyPageLinkAsMarkdown, ContextFor(window, pageId))))));
         Assert.Equal(link, copyMd.Link);
 
         // Blank title falls back to the cleaned URL's host.
@@ -385,7 +385,7 @@ public sealed class CommandExecutionTests {
             Security: PageSecurityFacts.Unknown,
             Media: PageMediaActivity.None)));
         var fallbackMd = Assert.IsType<CopyLinkMarkdown>(Assert.Single(PlatformActionsIn(
-            device.Send(new PerformCommand(ShortcutCommand.CopyPageLinkAsMarkdown, ContextFor(window, pageId))))));
+            device.Send(new PerformCommand(BrowserCommand.CopyPageLinkAsMarkdown, ContextFor(window, pageId))))));
         Assert.Equal(@"[example.com](https://example.com/wiki/Item_\(v2\)?id=7#top)", fallbackMd.Link.Markdown);
     }
 
@@ -421,11 +421,11 @@ public sealed class CommandExecutionTests {
             SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine
         ];
         // The page and file commands the Windows window performs, as the Mac does.
-        IReadOnlyList<ShortcutCommand> builtOnWindows = [
-            ShortcutCommand.OpenFile, ShortcutCommand.BlockElement, ShortcutCommand.ExportPDF,
-            ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode,
-            ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage, ShortcutCommand.ToggleDeveloperToolbar,
-            ShortcutCommand.CapturePage, ShortcutCommand.OpenNextExtension
+        IReadOnlyList<BrowserCommand> builtOnWindows = [
+            BrowserCommand.OpenFile, BrowserCommand.BlockElement, BrowserCommand.ExportPDF,
+            BrowserCommand.SaveWebArchive, BrowserCommand.PrintPage, BrowserCommand.ShowPageQRCode,
+            BrowserCommand.NewBlankWindow, BrowserCommand.SharePage, BrowserCommand.ToggleDeveloperToolbar,
+            BrowserCommand.CapturePage, BrowserCommand.OpenNextExtension
         ];
         IReadOnlyList<SiteControlAction> siteActionsBuiltOnWindows = [
             SiteControlAction.BlockElement, SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive,
@@ -450,28 +450,28 @@ public sealed class CommandExecutionTests {
             }
 
             var share = Assert.IsType<ShareHostPage>(Assert.Single(PlatformActionsIn(
-                windowsApp.Send(new PerformCommand(ShortcutCommand.SharePage, ContextFor(window, pageId))))));
+                windowsApp.Send(new PerformCommand(BrowserCommand.SharePage, ContextFor(window, pageId))))));
             Assert.Equal("https://example.com/", share.Link.CleanedUrl);
 
             // Offered commands still run on Windows: ZoomIn steps from 1.0 to 1.1 and ShowWebInspector opens DevTools.
-            var zoomChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ZoomIn, ContextFor(window, pageId)));
+            var zoomChanges = windowsApp.Send(new PerformCommand(BrowserCommand.ZoomIn, ContextFor(window, pageId)));
             var zoomAction = Assert.IsType<ApplyPageZoom>(Assert.Single(PlatformActionsIn(zoomChanges)));
             Assert.Equal(new ApplyPageZoom(pageId, 1.1, 110), zoomAction);
             Assert.Contains(zoomChanges.OfType<SiteZoomChanged>(), changed => changed.Host == "example.com" && changed.Factor == 1.1);
-            var inspectChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ShowWebInspector, ContextFor(window, pageId)));
+            var inspectChanges = windowsApp.Send(new PerformCommand(BrowserCommand.ShowWebInspector, ContextFor(window, pageId)));
             Assert.Equal([new ShowWebInspector(pageId)], PlatformActionsIn(inspectChanges));
 
             var developerContext = ContextFor(window, pageId, pageFacts: new(HasDocument: true, CanCapture: true));
             Assert.Equal([new ToggleDeveloperToolbar(pageId)], PlatformActionsIn(
-                windowsApp.Send(new PerformCommand(ShortcutCommand.ToggleDeveloperToolbar, developerContext))));
+                windowsApp.Send(new PerformCommand(BrowserCommand.ToggleDeveloperToolbar, developerContext))));
             Assert.Equal([new TogglePageCapture(pageId)], PlatformActionsIn(
-                windowsApp.Send(new PerformCommand(ShortcutCommand.CapturePage, developerContext))));
+                windowsApp.Send(new PerformCommand(BrowserCommand.CapturePage, developerContext))));
 
             // Windows opens Quick and private windows as the Mac does: an empty Quick Window in the
             // shown Space, and the shown page's address in the private window.
-            var quickChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.NewQuickWindow, ContextFor(window, pageId)));
+            var quickChanges = windowsApp.Send(new PerformCommand(BrowserCommand.NewQuickWindow, ContextFor(window, pageId)));
             Assert.IsType<OpenQuickWindow>(Assert.Single(PlatformActionsIn(quickChanges)));
-            var privateChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.OpenPageInPrivateWindow, ContextFor(window, pageId)));
+            var privateChanges = windowsApp.Send(new PerformCommand(BrowserCommand.OpenPageInPrivateWindow, ContextFor(window, pageId)));
             Assert.Equal([new OpenPrivateWindow(trackedAddress)], PlatformActionsIn(privateChanges));
         }
 
@@ -496,7 +496,7 @@ public sealed class CommandExecutionTests {
         var tab = TabId(session["spaces"]![0]!, 0);
         var window = device.Open(space, (space, tab));
         var page = device.ShowPage(window, space, tab, PageSnapshot.Blank with { Url = "https://example.com/" });
-        var command = ShortcutCommand.ToggleReaderMode;
+        var command = BrowserCommand.ToggleReaderMode;
         var choice = new MenuCommandChoice(command);
         var nonArticle = new CommandPageFacts(HasDocument: true);
 
@@ -525,7 +525,7 @@ public sealed class CommandExecutionTests {
     /// Site Controls' Split With Next Tab stays Mac and Windows only.
     [Fact]
     public void PublishedShortcutBindingsFollowEachPlatformsCapabilities() {
-        IReadOnlyList<ShortcutCommand> BindingsOn(DevicePlatform platform) {
+        IReadOnlyList<BrowserCommand> BindingsOn(DevicePlatform platform) {
             using var app = new CrestApp(new AppConfiguration(null, platform));
             var binding = new RecordingEngine();
             app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
@@ -535,21 +535,21 @@ public sealed class CommandExecutionTests {
 
         foreach (var platform in DevicePlatform.All) {
             var bound = BindingsOn(platform);
-            Assert.Equal([.. ShortcutCommand.All.Where(command => command.SupportsPlatform(platform))], bound);
+            Assert.Equal([.. BrowserCommand.All.Where(command => command.SupportsPlatform(platform))], bound);
             Assert.All(bound, command => Assert.True(command.SupportsPlatform(platform)));
         }
 
         var mobile = BindingsOn(DevicePlatform.Mobile);
-        IReadOnlyList<ShortcutCommand> splitCommands = [
-            ShortcutCommand.SplitWithNextTab, ShortcutCommand.FocusNextSplitCard, ShortcutCommand.FocusPreviousSplitCard,
-            ShortcutCommand.RemoveTabFromSplit, ShortcutCommand.SeparateSplitTabs, ShortcutCommand.MoveSplitCardLeft,
-            ShortcutCommand.MoveSplitCardRight
+        IReadOnlyList<BrowserCommand> splitCommands = [
+            BrowserCommand.SplitWithNextTab, BrowserCommand.FocusNextSplitCard, BrowserCommand.FocusPreviousSplitCard,
+            BrowserCommand.RemoveTabFromSplit, BrowserCommand.SeparateSplitTabs, BrowserCommand.MoveSplitCardLeft,
+            BrowserCommand.MoveSplitCardRight
         ];
         foreach (var split in splitCommands) Assert.Contains(split, mobile);
-        Assert.DoesNotContain(ShortcutCommand.CapturePage, mobile);
-        Assert.DoesNotContain(ShortcutCommand.NewBlankWindow, mobile);
-        Assert.DoesNotContain(ShortcutCommand.ShowWebInspector, mobile);
-        Assert.DoesNotContain(ShortcutCommand.ToggleDeveloperToolbar, mobile);
+        Assert.DoesNotContain(BrowserCommand.CapturePage, mobile);
+        Assert.DoesNotContain(BrowserCommand.NewBlankWindow, mobile);
+        Assert.DoesNotContain(BrowserCommand.ShowWebInspector, mobile);
+        Assert.DoesNotContain(BrowserCommand.ToggleDeveloperToolbar, mobile);
 
         Assert.True(SiteControlAction.SplitWithNextTab.IsOffered(DevicePlatform.Desktop));
         Assert.True(SiteControlAction.SplitWithNextTab.IsOffered(DevicePlatform.Windows));
@@ -581,7 +581,7 @@ public sealed class CommandExecutionTests {
                 AfterTabId: null, Shows: false, TabOpening.Beside));
         }
         device.Send(new ShowTab(window, spaceId, tabId));
-        var pinChanges = device.Send(new PerformCommand(ShortcutCommand.ToggleSelectedTabPinned, ContextFor(window)));
+        var pinChanges = device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window)));
         var notice = Assert.IsType<ShowRejectionNotice>(Assert.Single(PlatformActionsIn(pinChanges)));
         Assert.IsType<PinnedTabsFull>(notice.Rejection);
     }
@@ -599,10 +599,10 @@ public sealed class CommandExecutionTests {
             new TabContent("https://second.example/", null, "Second"), TabPlacement.Current,
             AfterTabId: null, Shows: false, TabOpening.Beside));
 
-        var cleared = device.Send(new PerformCommand(ShortcutCommand.ClearOtherTabs, ContextFor(window)));
+        var cleared = device.Send(new PerformCommand(BrowserCommand.ClearOtherTabs, ContextFor(window)));
         var undo = Assert.IsType<OfferClearUndo>(Assert.Single(PlatformActionsIn(cleared)));
         Assert.Equal(spaceId, undo.SpaceId);
-        Assert.Empty(PlatformActionsIn(device.Send(new PerformCommand(ShortcutCommand.ClearOtherTabs, ContextFor(window)))));
+        Assert.Empty(PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.ClearOtherTabs, ContextFor(window)))));
 
         device.Send(new RestoreClearedTabs(device.Workspace, window, spaceId, undo.ClearId));
         Assert.Contains(device.Authority.Current.KnownSpace(spaceId).Tabs, tab => tab.Id == other);

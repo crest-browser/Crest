@@ -120,7 +120,7 @@ struct BrowserNotice: Equatable, Hashable {
     }
 
     /// A page kept `shortcut`, and pressing it again runs `command`.
-    static func pressAgain(_ shortcut: BrowserShortcut, for command: ShortcutCommand) -> BrowserNotice {
+    static func pressAgain(_ shortcut: BrowserShortcut, for command: BrowserCommand) -> BrowserNotice {
         BrowserNotice(
             message: String(localized: "Press \(shortcut.displayString) Again to \(command.title())"),
             systemImage: "keyboard",

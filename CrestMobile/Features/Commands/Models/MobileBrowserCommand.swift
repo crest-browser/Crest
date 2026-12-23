@@ -122,7 +122,7 @@ struct MobileBrowserCommand {
     // MARK: - Variables
 
     /// The core's command this runs.
-    let command: ShortcutCommand
+    let command: BrowserCommand
 
     /// What the hardware-keyboard menu calls it in a window, when that is not
     /// the core's own title; the menu calls on it with no window as well.
@@ -138,7 +138,7 @@ struct MobileBrowserCommand {
     // MARK: - Initializers
 
     private init(
-        _ command: ShortcutCommand,
+        _ command: BrowserCommand,
         menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
         isEnabled: @escaping @MainActor (MobileBrowserCommandContext) -> Bool = { _ in true },
         run: @escaping @MainActor (MobileBrowserCommandContext) -> Void
@@ -152,7 +152,7 @@ struct MobileBrowserCommand {
     // MARK: - Actions - Lookup
 
     /// What `command` does on the platform, or nil for one it has no answer for.
-    static func of(_ command: ShortcutCommand) -> MobileBrowserCommand? {
+    static func of(_ command: BrowserCommand) -> MobileBrowserCommand? {
         all.first { $0.command == command }
     }
 }

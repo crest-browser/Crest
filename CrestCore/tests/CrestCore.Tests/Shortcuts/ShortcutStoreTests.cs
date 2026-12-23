@@ -34,7 +34,7 @@ public sealed class ShortcutStoreTests {
         }
     }
 
-    private static Dictionary<ShortcutCommand, ShortcutBinding> Bindings(IReadOnlyList<Change> changes) =>
+    private static Dictionary<BrowserCommand, ShortcutBinding> Bindings(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<ShortcutsChanged>()).Bindings.ToDictionary(binding => binding.Command);
 
     private static KeyCombination Typed(string character, ShortcutModifiers modifiers) => new(character, false, modifiers);
@@ -58,12 +58,12 @@ public sealed class ShortcutStoreTests {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;
             var bindings = Bindings(app.Send(new AdoptShortcuts(Encoding.UTF8.GetBytes(Document))));
-            Assert.Equal(Typed("é", ShortcutModifiers.Command | ShortcutModifiers.Option), bindings[ShortcutCommand.NewTab].Keys);
-            Assert.True(bindings[ShortcutCommand.NewTab].IsCustomized);
-            Assert.Equal(new KeyCombination("f20", true, (ShortcutModifiers)36), bindings[ShortcutCommand.PreviousTab].Keys);
-            Assert.Null(bindings[ShortcutCommand.ShowHistory].Keys);
-            Assert.Equal(Typed("f", ShortcutModifiers.Command), bindings[ShortcutCommand.FindInPage].Keys);
-            Assert.False(bindings[ShortcutCommand.FindInPage].IsCustomized);
+            Assert.Equal(Typed("é", ShortcutModifiers.Command | ShortcutModifiers.Option), bindings[BrowserCommand.NewTab].Keys);
+            Assert.True(bindings[BrowserCommand.NewTab].IsCustomized);
+            Assert.Equal(new KeyCombination("f20", true, (ShortcutModifiers)36), bindings[BrowserCommand.PreviousTab].Keys);
+            Assert.Null(bindings[BrowserCommand.ShowHistory].Keys);
+            Assert.Equal(Typed("f", ShortcutModifiers.Command), bindings[BrowserCommand.FindInPage].Keys);
+            Assert.False(bindings[BrowserCommand.FindInPage].IsCustomized);
 
             // A later adoption carries nothing more and publishes the bindings the store holds.
             var again = app.Send(new AdoptShortcuts(Encoding.UTF8.GetBytes("""{"newWindow":{"unassigned":{}}}""")));
@@ -79,8 +79,8 @@ public sealed class ShortcutStoreTests {
         var (relaunched, _, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
         var restored = Bindings(relaunched.Send(new AdoptShortcuts(null)));
-        Assert.Equal(Typed("é", ShortcutModifiers.Command | ShortcutModifiers.Option), restored[ShortcutCommand.NewTab].Keys);
-        Assert.Null(restored[ShortcutCommand.ShowHistory].Keys);
+        Assert.Equal(Typed("é", ShortcutModifiers.Command | ShortcutModifiers.Option), restored[BrowserCommand.NewTab].Keys);
+        Assert.Null(restored[BrowserCommand.ShowHistory].Keys);
         Assert.True(Assert.Single(relaunched.Send(new AdoptShortcuts(null)).OfType<ShortcutsChanged>()).IsCustomized);
     }
 
@@ -97,28 +97,28 @@ public sealed class ShortcutStoreTests {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;
             app.Send(new AdoptShortcuts(null));
-            app.Send(new AssignShortcut(ShortcutCommand.ShowHistory, Typed("@", shift)));
-            app.Send(new AssignShortcut(ShortcutCommand.ShowArchive, Typed("$", shift)));
-            app.Send(new AssignShortcut(ShortcutCommand.ClearSiteCookies, Typed("4", shift)));
-            app.Send(new ChooseShortcutPreference(ShortcutCommand.ShowHistory, ShortcutPreference.PreferWebsite));
+            app.Send(new AssignShortcut(BrowserCommand.ShowHistory, Typed("@", shift)));
+            app.Send(new AssignShortcut(BrowserCommand.ShowArchive, Typed("$", shift)));
+            app.Send(new AssignShortcut(BrowserCommand.ClearSiteCookies, Typed("4", shift)));
+            app.Send(new ChooseShortcutPreference(BrowserCommand.ShowHistory, ShortcutPreference.PreferWebsite));
             var renamed = Bindings(app.Send(new AdoptShiftedDigitShortcuts([new("@", "2"), new("$", "4")])));
-            Assert.Equal(Typed("2", shift), renamed[ShortcutCommand.ShowHistory].Keys);
-            Assert.Equal(ShortcutPreference.PreferWebsite, renamed[ShortcutCommand.ShowHistory].Preference);
-            Assert.Equal(Typed("$", shift), renamed[ShortcutCommand.ShowArchive].Keys);
-            Assert.Equal(Typed("4", shift), renamed[ShortcutCommand.ClearSiteCookies].Keys);
+            Assert.Equal(Typed("2", shift), renamed[BrowserCommand.ShowHistory].Keys);
+            Assert.Equal(ShortcutPreference.PreferWebsite, renamed[BrowserCommand.ShowHistory].Preference);
+            Assert.Equal(Typed("$", shift), renamed[BrowserCommand.ShowArchive].Keys);
+            Assert.Equal(Typed("4", shift), renamed[BrowserCommand.ClearSiteCookies].Keys);
 
-            app.Send(new UnassignShortcut(ShortcutCommand.ClearSiteCookies));
+            app.Send(new UnassignShortcut(BrowserCommand.ClearSiteCookies));
             var again = Bindings(app.Send(new AdoptShiftedDigitShortcuts([new("$", "4")])));
-            Assert.Equal(Typed("$", shift), again[ShortcutCommand.ShowArchive].Keys);
+            Assert.Equal(Typed("$", shift), again[BrowserCommand.ShowArchive].Keys);
         }
 
         var (relaunched, _, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
         relaunched.Send(new AdoptShortcuts(null));
         var restored = Bindings(relaunched.Send(new AdoptShiftedDigitShortcuts([new("$", "4")])));
-        Assert.Equal(Typed("2", shift), restored[ShortcutCommand.ShowHistory].Keys);
-        Assert.Equal(ShortcutPreference.PreferWebsite, restored[ShortcutCommand.ShowHistory].Preference);
-        Assert.Equal(Typed("$", shift), restored[ShortcutCommand.ShowArchive].Keys);
+        Assert.Equal(Typed("2", shift), restored[BrowserCommand.ShowHistory].Keys);
+        Assert.Equal(ShortcutPreference.PreferWebsite, restored[BrowserCommand.ShowHistory].Preference);
+        Assert.Equal(Typed("$", shift), restored[BrowserCommand.ShowArchive].Keys);
     }
 
     [Fact]
@@ -131,62 +131,62 @@ public sealed class ShortcutStoreTests {
             using var disposal = app;
             app.Send(new AdoptShortcuts(null));
             // Taking a default's keys is refused, naming the command that holds them.
-            Assert.Equal([ShortcutCommand.FindInPage], Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
-                app.Send(new AssignShortcut(ShortcutCommand.NewTab, find))).Rejection).Commands);
+            Assert.Equal([BrowserCommand.FindInPage], Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
+                app.Send(new AssignShortcut(BrowserCommand.NewTab, find))).Rejection).Commands);
             Assert.Equal(new InvalidShortcut(Typed("t", ShortcutModifiers.None)), Assert.Throws<Rejected>(() =>
-                app.Send(new AssignShortcut(ShortcutCommand.NewTab, Typed("t", ShortcutModifiers.None)))).Rejection);
+                app.Send(new AssignShortcut(BrowserCommand.NewTab, Typed("t", ShortcutModifiers.None)))).Rejection);
             // A function key types nothing, so it makes a shortcut on its own; another special key does not.
             var f12 = new KeyCombination("f12", true, ShortcutModifiers.None);
-            Assert.Equal(f12, Bindings(app.Send(new AssignShortcut(ShortcutCommand.ShowWebInspector, f12)))[ShortcutCommand.ShowWebInspector].Keys);
+            Assert.Equal(f12, Bindings(app.Send(new AssignShortcut(BrowserCommand.ShowWebInspector, f12)))[BrowserCommand.ShowWebInspector].Keys);
             Assert.Equal(new InvalidShortcut(new KeyCombination("escape", true, ShortcutModifiers.None)), Assert.Throws<Rejected>(() =>
-                app.Send(new AssignShortcut(ShortcutCommand.NewTab, new KeyCombination("escape", true, ShortcutModifiers.None)))).Rejection);
+                app.Send(new AssignShortcut(BrowserCommand.NewTab, new KeyCombination("escape", true, ShortcutModifiers.None)))).Rejection);
             Assert.Equal(new InvalidShortcut(new KeyCombination("hyper", true, ShortcutModifiers.Command)), Assert.Throws<Rejected>(() =>
-                app.Send(new ReassignShortcut(ShortcutCommand.NewTab, new KeyCombination("hyper", true, ShortcutModifiers.Command))))
+                app.Send(new ReassignShortcut(BrowserCommand.NewTab, new KeyCombination("hyper", true, ShortcutModifiers.Command))))
                 .Rejection);
 
-            var assigned = Bindings(app.Send(new AssignShortcut(ShortcutCommand.NewTab, chord)));
-            Assert.Equal(chord, assigned[ShortcutCommand.NewTab].Keys);
-            Assert.Empty(app.Send(new AssignShortcut(ShortcutCommand.NewTab, chord)).OfType<ShortcutsChanged>());
-            Assert.Equal([ShortcutCommand.NewTab], Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
-                app.Send(new AssignShortcut(ShortcutCommand.NewWindow, chord))).Rejection).Commands);
+            var assigned = Bindings(app.Send(new AssignShortcut(BrowserCommand.NewTab, chord)));
+            Assert.Equal(chord, assigned[BrowserCommand.NewTab].Keys);
+            Assert.Empty(app.Send(new AssignShortcut(BrowserCommand.NewTab, chord)).OfType<ShortcutsChanged>());
+            Assert.Equal([BrowserCommand.NewTab], Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
+                app.Send(new AssignShortcut(BrowserCommand.NewWindow, chord))).Rejection).Commands);
 
             // Confirming takes the keys from their holder, which is left without any.
-            var reassigned = Bindings(app.Send(new ReassignShortcut(ShortcutCommand.NewWindow, chord)));
-            Assert.Equal(chord, reassigned[ShortcutCommand.NewWindow].Keys);
-            Assert.Null(reassigned[ShortcutCommand.NewTab].Keys);
-            Assert.True(reassigned[ShortcutCommand.NewTab].IsCustomized);
+            var reassigned = Bindings(app.Send(new ReassignShortcut(BrowserCommand.NewWindow, chord)));
+            Assert.Equal(chord, reassigned[BrowserCommand.NewWindow].Keys);
+            Assert.Null(reassigned[BrowserCommand.NewTab].Keys);
+            Assert.True(reassigned[BrowserCommand.NewTab].IsCustomized);
 
             // Resetting one command restores its default and nothing else.
-            var reset = Bindings(app.Send(new ResetShortcut(ShortcutCommand.NewTab)));
-            Assert.Equal(Typed("t", ShortcutModifiers.Command), reset[ShortcutCommand.NewTab].Keys);
-            Assert.Equal(chord, reset[ShortcutCommand.NewWindow].Keys);
-            Assert.Null(Bindings(app.Send(new UnassignShortcut(ShortcutCommand.ShowHistory)))[ShortcutCommand.ShowHistory].Keys);
+            var reset = Bindings(app.Send(new ResetShortcut(BrowserCommand.NewTab)));
+            Assert.Equal(Typed("t", ShortcutModifiers.Command), reset[BrowserCommand.NewTab].Keys);
+            Assert.Equal(chord, reset[BrowserCommand.NewWindow].Keys);
+            Assert.Null(Bindings(app.Send(new UnassignShortcut(BrowserCommand.ShowHistory)))[BrowserCommand.ShowHistory].Keys);
 
             // A preference is a choice of its own; a command reserved from pages keeps Crest's.
-            Assert.Equal(ShortcutPreference.UseBoth, reset[ShortcutCommand.ToggleSidebar].Preference);
-            var preferred = Bindings(app.Send(new ChooseShortcutPreference(ShortcutCommand.ToggleSidebar, ShortcutPreference.PreferWebsite)));
-            Assert.Equal(ShortcutPreference.PreferWebsite, preferred[ShortcutCommand.ToggleSidebar].Preference);
-            Assert.True(preferred[ShortcutCommand.ToggleSidebar].IsCustomized);
-            Assert.Empty(app.Send(new ChooseShortcutPreference(ShortcutCommand.NewTab, ShortcutPreference.PreferWebsite))
+            Assert.Equal(ShortcutPreference.UseBoth, reset[BrowserCommand.ToggleSidebar].Preference);
+            var preferred = Bindings(app.Send(new ChooseShortcutPreference(BrowserCommand.ToggleSidebar, ShortcutPreference.PreferWebsite)));
+            Assert.Equal(ShortcutPreference.PreferWebsite, preferred[BrowserCommand.ToggleSidebar].Preference);
+            Assert.True(preferred[BrowserCommand.ToggleSidebar].IsCustomized);
+            Assert.Empty(app.Send(new ChooseShortcutPreference(BrowserCommand.NewTab, ShortcutPreference.PreferWebsite))
                 .OfType<ShortcutsChanged>());
-            Assert.False(preferred[ShortcutCommand.NewTab].ChoosesPreference);
+            Assert.False(preferred[BrowserCommand.NewTab].ChoosesPreference);
 
             // Keys a text field edits with stay the field's first, whatever the command prefers.
-            var undo = Bindings(app.Send(new AssignShortcut(ShortcutCommand.ReopenClosedTab, Typed("z", ShortcutModifiers.Command))));
-            Assert.Equal(ShortcutPreference.PreferWebsite, undo[ShortcutCommand.ReopenClosedTab].Preference);
-            Assert.False(undo[ShortcutCommand.ReopenClosedTab].ChoosesPreference);
-            Assert.True(undo[ShortcutCommand.ReopenClosedTab].YieldsToTextEditing);
+            var undo = Bindings(app.Send(new AssignShortcut(BrowserCommand.ReopenClosedTab, Typed("z", ShortcutModifiers.Command))));
+            Assert.Equal(ShortcutPreference.PreferWebsite, undo[BrowserCommand.ReopenClosedTab].Preference);
+            Assert.False(undo[BrowserCommand.ReopenClosedTab].ChoosesPreference);
+            Assert.True(undo[BrowserCommand.ReopenClosedTab].YieldsToTextEditing);
         }
 
         var (relaunched, _, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
         var restored = Bindings(relaunched.Send(new AdoptShortcuts(null)));
-        Assert.Equal(chord, restored[ShortcutCommand.NewWindow].Keys);
-        Assert.Null(restored[ShortcutCommand.ShowHistory].Keys);
-        Assert.Equal(Typed("t", ShortcutModifiers.Command), restored[ShortcutCommand.NewTab].Keys);
-        Assert.Equal(ShortcutPreference.PreferWebsite, restored[ShortcutCommand.ToggleSidebar].Preference);
+        Assert.Equal(chord, restored[BrowserCommand.NewWindow].Keys);
+        Assert.Null(restored[BrowserCommand.ShowHistory].Keys);
+        Assert.Equal(Typed("t", ShortcutModifiers.Command), restored[BrowserCommand.NewTab].Keys);
+        Assert.Equal(ShortcutPreference.PreferWebsite, restored[BrowserCommand.ToggleSidebar].Preference);
         Assert.Equal(ShortcutPreference.UseBoth,
-            Bindings(relaunched.Send(new ResetShortcut(ShortcutCommand.ToggleSidebar)))[ShortcutCommand.ToggleSidebar].Preference);
+            Bindings(relaunched.Send(new ResetShortcut(BrowserCommand.ToggleSidebar)))[BrowserCommand.ToggleSidebar].Preference);
 
         // Resetting every shortcut forgets them all, on disk too.
         var cleared = Assert.Single(relaunched.Send(new ResetShortcuts()).OfType<ShortcutsChanged>());

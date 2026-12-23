@@ -26,12 +26,12 @@ public sealed class ShortcutCatalogTests {
         "returnToSavedAddress", "showSpaces", "customizeLayout", "togglePageOnly"
     ];
 
-    private static readonly IReadOnlyList<ShortcutCommand> Offered = ShortcutCommand.All;
+    private static readonly IReadOnlyList<BrowserCommand> Offered = BrowserCommand.All;
 
     private static ShortcutChord Key(string character, int modifiers) => ShortcutChord.Character(character, modifiers);
 
     private static ShortcutChord? Default(string command, DevicePlatform platform) =>
-        ShortcutCommand.Named(command)?.DefaultShortcut(platform) is { } fallback ? ShortcutChord.Of(fallback.Keys) : null;
+        BrowserCommand.Named(command)?.DefaultShortcut(platform) is { } fallback ? ShortcutChord.Of(fallback.Keys) : null;
 
     /// Persisted overrides name a special key by its name.
     [Fact]
@@ -43,8 +43,8 @@ public sealed class ShortcutCatalogTests {
 
     [Fact]
     public void EveryCommandKeepsTheNameItsOverridesArePersistedUnder() {
-        Assert.Equal(Commands, ShortcutCommand.All.Select(command => command.Name));
-        Assert.Same(ShortcutCommand.ShowWebInspector, ShortcutCommand.Named("webInspectorInstructions"));
+        Assert.Equal(Commands, BrowserCommand.All.Select(command => command.Name));
+        Assert.Same(BrowserCommand.ShowWebInspector, BrowserCommand.Named("webInspectorInstructions"));
     }
 
     /// A focused page sees every other command's keys first, as in other
@@ -54,7 +54,7 @@ public sealed class ShortcutCatalogTests {
     public void OnlyOpeningClosingAndSwitchingTabsAndWindowsAreReservedFromPages() => Assert.Equal([
         "newWindow", "newBlankWindow", "newTab", "newQuickWindow", "newPrivateWindow", "closeTabOrWindow", "closeWindow",
         "reopenClosedTab", "previousTab", "nextTab", "mostRecentTab", "mostRecentTabBackward"
-    ], ShortcutCommand.All.Where(command => command.IsReservedFromPages).Select(command => command.Name));
+    ], BrowserCommand.All.Where(command => command.IsReservedFromPages).Select(command => command.Name));
 
     [Theory]
     [InlineData("desktop")]
@@ -69,7 +69,7 @@ public sealed class ShortcutCatalogTests {
     /// Control is the Windows key on Windows, whose chords are the system's.
     [Fact]
     public void NoWindowsDefaultHoldsTheWindowsKey() => Assert.All(
-        ShortcutCommand.All.Select(command => command.DefaultShortcut(DevicePlatform.Windows)).OfType<ShortcutDefault>(),
+        BrowserCommand.All.Select(command => command.DefaultShortcut(DevicePlatform.Windows)).OfType<ShortcutDefault>(),
         shortcut => Assert.False(shortcut.Keys.Modifiers.HasFlag(ShortcutModifiers.Control)));
 
     [Theory]
@@ -88,18 +88,18 @@ public sealed class ShortcutCatalogTests {
         Assert.False(bindings[displaced].IsCustomized);
         Assert.Null(bindings["showHistory"].Keys);
         Assert.True(bindings["showHistory"].IsCustomized);
-        Assert.Equal(Key(key, modifiers), overrides.Resetting(ShortcutCommand.Named(owner)!)
-            .Effective(ShortcutCommand.Named(displaced)!, Offered, DevicePlatform.Desktop));
+        Assert.Equal(Key(key, modifiers), overrides.Resetting(BrowserCommand.Named(owner)!)
+            .Effective(BrowserCommand.Named(displaced)!, Offered, DevicePlatform.Desktop));
     }
 
     /// Control-Shift-Tab arrives after people could have customised shortcuts,
     /// so it stays unbound while a person holds its keys.
     [Fact]
     public void TheBackwardMostRecentTabDefaultYieldsToAPersistedCustomChord() {
-        var keys = ShortcutCommand.MostRecentTabBackward.DefaultShortcut(DevicePlatform.Desktop)!.Keys;
+        var keys = BrowserCommand.MostRecentTabBackward.DefaultShortcut(DevicePlatform.Desktop)!.Keys;
         var overrides = ShortcutOverrides.Restore([new("newTab", ShortcutChord.Of(keys))]);
         var bindings = overrides.Bindings(Offered, DevicePlatform.Desktop).ToDictionary(binding => binding.Command.Name);
         Assert.Null(bindings["mostRecentTabBackward"].Keys);
-        Assert.NotNull(ShortcutCommand.MostRecentTabBackward.DefaultShortcut(DevicePlatform.Mobile));
+        Assert.NotNull(BrowserCommand.MostRecentTabBackward.DefaultShortcut(DevicePlatform.Mobile));
     }
 }

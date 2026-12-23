@@ -9,7 +9,7 @@ struct MobileBrowserCommands: Commands {
         CommandGroup(after: .newItem) {
             Button(
                 "New Window",
-                systemImage: ShortcutCommand.newWindow.symbol
+                systemImage: BrowserCommand.newWindow.symbol
             ) {
                 openWindow(value: MobileWindowRequest())
             }
@@ -17,7 +17,7 @@ struct MobileBrowserCommands: Commands {
 
             Button(
                 "New Tab",
-                systemImage: ShortcutCommand.newTab.symbol
+                systemImage: BrowserCommand.newTab.symbol
             ) {
                 context?.openNewTab()
             }
@@ -27,7 +27,7 @@ struct MobileBrowserCommands: Commands {
             Button(
                 context?.isPrivateBrowsing == true
                     ? "Leave Private Browsing" : "Private Browsing",
-                systemImage: ShortcutCommand.newPrivateWindow.symbol
+                systemImage: BrowserCommand.newPrivateWindow.symbol
             ) {
                 context?.togglePrivateBrowsing()
             }
@@ -40,7 +40,7 @@ struct MobileBrowserCommands: Commands {
         CommandMenu("Navigate") {
             Button(
                 "Open Location",
-                systemImage: ShortcutCommand.openLocation.symbol
+                systemImage: BrowserCommand.openLocation.symbol
             ) {
                 context?.openLocation()
             }
@@ -94,7 +94,7 @@ struct MobileBrowserCommands: Commands {
 
             let tabSelections = numberedSelections
             ForEach(1...9, id: \.self) { number in
-                let command = ShortcutCommand.selecting(.tab, number: number)
+                let command = BrowserCommand.selecting(.tab, number: number)
                 Button("Select Tab \(number)", systemImage: "\(number).square") {
                     if let tabID = command.flatMap({ numberedSelections[$0]?.tabID }) {
                         context?.selectTab(tabID)
@@ -113,7 +113,7 @@ struct MobileBrowserCommands: Commands {
 
             let spaceSelections = numberedSelections
             ForEach(1...9, id: \.self) { number in
-                let command = ShortcutCommand.selecting(.space, number: number)
+                let command = BrowserCommand.selecting(.space, number: number)
                 Button("Select Space \(number)", systemImage: "\(number).square") {
                     if let selection = command.flatMap({ numberedSelections[$0] }) {
                         context?.selectSpace(selection.spaceID)
@@ -159,7 +159,7 @@ struct MobileBrowserCommands: Commands {
             ) {
                 Label(
                     "Show Translation Toolbar",
-                    systemImage: ShortcutCommand.toggleTranslationToolbar.symbol)
+                    systemImage: BrowserCommand.toggleTranslationToolbar.symbol)
             }
             .keyboardShortcut(shortcut(.toggleTranslationToolbar))
             .disabled(context?.canPerform(.toggleTranslationToolbar) != true)
@@ -176,7 +176,7 @@ struct MobileBrowserCommands: Commands {
     /// action from the platform's command table and the person's chord,
     /// enabled while the window can run it.
     @ViewBuilder
-    private func button(_ command: ShortcutCommand) -> some View {
+    private func button(_ command: BrowserCommand) -> some View {
         if let action = MobileBrowserCommand.of(command) {
             Button(
                 action.menuTitle(context) ?? command.menuTitle ?? command.title,
@@ -192,7 +192,7 @@ struct MobileBrowserCommands: Commands {
     /// A second chord for `command`, which runs and enables as the command's
     /// own item does.
     private func alias(
-        _ command: ShortcutCommand, _ title: LocalizedStringResource, _ key: KeyEquivalent,
+        _ command: BrowserCommand, _ title: LocalizedStringResource, _ key: KeyEquivalent,
         modifiers: EventModifiers
     ) -> some View {
         Button(title, systemImage: command.symbol) {
@@ -203,21 +203,21 @@ struct MobileBrowserCommands: Commands {
     }
 
     private func shortcut(
-        _ command: ShortcutCommand
+        _ command: BrowserCommand
     ) -> KeyboardShortcut? {
         shortcuts.keyboardShortcut(for: command)
     }
 
     /// Where each numbered selection command leads right now, per the core.
-    private var numberedSelections: [ShortcutCommand: NumberedSelection] {
+    private var numberedSelections: [BrowserCommand: NumberedSelection] {
         context?.numberedSelections ?? [:]
     }
 
     private func tabSelectionShortcut(_ number: Int) -> KeyboardShortcut? {
-        ShortcutCommand.selecting(.tab, number: number).flatMap(shortcut)
+        BrowserCommand.selecting(.tab, number: number).flatMap(shortcut)
     }
 
     private func spaceSelectionShortcut(_ number: Int) -> KeyboardShortcut? {
-        ShortcutCommand.selecting(.space, number: number).flatMap(shortcut)
+        BrowserCommand.selecting(.space, number: number).flatMap(shortcut)
     }
 }

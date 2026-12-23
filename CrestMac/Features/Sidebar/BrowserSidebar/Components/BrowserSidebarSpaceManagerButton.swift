@@ -21,7 +21,7 @@ struct BrowserSidebarSpaceManagerButton: View {
 
     /// The command's title, and the keys the person runs it by.
     private func help(in commands: BrowserWindowCommands) -> String {
-        let title = ShortcutCommand.showSpaces.title()
+        let title = BrowserCommand.showSpaces.title()
         guard let shortcut = commands.shortcuts?.shortcut(for: .showSpaces) else { return title }
         return "\(title) (\(shortcut.displayString))"
     }

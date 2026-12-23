@@ -23,7 +23,7 @@ final class BrowserShortcutStore {
     }
 
     /// The commands this device offers, in the order the settings list them.
-    var offeredCommands: [ShortcutCommand] {
+    var offeredCommands: [BrowserCommand] {
         core.state.shortcutBindings.map(\.command)
     }
 
@@ -64,32 +64,32 @@ final class BrowserShortcutStore {
 
     // MARK: - Actions - Bindings
 
-    func shortcut(for command: ShortcutCommand) -> BrowserShortcut? {
+    func shortcut(for command: BrowserCommand) -> BrowserShortcut? {
         core.state.shortcuts[command]?.keys.flatMap(BrowserShortcut.init(boundKeys:))
     }
 
-    func isCustomized(_ command: ShortcutCommand) -> Bool {
+    func isCustomized(_ command: BrowserCommand) -> Bool {
         core.state.shortcuts[command]?.isCustomized == true
     }
 
     /// Who answers `command`'s keys while a focused page uses them too.
-    func preference(for command: ShortcutCommand) -> ShortcutPreference {
+    func preference(for command: BrowserCommand) -> ShortcutPreference {
         core.state.shortcuts[command]?.preference ?? command.defaultPreference
     }
 
     /// Whether a person may choose who answers `command`'s keys: a command
     /// reserved from pages, or one bound to text editing keys, cannot.
-    func choosesPreference(_ command: ShortcutCommand) -> Bool {
+    func choosesPreference(_ command: BrowserCommand) -> Bool {
         core.state.shortcuts[command]?.choosesPreference == true
     }
 
     /// Whether `command` is bound to keys a focused text field edits with, so
     /// it takes them only when the field has nothing to do with them.
-    func yieldsToTextEditing(_ command: ShortcutCommand) -> Bool {
+    func yieldsToTextEditing(_ command: BrowserCommand) -> Bool {
         core.state.shortcuts[command]?.yieldsToTextEditing == true
     }
 
-    func commands(assignedTo shortcut: BrowserShortcut) -> [ShortcutCommand] {
+    func commands(assignedTo shortcut: BrowserShortcut) -> [BrowserCommand] {
         let keys = shortcut.keys
         return core.state.shortcutBindings.filter { $0.keys == keys }.map(\.command)
     }
@@ -97,26 +97,26 @@ final class BrowserShortcutStore {
     // MARK: - Actions - Changes
 
     /// Binds `shortcut` to `command` unless another command holds it.
-    func assign(_ shortcut: BrowserShortcut, to command: ShortcutCommand) -> any BrowserShortcutAssignmentResult {
+    func assign(_ shortcut: BrowserShortcut, to command: BrowserCommand) -> any BrowserShortcutAssignmentResult {
         answer(AssignShortcut(command: command, keys: shortcut.keys))
     }
 
     /// Binds `shortcut` to `command`, taking it from every command that holds it.
-    func reassign(_ shortcut: BrowserShortcut, to command: ShortcutCommand) -> any BrowserShortcutAssignmentResult {
+    func reassign(_ shortcut: BrowserShortcut, to command: BrowserCommand) -> any BrowserShortcutAssignmentResult {
         answer(ReassignShortcut(command: command, keys: shortcut.keys))
     }
 
     /// Makes `preference` answer `command`'s keys while a focused page uses
     /// them too.
-    func choose(_ preference: ShortcutPreference, for command: ShortcutCommand) {
+    func choose(_ preference: ShortcutPreference, for command: BrowserCommand) {
         _ = answer(ChooseShortcutPreference(command: command, preference: preference))
     }
 
-    func clearShortcut(for command: ShortcutCommand) {
+    func clearShortcut(for command: BrowserCommand) {
         _ = answer(UnassignShortcut(command: command))
     }
 
-    func reset(_ command: ShortcutCommand) {
+    func reset(_ command: BrowserCommand) {
         _ = answer(ResetShortcut(command: command))
     }
 

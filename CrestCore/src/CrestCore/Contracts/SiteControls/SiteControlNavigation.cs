@@ -68,7 +68,7 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
         double defaultZoom = app.Device.Pages.DefaultZoom;
         var zoom = page.SiteControlShowsError ? null : new SiteControlZoom(
             PageZoomStep.Percent(run.CommandPage?.CurrentZoom(run, defaultZoom) ?? defaultZoom),
-            run.Allows(ShortcutCommand.ZoomOut), run.Allows(ShortcutCommand.ActualSize), run.Allows(ShortcutCommand.ZoomIn));
+            run.Allows(BrowserCommand.ZoomOut), run.Allows(BrowserCommand.ActualSize), run.Allows(BrowserCommand.ZoomIn));
         var downloads = DownloadsFor(app, page, space);
         var host = target.Origin is { } origin ? SiteControlDisplayText.FromHost(origin.Host) : null;
         var rootPages = new List<SiteControlPageLink>();

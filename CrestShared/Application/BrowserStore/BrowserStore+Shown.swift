@@ -91,7 +91,7 @@ extension BrowserStore {
 
     /// Whether this window can run `command` now by what it shows. Commands
     /// that act on a page also ask the page's engine.
-    func allows(_ command: ShortcutCommand) -> Bool {
+    func allows(_ command: BrowserCommand) -> Bool {
         windowModel?.unavailableCommands.contains(command) == false
     }
 }

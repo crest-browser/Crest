@@ -2,7 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// One turn's execution context for running a `ShortcutCommand` or
+/// One turn's execution context for running a `BrowserCommand` or
 /// `SiteControlAction`. Resolves the issuing window, workspace, shown Space
 /// and tab, and the command/shown page, commits core intents without
 /// exceptions for expected outcomes, publishes `PlatformActionRequested` when
@@ -109,7 +109,7 @@ internal sealed class CommandExecution {
     #region Actions - Dispatch
 
     /// Whether the current window and page state allow `command` to run.
-    internal bool Allows(ShortcutCommand command) {
+    internal bool Allows(BrowserCommand command) {
         if (commandPage is { TabId: null } && command.ActsOnPage) {
             var transientFacts = new WindowCommandFacts(
                 ShowsSpace: shownSpace is not null,
@@ -130,7 +130,7 @@ internal sealed class CommandExecution {
 
     /// Runs `command` if this platform and registered engines offer it and the
     /// current window and page allow it.
-    internal void Perform(ShortcutCommand command) {
+    internal void Perform(BrowserCommand command) {
         var offered = App.RegisteredEngines().Offered;
         if (!command.IsOffered(App.Device.Platform, offered.Contains) || !Allows(command)) return;
         command.Perform(this);

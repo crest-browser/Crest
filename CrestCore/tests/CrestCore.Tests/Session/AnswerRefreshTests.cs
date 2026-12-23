@@ -55,7 +55,7 @@ public sealed class AnswerRefreshTests {
             new SetBackgroundPageActivity(BackgroundPageActivity.All[^1]),
             new SetBackgroundPageActivity(BackgroundPageActivity.All[0]),
             new SetDefaultPageZoom(1.5), new SetSiteZoom(page, "https://news.example/", 1.25),
-            new UnassignShortcut(ShortcutCommand.ReloadPage),
+            new UnassignShortcut(BrowserCommand.ReloadPage),
             new PlaceSiteControlTopAction(SiteControlAction.All[^1], 0),
             new ArrangeSiteControlExtensions(["reader"]));
 

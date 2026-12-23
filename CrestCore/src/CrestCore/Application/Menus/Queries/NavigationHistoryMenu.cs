@@ -31,7 +31,7 @@ public sealed record NavigationHistoryMenu(Guid WindowId, Guid PageId, HistoryMe
             new HistoryEntryChoice(PageId, entry.Id))));
         var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight));
         return menu.Separator()
-            .Add(subject.Row(ShortcutCommand.ShowHistory, MenuLabel.ShowFullHistory.Plain()))
+            .Add(subject.Row(BrowserCommand.ShowHistory, MenuLabel.ShowFullHistory.Plain()))
             .Build();
     }
 

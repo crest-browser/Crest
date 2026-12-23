@@ -57,7 +57,7 @@ struct BrowserShortcutList: View {
 }
 
 private struct BrowserShortcutRow: View, @MainActor Equatable {
-    let command: ShortcutCommand
+    let command: BrowserCommand
     let shortcut: BrowserShortcut?
     let isCustomized: Bool
     /// Who answers the keys while a focused page uses them too, or nil for a

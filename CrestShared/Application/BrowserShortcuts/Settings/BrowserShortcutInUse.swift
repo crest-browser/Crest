@@ -3,13 +3,13 @@
 struct BrowserShortcutInUse: BrowserShortcutAssignmentResult {
     // MARK: - Variables
 
-    let commands: [ShortcutCommand]
+    let commands: [BrowserCommand]
 
     // MARK: - Actions - Settings
 
     @MainActor
     func apply(
-        to model: BrowserShortcutSettingsModel, recording shortcut: BrowserShortcut, for command: ShortcutCommand
+        to model: BrowserShortcutSettingsModel, recording shortcut: BrowserShortcut, for command: BrowserCommand
     ) {
         model.pendingConflict = BrowserShortcutPendingConflict(
             command: command,

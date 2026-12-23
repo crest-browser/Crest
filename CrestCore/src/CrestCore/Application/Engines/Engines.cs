@@ -39,9 +39,9 @@ internal sealed class Engines {
     /// The commands `roster` offers on `platform`, in catalog order: those the
     /// platform supports and whose whole feature the engines offer. A page's
     /// own engine decides whether the command can act on it.
-    public static IReadOnlyList<ShortcutCommand> OfferedCommands(EngineRoster roster, DevicePlatform platform) {
+    public static IReadOnlyList<BrowserCommand> OfferedCommands(EngineRoster roster, DevicePlatform platform) {
         var offered = roster.Offered;
-        return [.. ShortcutCommand.All.Where(command => command.IsOffered(platform, offered.Contains))];
+        return [.. BrowserCommand.All.Where(command => command.IsOffered(platform, offered.Contains))];
     }
 
     /// The registered engine of `kind`, or null while none is.

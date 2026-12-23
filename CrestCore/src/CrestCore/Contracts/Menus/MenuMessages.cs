@@ -97,10 +97,10 @@ public abstract record MenuTitle;
 /// A plain title taken from a `MenuLabel`.
 public sealed record MenuLabelTitle(MenuLabel Label) : MenuTitle;
 
-/// A title taken from a `ShortcutCommand`, preferring its `MenuTitle` over its
+/// A title taken from a `BrowserCommand`, preferring its `MenuTitle` over its
 /// `Title`.
-[LocalizedSource(nameof(ShortcutCommand.MenuTitle), Fallback = nameof(ShortcutCommand.Title))]
-public sealed record MenuCommandTitle(ShortcutCommand Command) : MenuTitle;
+[LocalizedSource(nameof(BrowserCommand.MenuTitle), Fallback = nameof(BrowserCommand.Title))]
+public sealed record MenuCommandTitle(BrowserCommand Command) : MenuTitle;
 
 /// A counted title formatting a `MenuLabel` with `Count`.
 public sealed record MenuCountTitle(MenuLabel Label, int Count) : MenuTitle;

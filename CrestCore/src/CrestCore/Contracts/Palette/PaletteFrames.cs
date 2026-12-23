@@ -78,7 +78,7 @@ public sealed record PaletteOpeningUnavailable(PaletteOpening Opening) : Rejecti
 public sealed record PaletteTextAliases(IReadOnlyList<PaletteCommandAlias> Commands, IReadOnlyList<PaletteSettingsAlias> Settings);
 
 /// The localized title and section of a catalog command.
-public sealed record PaletteCommandAlias(ShortcutCommand Command, string Title, string SectionTitle);
+public sealed record PaletteCommandAlias(BrowserCommand Command, string Title, string SectionTitle);
 
 /// The localized title and searchable text of a catalog Settings destination.
 public sealed record PaletteSettingsAlias(SettingsDestination Destination, string Title, string Terms);

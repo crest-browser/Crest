@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { type ShortcutBinding, ShortcutCommand, TaskbarCommands } from "@crest/contracts";
+import { BrowserCommand, type ShortcutBinding, TaskbarCommands } from "@crest/contracts";
 import type { ShellShortcut } from "@crest/core-client";
 
 import { KeyCapture } from "../core/KeyCapture.svelte";
@@ -37,14 +37,14 @@ export class WindowShortcuts {
      */
     private static readonly zoomAlternates = [
         {
-            command: ShortcutCommand.zoomIn,
+            command: BrowserCommand.zoomIn,
             source: PunctuationKey.equal.code,
             key: PunctuationKey.equal.code,
             shift: true,
         },
-        { command: ShortcutCommand.zoomIn, source: PunctuationKey.equal.code, key: 0x6b, shift: false },
-        { command: ShortcutCommand.zoomOut, source: PunctuationKey.minus.code, key: 0x6d, shift: false },
-        { command: ShortcutCommand.actualSize, source: 0x30, key: 0x60, shift: false },
+        { command: BrowserCommand.zoomIn, source: PunctuationKey.equal.code, key: 0x6b, shift: false },
+        { command: BrowserCommand.zoomOut, source: PunctuationKey.minus.code, key: 0x6d, shift: false },
+        { command: BrowserCommand.actualSize, source: 0x30, key: 0x60, shift: false },
     ] as const;
 
     /** The input types that take no typing. */
@@ -75,7 +75,7 @@ export class WindowShortcuts {
 
     /** The keys each command the device offers answers to, in catalog order. */
     private readonly bindings: readonly ShortcutBinding[];
-    private readonly unavailable: readonly ShortcutCommand[] | undefined;
+    private readonly unavailable: readonly BrowserCommand[] | undefined;
 
     // #endregion
 
@@ -139,7 +139,7 @@ export class WindowShortcuts {
      */
     public static commandBindings(
         bindings: readonly ShortcutBinding[],
-        unavailable: readonly ShortcutCommand[] = [],
+        unavailable: readonly BrowserCommand[] = [],
     ): ShellShortcut[] {
         const table = bindings.flatMap((binding) => WindowShortcuts.boundKey(binding));
         const controlKeys = table.filter((shortcut) => shortcut.control && !shortcut.alt);
@@ -228,7 +228,7 @@ export class WindowShortcuts {
             own.run(this.commands);
             return;
         }
-        const command = ShortcutCommand.named(name);
+        const command = BrowserCommand.named(name);
         if (command) this.commands.run(command, this.keysOf(command));
     }
 
@@ -261,7 +261,7 @@ export class WindowShortcuts {
         });
     }
 
-    private keysOf(command: ShortcutCommand): ShortcutKeys | null {
+    private keysOf(command: BrowserCommand): ShortcutKeys | null {
         const keys = this.bindings.find((binding) => binding.command === command)?.keys;
         return keys ? new ShortcutKeys(keys) : null;
     }

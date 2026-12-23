@@ -8,8 +8,8 @@ struct BrowserSidebarBackgroundAction: Hashable, Identifiable, Sendable {
         name: "editSpace", title: "Edit Space…", symbol: "pencil"
     ) { $0.editSpace() }
     static let collapseAllFolders = BrowserSidebarBackgroundAction(
-        name: "collapseAllFolders", title: ShortcutCommand.collapseAllFolders.title,
-        symbol: ShortcutCommand.collapseAllFolders.symbol,
+        name: "collapseAllFolders", title: BrowserCommand.collapseAllFolders.title,
+        symbol: BrowserCommand.collapseAllFolders.symbol,
         isEnabled: { $0.canCollapseAllFolders() }, animatesSidebar: true, perform: { $0.collapseAllFolders() })
     static let newSpace = BrowserSidebarBackgroundAction(
         name: "newSpace", title: "New Space…", symbol: "plus",
@@ -19,8 +19,8 @@ struct BrowserSidebarBackgroundAction: Hashable, Identifiable, Sendable {
         isOffered: { $0.createSpace != nil && $0.createSubSpace != nil }, perform: { $0.createSubSpace?() })
     static let customizeLayout = BrowserSidebarBackgroundAction(
         name: "customizeLayout",
-        title: ShortcutCommand.customizeLayout.menuTitle ?? ShortcutCommand.customizeLayout.title,
-        symbol: ShortcutCommand.customizeLayout.symbol, isOffered: { $0.layoutCommands != nil },
+        title: BrowserCommand.customizeLayout.menuTitle ?? BrowserCommand.customizeLayout.title,
+        symbol: BrowserCommand.customizeLayout.symbol, isOffered: { $0.layoutCommands != nil },
         isEnabled: { $0.layoutCommands?.canPerform(.customizeLayout) == true }, startsGroup: true,
         perform: { $0.layoutCommands?.perform(.customizeLayout) })
 

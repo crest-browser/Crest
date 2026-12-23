@@ -9,8 +9,8 @@ struct BrowserCommandPaletteCommandRegistry {
 
     // MARK: - Variables
 
-    var shortcut: (ShortcutCommand) -> BrowserShortcut? = { _ in nil }
-    var perform: (ShortcutCommand) -> Bool
+    var shortcut: (BrowserCommand) -> BrowserShortcut? = { _ in nil }
+    var perform: (BrowserCommand) -> Bool
     var openSettings: (BrowserSettingsDestination) -> Bool = { _ in false }
     var switchSpace: (UUID) -> Bool = { _ in false }
     var reopenArchivedTab: (UUID) -> Bool = { _ in false }
@@ -26,7 +26,7 @@ struct BrowserCommandPaletteCommandRegistry {
     static func aliases(for locale: Locale) -> PaletteTextAliases {
         if let cached = aliasesByLocale[locale] { return cached }
 
-        let commands = ShortcutCommand.all.filter(\.offersInPalette).map { command in
+        let commands = BrowserCommand.all.filter(\.offersInPalette).map { command in
             PaletteCommandAlias(
                 command: command, title: command.title(locale: locale),
                 sectionTitle: command.section.title(locale: locale))

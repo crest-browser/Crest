@@ -252,8 +252,7 @@ struct SiteControlsZoomRow: View {
         .accessibilityIdentifier("site-control-zoom")
     }
 
-    private func stepperButton(_ symbol: String, label: LocalizedStringResource, command: ShortcutCommand) -> some View
-    {
+    private func stepperButton(_ symbol: String, label: LocalizedStringResource, command: BrowserCommand) -> some View {
         Button {
             model.platform.run(command)
         } label: {

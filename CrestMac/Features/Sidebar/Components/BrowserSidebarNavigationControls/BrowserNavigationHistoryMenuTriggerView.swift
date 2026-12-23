@@ -79,7 +79,7 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
         let fullHistory = NSMenuItem(
             title: String(localized: "Show Full History"), action: #selector(showHistory(_:)), keyEquivalent: "")
         fullHistory.target = self
-        fullHistory.image = NSImage(systemSymbolName: ShortcutCommand.showHistory.symbol, accessibilityDescription: nil)
+        fullHistory.image = NSImage(systemSymbolName: BrowserCommand.showHistory.symbol, accessibilityDescription: nil)
         menu.addItem(fullHistory)
         return menu
     }

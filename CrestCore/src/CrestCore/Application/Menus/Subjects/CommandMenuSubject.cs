@@ -15,7 +15,7 @@ internal sealed class CommandMenuSubject {
     internal CommandExecution Commands { get; }
 
     /// The binding of every command the platform and its engines offer.
-    private readonly Dictionary<ShortcutCommand, ShortcutBinding> bindings;
+    private readonly Dictionary<BrowserCommand, ShortcutBinding> bindings;
     private readonly CommandContext context;
 
     #endregion
@@ -38,7 +38,7 @@ internal sealed class CommandMenuSubject {
 
     /// Whether the device offers `command`, by its platform and the engines
     /// registered.
-    internal bool Offers(ShortcutCommand command) => bindings.ContainsKey(command);
+    internal bool Offers(BrowserCommand command) => bindings.ContainsKey(command);
 
     #endregion
 
@@ -47,10 +47,10 @@ internal sealed class CommandMenuSubject {
     /// The row that runs `command`, titled as the command names itself in
     /// menus, with the keys it answers to on this device, enabled while the
     /// window could run it; or null where the device does not offer it.
-    internal MenuRow? Row(ShortcutCommand command) => Row(command, new MenuCommandTitle(command));
+    internal MenuRow? Row(BrowserCommand command) => Row(command, new MenuCommandTitle(command));
 
     /// The row that runs `command` titled `title`, as `Row` makes it.
-    internal MenuRow? Row(ShortcutCommand command, MenuTitle title) {
+    internal MenuRow? Row(BrowserCommand command, MenuTitle title) {
         if (!bindings.TryGetValue(command, out var binding)) return null;
         var choice = new MenuCommandChoice(command);
         if (command.PageToggle(App.Device.Platform, context.PageFacts, Commands.ShownPage?.Page) is { } toggle)

@@ -171,11 +171,11 @@ final class CoreState {
     }
     @ObservationIgnored private var shortcutBindingsStorage: [ShortcutBinding] = []
     /// The same bindings, by command.
-    var shortcuts: [ShortcutCommand: ShortcutBinding] {
+    var shortcuts: [BrowserCommand: ShortcutBinding] {
         get { observed(\.shortcutsStorage, as: \.shortcuts) }
         set { publish(newValue, into: \.shortcutsStorage, as: \.shortcuts) }
     }
-    @ObservationIgnored private var shortcutsStorage: [ShortcutCommand: ShortcutBinding] = [:]
+    @ObservationIgnored private var shortcutsStorage: [BrowserCommand: ShortcutBinding] = [:]
     /// Whether the person changed any shortcut, including one this device
     /// does not offer.
     var shortcutsAreCustomized: Bool {

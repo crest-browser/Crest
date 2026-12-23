@@ -70,12 +70,12 @@ public sealed class ShortcutOverrides {
     #region Actions - Resolution
 
     /// Each offered command's chord and preference now, in `offered` order.
-    public IReadOnlyList<ShortcutBinding> Bindings(IReadOnlyList<ShortcutCommand> offered, DevicePlatform platform) =>
+    public IReadOnlyList<ShortcutBinding> Bindings(IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) =>
         [.. offered.Select(command => Binding(command, Effective(command, offered, platform)))];
 
     /// A command bound to text editing keys leaves them to the page and the
     /// field, whatever it prefers, so it has no preference to choose.
-    private ShortcutBinding Binding(ShortcutCommand command, ShortcutChord? chord) {
+    private ShortcutBinding Binding(BrowserCommand command, ShortcutChord? chord) {
         bool editsText = chord?.EditsText == true;
         bool chooses = !command.IsReservedFromPages && !editsText;
         var preference = editsText ? ShortcutPreference.PreferWebsite
@@ -85,7 +85,7 @@ public sealed class ShortcutOverrides {
     }
 
     /// The chord `command` answers to now.
-    public ShortcutChord? Effective(ShortcutCommand command, IReadOnlyList<ShortcutCommand> offered, DevicePlatform platform) {
+    public ShortcutChord? Effective(BrowserCommand command, IReadOnlyList<BrowserCommand> offered, DevicePlatform platform) {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(offered);
         if (chords.TryGetValue(command.Name, out var custom)) return custom;
@@ -96,7 +96,7 @@ public sealed class ShortcutOverrides {
     }
 
     /// The other offered commands that answer to `chord` now.
-    public IReadOnlyList<ShortcutCommand> Holders(ShortcutChord chord, ShortcutCommand command, IReadOnlyList<ShortcutCommand> offered,
+    public IReadOnlyList<BrowserCommand> Holders(ShortcutChord chord, BrowserCommand command, IReadOnlyList<BrowserCommand> offered,
         DevicePlatform platform) =>
         [.. offered.Where(other => other != command && Effective(other, offered, platform) == chord)];
 
@@ -106,7 +106,7 @@ public sealed class ShortcutOverrides {
 
     /// `command` answering to `chord`. Throws `Rejected` with `ShortcutInUse`
     /// naming every other offered command that answers to it.
-    public ShortcutOverrides Assigning(ShortcutCommand command, ShortcutChord chord, IReadOnlyList<ShortcutCommand> offered,
+    public ShortcutOverrides Assigning(BrowserCommand command, ShortcutChord chord, IReadOnlyList<BrowserCommand> offered,
         DevicePlatform platform) {
         var holders = Holders(chord, command, offered, platform);
         if (holders.Count > 0) throw new Rejected(new ShortcutInUse(holders));
@@ -115,7 +115,7 @@ public sealed class ShortcutOverrides {
 
     /// `command` answering to `chord`, which every other offered command that
     /// answered to it gives up.
-    public ShortcutOverrides Reassigning(ShortcutCommand command, ShortcutChord chord, IReadOnlyList<ShortcutCommand> offered,
+    public ShortcutOverrides Reassigning(BrowserCommand command, ShortcutChord chord, IReadOnlyList<BrowserCommand> offered,
         DevicePlatform platform) {
         var revised = this;
         foreach (var holder in Holders(chord, command, offered, platform)) revised = revised.Setting(holder, null, platform);
@@ -123,13 +123,13 @@ public sealed class ShortcutOverrides {
     }
 
     /// `command` answering to no chord.
-    public ShortcutOverrides Unassigning(ShortcutCommand command, DevicePlatform platform) => Setting(command, null, platform);
+    public ShortcutOverrides Unassigning(BrowserCommand command, DevicePlatform platform) => Setting(command, null, platform);
 
     /// The choices with each chord that holds Shift and the symbol one of
     /// `digits` types under it named by that digit instead, as the catalog
     /// names ⇧⌘2. A chord whose digit another offered command would then
     /// answer to keeps its symbol, so nothing loses its keys.
-    public ShortcutOverrides ReadingShiftedDigits(IReadOnlyList<ShiftedDigit> digits, IReadOnlyList<ShortcutCommand> offered,
+    public ShortcutOverrides ReadingShiftedDigits(IReadOnlyList<ShiftedDigit> digits, IReadOnlyList<BrowserCommand> offered,
         DevicePlatform platform) {
         ArgumentNullException.ThrowIfNull(digits);
         var revised = this;
@@ -137,7 +137,7 @@ public sealed class ShortcutOverrides {
             if (chord is not { IsSpecial: false } held || (held.Modifiers & ShortcutChord.Shift) == 0
                 || digits.FirstOrDefault(digit => digit.Symbol == held.Key) is not { } shifted) continue;
             var renamed = ShortcutChord.Character(shifted.Digit, held.Modifiers);
-            if (ShortcutCommand.Named(name) is not { } command) {
+            if (BrowserCommand.Named(name) is not { } command) {
                 revised = revised.Replacing(name, renamed);
                 continue;
             }
@@ -148,7 +148,7 @@ public sealed class ShortcutOverrides {
     }
 
     /// `command` back on its default.
-    public ShortcutOverrides Resetting(ShortcutCommand command) {
+    public ShortcutOverrides Resetting(BrowserCommand command) {
         ArgumentNullException.ThrowIfNull(command);
         if (!chords.ContainsKey(command.Name) && !preferences.ContainsKey(command.Name)) return this;
         var revised = new SortedDictionary<string, ShortcutChord?>(chords, StringComparer.Ordinal);
@@ -161,7 +161,7 @@ public sealed class ShortcutOverrides {
     /// `preference` answering `command`'s keys while a focused page uses them
     /// too; one equal to its default is no choice at all. A command reserved
     /// from pages keeps its own.
-    public ShortcutOverrides Preferring(ShortcutCommand command, ShortcutPreference preference) {
+    public ShortcutOverrides Preferring(BrowserCommand command, ShortcutPreference preference) {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(preference);
         if (command.IsReservedFromPages) return this;
@@ -178,7 +178,7 @@ public sealed class ShortcutOverrides {
 
     /// The choices with `chord` for `command`; one equal to its default is
     /// no choice at all.
-    private ShortcutOverrides Setting(ShortcutCommand command, ShortcutChord? chord, DevicePlatform platform) {
+    private ShortcutOverrides Setting(BrowserCommand command, ShortcutChord? chord, DevicePlatform platform) {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(platform);
         var fallback = command.DefaultShortcut(platform) is { } keys ? ShortcutChord.Of(keys.Keys) : null;

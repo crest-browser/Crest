@@ -50,14 +50,14 @@ extension MobileBrowserCommandContext {
     /// hardware-keyboard menu and Site Controls all ask: the device offers it,
     /// what the window shows allows it, and so does the command itself.
     @MainActor
-    func canPerform(_ command: ShortcutCommand) -> Bool {
+    func canPerform(_ command: BrowserCommand) -> Bool {
         isOffered(command) && isAllowed(command) && MobileBrowserCommand.of(command)?.isEnabled(self) == true
     }
 
     /// Runs `command` as the platform does, when it can run now.
     @MainActor
     @discardableResult
-    func perform(_ command: ShortcutCommand) -> Bool {
+    func perform(_ command: BrowserCommand) -> Bool {
         guard canPerform(command) else { return false }
         MobileBrowserCommand.of(command)?.run(self)
         return true

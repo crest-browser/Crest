@@ -90,7 +90,7 @@ extension BrowserMacShell {
     /// `shortcut`: its preference is Prefer Crest, or it is Use Both and this
     /// presses again keys the page kept. Any other Use Both press is one the
     /// page sees first, unless an input method is composing text there.
-    private func runsBeforePage(_ command: ShortcutCommand, pressed event: NSEvent, shortcut: BrowserShortcut) -> Bool {
+    private func runsBeforePage(_ command: BrowserCommand, pressed event: NSEvent, shortcut: BrowserShortcut) -> Bool {
         guard let preference = application?.shortcuts.preference(for: command) else { return false }
         if preference.runsBeforePage { return true }
         guard preference.takesSecondPress,
@@ -131,7 +131,7 @@ extension BrowserMacShell {
     /// modal window or sheet is up, and otherwise as the key window's own
     /// commands say. A new window needs no window, and any window the shell
     /// opened, such as a Quick Window or setup, can close itself.
-    func canPerform(_ command: ShortcutCommand) -> Bool {
+    func canPerform(_ command: BrowserCommand) -> Bool {
         guard !isQuitting, NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil else { return false }
         if let windowless = BrowserMacCommand.of(command)?.withoutWindow, let windows {
             return actions(for: command) != nil || windowless.isAvailable(windows)
@@ -141,7 +141,7 @@ extension BrowserMacShell {
 
     /// Runs `command` in the key browser window, or on the page of a key
     /// Quick Window, or with neither, the commands that need no window.
-    func perform(_ command: ShortcutCommand) {
+    func perform(_ command: BrowserCommand) {
         guard canPerform(command) else { return }
         if let actions = actions(for: command) {
             actions.perform(command)
@@ -152,7 +152,7 @@ extension BrowserMacShell {
 
     /// The actions `command` runs with now: the page in front's for a command
     /// on a page, or else the key browser window's.
-    func actions(for command: ShortcutCommand) -> BrowserCommandActions? {
+    func actions(for command: BrowserCommand) -> BrowserCommandActions? {
         BrowserMacCommand.runsOnPageInFront(command) ? pageActions : activeActions
     }
 

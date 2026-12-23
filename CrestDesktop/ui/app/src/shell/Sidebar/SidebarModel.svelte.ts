@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import {
     type BrandColor,
+    BrowserCommand,
     ChooseTabIcon,
     ExpandSavedTabs,
     FolderMenuChoice,
@@ -13,7 +14,6 @@ import {
     SetFolderColor,
     SetFolderSymbol,
     SetupLabel,
-    ShortcutCommand,
     SidebarChromeLabel,
     type SpaceState,
     TabIconMode,
@@ -219,7 +219,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** The label for the New Tab row. */
     public get newTabLabel(): string {
-        return ShortcutCommand.newTab.title;
+        return BrowserCommand.newTab.title;
     }
 
     /** The heading over saved tabs in the practice sidebar. */

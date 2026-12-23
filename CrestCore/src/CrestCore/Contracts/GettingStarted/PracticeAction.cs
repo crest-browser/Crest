@@ -58,10 +58,10 @@ public sealed class PracticeAction {
     /// drawn as the Clear Other Tabs command. Refused with `NoCurrentTabs` when none can clear.
     public static readonly PracticeAction ClearOtherTabs = new(
         name: "clearOtherTabs",
-        title: ShortcutCommand.ClearOtherTabs.Title,
-        touchTitle: ShortcutCommand.ClearOtherTabs.Title,
-        symbol: ShortcutCommand.ClearOtherTabs.Symbol,
-        touchSymbol: ShortcutCommand.ClearOtherTabs.Symbol,
+        title: BrowserCommand.ClearOtherTabs.Title,
+        touchTitle: BrowserCommand.ClearOtherTabs.Title,
+        symbol: BrowserCommand.ClearOtherTabs.Symbol,
+        touchSymbol: BrowserCommand.ClearOtherTabs.Symbol,
         isPrimary: true,
         perform: PerformClearOtherTabs);
 

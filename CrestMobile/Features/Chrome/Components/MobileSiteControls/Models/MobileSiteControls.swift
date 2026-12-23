@@ -107,16 +107,16 @@ final class MobileSiteControls: SiteControlsPlatform {
         }
     }
 
-    func canRun(_ command: ShortcutCommand) -> Bool {
+    func canRun(_ command: BrowserCommand) -> Bool {
         commands?.canPerform(command) == true
     }
 
-    func run(_ command: ShortcutCommand) {
+    func run(_ command: BrowserCommand) {
         guard let commands, commands.canPerform(command) else { return }
         afterDismissal { commands.perform(command) }
     }
 
-    func shortcut(for command: ShortcutCommand) -> BrowserShortcut? { nil }
+    func shortcut(for command: BrowserCommand) -> BrowserShortcut? { nil }
 
     // MARK: - Actions - Page
 

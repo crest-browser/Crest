@@ -86,7 +86,7 @@ extension BrowserShortcutValidationIssue {
     }
 
     private func localizedCommandList(
-        _ commands: [ShortcutCommand],
+        _ commands: [BrowserCommand],
         locale: Locale
     ) -> String {
         BrowserShortcutLocalization.list(

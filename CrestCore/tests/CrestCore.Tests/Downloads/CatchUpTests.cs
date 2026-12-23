@@ -39,7 +39,7 @@ public sealed class CatchUpTests {
         var caught = app.Query(new CatchUp()).Changes;
         Assert.Equal(engine.Kind, Assert.Single(Assert.IsType<EnginesChanged>(caught[0]).Roster.Engines).Kind);
         Assert.Contains(Assert.IsType<ShortcutsChanged>(caught[1]).Bindings,
-            binding => binding.Command == ShortcutCommand.NewTab && binding.Keys is not null);
+            binding => binding.Command == BrowserCommand.NewTab && binding.Keys is not null);
         Assert.NotEmpty(Assert.IsType<SearchCatalogChanged>(caught[2]).Providers);
         Assert.Equal(1.25, Assert.IsType<PagePreferencesChanged>(caught[3]).Preferences.DefaultZoom);
         Assert.Equal(["b", "a"], Assert.IsType<SiteControlExtensionOrderChanged>(caught[4]).Order.ExtensionIds);

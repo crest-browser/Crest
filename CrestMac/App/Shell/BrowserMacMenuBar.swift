@@ -26,7 +26,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private weak var hideItem: NSMenuItem?
     /// Each command's item, whose chord and visibility follow the read model,
     /// with the title it was made with.
-    private var commandItems: [(command: ShortcutCommand, item: NSMenuItem, title: String)] = []
+    private var commandItems: [(command: BrowserCommand, item: NSMenuItem, title: String)] = []
     /// Each application action's item, whose visibility follows the read
     /// model.
     private var actionItems: [(action: BrowserMacApplicationAction, item: NSMenuItem)] = []
@@ -68,7 +68,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             }
             commands(menu.groups, in: items)
             if menu == .view {
-                if ShortcutCommand.customizeLayout.isOffered(in: state) {
+                if BrowserCommand.customizeLayout.isOffered(in: state) {
                     layoutMenu.install(
                         in: items, customize: commandItems.first { $0.command == .customizeLayout }?.item)
                 }
@@ -156,7 +156,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if let command = item.representedObject as? ShortcutCommand {
+        if let command = item.representedObject as? BrowserCommand {
             item.state = shell.actions(for: command)?.isOn(command) == true ? .on : .off
             return shell.canPerform(command)
         }
@@ -208,7 +208,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     @objc private func runCommand(_ item: NSMenuItem) {
-        guard let command = item.representedObject as? ShortcutCommand else { return }
+        guard let command = item.representedObject as? BrowserCommand else { return }
         shell.perform(command)
     }
 
@@ -347,7 +347,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// Adds an item for each command of `groups`, with a separator between
     /// one group and the next.
-    private func commands(_ groups: [[ShortcutCommand]], in menu: NSMenu) {
+    private func commands(_ groups: [[BrowserCommand]], in menu: NSMenu) {
         for (index, group) in groups.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
             for command in group { self.command(command, in: menu) }
@@ -356,7 +356,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// Adds an item for `command`, named `title` or as the command names
     /// itself in menus.
-    private func command(_ command: ShortcutCommand, titled title: String? = nil, in menu: NSMenu) {
+    private func command(_ command: BrowserCommand, titled title: String? = nil, in menu: NSMenu) {
         if !commandMenus.contains(where: { $0 === menu }) { commandMenus.append(menu) }
         let title = title ?? String(localized: command.menuTitle ?? command.title)
         let item = NSMenuItem(title: title, action: #selector(runCommand(_:)), keyEquivalent: "")

@@ -11,7 +11,7 @@ struct BrowserTabsClearing: Equatable {
     let keepsShownTab: Bool
 
     /// The command the clear ran, whose title names it in Undo and Redo.
-    var command: ShortcutCommand { keepsShownTab ? .clearOtherTabs : .clearAllTabs }
+    var command: BrowserCommand { keepsShownTab ? .clearOtherTabs : .clearAllTabs }
 }
 
 /// The window's own Undo for clearing a Space's open tabs, which takes a

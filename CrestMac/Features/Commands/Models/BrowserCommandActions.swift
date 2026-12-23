@@ -79,7 +79,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     /// Runs `command` when the window and its page allow it, putting an open
     /// palette away first unless the command opens or closes it itself.
-    func perform(_ command: ShortcutCommand) {
+    func perform(_ command: BrowserCommand) {
         guard windowAllows(command), let action = BrowserMacCommand.of(command), action.isAvailable(self, command)
         else { return }
         if !command.managesPalette { chrome.dismissCommandPalette() }
@@ -89,7 +89,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Runs `command` picked in the palette. The pick puts the palette away
     /// first, so the command acts on the window behind it, as Close Tab
     /// closes the tab rather than only the palette.
-    func performFromPalette(_ command: ShortcutCommand) -> Bool {
+    func performFromPalette(_ command: BrowserCommand) -> Bool {
         guard canPerform(command) else { return false }
         chrome.dismissCommandPalette()
         perform(command)
@@ -100,7 +100,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// core says what the window's contents allow, and the command what the
     /// page and its engine can do. In particular, a disabled split shortcut
     /// must leave text selection alone.
-    func canPerform(_ command: ShortcutCommand) -> Bool {
+    func canPerform(_ command: BrowserCommand) -> Bool {
         windowAllows(command) && BrowserMacCommand.of(command)?.isAvailable(self, command) == true
     }
 
@@ -114,7 +114,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Whether what the window shows allows `command`. The core judges a
     /// browser window's contents; a Quick Window shows only its page, so only
     /// the commands on the page run there.
-    private func windowAllows(_ command: ShortcutCommand) -> Bool {
+    private func windowAllows(_ command: BrowserCommand) -> Bool {
         // The layout editor covers the window: nothing beneath it runs until
         // it closes, by the same command that opened it.
         if quickWindowPage == nil, chrome.layoutEditor != nil { return command == .customizeLayout }
@@ -124,20 +124,20 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     /// What the menu bar calls `command` now, when that follows what the
     /// window shows, such as Reader's Show or Hide; nil for its own title.
-    func menuTitle(of command: ShortcutCommand) -> LocalizedStringResource? {
+    func menuTitle(of command: BrowserCommand) -> LocalizedStringResource? {
         BrowserMacCommand.of(command)?.title(self)
     }
 
     /// What the menu bar calls `command` now: as it follows what the window
     /// shows, or else as the command names itself in menus. A layout's
     /// button that runs it is called the same.
-    func currentTitle(of command: ShortcutCommand) -> String {
+    func currentTitle(of command: BrowserCommand) -> String {
         menuTitle(of: command).map { String(localized: $0) } ?? String(localized: command.menuTitle ?? command.title)
     }
 
     /// Whether what `command` shows or hides is showing, for a command the
     /// menu bar checks; nil for any other.
-    func isOn(_ command: ShortcutCommand) -> Bool? {
+    func isOn(_ command: BrowserCommand) -> Bool? {
         BrowserMacCommand.of(command)?.isOn(self)
     }
 
@@ -206,7 +206,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     /// Where each numbered selection command leads right now, per the core.
-    var numberedSelections: [ShortcutCommand: NumberedSelection] {
+    var numberedSelections: [BrowserCommand: NumberedSelection] {
         browser.core.numberedSelections(windowID: browser.windowID)
     }
 

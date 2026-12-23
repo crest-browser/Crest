@@ -5,15 +5,15 @@ using static CrestCore.Contracts.ShortcutModifiers;
 
 namespace CrestCore.Contracts;
 
-public sealed partial class ShortcutCommand {
+public sealed partial class BrowserCommand {
     #region Static Variables
 
-    public static readonly ShortcutCommand NewWindow = new(Kinds.NewWindow, name: "newWindow", ShortcutSection.Everyday,
+    public static readonly BrowserCommand NewWindow = new(Kinds.NewWindow, name: "newWindow", ShortcutSection.Everyday,
         title: "New Window", symbol: "macwindow.badge.plus", shortcuts: Everywhere(Character("n", Command)), paletteRest: 1,
         reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new OpenNormalWindow(run.ShownSpace?.Id, InitialUrl: null)));
 
-    public static readonly ShortcutCommand NewBlankWindow = new(Kinds.NewBlankWindow, name: "newBlankWindow",
+    public static readonly BrowserCommand NewBlankWindow = new(Kinds.NewBlankWindow, name: "newBlankWindow",
         ShortcutSection.Everyday, title: "New Blank Window", symbol: "macwindow.badge.plus",
         shortcuts: [new(DevicePlatform.Desktop, Character("n", Command | Option), YieldsToOverrides: true)],
         searchTerms: "temporary disposable unsynced window",
@@ -24,13 +24,13 @@ public sealed partial class ShortcutCommand {
                 run.Request(new OpenBlankWindow(space.Id));
         });
 
-    public static readonly ShortcutCommand NewTab = new(Kinds.NewTab, name: "newTab", ShortcutSection.Everyday,
+    public static readonly BrowserCommand NewTab = new(Kinds.NewTab, name: "newTab", ShortcutSection.Everyday,
         title: "New Tab", symbol: "plus", shortcuts: Everywhere(Character("t", Command)), offersInPalette: false,
         reservedFromPages: true, managesPalette: true,
         perform: run => run.Request(new OpenNewTabPalette()));
 
     // The Mac moves the Quick Window one modifier up to make room for the blank window.
-    public static readonly ShortcutCommand NewQuickWindow = new(Kinds.NewQuickWindow, name: "newQuickWindow",
+    public static readonly BrowserCommand NewQuickWindow = new(Kinds.NewQuickWindow, name: "newQuickWindow",
         ShortcutSection.Everyday, title: "New Quick Window", symbol: "macwindow.badge.plus",
         shortcuts: [
             new(DevicePlatform.Desktop, Character("n", Command | Option | Shift), YieldsToOverrides: true),
@@ -40,24 +40,24 @@ public sealed partial class ShortcutCommand {
         availableWhen: ShowingSpace, reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new OpenQuickWindow(run.ShownSpace?.Id, InitialUrl: null)));
 
-    public static readonly ShortcutCommand NewPrivateWindow = new(Kinds.NewPrivateWindow, name: "newPrivateWindow",
+    public static readonly BrowserCommand NewPrivateWindow = new(Kinds.NewPrivateWindow, name: "newPrivateWindow",
         ShortcutSection.Everyday, title: "New Private Window", symbol: "eyeglasses",
         shortcuts: Everywhere(Character("n", Command | Shift)), searchTerms: "incognito private browsing",
         reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new OpenPrivateWindow(InitialUrl: null)));
 
-    public static readonly ShortcutCommand CloseTabOrWindow = new(Kinds.CloseTabOrWindow, name: "closeTabOrWindow",
+    public static readonly BrowserCommand CloseTabOrWindow = new(Kinds.CloseTabOrWindow, name: "closeTabOrWindow",
         ShortcutSection.Everyday, title: "Close Current Tab or Window", symbol: "xmark.square",
         shortcuts: Everywhere(Character("w", Command)), searchTerms: "close archive current tab window",
         reservedFromPages: true, managesPalette: true, runsWithoutWindow: true,
         perform: CloseShownTabOrWindow);
 
-    public static readonly ShortcutCommand CloseWindow = new(Kinds.CloseWindow, name: "closeWindow", ShortcutSection.Everyday,
+    public static readonly BrowserCommand CloseWindow = new(Kinds.CloseWindow, name: "closeWindow", ShortcutSection.Everyday,
         title: "Close Window", symbol: "xmark.square", shortcuts: Everywhere(Character("w", Command | Shift)),
         reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new CloseHostWindow()));
 
-    public static readonly ShortcutCommand OpenLocation = new(Kinds.OpenLocation, name: "openLocation",
+    public static readonly BrowserCommand OpenLocation = new(Kinds.OpenLocation, name: "openLocation",
         ShortcutSection.Everyday, title: "Open Location", symbol: "magnifyingglass",
         shortcuts: Everywhere(Character("l", Command)), searchTerms: "change current tab url address focus",
         offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true, managesPalette: true,
@@ -65,40 +65,40 @@ public sealed partial class ShortcutCommand {
         perform: run => run.Request(new OpenLocationPalette(run.ShownTab?.Url ?? run.CommandPage?.Live.Url)));
 
     // Windows goes back and forward with Alt and an arrow, as its browsers do.
-    public static readonly ShortcutCommand Back = new(Kinds.Back, name: "back", ShortcutSection.Everyday, title: "Back",
+    public static readonly BrowserCommand Back = new(Kinds.Back, name: "back", ShortcutSection.Everyday, title: "Back",
         symbol: "chevron.backward",
         shortcuts: ElseOnWindows(Character("[", Command), Special(ShortcutSpecialKey.LeftArrow, Option)),
         actsOnPage: true,
         perform: PageHistoryDirection.Back.Step);
 
-    public static readonly ShortcutCommand Forward = new(Kinds.Forward, name: "forward", ShortcutSection.Everyday,
+    public static readonly BrowserCommand Forward = new(Kinds.Forward, name: "forward", ShortcutSection.Everyday,
         title: "Forward", symbol: "chevron.forward",
         shortcuts: ElseOnWindows(Character("]", Command), Special(ShortcutSpecialKey.RightArrow, Option)),
         actsOnPage: true,
         perform: PageHistoryDirection.Forward.Step);
 
-    public static readonly ShortcutCommand ReloadPage = new(Kinds.ReloadPage, name: "reloadPage", ShortcutSection.Everyday,
+    public static readonly BrowserCommand ReloadPage = new(Kinds.ReloadPage, name: "reloadPage", ShortcutSection.Everyday,
         title: "Reload Page", symbol: "arrow.clockwise", shortcuts: Everywhere(Character("r", Command)),
         availableWhen: ShowingWebPage, actsOnPage: true,
         perform: run => {
             if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPage(pageId));
         });
 
-    public static readonly ShortcutCommand StopLoading = new(Kinds.StopLoading, name: "stopLoading", ShortcutSection.Everyday,
+    public static readonly BrowserCommand StopLoading = new(Kinds.StopLoading, name: "stopLoading", ShortcutSection.Everyday,
         title: "Stop Loading", symbol: "xmark.circle", shortcuts: Everywhere(Character(".", Command)),
         actsOnPage: true,
         perform: run => {
             if (run.CommandPage is { Live.IsLoading: true } page) run.Request(new StopHostPage(page.Id));
         });
 
-    public static readonly ShortcutCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
+    public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
         ShortcutSection.Everyday, title: "Reload from Origin", symbol: "arrow.clockwise",
         shortcuts: Everywhere(Character("r", Command | Shift)), availableWhen: ShowingWebPage, actsOnPage: true,
         perform: run => {
             if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPageFromOrigin(pageId));
         });
 
-    public static readonly ShortcutCommand OpenFile = new(Kinds.OpenFile, name: "openFile", ShortcutSection.Everyday,
+    public static readonly BrowserCommand OpenFile = new(Kinds.OpenFile, name: "openFile", ShortcutSection.Everyday,
         title: "Open File", symbol: "folder", searchTerms: "open local file document html pdf archive webarchive mhtml",
         menuTitle: "Open File…", availableWhen: ShowingSpace,
         perform: run => {

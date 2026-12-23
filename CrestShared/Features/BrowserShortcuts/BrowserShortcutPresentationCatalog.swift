@@ -8,7 +8,7 @@ struct BrowserShortcutPresentationCatalog: BrowserShortcutSearchProviding {
     }
 
     func matches(
-        _ command: ShortcutCommand,
+        _ command: BrowserCommand,
         currentShortcut: BrowserShortcut?,
         query: String
     ) -> Bool {
@@ -77,7 +77,7 @@ extension BrowserShortcut {
     }
 }
 
-extension ShortcutCommand {
+extension BrowserCommand {
     /// The title in `locale`, for text composed around it.
     func title(locale: Locale = .current) -> String {
         BrowserShortcutLocalization.string(self.title, locale: locale)

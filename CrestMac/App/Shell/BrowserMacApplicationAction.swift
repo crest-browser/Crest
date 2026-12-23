@@ -42,7 +42,7 @@ struct BrowserMacApplicationAction: Hashable {
     let keyEquivalent: String
     /// The shortcut command the device must offer for the menu to show the
     /// action, or nil when it always shows.
-    let offeredWith: ShortcutCommand?
+    let offeredWith: BrowserCommand?
     private let availability: @MainActor (BrowserMacShell) -> Bool
     private let run: @MainActor (BrowserMacShell) -> Void
 
@@ -50,7 +50,7 @@ struct BrowserMacApplicationAction: Hashable {
 
     private init(
         name: String, title: LocalizedStringResource, symbol: String? = nil, keyEquivalent: String = "",
-        offeredWith: ShortcutCommand? = nil, isEnabled: @escaping @MainActor (BrowserMacShell) -> Bool = { _ in true },
+        offeredWith: BrowserCommand? = nil, isEnabled: @escaping @MainActor (BrowserMacShell) -> Bool = { _ in true },
         perform: @escaping @MainActor (BrowserMacShell) -> Void
     ) {
         self.name = name

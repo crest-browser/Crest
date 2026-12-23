@@ -14,11 +14,11 @@ public sealed record SidebarBackgroundMenu(Guid WorkspaceId, Guid WindowId, Guid
         var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight));
         return new MenuBuilder()
             .Add(SpaceMenuAction.EditSpace.Row(scope))
-            .Add(subject.Row(ShortcutCommand.CollapseAllFolders))
+            .Add(subject.Row(BrowserCommand.CollapseAllFolders))
             .Add(SpaceMenuAction.NewSpace.Row(scope))
             .Add(SpaceMenuAction.NewSubSpaceHere.Row(scope))
             .Separator()
-            .Add(subject.Row(ShortcutCommand.CustomizeLayout))
+            .Add(subject.Row(BrowserCommand.CustomizeLayout))
             .Build();
     }
 

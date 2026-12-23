@@ -131,13 +131,13 @@ public sealed class PaletteMatchesTests {
         var window = device.Open(space);
         var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.Location);
         var aliases = new PaletteTextAliases([
-            new(ShortcutCommand.ShowHistory, "Afficher le journal", "Présentation"),
-            new(ShortcutCommand.FindNext, "Journal suivant", "Modification")
+            new(BrowserCommand.ShowHistory, "Afficher le journal", "Présentation"),
+            new(BrowserCommand.FindNext, "Journal suivant", "Modification")
         ], [new(SettingsDestination.Search, "Recherche", "commandes de recherche")]);
 
         var commands = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "journal"), aliases)));
-        Assert.Contains(commands, row => row.Row.Command == ShortcutCommand.ShowHistory && row.Row.Title == "Afficher le journal");
-        Assert.DoesNotContain(commands, row => row.Row.Command == ShortcutCommand.FindNext);
+        Assert.Contains(commands, row => row.Row.Command == BrowserCommand.ShowHistory && row.Row.Title == "Afficher le journal");
+        Assert.DoesNotContain(commands, row => row.Row.Command == BrowserCommand.FindNext);
 
         var settings = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "commandes de recherche"), aliases)));
         var destination = Assert.Single(settings, row => row.Row.SettingsPage == SettingsDestination.Search.Name);
@@ -194,7 +194,7 @@ public sealed class PaletteMatchesTests {
     [InlineData(true)]
     [InlineData(false)]
     public void PaletteCommandLearnsInItsOriginSpaceAfterAcceptance(bool archivesTab) {
-        var command = archivesTab ? ShortcutCommand.ArchiveTab : ShortcutCommand.ShowHistory;
+        var command = archivesTab ? BrowserCommand.ArchiveTab : BrowserCommand.ShowHistory;
         var tab = Guid.NewGuid();
         var (session, spaceId) = PaletteSession([OpenTab(tab, "Notes", "https://notes.example/")]);
         var clock = new TestClock(DateTimeOffset.UtcNow);

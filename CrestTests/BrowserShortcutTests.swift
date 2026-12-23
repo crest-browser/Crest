@@ -41,7 +41,7 @@ final class BrowserShortcutTests: XCTestCase {
         let menus = try XCTUnwrap(app.mainMenu).items.compactMap(\.submenu)
         let items = menus.flatMap(\.items)
         let hide = try XCTUnwrap(items.first { $0.action == #selector(NSApplication.hide(_:)) })
-        let history = try XCTUnwrap(items.first { $0.representedObject as? ShortcutCommand == .showHistory })
+        let history = try XCTUnwrap(items.first { $0.representedObject as? BrowserCommand == .showHistory })
         let commandH = BrowserShortcut(key: .character("h"), modifiers: .command)
         XCTAssertEqual(BrowserShortcut(keyEquivalentOf: hide), commandH)
 

@@ -16,20 +16,20 @@ public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid WindowId, Guid Space
         if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope) return new([]);
         var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight));
         var platform = scope.Platform;
-        var menu = new MenuBuilder().Add(subject.Row(ShortcutCommand.NewTab));
+        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.NewTab));
         if (platform.SupportsCompactHeaderActions)
-            menu.Add(subject.Row(ShortcutCommand.NewWindow));
+            menu.Add(subject.Row(BrowserCommand.NewWindow));
         menu.Add(SpaceMenuAction.NewSavedFolder.Row(scope))
-            .Add(subject.Row(ShortcutCommand.CollapseAllFolders));
+            .Add(subject.Row(BrowserCommand.CollapseAllFolders));
         if (TidyIsReady) menu.Add(SpaceMenuAction.TidyOpenTabs.Row(scope, CanTidy));
-        menu.Add(subject.Row(ShortcutCommand.ShowHistory));
+        menu.Add(subject.Row(BrowserCommand.ShowHistory));
         if (platform.SupportsCompactHeaderActions && scope.IsPrivate)
             menu.Add(new MenuNoteRow(MenuLabel.PasswordsOffInPrivateBrowsing.Plain(), new SymbolMenuIcon("key.slash")));
         return menu.Add(SpaceMenuAction.ShowPasswords.Row(scope))
             .Add(SpaceMenuAction.ClosePrivateTabs.Row(scope))
             .Add(SpaceMenuAction.OpenSettings.Row(scope))
-            .Add(subject.Row(ShortcutCommand.ClearOtherTabs))
-            .Add(subject.Row(ShortcutCommand.ClearAllTabs))
+            .Add(subject.Row(BrowserCommand.ClearOtherTabs))
+            .Add(subject.Row(BrowserCommand.ClearAllTabs))
             .Build();
     }
 

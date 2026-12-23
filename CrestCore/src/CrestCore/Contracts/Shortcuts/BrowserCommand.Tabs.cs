@@ -4,10 +4,10 @@ using static CrestCore.Contracts.ShortcutModifiers;
 
 namespace CrestCore.Contracts;
 
-public sealed partial class ShortcutCommand {
+public sealed partial class BrowserCommand {
     #region Static Variables
 
-    public static readonly ShortcutCommand ToggleSelectedTabPinned = new(Kinds.ToggleSelectedTabPinned,
+    public static readonly BrowserCommand ToggleSelectedTabPinned = new(Kinds.ToggleSelectedTabPinned,
         name: "toggleSelectedTabPinned", ShortcutSection.Tabs, title: "Pin or Unpin Current Tab", symbol: "pin",
         shortcuts: Everywhere(Character("d", Command)), searchTerms: "favorite bookmark pin unpin",
         menuTitle: "Pin or Unpin Tab", availableWhen: (facts, _) => facts.ShownTab is not null,
@@ -17,7 +17,7 @@ public sealed partial class ShortcutCommand {
                 run.TryCommit(new TogglePin(run.WorkspaceId, space.Id, tab.Id), announcesRejection: true);
         });
 
-    public static readonly ShortcutCommand DuplicateTab = new(Kinds.DuplicateTab, name: "duplicateTab", ShortcutSection.Tabs,
+    public static readonly BrowserCommand DuplicateTab = new(Kinds.DuplicateTab, name: "duplicateTab", ShortcutSection.Tabs,
         title: "Duplicate Tab", symbol: "plus.square.on.square",
         availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false },
         perform: run => {
@@ -25,7 +25,7 @@ public sealed partial class ShortcutCommand {
                 run.TryCommit(new DuplicateTab(run.WorkspaceId, windowId, space.Id, tab.Id, Placement: null, Shows: true));
         });
 
-    public static readonly ShortcutCommand ReopenClosedTab = new(Kinds.ReopenClosedTab, name: "reopenClosedTab",
+    public static readonly BrowserCommand ReopenClosedTab = new(Kinds.ReopenClosedTab, name: "reopenClosedTab",
         ShortcutSection.Tabs, title: "Reopen Last Closed Tab", symbol: "arrow.uturn.backward",
         shortcuts: Everywhere(Character("t", Command | Shift)), menuTitle: "Reopen Closed Tab", paletteRest: 2,
         availableWhen: (facts, _) => facts.HasArchivedTabs, reservedFromPages: true,
@@ -36,7 +36,7 @@ public sealed partial class ShortcutCommand {
 
     // Clear keeps the tab the window shows. It is still stored under the name
     // it had when it cleared every open tab, since overrides are keyed by it.
-    public static readonly ShortcutCommand ClearOtherTabs = new(Kinds.ClearOtherTabs, name: "clearUnpinnedTabs",
+    public static readonly BrowserCommand ClearOtherTabs = new(Kinds.ClearOtherTabs, name: "clearUnpinnedTabs",
         ShortcutSection.Tabs, title: "Clear Other Tabs", symbol: "sparkles",
         shortcuts: Everywhere(Character("k", Command | Shift)), searchTerms: "clean archive unpinned open tabs",
         perform: run => {
@@ -49,7 +49,7 @@ public sealed partial class ShortcutCommand {
         });
 
     // The Mac gives ⌘E to opening extensions and moves archiving a modifier up.
-    public static readonly ShortcutCommand ArchiveTab = new(Kinds.ArchiveTab, name: "archiveTab", ShortcutSection.Tabs,
+    public static readonly BrowserCommand ArchiveTab = new(Kinds.ArchiveTab, name: "archiveTab", ShortcutSection.Tabs,
         title: "Archive Tab", symbol: "archivebox",
         shortcuts: [
             new(DevicePlatform.Desktop, Character("e", Command | Shift), YieldsToOverrides: true),
@@ -65,7 +65,7 @@ public sealed partial class ShortcutCommand {
         });
 
     // Windows' browsers move between tabs with Ctrl+PgUp and Ctrl+PgDn.
-    public static readonly ShortcutCommand PreviousTab = new(Kinds.PreviousTab, name: "previousTab", ShortcutSection.Tabs,
+    public static readonly BrowserCommand PreviousTab = new(Kinds.PreviousTab, name: "previousTab", ShortcutSection.Tabs,
         title: "Previous Tab", symbol: "chevron.up",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.UpArrow, Command | Option), Special(ShortcutSpecialKey.PageUp, Command)),
         searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true,
@@ -73,7 +73,7 @@ public sealed partial class ShortcutCommand {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentTab(windowId, AdjacentDirection.Previous));
         });
 
-    public static readonly ShortcutCommand NextTab = new(Kinds.NextTab, name: "nextTab", ShortcutSection.Tabs,
+    public static readonly BrowserCommand NextTab = new(Kinds.NextTab, name: "nextTab", ShortcutSection.Tabs,
         title: "Next Tab", symbol: "chevron.down",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.DownArrow, Command | Option), Special(ShortcutSpecialKey.PageDown, Command)),
         searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true,
@@ -82,7 +82,7 @@ public sealed partial class ShortcutCommand {
         });
 
     // The Mac's ⌃Tab is Ctrl+Tab on Windows, whose Windows key and Tab is the system's.
-    public static readonly ShortcutCommand MostRecentTab = new(Kinds.MostRecentTab, name: "mostRecentTab",
+    public static readonly BrowserCommand MostRecentTab = new(Kinds.MostRecentTab, name: "mostRecentTab",
         ShortcutSection.Tabs, title: "Most Recent Tab", symbol: "arrow.left.arrow.right",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.Tab, Control), Special(ShortcutSpecialKey.Tab, Command)),
         searchTerms: "toggle recent switch tabs", reservedFromPages: true, recentTabDirection: AdjacentDirection.Next,
@@ -90,7 +90,7 @@ public sealed partial class ShortcutCommand {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowMostRecentTab(windowId));
         });
 
-    public static readonly ShortcutCommand MostRecentTabBackward = new(Kinds.MostRecentTabBackward,
+    public static readonly BrowserCommand MostRecentTabBackward = new(Kinds.MostRecentTabBackward,
         name: "mostRecentTabBackward", ShortcutSection.Tabs, title: "Most Recent Tab Backward",
         symbol: "arrow.left.arrow.right",
         shortcuts: [
@@ -104,17 +104,17 @@ public sealed partial class ShortcutCommand {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowLeastRecentTab(windowId));
         });
 
-    public static readonly ShortcutCommand SelectTab1 = SelectingTab(name: "selectTab1", number: 1);
-    public static readonly ShortcutCommand SelectTab2 = SelectingTab(name: "selectTab2", number: 2);
-    public static readonly ShortcutCommand SelectTab3 = SelectingTab(name: "selectTab3", number: 3);
-    public static readonly ShortcutCommand SelectTab4 = SelectingTab(name: "selectTab4", number: 4);
-    public static readonly ShortcutCommand SelectTab5 = SelectingTab(name: "selectTab5", number: 5);
-    public static readonly ShortcutCommand SelectTab6 = SelectingTab(name: "selectTab6", number: 6);
-    public static readonly ShortcutCommand SelectTab7 = SelectingTab(name: "selectTab7", number: 7);
-    public static readonly ShortcutCommand SelectTab8 = SelectingTab(name: "selectTab8", number: 8);
-    public static readonly ShortcutCommand SelectTab9 = SelectingTab(name: "selectTab9", number: 9);
+    public static readonly BrowserCommand SelectTab1 = SelectingTab(name: "selectTab1", number: 1);
+    public static readonly BrowserCommand SelectTab2 = SelectingTab(name: "selectTab2", number: 2);
+    public static readonly BrowserCommand SelectTab3 = SelectingTab(name: "selectTab3", number: 3);
+    public static readonly BrowserCommand SelectTab4 = SelectingTab(name: "selectTab4", number: 4);
+    public static readonly BrowserCommand SelectTab5 = SelectingTab(name: "selectTab5", number: 5);
+    public static readonly BrowserCommand SelectTab6 = SelectingTab(name: "selectTab6", number: 6);
+    public static readonly BrowserCommand SelectTab7 = SelectingTab(name: "selectTab7", number: 7);
+    public static readonly BrowserCommand SelectTab8 = SelectingTab(name: "selectTab8", number: 8);
+    public static readonly BrowserCommand SelectTab9 = SelectingTab(name: "selectTab9", number: 9);
 
-    public static readonly ShortcutCommand SplitWithNextTab = new(Kinds.SplitWithNextTab, name: "splitWithNextTab",
+    public static readonly BrowserCommand SplitWithNextTab = new(Kinds.SplitWithNextTab, name: "splitWithNextTab",
         ShortcutSection.Tabs, title: "Split With Next Tab", symbol: "rectangle.split.2x1",
         searchTerms: "split view cards side by side columns",
         availableWhen: (facts, _) => facts.HasSplitCandidate,
@@ -130,14 +130,14 @@ public sealed partial class ShortcutCommand {
     // zoom and ⌘W already closes the focused card. On Windows the same keys
     // move between virtual desktops, so the cards there wait for keys a
     // person chooses.
-    public static readonly ShortcutCommand FocusNextSplitCard = new(Kinds.FocusNextSplitCard, name: "focusNextSplitCard",
+    public static readonly BrowserCommand FocusNextSplitCard = new(Kinds.FocusNextSplitCard, name: "focusNextSplitCard",
         ShortcutSection.Tabs, title: "Focus Next Split Card", symbol: "rectangle.righthalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.RightArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Next, run));
 
-    public static readonly ShortcutCommand FocusPreviousSplitCard = new(Kinds.FocusPreviousSplitCard,
+    public static readonly BrowserCommand FocusPreviousSplitCard = new(Kinds.FocusPreviousSplitCard,
         name: "focusPreviousSplitCard", ShortcutSection.Tabs, title: "Focus Previous Split Card",
         symbol: "rectangle.lefthalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.LeftArrow, Control | Command), windows: null),
@@ -145,7 +145,7 @@ public sealed partial class ShortcutCommand {
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
         perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Previous, run));
 
-    public static readonly ShortcutCommand RemoveTabFromSplit = new(Kinds.RemoveTabFromSplit, name: "removeTabFromSplit",
+    public static readonly BrowserCommand RemoveTabFromSplit = new(Kinds.RemoveTabFromSplit, name: "removeTabFromSplit",
         ShortcutSection.Tabs, title: "Remove Tab From Split", symbol: "minus.rectangle",
         searchTerms: "split view card remove leave unsplit",
         availableWhen: ShowingSplit,
@@ -154,7 +154,7 @@ public sealed partial class ShortcutCommand {
                 run.TryCommit(new LeaveSplit(run.WorkspaceId, space.Id, tab.Id));
         });
 
-    public static readonly ShortcutCommand SeparateSplitTabs = new(Kinds.SeparateSplitTabs, name: "separateSplitTabs",
+    public static readonly BrowserCommand SeparateSplitTabs = new(Kinds.SeparateSplitTabs, name: "separateSplitTabs",
         ShortcutSection.Tabs, title: "Separate All Tabs", symbol: "rectangle.split.2x1.slash",
         shortcuts: ElseOnWindows(Character("u", Command | Option), windows: null),
         searchTerms: "split view break up unsplit separate cards",
@@ -170,14 +170,14 @@ public sealed partial class ShortcutCommand {
     // is on screen; the menu items carrying it are disabled otherwise. Which
     // way a card can move depends on the layout's direction, which the shell
     // passes in `CommandContext.LayoutDirection`.
-    public static readonly ShortcutCommand MoveSplitCardLeft = new(Kinds.MoveSplitCardLeft, name: "moveSplitCardLeft",
+    public static readonly BrowserCommand MoveSplitCardLeft = new(Kinds.MoveSplitCardLeft, name: "moveSplitCardLeft",
         ShortcutSection.Tabs, title: "Move Split Card Left", symbol: "arrow.left.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
         availableWhen: ShowingSplit,
         perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.LeftOffset, run));
 
-    public static readonly ShortcutCommand MoveSplitCardRight = new(Kinds.MoveSplitCardRight, name: "moveSplitCardRight",
+    public static readonly BrowserCommand MoveSplitCardRight = new(Kinds.MoveSplitCardRight, name: "moveSplitCardRight",
         ShortcutSection.Tabs, title: "Move Split Card Right", symbol: "arrow.right.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
@@ -185,7 +185,7 @@ public sealed partial class ShortcutCommand {
         perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.RightOffset, run));
 
     // It came after people could customize, so it waits for the keys a person chooses.
-    public static readonly ShortcutCommand ToggleSelectedTabSaved = new(Kinds.ToggleSelectedTabSaved,
+    public static readonly BrowserCommand ToggleSelectedTabSaved = new(Kinds.ToggleSelectedTabSaved,
         name: "toggleSelectedTabSaved", ShortcutSection.Tabs, title: "Save or Unsave Current Tab", symbol: "bookmark",
         searchTerms: "saved tabs keep bookmark unsave current", menuTitle: "Save or Unsave Tab",
         availableWhen: (facts, _) => facts.ShownTab is { IsStartPage: false },
@@ -202,7 +202,7 @@ public sealed partial class ShortcutCommand {
 
     // Clear with Option: it archives the shown tab too. It came after people
     // could customize, so it yields to keys someone already chose.
-    public static readonly ShortcutCommand ClearAllTabs = new(Kinds.ClearAllTabs, name: "clearAllTabs", ShortcutSection.Tabs,
+    public static readonly BrowserCommand ClearAllTabs = new(Kinds.ClearAllTabs, name: "clearAllTabs", ShortcutSection.Tabs,
         title: "Clear All Tabs", symbol: "sparkles",
         shortcuts: [.. DevicePlatform.All.Select(platform =>
             new ShortcutDefault(platform, Character("k", Command | Shift | Option), YieldsToOverrides: true))],
@@ -220,7 +220,7 @@ public sealed partial class ShortcutCommand {
     // Pages report navigations without republishing the window, so the
     // platform checks the live tab. It came after people could customize, so
     // it waits for the keys a person chooses.
-    public static readonly ShortcutCommand ReturnToSavedAddress = new(Kinds.ReturnToSavedAddress,
+    public static readonly BrowserCommand ReturnToSavedAddress = new(Kinds.ReturnToSavedAddress,
         name: "returnToSavedAddress", ShortcutSection.Tabs, title: "Return to Saved URL", symbol: "arrow.uturn.backward",
         searchTerms: "reset tab original pinned saved home address",
         availableWhen: (facts, _) => facts.ShownTab is { SavedAddress: not null },
@@ -232,7 +232,7 @@ public sealed partial class ShortcutCommand {
     #region Actions - Tabs
 
     /// ⌘1–⌘9 select the Nth stop of the shown Space's sidebar.
-    private static ShortcutCommand SelectingTab(string name, int number) => new(Kinds.SelectNumbered, name, ShortcutSection.Tabs,
+    private static BrowserCommand SelectingTab(string name, int number) => new(Kinds.SelectNumbered, name, ShortcutSection.Tabs,
         title: "Select Tab %lld", symbol: "square.on.square",
         perform: run => NumberedSelectionTarget.Tab.Select(run, number),
         shortcuts: Everywhere(Character(Digit(number), Command)),

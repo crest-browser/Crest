@@ -77,13 +77,13 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
         }
     }
 
-    func canRun(_ command: ShortcutCommand) -> Bool {
+    func canRun(_ command: BrowserCommand) -> Bool {
         actions.canPerform(command)
     }
 
     /// Runs `command` once AppKit has let go of the control that asked, so a
     /// command that opens a panel or a sheet opens over the window.
-    func run(_ command: ShortcutCommand) {
+    func run(_ command: BrowserCommand) {
         let actions = actions
         Task { @MainActor in
             await Task.yield()
@@ -91,7 +91,7 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
         }
     }
 
-    func shortcut(for command: ShortcutCommand) -> BrowserShortcut? {
+    func shortcut(for command: BrowserCommand) -> BrowserShortcut? {
         shortcuts?.shortcut(for: command) ?? command.defaultShortcut
     }
 

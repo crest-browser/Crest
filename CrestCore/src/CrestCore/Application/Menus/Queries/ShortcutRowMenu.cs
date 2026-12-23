@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 /// giving back its default, and, for a command a person may choose it for,
 /// who answers its keys while a website uses them too. A command this device
 /// does not offer answers no rows.
-public sealed record ShortcutRowMenu(ShortcutCommand Command) : Query<MenuAnswer> {
+public sealed record ShortcutRowMenu(BrowserCommand Command) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {

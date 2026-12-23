@@ -1,9 +1,9 @@
 import {
+    BrowserCommand,
     type CommandPageFacts,
     type Intent,
     NumberedSelectionTarget,
     PerformCommand,
-    ShortcutCommand,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
@@ -99,7 +99,7 @@ export class WindowCommands {
      * started asks for its Space as it lands; a command run before then asks
      * at once, and runs once the window shows that Space.
      */
-    public run(command: ShortcutCommand, keys: ShortcutKeys | null = null): void {
+    public run(command: BrowserCommand, keys: ShortcutKeys | null = null): void {
         const shows = SpacePager.shared.commitNow();
         if (shows) {
             void shows.then(() => this.perform(command, keys, false));
@@ -109,7 +109,7 @@ export class WindowCommands {
     }
 
     /** Runs a picked command through the same owner and reports the core's acceptance. */
-    public runFromPalette(command: ShortcutCommand): Promise<boolean> {
+    public runFromPalette(command: BrowserCommand): Promise<boolean> {
         return this.perform(command, null, true);
     }
 
@@ -130,7 +130,7 @@ export class WindowCommands {
         this.peek.closeFromKeyboard();
     }
 
-    private async perform(command: ShortcutCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
+    private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
         if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
         if (this.recentTabs.press(command, keys)) {
             this.palette.dismiss();
@@ -153,7 +153,7 @@ export class WindowCommands {
             accepted &&
             spaceAfter &&
             spaceAfter === spaceBefore &&
-            (command === ShortcutCommand.nextTab || command === ShortcutCommand.previousTab)
+            (command === BrowserCommand.nextTab || command === BrowserCommand.previousTab)
         ) {
             const tabBefore = windowBefore?.shownTabs.find((shown) => shown.spaceId === spaceBefore)?.tabId;
             const tabAfter = windowAfter.shownTabs.find((shown) => shown.spaceId === spaceAfter)?.tabId;
@@ -162,7 +162,7 @@ export class WindowCommands {
         return accepted;
     }
 
-    private isSpaceShortcut(command: ShortcutCommand): boolean {
+    private isSpaceShortcut(command: BrowserCommand): boolean {
         return command.selects === NumberedSelectionTarget.space || command.spaceDirection !== null;
     }
 
@@ -171,8 +171,8 @@ export class WindowCommands {
      * closeTabOrWindow does: an open palette, then a Peek over the tab. Neither
      * is the core's, so the core's rule for the tab comes after.
      */
-    private putsAwayWhatIsInFront(command: ShortcutCommand, fromPalette: boolean): boolean {
-        if (command !== ShortcutCommand.closeTabOrWindow) return false;
+    private putsAwayWhatIsInFront(command: BrowserCommand, fromPalette: boolean): boolean {
+        if (command !== BrowserCommand.closeTabOrWindow) return false;
         if (!fromPalette && this.palette.isOpen) {
             this.palette.dismiss();
             return true;
@@ -182,7 +182,7 @@ export class WindowCommands {
 
     /** The keys `command` is bound to, which the sidebar selection answers before any command. */
     private selectionKey(
-        command: ShortcutCommand,
+        command: BrowserCommand,
     ): { code: number; control: boolean; shift: boolean; alt: boolean } | null {
         const bound = this.session.core.state.shortcuts?.bindings.find((binding) => binding.command === command)?.keys;
         const keys = bound ? new ShortcutKeys(bound) : null;

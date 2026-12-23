@@ -71,11 +71,11 @@ protocol SiteControlsPlatform: AnyObject {
     /// Runs `action` on the page.
     func run(_ action: SiteControlAction)
     /// Whether `command` can run on the page now.
-    func canRun(_ command: ShortcutCommand) -> Bool
+    func canRun(_ command: BrowserCommand) -> Bool
     /// Runs `command` on the page, as its menu item or keys do.
-    func run(_ command: ShortcutCommand)
+    func run(_ command: BrowserCommand)
     /// The keys `command` runs by on this device, as the person set them.
-    func shortcut(for command: ShortcutCommand) -> BrowserShortcut?
+    func shortcut(for command: BrowserCommand) -> BrowserShortcut?
 
     /// Opens the page's address in `space`, as a Quick Window there.
     func openPage(in space: SpaceModel)

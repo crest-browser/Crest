@@ -575,7 +575,7 @@ public sealed class TabLifecycleIntentTests {
         var start = Guid.NewGuid();
         device.Send(new ShowStartPage(device.Workspace, window, fixture.Space, start, OutsideSplits: true));
 
-        device.Send(new PerformCommand(ShortcutCommand.CloseTabOrWindow, ContextFor(window)));
+        device.Send(new PerformCommand(BrowserCommand.CloseTabOrWindow, ContextFor(window)));
 
         Assert.Equal(showedVisibleTab ? fixture.LooseSaved : (Guid?)null, device.Tab(window, fixture.Space));
         var space = device.Authority.Current.KnownSpace(fixture.Space);

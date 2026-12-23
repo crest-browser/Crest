@@ -3,7 +3,7 @@ import Foundation
 /// What this process makes of the core's command catalog: which commands the
 /// device offers, each command's default keys here, and the numbered commands
 /// by position.
-extension ShortcutCommand {
+extension BrowserCommand {
     // MARK: - Variables
 
     /// Crest's default keys for the command on this device.
@@ -30,13 +30,13 @@ extension ShortcutCommand {
 
     /// The command that selects the `number`th item of `target`, counting from
     /// one. What it reaches is the core's `NumberedSelections` answer.
-    static func selecting(_ target: NumberedSelectionTarget, number: Int) -> ShortcutCommand? {
+    static func selecting(_ target: NumberedSelectionTarget, number: Int) -> BrowserCommand? {
         all.first { $0.selects == target && $0.number == number }
     }
 }
 
 // MARK: - Identifiable
 
-extension ShortcutCommand: Identifiable {
+extension BrowserCommand: Identifiable {
     var id: String { name }
 }

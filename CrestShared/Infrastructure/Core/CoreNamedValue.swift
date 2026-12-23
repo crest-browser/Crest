@@ -99,7 +99,7 @@ extension SelectedTabStyle: CoreNamedValue {}
 
 extension SetupEntry: CoreNamedValue {}
 
-extension ShortcutCommand: CoreNamedValue {}
+extension BrowserCommand: CoreNamedValue {}
 
 extension ShortcutSpecialKey: CoreNamedValue {}
 

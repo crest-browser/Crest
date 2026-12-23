@@ -39,24 +39,24 @@ final class BrowserShortcutSettingsModel {
     }
 
     func shortcut(
-        for command: ShortcutCommand
+        for command: BrowserCommand
     ) -> BrowserShortcut? {
         shortcuts.shortcut(for: command)
     }
 
-    func isCustomized(_ command: ShortcutCommand) -> Bool {
+    func isCustomized(_ command: BrowserCommand) -> Bool {
         shortcuts.isCustomized(command)
     }
 
-    func preference(for command: ShortcutCommand) -> ShortcutPreference {
+    func preference(for command: BrowserCommand) -> ShortcutPreference {
         shortcuts.preference(for: command)
     }
 
-    func choosesPreference(_ command: ShortcutCommand) -> Bool {
+    func choosesPreference(_ command: BrowserCommand) -> Bool {
         shortcuts.choosesPreference(command)
     }
 
-    func choose(_ preference: ShortcutPreference, for command: ShortcutCommand) {
+    func choose(_ preference: ShortcutPreference, for command: BrowserCommand) {
         shortcuts.choose(preference, for: command)
     }
 
@@ -73,7 +73,7 @@ final class BrowserShortcutSettingsModel {
         {
             return cachedGroups
         }
-        let matches: [ShortcutCommand]
+        let matches: [BrowserCommand]
         if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             matches = offered
         } else {
@@ -85,7 +85,7 @@ final class BrowserShortcutSettingsModel {
                 ) ? command : nil
             }
         }
-        var bySection: [ShortcutSection: [ShortcutCommand]] = [:]
+        var bySection: [ShortcutSection: [BrowserCommand]] = [:]
         for command in matches {
             bySection[command.section, default: []].append(command)
         }
@@ -110,7 +110,7 @@ final class BrowserShortcutSettingsModel {
 
     func record(
         _ shortcut: BrowserShortcut?,
-        for command: ShortcutCommand
+        for command: BrowserCommand
     ) {
         guard let shortcut else {
             shortcuts.clearShortcut(for: command)
@@ -135,7 +135,7 @@ final class BrowserShortcutSettingsModel {
         pendingConflict = nil
     }
 
-    func reset(_ command: ShortcutCommand) {
+    func reset(_ command: BrowserCommand) {
         shortcuts.reset(command)
         validationIssue = nil
     }

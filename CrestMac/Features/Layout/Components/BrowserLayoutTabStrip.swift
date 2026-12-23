@@ -277,7 +277,7 @@ struct BrowserLayoutTabStrip: View {
     /// Opens the layout editor, in a window that has one.
     @ViewBuilder private var customizeLayoutButton: some View {
         if let commands = windowCommands?.actions {
-            Button(ShortcutCommand.customizeLayout) { commands.perform(.customizeLayout) }
+            Button(BrowserCommand.customizeLayout) { commands.perform(.customizeLayout) }
                 .disabled(!commands.canPerform(.customizeLayout))
         }
     }

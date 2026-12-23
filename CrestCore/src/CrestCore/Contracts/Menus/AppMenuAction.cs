@@ -34,9 +34,9 @@ public sealed class AppMenuAction {
     /// Translates the whole page the window shows, offered while the
     /// translation toolbar is and enabled while it can show.
     public static readonly AppMenuAction TranslatePage = new(name: "translatePage", MenuLabel.TranslatePage, symbol: "translate",
-        keys: null, offers: subject => subject.Offers(ShortcutCommand.ToggleTranslationToolbar),
+        keys: null, offers: subject => subject.Offers(BrowserCommand.ToggleTranslationToolbar),
         allows: subject => subject.Commands.ShownPage is not null
-            && subject.Commands.Allows(ShortcutCommand.ToggleTranslationToolbar),
+            && subject.Commands.Allows(BrowserCommand.ToggleTranslationToolbar),
         perform: (subject, turn) => turn.Request(new TranslateHostPage(subject.Commands.ShownPage!.Id)));
 
     public static IReadOnlyList<AppMenuAction> All { get; } =

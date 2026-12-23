@@ -19,7 +19,7 @@ public sealed record NumberedSelections(Guid WindowId) : Query<NumberedSelection
         IReadOnlyList<Guid> stops = Device.Available(session, spaceId) is { } space
             ? app.Device.Drawn(space).Stops().Tabs : [];
         var choices = new NumberedChoices(spaceId, stops, [.. Window.Showable(session).Select(showable => showable.Id)]);
-        return new([.. ShortcutCommand.All.Select(command => command.Selecting(choices)).OfType<NumberedSelection>()]);
+        return new([.. BrowserCommand.All.Select(command => command.Selecting(choices)).OfType<NumberedSelection>()]);
     }
 
     #endregion

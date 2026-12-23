@@ -4,7 +4,7 @@ using CrestCore.Domain;
 namespace CrestCore.Contracts;
 
 /// Leaves `Command` without a chord.
-public sealed record UnassignShortcut(ShortcutCommand Command) : ShortcutIntent {
+public sealed record UnassignShortcut(BrowserCommand Command) : ShortcutIntent {
     #region Actions - Device
 
     internal override void Apply(Device device, CoreTurn turn) =>

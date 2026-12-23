@@ -24,7 +24,7 @@ public sealed class DockMenuTests {
         app.Send(new OpenTab(privateWorkspace, privateWindow, privateSpace.Id, Guid.NewGuid(),
             new TabContent("https://private.example/", null, "Private page"), TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
 
-        Assert.Equal([ShortcutCommand.NewWindow, ShortcutCommand.NewQuickWindow, ShortcutCommand.NewPrivateWindow],
+        Assert.Equal([BrowserCommand.NewWindow, BrowserCommand.NewQuickWindow, BrowserCommand.NewPrivateWindow],
             app.Query(new TaskbarCommands()).Select(choice => choice.Command));
     }
 

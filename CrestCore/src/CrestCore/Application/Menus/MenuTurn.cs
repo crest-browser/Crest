@@ -64,7 +64,7 @@ internal sealed class MenuTurn {
     #region Actions - Committing
 
     /// Runs `command` as `PerformCommand` runs it, in this turn.
-    internal void Perform(ShortcutCommand command) => CommandExecution.Create(Turn, Context).Perform(command);
+    internal void Perform(BrowserCommand command) => CommandExecution.Create(Turn, Context).Perform(command);
 
     /// Commits `intent` when the session would take it, and answers whether
     /// it did. A refusal is announced when `announces`, and changes nothing.

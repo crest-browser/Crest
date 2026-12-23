@@ -4,7 +4,7 @@ namespace CrestCore.Contracts;
 
 /// Who answers the command `Command`'s keys while a page uses them too,
 /// chosen from its shortcut row's menu.
-public sealed record ShortcutPreferenceChoice(ShortcutCommand Command, ShortcutPreference Preference) : MenuChoice {
+public sealed record ShortcutPreferenceChoice(BrowserCommand Command, ShortcutPreference Preference) : MenuChoice {
     #region Actions - Menus
 
     /// A row for each preference `binding`'s command may take, the one it

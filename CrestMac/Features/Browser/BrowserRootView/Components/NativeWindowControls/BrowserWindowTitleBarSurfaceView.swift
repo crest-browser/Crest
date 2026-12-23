@@ -47,7 +47,7 @@ final class BrowserWindowTitleBarSurfaceView: NSView {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let layoutCommands else { return nil }
-        let command = ShortcutCommand.customizeLayout
+        let command = BrowserCommand.customizeLayout
         let item = NSMenuItem(
             title: String(localized: command.menuTitle ?? command.title), action: #selector(customizeLayout),
             keyEquivalent: "")
