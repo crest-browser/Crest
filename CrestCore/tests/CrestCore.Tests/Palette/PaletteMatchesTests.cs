@@ -152,6 +152,21 @@ public sealed class PaletteMatchesTests {
         Assert.Equal([FixedShortcut.Quit], device.Query(new FindShortcuts("quitter", ShortcutFilter.SetBySystem)).Fixed);
     }
 
+    /// A section's name lists the whole section among the shortcuts, without
+    /// a note on each row, and a key is found by its short form.
+    [Fact]
+    public void AShortcutIsFoundByItsSectionAndByAKeysShortForm() {
+        using var app = new CrestApp();
+        IReadOnlyList<CommandMatch> Listed(string text) => app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        var offered = Listed("").Select(match => match.Command).ToList();
+        foreach (var section in new[] { CommandSection.Library, CommandSection.CopyAndShare, CommandSection.Privacy }) {
+            var found = Listed(section.Title.ToLowerInvariant()).Where(match => match.Command.Section == section).ToList();
+            Assert.Equal(offered.Where(command => command.Section == section), found.Select(match => match.Command));
+            Assert.All(found, match => Assert.Null(match.FoundBy));
+        }
+        Assert.Equal(Listed("command y"), Listed("cmd y"));
+    }
+
     /// Every search of commands leaves out a name that only holds the letters
     /// typed scattered, once another is named, and finds it where none is.
     [Fact]
