@@ -19,6 +19,8 @@ struct BrowserReloadControl: View {
         width: CrestLayout.minimumHitTarget,
         height: CrestLayout.minimumHitTarget
     )
+    /// How far the menu's control lies over the button's end.
+    var menuOverlap: CGFloat = 0
     /// How far past the control its presses reach, the button's and its
     /// menu's meeting where they do.
     var pressReach = EdgeInsets()
@@ -36,7 +38,7 @@ struct BrowserReloadControl: View {
     @State private var turnedAt: ContinuousClock.Instant?
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: -menuOverlap) {
             Button(action: performPrimaryAction) {
                 BrowserReloadFeedbackIcon(
                     systemName: symbolName,
