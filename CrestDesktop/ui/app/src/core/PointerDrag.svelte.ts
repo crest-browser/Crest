@@ -11,6 +11,8 @@ export interface PointerPlace {
 
 /** What a drag moves: it measures, draws and places it, while `PointerDrag` runs the gesture. */
 export interface PointerDragSource {
+    /** Whether `pressed` can be carried at all. A press that cannot stays a plain click, and its pointer stays free. */
+    canLift(pressed: HTMLElement): boolean;
     /**
      * Lifts what `pressed` shows, pressed at `start`, and answers the element
      * that holds the pointer while it travels: `pressed` itself, unless
@@ -95,6 +97,7 @@ export class PointerDrag {
         this.cancel();
         this.endedDrag = false;
         const pressed = event.currentTarget;
+        if (!this.source.canLift(pressed)) return;
         const { pointerId } = event;
         const start = { x: event.clientX, y: event.clientY };
         const press: HeldPress = {

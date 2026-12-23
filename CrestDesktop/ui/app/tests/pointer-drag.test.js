@@ -8,6 +8,7 @@ let drag;
 let tile;
 let calls;
 let dropWait;
+let liftable;
 
 before(async () => {
     server = await createServer({
@@ -56,8 +57,10 @@ beforeEach(async () => {
     tile = new Tile();
     calls = [];
     dropWait = undefined;
+    liftable = true;
     drag = new PointerDrag(
         {
+            canLift: () => liftable,
             lift: (pressed) => {
                 calls.push("lift");
                 return pressed;
@@ -92,6 +95,21 @@ test("a press that never lifts stays a click and leaves Escape to the window", (
     press(10, 10);
     assert.equal(send(window, "keydown", { key: "Escape" }).defaultPrevented, false);
     pointer("pointerup", 11, 10);
+    assert.deepEqual(calls, []);
+    assert.equal(drag.activates(click), true);
+});
+
+test("a press that cannot be carried leaves the pointer free and stays a click, even after a drag", async () => {
+    press(10, 10);
+    pointer("pointermove", 20, 10);
+    pointer("pointerup", 20, 10);
+    await settled();
+    calls = [];
+    liftable = false;
+    press(10, 10);
+    assert.equal(tile.held, null);
+    pointer("pointermove", 60, 10);
+    pointer("pointerup", 60, 10);
     assert.deepEqual(calls, []);
     assert.equal(drag.activates(click), true);
 });

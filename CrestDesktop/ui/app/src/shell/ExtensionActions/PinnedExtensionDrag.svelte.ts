@@ -86,10 +86,13 @@ export class PinnedExtensionDrag implements PointerDragSource {
         if (this.context.live) this.pointer.begin(event);
     }
 
+    /** A tile alone on its strip has nowhere to go. */
+    public canLift(pressed: HTMLElement): boolean {
+        return this.tilesBeside(pressed).length > 1;
+    }
+
     public lift(pressed: HTMLElement, start: PointerPlace): Element | null {
-        const tiles = Array.from(
-            pressed.parentElement?.querySelectorAll<HTMLButtonElement>("[data-extension-pin]") ?? [],
-        );
+        const tiles = this.tilesBeside(pressed);
         const [first, second] = tiles;
         const source = tiles.findIndex((tile) => tile === pressed);
         if (!first || !second || source < 0) return null;
@@ -141,6 +144,11 @@ export class PinnedExtensionDrag implements PointerDragSource {
 
     public putBack(): void {
         this.drag = null;
+    }
+
+    /** The tiles of the strip `pressed` is on, itself included, in order. */
+    private tilesBeside(pressed: HTMLElement): HTMLButtonElement[] {
+        return Array.from(pressed.parentElement?.querySelectorAll<HTMLButtonElement>("[data-extension-pin]") ?? []);
     }
 
     // #endregion
