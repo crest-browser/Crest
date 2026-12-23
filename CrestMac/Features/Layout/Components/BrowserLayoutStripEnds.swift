@@ -23,13 +23,16 @@ struct BrowserLayoutStripEnds: ViewModifier {
 
     @State private var overflow = Overflow()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
 
     // MARK: - Actions - Drawing
 
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Overflow.self) { geometry in
-                let visible = geometry.visibleRect
+                // Counted from the left, while the ends stand by the reading.
+                let visible = geometry.visibleRect.mirrored(
+                    in: geometry.contentSize.width, reading: layoutDirection)
                 let length = isAcross ? geometry.contentSize.width : geometry.contentSize.height
                 return Overflow(
                     leading: (isAcross ? visible.minX : visible.minY) > 0.5,
@@ -52,6 +55,7 @@ struct BrowserLayoutStripEnds: ViewModifier {
         let inward = UnitPoint(x: 1 - edge.x, y: 1 - edge.y)
         return ZStack {
             LinearGradient(colors: [.clear, .black], startPoint: edge, endPoint: inward)
+                .flipsForRightToLeftLayoutDirection(true)
             Rectangle().opacity(fades ? 0 : 1)
         }
         .frame(width: isAcross ? Self.fadeLength : nil, height: isAcross ? nil : Self.fadeLength)
