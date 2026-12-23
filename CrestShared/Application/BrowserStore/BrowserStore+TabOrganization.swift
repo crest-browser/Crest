@@ -10,7 +10,8 @@ extension BrowserStore {
     func togglePin(_ id: UUID) throws(Rejection) -> Bool {
         guard let space = shownSpace else { return false }
         if space.shownTab(id)?.placement != .pinned, refusesPin() { return false }
-        try family.commit(TogglePin(workspaceID: family.workspaceID, spaceID: space.id, tabID: id), from: self)
+        try family.commit(
+            TogglePin(workspaceID: family.workspaceID, spaceID: space.id, tabID: id, windowID: windowID), from: self)
         return true
     }
 

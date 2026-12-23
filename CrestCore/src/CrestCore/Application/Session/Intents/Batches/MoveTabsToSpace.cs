@@ -12,7 +12,7 @@ namespace CrestCore.Contracts;
 /// moved, or else the first moved tab.
 /// Refused with `AlreadyInSpace` for the Space they are in,
 /// `CannotMoveSplitAcrossSpaces` for a split member, and `PinnedTabsFull` when
-/// the destination cannot hold them all.
+/// the destination cannot hold them all, whatever the window's layout holds.
 public sealed record MoveTabsToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection, Guid DestinationSpaceId)
     : SessionIntent(WorkspaceId) {
     #region Actions - Session

@@ -48,6 +48,20 @@ public sealed partial class NativeSessionAuthority {
 
     #endregion
 
+    #region Actions - Pins
+
+    /// Refuses with `PinnedTabsFull` an edit asked for in `windowId` that left
+    /// `edited` with more pinned tabs than the `held` it had before, when the
+    /// window's layout has no room for them. An edit that names no window
+    /// keeps only the limit every Space has.
+    internal void RequirePinRoom(Guid? windowId, int held, BrowserTabCollection edited) {
+        int more = edited.PinnedCount - held;
+        if (more <= 0 || device?.RoomForPins(workspaceId, windowId, held) is not { } room || room.Holds(more)) return;
+        throw new Rejected(new PinnedTabsFull(room.Capacity));
+    }
+
+    #endregion
+
     #region Actions - Split identity
 
     /// A split's name, icon, tint, collapses or opening, which only a split of two or

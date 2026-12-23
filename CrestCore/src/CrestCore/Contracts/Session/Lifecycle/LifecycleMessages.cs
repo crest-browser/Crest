@@ -51,7 +51,8 @@ public sealed record LastStartPage(Guid TabId) : Rejection;
 /// The Space has no open tab to clear.
 public sealed record NoCurrentTabs(Guid SpaceId) : Rejection;
 
-/// The Space already pins `Capacity` tabs, so it pins no more.
+/// The Space, or the layout of the window that asked, has room for `Capacity`
+/// pinned tabs, and pinning more would pass it.
 public sealed record PinnedTabsFull(int Capacity) : Rejection {
     #region Variables
 

@@ -12,9 +12,9 @@ namespace CrestCore.Contracts;
 /// manager, it moves to the destination and shows the moved tab. Saved with the
 /// sync journal before the intent returns. Refused with `AlreadyInSpace` for
 /// the Space the tab is in, with `TabLimitReached` or `PinnedTabsFull` when the
-/// destination has no room, and with `UnknownFolder` or
-/// `InvalidFolderPlacement` for a folder that is not there or not in the
-/// section.
+/// destination has no room, whatever the window's layout holds, and with
+/// `UnknownFolder` or `InvalidFolderPlacement` for a folder that is not there
+/// or not in the section.
 public sealed record MoveTabToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, Guid DestinationSpaceId,
     TabPlacement? Placement, Guid? FolderId, Guid? BeforeTabId) : SessionIntent(WorkspaceId) {
     #region Actions - Session

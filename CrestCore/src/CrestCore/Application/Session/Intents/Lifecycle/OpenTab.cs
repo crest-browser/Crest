@@ -19,8 +19,8 @@ namespace CrestCore.Contracts;
 /// behind the one that window shows, which a close returns to once it has
 /// walked the tabs opened behind it, and the window's recent tabs list it
 /// when the person or their page opened it. Refused with `TabLimitReached` or
-/// `PinnedTabsFull` when the Space or the section is full, and with
-/// `UnsupportedAddress` for an address a page cannot load.
+/// `PinnedTabsFull` when the Space, the section or the window's room for pins
+/// is full, and with `UnsupportedAddress` for an address a page cannot load.
 public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, TabContent Content, TabPlacement Placement,
     Guid? AfterTabId, bool Shows, TabOpening Opening) : SessionIntent(WorkspaceId) {
     #region Variables
@@ -40,6 +40,7 @@ public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid
         if (turn.Basis.Spaces.Any(candidate => candidate.Tabs.Any(tab => tab.Id == TabId)))
             throw new Rejected(new TabAlreadyExists(TabId));
         var edited = BrowserTabCollection.Restore(space);
+        int pinned = edited.PinnedCount;
         var tab = BrowserTab.Restore(workspace.NewTab(TabId, Content, Placement, turn.Now));
         // The preferences place open tabs only.
         var opening = Placement.IsDurable ? TabOpening.Beside : Opening;
@@ -51,6 +52,7 @@ public sealed record OpenTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid
             : followUp.UnvisitedAfter(space.Id, edited.SplitWith(source));
         edited.InsertTab(tab, position is not null ? position.InsertionIndex(edited, after, behind)
             : after is { } origin ? edited.InsertionIndexAfter(origin) : null);
+        workspace.RequirePinRoom(WindowId, pinned, edited);
         // Only a tab the intent names lends its folder: the shown tab an
         // unnamed one falls back to says where the new tab goes, not that it
         // belongs with it.

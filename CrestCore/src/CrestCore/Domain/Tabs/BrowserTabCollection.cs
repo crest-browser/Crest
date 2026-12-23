@@ -31,6 +31,8 @@ public sealed partial class BrowserTabCollection {
     public IReadOnlyList<SplitGroupState> SplitGroups => splitGroups.AsReadOnly();
     public IReadOnlyList<ArchivedTabState> Archive => archive.AsReadOnly();
     public IReadOnlyList<TabState> TabStates => [.. tabs.Select(tab => tab.State)];
+    /// How many tabs the Space's sidebar shows pinned.
+    internal int PinnedCount => tabs.Count(tab => tab.Placement == TabPlacement.Pinned);
     /// Whether the Space's sidebar shows a section's rows, which decides the
     /// tabs a selection may fall back to: every section unless restored from a
     /// Space.

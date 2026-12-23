@@ -56,6 +56,10 @@ internal sealed class Window {
     /// the Space manager does. Kept in memory only.
     public bool ShowsSpaceManager { get; private set; }
 
+    /// The sizes that say how many pins its layout has room for, as the
+    /// window last reported them; null until it does. Kept in memory only.
+    public LayoutEditFacts? RoomFacts { get; private set; }
+
     /// The tab the window shows in each Space it has shown.
     public IEnumerable<ShownTab> ShownTabs => tabs.Select(entry => new ShownTab(entry.Key, entry.Value));
 
@@ -186,7 +190,7 @@ internal sealed class Window {
     /// A copy a command reads while the device keeps editing the window.
     public Window Snapshot() => new(Id, WorkspaceId, Saved, ShownSpaceId, new(tabs), new(shares),
         recent.ToDictionary(entry => entry.Key, entry => new List<Guid>(entry.Value)), [.. unseen], [.. departed],
-        new(openers), new(unvisited), new(used)) { ShowsSpaceManager = ShowsSpaceManager, uses = uses };
+        new(openers), new(unvisited), new(used)) { ShowsSpaceManager = ShowsSpaceManager, RoomFacts = RoomFacts, uses = uses };
 
     #endregion
 
@@ -207,6 +211,9 @@ internal sealed class Window {
     /// Lays every Space the window can show out over its pages, or takes them
     /// away, leaving what the window shows as it is.
     public void PresentSpaceManager(bool shows) => ShowsSpaceManager = shows;
+
+    /// Keeps the sizes the window reported for its room.
+    public void Measure(LayoutEditFacts facts) => RoomFacts = facts;
 
     /// The tabs the window showed in `space` and the tabs that await a visit
     /// there (see `AwaitsVisit`), as the items a person switches between,
