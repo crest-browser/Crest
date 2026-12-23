@@ -160,7 +160,7 @@ public abstract record MenuChoice {
 
     /// Runs what choosing the row asks, in `turn`, or nothing when the row
     /// would no longer be offered or enabled.
-    internal abstract void Perform(MenuTurn turn);
+    internal abstract void Perform(CommandTurn turn);
 
     #endregion
 }

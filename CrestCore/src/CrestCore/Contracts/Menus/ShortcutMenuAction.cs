@@ -45,14 +45,14 @@ public sealed class ShortcutMenuAction {
     private readonly Func<ShortcutBinding, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<ShortcutBinding, MenuTurn> perform;
+    private readonly Action<ShortcutBinding, CommandTurn> perform;
 
     #endregion
 
     #region Constructors
 
     private ShortcutMenuAction(string name, MenuLabel label, string symbol, Func<ShortcutBinding, bool> allows,
-        Action<ShortcutBinding, MenuTurn> perform) {
+        Action<ShortcutBinding, CommandTurn> perform) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -80,7 +80,7 @@ public sealed class ShortcutMenuAction {
         new ShortcutMenuChoice(binding.Command, this), allows(binding));
 
     /// Does what choosing the row asks, while it can run for `binding`.
-    internal void Run(ShortcutBinding binding, MenuTurn turn) {
+    internal void Run(ShortcutBinding binding, CommandTurn turn) {
         if (allows(binding)) perform(binding, turn);
     }
 

@@ -169,8 +169,8 @@ public sealed class MenuTests {
         ("selected folder", fixture => new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [fixture.Shown],
             [fixture.Folder])),
         ("split", fixture => new SplitGroupContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Split)),
-        ("header", fixture => new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space)),
-        ("background", fixture => new SidebarBackgroundMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("header", fixture => new SpaceHeaderMenu(fixture.Workspace, fixture.Space, fixture.Context())),
+        ("background", fixture => new SidebarBackgroundMenu(fixture.Workspace, fixture.Space, fixture.Context())),
         ("settings", fixture => new SpaceSettingsMenu(fixture.Workspace, fixture.Window, fixture.Space)),
         ("settings other", fixture => new SpaceSettingsMenu(fixture.Workspace, fixture.Window, fixture.OtherSpace)),
         ("page", fixture => new SpacePageMenu(fixture.Workspace, fixture.Window, fixture.Space)),
@@ -499,8 +499,8 @@ public sealed class MenuTests {
             new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder),
             new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [fixture.Shown, fixture.Filed], []),
             new SplitGroupContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Split),
-            new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space),
-            new SidebarBackgroundMenu(fixture.Workspace, fixture.Window, fixture.Space),
+            new SpaceHeaderMenu(fixture.Workspace, fixture.Space, fixture.Context()),
+            new SidebarBackgroundMenu(fixture.Workspace, fixture.Space, fixture.Context()),
             new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader"),
             new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked),
             new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
@@ -532,7 +532,8 @@ public sealed class MenuTests {
         var privateSpace = fixture.Device.Session(privateWorkspace).Current.Spaces[0].Id;
         var privateWindow = fixture.Device.OpenIn(privateWorkspace, privateSpace);
         var privateRows = fixture.Answer(new SpaceSettingsMenu(privateWorkspace, privateWindow, privateSpace)).Rows
-            .Concat(fixture.Answer(new SidebarBackgroundMenu(privateWorkspace, privateWindow, privateSpace)).Rows).ToList();
+            .Concat(fixture.Answer(new SidebarBackgroundMenu(privateWorkspace, privateSpace,
+                fixture.Context() with { WindowId = privateWindow })).Rows).ToList();
         var privateActions = Actions<SpaceMenuChoice, SpaceMenuAction>(new MenuAnswer(privateRows), choice => choice.Action);
         Assert.DoesNotContain(SpaceMenuAction.TurnLockOn, privateActions);
         Assert.DoesNotContain(SpaceMenuAction.NewSubSpace, privateActions);
@@ -735,7 +736,7 @@ public sealed class MenuTests {
         IReadOnlyList<FolderMenuAction> FolderActions(MenuFixture fixture) => Actions<FolderMenuChoice, FolderMenuAction>(
             fixture.Answer(new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder)), choice => choice.Action);
         IReadOnlyList<SpaceMenuAction> HeaderActions(MenuFixture fixture) => Actions<SpaceMenuChoice, SpaceMenuAction>(
-            fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space)), choice => choice.Action);
+            fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Space, fixture.Context())), choice => choice.Action);
         IReadOnlyList<ExtensionMenuAction> ExtensionActions(MenuFixture fixture) => Actions<ExtensionMenuChoice, ExtensionMenuAction>(
             fixture.Answer(new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader",
                 OffersSidePanel: true)), choice => choice.Action);

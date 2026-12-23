@@ -61,9 +61,14 @@ export class CoreMenuPresenter {
         return this.layer.isOpen;
     }
 
+    /** The window and page a command would act on now, which a menu that lists commands asks with. */
+    public get commandContext(): CommandContext {
+        return this.context.current();
+    }
+
     /** Which way the window reads, which a menu that steps left and right asks with. */
     public get layoutDirection(): InterfaceLayoutDirection {
-        return this.context.current().layoutDirection;
+        return this.commandContext.layoutDirection;
     }
 
     // #endregion

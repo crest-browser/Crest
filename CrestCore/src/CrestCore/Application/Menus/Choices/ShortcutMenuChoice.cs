@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record ShortcutMenuChoice(BrowserCommand Command, ShortcutMenuAction Action) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (ShortcutMenuAction.Binding(turn.App, Command) is { } binding) Action.Run(binding, turn);
     }
 

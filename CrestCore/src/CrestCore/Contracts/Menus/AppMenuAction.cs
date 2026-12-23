@@ -35,9 +35,9 @@ public sealed class AppMenuAction {
     /// translation toolbar is and enabled while it can show.
     public static readonly AppMenuAction TranslatePage = new(name: "translatePage", MenuLabel.TranslatePage, symbol: "translate",
         keys: null, offers: subject => subject.Offers(BrowserCommand.ToggleTranslationToolbar),
-        allows: subject => subject.Commands.ShownPage is not null
-            && subject.Commands.Allows(BrowserCommand.ToggleTranslationToolbar),
-        perform: (subject, turn) => turn.Request(new TranslateHostPage(subject.Commands.ShownPage!.Id)));
+        allows: subject => subject.Place.ShownPage is not null
+            && subject.Place.Allows(BrowserCommand.ToggleTranslationToolbar),
+        perform: (subject, turn) => turn.Request(new TranslateHostPage(subject.Place.ShownPage!.Id)));
 
     public static IReadOnlyList<AppMenuAction> All { get; } =
         [About, CheckForUpdates, Settings, StopAllAgents, GettingStarted, TranslatePage];
@@ -65,14 +65,14 @@ public sealed class AppMenuAction {
     private readonly Func<CommandMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<CommandMenuSubject, MenuTurn> perform;
+    private readonly Action<CommandMenuSubject, CommandTurn> perform;
 
     #endregion
 
     #region Constructors
 
     private AppMenuAction(string name, MenuLabel label, string symbol, KeyCombination? keys, Func<CommandMenuSubject, bool> offers,
-        Func<CommandMenuSubject, bool> allows, Action<CommandMenuSubject, MenuTurn> perform) {
+        Func<CommandMenuSubject, bool> allows, Action<CommandMenuSubject, CommandTurn> perform) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -101,7 +101,7 @@ public sealed class AppMenuAction {
 
     /// Does what choosing the row asks, when the menu bar still holds it
     /// enabled. The shown page is read in the turn the row was chosen in.
-    internal void Run(CommandMenuSubject subject, MenuTurn turn) {
+    internal void Run(CommandMenuSubject subject, CommandTurn turn) {
         if (offers(subject) && allows(subject)) perform(subject, turn);
     }
 

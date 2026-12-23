@@ -13,8 +13,8 @@ public sealed record PerformSiteControlAction(SiteControlAction Action, CommandC
         if (Target is { } target && (Context.WindowId != target.WindowId || Context.PageId != target.PageId
             || target.Require(app).SiteControlShowsError))
             throw new Rejected(new UnknownPage(target.PageId));
-        var run = CommandExecution.Create(turn, Context);
-        if (Target is null || run.Allows(Action)) run.Perform(Action);
+        var command = new CommandTurn(turn, Context);
+        if (Target is null || command.Place.Allows(Action)) command.Perform(Action);
         app.Pages.RecoverShown(turn.Changes, turn.Issue);
     }
 

@@ -27,7 +27,7 @@ public sealed record FolderToFolderChoice(Guid WorkspaceId, Guid SpaceId, Guid F
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (FolderMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, FolderId) is not { Kind.HoldsFolders: true } subject
             || subject.Folder.ParentId == DestinationFolderId
             || subject.Scope.Space.Folders.FirstOrDefault(folder => folder.Id == DestinationFolderId) is not { } destination

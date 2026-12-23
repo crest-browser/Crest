@@ -9,13 +9,13 @@ public sealed partial class BrowserCommand {
         title: "Find in Page", symbol: "text.magnifyingglass", shortcuts: Everywhere(Character("f", Command)),
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page is null || page.CanSearchUtility || page.HasDocument,
-        perform: run => {
-            if (run.PageAllows(facts => facts.CanSearchUtility, defaultWhenAbsent: false)) {
-                run.Request(new PresentFindInPage(run.CommandPageId));
+        perform: turn => {
+            if (turn.Place.PageAllows(facts => facts.CanSearchUtility, defaultWhenAbsent: false)) {
+                turn.Request(new PresentFindInPage(turn.Place.CommandPageId));
                 return;
             }
-            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find))
-                run.Request(new PresentFindInPage(page.Id));
+            if (turn.Place.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find))
+                turn.Request(new PresentFindInPage(page.Id));
         });
 
     // The Mac steps through matches from its menus, and Windows with F3, as its
@@ -28,10 +28,10 @@ public sealed partial class BrowserCommand {
         ],
         availableWhen: (facts, page) => ShowingWebPage(facts, page) && (page?.CanFindAgain ?? true),
         actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
-        perform: run => {
-            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
-                && run.PageAllows(facts => facts.CanFindAgain)) {
-                run.Request(new FindNextInPage(page.Id));
+        perform: turn => {
+            if (turn.Place.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
+                && turn.Place.PageAllows(facts => facts.CanFindAgain)) {
+                turn.Request(new FindNextInPage(page.Id));
             }
         });
 
@@ -43,10 +43,10 @@ public sealed partial class BrowserCommand {
         ],
         availableWhen: (facts, page) => ShowingWebPage(facts, page) && (page?.CanFindAgain ?? true),
         actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
-        perform: run => {
-            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
-                && run.PageAllows(facts => facts.CanFindAgain)) {
-                run.Request(new FindPreviousInPage(page.Id));
+        perform: turn => {
+            if (turn.Place.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Find)
+                && turn.Place.PageAllows(facts => facts.CanFindAgain)) {
+                turn.Request(new FindPreviousInPage(page.Id));
             }
         });
 
@@ -86,11 +86,11 @@ public sealed partial class BrowserCommand {
             var state = ReaderModeState.Of(page);
             return new(state.ActionTitle, state.Symbol, state.IsActive, page?.CanToggleReaderMode == true);
         },
-        perform: run => {
-            if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Reader)
-                && run.PageAllows(facts => facts.CanToggleReaderMode,
-                    defaultWhenAbsent: !run.App.Device.Platform.Pages.RequiresReaderFacts)) {
-                run.Request(new ToggleReaderMode(page.Id));
+        perform: turn => {
+            if (turn.Place.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Reader)
+                && turn.Place.PageAllows(facts => facts.CanToggleReaderMode,
+                    defaultWhenAbsent: !turn.App.Device.Platform.Pages.RequiresReaderFacts)) {
+                turn.Request(new ToggleReaderMode(page.Id));
             }
         });
 
@@ -101,10 +101,10 @@ public sealed partial class BrowserCommand {
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page is null || (page.HasDocument && !page.IsReaderModeActive),
         formerNames: ["showTranslationControls"],
-        perform: run => {
-            if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Translation)
-                && run.PageAllows(facts => !facts.IsReaderModeActive)) {
-                run.Request(new ToggleTranslationToolbar());
+        perform: turn => {
+            if (turn.Place.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Translation)
+                && turn.Place.PageAllows(facts => !facts.IsReaderModeActive)) {
+                turn.Request(new ToggleTranslationToolbar());
             }
         });
 
@@ -113,9 +113,9 @@ public sealed partial class BrowserCommand {
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
         formerNames: ["print"],
-        perform: run => {
-            if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Print))
-                run.Request(new PrintHostPage(page.Id));
+        perform: turn => {
+            if (turn.Place.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Print))
+                turn.Request(new PrintHostPage(page.Id));
         });
 
     // Shows what the page's site may do and what it keeps.
@@ -124,8 +124,8 @@ public sealed partial class BrowserCommand {
         offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, availableWhen: ShowingWebPage,
         actsOnPage: true, summary: "The site’s permissions, identity and passwords.",
         button: new(CommandButtonView.SiteControls, FoldPriority: 0, ShowsWithSite: true), formerNames: ["siteControls"],
-        perform: run => {
-            if (run.CommandPageId is { } pageId) run.Request(new PresentSiteControls(pageId));
+        perform: turn => {
+            if (turn.Place.CommandPageId is { } pageId) turn.Request(new PresentSiteControls(pageId));
         });
 
     #endregion

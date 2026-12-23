@@ -104,9 +104,9 @@ public sealed class SiteControlAction {
         SiteControlActionGroup.Developer, title: "Clear Cookies and Reload", shortTitle: "Clear + Reload",
         symbol: "arrow.clockwise.circle", supportedOn: platform => platform.SupportsDeveloperTools,
         showsOnlyWhenAvailable: true, keepsSiteControlsOpen: true,
-        isAvailable: run => run.PageAllows(facts => facts.IsDeveloperModeEnabled, defaultWhenAbsent: false),
-        perform: run => {
-            if (run.PageAllows(facts => facts.IsDeveloperModeEnabled)) run.Perform(BrowserCommand.ClearSiteCookies);
+        isAvailable: place => place.PageAllows(facts => facts.IsDeveloperModeEnabled, defaultWhenAbsent: false),
+        perform: turn => {
+            if (turn.Place.PageAllows(facts => facts.IsDeveloperModeEnabled)) turn.Perform(new CommandCall(BrowserCommand.ClearSiteCookies));
         });
 
     // A phone or tablet adds the page to its Home Screen, and hides the
@@ -114,15 +114,15 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction AddToHomeScreen = new(name: "addToHomeScreen",
         SiteControlActionGroup.ShareAndExport, title: "Add to Home Screen", shortTitle: "Home Screen", symbol: "plus.app",
         supportedOn: platform => platform.SupportsHomeScreenShortcuts,
-        perform: run => {
-            if (run.CommandPage is { WebOrigin: not null } page && run.PageAllows(facts => facts.CanAddToHomeScreen))
-                run.Request(new AddPageToHomeScreen(page.Id));
+        perform: turn => {
+            if (turn.Place.CommandPage is { WebOrigin: not null } page && turn.Place.PageAllows(facts => facts.CanAddToHomeScreen))
+                turn.Request(new AddPageToHomeScreen(page.Id));
         });
     public static readonly SiteControlAction HideToolbar = new(name: "hideToolbar", SiteControlActionGroup.Page,
         title: "Hide Toolbar", shortTitle: "Hide Toolbar", symbol: "chevron.down",
         supportedOn: platform => platform.SupportsCollapsibleToolbar,
-        perform: run => {
-            if (run.PageAllows(facts => facts.CanHideToolbar)) run.Request(new HideCompactToolbar());
+        perform: turn => {
+            if (turn.Place.PageAllows(facts => facts.CanHideToolbar)) turn.Request(new HideCompactToolbar());
         });
 
     public static IReadOnlyList<SiteControlAction> All { get; } = [
@@ -198,8 +198,8 @@ public sealed class SiteControlAction {
     internal InspectorPanel? InspectorPanelToOpen { get; }
 
     private readonly Func<DevicePlatform, bool> supportedOn;
-    private readonly Action<CommandExecution> perform;
-    private readonly Func<CommandExecution, bool> isAvailable;
+    private readonly Action<CommandTurn> perform;
+    private readonly Func<CommandPlace, bool> isAvailable;
 
     #endregion
 
@@ -208,8 +208,8 @@ public sealed class SiteControlAction {
     private SiteControlAction(string name, SiteControlActionGroup group, string title, string shortTitle, string symbol,
         BrowserCommand? command = null, string? onTitle = null, string? onShortTitle = null, string? onSymbol = null,
         TabPlacement? onWhileTabIs = null, EngineCapability? requiredCapability = null,
-        Func<DevicePlatform, bool>? supportedOn = null, Action<CommandExecution>? perform = null,
-        bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandExecution, bool>? isAvailable = null,
+        Func<DevicePlatform, bool>? supportedOn = null, Action<CommandTurn>? perform = null,
+        bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandPlace, bool>? isAvailable = null,
         InspectorPanel? inspectorPanel = null) {
         Name = name;
         Group = group;
@@ -227,9 +227,9 @@ public sealed class SiteControlAction {
         Platforms = [.. DevicePlatform.All.Where(this.supportedOn)];
         KeepsSiteControlsOpen = keepsSiteControlsOpen;
         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
-        this.isAvailable = isAvailable ?? (run => run.CommandPage is { HasDocument: true });
-        this.perform = perform ?? (command is not null ? run => run.Perform(command)
-            : inspectorPanel is { } panel ? run => ShowInspector(run, panel)
+        this.isAvailable = isAvailable ?? (place => place.CommandPage is { HasDocument: true });
+        this.perform = perform ?? (command is not null ? turn => turn.Perform(new CommandCall(command))
+            : inspectorPanel is { } panel ? turn => ShowInspector(turn, panel)
             : _ => { });
     }
 
@@ -253,33 +253,33 @@ public sealed class SiteControlAction {
             && (RequiredCapability is not { } required || supports(required));
     }
 
-    internal bool IsAvailable(CommandExecution execution) => isAvailable(execution);
+    internal bool IsAvailable(CommandPlace place) => isAvailable(place);
 
-    /// Performs the action within `execution`.
-    internal void Perform(CommandExecution execution) => perform(execution);
+    /// Performs the action in `turn`.
+    internal void Perform(CommandTurn turn) => perform(turn);
 
     #endregion
 
     #region Actions - Performing
 
     /// Moves the shown page to the first registered engine other than its own.
-    private static void OpenShownPageInOtherEngine(CommandExecution run) {
-        if (run.ShownPage is not { } page || run.App.Pages.Shown(page.Page) is null
-            || run.App.ClosePreparations.Underway is not null) {
+    private static void OpenShownPageInOtherEngine(CommandTurn turn) {
+        if (turn.Place.ShownPage is not { } page || turn.App.Pages.Shown(page.Page) is null
+            || turn.App.ClosePreparations.Underway is not null) {
             return;
         }
         var other = EngineKind.All
-            .Select(kind => run.App.Engines.Registered(kind))
+            .Select(kind => turn.App.Engines.Registered(kind))
             .FirstOrDefault(engine => engine is not null && !ReferenceEquals(engine, page.Engine));
         if (other is null) return;
-        run.CommitPage(new RehostPage(page.Id, other.Kind, RemembersSite: false));
+        turn.Commit(new RehostPage(page.Id, other.Kind, RemembersSite: false));
     }
 
     /// Requests opening or toggling the web inspector on `panel` for the shown
     /// page.
-    private static void ShowInspector(CommandExecution run, InspectorPanel panel) {
-        if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Inspector))
-            run.Request(new ShowWebInspectorPanel(page.Id, panel));
+    private static void ShowInspector(CommandTurn turn, InspectorPanel panel) {
+        if (turn.Place.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Inspector))
+            turn.Request(new ShowWebInspectorPanel(page.Id, panel));
     }
 
     #endregion

@@ -8,28 +8,24 @@ namespace CrestCore.Application;
 internal sealed class CommandMenuSubject {
     #region Variables
 
-    /// The app the rows act in.
-    internal CrestApp App { get; }
+    /// The window and page the rows act on, as the commands read them.
+    internal CommandPlace Place { get; }
 
-    /// The commands as they read the window and page.
-    internal CommandExecution Commands { get; }
+    /// The app the rows act in.
+    internal CrestApp App => Place.App;
 
     /// The binding of every command the platform and its engines offer.
     private readonly Dictionary<BrowserCommand, ShortcutBinding> bindings;
-    private readonly CommandContext context;
 
     #endregion
 
     #region Constructors
 
-    /// The rows over `context`. Reading them publishes nothing, so the
-    /// commands read through a feed no turn publishes.
-    internal CommandMenuSubject(CrestApp app, CommandContext context) {
-        App = app;
-        this.context = context;
-        Commands = CommandExecution.Create(new CoreTurn(app, new ChangeFeed()), context);
-        var offered = Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform);
-        lock (app.Device.Gate) bindings = app.Device.Shortcuts(offered).Bindings.ToDictionary(binding => binding.Command);
+    /// The rows at `place`. Reading them publishes nothing.
+    internal CommandMenuSubject(CommandPlace place) {
+        Place = place;
+        var offered = Engines.OfferedCommands(App.RegisteredEngines(), App.Device.Platform);
+        lock (App.Device.Gate) bindings = App.Device.Shortcuts(offered).Bindings.ToDictionary(binding => binding.Command);
     }
 
     #endregion
@@ -53,10 +49,10 @@ internal sealed class CommandMenuSubject {
     internal MenuRow? Row(BrowserCommand command, MenuTitle title) {
         if (!bindings.TryGetValue(command, out var binding)) return null;
         var choice = new MenuCommandChoice(command);
-        if (command.PageToggle(App.Device.Platform, context.PageFacts, Commands.ShownPage?.Page) is { } toggle)
+        if (command.PageToggle(App.Device.Platform, Place.Context.PageFacts, Place.ShownPage?.Page) is { } toggle)
             return new MenuToggleRow(new MenuLiteralTitle(toggle.ActionTitle), new SymbolMenuIcon(toggle.Symbol),
-                choice, toggle.IsActive, toggle.CanRun && Commands.Allows(command), binding.Keys);
-        return new MenuActionRow(title, new SymbolMenuIcon(command.Symbol), choice, Commands.Allows(command),
+                choice, toggle.IsActive, toggle.CanRun && Place.Allows(command), binding.Keys);
+        return new MenuActionRow(title, new SymbolMenuIcon(command.Symbol), choice, Place.Allows(command),
             IsDestructive: false, binding.Keys, command.IsOptionAlternate);
     }
 

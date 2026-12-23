@@ -115,7 +115,7 @@ public sealed partial class SpaceMenuAction {
     private static SetSpaceAccess ProtectionIntent(MenuSpace scope) =>
         new(scope.WorkspaceId, scope.Space.Id, SpaceAccessPolicy.DeviceOwnerAuthentication);
 
-    private static void Protect(MenuSpace scope, MenuTurn turn) {
+    private static void Protect(MenuSpace scope, CommandTurn turn) {
         var intent = ProtectionIntent(scope);
         if (scope.Platform.VerifiesSpaceProtection) {
             if (scope.Refusal(intent) is { } refusal) {

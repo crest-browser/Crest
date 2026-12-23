@@ -44,7 +44,8 @@ public sealed partial class TabMenuAction {
     public static readonly TabMenuAction PutPageAway = new(name: "putPageAway", MenuLabel.CloseTab, symbol: "xmark",
         offers: subject => subject.IsLoaded && subject.Tab.Placement.IsDurable,
         allows: subject => subject.Scope.Allows(PuttingAway(subject)),
-        perform: (subject, turn) => turn.PutAway(subject.Scope, PuttingAway(subject)));
+        perform: (subject, turn) => turn.Dismiss(new(subject.SpaceId, PuttingAway(subject), Closing: [],
+            Unloading: [subject.Tab.Id]), announces: false));
 
     public static readonly TabMenuAction Duplicate = Committing(name: "duplicate", MenuLabel.DuplicateTab,
         symbol: "plus.square.on.square",

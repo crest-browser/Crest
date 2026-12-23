@@ -10,8 +10,8 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
-        perform: run => {
-            if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
+        perform: turn => {
+            if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
         });
 
     public static readonly BrowserCommand NextSpace = new(Kinds.NextSpace, name: "nextSpace", CommandSection.Spaces,
@@ -19,8 +19,8 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Next, repeatsWhileHeld: true,
-        perform: run => {
-            if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
+        perform: turn => {
+            if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
         });
 
     /// Lays every Space out as a card over the window, or takes them away
@@ -32,8 +32,8 @@ public sealed partial class BrowserCommand {
         supportedOn: platform => platform.SupportsSpaceManager, availableWhen: ShowingSpace,
         shortTitle: "Space Manager", summary: "Lays every Space out over the window.", formerNames: ["spaceManager"],
         tags: [CommandTag.Organizing],
-        perform: run => {
-            if (run.Window is { } window) run.CommitWindow(new PresentSpaceManager(window.Id, !window.ShowsSpaceManager));
+        perform: turn => {
+            if (turn.Place.Window is { } window) turn.Commit(new PresentSpaceManager(window.Id, !window.ShowsSpaceManager));
         });
 
     public static readonly BrowserCommand SelectSpace1 = SelectingSpace(name: "selectSpace1", number: 1);
@@ -54,7 +54,7 @@ public sealed partial class BrowserCommand {
     /// opens a taskbar app, Alt+1–Alt+9.
     private static BrowserCommand SelectingSpace(string name, int number) => new(Kinds.SelectNumbered, name,
         CommandSection.Spaces, title: "Select Space %lld", symbol: "rectangle.3.group",
-        perform: run => NumberedSelectionTarget.Space.Select(run, number),
+        perform: turn => NumberedSelectionTarget.Space.Select(turn, number),
         shortcuts: ElseOnWindows(Character(Digit(number), Control), Character(Digit(number), Option)),
         selects: NumberedSelectionTarget.Space, number: number,
         offersInPalette: false, whenPageUsesKeys: ShortcutPreference.PreferCrest, standsInLayout: false);

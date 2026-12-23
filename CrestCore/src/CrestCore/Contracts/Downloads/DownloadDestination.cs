@@ -90,7 +90,7 @@ public sealed class DownloadDestination {
         new SymbolMenuIcon(Symbol), new DownloadDestinationChoice(subject.WorkspaceId, subject.SpaceId, subject.Download.Id, this));
 
     /// Asks the platform to take `subject`'s file here, while it can go here.
-    internal void Run(DownloadMenuSubject subject, MenuTurn turn) {
+    internal void Run(DownloadMenuSubject subject, CommandTurn turn) {
         if (IsOfferedFor(subject.Download, subject.Scope.Platform)) turn.Request(request(subject.Download.Id));
     }
 

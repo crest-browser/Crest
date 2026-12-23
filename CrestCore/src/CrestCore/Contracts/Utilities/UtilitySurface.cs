@@ -198,7 +198,7 @@ public sealed class UtilitySurface {
         new SymbolMenuIcon(Symbol), new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
 
     /// Asks the platform to open this surface on its own.
-    internal void Present(MenuTurn turn) => turn.Request(new PresentUtility(this));
+    internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));
 
     #endregion
 }

@@ -112,10 +112,11 @@ export class SidebarMenus {
 
     /** The Space header's actions, from the button beside its name. */
     public spaceActions(anchor: Element, spaceId: string): void {
-        const { workspaceId, windowId } = this.session;
+        const { workspaceId } = this.session;
+        const context = this.presenter.commandContext;
         this.presenter.openBelow(
             anchor,
-            SpaceHeaderMenu({ workspaceId, windowId, spaceId, tidyIsReady: false, canTidy: false }),
+            SpaceHeaderMenu({ workspaceId, spaceId, context, tidyIsReady: false, canTidy: false }),
         );
     }
 
@@ -128,8 +129,9 @@ export class SidebarMenus {
     /** The menu of the sidebar's empty area, right-clicked on the area itself rather than a row in it. */
     public background(event: MouseEvent, spaceId: string): void {
         if (event.target !== event.currentTarget) return;
-        const { workspaceId, windowId } = this.session;
-        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, windowId, spaceId }));
+        const { workspaceId } = this.session;
+        const context = this.presenter.commandContext;
+        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context }));
     }
 
     /**

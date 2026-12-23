@@ -4,6 +4,7 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
 using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
@@ -13,7 +14,7 @@ namespace CrestCore.Tests;
 /// saving/unsaving, RTL split moves, split focus wrapping, numbered
 /// selections, Super Copy and Markdown escaping, zoom stepping, and platform
 /// capability gating.
-public sealed class CommandExecutionTests {
+public sealed class CommandTurnTests {
     [Fact]
     public void DeveloperToolbarRespectsThePageOverrideBeforeAutomaticModeAndViewport() {
         var local = new DeveloperToolbarVisibility(AutomaticallyShows: true, Override: null, HasViewport: false,
@@ -606,5 +607,33 @@ public sealed class CommandExecutionTests {
 
         device.Send(new RestoreClearedTabs(device.Workspace, window, spaceId, undo.ClearId));
         Assert.Contains(device.Authority.Current.KnownSpace(spaceId).Tabs, tab => tab.Id == other);
+    }
+
+    /// Clearing a site's data by command erases nothing, and leaves the page
+    /// alone, while a locked Space holds the page's profile, though the window
+    /// still names the page. It says nothing, as a refused key does.
+    [Fact]
+    public void ClearingSiteDataIsRefusedWhileTheSpaceIsLocked() {
+        var session = TwoSpaceSession();
+        session["spaces"]![0]!["accessPolicy"] = "deviceOwnerAuthentication";
+        var (app, engine, binding, workspace, window) = PageHost(session);
+        using var disposal = app;
+        var space = app.Workspace(workspace).Current.Spaces.First().Id;
+        Unlock(app.Send, workspace, space);
+        var (_, page) = LiveTab(app, engine, workspace, window, space);
+        app.Report(engine, new PageStateChanged(page, new PageSnapshot(
+            "https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
+        var context = ContextFor(window, page, pageFacts: new CommandPageFacts(HasDocument: true));
+
+        foreach (var command in new[] { BrowserCommand.ClearSiteCookies, BrowserCommand.ClearSiteCache }) {
+            var cleared = app.Send(new PerformCommand(command, context));
+            Assert.Equal([new ReloadHostPageFromOrigin(page)], PlatformActionsIn(cleared));
+        }
+        Assert.Equal(2, binding.Commands.OfType<EraseSiteData>().Count());
+
+        app.Send(new LockSpace(space));
+        foreach (var command in new[] { BrowserCommand.ClearSiteCookies, BrowserCommand.ClearSiteCache })
+            Assert.Empty(PlatformActionsIn(app.Send(new PerformCommand(command, context))));
+        Assert.Equal(2, binding.Commands.OfType<EraseSiteData>().Count());
     }
 }

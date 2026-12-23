@@ -11,8 +11,7 @@ public sealed record PerformCommand(BrowserCommand Command, CommandContext Conte
     #region Actions - Routing
 
     internal sealed override void Run(CoreTurn turn) {
-        var run = CommandExecution.Create(turn, Context);
-        run.Perform(Command);
+        new CommandTurn(turn, Context).Perform(new CommandCall(Command));
         turn.App.Pages.RecoverShown(turn.Changes, turn.Issue);
     }
 

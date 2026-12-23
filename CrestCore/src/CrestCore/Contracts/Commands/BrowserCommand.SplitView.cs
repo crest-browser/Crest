@@ -11,10 +11,10 @@ public sealed partial class BrowserCommand {
         CommandSection.SplitView, title: "Split With Next Tab", symbol: "rectangle.split.2x1",
         searchTerms: "split view cards side by side columns",
         availableWhen: (facts, _) => facts.HasSplitCandidate,
-        perform: run => {
-            if (run.Window is { } window && run.Workspace is { } workspace && run.ShownSpace is { } space
-                && run.ShownTab is { } tab && space.SplitCandidate(tab.Id) is { } candidate) {
-                run.TryCommit(new JoinSplit(workspace.WorkspaceId, window.Id, space.Id, candidate, tab.Id, Index: null));
+        perform: turn => {
+            if (turn.Place.Window is { } window && turn.Place.Workspace is { } workspace && turn.Place.ShownSpace is { } space
+                && turn.Place.ShownTab is { } tab && space.SplitCandidate(tab.Id) is { } candidate) {
+                turn.TryCommit(new JoinSplit(workspace.WorkspaceId, window.Id, space.Id, candidate, tab.Id, Index: null), announces: false);
             }
         });
 
@@ -28,7 +28,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.RightArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,
-        perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Next, run));
+        perform: turn => ShownSplit.Of(turn.Place)?.Focus(AdjacentDirection.Next, turn));
 
     public static readonly BrowserCommand FocusPreviousSplitCard = new(Kinds.FocusPreviousSplitCard,
         name: "focusPreviousSplitCard", CommandSection.SplitView, title: "Focus Previous Split Card",
@@ -36,7 +36,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.LeftArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,
-        perform: run => ShownSplit.Of(run)?.Focus(AdjacentDirection.Previous, run));
+        perform: turn => ShownSplit.Of(turn.Place)?.Focus(AdjacentDirection.Previous, turn));
 
     // A fixed-direction arrow, not a mirroring backward or forward one: the
     // command names a side of the screen, and it still names that side in a
@@ -49,22 +49,22 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
         availableWhen: ShowingSplit, repeatsWhileHeld: true,
-        perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.LeftOffset, run));
+        perform: turn => ShownSplit.Of(turn.Place)?.Move(turn.Place.LayoutDirection.LeftOffset, turn));
 
     public static readonly BrowserCommand MoveSplitCardRight = new(Kinds.MoveSplitCardRight, name: "moveSplitCardRight",
         CommandSection.SplitView, title: "Move Split Card Right", symbol: "arrow.right.square",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
         availableWhen: ShowingSplit, repeatsWhileHeld: true,
-        perform: run => ShownSplit.Of(run)?.Move(run.LayoutDirection.RightOffset, run));
+        perform: turn => ShownSplit.Of(turn.Place)?.Move(turn.Place.LayoutDirection.RightOffset, turn));
 
     public static readonly BrowserCommand RemoveTabFromSplit = new(Kinds.RemoveTabFromSplit, name: "removeTabFromSplit",
         CommandSection.SplitView, title: "Remove Tab From Split", symbol: "minus.rectangle",
         searchTerms: "split view card remove leave unsplit",
         availableWhen: ShowingSplit,
-        perform: run => {
-            if (run.ShownSpace is { } space && run.ShownTab is { } tab)
-                run.TryCommit(new LeaveSplit(run.WorkspaceId, space.Id, tab.Id));
+        perform: turn => {
+            if (turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
+                turn.TryCommit(new LeaveSplit(turn.Place.WorkspaceId, space.Id, tab.Id), announces: false);
         });
 
     public static readonly BrowserCommand SeparateSplitTabs = new(Kinds.SeparateSplitTabs, name: "separateSplitTabs",
@@ -72,9 +72,9 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Character("u", Command | Option), windows: null),
         searchTerms: "split view break up unsplit separate cards",
         availableWhen: ShowingSplit, whenPageUsesKeys: ShortcutPreference.UseBoth,
-        perform: run => {
-            if (run.ShownSpace is { } space && run.ShownTab is { SplitGroupId: { } groupId })
-                run.TryCommit(new DissolveSplit(run.WorkspaceId, space.Id, groupId));
+        perform: turn => {
+            if (turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { SplitGroupId: { } groupId })
+                turn.TryCommit(new DissolveSplit(turn.Place.WorkspaceId, space.Id, groupId), announces: false);
         });
 
     #endregion

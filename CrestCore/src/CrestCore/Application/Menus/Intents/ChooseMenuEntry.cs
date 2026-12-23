@@ -14,7 +14,7 @@ public sealed record ChooseMenuEntry(MenuChoice Choice, CommandContext Context, 
     #region Actions - Routing
 
     internal sealed override void Run(CoreTurn turn) {
-        Choice.Perform(MenuTurn.Create(turn, this));
+        Choice.Perform(new CommandTurn(turn, this));
         turn.App.Pages.RecoverShown(turn.Changes, turn.Issue);
     }
 

@@ -105,7 +105,7 @@ public sealed class DownloadRowAction {
     /// Carries this action out on `download` in a turn already under way, as
     /// its row's button and its menu ask: nothing when the row no longer
     /// offers it or the platform carries it out itself.
-    internal void Run(DownloadState download, MenuTurn turn) =>
+    internal void Run(DownloadState download, CommandTurn turn) =>
         IntentFor(download)?.Run(turn.Turn, turn.WindowId);
 
     #endregion

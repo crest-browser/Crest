@@ -35,7 +35,7 @@ public sealed partial class TabMenuAction {
     private readonly Func<TabMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<TabMenuSubject, MenuTurn> perform;
+    private readonly Action<TabMenuSubject, CommandTurn> perform;
 
     #endregion
 
@@ -53,7 +53,7 @@ public sealed partial class TabMenuAction {
     }
 
     private TabMenuAction(string name, MenuLabel label, string symbol, Func<TabMenuSubject, bool> offers,
-        Func<TabMenuSubject, bool> allows, Action<TabMenuSubject, MenuTurn> perform, bool isDestructive = false) {
+        Func<TabMenuSubject, bool> allows, Action<TabMenuSubject, CommandTurn> perform, bool isDestructive = false) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -82,7 +82,7 @@ public sealed partial class TabMenuAction {
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it
     /// enabled.
-    internal void Run(TabMenuSubject subject, MenuTurn turn) {
+    internal void Run(TabMenuSubject subject, CommandTurn turn) {
         if (offers(subject) && allows(subject)) perform(subject, turn);
     }
 
@@ -107,7 +107,8 @@ public sealed partial class TabMenuAction {
     private static TabMenuAction Dismissing(string name, MenuLabel label, string symbol,
         Func<TabMenuSubject, SessionIntent> intent, Func<TabMenuSubject, bool> offers) =>
         new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
-            (subject, turn) => turn.TryDismiss(subject.Scope, intent(subject), [subject.Tab.Id], announces: false),
+            (subject, turn) => turn.Dismiss(new(subject.SpaceId, intent(subject), Closing: [subject.Tab.Id], Unloading: []),
+                announces: false),
             isDestructive: true);
 
     /// A row that asks the platform for the action `action` makes.

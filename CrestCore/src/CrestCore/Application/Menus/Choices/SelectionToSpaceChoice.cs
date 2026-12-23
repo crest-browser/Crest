@@ -22,7 +22,7 @@ public sealed record SelectionToSpaceChoice(Guid WorkspaceId, Guid SpaceId, TabS
 
     /// Moves the picks and clears the selection, since they left the list; a
     /// refusal is announced.
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (SelectionMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, Selection.TabIds, Selection.FolderIds)
                 is not { } subject
             || !subject.Scope.Destinations.Any(run => run.Any(space => space.Id == DestinationSpaceId))) {

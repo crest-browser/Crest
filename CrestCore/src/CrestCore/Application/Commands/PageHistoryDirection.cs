@@ -9,8 +9,8 @@ internal sealed class PageHistoryDirection {
 
     internal static readonly PageHistoryDirection Back = new(
         offset: -1,
-        canStep: (page, run) => page.Live.CanGoBack
-            && (page.History.CanGoBack || page.OpenerTabId is null || run.App.ClosePreparations.Underway is null));
+        canStep: (page, turn) => page.Live.CanGoBack
+            && (page.History.CanGoBack || page.OpenerTabId is null || turn.App.ClosePreparations.Underway is null));
 
     internal static readonly PageHistoryDirection Forward = new(
         offset: 1,
@@ -23,13 +23,13 @@ internal sealed class PageHistoryDirection {
     #region Variables
 
     private readonly int offset;
-    private readonly Func<CommandPage, CommandExecution, bool> canStep;
+    private readonly Func<CommandPage, CommandTurn, bool> canStep;
 
     #endregion
 
     #region Constructors
 
-    private PageHistoryDirection(int offset, Func<CommandPage, CommandExecution, bool> canStep) {
+    private PageHistoryDirection(int offset, Func<CommandPage, CommandTurn, bool> canStep) {
         this.offset = offset;
         this.canStep = canStep;
     }
@@ -40,9 +40,9 @@ internal sealed class PageHistoryDirection {
 
     /// Steps the command page's history in this direction when the page's live
     /// state allows it.
-    internal void Step(CommandExecution run) {
-        if (run.CommandPage is not { } page || !canStep(page, run)) return;
-        run.CommitPage(new StepHistory(page.Id, offset));
+    internal void Step(CommandTurn turn) {
+        if (turn.Place.CommandPage is not { } page || !canStep(page, turn)) return;
+        turn.Commit(new StepHistory(page.Id, offset));
     }
 
     #endregion

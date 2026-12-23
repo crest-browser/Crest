@@ -62,19 +62,19 @@ public sealed class NumberedSelectionTarget {
         return choosing(choices, index);
     }
 
-    /// Selects the 1-based `number` entry from this target in `run`, doing
+    /// Selects the 1-based `number` entry from this target in `turn`, doing
     /// nothing when `number` is out of range or the target is unavailable.
-    internal void Select(CommandExecution run, int number) {
+    internal void Select(CommandTurn turn, int number) {
         int index = number - 1;
-        if (index < 0 || run.Window is not { } window || run.Workspace is not { } workspace) return;
-        IReadOnlyList<Guid> stops = run.ShownSpace is { } space ? run.App.Device.Drawn(space).Stops().Tabs : [];
+        if (index < 0 || turn.Place.Window is not { } window || turn.Place.Workspace is not { } workspace) return;
+        IReadOnlyList<Guid> stops = turn.Place.ShownSpace is { } space ? turn.App.Device.Drawn(space).Stops().Tabs : [];
         IReadOnlyList<Guid> spaces = [.. Window.Showable(workspace.Current).Select(showable => showable.Id)];
-        var choices = new NumberedChoices(run.ShownSpace?.Id ?? Guid.Empty, stops, spaces);
+        var choices = new NumberedChoices(turn.Place.ShownSpace?.Id ?? Guid.Empty, stops, spaces);
         if (Choose(choices, index) is not var (spaceId, tabId)) return;
         WindowIntent intent = tabId is { } selectedTab
             ? new ShowTab(window.Id, spaceId, selectedTab)
             : new ShowSpace(window.Id, spaceId);
-        run.CommitWindow(intent);
+        turn.Commit(intent);
     }
 
     #endregion

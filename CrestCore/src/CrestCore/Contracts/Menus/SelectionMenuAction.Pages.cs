@@ -54,7 +54,7 @@ public sealed partial class SelectionMenuAction {
             var putAway = durable.Length > 0 ? new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable) : null;
             var current = subject.Selected.Members.Where(member => !member.Placement.IsDurable).Select(member => member.Id).ToArray();
             turn.UnloadTabs(subject.Scope, current, putAway, releasing,
-                new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision));
+                new ClearSidebarSelection(subject.SpaceId, turn.Place.Context.SelectionRevision));
         });
 
     /// Archives the picked open tabs after preparing their pages for dismissal.
@@ -79,7 +79,7 @@ public sealed partial class SelectionMenuAction {
 
     public static readonly SelectionMenuAction DeselectAll = Requesting(name: "deselectAll", MenuLabel.DeselectAll,
         symbol: "xmark.circle",
-        (subject, turn) => new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision), offers: _ => true);
+        (subject, turn) => new ClearSidebarSelection(subject.SpaceId, turn.Place.Context.SelectionRevision), offers: _ => true);
 
     #endregion
 }

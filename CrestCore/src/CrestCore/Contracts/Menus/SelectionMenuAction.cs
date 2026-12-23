@@ -40,7 +40,7 @@ public sealed partial class SelectionMenuAction {
     private readonly Func<SelectionMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<SelectionMenuSubject, MenuTurn> perform;
+    private readonly Action<SelectionMenuSubject, CommandTurn> perform;
 
     #endregion
 
@@ -57,7 +57,7 @@ public sealed partial class SelectionMenuAction {
     }
 
     private SelectionMenuAction(string name, MenuLabel label, string symbol, Func<SelectionMenuSubject, bool> offers,
-        Func<SelectionMenuSubject, bool> allows, Action<SelectionMenuSubject, MenuTurn> perform, bool isDestructive = false,
+        Func<SelectionMenuSubject, bool> allows, Action<SelectionMenuSubject, CommandTurn> perform, bool isDestructive = false,
         bool hasShortcut = false) {
         Name = name;
         Label = label;
@@ -88,7 +88,7 @@ public sealed partial class SelectionMenuAction {
     /// Runs a shortcut action or an action still offered in the menu.
     /// A row the core would refuse now says why, as the Mac's
     /// `BrowserTabBatchActions.perform` shows it in the selection's message.
-    internal void Run(SelectionMenuSubject subject, MenuTurn turn) {
+    internal void Run(SelectionMenuSubject subject, CommandTurn turn) {
         if (hasShortcut || offers(subject)) perform(subject, turn);
     }
 
@@ -99,9 +99,9 @@ public sealed partial class SelectionMenuAction {
     private static SelectionMenuAction Dismissing(string name, MenuLabel label, string symbol,
         Func<SelectionMenuSubject, SessionIntent> intent, bool isDestructive) =>
         new(name, label, symbol, HoldsTabsAlone, subject => subject.Scope.Allows(intent(subject)), (subject, turn) => {
-            var followUp = new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision);
-            turn.TryDismiss(subject.Scope, intent(subject) with { AfterDismissal = followUp }, subject.Selection.MemberTabIds,
-                announces: true);
+            var followUp = new ClearSidebarSelection(subject.SpaceId, turn.Place.Context.SelectionRevision);
+            turn.Dismiss(new(subject.SpaceId, intent(subject) with { AfterDismissal = followUp },
+                Closing: subject.Selection.MemberTabIds, Unloading: []), announces: true);
         }, isDestructive, hasShortcut: true);
 
 
@@ -138,7 +138,7 @@ public sealed partial class SelectionMenuAction {
             (subject, turn) => {
                 var before = turn.Mark();
                 var folderId = turn.App.Ids.Next();
-                if (!turn.TryCommit(Making(subject, folderId, turn.Context.FolderTitles), announces: true)) return;
+                if (!turn.TryCommit(Making(subject, folderId, turn.Place.Context.FolderTitles), announces: true)) return;
                 SidebarReselection.Items.Apply(turn, subject, before);
                 if (opensSavedTabs)
                     turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
@@ -149,7 +149,7 @@ public sealed partial class SelectionMenuAction {
     /// A row that asks the platform for the action `action` makes in the
     /// turn the row was chosen in.
     private static SelectionMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<SelectionMenuSubject, MenuTurn, PlatformAction> action, Func<SelectionMenuSubject, bool> offers) =>
+        Func<SelectionMenuSubject, CommandTurn, PlatformAction> action, Func<SelectionMenuSubject, bool> offers) =>
         new(name, label, symbol, offers, _ => true, (subject, turn) => turn.Request(action(subject, turn)));
 
     /// Whether the picks are tabs alone, whose menu offers what acts on tabs.

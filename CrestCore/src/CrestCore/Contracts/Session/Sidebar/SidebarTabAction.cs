@@ -76,7 +76,7 @@ public sealed class SidebarTabAction {
     internal SidebarTabAction? MiddleClick() => takesMiddleClick ? this : null;
 
     /// Rechecks the action against the current tab before applying it.
-    internal void Run(MenuTurn turn, MenuSpace space, Guid windowId, TabState tab, bool loaded, bool middleClick) {
+    internal void Run(CommandTurn turn, MenuSpace space, Guid windowId, TabState tab, bool loaded, bool middleClick) {
         if (!(middleClick ? takesMiddleClick : showsButton(tab))
             || !offers(tab, loaded, space.Workspace.Preferences(space.Session))) return;
         turn.TryCommit(intent(space, windowId, tab), announces: false);

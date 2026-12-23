@@ -278,7 +278,7 @@ public sealed partial class BrowserCommand {
     private readonly Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle;
 
     /// Performs the command in one turn.
-    private readonly Action<CommandExecution> perform;
+    private readonly Action<CommandTurn> perform;
 
     #endregion
 
@@ -292,7 +292,7 @@ public sealed partial class BrowserCommand {
     }
 
     private BrowserCommand(Kinds kind, string name, CommandSection section, string title, string symbol,
-        Action<CommandExecution> perform,
+        Action<CommandTurn> perform,
         IReadOnlyList<ShortcutDefault>? shortcuts = null, string? searchTerms = null, string? menuTitle = null,
         EngineCapability? requiredCapability = null, NumberedSelectionTarget? selects = null, int? number = null,
         int? paletteRest = null, bool offersInPalette = true, bool offersInShortcuts = true,
@@ -404,8 +404,8 @@ public sealed partial class BrowserCommand {
     internal CommandPageToggle? PageToggle(DevicePlatform platform, CommandPageFacts? facts, Page? page) =>
         pageToggle?.Invoke(platform, facts, page);
 
-    /// Runs the command within `execution`.
-    internal void Perform(CommandExecution execution) => perform(execution);
+    /// Runs the command in `turn`.
+    internal void Perform(CommandTurn turn) => perform(turn);
 
     private static bool ShowingSpace(WindowCommandFacts facts, CommandPageFacts? _) => facts.ShowsSpace;
 

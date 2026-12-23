@@ -2,19 +2,19 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The menu of a Space's header in the window `WindowId`, as the Mac's
-/// `BrowserSpaceHeaderActionsMenu` lays it out: what a shell offers here,
-/// with private browsing's note in place of the passwords it turns off.
-/// Whether the device's Tidy is ready (`TidyIsReady`), and whether it has
-/// enough loose tabs to sort (`CanTidy`), are the platform's to say. A locked
-/// Space answers no rows.
-public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, bool TidyIsReady = false, bool CanTidy = false)
+/// The menu of a Space's header in the window `Context` names, as the Mac's
+/// `BrowserSpaceHeaderActionsMenu` lays it out: what a shell offers here, with
+/// private browsing's note in place of the passwords it turns off. Whether the
+/// device's Tidy is ready (`TidyIsReady`), and whether it has enough loose
+/// tabs to sort (`CanTidy`), are the platform's to say. A locked Space answers
+/// no rows.
+public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid SpaceId, CommandContext Context, bool TidyIsReady = false, bool CanTidy = false)
     : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope) return new([]);
-        var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight));
+        if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId) is not { } scope) return new([]);
+        var subject = new CommandMenuSubject(new(app, Context));
         var platform = scope.Platform;
         var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.NewTab));
         if (platform.SupportsCompactHeaderActions)

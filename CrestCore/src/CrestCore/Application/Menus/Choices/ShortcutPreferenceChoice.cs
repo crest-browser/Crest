@@ -19,7 +19,7 @@ public sealed record ShortcutPreferenceChoice(BrowserCommand Command, ShortcutPr
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (ShortcutMenuAction.Binding(turn.App, Command) is { ChoosesPreference: true })
             turn.Commit(new ChooseShortcutPreference(Command, Preference));
     }

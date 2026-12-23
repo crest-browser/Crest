@@ -22,7 +22,8 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
 
     internal override MenuAnswer Answer(CrestApp app) {
         if (app.Device.Platform.SupportsMenuBar) return new([]);
-        var subject = new CommandMenuSubject(app, new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts));
+        var subject = new CommandMenuSubject(new(app,
+            new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts)));
         var menu = new MenuBuilder()
             .Add(AppMenuAction.About.Row(subject))
             .Add(AppMenuAction.CheckForUpdates.Row(subject, CanCheckForUpdates))

@@ -8,9 +8,9 @@ public sealed record SelectionMenuChoice(Guid WorkspaceId, Guid SpaceId, TabSele
     : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (SelectionMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, Selection.TabIds, Selection.FolderIds,
-                turn.Surface) is { } subject) {
+                turn.Caller.Surface) is { } subject) {
             Action.Run(subject, turn);
         }
     }

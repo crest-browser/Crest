@@ -25,15 +25,15 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ReloadPage = new(Kinds.ReloadPage, name: "reloadPage", CommandSection.Navigate,
         title: "Reload Page", symbol: "arrow.clockwise", shortcuts: Everywhere(Character("r", Command)),
         availableWhen: ShowingWebPage, actsOnPage: true, standsInLayout: false,
-        perform: run => {
-            if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPage(pageId));
+        perform: turn => {
+            if (turn.Place.CommandPageId is { } pageId) turn.Request(new ReloadHostPage(pageId));
         });
 
     public static readonly BrowserCommand StopLoading = new(Kinds.StopLoading, name: "stopLoading", CommandSection.Navigate,
         title: "Stop Loading", symbol: "xmark.circle", shortcuts: Everywhere(Character(".", Command)),
         actsOnPage: true, standsInLayout: false,
-        perform: run => {
-            if (run.CommandPage is { Live.IsLoading: true } page) run.Request(new StopHostPage(page.Id));
+        perform: turn => {
+            if (turn.Place.CommandPage is { Live.IsLoading: true } page) turn.Request(new StopHostPage(page.Id));
         });
 
     // One button does both, so it reads and acts as whichever the page needs,
@@ -44,14 +44,14 @@ public sealed partial class BrowserCommand {
         actsOnPage: true, shortTitle: "Reload", summary: "Loads the page again, or stops it loading.",
         button: new(CommandButtonView.Reload, FoldPriority: 3), formerNames: ["reload"],
         standsFor: [ReloadPage, StopLoading],
-        perform: run => (run.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage).Perform(run));
+        perform: turn => (turn.Place.CommandPage is { Live.IsLoading: true } ? StopLoading : ReloadPage).Perform(turn));
 
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
         CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.clockwise",
         shortcuts: Everywhere(Character("r", Command | Shift)), availableWhen: ShowingWebPage, actsOnPage: true,
         formerNames: ["reloadIgnoringCache"],
-        perform: run => {
-            if (run.CommandPageId is { } pageId) run.Request(new ReloadHostPageFromOrigin(pageId));
+        perform: turn => {
+            if (turn.Place.CommandPageId is { } pageId) turn.Request(new ReloadHostPageFromOrigin(pageId));
         });
 
     public static readonly BrowserCommand OpenLocation = new(Kinds.OpenLocation, name: "openLocation",
@@ -59,14 +59,14 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("l", Command)), searchTerms: "change current tab url address focus",
         offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true, managesPalette: true,
         runsWithoutWindow: true,
-        perform: run => run.Request(new OpenLocationPalette(run.ShownTab?.Url ?? run.CommandPage?.Live.Url)));
+        perform: turn => turn.Request(new OpenLocationPalette(turn.Place.ShownTab?.Url ?? turn.Place.CommandPage?.Live.Url)));
 
     public static readonly BrowserCommand OpenFile = new(Kinds.OpenFile, name: "openFile", CommandSection.Navigate,
         title: "Open File", symbol: "folder", searchTerms: "open local file document html pdf archive webarchive mhtml",
         menuTitle: "Open File…", availableWhen: ShowingSpace,
-        perform: run => {
-            if (run.ShownSpace is not null && run.SupportsEngineCapability(EngineCapability.LocalFiles))
-                run.Request(new OpenLocalFile());
+        perform: turn => {
+            if (turn.Place.ShownSpace is not null && turn.Place.SupportsEngineCapability(EngineCapability.LocalFiles))
+                turn.Request(new OpenLocalFile());
         });
 
     #endregion

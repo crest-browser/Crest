@@ -78,7 +78,7 @@ public sealed partial class TabMenuAction {
             subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next(), titles: null)),
             (subject, turn) => {
                 var folderId = turn.App.Ids.Next();
-                if (!turn.TryCommit(Making(subject, folderId, turn.Context.FolderTitles), announces: false)) return;
+                if (!turn.TryCommit(Making(subject, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
                 if (placement.IsDurable)
                     turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
                 turn.Request(new BeginFolderRename(subject.SpaceId, folderId));

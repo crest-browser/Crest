@@ -27,7 +27,8 @@ public sealed class SplitGroupMenuAction {
     /// to go.
     public static readonly SplitGroupMenuAction CloseSplit = new(name: "closeSplit", MenuLabel.CloseSplit, symbol: "xmark",
         offers: subject => subject.IsOpen, allows: subject => subject.Scope.Allows(Closing(subject)),
-        perform: (subject, turn) => turn.TryDismiss(subject.Scope, Closing(subject), subject.Members, announces: false),
+        perform: (subject, turn) => turn.Dismiss(new(subject.SpaceId, Closing(subject), Closing: subject.Members, Unloading: []),
+            announces: false),
         isDestructive: true);
 
     public static IReadOnlyList<SplitGroupMenuAction> All { get; } = [Rename, ChangeIcon, ChangeColor, SeparateAllTabs, CloseSplit];
@@ -55,14 +56,14 @@ public sealed class SplitGroupMenuAction {
     private readonly Func<SplitGroupMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<SplitGroupMenuSubject, MenuTurn> perform;
+    private readonly Action<SplitGroupMenuSubject, CommandTurn> perform;
 
     #endregion
 
     #region Constructors
 
     private SplitGroupMenuAction(string name, MenuLabel label, string symbol, Func<SplitGroupMenuSubject, bool> offers,
-        Func<SplitGroupMenuSubject, bool> allows, Action<SplitGroupMenuSubject, MenuTurn> perform, bool isDestructive) {
+        Func<SplitGroupMenuSubject, bool> allows, Action<SplitGroupMenuSubject, CommandTurn> perform, bool isDestructive) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -90,7 +91,7 @@ public sealed class SplitGroupMenuAction {
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it
     /// enabled.
-    internal void Run(SplitGroupMenuSubject subject, MenuTurn turn) {
+    internal void Run(SplitGroupMenuSubject subject, CommandTurn turn) {
         if (offers(subject) && allows(subject)) perform(subject, turn);
     }
 

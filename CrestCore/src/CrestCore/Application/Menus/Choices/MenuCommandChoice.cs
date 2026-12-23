@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record MenuCommandChoice(BrowserCommand Command) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) => turn.Perform(Command);
+    internal override void Perform(CommandTurn turn) => turn.Perform(new CommandCall(Command));
 
     #endregion
 }

@@ -14,7 +14,7 @@ public sealed partial class FolderMenuAction {
         allows: subject => subject.Scope.Allows(Nesting(subject, MenuSpace.CheckIds.Next(), titles: null)),
         perform: (subject, turn) => {
             var folderId = turn.App.Ids.Next();
-            if (!turn.TryCommit(Nesting(subject, folderId, turn.Context.FolderTitles), announces: false)) return;
+            if (!turn.TryCommit(Nesting(subject, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
             if (subject.Folder.IsCollapsed)
                 turn.TryCommit(new CollapseFolder(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id, Collapsed: false),
                     announces: false);
@@ -71,7 +71,8 @@ public sealed partial class FolderMenuAction {
         offers: subject => subject.IsOpen,
         allows: subject => subject.Tabs is { } tabs && subject.Scope.Allows(Archiving(subject, tabs)),
         perform: (subject, turn) => {
-            if (subject.Tabs is { } tabs) turn.TryDismiss(subject.Scope, Archiving(subject, tabs), tabs.MemberTabIds, announces: true);
+            if (subject.Tabs is { } tabs)
+                turn.Dismiss(new(subject.SpaceId, Archiving(subject, tabs), Closing: tabs.MemberTabIds, Unloading: []), announces: true);
         },
         announces: true);
 
@@ -83,7 +84,8 @@ public sealed partial class FolderMenuAction {
         offers: subject => !subject.IsOpen,
         allows: subject => subject.TabsToPutAway is { Count: > 0 } loaded && subject.Scope.Allows(Unloading(subject, loaded)),
         perform: (subject, turn) => {
-            if (subject.TabsToPutAway is { Count: > 0 } loaded) turn.PutAway(subject.Scope, Unloading(subject, loaded));
+            if (subject.TabsToPutAway is { Count: > 0 } loaded)
+                turn.Dismiss(new(subject.SpaceId, Unloading(subject, loaded), Closing: [], Unloading: loaded), announces: false);
         });
 
     /// Asks the person to confirm deleting a folder with what it holds.

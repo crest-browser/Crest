@@ -80,14 +80,14 @@ public sealed class ExtensionMenuAction {
     private readonly Func<ExtensionMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<ExtensionMenuSubject, MenuTurn> perform;
+    private readonly Action<ExtensionMenuSubject, CommandTurn> perform;
 
     #endregion
 
     #region Constructors
 
     private ExtensionMenuAction(string name, MenuLabel label, string symbol, Func<ExtensionMenuSubject, bool> offers,
-        Func<ExtensionMenuSubject, bool> allows, Action<ExtensionMenuSubject, MenuTurn> perform) {
+        Func<ExtensionMenuSubject, bool> allows, Action<ExtensionMenuSubject, CommandTurn> perform) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -114,7 +114,7 @@ public sealed class ExtensionMenuAction {
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it
     /// enabled.
-    internal void Run(ExtensionMenuSubject subject, MenuTurn turn) {
+    internal void Run(ExtensionMenuSubject subject, CommandTurn turn) {
         if (offers(subject) && allows(subject)) perform(subject, turn);
     }
 

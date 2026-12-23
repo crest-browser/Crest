@@ -9,8 +9,8 @@ public sealed partial class BrowserCommand {
         CommandSection.Folders, title: "Collapse All Folders", symbol: "rectangle.compress.vertical",
         searchTerms: "close fold folders sidebar tidy", availableWhen: (facts, _) => facts.HasOpenFolder,
         tags: [CommandTag.Organizing],
-        perform: run => {
-            if (run.ShownSpace is { } space) run.TryCommit(new CollapseAllFolders(run.WorkspaceId, space.Id));
+        perform: turn => {
+            if (turn.Place.ShownSpace is { } space) turn.TryCommit(new CollapseAllFolders(turn.Place.WorkspaceId, space.Id), announces: false);
         });
 
     #endregion
