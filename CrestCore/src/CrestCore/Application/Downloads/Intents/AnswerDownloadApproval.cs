@@ -12,7 +12,7 @@ public sealed record AnswerDownloadApproval(Guid PromptId, bool Approved) : Prom
     /// they keep despite its engine's warning goes on.
     internal override void Apply(CrestApp app, ChangeFeed changes) {
         var prompt = app.EngineDownloads.Prompt(PromptId);
-        prompt.Question.Answer(app, this, prompt, changes);
+        prompt.Question.Answer(this, prompt, new CoreTurn(app, changes));
     }
 
     #endregion

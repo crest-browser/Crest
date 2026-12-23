@@ -106,7 +106,7 @@ public sealed class DownloadRowAction {
     /// its row's button and its menu ask: nothing when the row no longer
     /// offers it or the platform carries it out itself.
     internal void Run(DownloadState download, MenuTurn turn) =>
-        IntentFor(download)?.Run(turn.App, turn.Changes, turn.WindowId);
+        IntentFor(download)?.Run(turn.Turn, turn.WindowId);
 
     #endregion
 

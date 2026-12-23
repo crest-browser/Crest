@@ -108,7 +108,7 @@ public sealed partial class CrestApp {
             .Distinct().ToArray();
         closedPrivateProfiles.UnionWith(profileIds);
         Close(workspaceId);
-        foreach (var profileId in profileIds) new RemoveProfileDownloads(profileId).Run(this, turn.Changes);
+        foreach (var profileId in profileIds) turn.Commit(new RemoveProfileDownloads(profileId));
     }
 
     /// A refused erasure stays pending for the next private window operation.

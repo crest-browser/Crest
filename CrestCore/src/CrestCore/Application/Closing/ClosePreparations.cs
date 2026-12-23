@@ -252,7 +252,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         if (preparation.PromptId is { } prompt) changes.Publish(new PromptSettled(prompt));
         preparation.PromptId = null;
         preparation.StopsDownloads = true;
-        app.EngineDownloads.StopAll(changes, app.Issue);
+        app.EngineDownloads.StopAll(new CoreTurn(app, changes));
         DownloadsChanged(changes);
         if (ReferenceEquals(underway, preparation))
             preparation.StopLimit = app.After(DownloadStopLimit, turn => StopWaiting(preparation, turn.Changes));

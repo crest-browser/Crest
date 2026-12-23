@@ -20,7 +20,7 @@ public abstract record DownloadIntent : TurnIntent {
 
     /// What the engines do before the ledger runs the intent, for an intent
     /// about a download an engine runs; nothing for any other.
-    internal virtual void Before(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) { }
+    internal virtual void Before(EngineDownloads engineDownloads, CoreTurn turn) { }
 
     #endregion
 
@@ -28,16 +28,17 @@ public abstract record DownloadIntent : TurnIntent {
 
     /// An engine's download settles on the engine first, then the ledger
     /// records it.
-    internal sealed override void Run(CoreTurn turn) => Run(turn.App, turn.Changes);
+    internal sealed override void Run(CoreTurn turn) => Run(turn, windowId: null);
 
     /// Runs the intent in a turn already under way, on the engines and then
     /// on the ledger, for an intent that chose it there. A quit waiting on the
     /// downloads may go once the intent leaves none live.
-    internal void Run(CrestApp app, ChangeFeed changes, Guid? windowId = null) {
+    internal void Run(CoreTurn turn, Guid? windowId) {
+        var app = turn.App;
         Guard(app.EngineDownloads, windowId);
-        app.EngineDownloads.Before(this, changes, app.Issue);
-        app.Downloads.Handle(this, changes);
-        app.ClosePreparations.DownloadsChanged(changes);
+        app.EngineDownloads.Before(this, turn);
+        app.Downloads.Handle(this, turn.Changes);
+        app.ClosePreparations.DownloadsChanged(turn.Changes);
     }
 
     #endregion
