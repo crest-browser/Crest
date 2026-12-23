@@ -8,9 +8,10 @@ namespace CrestCore.Contracts;
 /// them, or with no room for it there. `Frame` is where the editor drew `Piece`
 /// as the drag began, `Form` how it stands there, and `SharesBar` whether in
 /// one of a bar's two rows, where only one line of buttons fits. A button
-/// dragged out of `Piece` aims among the others there. `Previous` is the last
-/// answer's target, which holds until the pointer is clearly nearer another,
-/// or null where that was none. Nothing changes, so an editor asks as the
+/// dragged out of `Piece` aims among the others there, and keeps the place it
+/// had while `Previous` names it and the pointer is over it. `Previous` is the
+/// last answer's target, which holds until the pointer is clearly nearer
+/// another, or null where that was none. Nothing changes, so an editor asks as the
 /// pointer moves.
 public sealed record AimLayoutGroup(LayoutPiece Piece, LayoutFrame Frame, LayoutForm Form, bool SharesBar, LayoutPiece Dragged,
     CarryPoint Pointer, bool ReadsRightToLeft, LayoutGroupTarget? Previous) : Query<LayoutGroupAim> {
@@ -41,9 +42,7 @@ public sealed record AimLayoutGroup(LayoutPiece Piece, LayoutFrame Frame, Layout
         // Once in the group, it takes half as much to leave as to stay out.
         var end = Math.Min(EndReach, length * MostEndShare) / (aimed is null ? 1 : 2);
         if (along < end || along > length - end) return null;
-        var held = actions.Cells.Where(cell => joining.Cells.Any(dragged => dragged.Id == cell.Id))
-            .Aggregate(actions, (left, cell) => left.Without(cell.Id) ?? LayoutActions.EmptyGroup);
-        var spots = new LayoutGroupSpots(held, joining, Form, oneLine: SharesBar);
+        var spots = new LayoutGroupSpots(actions, joining, Form, oneLine: SharesBar);
         return spots.Nearest((pointer.X - frame.X) / frame.Width, (pointer.Y - frame.Y) / frame.Height, aimed) is { } spot
             ? new(Piece.Id, spot.Index, spot.Split) : null;
     }

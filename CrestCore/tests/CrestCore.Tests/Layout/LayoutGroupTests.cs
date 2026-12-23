@@ -82,6 +82,11 @@ public sealed class LayoutGroupTests {
         Leads(LayoutSplit.Columns, "ab", "a", .85, .5, LayoutSplit.Columns, "ba");
         Leads(LayoutSplit.Columns, "ab", "b", .5, .1, LayoutSplit.Rows, "ba");
         Leads(LayoutSplit.Line, "abc", "c", .12, .5, LayoutSplit.Line, "cab");
+        // Every one of them goes back where it was, the large one too.
+        foreach (var split in LayoutSplit.All)
+            foreach (var held in new[] { "ab", "abc", "abcd" })
+                foreach (var (name, part) in held.Zip(Group(split, held).Actions!.Parts))
+                    Leads(split, held, name.ToString(), part.MidX, part.MidY, split, held);
 
         // The others keep their places as one leaves, and one takes its room.
         var four = Group(LayoutSplit.Columns, "abcd").Actions!;

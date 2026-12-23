@@ -63,8 +63,8 @@ final class BrowserLayoutEditorSession {
             return .takeOutLayoutAction(TakeOutLayoutAction(cellID: cell, id: piece.id, target: target))
         }
 
-        /// The carried buttons `holder`, a field or a group, holds for now and
-        /// leaves a gap for: none of the carried piece's own.
+        /// The carried buttons the field `holder` holds for now and leaves a gap
+        /// for: none of the carried piece's own.
         func carried(in holder: LayoutPiece) -> Set<UUID> {
             guard holder.id != piece.id else { return [] }
             return Set(([piece.id] + (piece.actions?.cells ?? []).map(\.id)).filter(holder.includes))
@@ -318,11 +318,10 @@ final class BrowserLayoutEditorSession {
         self.aim = aim
         pointer = location
         let cell = piece.actions?.cells.first?.id
-        let taken = cell.flatMap { cell in
-            aim.frames.placements.contains {
-                $0.piece.isGroup && $0.piece.id != piece.id && $0.piece.includes(cell)
-            } ? cell : nil
+        let group = aim.frames.placements.lazy.map(\.piece).first {
+            $0.isGroup && $0.id != piece.id && cell.map($0.includes) == true
         }
+        let taken = group == nil ? nil : cell
         let stood =
             frames.pieces[piece.id] ?? heldFrame(of: piece.id, aim: aim) ?? taken.flatMap { aim.frames.button($0) }
         let grab = stood.map {
@@ -330,7 +329,11 @@ final class BrowserLayoutEditorSession {
                 x: min(max((press.x - $0.minX) / max($0.width, 1), 0), 1),
                 y: min(max((press.y - $0.minY) / max($0.height, 1), 0), 1))
         }
-        drag = Drag(piece: piece, cell: taken, revision: revision, press: press, grab: grab ?? .center)
+        // A button lifted out of a group starts where it stood in it.
+        let place = taken.flatMap { group?.place(of: $0) }
+        drag = Drag(
+            piece: piece, cell: taken, revision: revision, press: press, grab: grab ?? .center, target: place,
+            candidate: place == nil ? nil : shown)
         followPointer()
         drafter?()
     }

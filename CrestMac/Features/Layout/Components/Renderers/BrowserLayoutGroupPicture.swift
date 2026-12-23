@@ -145,7 +145,7 @@ struct BrowserLayoutGroupPicture: View {
     /// others open the spot the core gives it there. Outside the picture it
     /// goes back where it was.
     private func carry(_ button: LayoutPiece, by translation: CGSize, to location: CGPoint) {
-        var drag = drag ?? Drag(id: button.id)
+        var drag = drag ?? Drag(id: button.id, target: piece.place(of: button.id), group: piece)
         drag.translation = translation
         // The parts count from the group's leading edge, and the pointer from
         // its left one.

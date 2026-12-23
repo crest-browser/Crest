@@ -143,6 +143,12 @@ extension LayoutPiece {
             .map { BrowserLayoutPart($0).unsized(id: pieceID, cellID: $0.id, hides: $0.hides) }
     }
 
+    /// Where the group holds its button `id`, which puts it back there.
+    func place(of id: UUID) -> LayoutTarget? {
+        guard let actions, let index = actions.cells.firstIndex(where: { $0.id == id }) else { return nil }
+        return .layoutGroupTarget(LayoutGroupTarget(pieceID: self.id, index: index, split: actions.split))
+    }
+
     /// Whether `id` names the piece, or a button it is or holds.
     func includes(_ id: UUID) -> Bool {
         self.id == id || actions?.cells.contains { $0.id == id } == true || holds?.contains { $0.id == id } == true
