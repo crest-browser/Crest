@@ -55,6 +55,9 @@ private struct BrowserShortcutSettingsContent: View {
         } message: {
             Text(BrowserShortcutSettingsPresentation.resetAllDetail)
         }
+        .onChange(of: model.announcement) { _, announcement in
+            if let announcement { AccessibilityNotification.Announcement(announcement.text).post() }
+        }
         .onDisappear { model.disappear() }
     }
 }

@@ -1,4 +1,3 @@
-import Accessibility
 import Foundation
 import Observation
 
@@ -42,6 +41,8 @@ final class BrowserShortcutSettingsModel {
     private(set) var keySearch: BrowserShortcutKeySearch?
     private(set) var recording: BrowserShortcutRecording?
     private(set) var question: BrowserShortcutQuestion?
+    /// What the page last had to say aloud, which the view that shows it says.
+    private(set) var announcement: BrowserShortcutAnnouncement?
 
     /// What the search found. It stays until the person looks for something
     /// else or leaves the page, so a row whose keys they change does not leave
@@ -228,7 +229,7 @@ final class BrowserShortcutSettingsModel {
     }
 
     private func announce(_ parts: [String]) {
-        AccessibilityNotification.Announcement(parts.filter { !$0.isEmpty }.joined(separator: ", ")).post()
+        announcement = BrowserShortcutAnnouncement(text: parts.filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     private func stopAsking() {
@@ -262,6 +263,13 @@ final class BrowserShortcutSettingsModel {
     private func bindings(of row: BrowserShortcutRow) -> [ShortcutBinding]? {
         row.subject?.commands(in: shortcuts).compactMap(shortcuts.binding(for:))
     }
+}
+
+/// What the page says aloud as it answers: a new one each time, so the same
+/// words are said again.
+struct BrowserShortcutAnnouncement: Identifiable, Equatable, Sendable {
+    let id = UUID()
+    let text: String
 }
 
 /// A search by pressing keys: waiting for them, or who holds those pressed.
