@@ -69,7 +69,8 @@ struct BrowserQuickWindowUnlockedContent: View {
                         chrome: chrome,
                         fieldFrame: anchor.map { proxy[$0] },
                         morphNamespace: commandSurfaceNamespace,
-                        openBrowserWindow: openBrowserWindow
+                        openBrowserWindow: openBrowserWindow,
+                        closeWindow: dismiss
                     )
                 }
             }

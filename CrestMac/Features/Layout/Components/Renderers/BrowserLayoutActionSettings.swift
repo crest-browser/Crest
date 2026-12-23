@@ -19,6 +19,10 @@ struct BrowserLayoutActionSettings: View {
     private var session: BrowserLayoutEditorSession { editing.session }
     private var piece: LayoutPiece { editing.piece }
 
+    /// Whether the group stands in one of a bar's two rows, too low to stack
+    /// its buttons.
+    private var sharesBar: Bool { editing.placement?.sharesBar == true }
+
     /// The button the settings are of: the one picked in a group, or its
     /// first, and a plain button itself.
     private var button: LayoutPiece? {
@@ -35,20 +39,35 @@ struct BrowserLayoutActionSettings: View {
                     if let current = offers.first(where: \.isCurrent) {
                         BrowserLayoutGroupPicture(
                             buttons: piece.buttons, frames: current.cells.map(\.rect), picked: button.id,
-                            pick: { session.pick($0) }, reorder: { session.reorder($0, to: $1) })
+                            pick: { session.pick($0) }, reorder: { session.reorder($0, to: $1) },
+                            carries: { session.buttonReleaser = $0 })
                     }
                     buttonRow(button)
+                    hiding(
+                        button,
+                        note: "The others fill its place while it can’t be used. It comes back once you’ve moved away.")
                 }
             }
-            if offers.count > 1 {
+            if offers.count > 1 || sharesBar {
                 arrangements(offers)
             }
+            joining
+        } else {
+            joining
+            if let button {
+                hiding(
+                    button, note: "It leaves its place while it can’t be used, and comes back once you’ve moved away.")
+            }
         }
-        joining
-        if let button, button.part.command?.button?.view.mayHide == true {
+    }
+
+    /// Whether `button` leaves its row while it can't be used, for one that
+    /// may.
+    @ViewBuilder
+    private func hiding(_ button: LayoutPiece, note: LocalizedStringResource) -> some View {
+        if button.part.command?.button?.view.mayHide == true {
             BrowserLayoutSettingsOption(
-                title: Self.title,
-                note: "It leaves its place while it can’t be used, and comes back once you’ve moved away.",
+                title: Self.title, note: note,
                 isOn: Binding(
                     get: { button.hides },
                     set: { session.setHides(button.id, $0) }))
@@ -94,15 +113,18 @@ struct BrowserLayoutActionSettings: View {
         }
     }
 
-    /// The ways the buttons may share their room, each as a picture of it.
+    /// The ways the buttons may share their room, each as a picture of it,
+    /// where there is more than one, and what a bar's row makes of them.
     private func arrangements(_ offers: [LayoutSplitOffer]) -> some View {
         BrowserLayoutSettingsSection(title: "Arrangement") {
-            HStack(spacing: CrestSpacing.small) {
-                ForEach(offers, id: \.split) { offer in
-                    BrowserLayoutSplitTile(offer: offer) { session.arrange(piece, as: offer.split) }
+            if offers.count > 1 {
+                HStack(spacing: CrestSpacing.small) {
+                    ForEach(offers, id: \.split) { offer in
+                        BrowserLayoutSplitTile(offer: offer) { session.arrange(piece, as: offer.split) }
+                    }
                 }
             }
-            if editing.placement?.sharesBar == true {
+            if sharesBar {
                 Text("In one of a bar’s two rows they stand side by side.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

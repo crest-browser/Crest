@@ -25,9 +25,11 @@ struct CrestChromeButtonStyle: ButtonStyle {
     /// a small control that still needs a full hit target.
     var hitOutset: CGFloat = 0
     /// How far past its surface the control takes presses and shows the
-    /// pointer on it on each side, taking no room for it, for a control whose
-    /// presses meet its neighbours' and reach the edges of the bar it stands
-    /// in.
+    /// pointer on it on each side, for a control whose presses meet its
+    /// neighbours' and reach the edges of the bar it stands in. A press lands
+    /// only within a button's own bounds, so the control grows by its reach:
+    /// `CrestReachingButtonStyle` gives a button's room back, and a menu
+    /// gives back its own.
     var pressReach = EdgeInsets()
     /// The color the control's glyph and title draw in while it is enabled,
     /// for a control that leads its group, or nil for the text's own color.
@@ -109,12 +111,9 @@ private struct CrestChromeButtonSurface: ViewModifier {
             .padding(pressReach)
             .contentShape(.rect)
             .onHover { isHovering = $0 }
-            .padding(pressReach.givenBack)
             .padding(hitOutset)
-            .padding(pressReach)
             .contentShape(.rect)
             .background { titleBarInputGuard }
-            .padding(pressReach.givenBack)
     }
 
     /// Keeps an enabled button's presses from moving the window it heads.
@@ -126,6 +125,18 @@ private struct CrestChromeButtonSurface: ViewModifier {
                     .accessibilityHidden(true)
             }
         #endif
+    }
+}
+
+/// A chrome button that takes presses past its surface as far as `style`
+/// reaches, and no more room than its surface does.
+struct CrestReachingButtonStyle: PrimitiveButtonStyle {
+    let style: CrestChromeButtonStyle
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(style)
+            .padding(style.pressReach.givenBack)
     }
 }
 

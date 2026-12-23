@@ -34,6 +34,10 @@ public sealed record LayoutActions(LayoutSplit Split, IReadOnlyList<LayoutAction
     /// together: taller than one alone, and no taller than the row.
     internal const double StackPoints = 44;
 
+    /// How tall they stand across a side's row, whose band leaves no room
+    /// before what is under it: half a side's inset clear of either edge.
+    internal const double SideStackPoints = LayoutPieceKind.RowPoints - LayoutPieceKind.SideInsetPoints;
+
     #endregion
 
     #region Variables

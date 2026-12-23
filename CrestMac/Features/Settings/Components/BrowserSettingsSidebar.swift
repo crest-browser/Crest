@@ -24,6 +24,9 @@ struct BrowserSettingsSidebar: View {
             BrowserSettingsBuildHeader()
             searchField
             List(selection: selection) {
+                if !showsSpaces, !showsLayout, visibleGroups.allSatisfy(\.isEmpty) {
+                    Text("No matches").foregroundStyle(.secondary)
+                }
                 if let first = visibleGroups.first {
                     destinationSection(first)
                 }
@@ -81,29 +84,20 @@ struct BrowserSettingsSidebar: View {
     /// search shows each while its name or its words in the core match.
     @ViewBuilder
     private var overWindowSection: some View {
-        let destination = SettingsDestination.spaces
-        let spaces = String(localized: destination.title)
-        let layout = String(localized: "Layout")
-        let showsSpaces = matches(spaces) || destination.matchesSearchQuery(navigation.query, locale: locale)
-        let layoutCommands = windowCommands.flatMap { $0.actions.canPerform(.customizeLayout) ? $0 : nil }
-        let showsLayout =
-            layoutCommands != nil
-            && (matches(layout) || matches(String(localized: BrowserCommand.customizeLayout.title))
-                || BrowserCommand.customizeLayout.searchTerms.map { matches(String(localized: $0)) } == true)
         if showsSpaces || showsLayout {
             Section {
                 if showsSpaces {
                     SettingsSidebarOverWindowRow(
-                        title: spaces, symbol: "rectangle.split.3x1.fill", command: .showSpaces,
+                        title: spacesTitle, symbol: "rectangle.split.3x1.fill", command: .showSpaces,
                         help: "Open the Space manager",
-                        identifier: "settings-\(destination.name)"
+                        identifier: "settings-\(SettingsDestination.spaces.name)"
                     ) {
                         window.presentSpaceManager(true)
                     }
                 }
                 if showsLayout, let layoutCommands {
                     SettingsSidebarOverWindowRow(
-                        title: layout, symbol: "rectangle.3.group.fill", command: .customizeLayout,
+                        title: layoutTitle, symbol: "rectangle.3.group.fill", command: .customizeLayout,
                         help: "Customize the window’s layout",
                         identifier: "settings-layout"
                     ) {
@@ -112,6 +106,24 @@ struct BrowserSettingsSidebar: View {
                 }
             }
         }
+    }
+
+    private var spacesTitle: String { String(localized: SettingsDestination.spaces.title) }
+    private var layoutTitle: String { String(localized: "Layout") }
+
+    private var showsSpaces: Bool {
+        matches(spacesTitle) || SettingsDestination.spaces.matchesSearchQuery(navigation.query, locale: locale)
+    }
+
+    /// The commands that open the layout editor, where the window has one.
+    private var layoutCommands: BrowserWindowCommands? {
+        windowCommands.flatMap { $0.actions.canPerform(.customizeLayout) ? $0 : nil }
+    }
+
+    private var showsLayout: Bool {
+        layoutCommands != nil
+            && (matches(layoutTitle) || matches(String(localized: BrowserCommand.customizeLayout.title))
+                || BrowserCommand.customizeLayout.searchTerms.map { matches(String(localized: $0)) } == true)
     }
 
     /// Whether `title` shows under the search: always while it is empty.

@@ -90,9 +90,13 @@ struct BrowserSpaceManager: View {
         state.cover(false)
     }
 
-    /// Closes the Space settings beside a card, or else the Space manager in
-    /// the window.
+    /// Puts back what the board carries, closes the Space settings beside a
+    /// card, or else the Space manager in the window.
     private func close() {
+        guard !drag.isDragging, !drag.rows.sidebarReorderState.hasLiftInFlight else {
+            CrestMotion.perform(.collection) { letGo() }
+            return
+        }
         guard state.editedSpaceID == nil else {
             state.stopEditing()
             return
@@ -104,10 +108,15 @@ struct BrowserSpaceManager: View {
     /// the window, as the Space manager goes. A board that carries nothing
     /// changes nothing its cards read.
     private func stopDragging() {
+        letGo()
+        if model.spaceBoardDrag === drag { model.spaceBoardDrag = nil }
+    }
+
+    /// Puts the carried card or row back where it was picked up.
+    private func letGo() {
         if drag.isDragging { drag.cancel() }
         let rows = drag.rows.sidebarReorderState
         if rows.hasLiftInFlight { rows.cancel() }
-        if model.spaceBoardDrag === drag { model.spaceBoardDrag = nil }
     }
 }
 

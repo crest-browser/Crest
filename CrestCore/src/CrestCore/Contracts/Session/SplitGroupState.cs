@@ -42,7 +42,7 @@ public sealed record SplitGroupState(
     [Localized]
     public string DefaultTitle => "Split View";
 
-    public string DefaultTitleComment => "The title of a split view no one has named.";
+    public string DefaultTitleComment => "The name of split views: the title of one no one has named, and of the actions, settings and guide chapter about them.";
 
     /// The title a person gave the split, trimmed, or null for a split that shows
     /// <see cref="DefaultTitle"/>. A blank title, however it arrived, is none.

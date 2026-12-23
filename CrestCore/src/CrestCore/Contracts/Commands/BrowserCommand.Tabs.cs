@@ -93,7 +93,7 @@ public sealed partial class BrowserCommand {
 
     // Clear with Option: it archives the shown tab too.
     public static readonly BrowserCommand ClearAllTabs = new(Kinds.ClearAllTabs, name: "clearAllTabs", CommandSection.Tabs,
-        title: "Clear All Tabs", symbol: "sparkles",
+        title: "Clear All Tabs", symbol: "xmark.bin",
         shortcuts: [.. DevicePlatform.All.Select(platform =>
             new ShortcutDefault(platform, Character("k", Command | Shift | Option)))],
         searchTerms: "clean archive unpinned open tabs every current", optionAlternate: true,

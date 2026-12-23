@@ -321,7 +321,8 @@ struct BrowserLayoutEditorFrames {
     ) -> LayoutSizingFacts {
         LayoutSizingFacts(
             form: form.layoutForm, isHeld: false, grid: grid.facts, spansRows: spansRows, sharesBar: sharesBar,
-            inEditor: true, pinReach: nil, drawing: BrowserLayoutPlan.drawingFacts(spaceCount: spaceCount))
+            inSide: form.isInSide, inEditor: true, pinReach: nil,
+            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: spaceCount))
     }
 
     // MARK: - Actions - Sides

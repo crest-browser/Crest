@@ -59,7 +59,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Which way the cards are laid out, for the commands that name a side of
     /// the screen. Only the split-card moves read it; see
     /// `BrowserSplitCardMoveDirection`.
-    var layoutDirection: LayoutDirection = .leftToRight
+    var layoutDirection: LayoutDirection = CrestPlatformLayout.readsRightToLeft ? .rightToLeft : .leftToRight
 
     /// The palette's commands and actions in this window. Its settings
     /// pages open through `openSettings`, which the window's Settings

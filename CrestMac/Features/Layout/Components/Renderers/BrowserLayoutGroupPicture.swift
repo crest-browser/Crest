@@ -18,6 +18,8 @@ struct BrowserLayoutGroupPicture: View {
     private static let size = CGSize(width: 200, height: 112)
     private static let gap = CrestSpacing.extraSmall
     private static let symbolSize: CGFloat = 17
+    /// The ring round the picked button, as the canvas rings a picked piece.
+    private static let ringWidth: CGFloat = 2
     /// How far a press moves before it carries a button.
     private static let liftDistance: CGFloat = 3
 
@@ -30,8 +32,14 @@ struct BrowserLayoutGroupPicture: View {
     let picked: UUID
     let pick: (UUID) -> Void
     let reorder: (UUID, Int) -> Void
+    /// Hands over what puts the carried button back, or nothing once none is
+    /// carried.
+    let carries: ((() -> Void)?) -> Void
 
     @State private var drag: Drag?
+    /// Whether the button was put back while the pointer still holds it, which
+    /// then moves nothing until it lets go.
+    @State private var isPutBack = false
     @Namespace private var picture
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,6 +57,7 @@ struct BrowserLayoutGroupPicture: View {
         .frame(maxWidth: .infinity)
         .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: buttons.map(\.id))
         .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: frames)
+        .onDisappear { if drag != nil { carries(nil) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Buttons"))
     }
@@ -63,8 +72,14 @@ struct BrowserLayoutGroupPicture: View {
                 isSelected: button.id == picked, isHovering: !isCarried && drag?.index == index,
                 cornerRadius: CrestRadius.control, showsRestingSurface: true
             )
+            .overlay {
+                if button.id == picked {
+                    RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
+                        .strokeBorder(.primary, lineWidth: Self.ringWidth)
+                }
+            }
             .contentShape(.rect)
-            .offset(isCarried ? drag?.translation ?? .zero : .zero)
+            .offset(isCarried ? offset : .zero)
             .gesture(carrying(button))
             .onTapGesture { pick(button.id) }
             .padding(.leading, frame.minX)
@@ -90,15 +105,27 @@ struct BrowserLayoutGroupPicture: View {
     private func carrying(_ button: LayoutPiece) -> some Gesture {
         DragGesture(minimumDistance: Self.liftDistance, coordinateSpace: .named(picture))
             .onChanged { value in
+                guard !isPutBack else { return }
+                if drag == nil { carries(putBack) }
                 drag = Drag(id: button.id, translation: value.translation, index: index(at: value.location))
             }
             .onEnded { value in
+                guard !isPutBack else {
+                    isPutBack = false
+                    return
+                }
                 let index = index(at: value.location)
                 drag = nil
+                carries(nil)
                 pick(button.id)
                 guard let index, buttons.firstIndex(where: { $0.id == button.id }) != index else { return }
                 reorder(button.id, index)
             }
+    }
+
+    private func putBack() {
+        isPutBack = true
+        withAnimation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion)) { drag = nil }
     }
 
     /// The button whose part of the group `point` is over. The parts count
@@ -109,6 +136,13 @@ struct BrowserLayoutGroupPicture: View {
     }
 
     // MARK: - Actions - Measuring
+
+    /// How far the carried button stands from its place. An offset counts from
+    /// the leading edge, and the pointer's travel from the left one.
+    private var offset: CGSize {
+        let travel = drag?.translation ?? .zero
+        return direction == .rightToLeft ? CGSize(width: -travel.width, height: travel.height) : travel
+    }
 
     /// The room `part` of the group takes in the picture, half a gap in from
     /// each of its edges.

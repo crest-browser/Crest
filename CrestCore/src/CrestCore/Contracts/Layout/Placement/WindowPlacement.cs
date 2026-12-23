@@ -227,12 +227,13 @@ public sealed record LayoutSteps(double Pitch, double Gap, double Margin);
 /// it stands there, and whether as a button the address field holds; the
 /// columns it stands on; whether it takes both rows of a two-row bar, or
 /// `SharesBar`, standing in one of a bar's two rows, where only one row of
-/// buttons fits; whether the editor draws it; how far its pins reach along a bar, a row or
+/// buttons fits, or `InSide`, along a side of the window, whose rows are
+/// lower than a bar's; whether the editor draws it; how far its pins reach along a bar, a row or
 /// a rail, where it holds the pinned tabs; and how the platform draws a
 /// layout's pieces.
 public sealed record LayoutSizingFacts(
-    LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool SharesBar, bool InEditor, double? PinReach,
-    LayoutDrawingFacts Drawing);
+    LayoutForm Form, bool IsHeld, LayoutGridFacts Grid, bool SpansRows, bool SharesBar, bool InSide, bool InEditor,
+    double? PinReach, LayoutDrawingFacts Drawing);
 
 /// How a piece sizes where it draws: the width it stands at, or nothing
 /// where its row decides; the width its units reach while its row has room,

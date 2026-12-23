@@ -16,7 +16,7 @@ public sealed partial class BrowserCommand {
         });
 
     public static readonly BrowserCommand CopyPageLinkAsMarkdown = new(Kinds.CopyPageLinkAsMarkdown,
-        name: "copyPageLinkAsMarkdown", CommandSection.CopyAndShare, title: "Copy Page Link as Markdown", symbol: "link",
+        name: "copyPageLinkAsMarkdown", CommandSection.CopyAndShare, title: "Copy Page Link as Markdown", symbol: "doc.on.clipboard",
         shortcuts: ElseOnWindows(Character("c", Command | Option | Shift), windows: null),
         searchTerms: "copy url address markdown clipboard", whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         needs: [CommandNeed.Document],
@@ -69,7 +69,7 @@ public sealed partial class BrowserCommand {
         });
 
     public static readonly BrowserCommand ExportPDF = new(Kinds.ExportPDF, name: "exportPDF", CommandSection.CopyAndShare,
-        title: "Export as PDF", symbol: "square.and.arrow.down", menuTitle: "Export as PDF…",
+        title: "Export as PDF", symbol: "doc.richtext", menuTitle: "Export as PDF…",
         actsOnPage: true,
         needs: [CommandNeed.Document, CommandNeed.Engine(EngineCapability.Pdf)],
         perform: turn => {

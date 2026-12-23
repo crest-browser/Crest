@@ -45,7 +45,8 @@ internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(p
     protected override double? FixedHeight(LayoutSizingFacts facts) {
         if (facts.IsHeld || facts.SpansRows) return base.FixedHeight(facts);
         if (facts.Form.IsRail) return LayoutPieceKind.Span(RailCells);
-        return Arranged(Cells.Count, facts).IsStacked ? LayoutActions.StackPoints : base.FixedHeight(facts);
+        if (!Arranged(Cells.Count, facts).IsStacked) return base.FixedHeight(facts);
+        return facts.InSide ? LayoutActions.SideStackPoints : LayoutActions.StackPoints;
     }
 
     /// Across a row, a group its arrangement lets a person widen takes from

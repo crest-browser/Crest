@@ -35,6 +35,9 @@ final class BrowserLayoutAttentionView: NSView {
 
     init() {
         super.init(frame: .zero)
+        // A view doesn't clip by default, and its visible part, which the
+        // tracking areas follow, would reach past the run over the page.
+        clipsToBounds = true
         addTrackingArea(rest)
         addTrackingArea(passing)
         setAccessibilityElement(false)

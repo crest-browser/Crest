@@ -160,6 +160,8 @@ final class BrowserLayoutEditorSession {
     /// Has the canvas let go of a piece's grabber, or the line between two,
     /// answering whether it held one.
     @ObservationIgnored var gripReleaser: (() -> Bool)?
+    /// Puts back the button carried in a group's picture, while one is.
+    @ObservationIgnored var buttonReleaser: (() -> Void)?
     /// The layout as the editor drew it when the drag began, which the drag
     /// aims by, so the room the pieces make for it never moves its aim.
     @ObservationIgnored private var aim: BrowserLayoutEditorTargeting?
@@ -231,11 +233,12 @@ final class BrowserLayoutEditorSession {
         drafter = nil
         shaker = nil
         gripReleaser = nil
+        buttonReleaser = nil
     }
 
     /// Puts back whatever the pointer is dragging, as Escape does: a piece, an
-    /// edge of the window or a piece's grabber, which it then lets go of until
-    /// its button is up. Answers whether it held anything.
+    /// edge of the window, a button in a group's picture or a piece's grabber,
+    /// which it then lets go of until its button is up. Answers whether it held anything.
     @discardableResult
     func cancelGesture() -> Bool {
         if drag != nil {
@@ -244,6 +247,11 @@ final class BrowserLayoutEditorSession {
         }
         if edgeDrag != nil {
             cancelEdge()
+            return true
+        }
+        if let buttonReleaser {
+            self.buttonReleaser = nil
+            buttonReleaser()
             return true
         }
         let held = gripReleaser?() ?? false
@@ -396,10 +404,10 @@ final class BrowserLayoutEditorSession {
         pointerMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) {
             [weak self] event in
             MainActor.assumeIsolated {
-                guard let self, self.drag != nil, let point = self.point(of: event) else { return }
+                guard let self, let point = self.point(of: event) else { return }
                 if event.type == .leftMouseUp {
                     self.release(at: point, over: self.target(at: point))
-                } else {
+                } else if self.drag != nil {
                     self.move(to: point, over: self.target(at: point))
                 }
             }
@@ -430,9 +438,9 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Ends the drag where it began, as Escape does. A drag cancelled with
-    /// the button still down stays cancelled until it is released.
+    /// the button still down stays cancelled until it is released, which the
+    /// session goes on listening for.
     func cancelDrag() {
-        stopFollowingPointer()
         guard let drag else { return }
         self.drag = nil
         aim = nil
@@ -735,15 +743,20 @@ final class BrowserLayoutEditorSession {
         button = id
     }
 
+    /// Picks the button that runs `command`, once the layout holds it.
+    private func pick(_ command: BrowserCommand) {
+        guard let shown else { return }
+        let buttons = BrowserLayoutEdit.readingOrder(of: shown).flatMap(\.buttons)
+        if let button = buttons.first(where: { $0.part.command == command }) { pick(button.id) }
+    }
+
     // MARK: - Actions - Groups
 
     /// Has the piece `piece` share its place with a new button that runs
     /// `command`, or stands one too many beside it, and picks the new one.
     func join(_ command: BrowserCommand, with piece: LayoutPiece) {
         change(.joinLayoutAction(JoinLayoutAction(pieceID: piece.id, command: command, id: UUID())))
-        guard let shown else { return }
-        let buttons = BrowserLayoutEdit.readingOrder(of: shown).flatMap(\.buttons)
-        if let joined = buttons.first(where: { $0.part.command == command }) { pick(joined.id) }
+        pick(command)
     }
 
     /// Moves the button `id` to `index` among its group's.
@@ -776,7 +789,8 @@ final class BrowserLayoutEditorSession {
     }
 
     /// Adds a piece that is `part` where it first fits: the top bar, then the
-    /// sidebar, then the other edges.
+    /// sidebar, then the other edges. A button is picked, as one that joins
+    /// another is.
     func add(_ part: BrowserLayoutPart) {
         guard let shown else { return }
         let edit =
@@ -784,6 +798,7 @@ final class BrowserLayoutEditorSession {
             ?? .addLayoutPiece(AddLayoutPiece(kind: part.kind, id: UUID()))
         guard editing(edit, in: shown).layout == shown else {
             change(edit)
+            if let command = part.command { pick(command) }
             return
         }
         message = String(localized: "There’s no room for \(String(localized: part.title)).")

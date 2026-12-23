@@ -14,7 +14,7 @@ public sealed partial class BrowserCommand {
     // The Mac steps through matches from its menus, and Windows with F3, as its
     // browsers do; iPad has neither.
     public static readonly BrowserCommand FindNext = new(Kinds.FindNext, name: "findNext", CommandSection.Page,
-        title: "Find Next", symbol: "chevron.down", searchTerms: "next match search again",
+        title: "Find Next", symbol: "arrow.down", searchTerms: "next match search again",
         shortcuts: [
             new(DevicePlatform.Desktop, Character("g", Command)),
             new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, ShortcutModifiers.None))
@@ -26,7 +26,7 @@ public sealed partial class BrowserCommand {
         });
 
     public static readonly BrowserCommand FindPrevious = new(Kinds.FindPrevious, name: "findPrevious", CommandSection.Page,
-        title: "Find Previous", symbol: "chevron.up", searchTerms: "previous match search again back",
+        title: "Find Previous", symbol: "arrow.up", searchTerms: "previous match search again back",
         shortcuts: [
             new(DevicePlatform.Desktop, Character("g", Command | Shift)),
             new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, Shift))

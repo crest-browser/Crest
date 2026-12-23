@@ -10,6 +10,9 @@ struct BrowserLayoutEditorSettingsColumn: View {
     static let width: CGFloat = 320
     /// The plate the header's symbol stands on.
     private static let plate: CGFloat = 40
+    /// The most lines a title takes, and how far it narrows to fit them.
+    private static let mostTitleLines = 3
+    private static let leastTitleScale: CGFloat = 0.8
     /// The room between the column's sections.
     private static let sectionSpacing: CGFloat = 20
     /// The most rows the size cells show; a larger piece takes more by its
@@ -116,7 +119,10 @@ struct BrowserLayoutEditorSettingsColumn: View {
         let placement = session.frames.placement(of: piece.id)
         let span = placement?.span
         header(
-            symbol: piece.part.symbol, title: piece.title, detail: Text(place.holder),
+            // A group's first icon beside its name would pass for that button
+            // alone, and for Back where that is the first.
+            symbol: piece.isGroup ? piece.kind.symbol : piece.part.symbol, title: piece.title,
+            detail: Text(place.holder),
             summary: Text(piece.summary))
         // Pins may hold a size's floor up to the most it takes; the size
         // still shows, to say so.
@@ -141,7 +147,10 @@ struct BrowserLayoutEditorSettingsColumn: View {
             BrowserLayoutEdit.rowsOfBar(holding: piece.id, in: shown) == LayoutEdge.maximumBarRows
         {
             option(
-                "Both Rows", note: "Stands beside the bar’s rows at its nearer end.",
+                "Both Rows",
+                note: BrowserLayoutEdit.holdsWindowButtons(inBarHolding: piece.id, in: shown)
+                    ? "Stands beside the bar’s rows, at the end across from the window’s buttons."
+                    : "Stands beside the bar’s rows at its nearer end.",
                 isOn: Binding(
                     get: { BrowserLayoutPlan.spansRows(piece) },
                     set: { session.setSpansRows(of: piece.id, $0) }))
@@ -162,7 +171,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 session.remove(piece)
                 session.selected = nil
             } label: {
-                Label("Remove from Layout", systemImage: "minus.circle")
+                Label(piece.isGroup ? "Remove Group" : "Remove from Layout", systemImage: "minus.circle")
             }
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()
@@ -415,12 +424,16 @@ struct BrowserLayoutEditorSettingsColumn: View {
                         .fill(CrestColor.chromeSurface)
                 }
             VStack(alignment: .leading, spacing: 2) {
+                // A group's name lists its buttons, which one line can't hold.
                 Text(title)
                     .font(.title2.weight(.bold))
+                    .lineLimit(Self.mostTitleLines)
+                    .minimumScaleFactor(Self.leastTitleScale)
+                    .fixedSize(horizontal: false, vertical: true)
                 detail
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .lineLimit(1)
         }
     }
 
@@ -429,7 +442,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         Button {
             session.selected = nil
         } label: {
-            Label("This Layout", systemImage: "chevron.left")
+            Label("This Layout", systemImage: "chevron.backward")
                 .labelStyle(.iconOnly)
                 .font(.system(size: 15, weight: .semibold))
         }
@@ -596,7 +609,7 @@ private struct BrowserLayoutEditorRegionRow: View {
                 Spacer(minLength: CrestSpacing.small)
                 Text(readout)
                     .foregroundStyle(.secondary)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }

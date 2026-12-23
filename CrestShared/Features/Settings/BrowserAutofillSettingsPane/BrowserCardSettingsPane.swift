@@ -25,21 +25,23 @@ struct BrowserCardSettingsPane<Header: View>: View {
                 if !searchText.isEmpty, shownCards.isEmpty {
                     Text("No matches").foregroundStyle(.secondary)
                 }
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 180), spacing: CrestSpacing.medium)],
-                    spacing: CrestSpacing.medium
-                ) {
-                    ForEach(Array(shownCards.enumerated()), id: \.element.id) { index, card in
-                        Button {
-                            Task { await open(card) }
-                        } label: {
-                            BrowserCardTile(card: card, tint: Self.tint(index))
+                if !shownCards.isEmpty {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 180), spacing: CrestSpacing.medium)],
+                        spacing: CrestSpacing.medium
+                    ) {
+                        ForEach(Array(shownCards.enumerated()), id: \.element.id) { index, card in
+                            Button {
+                                Task { await open(card) }
+                            } label: {
+                                BrowserCardTile(card: card, tint: Self.tint(index))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("card-tile-\(card.id)")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("card-tile-\(card.id)")
                     }
+                    .padding(.vertical, CrestSpacing.extraSmall)
                 }
-                .padding(.vertical, CrestSpacing.extraSmall)
                 Button("Add Card", systemImage: "plus") {
                     editing = CardRecord(
                         id: UUID(), nickname: "", cardholder: "", number: "", expiryMonth: 1,

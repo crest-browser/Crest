@@ -29,8 +29,9 @@ struct BrowserLayoutExtensionsButton: View {
         .font(form.isHeld ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil)
         .foregroundStyle(form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .buttonStyle(
-            CrestChromeButtonStyle(
-                controlSize: plate, isSelected: presentation.phase.isListed, pressReach: pressReach)
+            CrestReachingButtonStyle(
+                style: CrestChromeButtonStyle(
+                    controlSize: plate, isSelected: presentation.phase.isListed, pressReach: pressReach))
         )
         .commandHelp(command)
         .onGeometryChange(for: CGRect.self) {

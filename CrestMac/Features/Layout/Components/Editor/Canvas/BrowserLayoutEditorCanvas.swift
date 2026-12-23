@@ -57,6 +57,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     enum Depth {
         static let section: CGFloat = -2
         static let piece: CGFloat = 0
+        /// The selected piece, whose ring reaches past it over its
+        /// neighbours.
+        static let selected: CGFloat = 1
         static let landing: CGFloat = 5
         static let carried: CGFloat = 10
         static let chrome: CGFloat = 20
@@ -127,6 +130,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private static let liftDistance: CGFloat = 3
     /// The room between a piece and its size chip.
     static let chipGap: CGFloat = 8
+    /// How far past its piece's corner the remove badge reaches.
+    static let badgeReach: CGFloat = 11
     /// The room between the remove badge and the grabber below it.
     static let handleClearance: CGFloat = 2
     /// How far a grabber's drawing reaches past its line, for its shadow.
@@ -179,6 +184,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     var isGrowHovered = false
     /// The piece carried, or settling where it was put down.
     var floating: UUID?
+    /// The group the carried piece would join, or the button it would make one
+    /// with, which the piece stands clear of while the pointer is over it.
+    private var joining: CGRect?
     var hovered: UUID?
     private var press: Press?
     /// The piece whose size a grabber is dragging, and that grabber.
@@ -415,8 +423,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             // While a piece is carried or sized, what each piece draws keeps
             // its size, so nothing in it is laid out again as it moves; one
             // whose edge follows its grabber lays out every row it shows,
-            // the edge covering those past it.
-            cell.holdsContent = holds
+            // the edge covering those past it. A group lays its buttons out
+            // over the size it has now, as one leaves it or joins it.
+            cell.holdsContent = holds && !placement.piece.isGroup
             cell.heldHeight = stretch?.id == id ? placement.length(of: Int(placement.piece.units)) : nil
             guard id != carried else { continue }
             if floating == id {
@@ -514,9 +523,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private func placeFloating(_ measure: Measure, scene: Scene, painter: Painter) {
         guard let drag = session.drag else {
             caption?.isHidden = true
+            joining = nil
             placeLanding(nil, scene: scene, painter: painter)
             return
         }
+        let joined = joinedFrame(by: drag, in: measure)
+        let clears = joined != joining
+        joining = joined
         let placement = drag.candidate != nil ? measure.frames.placement(of: drag.piece.id) : nil
         let showsSample =
             BrowserLayoutComponentSamples.standsInBothForms(drag.piece.kind) && (placement?.form ?? .column) == .column
@@ -537,7 +550,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             cell.frame = frame
             addSubview(cell)
             cell.enter(step: step, reducesMotion: scene.reduceMotion)
-        } else if floating != drag.piece.id || cell.frame.size != size {
+        } else if floating != drag.piece.id || cell.frame.size != size || clears {
             cell.lie(at: frame, along: scene.reduceMotion ? nil : CrestMotion.dragReorderSpring, step: step)
         }
         floating = drag.piece.id
@@ -551,6 +564,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         placeLanding(
             problem == nil && drag.target != nil ? landingFrame(of: drag.piece, in: measure) : nil, scene: scene,
             painter: painter)
+    }
+
+    /// The group `drag` would leave its piece in, as `measure` draws it, or nil
+    /// where the piece would stand anywhere else.
+    private func joinedFrame(by drag: BrowserLayoutEditorSession.Drag, in measure: Measure) -> CGRect? {
+        guard drag.candidate != nil, case .layoutGroupTarget = drag.target else { return nil }
+        return measure.frames.placements.first { !drag.carried(in: $0.piece).isEmpty && $0.piece.isGroup }?.frame
     }
 
     /// Where the carried `piece` would land in `measure`: its plate, or the
@@ -631,11 +651,16 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// Where a piece `size` large draws with the place it was picked up
-    /// from under `point`, kept whole inside the canvas.
+    /// from under `point`, or past the group it would join, whose buttons and
+    /// the gap among them it leaves in sight, kept whole inside the canvas.
     private func carriedFrame(_ size: CGSize, under point: CGPoint, grab: UnitPoint) -> CGRect {
-        let origin = CGPoint(
+        var origin = CGPoint(
             x: min(max(point.x - grab.x * size.width, 0), max(0, bounds.width - size.width)),
             y: min(max(point.y - grab.y * size.height, 0), max(0, bounds.height - size.height)))
+        if let joining {
+            let below = joining.maxY + Self.chipGap
+            origin.y = below + size.height <= bounds.height ? below : joining.minY - Self.chipGap - size.height
+        }
         return drawn(CGRect(origin: origin, size: size))
     }
 
@@ -842,7 +867,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     }
 
     /// How wide the layout is drawn.
-    private var width: CGFloat { measure?.frame.size.width ?? bounds.width }
+    var width: CGFloat { measure?.frame.size.width ?? bounds.width }
 
     // MARK: - Actions - Colors
 
@@ -860,6 +885,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             plated ? color(hovered == id ? CrestColor.hover : CrestColor.chromeSurface) : NSColor.clear.cgColor
         cell.tint(fill, animated: animated)
         cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
+        cell.layer?.zPosition = isSelected ? Depth.selected : Depth.piece
     }
 
     /// `color` as the canvas's appearance draws it.

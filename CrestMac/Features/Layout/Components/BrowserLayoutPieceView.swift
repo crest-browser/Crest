@@ -110,7 +110,8 @@ struct BrowserLayoutPieceView: View {
     private func facts(reachingPins pinReach: CGFloat?) -> LayoutSizingFacts {
         LayoutSizingFacts(
             form: form.layoutForm, isHeld: form.isHeld, grid: grid.facts, spansRows: spansRows,
-            sharesBar: band.sharesBar, inEditor: context.isInEditor, pinReach: pinReach.map { Double($0) },
+            sharesBar: band.sharesBar, inSide: form.isInSide, inEditor: context.isInEditor,
+            pinReach: pinReach.map { Double($0) },
             drawing: BrowserLayoutPlan.drawingFacts(spaceCount: context.sidebar.availableSpaces.count))
     }
 
