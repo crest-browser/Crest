@@ -86,10 +86,7 @@
                 style:--chrome-accent={board.accent(space)}
                 data-testid="space-board-card"
                 data-space-id={space.id}
-                onpointerdown={(event) => board.pressCard(space.id, event)}
-                onpointermove={(event) => board.movePress(event)}
-                onpointerup={(event) => board.endPress(event)}
-                onpointercancel={(event) => board.cancelPress(event)}
+                onpointerdown={(event) => board.pressCard(event)}
             >
                 <div class="sidebar-card-dressing" aria-hidden="true">
                     <div class="space-banner">
@@ -140,7 +137,7 @@
                             class="space-board-grabber"
                             aria-label={SpaceBoardText.moveSpace}
                             data-testid="space-board-grabber"
-                            onpointerdown={(event) => board.pressGrabber(space.id, event)}
+                            onpointerdown={(event) => board.pressGrabber(event)}
                         >
                             <span
                                 class="space-board-grabber-bar"

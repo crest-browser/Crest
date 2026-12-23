@@ -33,12 +33,6 @@ export class SpaceBoardMetrics {
     public static readonly grabberWidth = 36;
     public static readonly grabberHeight = 5;
 
-    /** How far past its group's last place, in places, a Sub-Space is pulled before it comes out of the group. */
-    public static readonly groupBreakaway = 0.6;
-
-    /** How much of the pull past its group a Sub-Space follows until then. */
-    public static readonly groupGive = 0.25;
-
     /** How near the board's edge a carried item scrolls the board, and how far the board scrolls each frame at the edge. */
     public static readonly edgeScrollZone = 72;
     public static readonly edgeScrollStep = 18;
