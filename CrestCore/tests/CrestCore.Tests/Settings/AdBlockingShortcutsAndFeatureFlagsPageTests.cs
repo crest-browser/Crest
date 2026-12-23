@@ -48,19 +48,20 @@ public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
     public void CustomizingAFilterListNotesCustomizedOnTheLevelWhoseResetChoosesTheLevelAgain() {
         using var device = SettingsDevice(DevicePlatform.Windows);
         var level = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
-        Assert.Equal((null, null), (level.Note, level.Reset));
+        var note = new SettingsRowNote(new SettingsLabelText(SettingsLabel.Customized), Applies: false, KeepsRoom: true);
+        Assert.Equal((note, null), (level.Note, level.Reset));
 
         device.Send(new SetFilterList(FilterList.EasyList, IsOn: false));
         var customized = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
 
-        Assert.Equal(new SettingsLabelText(SettingsLabel.Customized), customized.Note);
+        Assert.Equal(note with { Applies = true }, customized.Note);
         Assert.Null(customized.Subtitle);
         var resetIntent = Assert.IsType<SettingsImmediateCommit>(customized.Reset).Intent;
         Assert.Equal(new SetContentBlockingLevel(ContentBlockingLevel.Balanced), resetIntent);
 
         device.Send(resetIntent);
         var restored = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
-        Assert.Equal((null, null), (restored.Note, restored.Reset));
+        Assert.Equal((note, null), (restored.Note, restored.Reset));
     }
 
     [Fact]

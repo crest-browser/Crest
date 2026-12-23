@@ -93,8 +93,7 @@ struct BrowserPrivacySettingsPane: View {
                     Task { await websiteData?.read() }
                 }
             ),
-            wrapsForm: false,
-            hidesSpaceLock: fixedSpaceID == nil
+            wrapsForm: false
         )
     }
 

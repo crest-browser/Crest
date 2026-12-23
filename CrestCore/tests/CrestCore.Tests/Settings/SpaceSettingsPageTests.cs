@@ -31,6 +31,29 @@ public sealed class SpaceSettingsPageTests {
             privacy.Sections.Select(section => section.Section));
     }
 
+    /// The lock, the way into Autofill and downloads stand on a page of the
+    /// Space's own. Without one, as on iPhone and iPad, the platform lays them
+    /// out itself, so the core leaves them out and none shows twice.
+    [Theory]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
+    public void ASpacesLockAutofillAndDownloadsStandOnlyOnAPageOfItsOwn(string platformName) {
+        var platform = DevicePlatform.Named(platformName)!;
+        using var device = SettingsDevice(platform);
+        var space = FirstSpace(device);
+
+        SettingsSection[] sections = [
+            .. SpaceTab(device, SettingsSpaceTab.Browsing, space).Sections.Select(section => section.Section),
+            .. SpaceTab(device, SettingsSpaceTab.Privacy, space).Sections.Select(section => section.Section)
+        ];
+
+        Assert.Equal(platform != DevicePlatform.Mobile, sections.Contains(SettingsSection.SpaceLock));
+        Assert.Equal(platform != DevicePlatform.Mobile, sections.Contains(SettingsSection.SpaceDownloads));
+        // Windows keeps Autofill to its development sessions.
+        Assert.Equal(platform == DevicePlatform.Desktop, sections.Contains(SettingsSection.SpaceAutofill));
+        Assert.Contains(SettingsSection.SpaceBrowsing, sections);
+        Assert.Contains(SettingsSection.Keep, sections);
+    }
+
     [Fact]
     public void ExtensionsControlsAreDisabledForPrivateSpaces() {
         using var device = SettingsDevice(DevicePlatform.Windows);

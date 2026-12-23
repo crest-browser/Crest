@@ -197,7 +197,9 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             title: preset => new SettingsCornerRadiusPresetText(preset),
             choosing: (_, preset) => new ChooseCornerRadius(preset),
             offered: context => context.Platform.Sidebar.ShapesCorners && !context.Platform.SupportsLayoutEditor) {
-            Note = context => Matching(context) is null ? new SettingsLabelText(SettingsLabel.CustomValue) : null,
+            Note = context => Matching(context) is null
+                ? new SettingsRowNote(new SettingsLabelText(SettingsLabel.CustomValue), Applies: true, KeepsRoom: false)
+                : null,
             Reset = new SettingsRowReset(isDefault: context => number.Value(context.Appearance) == number.Standard,
                 restoring: _ => new SetAppearanceNumber(number, number.Standard))
         };

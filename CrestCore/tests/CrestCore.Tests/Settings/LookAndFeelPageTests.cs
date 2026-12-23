@@ -89,7 +89,7 @@ public sealed class LookAndFeelPageTests {
         device.Send(new SetAppearanceNumber(AppearanceNumber.CornerRadius, 20));
 
         var custom = Row(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsItem.CornerRadius);
-        Assert.Equal(new SettingsLabelText(SettingsLabel.CustomValue), custom.Note);
+        Assert.Equal(new SettingsRowNote(new SettingsLabelText(SettingsLabel.CustomValue), Applies: true, KeepsRoom: false), custom.Note);
         Assert.DoesNotContain(Assert.IsType<SettingsSegmentedControl>(custom.Control).Options, option => option.IsSelected);
         device.Send(Assert.IsType<SettingsImmediateCommit>(custom.Reset).Intent);
 
