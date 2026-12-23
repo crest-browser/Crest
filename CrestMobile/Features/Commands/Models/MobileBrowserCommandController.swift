@@ -145,8 +145,10 @@ struct MobileBrowserCommandController {
     /// Shows the tab a numbered command leads to, in the Space this window shows.
     @discardableResult
     func selectNumberedTab(_ tabID: UUID) -> UUID? {
-        guard browser.shownSpace?.shownTab(tabID) != nil else { return nil }
-        return selectTab(tabID)
+        guard let space = browser.shownSpace, space.shownTab(tabID) != nil else { return nil }
+        browser.revealTab(tabID, in: space.id)
+        synchronizePages()
+        return tabID
     }
 
     @discardableResult

@@ -6,14 +6,14 @@ namespace CrestCore.Contracts;
 /// sidebar shows them (see `SidebarStops`), wrapping at both ends. A
 /// split is one stop, and stepping onto it shows its first tab. A shown tab the
 /// sidebar hides in a collapsed folder or section steps from where it lives
-/// there, and a shown Start Page from the ends. Records the tab's use as
-/// `ShowTab` does. Publishes nothing when the window shows no tab, the Space
+/// there, and a shown Start Page from the ends. Shows the tab as `RevealTab`
+/// does. Publishes nothing when the window shows no tab, the Space
 /// shows no stops, or the step leads back to the stop it shows.
 public sealed record ShowAdjacentTab(Guid WindowId, AdjacentDirection Direction) : WindowIntent {
     #region Actions - Device
 
     /// Steps the window's tab through its Space's sidebar, showing the tab the
-    /// step reaches the way `ShowTab` does.
+    /// step reaches the way `RevealTab` does.
     internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var session = device.Workspace(window.WorkspaceId).Current;
@@ -25,7 +25,7 @@ public sealed record ShowAdjacentTab(Guid WindowId, AdjacentDirection Direction)
         }
         if (Device.Available(session, spaceId) is not { } space || shown is not { } tabId
             || device.Drawn(space).Stops().Step(tabId, Direction) is not { } next) return;
-        new ShowTab(WindowId, space.Id, next).Apply(device, turn);
+        new RevealTab(WindowId, space.Id, next).Apply(device, turn);
     }
 
     #endregion

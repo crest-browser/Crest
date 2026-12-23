@@ -354,6 +354,15 @@ public sealed record ClearSidebarSelection(Guid SpaceId, int? ExpectedRevision) 
 /// Archive does, while the selection still has the keyboard.
 public sealed record CloseSidebarSelection() : PlatformAction;
 
+/// Brings the row of `TabId`, which the window now shows in `SpaceId`, into
+/// view in the sidebar, scrolling no further than that takes. A tab in a
+/// collapsed folder brings the folder's row.
+public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
+/// Shows a hidden sidebar for a moment after a Space shortcut moved the window
+/// to `SpaceId`, where the person's appearance settings ask for it.
+public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
+
 /// Adds `TabId` to the sidebar selection in `SpaceId`.
 public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;
 
@@ -372,6 +381,11 @@ public sealed record ReselectSidebarItems(
 #endregion
 
 #region Downloads, Peek and Extensions
+
+/// Says the download `DownloadId` finished, once, with a control that opens
+/// its file when `OffersOpen`. The control checks the Space's lock again as
+/// it is used.
+public sealed record AnnounceFinishedDownload(Guid DownloadId, bool OffersOpen) : PlatformAction;
 
 /// Opens the downloaded file for `DownloadId`.
 public sealed record OpenDownloadFile(Guid DownloadId) : PlatformAction;

@@ -27,7 +27,7 @@
         shows: boolean;
         utilities: UtilityPresentation | null;
         completionProfileId: string | null;
-        files: Downloads | null;
+        files: Downloads;
     } = $props();
 
     const model = new DownloadFlightsModel({

@@ -192,6 +192,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public offerClearUndo(_action: Actions.OfferClearUndo): void {}
 
+    public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
+
     public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
 
     public openLinkInPeek(_action: Actions.OpenLinkInPeek): void {}
@@ -203,6 +205,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public closePeek(_action: Actions.ClosePeek): void {}
 
     public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
+
+    public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 

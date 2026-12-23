@@ -8,7 +8,7 @@ import {
     type RecentTabItem,
     RecentTabLabel,
     RecentTabs,
-    ShowTab,
+    RevealTab,
     type SpaceState,
     type TabState,
     TextFormat,
@@ -188,7 +188,7 @@ export class RecentTabPanel implements SwitcherControls {
         const item = commits && this.items && this.index > 0 ? this.items[this.index] : undefined;
         const { core, windowId } = this.window.session;
         if (item)
-            void core.send(ShowTab({ windowId, spaceId: item.spaceId, tabId: item.focusedTabId })).catch(() => {});
+            void core.send(RevealTab({ windowId, spaceId: item.spaceId, tabId: item.focusedTabId })).catch(() => {});
         this.window.onEnd();
     }
 

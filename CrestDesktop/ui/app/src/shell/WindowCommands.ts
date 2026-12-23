@@ -1,10 +1,4 @@
-import {
-    BrowserCommand,
-    type CommandPageFacts,
-    type Intent,
-    NumberedSelectionTarget,
-    PerformCommand,
-} from "@crest/contracts";
+import { type BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -138,32 +132,12 @@ export class WindowCommands {
         }
         const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
-        const windowBefore = this.session.state.windows.get(this.session.windowId);
-        const spaceBefore = windowBefore?.shownSpaceId;
         const pager = SpacePager.shared;
         const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;
         if (destination) pager.lead(destination);
         const accepted = await this.send(PerformCommand({ command, context }));
         if (!accepted && destination) pager.abandon(destination);
-        const windowAfter = this.session.state.windows.get(this.session.windowId);
-        const spaceAfter = windowAfter?.shownSpaceId;
-        if (accepted && keys && spaceAfter && spaceAfter !== spaceBefore && this.isSpaceShortcut(command))
-            this.context.revealSidebarForSpaceShortcut();
-        if (
-            accepted &&
-            spaceAfter &&
-            spaceAfter === spaceBefore &&
-            (command === BrowserCommand.nextTab || command === BrowserCommand.previousTab)
-        ) {
-            const tabBefore = windowBefore?.shownTabs.find((shown) => shown.spaceId === spaceBefore)?.tabId;
-            const tabAfter = windowAfter.shownTabs.find((shown) => shown.spaceId === spaceAfter)?.tabId;
-            if (tabAfter && tabAfter !== tabBefore) await this.context.revealSidebarTab(spaceAfter, tabAfter);
-        }
         return accepted;
-    }
-
-    private isSpaceShortcut(command: BrowserCommand): boolean {
-        return command.selects === NumberedSelectionTarget.space || command.spaceDirection !== null;
     }
 
     /** The keys `command` is bound to, which the sidebar selection answers before any command. */

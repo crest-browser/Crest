@@ -38,7 +38,14 @@ final class BrowserMacWindowModel {
             if let closing = extensionPages?.closingRequest() { return closing }
             return PrepareToCloseWindows(requestID: UUID(), windowIDs: [windowID])
         }
-        chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
+        let chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
+        self.chrome = chrome
+        browser.core.follow(PlatformActionRequested.self, owner: chrome) { [weak chrome, weak browser] in
+            guard case .showSpaceForShortcut = $0.action, let windowID = $0.windowID,
+                browser?.isOpen(as: windowID) == true
+            else { return }
+            chrome?.requestSpaceShortcutSidebar()
+        }
     }
 }
 

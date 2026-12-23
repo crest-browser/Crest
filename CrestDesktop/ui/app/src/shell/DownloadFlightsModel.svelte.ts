@@ -17,7 +17,7 @@ export interface DownloadFlightsSource {
     readonly shows: boolean;
     readonly utilities: UtilityPresentation | null;
     readonly completionProfileId: string | null;
-    readonly files: Downloads | null;
+    readonly files: Downloads;
 }
 
 /** One active file flying along an arc. */
@@ -132,22 +132,8 @@ export class DownloadFlightsModel {
 
     private showCompletion(download: DownloadState): void {
         if (download.profileId !== this.source.completionProfileId) return;
-        const { files } = this.source;
         this.completionKey = download.id;
-        WindowNotices.shared.post({
-            key: download.id,
-            message: WindowChromeLabel.downloadFinished.text.replace("{0}", () => download.filename),
-            symbol: "checkmark.circle.fill",
-            action:
-                files && download.destination
-                    ? {
-                          title: WindowChromeLabel.openFinishedDownload.text,
-                          perform: () => {
-                              if (download.profileId === this.source.completionProfileId) files.openFile(download.id);
-                          },
-                      }
-                    : undefined,
-        });
+        this.source.files.announceFinished(download.id, download.destination !== null);
     }
 
     private clearCompletion(): void {

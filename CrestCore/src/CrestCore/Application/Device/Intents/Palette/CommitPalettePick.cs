@@ -46,12 +46,13 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
 
     #region Actions - Selection
 
-    /// Shows a tab still in the Space where it ranked.
+    /// Shows a tab still in the Space where it ranked, and its row in the
+    /// sidebar.
     internal void ShowTab(Guid tabId, PaletteCommitContext context) {
         if (!context.Space.Tabs.Any(tab => tab.Id == tabId)) throw new Rejected(new UnknownTab(tabId));
         var app = context.App;
         var turn = new CoreTurn(app, context.Changes);
-        new ShowTab(Origin.WindowId, Origin.SpaceId, tabId).Apply(app.Device, turn);
+        new RevealTab(Origin.WindowId, Origin.SpaceId, tabId).Apply(app.Device, turn);
         app.Pages.RecoverShown(turn);
     }
 

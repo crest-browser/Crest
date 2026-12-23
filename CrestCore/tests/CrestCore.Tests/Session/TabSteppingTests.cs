@@ -2,6 +2,8 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Which tab Next and Previous Tab show and a swipe reaches, in the order a
@@ -37,6 +39,23 @@ public sealed class TabSteppingTests {
             device.Send(new ShowAdjacentTab(window, direction));
             return device.Tab(window, f.Space);
         }
+    }
+
+    /// A tab a person chose away from its row brings the row into view, but
+    /// only when the window comes to show it, and a click on the row never
+    /// moves the list.
+    [Fact]
+    public void ATabReachedAwayFromItsRowBringsTheRowIntoView() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.P1));
+
+        Assert.Equal([new RevealSidebarTab(f.Space, f.P2)], Asked(new ShowAdjacentTab(window, AdjacentDirection.Next)));
+        Assert.Equal([new RevealSidebarTab(f.Space, f.C1)], Asked(new RevealTab(window, f.Space, f.C1)));
+        Assert.Empty(Asked(new RevealTab(window, f.Space, f.C1)));
+        Assert.Empty(Asked(new ShowTab(window, f.Space, f.C2)));
+
+        IReadOnlyList<PlatformAction> Asked(Intent intent) => PlatformActionsIn(device.Send(intent));
     }
 
     /// A swipe goes card by card through a split, enters one at its nearest

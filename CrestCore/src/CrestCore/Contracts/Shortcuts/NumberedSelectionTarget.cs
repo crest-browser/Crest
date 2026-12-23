@@ -71,10 +71,8 @@ public sealed class NumberedSelectionTarget {
         IReadOnlyList<Guid> spaces = [.. Window.Showable(workspace.Current).Select(showable => showable.Id)];
         var choices = new NumberedChoices(turn.Place.ShownSpace?.Id ?? Guid.Empty, stops, spaces);
         if (Choose(choices, index) is not var (spaceId, tabId)) return;
-        WindowIntent intent = tabId is { } selectedTab
-            ? new ShowTab(window.Id, spaceId, selectedTab)
-            : new ShowSpace(window.Id, spaceId);
-        turn.Commit(intent);
+        if (tabId is { } selectedTab) turn.Commit(new RevealTab(window.Id, spaceId, selectedTab));
+        else BrowserCommand.MoveSpace(turn, new ShowSpace(window.Id, spaceId));
     }
 
     #endregion

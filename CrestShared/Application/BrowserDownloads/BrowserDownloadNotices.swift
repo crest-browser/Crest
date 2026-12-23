@@ -20,6 +20,12 @@ final class BrowserDownloadNotices {
         self.access = access
         startedAt = .now
         core.follow(DownloadUpdated.self, owner: self) { [weak self] in self?.downloadChanged($0.row.download) }
+        core.follow(PlatformActionRequested.self, owner: self) { [weak self] in
+            guard case .announceFinishedDownload(let finished) = $0.action, let self,
+                let download = self.core?.state.downloads.first(where: { $0.id == finished.downloadID })
+            else { return }
+            announce(download, offersOpen: finished.offersOpen)
+        }
     }
 
     // MARK: - Actions - Downloads
@@ -31,7 +37,13 @@ final class BrowserDownloadNotices {
         guard !matches.isEmpty, matches.allSatisfy({ !access.isLocked($0) }),
             announcedDownloadIDs.insert(download.id).inserted
         else { return }
-        let opening = open.map { open in
+        announce(download, offersOpen: true)
+    }
+
+    /// Says `download` finished, with Open when `offersOpen` and the platform
+    /// shows files.
+    private func announce(_ download: DownloadState, offersOpen: Bool) {
+        let opening = (offersOpen ? open : nil).map { open in
             { @MainActor [weak self] in
                 // A Space locked since the notice showed keeps its file.
                 guard let self, let access = self.access,

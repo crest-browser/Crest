@@ -506,6 +506,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.input?.closeSelection();
     }
 
+    public revealSidebarTab(action: Actions.RevealSidebarTab): void {
+        void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
+    }
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {
+        this.parts.sidebar.revealForSpaceShortcut();
+    }
+
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
         this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);
     }
@@ -521,6 +529,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #endregion
 
     // #region Actions - Downloads, Peek and Extensions
+
+    public announceFinishedDownload(action: Actions.AnnounceFinishedDownload): void {
+        this.parts.downloads.announceFinished(action.downloadId, action.offersOpen);
+    }
 
     public openDownloadFile(action: Actions.OpenDownloadFile): void {
         this.parts.downloads.openFile(action.downloadId);

@@ -109,8 +109,21 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
                         proxy.scrollTo(current.tabID, anchor: .center)
                     }
                 }
+                .onChange(of: sidebarInteraction.revealRequest) { takeReveal(scrolling: proxy) }
             }
         }
+    }
+
+    /// Brings the row of a tab the window came to show into view, no further
+    /// than that takes. A tab whose row a collapsed folder hides leaves the
+    /// list where it is.
+    private func takeReveal(scrolling proxy: ScrollViewProxy) {
+        guard let request = sidebarInteraction.revealRequest, request.spaceID == context.space.id else { return }
+        sidebarInteraction.revealRequest = nil
+        guard !request.isStale, !sidebarInteraction.sidebarReorderState.isDragging,
+            context.window.shownTabs.contains(where: { $0.spaceID == request.spaceID && $0.tabID == request.tabID })
+        else { return }
+        proxy.scrollTo(request.tabID)
     }
 
     /// Where the page the window shows would grow out of, which reads only the

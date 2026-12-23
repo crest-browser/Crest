@@ -112,16 +112,6 @@ export class WindowCommandContext {
         void WindowRegionFocus.move(this.sidebar, backwards);
     }
 
-    /** Shows the new Space in an undocked sidebar after a keyboard switch. */
-    public revealSidebarForSpaceShortcut(): void {
-        this.sidebar.revealForSpaceShortcut();
-    }
-
-    /** Scrolls the sidebar to the tab the window stepped to. */
-    public revealSidebarTab(spaceId: string, tabId: string): Promise<void> {
-        return this.sidebar.revealTab(spaceId, tabId);
-    }
-
     /** What stands in front of the tab, but for the palette, which its owner adds. */
     private standing(): CommandFront[] {
         const standing: CommandFront[] = [];

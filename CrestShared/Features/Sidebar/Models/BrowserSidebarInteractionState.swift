@@ -29,6 +29,13 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
         if let existing = browser.interactionObserver as? BrowserSidebarInteractionState { return existing }
         let interaction = BrowserSidebarInteractionState()
         browser.interactionObserver = interaction
+        browser.core.follow(PlatformActionRequested.self, owner: interaction) { [weak interaction, weak browser] in
+            guard case .revealSidebarTab(let reveal) = $0.action, let windowID = $0.windowID,
+                browser?.isOpen(as: windowID) == true
+            else { return }
+            interaction?.revealRequest = BrowserSidebarRevealRequest(
+                tabID: reveal.tabID, spaceID: reveal.spaceID, followsSelection: true)
+        }
         return interaction
     }
 

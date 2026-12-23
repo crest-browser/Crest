@@ -645,17 +645,14 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     func selectAdjacentTab(_ direction: AdjacentDirection) {
-        guard let tabID = browser.selectAdjacentTab(direction) else { return }
-        let sidebar = browser.interactionObserver as? BrowserSidebarInteractionState
-        sidebar?.revealRequest = BrowserSidebarRevealRequest(
-            tabID: tabID, spaceID: browser.selectedSpaceID, followsSelection: true)
+        guard browser.selectAdjacentTab(direction) != nil else { return }
         pages.select()
     }
 
     /// Shows the tab a numbered command leads to, in the Space this window shows.
     func selectTab(_ tabID: UUID?, in spaceID: UUID) {
         guard let tabID, spaceID == browser.selectedSpaceID else { return }
-        browser.selectTab(tabID)
+        browser.revealTab(tabID, in: spaceID)
         pages.select()
     }
 

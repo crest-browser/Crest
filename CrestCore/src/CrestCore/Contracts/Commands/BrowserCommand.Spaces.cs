@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 using static CrestCore.Contracts.ShortcutModifiers;
 
 namespace CrestCore.Contracts;
@@ -12,7 +14,7 @@ public sealed partial class BrowserCommand {
         spaceDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
         needs: [CommandNeed.OtherSpace],
         perform: turn => {
-            if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
+            if (turn.WindowId is { } windowId) MoveSpace(turn, new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
         });
 
     public static readonly BrowserCommand NextSpace = new(Kinds.NextSpace, name: "nextSpace", CommandSection.Spaces,
@@ -22,7 +24,7 @@ public sealed partial class BrowserCommand {
         spaceDirection: AdjacentDirection.Next, repeatsWhileHeld: true,
         needs: [CommandNeed.OtherSpace],
         perform: turn => {
-            if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
+            if (turn.WindowId is { } windowId) MoveSpace(turn, new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
         });
 
     /// Lays every Space out as a card over the window, or takes them away
@@ -51,6 +53,17 @@ public sealed partial class BrowserCommand {
     #endregion
 
     #region Actions - Spaces
+
+    /// Commits `intent`, which moves the window to another Space. Where a
+    /// Space shortcut shows a hidden sidebar for a moment, the window is asked
+    /// to once it shows another Space than before.
+    internal static void MoveSpace(CommandTurn turn, WindowIntent intent) {
+        if (turn.Place.Window is not { } window) return;
+        var before = window.ShownSpaceId;
+        turn.Commit(intent);
+        if (window.ShownSpaceId is var after && after != before && turn.App.Device.Platform.Sidebar.RevealsOnSpaceShortcut)
+            turn.Request(new ShowSpaceForShortcut(after));
+    }
 
     /// ⌃1–⌃9 select the Nth Space; on Windows, whose Windows key and a number
     /// opens a taskbar app, Alt+1–Alt+9.

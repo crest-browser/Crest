@@ -338,8 +338,10 @@ public sealed class CommandTurnTests {
         Assert.Empty(device.Send(new PerformCommand(BrowserCommand.SelectTab9, ContextFor(window))));
         Assert.Equal(firstTab, device.Tab(window, firstSpace));
 
-        device.Send(new PerformCommand(BrowserCommand.SelectSpace2, ContextFor(window)));
+        Assert.Equal([new ShowSpaceForShortcut(secondSpace)],
+            PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.SelectSpace2, ContextFor(window)))));
         Assert.Equal(secondSpace, device.Space(window));
+        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.SelectSpace2, ContextFor(window))));
 
         // Out-of-range Space number changes nothing.
         Assert.Empty(device.Send(new PerformCommand(BrowserCommand.SelectSpace9, ContextFor(window))));
