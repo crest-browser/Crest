@@ -65,6 +65,10 @@ final class BrowserLinkDragController: BrowserLinkPullReceiver {
                 guard let self, let view = self.nativeView, event.window === view.window,
                     let content = view.window?.contentView
                 else { return }
+                // Monitors run in no set order, so a press can bring its page
+                // to rest after this looked for it. The last press's answer
+                // never stands for that one.
+                self.mouseDownAllowsNativeDrag = false
                 let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
                 guard let hit = content.hitTest(point),
                     hit === view || hit.isDescendant(of: view)

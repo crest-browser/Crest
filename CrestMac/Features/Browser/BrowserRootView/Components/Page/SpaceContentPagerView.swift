@@ -54,6 +54,8 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
     private var slides = true
     /// The Space the strip last came to rest on, which a fade leaves.
     private var restingSpaceID: UUID?
+    /// Lands a page that is still on its way when a press lands on it.
+    private var pressMonitor: Any?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -151,25 +153,49 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         if let transition, slides { resumeSlide(moving, along: transition, beganAt: began) }
     }
 
-    override func mouseDown(with event: NSEvent) {
-        if snapshot?.phase == .settling {
-            presentation?.finishSettling()
-            let pointInSuperview =
-                superview?.convert(event.locationInWindow, from: nil)
-                ?? convert(event.locationInWindow, from: nil)
-            if let target = super.hitTest(pointInSuperview), target !== self {
-                target.mouseDown(with: event)
-                return
-            }
-        }
-        super.mouseDown(with: event)
-    }
-
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard bounds.contains(convert(point, from: superview)) else { return nil }
-        if snapshot?.phase == .settling { return self }
-        guard snapshot?.phase == .idle, snapshot?.destinationID == selectedSpaceID else { return nil }
+        if isLanding { return self }
+        guard snapshot?.phase == .idle else { return nil }
         return super.hitTest(point)
+    }
+
+    // MARK: - Actions - Presses
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let pressMonitor { NSEvent.removeMonitor(pressMonitor) }
+        pressMonitor = nil
+        guard window != nil else { return }
+        pressMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
+            self?.land(pressedBy: event)
+            return event
+        }
+    }
+
+    /// Whether the page the strip goes to has yet to take the pointer: its
+    /// slide or fade still settles, or the window has yet to show its Space
+    /// selected.
+    private var isLanding: Bool {
+        guard let snapshot else { return false }
+        return snapshot.phase == .settling || (snapshot.phase == .idle && snapshot.destinationID != selectedSpaceID)
+    }
+
+    /// Brings the page to rest before AppKit looks for the view under a press
+    /// on it. The view a press goes to keeps the drags and the release that
+    /// follow, so only a press the page takes itself can drag a link, select
+    /// text or click.
+    private func land(pressedBy event: NSEvent) {
+        guard isLanding, let window, event.window === window, let content = window.contentView,
+            content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
+                === self
+        else { return }
+        presentation?.finishSettling()
+        // The page takes input once the window's views show its Space
+        // selected, which they otherwise do only after this press.
+        window.layoutIfNeeded()
     }
 
     private var matchingSnapshot: SpacePagerPresentation.Snapshot? {
