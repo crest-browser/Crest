@@ -1,16 +1,8 @@
 import Foundation
 
 /// What this process makes of the core's command catalog: which commands the
-/// device offers, each command's default keys here, and the numbered commands
-/// by position.
+/// device offers, and the numbered commands by position.
 extension BrowserCommand {
-    // MARK: - Variables
-
-    /// Crest's default keys for the command on this device.
-    var defaultShortcut: BrowserShortcut? {
-        defaultShortcuts.first { $0.platform == .current }.map { BrowserShortcut($0.keys) }
-    }
-
     // MARK: - Actions - Offering
 
     /// Whether the device offers the command anywhere a person can find one,
