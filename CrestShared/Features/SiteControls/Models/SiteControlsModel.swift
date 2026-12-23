@@ -53,9 +53,28 @@ final class SiteControlsModel {
         let grab: CGSize
         /// Where the pointer is, in ``SiteControlsModel/space``.
         var location: CGPoint
+        /// Where the core lands the action with the pointer there.
+        fileprivate(set) var aim: StripAim?
 
         /// The tile's center as it follows the pointer.
         var center: CGPoint { CGPoint(x: location.x - grab.width, y: location.y - grab.height) }
+    }
+
+    /// The row on top as it is laid out: its frame in
+    /// ``SiteControlsModel/space``, and the room between two of its tiles.
+    struct ActionRow: Equatable {
+        var frame = CGRect.zero
+        var spacing: CGFloat = 0
+
+        /// Where its places stand when `count` of them share its width.
+        func places(_ count: Int) -> [CGRect] {
+            let pitch = (frame.width + spacing) / CGFloat(count)
+            return (0..<count).map {
+                CGRect(
+                    x: frame.minX + pitch * CGFloat($0), y: frame.minY, width: max(pitch - spacing, 0),
+                    height: frame.height)
+            }
+        }
     }
 
     // MARK: - Static Variables
@@ -63,10 +82,6 @@ final class SiteControlsModel {
     /// The space a drag's pointer and the row on top are measured in: all of
     /// Site Controls.
     static let space = NamedCoordinateSpace.named("crest.site-controls")
-
-    /// How long after a drag the tile or row let go over does not take the
-    /// release as a click.
-    private static let activationSuppression: Duration = .milliseconds(250)
 
     // MARK: - Variables
 
@@ -86,11 +101,11 @@ final class SiteControlsModel {
     var remembersPermission = true
     /// The action being dragged, from the row on top or the editor's list.
     private(set) var drag: ActionDrag?
-    /// The row on top's frame in ``space``, which a drag lands in.
-    var actionRowFrame: CGRect = .zero
-    /// Whether a drag just ended, so the click it ends with runs nothing.
-    private(set) var suppressesActivation = false
-    @ObservationIgnored private var activationSuppressionTask: Task<Void, Never>?
+    /// The row on top as it is laid out now, which a drag lands in.
+    var actionRow = ActionRow() {
+        didSet { carry() }
+    }
+    @ObservationIgnored private let click = BrowserDragClick()
     @ObservationIgnored private var preparedState: (question: PageSiteControls, answer: PreparedAnswer)?
 
     var page: BrowserPlatformPage { platform.page }
@@ -267,18 +282,22 @@ final class SiteControlsModel {
     /// Picks `drag`'s action up, unless one is already being dragged.
     func pickUp(_ drag: ActionDrag) {
         guard self.drag == nil else { return }
-        self.drag = drag
+        self.drag = aimed(drag)
     }
 
-    /// Carries the dragged action on to `location`, in ``space``.
-    func carry(to location: CGPoint) {
-        drag?.location = location
+    /// Carries the dragged action on to `location`, in ``space``, or holds it
+    /// where it is for nil, over the row as it stands now.
+    func carry(to location: CGPoint? = nil) {
+        guard var drag else { return }
+        if let location { drag.location = location }
+        self.drag = aimed(drag)
     }
 
     /// Lets the dragged action go: over the row it lands where the gap is;
     /// away from the row, one picked up from there leaves it unless it is the
     /// last one; anywhere else nothing changes.
     func endDrag() {
+        carry()
         guard let drag else { return }
         if let index = dropIndex {
             move(drag.action, to: index)
@@ -286,7 +305,7 @@ final class SiteControlsModel {
             remove(drag.action)
         }
         self.drag = nil
-        suppressActivation()
+        click.ignore()
     }
 
     /// Drops the dragged action where it came from, as a drag the system
@@ -294,49 +313,45 @@ final class SiteControlsModel {
     func cancelDrag(_ id: UUID? = nil) {
         guard let drag, id == nil || drag.id == id else { return }
         self.drag = nil
-        suppressActivation()
+        click.ignore()
     }
+
+    /// The pointer that carried an action let go.
+    func pointerReleased() {
+        click.released()
+    }
+
+    /// Whether a click is the one a drag just ended with, which runs nothing.
+    var suppressesActivation: Bool { click.isIgnored }
 
     /// Where in the row on top the dragged action would land, while it is
     /// held over the row; nil elsewhere.
-    var dropIndex: Int? {
-        guard let drag, actionRowFrame.width > 0 else { return nil }
-        let reach = actionRowFrame.insetBy(dx: -CrestSpacing.medium, dy: -drag.size.height / 2)
-        guard reach.contains(drag.center) else { return nil }
-        let slots = dropSlots
-        // The editor's row always lays out every slot there can be, empty
-        // ones too, so a drag over it lands in the slot it is over.
-        let shown = isEditingActions && shownPage != nil ? SiteControlTopActions.maximumCount : slots
-        let index = Int((drag.center.x - actionRowFrame.minX) / (actionRowFrame.width / CGFloat(shown)))
-        return min(max(index, 0), slots - 1)
-    }
+    var dropIndex: Int? { drag?.aim?.index }
 
     /// Whether letting the dragged action go now takes it off the row: it
     /// came from there, it is held away from the row, and others stay.
-    var dragRemoves: Bool {
-        guard let drag, drag.isFromRow, dropIndex == nil else { return false }
-        return core.state.siteControlTopActions.actions.count > 1
+    var dragRemoves: Bool { drag?.aim?.takesOut == true }
+
+    /// How many places the row on top shows: every one there can be, the
+    /// empty ones too, in the editor, and elsewhere one for each action.
+    private var shownPlaces: Int {
+        isEditingActions && shownPage != nil
+            ? SiteControlTopActions.maximumCount : core.state.siteControlTopActions.actions.count
     }
 
-    /// How many places a drag over the row chooses between: the actions it
-    /// does not carry, and one more while there is room.
-    private var dropSlots: Int {
-        let actions = core.state.siteControlTopActions.actions
-        guard let drag else { return actions.count }
-        let others = actions.contains(drag.action) ? actions.count - 1 : actions.count
-        return min(others + 1, SiteControlTopActions.maximumCount)
-    }
-
-    /// Keeps the click a drag ends with from running the tile or row it ends
-    /// over, for a moment.
-    private func suppressActivation() {
-        suppressesActivation = true
-        activationSuppressionTask?.cancel()
-        activationSuppressionTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.activationSuppression)
-            guard !Task.isCancelled else { return }
-            self?.suppressesActivation = false
-        }
+    /// `drag` with the core's answer to where its action lands now.
+    private func aimed(_ drag: ActionDrag) -> ActionDrag {
+        // The row counts from the left in every language, as the pointer does.
+        let row = StripScene(
+            .siteActions, slots: actionRow.places(shownPlaces), bounds: actionRow.frame, reach: CrestSpacing.medium,
+            readsRightToLeft: false)
+        var aimed = drag
+        aimed.aim =
+            row.aim(
+                lifted: core.state.siteControlTopActions.actions.firstIndex(of: drag.action),
+                isBroughtIn: !drag.isFromRow, at: drag.location, holding: drag.grab, previous: drag.aim?.index, by: core
+            ) ?? drag.aim
+        return aimed
     }
 
     // MARK: - Actions - Waiting

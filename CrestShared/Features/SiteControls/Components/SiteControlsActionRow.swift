@@ -52,7 +52,7 @@ struct SiteControlsActionRow: View {
             // Only the row on screen says where drags land: the root's, or
             // the editor's while its page shows. One sliding away keeps quiet.
             guard isEditing == (model.shownPage != nil) else { return }
-            model.actionRowFrame = frame
+            model.actionRow = SiteControlsModel.ActionRow(frame: frame, spacing: metrics.tileSpacing)
         }
         .siteControlsActionDragSource(model, isEnabled: dragsTiles) { start, location in
             pickUp(at: start, pointer: location)
@@ -108,18 +108,16 @@ struct SiteControlsActionRow: View {
     /// The tile under `start`, picked up with the pointer now at `pointer`,
     /// keeping where the pointer holds it; nil over an empty slot.
     private func pickUp(at start: CGPoint, pointer: CGPoint) -> SiteControlsModel.ActionDrag? {
-        let frame = model.actionRowFrame
         let actions = model.topActions
-        let count = isEditing ? SiteControlTopActions.maximumCount : actions.count
-        guard frame.width > 0, count > 0 else { return nil }
-        let pitch = (frame.width + metrics.tileSpacing) / CGFloat(count)
-        let slot = Int((start.x - frame.minX) / pitch)
-        guard actions.indices.contains(slot) else { return nil }
-        let center = CGPoint(x: frame.minX + pitch * CGFloat(slot) + (pitch - metrics.tileSpacing) / 2, y: frame.midY)
+        let places = model.actionRow.places(isEditing ? SiteControlTopActions.maximumCount : actions.count)
+        // A press in the gap after a tile takes hold of that tile.
+        guard model.actionRow.frame.width > 0, let slot = places.lastIndex(where: { $0.minX <= start.x }),
+            actions.indices.contains(slot)
+        else { return nil }
+        let place = places[slot]
         return SiteControlsModel.ActionDrag(
-            action: actions[slot].action, isFromRow: true,
-            size: CGSize(width: pitch - metrics.tileSpacing, height: metrics.actionTileHeight),
-            grab: CGSize(width: start.x - center.x, height: start.y - center.y), location: pointer)
+            action: actions[slot].action, isFromRow: true, size: place.size,
+            grab: CGSize(width: start.x - place.midX, height: start.y - place.midY), location: pointer)
     }
 
     // MARK: - Actions - Drawing

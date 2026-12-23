@@ -49,7 +49,10 @@ struct SiteControlsActionDragSource: ViewModifier {
                     DragGesture(minimumDistance: Self.liftDistance, coordinateSpace: SiteControlsModel.space)
                         .updating($isDragging) { _, isDragging, _ in isDragging = true }
                         .onChanged { moved(start: $0.startLocation, location: $0.location) }
-                        .onEnded { _ in model.endDrag() }, including: isEnabled ? .all : .subviews
+                        .onEnded { _ in
+                            model.endDrag()
+                            model.pointerReleased()
+                        }, including: isEnabled ? .all : .subviews
                 )
                 .onChange(of: isDragging) { _, isDragging in
                     // A drag that ended lands first; only one cut off is
