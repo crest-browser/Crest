@@ -73,6 +73,16 @@ public sealed record PaintedLook(SpaceBranding Look, SpacePaint Paint);
 public sealed record CrestLayerPaint(CrestLayer Layer, DrawnFill Fill, bool IsDrawn, CrestStudioStep EnablingStep,
     StudioText Title, StudioText EnablingHint);
 
+/// What a look has chosen at one of Crest Studio's steps, in a word or two, as a list of the steps shows it.
+public sealed record CrestStepSummary(CrestStudioStep Step, StudioText Summary);
+
+/// One part of a crest with every choice Crest Studio offers for it, in the order its gallery shows them.
+public sealed record CrestPartGallery(CrestPart Part, IReadOnlyList<CrestPartTile> Tiles);
+
+/// One choice of a crest's part: its name, the edit that wears it, the look's crest wearing it as its
+/// tile draws it, and whether the look's crest wears it now.
+public sealed record CrestPartTile(StudioText Title, SpaceLookEdit Edit, PaintedLook Preview, bool IsWorn);
+
 /// A house's tile in the template gallery: the house and its look's paint.
 public sealed record HouseTilePaint(SpaceHouse House, SpacePaint Paint);
 
@@ -90,11 +100,13 @@ public sealed record PaletteTilePaint(SpacePalette Palette, DrawnFill Background
 /// `Arrangements` are the parts Crest Studio's Shape, Field, Band and Border galleries and the Emblem's
 /// Arrangement offer, in the Mac's order, each followed by the one the crest wears where it is another.
 /// `StartingCharge` is the figure the starting look's crest draws, or null without a starting look.
+/// `Steps` are Crest Studio's steps, each with what the look has chosen there, and `Galleries` are the parts
+/// the step asked for picks, ready to draw, or none where no step was.
 public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? WornPalette, CrestFinishChoice? WornFinish,
     SpaceBranding? StartingLook, bool CrestFollowsSpace, bool ShowsPattern, IReadOnlyList<CrestLayerPaint> CrestLayers,
     SpaceBannerPattern WornPattern, IReadOnlyList<CrestBackplate> Shapes, IReadOnlyList<CrestFieldDivision> Fields,
     IReadOnlyList<CrestOrdinary> Bands, IReadOnlyList<CrestTrim> Borders, IReadOnlyList<CrestChargeLayout> Arrangements,
-    CrestCharge? StartingCharge);
+    CrestCharge? StartingCharge, IReadOnlyList<CrestStepSummary> Steps, IReadOnlyList<CrestPartGallery> Galleries);
 
 /// What every house and palette tile draws, in picker order.
 public sealed record LookTilesAnswer(IReadOnlyList<HouseTilePaint> Houses, IReadOnlyList<PaletteTilePaint> Palettes);

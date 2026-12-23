@@ -211,7 +211,14 @@ public sealed partial class SpaceColorTests {
             new BannerPatternEdit(SpaceBannerPattern.Chevron),
             new CrestFinishEdit(CrestFinishChoice.Embossed),
             new PaletteEdit(SpacePalette.Sunset),
-            new ShuffleEdit(Seed: 42)
+            new ShuffleEdit(Seed: 42),
+            new LookNumberEdit(LookNumber.Texture, 0.6),
+            new TextColorEdit(SpaceTextColorMode.Dark),
+            new HouseCrestEdit(SpaceHouse.Moon),
+            new CrestPartEdit(new CrestBorderOption(CrestTrim.Laurel)),
+            new CrestChargeEdit(new CrestCharge(CrestChargeKind.Monogram, Text: "cr", Style: CrestMonogramStyle.Sans)),
+            new IconStyleEdit(SpaceIconStyle.SimpleSymbol),
+            new HouseEdit(SpaceHouse.Storm)
         ];
 
         foreach (var edit in edits) {
@@ -220,6 +227,55 @@ public sealed partial class SpaceColorTests {
             var published = Assert.Single(app.Send(new EditSpaceLook(workspace, space, edit)).OfType<SpaceSettingsChanged>());
             Assert.Equal(expected, published.Settings.Branding);
             Assert.Equal(EncodedPaint(expected.Paint()), EncodedPaint(published.Settings.Paint));
+        }
+    }
+
+    /// Moving one of a look's numbers sets that one, held between 0 and 1, and leaves the others.
+    [Fact]
+    public void LookNumbersMoveOnlyThemselves() {
+        StandaloneAnswers answers = new();
+        var look = SpaceHouse.Dragon.Look;
+        foreach (var number in LookNumber.All) {
+            var moved = answers.Query(new EditedLook(look, new LookNumberEdit(number, 0.25)));
+            foreach (var each in LookNumber.All) Assert.Equal(each == number ? 0.25 : each.Value(look), each.Value(moved));
+            Assert.True(moved.HasCustomAppearance);
+            Assert.Equal(1, number.Value(answers.Query(new EditedLook(look, new LookNumberEdit(number, 3)))));
+        }
+    }
+
+    /// Going back to heraldry from a letter brings back the crest's own figure, and picking a figure replaces it.
+    [Fact]
+    public void CrestsKeepTheirFigureUnderACustomCharge() {
+        StandaloneAnswers answers = new();
+        var lettered = answers.Query(new EditedLook(SpaceHouse.Lion.Look,
+            new CrestChargeEdit(new CrestCharge(CrestChargeKind.Monogram, Text: "c", Style: CrestMonogramStyle.Serif))));
+        Assert.Equal(CrestChargeKind.Monogram, lettered.Crest.ResolvedCharge.Kind);
+        Assert.Equal(new CrestCharge(CrestChargeKind.Heraldic, CrestSymbol.Lion),
+            answers.Query(new EditedLook(lettered, new CrestChargeEdit(Charge: null))).Crest.ResolvedCharge);
+        Assert.Equal(new CrestCharge(CrestChargeKind.Heraldic, CrestSymbol.Stag),
+            answers.Query(new EditedLook(lettered, new CrestChargeEdit(Charge: null, CrestSymbol.Stag))).Crest.ResolvedCharge);
+    }
+
+    /// Making any gallery tile's edit gives the look the tile shows, and that tile alone is then worn.
+    [Fact]
+    public void GalleryTilesShowTheLookTheirEditMakes() {
+        StandaloneAnswers answers = new();
+        var look = SpaceHouse.Dragon.Look;
+        Assert.Empty(answers.Query(new LookChoices(look)).Galleries);
+        foreach (var step in CrestStudioStep.All) {
+            var galleries = answers.Query(new LookChoices(look, step)).Galleries;
+            Assert.Equal(step.Parts, galleries.Select(gallery => gallery.Part));
+            foreach (var gallery in galleries) {
+                foreach (var tile in gallery.Tiles) {
+                    var worn = answers.Query(new EditedLook(look, tile.Edit));
+                    Assert.Equal(tile.Preview.Look, worn);
+                    Assert.Equal(EncodedPaint(worn.Paint()), EncodedPaint(tile.Preview.Paint));
+                }
+                foreach (var tile in new[] { gallery.Tiles[0], gallery.Tiles[^1] }) {
+                    var chosen = answers.Query(new LookChoices(tile.Preview.Look, step)).Galleries.Single(each => each.Part == gallery.Part);
+                    Assert.Equal(tile.Title, Assert.Single(chosen.Tiles, each => each.IsWorn).Title);
+                }
+            }
         }
     }
 

@@ -12,7 +12,7 @@ extension SpacePalette {
 
     /// The palette whose colors `branding` wears, or nil for colors of its own.
     static func worn(by branding: SpaceBranding) -> SpacePalette? {
-        (try? CrestCore.answer(LookChoices(look: branding)))?.wornPalette
+        (try? CrestCore.answer(LookChoices(look: branding, step: nil)))?.wornPalette
     }
 
     /// `branding` in this palette's colors and texture, keeping its crest,

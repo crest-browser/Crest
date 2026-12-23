@@ -59,7 +59,7 @@ export abstract class LookEditor {
     /** A look edited through `session`'s core, starting from its choices asked before it showed (`prepared`), if any. */
     protected constructor(session: Session, prepared: PreparedAnswer<LookChoices> | null = null) {
         this.core = session.core;
-        this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look }), prepared);
+        this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look, step: null }), prepared);
         this.tilesAnswer = session.presentedCatalogs.looks;
     }
 
