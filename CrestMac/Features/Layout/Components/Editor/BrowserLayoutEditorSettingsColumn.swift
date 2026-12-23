@@ -123,7 +123,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
             // alone, and for Back where that is the first.
             symbol: piece.isGroup ? piece.kind.symbol : piece.part.symbol, title: piece.title,
             detail: Text(place.holder),
-            summary: Text(piece.summary))
+            summary: piece.summary.map { Text($0) })
         // Pins may hold a size's floor up to the most it takes; the size
         // still shows, to say so.
         let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || placement?.holdsPins == true }

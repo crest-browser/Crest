@@ -17,9 +17,6 @@ struct BrowserLayoutPart: Hashable {
 
     var symbol: String { command?.symbol ?? kind.symbol }
 
-    /// What the piece does, in a sentence.
-    var summary: LocalizedStringResource { command?.summary ?? kind.summary }
-
     /// Whether a layout holds the part no more than once. It may hold many
     /// buttons it can't name.
     var standsOnce: Bool {
@@ -76,8 +73,13 @@ extension LayoutPiece {
         return LocalizedStringResource(stringLiteral: names.formatted(.list(type: .and)))
     }
 
-    /// What the piece does, in a sentence, a group's buttons together.
-    var summary: LocalizedStringResource { isGroup ? kind.summary : part.summary }
+    /// What the piece does, in a sentence, a group's buttons together. A
+    /// button says what its command does, and nothing where the command has
+    /// no more to say than its name.
+    var summary: LocalizedStringResource? {
+        guard let actions, !isGroup else { return kind.summary }
+        return actions.cells.first?.command?.summary
+    }
 
     /// Whether the piece is more than one button, sharing its room.
     var isGroup: Bool { (actions?.cells.count ?? 0) > 1 }
