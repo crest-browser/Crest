@@ -6,6 +6,14 @@ import SwiftUI
 /// content within the slot the piece gives it, so the piece tells no kind of
 /// component from another.
 struct BrowserLayoutPieceView: View {
+    // MARK: - Types
+
+    /// Where the core last placed the piece's buttons, and what for, so a
+    /// piece that draws again as it was asks nothing.
+    private final class Placing {
+        var last: (query: PlaceActions, places: [LayoutActionPlace])?
+    }
+
     // MARK: - Variables
 
     let piece: LayoutPiece
@@ -18,6 +26,7 @@ struct BrowserLayoutPieceView: View {
     @Environment(\.browserLayoutSpansRows) private var spansRows
     @Environment(\.browserLayoutBand) private var band
     @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
+    @State private var placing = Placing()
 
     private var model: BrowserRootModel { context.model }
     private var kind: LayoutPieceKind { piece.kind }
@@ -63,7 +72,10 @@ struct BrowserLayoutPieceView: View {
         let query = PlaceActions(
             piece: piece, facts: facts, hidden: piece.buttons.map(\.id).filter(hidden.contains),
             band: Double(band.depth))
-        return (try? model.browser.core.query(query))?.places ?? []
+        if let last = placing.last, last.query == query { return last.places }
+        guard let places = (try? model.browser.core.query(query))?.places else { return [] }
+        placing.last = (query, places)
+        return places
     }
 
     /// Whether the piece is a widget across a bar or down a rail with
