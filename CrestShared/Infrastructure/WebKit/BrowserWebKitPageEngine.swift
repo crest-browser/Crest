@@ -22,6 +22,20 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
         var retryAfterStop: UUID?
     }
 
+    /// The history a stopped step left on screen, which WebKit's own place in
+    /// its list may not say.
+    private struct StoppedHistory {
+        let origin: BrowserPageNavigationHistory
+        let destination: WKBackForwardListItem
+        /// WebKit's current item when the step stopped. Between sites WebKit
+        /// can still name the step before this one.
+        let current: WKBackForwardListItem?
+
+        /// Whether `item`, WebKit's current one, only says where a step was
+        /// going when it stopped.
+        func wasLeft(at item: WKBackForwardListItem?) -> Bool { item === destination || item === current }
+    }
+
     // MARK: - Variables
 
     let registration = BrowserEngineRegistration.webKit
@@ -50,7 +64,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// its restored entry commits, so unloaded tabs refresh cached content.
     @ObservationIgnored private var reloadsAfterRestore = false
     @ObservationIgnored private var historyTraversal: HistoryTraversal?
-    @ObservationIgnored private var stoppedHistory: HistoryStep?
+    @ObservationIgnored private var stoppedHistory: StoppedHistory?
     /// WebKit can report a stopped load's failure before its replacement starts.
     @ObservationIgnored private weak var supersededStoppedNavigation: WKNavigation?
     #if os(macOS)
@@ -155,7 +169,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     func synchronizeHistory() -> URL? {
         let list = webView.backForwardList
         if let stoppedHistory,
-            list.currentItem === stoppedHistory.destination
+            stoppedHistory.wasLeft(at: list.currentItem)
                 || (historyTraversal?.pinnedOriginOnStop == true
                     && list.currentItem === stoppedHistory.origin.currentItem)
         {
@@ -236,17 +250,37 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     func navigationDidStart(_ navigation: WKNavigation?) {
         if historyTraversal?.navigation === navigation {
             historyTraversal?.isProvisional = true
+            // WebKit's place is the new step's from here on.
+            stoppedHistory = nil
         } else {
             retireHistoryTraversal()
         }
     }
 
-    @discardableResult
-    func clearHistoryTraversal() -> Bool {
+    /// Brings the history up to date with the document `navigation`
+    /// committed. Answers whether it replaces the history a stopped step
+    /// left, which the core must hear before this turn ends.
+    func documentDidCommit(_ navigation: WKNavigation?) -> Bool {
+        let isTraversal = historyTraversal.map { $0.navigation === navigation } ?? false
         let hadStoppedHistory = stoppedHistory != nil || historyTraversal?.pinnedOriginOnStop == true
         retireHistoryTraversal()
+        if !isTraversal, reloadsStoppedOrigin { return false }
         stoppedHistory = nil
+        history.documentDidCommit(in: webView.backForwardList)
         return hadStoppedHistory
+    }
+
+    /// Whether the document that committed is the one a stopped step left on
+    /// screen, loaded again. After a step to another site stops, WebKit goes
+    /// on naming the page it never showed, even once this one reloads.
+    private var reloadsStoppedOrigin: Bool {
+        guard let stoppedHistory, stoppedHistory.wasLeft(at: webView.backForwardList.currentItem) else { return false }
+        return webView.url == stoppedHistory.origin.currentItem?.url && webView.url != stoppedHistory.destination.url
+    }
+
+    func clearHistoryTraversal() {
+        retireHistoryTraversal()
+        stoppedHistory = nil
     }
 
     private func retireHistoryTraversal() {
@@ -273,7 +307,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
         if !traversal.pinnedOriginOnStop { pinStoppedHistory(traversal.step) }
         let current = webView.backForwardList.currentItem
         if let retry = traversal.retryAfterStop,
-            current === traversal.step.destination || current === traversal.step.origin.currentItem
+            stoppedHistory?.wasLeft(at: current) == true || current === traversal.step.origin.currentItem
         {
             _ = goToHistoryEntry(retry)
         }
@@ -282,7 +316,8 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
 
     private func pinStoppedHistory(_ step: HistoryStep) {
         history = step.origin
-        stoppedHistory = step
+        stoppedHistory = StoppedHistory(
+            origin: step.origin, destination: step.destination, current: webView.backForwardList.currentItem)
     }
 
     // MARK: - Actions - Media

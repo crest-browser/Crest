@@ -38,7 +38,6 @@ extension BrowserPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         guard isCurrentNavigation(navigation) else { return }
-        let replacesStoppedHistory = webKitEnginePage?.engine.clearHistoryTraversal() == true
         invalidateFindDocument()
         if let reload = webKitAdapter?.webKitPage.engine.reloadAfterRestoreIfNeeded() {
             activeNavigation = reload
@@ -53,7 +52,7 @@ extension BrowserPage: WKNavigationDelegate {
         committedNavigationCount += 1
         // A new document drops the supplements that described the old one; a
         // return to history keeps the entries the person may go forward to.
-        navigationHistory.documentDidCommit(in: webView.backForwardList)
+        let replacesStoppedHistory = webKitEnginePage?.engine.documentDidCommit(navigation) == true
         refreshNavigationState()
         if replacesStoppedHistory { navigationReporter?.reportHistory() }
         webKitAdapter?.webKitPage.resetAutomaticDownloads()
@@ -305,7 +304,6 @@ extension BrowserPage: WKNavigationDelegate {
         didFailProvisionalNavigation navigation: WKNavigation?,
         withError error: any Error
     ) {
-        guard webKitEnginePage?.engine.isSupersededStoppedNavigation(navigation) != true else { return }
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
         let isCurrent = isCurrentNavigation(navigation)
         if isCurrent {

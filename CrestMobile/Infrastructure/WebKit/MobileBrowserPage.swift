@@ -957,8 +957,11 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     ) {
         guard isCurrentNavigation(navigation) else { return }
         activeNavigation = nil
-        // A load that ends here commits no entry to take the core's identity.
-        navigationHistory.expectEntry(nil)
+        // A load that ends here commits no entry to take the core's identity,
+        // which a load asked for since then may still be waiting for.
+        if !webKitPage.engine.isSupersededStoppedNavigation(navigation) {
+            navigationHistory.expectEntry(nil)
+        }
         if let failure = PageFailure(
             error: error, replacedDocument: replacedDocument, fallbackURL: reporter.pendingURL ?? webView.url)
         {
