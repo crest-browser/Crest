@@ -211,7 +211,6 @@
 
     .split-card-dragging {
         cursor: grabbing;
-        outline: none;
     }
 
     .split-card-dragging > :global(.split-divider) {

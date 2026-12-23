@@ -106,7 +106,8 @@
 
     .prompt {
         overflow: hidden;
-        outline: none;
+        /* The field's own ring says it waits. */
+        outline: none !important;
         text-overflow: ellipsis;
         white-space: nowrap;
         color: var(--settings-secondary);

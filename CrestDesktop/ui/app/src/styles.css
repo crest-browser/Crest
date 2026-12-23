@@ -593,7 +593,6 @@ button {
     place-items: center;
     cursor: col-resize;
     touch-action: none;
-    outline: none;
 }
 
 .split-divider-indicator {
@@ -774,7 +773,6 @@ button {
     width: 0;
     height: 0;
     overflow: hidden;
-    outline: none;
 }
 
 .visually-hidden {
@@ -2938,7 +2936,6 @@ button.settings-icon-button:hover {
         0 0 0 0.5px var(--prompt-border),
         var(--crest-elevation-panel);
     font: var(--crest-type-body);
-    outline: none;
     user-select: none;
 }
 
@@ -3618,7 +3615,6 @@ button.settings-icon-button:hover {
     box-shadow:
         0 0 0 0.5px var(--prompt-border),
         var(--crest-elevation-panel);
-    outline: none;
 }
 
 .crest-popover,
@@ -5129,12 +5125,6 @@ embed.page-frame {
     --prompt-ink-secondary: var(--alert-secondary);
     --alert-accent: rgb(var(--crest-accent-text-light));
     --alert-on-accent: var(--crest-cream);
-}
-
-/* The review takes focus itself when it has no button to give it, so Escape
-   reaches it; the sheet draws no ring for that. */
-.extension-review:focus {
-    outline: none;
 }
 
 .extension-review-header {

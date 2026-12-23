@@ -68,9 +68,15 @@
     }
 
     .keys.recording {
-        outline: none;
         background: var(--crest-action);
         color: white;
+    }
+
+    @media (forced-colors: none) {
+        /* The fill says the button waits. */
+        .keys.recording {
+            outline: none !important;
+        }
     }
 
     .prompt {

@@ -61,6 +61,26 @@
 }
 
 @media (forced-colors: none) {
+    /* These hold the keyboard for what is in them, or draw a ring of their own. */
+    :is(
+        .capture-region,
+        .context-menu,
+        .crest-popover,
+        .peek-stack,
+        .recent-tabs-keys,
+        .setup-window,
+        .sheet,
+        .site-control-panel,
+        .space-board,
+        .split-card-dragging,
+        .angle-knob,
+        .color-slider,
+        .color-wheel-dot,
+        .split-divider-handle
+    ):focus-visible {
+        outline: none !important;
+    }
+
     :where(.settings-segmented button.chosen) {
         --keyboard-focus: var(--crest-paper);
     }
