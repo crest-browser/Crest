@@ -18,6 +18,8 @@ struct BrowserLayoutGroupPicture: View {
     private static let size = CGSize(width: 200, height: 112)
     private static let gap = CrestSpacing.extraSmall
     private static let symbolSize: CGFloat = 17
+    /// The ring round the picked button, as the canvas rings a picked piece.
+    private static let ringWidth: CGFloat = 2
     /// How far a press moves before it carries a button.
     private static let liftDistance: CGFloat = 3
 
@@ -70,6 +72,12 @@ struct BrowserLayoutGroupPicture: View {
                 isSelected: button.id == picked, isHovering: !isCarried && drag?.index == index,
                 cornerRadius: CrestRadius.control, showsRestingSurface: true
             )
+            .overlay {
+                if button.id == picked {
+                    RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
+                        .strokeBorder(.primary, lineWidth: Self.ringWidth)
+                }
+            }
             .contentShape(.rect)
             .offset(isCarried ? offset : .zero)
             .gesture(carrying(button))
