@@ -13,8 +13,8 @@ internal sealed partial class WindowLayoutPass {
         IReadOnlyList<LayoutEdgePlacement> edges, IReadOnlyList<LayoutCornerPlacement> corners, LayoutPiece? route) {
         List<LayoutComponentSizing> sizings = [];
         void Stand(IEnumerable<LayoutPiece> pieces, LayoutForm form, LayoutGridFacts grid, bool spansRows = false,
-            bool sharesBar = false) {
-            var where = new LayoutSizingFacts(form, IsHeld: false, grid, spansRows, sharesBar, InEditor: false, PinReach: null, facts.Drawing);
+            bool sharesBar = false, bool inSide = false) {
+            var where = new LayoutSizingFacts(form, IsHeld: false, grid, spansRows, sharesBar, inSide, InEditor: false, PinReach: null, facts.Drawing);
             foreach (var piece in pieces) {
                 if (!piece.Kind.Role.StandsAsPins) sizings.Add(new(piece.Id, piece.Component.Sizing(where)));
                 if (form.IsRail) continue;
@@ -28,7 +28,8 @@ internal sealed partial class WindowLayoutPass {
             Stand(edge.Lead, edge.Form, edge.Grid, sharesBar: sharesBar);
             Stand([.. edge.Parts.Leading.Concat(edge.Parts.Trailing).SelectMany(item => item.Pieces())], edge.Form, edge.Grid, spansRows: true);
             foreach (var item in edge.Parts.Head.Concat(edge.Parts.Body).Concat(edge.Parts.Foot))
-                Stand(item.Pieces(), item is LayoutRow && !edge.Form.IsRail ? LayoutForm.Row : edge.Form, edge.Grid, sharesBar: sharesBar);
+                Stand(item.Pieces(), item is LayoutRow && !edge.Form.IsRail ? LayoutForm.Row : edge.Form, edge.Grid, sharesBar: sharesBar,
+                    inSide: edge.Edge.IsSide);
         }
         foreach (var row in corners.Select(corner => corner.Row).OfType<LayoutRow>()) Stand(row.Pieces(), LayoutForm.Row, barGrid.Facts);
         return sizings;
