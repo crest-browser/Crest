@@ -128,16 +128,20 @@ final class CrestTooltipPresenter: NSObject {
     }
 
     /// A tooltip of `size` level with the middle of `target`, past the side of
-    /// `crowd` that has more of the room, and the edge it grows from.
+    /// `crowd` that has more of the room, or over it where that runs short, and
+    /// the edge it grows from.
     private static func place(
         _ size: CGSize, beside target: CGRect, past crowd: CGRect, in room: CGRect
     ) -> (frame: CGRect, growsFrom: UnitPoint) {
         let isRight = room.maxX - crowd.maxX >= crowd.minX - room.minX
-        let x = isRight ? crowd.maxX + gap : crowd.minX - gap - size.width
+        let past = isRight ? crowd.maxX + gap : crowd.minX - gap - size.width
+        let x = max(room.minX, min(past, room.maxX - size.width))
         let y = max(room.minY, min(target.midY - size.height / 2, room.maxY - size.height))
+        // The screen counts from the left, and what the bubble draws from its
+        // leading edge.
         return (
             CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size),
-            UnitPoint(x: isRight ? 0 : 1, y: 0.5)
+            isRight == CrestPlatformLayout.readsRightToLeft ? .trailing : .leading
         )
     }
 
