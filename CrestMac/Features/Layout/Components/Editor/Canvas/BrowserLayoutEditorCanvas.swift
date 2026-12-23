@@ -126,8 +126,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private static let floatingTallest = BrowserLayoutPlan.unit * 4
     /// How thick the outline of where a carried piece would land draws.
     private static let landingBorder: CGFloat = 1.5
-    /// How far a press moves before it picks its piece up.
-    private static let liftDistance: CGFloat = 3
     /// The room between a piece and its size chip.
     static let chipGap: CGFloat = 8
     /// How far past its piece's corner the remove badge reaches.
@@ -770,7 +768,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         }
         // Once lifted, the session follows the pointer to the release.
         guard let press, session.drag == nil, let measure,
-            hypot(point.x - press.point.x, point.y - press.point.y) >= Self.liftDistance,
+            hypot(point.x - press.point.x, point.y - press.point.y) >= BrowserLayoutEditorSession.liftDistance,
             let piece = press.held ?? measure.frames.placement(of: press.id)?.piece
         else { return }
         self.press = nil

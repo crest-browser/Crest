@@ -57,7 +57,7 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
         override func mouseDragged(with event: NSEvent) {
             guard lifts, let press, let part, let session, let editor, let window,
                 hypot(event.locationInWindow.x - press.x, event.locationInWindow.y - press.y)
-                    >= BrowserLayoutEditorTileGrip.liftDistance,
+                    >= BrowserLayoutEditorSession.liftDistance,
                 let start = session.point(press, in: window),
                 let location = session.point(event.locationInWindow, in: window)
             else { return }
@@ -74,11 +74,6 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
             click?()
         }
     }
-
-    // MARK: - Static Variables
-
-    /// How far a press moves before it picks a piece up.
-    static let liftDistance: CGFloat = 3
 
     // MARK: - Variables
 

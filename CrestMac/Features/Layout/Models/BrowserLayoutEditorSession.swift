@@ -86,6 +86,12 @@ final class BrowserLayoutEditorSession {
         }
     }
 
+    // MARK: - Static Variables
+
+    /// How far a press moves before it carries what it is on: a piece on the
+    /// canvas, a new one out of the tray, or a button in a group's picture.
+    static let liftDistance: CGFloat = 3
+
     // MARK: - Variables
 
     /// The piece carried. The editor's canvas follows it itself, so

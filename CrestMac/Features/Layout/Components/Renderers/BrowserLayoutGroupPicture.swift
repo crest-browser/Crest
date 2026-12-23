@@ -20,8 +20,6 @@ struct BrowserLayoutGroupPicture: View {
     private static let symbolSize: CGFloat = 17
     /// The ring round the picked button, as the canvas rings a picked piece.
     private static let ringWidth: CGFloat = 2
-    /// How far a press moves before it carries a button.
-    private static let liftDistance: CGFloat = 3
 
     // MARK: - Variables
 
@@ -103,7 +101,7 @@ struct BrowserLayoutGroupPicture: View {
     // MARK: - Actions - Dragging
 
     private func carrying(_ button: LayoutPiece) -> some Gesture {
-        DragGesture(minimumDistance: Self.liftDistance, coordinateSpace: .named(picture))
+        DragGesture(minimumDistance: BrowserLayoutEditorSession.liftDistance, coordinateSpace: .named(picture))
             .onChanged { value in
                 guard !isPutBack else { return }
                 if drag == nil { carries(putBack) }
