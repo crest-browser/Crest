@@ -13,13 +13,14 @@ namespace CrestCore.Contracts;
 public sealed record DeleteFolderAndContents(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid FolderId) : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
-    internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId,
-            workspace => BrowserTabCollection.Restore(workspace.Editable(workspace.Current, SpaceId)).TabsInFolder(FolderId));
+    internal override void Commit(CrestApp app, ChangeFeed changes) => CommitDismissing(app, changes, WindowId);
 
     #endregion
 
     #region Actions - Session
+
+    internal override TabDismissal Dismissal(NativeSessionAuthority workspace) => new(SpaceId,
+        [.. BrowserTabCollection.Restore(workspace.Editable(workspace.Current, SpaceId)).TabsInFolder(FolderId)], Unloading: []);
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var edit = workspace.Editing(turn.Basis, WindowId, SpaceId);

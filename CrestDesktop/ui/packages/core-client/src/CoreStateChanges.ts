@@ -583,6 +583,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public tabCopied(): void {}
     public tabFaviconAssigned(): void {}
     public tabPagePutAway(): void {}
+    /** Windows never hears it: its core releases closed tabs' pages itself. */
+    public tabPagesDismissed(): void {}
     public tabSavedImageChanged(): void {}
     public tabsImported(): void {}
     /** Tab reveal events hold no read-model state on Windows yet. */

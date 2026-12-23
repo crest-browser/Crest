@@ -13,3 +13,10 @@ extension ClosePageAsked {
     /// beside the preparation's end, so the Xcode project needs no new file.
     @MainActor func apply(to state: CoreState) {}
 }
+
+extension TabPagesDismissed {
+    /// Tabs that closed change the session's own records, which come before
+    /// this in the batch. No Apple app has the core ask a closing tab's pages
+    /// yet, so none hears it.
+    @MainActor func apply(to state: CoreState) {}
+}

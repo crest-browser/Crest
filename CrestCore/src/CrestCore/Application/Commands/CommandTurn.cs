@@ -101,22 +101,26 @@ internal sealed class CommandTurn {
         return true;
     }
 
-    /// Lets go of the tabs `dismissal` names, once their pages agree. Where
+    /// Lets go of the tabs `intent` dismisses, once their pages agree. Where
     /// the platform asks its pages itself, a command named outright has their
     /// answer already. A menu's row has the platform ask them first, and the
     /// turn that chooses the row again commits only when the pages that
     /// agreed are still the ones that would go. A row that closes no tab has
     /// the platform put the pages away. A refusal is announced when
     /// `announces`, before any page is asked.
-    internal void Dismiss(TabDismissal dismissal, bool announces) {
+    internal void Dismiss(SessionIntent intent, bool announces) {
         if (App.Device.Platform.Tabs.PreparesTabDismissal || Caller.Choice is not { } choice) {
-            TryCommit(dismissal.Intent, announces);
-        } else if (dismissal.Closing.Count == 0) {
+            TryCommit(intent, announces);
+            return;
+        }
+        if (App.Device.Attached(intent.WorkspaceId) is not { } workspace
+            || Refuses(Device.Refusal(workspace, intent, App.Clock.Now, App.Pages), announces)
+            || intent.Dismissal(workspace) is not { } dismissal) return;
+        if (dismissal.Closing.Count == 0) {
             Request(new UnloadHostTabs(dismissal.Unloading));
         } else if (Place.Context.AgreedTabIds is { } agreed) {
-            if (agreed.ToHashSet().SetEquals(dismissal.Closing)) TryCommit(dismissal.Intent, announces);
-        } else if (App.Device.Attached(dismissal.Intent.WorkspaceId) is { } workspace
-            && !Refuses(Device.Refusal(workspace, dismissal.Intent, App.Clock.Now, App.Pages), announces)) {
+            if (agreed.ToHashSet().SetEquals(dismissal.Closing)) TryCommit(intent, announces);
+        } else {
             Request(new PrepareTabDismissal(dismissal.SpaceId, dismissal.Closing, choice));
         }
     }
@@ -161,7 +165,7 @@ internal sealed class CommandTurn {
         var spaceId = scope.Space.Id;
         var pages = App.Pages;
         IEnumerable<Page> AffectedPages() =>
-            (putAway?.AffectedPages(workspace, pages) ?? [])
+            (putAway is null ? [] : pages.Affected(scope.WorkspaceId, windowId, putAway.Dismissal(workspace)))
                 .Concat(pages.PagesUnloaded(scope.WorkspaceId, spaceId, tabs).Where(page => page.UnloadsWithTab is not null));
         App.ClosePreparations.PrepareTabPages(workspace, windowId, AffectedPages, Turn, answering => {
             if (MenuSpace.Unlocked(App, scope.WorkspaceId, windowId, spaceId) is not { } current

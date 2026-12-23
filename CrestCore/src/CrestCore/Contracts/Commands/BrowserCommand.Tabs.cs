@@ -77,8 +77,7 @@ public sealed partial class BrowserCommand {
         tags: [CommandTag.CleanUp],
         perform: turn => {
             if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
-                turn.Dismiss(new(space.Id, new CloseTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id), Closing: [tab.Id],
-                    Unloading: []), announces: false);
+                turn.Dismiss(new CloseTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id), announces: false);
         });
 
     // Clear keeps the tab the window shows. It is still stored under the name
@@ -191,8 +190,7 @@ public sealed partial class BrowserCommand {
             turn.Request(new CloseHostWindow());
             return;
         }
-        turn.Dismiss(new(space.Id, new CloseTab(workspace.WorkspaceId, window.Id, space.Id, tab.Id), Closing: [tab.Id], Unloading: []),
-            announces: false);
+        turn.Dismiss(new CloseTab(workspace.WorkspaceId, window.Id, space.Id, tab.Id), announces: false);
     }
 
     /// Archives the shown Space's open tabs, all but the shown one and its
@@ -200,8 +198,7 @@ public sealed partial class BrowserCommand {
     private static void ClearTabs(CommandTurn turn, bool keepsShownTab) {
         if (turn.WindowId is not { } windowId || turn.Place.ShownSpace is not { } space) return;
         var clear = new ClearCurrentTabs(turn.Place.WorkspaceId, windowId, space.Id, turn.NextId(), keepsShownTab);
-        turn.Dismiss(new(space.Id, clear with { AfterDismissal = new OfferClearUndo(space.Id, clear.ClearId) },
-            Closing: ClearCurrentTabs.Cleared(space.Tabs, turn.Place.ShownTab?.Id, keepsShownTab), Unloading: []), announces: false);
+        turn.Dismiss(clear with { AfterDismissal = new OfferClearUndo(space.Id, clear.ClearId) }, announces: false);
     }
 
     /// Returns a saved or pinned tab that has wandered back to its saved

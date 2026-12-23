@@ -8,12 +8,13 @@ namespace CrestCore.Contracts;
 public sealed record DeleteTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId) : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
-    internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, _ => [TabId]);
+    internal override void Commit(CrestApp app, ChangeFeed changes) => CommitDismissing(app, changes, WindowId);
 
     #endregion
 
     #region Actions - Session
+
+    internal override TabDismissal Dismissal(NativeSessionAuthority workspace) => new(SpaceId, [TabId], Unloading: []);
 
     /// Deletes the tab into the archive as an open tab. The issuing window
     /// shows the tab it showed before, or the one its Space falls back to.

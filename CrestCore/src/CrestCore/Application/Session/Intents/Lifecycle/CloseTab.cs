@@ -21,16 +21,17 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
-    internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, _ => [TabId],
-            affectedPages: (workspace, tabs) => workspace.Editable(workspace.Current, SpaceId).Tabs
-                .Any(tab => tab.Id == TabId && tab.Placement.IsDurable)
-                ? app.Pages.PagesPutAway(WorkspaceId, WindowId, SpaceId, TabId)
-                : app.Pages.PagesOfTabs(WorkspaceId, tabs));
+    internal override void Commit(CrestApp app, ChangeFeed changes) => CommitDismissing(app, changes, WindowId);
 
     #endregion
 
     #region Actions - Session
+
+    /// A saved or pinned tab keeps its place and only puts its page away.
+    internal override TabDismissal Dismissal(NativeSessionAuthority workspace) =>
+        workspace.Editable(workspace.Current, SpaceId).Tabs.Any(tab => tab.Id == TabId && tab.Placement.IsDurable)
+            ? new(SpaceId, Closing: [], [TabId])
+            : new(SpaceId, [TabId], Unloading: []);
 
     /// Closes the tab the way its section closes one: a saved or pinned tab
     /// puts its page away, and an open tab is archived. A window that showed

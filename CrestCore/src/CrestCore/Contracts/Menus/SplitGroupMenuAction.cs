@@ -27,8 +27,7 @@ public sealed class SplitGroupMenuAction {
     /// to go.
     public static readonly SplitGroupMenuAction CloseSplit = new(name: "closeSplit", MenuLabel.CloseSplit, symbol: "xmark",
         offers: subject => subject.IsOpen, allows: subject => subject.Scope.Allows(Closing(subject)),
-        perform: (subject, turn) => turn.Dismiss(new(subject.SpaceId, Closing(subject), Closing: subject.Members, Unloading: []),
-            announces: false),
+        perform: (subject, turn) => turn.Dismiss(Closing(subject), announces: false),
         isDestructive: true);
 
     public static IReadOnlyList<SplitGroupMenuAction> All { get; } = [Rename, ChangeIcon, ChangeColor, SeparateAllTabs, CloseSplit];

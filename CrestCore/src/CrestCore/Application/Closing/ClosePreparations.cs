@@ -7,17 +7,23 @@ namespace CrestCore.Application;
 /// that its engine holds is asked in turn whether it may go, one page at a
 /// time; the first that asks to stay ends the preparation not allowed. A page
 /// that goes meanwhile has nothing to ask, and one that shows another document
-/// after it agreed voids the answer. Quitting with downloads in progress then
-/// asks the person; a quit they agree to stops the downloads and goes once
-/// their engines report them stopped, or after a few seconds without word,
-/// and one whose downloads all end while the person is asked has nothing
-/// left to ask. A quit allowed tells the device, whose windows then stay the
-/// ones the next launch reopens.
+/// after it agreed voids the answer, except that closing tabs asks it again.
+/// Quitting with downloads in progress then asks the person; a quit they agree
+/// to stops the downloads and goes once their engines report them stopped, or
+/// after a few seconds without word, and one whose downloads all end while the
+/// person is asked has nothing left to ask. A quit allowed tells the device,
+/// whose windows then stay the ones the next launch reopens.
 internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads,
     EngineDownloads engineDownloads, DataDeletions deletions) {
     #region Types
 
-    internal sealed class Preparation(Guid requestId, bool quits, IReadOnlyList<Guid> pageIds, Action<bool, CoreTurn>? completion) {
+    /// `reach`: The pages the close would take, read afresh each time. It is
+    /// refused once what was asked for no longer stands.
+    /// `asksAgain`: Whether a page the close came to take while others
+    /// answered, or one that shows another document since it agreed, is asked
+    /// in turn. Otherwise it ends the close not allowed.
+    internal sealed class Preparation(Guid requestId, bool quits, Func<IReadOnlyList<Guid>> reach, bool asksAgain,
+        Action<bool, CoreTurn>? completion) {
         /// What the close goes on to once it settles, whether it is allowed or
         /// not, in place of `CloseReady`. It runs in the turn that settled the
         /// close, not in the one that asked for it.
@@ -25,10 +31,9 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         public Guid RequestId { get; } = requestId;
         public bool Quits { get; } = quits;
         public bool Canceled { get; set; }
-        /// All pages covered by the close, even when they could not be asked at first.
-        public IReadOnlyList<Guid> Pages { get; } = pageIds;
+        public bool AsksAgain { get; } = asksAgain;
         /// The pages still to ask, in order.
-        public Queue<Guid> Pending { get; } = new(pageIds);
+        public Queue<Guid> Pending { get; } = new(reach());
         /// Each page asked, with how many documents it had shown when asked.
         public Dictionary<Guid, long> Asked { get; } = [];
         /// The page whose answer the preparation waits for.
@@ -40,6 +45,16 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         public bool StopsDownloads { get; set; }
         /// Ends the wait for the engines to stop the downloads, while it runs.
         public IDisposable? StopLimit { get; set; }
+
+        /// All pages the close covers now, even those that could not be asked
+        /// at first, or null once what was asked for no longer stands.
+        public IReadOnlyList<Guid>? Reach() {
+            try {
+                return reach();
+            } catch (Rejected) {
+                return null;
+            }
+        }
     }
 
     #endregion
@@ -93,7 +108,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
             return;
         }
         if (underway is not null) throw new Rejected(new ClosePreparationUnderway(underway.RequestId));
-        underway = new(requestId, quits, closing, completion);
+        underway = new(requestId, quits, () => closing, asksAgain: false, completion);
         Advance(turn);
     }
 
@@ -113,48 +128,56 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
 
     #region Actions - Tabs
 
-    /// Asks about the exact tabs an intent would dismiss. An answer applies
-    /// only while the issuing window and the dismissal's targets still match.
-    internal void DismissTabs(SessionIntent intent, Guid windowId,
-        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, CoreTurn turn, Action<CoreTurn, IReadOnlySet<Guid>> commit,
-        Func<NativeSessionAuthority, IReadOnlyList<Guid>, IEnumerable<Page>>? affectedPages) {
+    /// Asks the pages `intent` would dismiss for window `windowId`, and hands
+    /// `commit` what they agreed to, and the window that hears what follows:
+    /// the one that asked, or one that shows such a tab when none did. An
+    /// answer applies only while the intent would dismiss the same tabs.
+    internal void DismissTabs(SessionIntent intent, Guid windowId, CoreTurn turn, Action<CoreTurn, TabDismissal, Guid?> commit) {
         var workspace = device.Workspace(intent.WorkspaceId);
-        var tabs = targets(workspace).Distinct().ToArray();
-        var tabIds = tabs.ToHashSet();
-        PrepareTabPages(workspace, windowId, () => affectedPages?.Invoke(workspace, tabs) ?? pages.PagesOfTabs(workspace.WorkspaceId, tabs),
-            turn, answering => {
-                if (tabIds.SetEquals(targets(workspace))) commit(answering, tabIds);
-            }, validate: () => {
+        var dismissal = intent.Dismissal(workspace)!;
+        var hearingWindowId = workspace.IssuingWindow(windowId)?.Id ?? dismissal.TabIds
+            .SelectMany(tab => device.WindowsShowingTab(workspace.WorkspaceId, tab)).Cast<Guid?>().FirstOrDefault();
+        PrepareTabPages(workspace, windowId, () => dismissal.Matches(intent.Dismissal(workspace)!)
+                ? pages.Affected(workspace.WorkspaceId, windowId, dismissal)
+                : throw new Rejected(new SelectionChanged()),
+            turn, answering => commit(answering, dismissal, hearingWindowId), validate: () => {
                 if (Device.Refusal(workspace, intent, turn.Now, pages) is { } refusal) throw new Rejected(refusal);
             });
     }
 
-    /// Asks precisely the live pages the operation would discard. The same
-    /// pages must still require approval when the last answer comes back.
+    /// Asks the live pages `affectedPages` says the operation would discard,
+    /// and commits once each of them agreed as it stands then: one that came
+    /// while the others answered, or shows another document since, is asked
+    /// too. Window `windowId` closing meanwhile ends it. An operation no open
+    /// window asked for, as an agent's, waits for its pages alone. While
+    /// another close waits for its own answers this one changes nothing and
+    /// says nothing, since a question is already in front of the person; an
+    /// operation with no page to ask commits at once all the same.
     internal void PrepareTabPages(NativeSessionAuthority workspace, Guid windowId, Func<IEnumerable<Page>> affectedPages,
         CoreTurn turn, Action<CoreTurn> commit, Action? validate = null) {
-        var live = Dismissible(affectedPages()).ToArray();
-        if (live.Length == 0) {
+        IReadOnlyList<Guid> Reached() => [.. affectedPages().Where(Dismissible).Select(page => page.Id).Distinct()];
+        if (Reached().Count == 0) {
             commit(turn);
             return;
         }
         validate?.Invoke();
-        var asked = live.ToHashSet();
-        Start(turn.Ids.Next(), quits: false, live.Select(item => item.Page.Id), turn, (allowed, answering) => {
-            if (!allowed || workspace.IssuingWindow(windowId) is null) return;
-            try {
-                if (asked.SetEquals(Dismissible(affectedPages()))) commit(answering);
-            } catch (Rejected error) when (error.Rejection is SaveFailed) {
-                answering.Changes.Publish(new PlatformActionRequested(windowId, new ShowRejectionNotice(error.Rejection)));
-            } catch (Rejected) {
-                // The Space or selection no longer permits the dismissal.
-            }
-        });
+        if (underway is not null) return;
+        var asking = workspace.IssuingWindow(windowId)?.Id;
+        underway = new(turn.Ids.Next(), quits: false, () => asking is { } id && workspace.IssuingWindow(id) is null
+            ? throw new Rejected(new WindowNotOpen(id)) : Reached(), asksAgain: true, (allowed, answering) => {
+                if (!allowed) return;
+                try {
+                    commit(answering);
+                } catch (Rejected error) when (error.Rejection is SaveFailed) {
+                    answering.Changes.Publish(new PlatformActionRequested(asking, new ShowRejectionNotice(error.Rejection)));
+                } catch (Rejected) {
+                    // The Space or selection no longer permits the dismissal.
+                }
+            });
+        Advance(turn);
     }
 
-    private static IEnumerable<(Page Page, Engine Engine)> Dismissible(IEnumerable<Page> candidates) =>
-        candidates.Where(page => page.Phase == PagePhase.Live && page.Engine.Supports(EngineCapability.BeforeUnload))
-            .Select(page => (page, page.Engine));
+    private static bool Dismissible(Page page) => page.Phase == PagePhase.Live && page.Engine.Supports(EngineCapability.BeforeUnload);
 
     #endregion
 
@@ -282,23 +305,28 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     #region Actions - Rules
 
     /// Asks the next page that may still ask, or finishes: not allowed when a
-    /// page that agreed shows another document since, and for a quit with
-    /// downloads in progress, once the person answers.
+    /// page that agreed shows another document since, unless the close asks it
+    /// again, and for a quit with downloads in progress, once the person
+    /// answers.
     internal void Advance(CoreTurn turn) {
         var preparation = underway!;
         if (preparation.Canceled) {
             Finish(allowed: false, turn);
             return;
         }
-        while (preparation.Pending.TryDequeue(out var pageId)) {
-            if (Asking(pageId) is not { } page) continue;
-            preparation.Awaiting = page.Id;
-            preparation.Asked[page.Id] = page.Documents;
-            if (device.Platform.Prompts.AnswersOnlyThroughWindows && prompts.HasBeforeUnload(page.Id))
-                turn.Changes.Publish(new ClosePageAsked(page.Id));
-            turn.Issue(page.Engine, new CheckBeforeUnload(page.Id));
-            return;
-        }
+        do {
+            while (preparation.Pending.TryDequeue(out var pageId)) {
+                if (Asking(pageId) is not { } page) continue;
+                preparation.Awaiting = page.Id;
+                preparation.Asked[page.Id] = page.Documents;
+                if (device.Platform.Prompts.AnswersOnlyThroughWindows && prompts.HasBeforeUnload(page.Id))
+                    turn.Changes.Publish(new ClosePageAsked(page.Id));
+                turn.Issue(page.Engine, new CheckBeforeUnload(page.Id));
+                return;
+            }
+            if (preparation.AsksAgain)
+                foreach (var pageId in Unanswered(preparation) ?? []) preparation.Pending.Enqueue(pageId);
+        } while (preparation.Pending.Count > 0);
         if (!StillAgreed(preparation)) {
             Finish(allowed: false, turn);
             return;
@@ -323,9 +351,17 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         else if (!preparation.Canceled) turn.Changes.Publish(new CloseReady(preparation.RequestId, allowed));
     }
 
-    private bool StillAgreed(Preparation preparation) => preparation.Pages.All(pageId =>
-        Asking(pageId) is not { } page
-            || preparation.Asked.TryGetValue(pageId, out long document) && document == page.Documents);
+    private bool StillAgreed(Preparation preparation) => Unanswered(preparation) is { Count: 0 };
+
+    /// The pages the close covers now that have not agreed as they stand, in
+    /// order, or null once what was asked for no longer stands: a page that
+    /// agreed to go would stay open, as a Peek kept as a tab of its own does.
+    private List<Guid>? Unanswered(Preparation preparation) {
+        if (preparation.Reach() is not { } reached
+            || preparation.Asked.Keys.Any(pageId => !reached.Contains(pageId) && Asking(pageId) is not null)) return null;
+        return [.. reached.Where(pageId => Asking(pageId) is { } page
+            && !(preparation.Asked.TryGetValue(pageId, out long document) && document == page.Documents))];
+    }
 
     /// A live page, which its engine can ask.
     private Page? Asking(Guid pageId) => pages.Hosted(pageId) is { } page && page.Phase == PagePhase.Live ? page : null;

@@ -282,10 +282,16 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Queries
 
-    /// The hosted pages of the tabs in their dismissal order.
-    internal IEnumerable<Page> PagesOfTabs(Guid workspaceId, IReadOnlyList<Guid> tabs) {
+    /// The pages `dismissal` takes when window `windowId` asks for it: a tab
+    /// that closes takes its page in every window, one that puts its page away
+    /// only a page no other window still shows, and either takes the window's
+    /// Peek over a saved or pinned tab.
+    internal IEnumerable<Page> Affected(Guid workspaceId, Guid windowId, TabDismissal dismissal) {
         var byTab = open.Values.Where(page => page.WorkspaceId == workspaceId).ToLookup(page => page.TabId);
-        return tabs.SelectMany(tab => byTab[tab]);
+        return dismissal.Closing.SelectMany(tab => byTab[tab])
+            .Concat(dismissal.Closing.Where(tab => Held(workspaceId, dismissal.SpaceId, tab) is { Placement.IsDurable: true })
+                .SelectMany(tab => PeeksPutAway(workspaceId, windowId, dismissal.SpaceId, tab)))
+            .Concat(dismissal.Unloading.SelectMany(tab => PagesPutAway(workspaceId, windowId, dismissal.SpaceId, tab)));
     }
 
     /// The live state of the page that shows `tabId` of a workspace in
@@ -315,7 +321,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// The tab's page if no other window still shows it, and the Peek the
     /// issuing window would release with it.
-    internal IEnumerable<Page> PagesPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) {
+    private IEnumerable<Page> PagesPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) {
         if (PageShowing(workspaceId, windowId, tabId) is { } page &&
             !device.WindowsShowingTab(workspaceId, tabId).Any(window => window != windowId
                 && ReferenceEquals(PageShowing(workspaceId, window, tabId), page)))
@@ -345,14 +351,22 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             new ReleasePage(page.Id, KeepsState: page.TabId is not null).Apply(this, turn);
     }
 
-    /// Releases pages whose tabs left the sidebar, preserving the history
-    /// and engine state of those that can be reopened from the Archive.
-    internal void ReleaseDismissedTabs(Guid workspaceId, IReadOnlySet<Guid> tabIds, CoreTurn turn) {
-        if (!device.Platform.Tabs.ManagesTabPageResidency) return;
-        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId
-                     && page.TabId is not null).ToArray()) {
-            if (page.TabId is not { } tabId || !tabIds.Contains(tabId) || Tab(page) is not null) continue;
-            new ReleasePage(page.Id, KeepsState: IsArchived(workspaceId, page.SpaceId, tabId)).Apply(this, turn);
+    /// Lets go of the pages in `agreed` that a committed `dismissal` leaves
+    /// without a tab, and of the Peeks over those tabs, preserving the history
+    /// and engine state of those that can be reopened from the Archive. A
+    /// platform that keeps its tabs' pages itself hears which tabs closed
+    /// instead. The pages of tabs that stay go by `TabPagePutAway` on both.
+    internal void LetGo(Guid workspaceId, TabDismissal dismissal, IReadOnlyList<Page> agreed, CoreTurn turn) {
+        if (!device.Platform.Tabs.ManagesTabPageResidency) {
+            if (dismissal.Closing.Count > 0) turn.Changes.Publish(new TabPagesDismissed(workspaceId, dismissal.Closing));
+            return;
+        }
+        var closed = dismissal.Closing.ToHashSet();
+        foreach (var page in agreed) {
+            if ((page.TabId ?? page.UnloadsWithTab) is not { } tabId || !closed.Contains(tabId)
+                || Held(workspaceId, dismissal.SpaceId, tabId) is not null) continue;
+            new ReleasePage(page.Id, KeepsState: page.TabId is not null && IsArchived(workspaceId, page.SpaceId, tabId))
+                .Apply(this, turn);
         }
     }
 

@@ -15,13 +15,15 @@ public sealed record ClearCurrentTabs(Guid WorkspaceId, Guid WindowId, Guid Spac
     #region Actions - Routing
 
     internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId,
-            workspace => Cleared(workspace.Editable(workspace.Current, SpaceId).Tabs,
-                workspace.IssuingWindow(WindowId)?.Tab(SpaceId), KeepsShownTab), new OfferClearUndo(SpaceId, ClearId));
+        CommitDismissing(app, changes, WindowId, new OfferClearUndo(SpaceId, ClearId));
 
     #endregion
 
     #region Actions - Session
+
+    internal override TabDismissal Dismissal(NativeSessionAuthority workspace) => new(SpaceId,
+        Cleared(workspace.Editable(workspace.Current, SpaceId).Tabs, workspace.IssuingWindow(WindowId)?.Tab(SpaceId), KeepsShownTab),
+        Unloading: []);
 
     /// Archives the Space's open tabs, but for the shown one when it is kept.
     /// The issuing window shows the tab it showed there when that tab stays,

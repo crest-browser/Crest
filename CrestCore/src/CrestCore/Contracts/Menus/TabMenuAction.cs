@@ -107,8 +107,7 @@ public sealed partial class TabMenuAction {
     private static TabMenuAction Dismissing(string name, MenuLabel label, string symbol,
         Func<TabMenuSubject, SessionIntent> intent, Func<TabMenuSubject, bool> offers) =>
         new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
-            (subject, turn) => turn.Dismiss(new(subject.SpaceId, intent(subject), Closing: [subject.Tab.Id], Unloading: []),
-                announces: false),
+            (subject, turn) => turn.Dismiss(intent(subject), announces: false),
             isDestructive: true);
 
     /// A row that asks the platform for the action `action` makes.

@@ -100,8 +100,7 @@ public sealed partial class SelectionMenuAction {
         Func<SelectionMenuSubject, SessionIntent> intent, bool isDestructive) =>
         new(name, label, symbol, HoldsTabsAlone, subject => subject.Scope.Allows(intent(subject)), (subject, turn) => {
             var followUp = new ClearSidebarSelection(subject.SpaceId, turn.Place.Context.SelectionRevision);
-            turn.Dismiss(new(subject.SpaceId, intent(subject) with { AfterDismissal = followUp },
-                Closing: subject.Selection.MemberTabIds, Unloading: []), announces: true);
+            turn.Dismiss(intent(subject) with { AfterDismissal = followUp }, announces: true);
         }, isDestructive, hasShortcut: true);
 
 
