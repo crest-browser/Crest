@@ -24,6 +24,7 @@ export class LoginPromptModel {
     private readonly source: { readonly current: PageLoginPrompt };
     private size = $state.raw({ width: 0, height: 0, cardWidth: 0, cardHeight: 0 });
     private panel: HTMLElement | null = null;
+    private previousFocus: HTMLElement | null = null;
 
     public readonly offer = $derived.by(() => this.source.current.offer);
     public readonly anchored = $derived(this.offer.field !== null);
@@ -60,7 +61,7 @@ export class LoginPromptModel {
         return (panel) => {
             this.panel = panel;
             const card = panel.parentElement;
-            const previous = document.activeElement;
+            this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             const observer = new ResizeObserver(() => this.measure());
             observer.observe(panel);
             if (card) observer.observe(card);
@@ -70,16 +71,21 @@ export class LoginPromptModel {
             return () => {
                 observer.disconnect();
                 document.removeEventListener("pointerdown", outside, true);
+                this.restoreFocus();
                 this.panel = null;
-                if (panel.contains(document.activeElement) && previous instanceof HTMLElement)
-                    previous.focus({ preventScroll: true });
+                this.previousFocus = null;
             };
         };
     }
 
     private outside(event: PointerEvent): void {
         if (event.target instanceof Node && this.panel?.contains(event.target)) return;
-        this.dismiss();
+        this.prompts.dismiss();
+    }
+
+    /** Gives the keyboard back to what had it before a control in the prompt took it. */
+    private restoreFocus(): void {
+        if (this.panel?.contains(document.activeElement)) this.previousFocus?.focus({ preventScroll: true });
     }
 
     private measure(): void {
@@ -140,12 +146,14 @@ export class LoginPromptModel {
         return this.anchored && this.prompts.selectedHandle === handle;
     }
 
+    /** Closes the prompt and returns the keyboard at once: as it leaves, the prompt is inert and would only drop it. */
     public dismiss(): void {
         this.prompts.dismiss();
+        this.restoreFocus();
     }
 
     public press(event: KeyboardEvent): void {
-        if (!this.panel || event.isComposing) return;
+        if (!this.panel || this.panel.inert || event.isComposing) return;
         if (SpecialKey.escape.matches(event)) {
             event.preventDefault();
             this.dismiss();

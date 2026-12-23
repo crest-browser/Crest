@@ -123,7 +123,7 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         string title = accounts.FillsCode ? "Crest one-time codes"
             : accounts.GeneratesPassword ? $"Strong Password for {accounts.Origin}" : $"Passwords in {accounts.SpaceLabel}";
         Offer = new(title, accounts.Origin, rect, accounts.Suggestions.Select(account =>
-            new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), null);
+            new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), DismissLabel: "Close");
         OfferRevision++;
         return true;
     }
@@ -133,8 +133,8 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         if (records is not { Count: > 0 }) return false;
         fill = new(context.PageId, context.Frame.Id, facts, target);
         Offer = new(title, facts.TopLevelOrigin.Spelling, rect,
-            [.. records.Select(record => new HostedLoginChoice(record.Handle, record.Label, record.Detail))], null,
-            IsAddress: !isCard, IsCard: isCard);
+            [.. records.Select(record => new HostedLoginChoice(record.Handle, record.Label, record.Detail))],
+            DismissLabel: "Close", IsAddress: !isCard, IsCard: isCard);
         OfferRevision++;
         return true;
     }
