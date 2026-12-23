@@ -104,7 +104,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
     /// never opened a page, as nothing is left in it.
     private func goToBrowserWindow() {
         openBrowserWindow()
-        if model.address.isEmpty { closeWindow() }
+        if model.page == nil, model.address.isEmpty { closeWindow() }
     }
 
     private func copy(_ text: String) {
