@@ -309,6 +309,10 @@ public sealed class DesignMotion {
     /// A load must be visible this long before the reload glyph changes to stop.
     public const int StopSymbolDelayMilliseconds = 200;
 
+    /// How long the reload button takes no press once it turns to Stop or back, so a double click never stops the
+    /// page it started, nor loads again one that finished under the pointer.
+    public const int ReloadPressRestMilliseconds = 250;
+
     /// How long something loads, such as a page or a list, before its loading cue shows, so a load that is over at
     /// once never flashes it.
     public const int PageLoadingCueMilliseconds = 180;

@@ -28,6 +28,9 @@ struct BrowserReloadControl: View {
     /// Whether the control shows stop, once a load has run long enough to
     /// be seen.
     @State private var showsStop = false
+    /// When the page last began to load or stopped, which turned what a
+    /// press does.
+    @State private var turnedAt: ContinuousClock.Instant?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -92,6 +95,7 @@ struct BrowserReloadControl: View {
                 : Color.secondary.opacity(CrestOpacity.disabledGlyph)
         )
         .disabled(!isEnabled)
+        .onChange(of: isLoading) { turnedAt = .now }
         .task(id: isLoading) {
             await showStop(isLoading)
         }
@@ -115,7 +119,14 @@ struct BrowserReloadControl: View {
         }
     }
 
+    /// Whether the button only just turned to Stop or back, so a press meant
+    /// for what it was does nothing.
+    private var restsFromTurning: Bool {
+        turnedAt.map { ContinuousClock.now - $0 < CrestMotion.reloadPressRest } ?? false
+    }
+
     private func performPrimaryAction() {
+        guard !restsFromTurning else { return }
         guard !isLoading else {
             reloadOrStop()
             return

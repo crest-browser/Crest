@@ -155,6 +155,7 @@ enum CrestMotion {
     static let spaceManagerSettingsDelay = seconds(DesignMotion.spaceManagerSettingsDelayMilliseconds)
     static let spaceShortcutSidebarHold = Duration.milliseconds(DesignMotion.spaceShortcutSidebarHoldMilliseconds)
     static let stopSymbolDelay = Duration.milliseconds(DesignMotion.stopSymbolDelayMilliseconds)
+    static let reloadPressRest = Duration.milliseconds(DesignMotion.reloadPressRestMilliseconds)
     static let loadingCueDelay = Duration.milliseconds(DesignMotion.pageLoadingCueMilliseconds)
     static let reloadFeedbackPhaseDuration = Duration.milliseconds(DesignMotion.reloadTurnOut.durationMilliseconds)
 
