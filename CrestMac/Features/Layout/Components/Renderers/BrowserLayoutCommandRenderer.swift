@@ -9,6 +9,15 @@ import SwiftUI
 /// its cell, empty. A group draws each of its buttons so
 /// (``BrowserLayoutActionGroup``).
 struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayoutCommandDrawing {
+    // MARK: - Static Variables
+
+    /// What accessibility and tests find a plain button by where it went by a
+    /// name of its own before it ran a command; any other goes by its
+    /// command's.
+    private static let identifiers: [BrowserCommand: String] = [
+        .toggleSidebar: "browser-sidebar-toggle", .showSpaces: "space-manager-button",
+    ]
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -82,8 +91,6 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             if command == .sharePage {
                 actionButton(command, origin: shareAnchor)
                     .background { BrowserLayoutAnchorHost(anchor: shareAnchor) }
-            } else if command == .toggleSidebar {
-                actionButton(command).accessibilityIdentifier("browser-sidebar-toggle")
             } else {
                 actionButton(command)
             }
@@ -165,6 +172,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             action: action.perform
         )
         .symbolVariant(action.isOn ? .fill : .none)
+        .accessibilityIdentifier(Self.identifiers[command] ?? command.name)
     }
 
     /// Works the page the page commands act on: a Peek open over the shown
