@@ -3,7 +3,8 @@ import UIKit
 
 /// Slides an iPad window's hidden sidebar out over the page while a pointer
 /// rests at its edge, and puts it away once the pointer leaves it, as the
-/// Mac's does. A finger still swipes the sidebar out.
+/// Mac's does. A finger still swipes the sidebar out. How near the edge and how
+/// long the pointer rests are Crest's own, as an iPad has no settings for them.
 struct MobileSidebarPointerReveal: ViewModifier {
     // MARK: - Variables
 
@@ -18,8 +19,6 @@ struct MobileSidebarPointerReveal: ViewModifier {
 
     @Environment(\.scenePhase) private var scenePhase
 
-    private var appearance: BrowserDeviceAppearanceStore { .shared }
-
     private var followsPointer: Bool {
         UIDevice.current.userInterfaceIdiom == .pad && scenePhase != .background && isAllowed
             && navigation.regularSidebarPresentation == .collapsed
@@ -32,11 +31,9 @@ struct MobileSidebarPointerReveal: ViewModifier {
             .background {
                 if followsPointer {
                     MobileSidebarPointerRegion(
-                        sidebarOnRight: appearance.sidebarOnRight,
-                        revealWidth: CGFloat(
-                            AppearanceNumber.sidebarRevealWidth.bounded(appearance.sidebarRevealWidth)),
-                        revealDelay: .milliseconds(
-                            AppearanceNumber.sidebarRevealDelay.bounded(appearance.sidebarRevealDelay)),
+                        sidebarOnRight: BrowserDeviceAppearanceStore.shared.sidebarOnRight,
+                        revealWidth: CGFloat(AppearanceNumber.sidebarRevealWidth.standard),
+                        revealDelay: .milliseconds(AppearanceNumber.sidebarRevealDelay.standard),
                         sidebarWidth: BrowserSidebarPresentation.floatingHoverRegionWidth(sidebarWidth: sidebarWidth)
                             + BrowserSidebarPresentation.floating.exitMargin,
                         isRevealed: navigation.isRegularSidebarRevealedByPointer,
