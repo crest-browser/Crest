@@ -56,6 +56,8 @@ export class SplitCardDrag implements CarriedStrip<CardPress> {
 
     public readonly session: Session;
     public readonly kind = StripKind.splitCards;
+    /** As the Mac's `BrowserSplitCardPointerObserverView` ends a carry. */
+    public readonly otherButtonPutsBack = true;
     public readonly strip: StripDrag<CardPress>;
 
     public get active(): boolean {

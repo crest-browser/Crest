@@ -1,3 +1,4 @@
+import { CarryMenus } from "./CarryMenus";
 import type { LiftDistance } from "./LiftDistance";
 import { SpecialKey } from "./SpecialKey";
 
@@ -17,6 +18,8 @@ export interface PointerDragSource {
      * Otherwise it goes back.
      */
     readonly landsUnheardRelease?: boolean;
+    /** Whether another button pressed while a thing is lifted puts it back. Otherwise it stays in hand. */
+    readonly otherButtonPutsBack?: boolean;
     /** Whether `pressed` can be carried at all. A press that cannot stays a plain click, and its pointer stays free. */
     canLift(pressed: HTMLElement): boolean;
     /**
@@ -58,7 +61,7 @@ interface HeldPress {
  * the lifted thing follows the pointer wherever it goes, and letting go drops
  * it. Escape, the window losing focus or being hidden, and a pointer the
  * system takes away all put it back. The click that ends a drag runs nothing.
- * A drag ends with the component that made it.
+ * No menu opens while something is lifted. A drag ends with the component that made it.
  */
 export class PointerDrag {
     // #region Static Variables
@@ -73,6 +76,7 @@ export class PointerDrag {
 
     private readonly source: PointerDragSource;
     private readonly distance: LiftDistance;
+    private readonly menus = new CarryMenus(() => this.lifted);
     private press: HeldPress | null = null;
     private lifted = $state(false);
     private endedDrag = false;
@@ -123,6 +127,7 @@ export class PointerDrag {
         this.press = press;
         // A page takes the pointer that crosses it, so the pressed element holds it from the start.
         pressed.setPointerCapture(pointerId);
+        this.menus.watch();
         this.point(press);
         this.track(press);
         // A press that need not move at all lifts at once.
@@ -162,8 +167,17 @@ export class PointerDrag {
 
     private move(press: HeldPress, event: PointerEvent): void {
         if (event.pointerId !== press.pointerId) return;
-        if (event.buttons & PointerDrag.primaryHeld) this.carry(press, event);
-        else this.missRelease(press);
+        // Let go with another button still down, which reaches the window as a move.
+        if (event.button === PointerDrag.primaryButton) {
+            this.release(press, event);
+            return;
+        }
+        if (!(event.buttons & PointerDrag.primaryHeld)) {
+            this.missRelease(press);
+            return;
+        }
+        if (this.lifted && this.source.otherButtonPutsBack && event.buttons !== PointerDrag.primaryHeld) this.cancel();
+        else this.carry(press, event);
     }
 
     /** Lifts what was pressed once the pointer is far enough, and has it follow every move after. */
@@ -243,6 +257,7 @@ export class PointerDrag {
         this.lifted = false;
         press.pointing.abort();
         press.tracking.abort();
+        this.menus.rest();
         if (press.holder.hasPointerCapture(press.pointerId)) press.holder.releasePointerCapture(press.pointerId);
     }
 

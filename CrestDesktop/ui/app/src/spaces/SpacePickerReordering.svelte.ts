@@ -1,5 +1,6 @@
 import type { SpaceState } from "@crest/contracts";
 
+import { CarryMenus } from "../core/CarryMenus";
 import { SpecialKey } from "../core/SpecialKey";
 import { PointerHold } from "../shell/PointerHold";
 import type { SpacePager } from "./SpacePager";
@@ -80,6 +81,7 @@ export class SpacePickerReordering {
     // #region Variables
 
     private readonly host: SpacePickerReorderingHost;
+    private readonly menus = new CarryMenus(() => this.active !== null);
     private active = $state.raw<SpaceDrag | null>(null);
     private quietUntil = 0;
     private stopTracking: (() => void) | null = null;
@@ -166,6 +168,7 @@ export class SpacePickerReordering {
         let scrollTranslation = 0;
         let boxes = new Map<string, SegmentBox>();
         let releaseHold: (() => void) | null = null;
+        const menus = this.menus;
         let scrollFrame: number | null = null;
 
         const update = (): void => {
@@ -239,6 +242,11 @@ export class SpacePickerReordering {
 
         const onMove = (move: PointerEvent): void => {
             if (move.pointerId !== pointerId) return;
+            // Let go with another button still down, which reaches the window as a move.
+            if (move.button === 0) {
+                onUp(move);
+                return;
+            }
             pointerX = move.clientX;
             pointerY = move.clientY;
             if (!lifted) {
@@ -277,6 +285,7 @@ export class SpacePickerReordering {
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onCancel);
             window.removeEventListener("keydown", onKeyDown, true);
+            menus.rest();
             if (scrollFrame !== null) {
                 cancelAnimationFrame(scrollFrame);
                 scrollFrame = null;
@@ -289,6 +298,7 @@ export class SpacePickerReordering {
         };
 
         this.stopTracking = cleanup;
+        menus.watch();
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
         window.addEventListener("pointercancel", onCancel);

@@ -33,6 +33,8 @@ export interface CarriedStrip<Press extends StripPress> {
     readonly contents: string | null;
     /** Whether an item whose release went unheard lands where it is, rather than going back. */
     readonly landsUnheardRelease?: boolean;
+    /** Whether another button pressed during a drag puts the item back, rather than leaving it in hand. */
+    readonly otherButtonPutsBack?: boolean;
     /** The item of `press` is lifted. */
     didLift?(press: Press): void;
     /**
@@ -136,6 +138,10 @@ export class StripDrag<Press extends StripPress> implements PointerDragSource {
 
     public get landsUnheardRelease(): boolean {
         return this.strip.landsUnheardRelease ?? false;
+    }
+
+    public get otherButtonPutsBack(): boolean {
+        return this.strip.otherButtonPutsBack ?? false;
     }
 
     /** What the core is asked as the item goes, with the place it last said. */

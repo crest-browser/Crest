@@ -18,6 +18,7 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import { Timed } from "../../animation/Timed";
+import { CarryMenus } from "../../core/CarryMenus";
 import { Portal } from "../../Portal";
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
@@ -125,6 +126,8 @@ export class SidebarLift {
     private readonly selection: LiftSelection;
     /** Where the lift reaches: the window's sidebar, or every presented Space's card of the Space manager. */
     private readonly reach: SidebarLiftReach;
+    /** Keeps the rows' menus shut while a lift is in hand. */
+    private readonly menus: CarryMenus;
     /** The latest pointer position and its resolved drop target. */
     private current: Lift | null;
     /** The core’s prepared selection and targets. */
@@ -205,6 +208,7 @@ export class SidebarLift {
         this.sidebar = sidebar;
         this.selection = selection;
         this.reach = reach;
+        this.menus = new CarryMenus(() => this.current !== null);
         this.current = null;
         this.plan = null;
         this.gesture = 0;
@@ -310,6 +314,11 @@ export class SidebarLift {
         const cancel = (): void => this.finish(own, true);
         const move = (moved: PointerEvent): void => {
             if (moved.pointerId !== pointerId || this.released) return;
+            // Let go with another button still down, which reaches the window as a move.
+            if (moved.button === 0) {
+                release(moved);
+                return;
+            }
             if (!(moved.buttons & 1)) {
                 cancel();
                 return;
@@ -433,7 +442,10 @@ export class SidebarLift {
             document.removeEventListener("visibilitychange", visibility);
             window.removeEventListener("keydown", key, true);
             window.removeEventListener("contextmenu", cancel, true);
+            this.menus.rest();
         };
+        // Ahead of what ends the lift, which would let its menu through.
+        this.menus.watch();
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", release);
         window.addEventListener("pointercancel", pointerCancel);
