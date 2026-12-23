@@ -103,7 +103,6 @@
         border-radius: var(--crest-radius-panel);
         background: var(--prompt-surface);
         color: var(--prompt-ink);
-        box-shadow: 0 0 0 1px var(--flyout-edge);
         font-size: 13px;
     }
 

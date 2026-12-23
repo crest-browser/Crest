@@ -86,7 +86,7 @@
         box-sizing: border-box;
         padding: var(--crest-layout-info-bar-block-padding) var(--crest-layout-feedback-inline-padding);
         border-radius: var(--crest-radius-card);
-        border: 0.5px solid var(--flyout-edge);
+        border: 0.5px solid var(--prompt-border);
         background: var(--prompt-surface);
         box-shadow: var(--crest-elevation-panel);
         color: var(--prompt-ink);

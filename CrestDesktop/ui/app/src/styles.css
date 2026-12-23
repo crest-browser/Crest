@@ -20,6 +20,7 @@
     --crest-display-ink: var(--crest-text-display);
     --crest-secondary-ink: var(--crest-text-secondary);
     --crest-divider: var(--crest-line);
+    --crest-font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
     --crest-space-secondary-opacity: 0.85;
     /* BrowserChromeAppearance's frame plus the page's brand seam. */
     --window-inset: 9.5px;
@@ -341,6 +342,7 @@ button {
         .widget-surface,
         .sidebar-more-tabs-bubble,
         .split-card:hover,
+        .split-deck-face,
         .lift-preview
     ),
 .main-chrome:not(.paper-selection) :is(.tab-row.selected, .sidebar-selector),
@@ -359,12 +361,12 @@ button {
     --field: var(--window-material-fill);
 }
 
-.main-chrome :is(.sidebar-more-tabs-bubble, .split-card:hover, .lift-preview) {
+.main-chrome :is(.sidebar-more-tabs-bubble, .split-card:hover, .split-deck-face, .lift-preview) {
     background: var(--window-material-fill);
     color: var(--fg);
 }
 
-.main-chrome :is(.sidebar-more-tabs-bubble, .lift-preview) {
+.main-chrome :is(.sidebar-more-tabs-bubble, .split-deck-face, .lift-preview) {
     backdrop-filter: var(--window-material-filter);
 }
 
@@ -606,7 +608,7 @@ button {
 }
 
 .split-divider-handle:focus-visible .split-divider-indicator {
-    box-shadow: 0 0 0 2px var(--focus-ring, Highlight);
+    box-shadow: 0 0 0 2px var(--keyboard-focus);
 }
 
 /* What the window asks over its cards: its dialogs, download approvals and notices. */
@@ -2800,8 +2802,8 @@ button.settings-icon-button:hover {
    the folder symbol's column, or a chevron while collapsed, its title, and
    the trailing ellipsis that opens its menu. */
 /* The Mac draws the split's deck a little further in than a tab's icon and
-   its title closer to the deck: the deck from 12px into the card, the title
-   about 5px after it. */
+   its title closer to the deck: the deck about 12px into the card, centred in
+   its column, the title 7px after the column. */
 .split-header {
     position: relative;
     padding-inline-start: calc(12px + var(--row-indent, 0px));
@@ -2815,9 +2817,9 @@ button.settings-icon-button:hover {
     display: grid;
     place-items: center;
     flex: none;
+    justify-content: center;
     width: 24px;
     height: 18px;
-    margin-inline-end: -4px;
 }
 
 .split-chevron,
@@ -2844,8 +2846,8 @@ button.settings-icon-button:hover {
     place-items: center;
     padding: 1px;
     border-radius: 50%;
-    background: var(--surface-solid, rgb(var(--primary-rgb) / 0.06));
-    box-shadow: inset 0 0 0 1px rgb(var(--primary-rgb) / 0.12);
+    box-shadow: inset 0 0 0 var(--crest-layout-hairline)
+        color-mix(in srgb, var(--fg) calc(var(--crest-opacity-border) * 100%), transparent);
 }
 
 .split-deck-face .tab-icon {
@@ -3336,8 +3338,10 @@ button.settings-icon-button:hover {
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: var(--window-background, rgb(236 236 236));
-    color: rgb(var(--primary-rgb));
+    /* The Mac's window ground and label, in the scheme the Space's colors read in. */
+    color-scheme: var(--space-material-scheme);
+    background: var(--crest-canvas);
+    color: var(--crest-display-ink);
 }
 
 .space-identity-symbol,
@@ -3850,7 +3854,7 @@ button.site-control-row:disabled {
 }
 
 .site-security-origin {
-    font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+    font-family: var(--crest-font-mono);
 }
 
 .site-security-label {
@@ -4785,7 +4789,7 @@ embed.page-frame {
 }
 
 .palette-chip-title.shortcut {
-    font-family: var(--crest-font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
+    font-family: var(--crest-font-mono);
 }
 
 .palette-chip-close {
@@ -5800,5 +5804,5 @@ embed.page-frame {
     flex: none;
     display: grid;
     place-items: center;
-    min-width: var(--badge-icon, 18px);
+    min-width: 18px;
 }

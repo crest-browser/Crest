@@ -83,12 +83,12 @@
     }
 
     .selector {
-        font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+        font-family: var(--crest-font-mono);
         user-select: text;
     }
 
     .hint {
-        color: var(--find-secondary);
+        color: var(--prompt-ink-secondary);
     }
 
     .controls {

@@ -248,7 +248,7 @@
         min-width: 0;
         appearance: none;
         font: var(--crest-type-metadata);
-        font-family: var(--crest-font-mono, monospace);
+        font-family: var(--crest-font-mono);
         color: inherit;
         background: transparent;
         border: 1px solid transparent;
