@@ -79,12 +79,8 @@
                 aria-label={action.name}
                 title={action.name}
                 onpointerdown={(event) => drag.begin(event)}
-                onpointermove={(event) => drag.move(event)}
-                onpointerup={(event) => drag.finish(event)}
-                onpointercancel={(event) => drag.cancel(event)}
-                onlostpointercapture={(event) => drag.cancel(event)}
                 onclick={(event) =>
-                    drag.activates(event) &&
+                    drag.pointer.activates(event) &&
                     void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
                 oncontextmenu={(event) => void actionMenus.open(event, space, action, () => pageId)}
             >
