@@ -19,7 +19,9 @@
     const search = SettingsLabel.searchShortcuts.text;
     const clear = SettingsLabel.clearSearch.text;
     let byKeys = $state<HTMLElement>();
+    let words = $state<HTMLElement>();
     const returnsFocus = FocusReturn.to(() => byKeys);
+    const returnsToWords = FocusReturn.to(() => words);
 </script>
 
 <div class="controls">
@@ -57,11 +59,25 @@
         <span class="settings-search-field">
             <SymbolIcon name="magnifyingglass" size={13} />
             <input
+                bind:this={words}
                 value={model.search}
                 placeholder={search}
                 aria-label={search}
                 oninput={(event) => (model.search = event.currentTarget.value)}
             />
+            {#if model.search}
+                <button
+                    type="button"
+                    class="clear"
+                    title={clear}
+                    aria-label={clear}
+                    onmousedown={(event) => event.preventDefault()}
+                    onclick={() => (model.search = "")}
+                    {@attach returnsToWords}
+                >
+                    <SymbolIcon name="xmark.circle.fill" size={13} />
+                </button>
+            {/if}
         </span>
     {/if}
     <button

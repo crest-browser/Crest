@@ -64,6 +64,8 @@
 
     .shortcuts > :global(.settings-segmented) {
         display: flex;
+        /* The first group stands as far below as the groups do from each other. */
+        margin-bottom: var(--crest-space-small);
     }
 
     .shortcuts > :global(.settings-segmented button) {
