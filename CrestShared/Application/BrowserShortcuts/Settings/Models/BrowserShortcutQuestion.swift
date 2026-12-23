@@ -19,11 +19,11 @@ struct BrowserShortcutAnswer: Sendable {
     // MARK: - Static Variables
 
     /// Takes the keys from whoever has them.
-    static let replace = BrowserShortcutAnswer(title: "Replace") { model, request in
+    static let replace = BrowserShortcutAnswer(title: SettingsLabel.replaceKeys.text) { model, request in
         model.send(request, takingKeys: true)
     }
     /// Waits for other keys.
-    static let tryOtherKeys = BrowserShortcutAnswer(title: "Try Other Keys") { model, request in
+    static let tryOtherKeys = BrowserShortcutAnswer(title: SettingsLabel.tryOtherKeys.text) { model, request in
         model.beginRecording(request.subject, in: request.rowID)
     }
 

@@ -31,7 +31,7 @@ protocol BrowserShortcutSubject: Sendable {
 extension BrowserCommand: BrowserShortcutSubject {
     // MARK: - Variables
 
-    var keysPrompt: LocalizedStringResource { "Press Keys" }
+    var keysPrompt: LocalizedStringResource { SettingsLabel.pressKeys.text }
 
     var usableKeys: LocalizedStringResource {
         "Use a function key, or a key with Command, Option, Control, or Shift."
@@ -63,7 +63,7 @@ extension BrowserCommand: BrowserShortcutSubject {
 extension NumberedSelectionTarget: BrowserShortcutSubject {
     // MARK: - Variables
 
-    var keysPrompt: LocalizedStringResource { "Press a Number" }
+    var keysPrompt: LocalizedStringResource { SettingsLabel.pressNumber.text }
 
     var usableKeys: LocalizedStringResource {
         "Use a number from 1 to 9 with Command, Option, Control, or Shift."

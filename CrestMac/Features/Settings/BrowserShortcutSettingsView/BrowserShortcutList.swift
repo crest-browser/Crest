@@ -32,7 +32,7 @@ struct BrowserShortcutList: View {
     private var empty: some View {
         if model.keySearch != nil {
             ContentUnavailableView(
-                String(localized: BrowserShortcutSettingsModel.nobodyHasKeys), systemImage: "keyboard")
+                String(localized: SettingsLabel.noActionUsesKeys.text), systemImage: "keyboard")
         } else if model.searchText.isEmpty {
             ContentUnavailableView(String(localized: model.filter.emptyTitle), systemImage: "keyboard")
         } else {

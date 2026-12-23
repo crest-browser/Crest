@@ -26,7 +26,8 @@ private struct BrowserShortcutSettingsContent: View {
             BrowserShortcutSettingsControls(model: model, requestReset: { showsResetConfirmation = true })
 
             CrestFillingSegmentedPicker(
-                title: "Show Shortcuts", choices: ShortcutFilter.all, selection: $model.filter
+                title: LocalizedStringKey(SettingsLabel.showShortcuts.text.key), choices: ShortcutFilter.all,
+                selection: $model.filter
             ) { filter in
                 String(localized: filter.title)
             }
@@ -34,7 +35,7 @@ private struct BrowserShortcutSettingsContent: View {
 
             BrowserShortcutList(model: model)
 
-            Text(BrowserShortcutSettingsPresentation.guidance)
+            Text(SettingsLabel.shortcutGuidance.text)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -43,17 +44,17 @@ private struct BrowserShortcutSettingsContent: View {
         .padding(.horizontal, BrowserSettingsLayout.formMinimumInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .confirmationDialog(
-            BrowserShortcutSettingsPresentation.resetAllPrompt,
+            SettingsLabel.resetAllShortcutsQuestion.text,
             isPresented: $showsResetConfirmation,
             titleVisibility: .visible
         ) {
             Button(
-                BrowserShortcutSettingsPresentation.resetCrestShortcuts,
+                SettingsLabel.resetCrestShortcuts.text,
                 role: .destructive,
                 action: model.resetAll
             )
         } message: {
-            Text(BrowserShortcutSettingsPresentation.resetAllDetail)
+            Text(SettingsLabel.resetAllShortcutsMessage.text)
         }
         .onChange(of: model.announcement) { _, announcement in
             if let announcement { AccessibilityNotification.Announcement(announcement.text).post() }

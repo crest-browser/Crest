@@ -138,7 +138,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ResetAppearance = new(name: "resetAppearance", text: "Reset Appearance");
     public static readonly MenuLabel ArtworkCredits = new(name: "artworkCredits", text: "Artwork Credits");
 
-    // A shortcut's row in Settings (BrowserShortcutList, BrowserShortcutSettingsPresentation).
+    // A shortcut's row in Settings (BrowserShortcutList, BrowserShortcutRowMenu).
     public static readonly MenuLabel ClearShortcut = new(name: "clearShortcut", text: "Clear Shortcut");
     public static readonly MenuLabel ResetToDefault = new(name: "resetToDefault", text: "Reset to Default");
     public static readonly MenuLabel WhenWebsiteUsesTheseKeys = new(

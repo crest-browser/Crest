@@ -18,6 +18,7 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String { String(localized: row.title) }
+    private var resetTitle: String { SettingsLabel.resetNamedToDefault.text.filled(with: title) }
 
     // MARK: - Actions - Identity
 
@@ -69,7 +70,7 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     private var kept: some View {
         Group {
             if row.caps.isEmpty {
-                Text(BrowserShortcutSettingsPresentation.noKeys)
+                Text(SettingsLabel.noKeys.text)
                     .foregroundStyle(.secondary)
             } else {
                 CrestKeyCaps(caps: row.caps)
@@ -79,8 +80,8 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
         Image(systemName: "lock.fill")
             .foregroundStyle(.secondary)
             .frame(width: CrestLayout.pointerHitTarget)
-            .help("The system keeps these keys")
-            .accessibilityLabel(Text("The system keeps these keys"))
+            .help(Text(SettingsLabel.systemKeepsKeys.text))
+            .accessibilityLabel(Text(SettingsLabel.systemKeepsKeys.text))
     }
 
     /// The default keys of a row that has others, and the arrow that puts them
@@ -88,9 +89,9 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     private var defaultKeys: some View {
         HStack(spacing: CrestSpacing.extraSmall) {
             HStack(spacing: CrestSpacing.extraSmall) {
-                Text("Was")
+                Text(SettingsLabel.previousKeys.text)
                 if row.defaultCaps.isEmpty {
-                    Text(BrowserShortcutSettingsPresentation.noKeys)
+                    Text(SettingsLabel.noKeys.text)
                 } else {
                     CrestKeyCaps(caps: row.defaultCaps, size: .compact)
                 }
@@ -116,8 +117,8 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
             .allowsHitTesting(row.isCustomized)
             .disabled(!row.isCustomized)
             .accessibilityHidden(!row.isCustomized)
-            .accessibilityLabel(Text("Reset \(title) to default"))
-            .help(Text("Reset \(title) to default"))
+            .accessibilityLabel(Text(verbatim: resetTitle))
+            .help(Text(verbatim: resetTitle))
         }
         .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: row.isCustomized)
     }
@@ -132,8 +133,8 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
             CrestChromeButtonStyle(
                 controlSize: CGSize(width: CrestLayout.pointerHitTarget, height: CrestLayout.pointerHitTarget))
         )
-        .help(Text(BrowserShortcutSettingsPresentation.shortcutActions))
-        .accessibilityLabel(Text(BrowserShortcutSettingsPresentation.actionsAccessibilityLabel(title: title)))
+        .help(Text(SettingsLabel.shortcutActions.text))
+        .accessibilityLabel(Text(verbatim: SettingsLabel.shortcutActionsForCommand.text.filled(with: title)))
     }
 }
 
@@ -145,8 +146,8 @@ private struct BrowserShortcutRowTitle: View {
     let row: BrowserShortcutRow
 
     private var detail: String? {
-        if let word = row.foundBy { return String(localized: "Also found as “\(word)”") }
-        if let command = row.takenBy { return String(localized: "Used by \(command.title())") }
+        if let word = row.foundBy { return SettingsLabel.foundByWord.text.filled(with: word) }
+        if let command = row.takenBy { return SettingsLabel.usedBy.text.filled(with: command.title()) }
         return nil
     }
 
@@ -175,7 +176,7 @@ private struct BrowserShortcutRowTitle: View {
 
     private var alternates: some View {
         HStack(spacing: CrestSpacing.extraSmall) {
-            Text("Also")
+            Text(SettingsLabel.otherKeys.text)
             ForEach(row.alternates.indices, id: \.self) { index in
                 CrestKeyCaps(caps: row.alternates[index], size: .compact)
             }
@@ -227,10 +228,10 @@ private struct BrowserShortcutKeyButton: View {
                     receive: model.record, clear: model.clearRecorded, end: { model.endRecording(in: row.id) })
             }
         }
-        .help(Text(BrowserShortcutSettingsPresentation.recorderHelp))
-        .accessibilityLabel(Text(BrowserShortcutSettingsPresentation.recorderAccessibilityLabel(title: title)))
+        .help(Text(SettingsLabel.shortcutRecorderHelp.text))
+        .accessibilityLabel(Text(verbatim: SettingsLabel.shortcutForCommand.text.filled(with: title)))
         .accessibilityValue(Text(verbatim: spokenValue))
-        .accessibilityHint(Text(BrowserShortcutSettingsPresentation.recorderHelp))
+        .accessibilityHint(Text(SettingsLabel.shortcutRecorderHelp.text))
         .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.recorderPrefix + row.id)
     }
 
@@ -239,9 +240,9 @@ private struct BrowserShortcutKeyButton: View {
         if !row.caps.isEmpty {
             CrestKeyCaps(caps: row.caps)
         } else if row.differs {
-            Text(BrowserShortcutSettingsPresentation.numbersDiffer)
+            Text(SettingsLabel.numbersDiffer.text)
         } else {
-            Label("Add Keys", systemImage: "plus")
+            Label(SettingsLabel.addKeys.text, systemImage: "plus")
         }
     }
 
@@ -251,15 +252,14 @@ private struct BrowserShortcutKeyButton: View {
         guard let subject = recording?.subject else { return "" }
         let isWholeRow = subject.title == row.title
         return isWholeRow
-            ? String(localized: subject.keysPrompt) : String(localized: "Keys for \(String(localized: subject.title))")
+            ? String(localized: subject.keysPrompt)
+            : SettingsLabel.keysFor.text.filled(with: String(localized: subject.title))
     }
 
     private var spokenValue: String {
         if isRecording { return prompt }
         if !row.caps.isEmpty { return row.caps.spokenDescription() }
-        return String(
-            localized: row.differs
-                ? BrowserShortcutSettingsPresentation.numbersDiffer : BrowserShortcutSettingsPresentation.unassigned)
+        return String(localized: (row.differs ? SettingsLabel.numbersDiffer : SettingsLabel.noShortcut).text)
     }
 }
 
@@ -291,7 +291,7 @@ private struct BrowserShortcutQuestionView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.question)
 
-            Button(BrowserShortcutSettingsPresentation.cancel, role: .cancel, action: model.cancelQuestion)
+            Button(PromptLabel.cancel.text, role: .cancel, action: model.cancelQuestion)
                 .keyboardShortcut(.cancelAction)
             Button(String(localized: question.answer.title), action: model.answerQuestion)
         }

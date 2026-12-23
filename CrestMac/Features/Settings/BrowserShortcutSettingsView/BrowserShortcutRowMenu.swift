@@ -27,23 +27,25 @@ struct BrowserShortcutRowMenu {
         if !options.numbers.isEmpty { menu.addItem(numbers(options.numbers)) }
         menu.addItem(
             BrowserShortcutMenuItem(
-                BrowserShortcutSettingsPresentation.clearShortcut, symbol: "delete.left",
+                MenuLabel.clearShortcut.text, symbol: "delete.left",
                 isEnabled: !row.caps.isEmpty || row.differs
             ) { model.clear(row) })
         menu.addItem(
             BrowserShortcutMenuItem(
-                BrowserShortcutSettingsPresentation.resetToDefault, symbol: "arrow.counterclockwise",
+                MenuLabel.resetToDefault.text, symbol: "arrow.counterclockwise",
                 isEnabled: row.isCustomized
             ) { model.reset(row) })
         menu.addItem(.separator())
         menu.addItem(
-            BrowserShortcutMenuItem("Repeat While Held", symbol: "repeat", isOn: options.repeatsWhileHeld) {
+            BrowserShortcutMenuItem(
+                SettingsLabel.repeatWhileHeld.text, symbol: "repeat", isOn: options.repeatsWhileHeld
+            ) {
                 model.choose(repeatsWhileHeld: !options.repeatsWhileHeld, for: row)
             })
         guard options.choosesPreference else { return menu }
         menu.addItem(.separator())
         menu.addItem(
-            .sectionHeader(title: String(localized: BrowserShortcutSettingsPresentation.whenWebsiteUsesKeys)))
+            .sectionHeader(title: String(localized: MenuLabel.whenWebsiteUsesTheseKeys.text)))
         for preference in ShortcutPreference.all {
             menu.addItem(
                 BrowserShortcutMenuItem(
@@ -55,7 +57,8 @@ struct BrowserShortcutRowMenu {
 
     /// Each number of the row with its own keys, which picking it changes.
     private func numbers(_ bindings: [ShortcutBinding]) -> NSMenuItem {
-        let item = NSMenuItem(title: String(localized: "Change One Number"), action: nil, keyEquivalent: "")
+        let item = NSMenuItem(
+            title: String(localized: SettingsLabel.changeOneNumber.text), action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "number", accessibilityDescription: nil)
         let submenu = NSMenu()
         submenu.autoenablesItems = false
@@ -65,7 +68,7 @@ struct BrowserShortcutRowMenu {
             }
             number.subtitle =
                 binding.caps.isEmpty
-                ? String(localized: BrowserShortcutSettingsPresentation.noKeys) : binding.caps.displayString()
+                ? String(localized: SettingsLabel.noKeys.text) : binding.caps.displayString()
             submenu.addItem(number)
         }
         item.submenu = submenu

@@ -16,11 +16,6 @@ final class BrowserShortcutSettingsModel {
         let offered: [BrowserCommand]
     }
 
-    // MARK: - Static Variables
-
-    /// What a search for keys says when nothing answers to them.
-    static let nobodyHasKeys: LocalizedStringResource = "No Action Uses These Keys"
-
     // MARK: - Variables
 
     private let shortcuts: BrowserShortcutStore
@@ -122,7 +117,7 @@ final class BrowserShortcutSettingsModel {
         let holders = shortcuts.holders(of: shortcut)
         keySearch = BrowserShortcutKeySearch(shortcut: shortcut, holders: holders)
         let titles = groups.flatMap(\.rows).map { String(localized: $0.title) }
-        let answer = titles.isEmpty ? [String(localized: Self.nobodyHasKeys)] : titles
+        let answer = titles.isEmpty ? [String(localized: SettingsLabel.noActionUsesKeys.text)] : titles
         announce([holders.caps.spokenDescription()] + answer)
     }
 

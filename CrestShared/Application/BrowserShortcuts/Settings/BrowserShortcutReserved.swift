@@ -12,7 +12,8 @@ struct BrowserShortcutReserved: BrowserShortcutAssignmentResult {
     @MainActor
     func question(about request: BrowserShortcutRequest, caps: [KeyCap]) -> BrowserShortcutQuestion? {
         BrowserShortcutQuestion(
-            request: request, caps: caps, message: String(localized: "Kept for \(String(localized: shortcut.title))"),
+            request: request, caps: caps,
+            message: SettingsLabel.keptFor.text.filled(with: String(localized: shortcut.title)),
             answer: .tryOtherKeys)
     }
 }

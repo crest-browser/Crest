@@ -28,6 +28,6 @@ struct BrowserShortcutInUse: BrowserShortcutAssignmentResult {
     @MainActor
     func question(about request: BrowserShortcutRequest, caps: [KeyCap]) -> BrowserShortcutQuestion? {
         BrowserShortcutQuestion(
-            request: request, caps: caps, message: String(localized: "Used by \(names)"), answer: .replace)
+            request: request, caps: caps, message: SettingsLabel.usedBy.text.filled(with: names), answer: .replace)
     }
 }

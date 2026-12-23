@@ -111,6 +111,6 @@ extension BrowserDownloadPrompts: CorePromptHost {
 extension PromptLabel {
     /// Inserts the displayed arguments into the core's localized template.
     func formatted(_ arguments: String...) -> String {
-        String(format: String(localized: text), locale: .current, arguments: arguments)
+        text.filled(with: arguments)
     }
 }

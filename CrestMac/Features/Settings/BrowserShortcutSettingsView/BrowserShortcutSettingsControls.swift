@@ -17,24 +17,24 @@ struct BrowserShortcutSettingsControls: View {
                 BrowserShortcutKeySearchField(model: model, search: search)
             } else {
                 CrestSearchField(
-                    LocalizedStringKey(BrowserShortcutSettingsPresentation.searchPrompt.key), text: $model.searchText
+                    LocalizedStringKey(SettingsLabel.searchShortcuts.text.key), text: $model.searchText
                 )
                 .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.search)
             }
 
             Button(action: model.toggleKeySearch) {
-                Label("Find by Keys", systemImage: "keyboard")
+                Label(SettingsLabel.findByKeys.text, systemImage: "keyboard")
             }
             .buttonStyle(
                 CrestChromeButtonStyle(
                     controlSize: BrowserShortcutSettingsMetrics.findByKeysSize, showsRestingFill: true,
                     isSelected: model.keySearch != nil)
             )
-            .help("Press a combination to see what it does")
+            .help(Text(SettingsLabel.findByKeysHelp.text))
             .accessibilityAddTraits(model.keySearch == nil ? [] : .isSelected)
             .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.findByKeys)
 
-            Button(BrowserShortcutSettingsPresentation.resetCrest, action: requestReset)
+            Button(SettingsLabel.resetAllEllipsis.text, action: requestReset)
                 .disabled(!model.hasCustomizations)
                 .fixedSize()
                 .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
@@ -60,7 +60,7 @@ private struct BrowserShortcutKeySearchField: View {
             if let holders = search.holders {
                 CrestKeyCaps(caps: holders.caps)
             } else {
-                Text("Press the Keys to Find")
+                Text(SettingsLabel.pressKeysToFind.text)
                     .foregroundStyle(.secondary)
                     .background {
                         BrowserShortcutKeyCatcher(
@@ -71,7 +71,7 @@ private struct BrowserShortcutKeySearchField: View {
             }
             Spacer(minLength: 0)
             Button(action: model.toggleKeySearch) {
-                Label("Clear Search", systemImage: "xmark.circle.fill")
+                Label(SettingsLabel.clearSearch.text, systemImage: "xmark.circle.fill")
                     .labelStyle(.iconOnly)
                     .foregroundStyle(.secondary)
             }
