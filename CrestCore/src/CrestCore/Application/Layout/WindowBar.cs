@@ -11,8 +11,12 @@ internal sealed record WindowBar(LayoutRegion Region, IReadOnlyList<LayoutRow> R
     IReadOnlyList<LayoutPiece> Lead, double LeadWidth, double StartInset, double EndInset, bool Hides, bool IsConcealed) {
     #region Variables
 
-    /// How deep it stands with the rows it draws.
-    public double Depth => LayoutEdge.BarDepth(Lines.Count);
+    /// How far its edge reaches while a person drags it in the layout editor,
+    /// whatever its rows take.
+    public double? Reach { get; init; }
+
+    /// How deep it stands: with the rows it draws, or as far as it reaches.
+    public double Depth => Reach ?? LayoutEdge.BarDepth(Lines.Count);
 
     /// How much of the window's height it takes from the page.
     public double Reserve => Hides ? 0 : Depth;

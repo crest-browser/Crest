@@ -31,8 +31,12 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
     /// below nothing where they don't.
     public LayoutLength RoomForRows => DrawnWidth - (LeastWidth - WidthTolerance);
 
+    /// How far its edge reaches, where that is not as wide as it draws: as far
+    /// as a person dragging it in the layout editor has taken it.
+    public LayoutLength? Reach { get; init; }
+
     /// How much of the window's width it takes from the page.
-    public LayoutLength Reserve => Docks ? DrawnWidth : 0;
+    public LayoutLength Reserve => Docks ? Reach ?? DrawnWidth : 0;
 
     /// Whether its first line is a row, which can stop short for the window's
     /// own buttons beside it.
@@ -73,7 +77,7 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
     /// `headEnd` of its width.
     public LayoutEdgePlacement Placed(LayoutFrame window, double start, double end, IReadOnlyList<LayoutPiece> lends, double headEnd) =>
         new(Region.Edge, [.. Region.Items.OfType<LayoutRow>()], Lead: [], lends, Hides, IsConcealed,
-            Region.Edge.Strip(window.Inset(top: start, bottom: end), DrawnWidth), Reserve, Form, LayoutGrid.Across(DrawnWidth, Gap).Facts,
+            Region.Edge.Strip(window.Inset(top: start, bottom: end), Reach ?? DrawnWidth), Reserve, Form, LayoutGrid.Across(DrawnWidth, Gap).Facts,
             start, end, LeadWidth: 0, Parts, headEnd);
 
     private static bool IsSpacePiece(LayoutItem item) => item is LayoutPiece { Kind.IsPerSpace: true };

@@ -1,0 +1,25 @@
+using CrestCore.Application;
+
+namespace CrestCore.Contracts;
+
+/// Where every piece of `Layout` stands as its editor shows it in the window
+/// `Facts` give, whatever that window shows or hides, while `Stretch`, where
+/// any, is being dragged. `Column` is what the platform knows of the pieces
+/// down a side, the piece whose edge follows its grabber among them, and
+/// `Editor` what it knows of the editor itself. Nothing changes, so an editor
+/// asks for each layout it draws, and for a picture of one.
+public sealed record StandLayout(DeviceLayout Layout, WindowFacts Facts, LayoutColumnFacts Column, LayoutEditorFacts Editor,
+    LayoutStretch? Stretch) : Query<StandingLayout> {
+    #region Variables
+
+    internal override bool AnsweredUnderLock => false;
+
+    #endregion
+
+    #region Actions - Answering
+
+    internal override StandingLayout Answer(CrestApp app) =>
+        WindowLayoutPass.Editing(Layout, Facts, app.Device.Platform.WindowButtons, Stretch).Stand(Column, Editor);
+
+    #endregion
+}
