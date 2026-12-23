@@ -7,9 +7,13 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
     /// moves. Nil where no sidebar card stands in the window.
     var anchor: BrowserWindowControlsAnchor?
     var carriesControls = false
+    /// Hears when the window starts to leave full screen, and when it has left
+    /// with its toolbar showing again.
+    var leavingFullScreenChanged: (Bool) -> Void = { _ in }
 
     func makeNSView(context: Context) -> BrowserNativeWindowControlsHostView {
         let view = BrowserNativeWindowControlsHostView()
+        view.leavingFullScreenChanged = leavingFullScreenChanged
         view.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
         return view
     }
@@ -18,6 +22,7 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
         _ nsView: BrowserNativeWindowControlsHostView,
         context: Context
     ) {
+        nsView.leavingFullScreenChanged = leavingFullScreenChanged
         nsView.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
         nsView.applyBrowserChrome()
     }

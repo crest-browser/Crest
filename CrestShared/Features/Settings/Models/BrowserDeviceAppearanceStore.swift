@@ -63,6 +63,9 @@ final class BrowserAddressAppearance {
     /// Whether a live site's address field offers a button that copies its
     /// URL, beside Site Controls. Only the Mac's sidebar field draws it.
     var showsCopyURLButton = DeviceAppearance.default.address.showsCopyURLButton { didSet { changed() } }
+    /// Whether New Tab opens the command palette at an address field along
+    /// the window's top or bottom, rather than over the window's middle.
+    var opensNewTabAtField = DeviceAppearance.default.address.opensNewTabAtField { didSet { changed() } }
     /// What the field shows of a page's address while it is not being edited.
     var display = DeviceAppearance.default.address.display { didSet { changed() } }
     var color: BrandColor? { didSet { changed() } }
@@ -123,7 +126,7 @@ extension BrowserTabAppearance: @MainActor Codable {
 extension BrowserAddressAppearance: @MainActor Codable {
     private enum CodingKeys: String, CodingKey {
         case fill, border, usesAccentWhenEditing, animatesIntoCommandPalette, tintsPaletteWithSpaceAccent
-        case showsCopyURLButton, display, color
+        case showsCopyURLButton, opensNewTabAtField, display, color
     }
 
     convenience init(from decoder: Decoder) throws {
@@ -137,6 +140,7 @@ extension BrowserAddressAppearance: @MainActor Codable {
         tintsPaletteWithSpaceAccent =
             (try? values.decode(Bool.self, forKey: .tintsPaletteWithSpaceAccent)) ?? tintsPaletteWithSpaceAccent
         showsCopyURLButton = (try? values.decode(Bool.self, forKey: .showsCopyURLButton)) ?? showsCopyURLButton
+        opensNewTabAtField = (try? values.decode(Bool.self, forKey: .opensNewTabAtField)) ?? opensNewTabAtField
         display = (try? values.decode(AddressDisplay.self, forKey: .display)) ?? display
         color = try? values.decode(BrandColor.self, forKey: .color)
     }
@@ -149,6 +153,7 @@ extension BrowserAddressAppearance: @MainActor Codable {
         try values.encode(animatesIntoCommandPalette, forKey: .animatesIntoCommandPalette)
         try values.encode(tintsPaletteWithSpaceAccent, forKey: .tintsPaletteWithSpaceAccent)
         try values.encode(showsCopyURLButton, forKey: .showsCopyURLButton)
+        try values.encode(opensNewTabAtField, forKey: .opensNewTabAtField)
         try values.encode(display, forKey: .display)
         try values.encodeIfPresent(color, forKey: .color)
     }
@@ -695,6 +700,7 @@ final class BrowserDeviceAppearanceStore {
         seed.address.animatesIntoCommandPalette = address.animatesIntoCommandPalette
         seed.address.tintsPaletteWithSpaceAccent = address.tintsPaletteWithSpaceAccent
         seed.address.showsCopyURLButton = address.showsCopyURLButton
+        seed.address.opensNewTabAtField = address.opensNewTabAtField
         seed.folders.alwaysVisible = foldersAlwaysVisible
         seed.folders.showsTabCounts = foldersShowTabCounts
         seed.folders.showsBorders = foldersShowBorders
@@ -772,6 +778,7 @@ final class BrowserDeviceAppearanceStore {
         update(\.address.animatesIntoCommandPalette, appearance.address.animatesIntoCommandPalette)
         update(\.address.tintsPaletteWithSpaceAccent, appearance.address.tintsPaletteWithSpaceAccent)
         update(\.address.showsCopyURLButton, appearance.address.showsCopyURLButton)
+        update(\.address.opensNewTabAtField, appearance.address.opensNewTabAtField)
         update(\.foldersAlwaysVisible, appearance.folders.alwaysVisible)
         update(\.foldersShowTabCounts, appearance.folders.showsTabCounts)
         update(\.foldersShowBorders, appearance.folders.showsBorders)
@@ -855,6 +862,7 @@ final class BrowserDeviceAppearanceStore {
             SetAppearanceSwitch(choice: .tintsPaletteWithSpaceAccent, isOn: $0)
         }
         append(\.address.showsCopyURLButton) { SetAppearanceSwitch(choice: .showsCopyURLButton, isOn: $0) }
+        append(\.address.opensNewTabAtField) { SetAppearanceSwitch(choice: .opensNewTabAtField, isOn: $0) }
         append(\.folders.alwaysVisible) { SetAppearanceSwitch(choice: .foldersAlwaysVisible, isOn: $0) }
         append(\.folders.showsTabCounts) { SetAppearanceSwitch(choice: .foldersShowTabCounts, isOn: $0) }
         append(\.folders.showsBorders) { SetAppearanceSwitch(choice: .foldersShowBorders, isOn: $0) }

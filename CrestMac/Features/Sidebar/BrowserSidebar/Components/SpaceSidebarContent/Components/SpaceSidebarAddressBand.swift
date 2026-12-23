@@ -61,9 +61,12 @@ struct SpaceSidebarAddressBand: View {
     /// state on every animation frame during sidebar-to-top
     /// matched-geometry transitions.
     @State private var hasRoomForCopyURLButton = true
-    /// Whether the pointer is over the field, which brings a button that
-    /// gave way back, in the address's room.
+    /// Whether the pointer is over the field, or something opened from it is
+    /// in use, which brings out the buttons that show on hover and brings
+    /// back one that gave way, in the address's room.
     @State private var isHovering = false
+    /// Whether the field's Site Controls are open.
+    @State private var showsSiteControls = false
 
     var body: some View {
         BrowserSidebarAddressField(configuration: addressConfiguration) {
@@ -93,9 +96,15 @@ struct SpaceSidebarAddressBand: View {
                 hasRoomForCopyURLButton = hasRoom
             }
         }
-        .onHover { hovering in
-            withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) { isHovering = hovering }
+        // A button's flyout goes with the button, so what one opens keeps the
+        // hover once the pointer moves into it.
+        .background {
+            BrowserSurfaceHoverTracker(isHeld: showsHeldList) { hovering in
+                withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) { isHovering = hovering }
+            }
+            .accessibilityHidden(true)
         }
+        .animation(CrestMotion.controlState.unlessReducingMotion(reduceMotion), value: needsSiteControls)
         .padding(.horizontal, horizontalInset)
         .onAppear { heading.connect(pagerPresentation) }
         .onChange(of: pagerPresentation.map(ObjectIdentifier.init)) { _, _ in heading.connect(pagerPresentation) }
@@ -130,7 +139,8 @@ struct SpaceSidebarAddressBand: View {
     /// The buttons the field holds, as they show now.
     private var heldButtons: BrowserAddressHeldButtons {
         func placed(_ held: LayoutHeldButton) -> BrowserAddressHeldButtons.Button? {
-            shows(held) ? BrowserAddressHeldButtons.Button(held: held, showsOnHover: held.showsOnHover) : nil
+            guard shows(held) else { return nil }
+            return BrowserAddressHeldButtons.Button(held: held, showsOnHover: held.showsOnHover, isOut: isOut(held))
         }
         return BrowserAddressHeldButtons(
             leading: held.filter(\.leads).compactMap(placed),
@@ -147,6 +157,28 @@ struct SpaceSidebarAddressBand: View {
         guard let button = held.command.button, button.showsWithSite else { return heldPieces != nil }
         guard !isEditing.wrappedValue, siteControl != nil else { return false }
         return !button.givesWayWhenNarrow || held.showsOnHover || isHovering || hasRoomForCopyURLButton
+    }
+
+    /// Whether `held`, where it shows on hover, is out now: while the pointer
+    /// is over the field and the field isn't being edited, and the Site
+    /// Controls while something needs them.
+    private func isOut(_ held: LayoutHeldButton) -> Bool {
+        !isEditing.wrappedValue && (isHovering || (held.command == .showSiteControls && needsSiteControls))
+    }
+
+    /// Whether the Site Controls have something to show wherever the pointer
+    /// is: a site's request, a page of theirs a command asked for, or
+    /// themselves while they are open.
+    private var needsSiteControls: Bool {
+        guard let page = siteControl?.page else { return false }
+        return showsSiteControls || page.sitePermissionRequests.current != nil
+            || heldPieces?.model.chrome.asksForSiteControls(of: page) == true
+    }
+
+    /// Whether a list one of the field's buttons opened is out over the page.
+    private var showsHeldList: Bool {
+        guard let heldPieces else { return false }
+        return held.contains(where: heldPieces.showsList)
     }
 
     /// The Space the field shows: the one the pager is on its way to while
@@ -243,7 +275,10 @@ struct SpaceSidebarAddressBand: View {
             page: page,
             space: shownSpace,
             selectedTabID: shownTabID,
-            presentationChanged: siteControlPresentationChanged,
+            presentationChanged: {
+                showsSiteControls = $0
+                siteControlPresentationChanged($0)
+            },
             contextMenuPresentationChanged:
                 siteControlContextMenuPresentationChanged
         )

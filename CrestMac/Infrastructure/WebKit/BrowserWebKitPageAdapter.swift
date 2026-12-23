@@ -206,6 +206,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         // WebKit's page closes too, once the core has kept its history.
         webKit.retire()
         observations.removeAll()
+        page.receive(BrowserPageFullscreenWindowChanged(isActive: false))
         page.removeGeolocationRequests()
         scriptBridges.removeAll()
         geolocationCoordinator = nil
@@ -298,6 +299,12 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         .store(in: &observations)
         webView.publisher(for: \.microphoneCaptureState, options: [.new]).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.page?.refreshMediaActivity() }
+        }
+        .store(in: &observations)
+        webView.publisher(for: \.fullscreenState, options: [.new]).sink { [weak self] state in
+            MainActor.assumeIsolated {
+                self?.page?.receive(BrowserPageFullscreenWindowChanged(isActive: state != .notInFullscreen))
+            }
         }
         .store(in: &observations)
         webView.publisher(for: \.themeColor, options: [.initial, .new]).sink { [weak self] value in

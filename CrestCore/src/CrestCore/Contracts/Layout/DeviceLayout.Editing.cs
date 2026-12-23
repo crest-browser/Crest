@@ -111,10 +111,7 @@ public sealed partial record DeviceLayout {
         var taken = group ?? Pieces().FirstOrDefault(piece => piece.Id == id);
         var layout = group?.Without(id) is { } rest ? Resizing(rest) : Lifting(taken?.Id ?? id, facts);
         if (taken?.HeldSiteControls is not { } held || layout.AsksForSite) return layout;
-        var shown = layout.Regions.Where(region => !region.IsRail).SelectMany(region => region.Items)
-            .Concat(layout.Corners.SelectMany(corner => corner.Items));
-        var field = shown.SelectMany(item => item.Pieces())
-            .FirstOrDefault(piece => piece.Component.Takes(held.Command, layout));
+        var field = layout.PiecesOffRails().FirstOrDefault(piece => piece.Component.Takes(held.Command, layout));
         return field is null ? layout : layout.Resizing(field.Component.Holding(held, int.MaxValue));
     }
 

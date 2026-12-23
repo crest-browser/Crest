@@ -164,8 +164,11 @@ struct BrowserLayoutPlan {
     /// them, once the plan is measured.
     private(set) var measures: LayoutMeasures?
     /// The piece a page's prompts ask from, once the core places the
-    /// window.
+    /// window; nil where the layout has none.
     private(set) var siteRoute: UUID?
+    /// Whether each page asks for itself, as the layout the core placed has
+    /// no piece for its prompts to ask from.
+    private(set) var pagesAskForThemselves = false
     /// The Site Controls the address field holds at its end while a page's
     /// prompts ask from it though it names none, as the core places the
     /// window.
@@ -269,6 +272,7 @@ struct BrowserLayoutPlan {
     @MainActor func placed(_ placement: WindowPlacement?) -> BrowserLayoutPlan {
         var plan = self
         plan.siteRoute = placement?.siteRoute
+        plan.pagesAskForThemselves = placement.map { $0.siteRoute == nil } ?? false
         plan.askingSiteControls = placement?.askingSiteControls
         plan.librarySearch = placement?.librarySearch
         plan.newFilesCarrier = placement?.newFilesCarrier

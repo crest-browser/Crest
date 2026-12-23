@@ -18,6 +18,10 @@ struct BrowserCredentialChrome: View {
     /// wide iPad window does, instead of running a band across the page.
     var hasRoomBesideField = false
 
+    /// How far down the page's top trailing corner something else stands,
+    /// which a panel there clears.
+    var cornerDepth: CGFloat = 0
+
     /// The quiet request whose site the Space has logins for, once known.
     @State private var revealedQuietRequestID: UUID?
 
@@ -49,7 +53,8 @@ struct BrowserCredentialChrome: View {
                 }
             BrowserCredentialChromePlacement(
                 field: anchoredField,
-                metrics: BrowserCredentialPromptMetrics.resolve(capabilities, hasRoomBesideField: hasRoomBesideField)
+                metrics: BrowserCredentialPromptMetrics.resolve(capabilities, hasRoomBesideField: hasRoomBesideField),
+                cornerDepth: cornerDepth
             ) { metrics in
                 prompt(metrics)
             }

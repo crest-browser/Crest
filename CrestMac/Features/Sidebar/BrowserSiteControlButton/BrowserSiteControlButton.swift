@@ -33,6 +33,17 @@ struct BrowserSiteControlButton: View {
     @Environment(\.browserSiteControlAnchor) private var anchor
     @Environment(\.browserWindowCommands) private var commands
 
+    /// Whether the page's requests ask from this control: not while the page
+    /// is in full screen in a window of its own, where it asks for itself.
+    private var presentsRequests: Bool {
+        configuration.presentsRequests && !configuration.page.isInFullscreenWindow
+    }
+    /// Whether the control may open for those requests now. A window leaving
+    /// full screen would close it again, which isn't the person's answer.
+    private var opensForRequests: Bool {
+        presentsRequests && commands?.actions.chrome.isLeavingFullScreen != true
+    }
+
     var body: some View {
         BrowserSiteControlTrigger(
             isPresented: presentationBinding,
@@ -64,9 +75,9 @@ struct BrowserSiteControlButton: View {
             if let anchor { BrowserSiteControlAnchorHost(anchor: anchor) }
         }
         .background { BrowserLayoutAnchorHost(anchor: opening) }
-        .pagePermissionHost(configuration.presentsRequests ? configuration.page.sitePermissionRequests : nil)
+        .pagePermissionHost(presentsRequests ? configuration.page.sitePermissionRequests : nil)
         .onChange(of: configuration.page.sitePermissionRequests.current?.id) {
-            guard configuration.presentsRequests else { return }
+            guard opensForRequests else { return }
             // A request opens Site Controls on its own, at the root where it
             // waits, and asks to be remembered as any new request does; once
             // it is answered, they close again unless the person opened them.
@@ -79,15 +90,20 @@ struct BrowserSiteControlButton: View {
             }
             configuration.presentationChanged(presentationBinding.wrappedValue)
         }
+        .onChange(of: opensForRequests) { _, opens in
+            // The page went to full screen with a request waiting, which goes
+            // with it, or came back with one.
+            if opens {
+                openForWaitingRequest()
+            } else if !isPresented {
+                model = nil
+                configuration.presentationChanged(false)
+            }
+        }
         .onChange(of: commands?.actions.chrome.siteControlsRequest) { takeRequest() }
         .onAppear {
             presence.isOnScreen = true
-            if configuration.presentsRequests, configuration.page.sitePermissionRequests.current != nil {
-                // A request that waited while the control was away opens it
-                // as it appears, which keeps what shows the control out.
-                openForRequest()
-                configuration.presentationChanged(presentationBinding.wrappedValue)
-            }
+            openForWaitingRequest()
             takeRequest()
         }
         .onDisappear {
@@ -129,6 +145,14 @@ struct BrowserSiteControlButton: View {
             prepare(opening: request.destination)
         }
         presentationBinding.wrappedValue = true
+    }
+
+    /// Opens the control for a request that waited while the control was away
+    /// or the page asked for itself, which keeps what shows the control out.
+    private func openForWaitingRequest() {
+        guard opensForRequests, configuration.page.sitePermissionRequests.current != nil else { return }
+        openForRequest()
+        configuration.presentationChanged(presentationBinding.wrappedValue)
     }
 
     /// Opens Site Controls for a waiting request, focusing a split card first
@@ -180,9 +204,12 @@ struct BrowserSiteControlButton: View {
 
     private var presentationBinding: Binding<Bool> {
         Binding {
-            (isPresented || configuration.page.sitePermissionRequests.current != nil) && model != nil
+            (isPresented || (opensForRequests && configuration.page.sitePermissionRequests.current != nil))
+                && model != nil
         } set: { isPresented in
-            if !isPresented && configuration.page.sitePermissionRequests.current != nil {
+            if !isPresented, opensForRequests,
+                configuration.page.sitePermissionRequests.current != nil
+            {
                 dismissPermissionRequests()
             }
             if isPresented {

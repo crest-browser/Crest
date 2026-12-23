@@ -162,6 +162,12 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         Regions.SelectMany(region => region.Items.SelectMany(item => item.Pieces()))
             .Concat(Corners.SelectMany(corner => corner.Items.SelectMany(item => item.Pieces())));
 
+    /// Every piece that stands in a bar, a wide side or a corner of its own,
+    /// so all but a rail's.
+    private IEnumerable<LayoutPiece> PiecesOffRails() =>
+        Regions.Where(region => !region.IsRail).SelectMany(region => region.Items).Concat(Corners.SelectMany(corner => corner.Items))
+            .SelectMany(item => item.Pieces());
+
     /// Whether a window keeps `piece` in view however little room its row
     /// has: what every layout must keep, the site's controls, and the address
     /// field where no site controls stand on their own.
@@ -196,7 +202,12 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         if (parts.Any(part => !buttons.Offers(part.Kind))) return LayoutProblem.NoForm;
         if (parts.GroupBy(part => part).Any(group => !group.Key.Kind.AllowsMany && group.Count() > 1)) return LayoutProblem.RepeatedPiece;
         if (Required(buttons).FirstOrDefault(kind => !parts.Contains(new(kind))) is { } left) return left.Missing;
-        return AsksForSite ? buttons.Problem(this) : LayoutProblem.MissingSiteRoute;
+        // An address field shows its sites' requests through the Site
+        // Controls, its own or the layout's. In a layout with neither, and
+        // where the field is a rail's search button, each page asks for
+        // itself.
+        if (!AsksForSite && PiecesOffRails().Any(piece => piece.Kind.HoldsButtons)) return LayoutProblem.MissingSiteRoute;
+        return buttons.Problem(this);
     }
 
     /// The kinds every layout keeps where `buttons` say how the platform
@@ -204,7 +215,8 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     internal static IEnumerable<LayoutPieceKind> Required(WindowButtonsRule buttons) =>
         LayoutPieceKind.All.Where(kind => kind.IsRequired && buttons.Offers(kind));
 
-    /// Whether a page's prompts have a place to ask from.
+    /// Whether a page's prompts have a place to ask from in the window's
+    /// chrome.
     private bool AsksForSite {
         get {
             static bool Asks(IReadOnlyList<LayoutItem> items, bool inRail) =>

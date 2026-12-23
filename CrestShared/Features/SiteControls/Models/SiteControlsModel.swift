@@ -343,14 +343,7 @@ final class SiteControlsModel {
 
     /// Answers the waiting request: for the page's Space, or this once.
     func answer(_ request: BrowserPagePermissionController.Request, allows: Bool) {
-        let response: BrowserSitePermissionPromptResponse =
-            switch (allows, remembersPermission) {
-            case (true, true): .grantPersistently
-            case (true, false): .allowOnce
-            case (false, true): .denyPersistently
-            case (false, false): .denyOnce
-            }
-        page.sitePermissionRequests.resolve(request.id, response: response)
+        page.sitePermissionRequests.answer(request, allows: allows, remembers: remembersPermission)
         remembersPermission = true
     }
 

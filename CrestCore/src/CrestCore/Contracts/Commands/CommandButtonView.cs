@@ -20,7 +20,8 @@ public sealed class CommandButtonView {
     public static readonly CommandButtonView Reload = new(name: "reload");
 
     /// The site's permissions, identity and passwords, which open beside the
-    /// button. A page's prompts ask from it, so it always shows.
+    /// button. A page's prompts ask from it, so it always shows; in a layout
+    /// with neither it nor an address field, each page asks for itself.
     public static readonly CommandButtonView SiteControls = new(name: "siteControls", worksFromMenu: false, asksForSite: true);
 
     /// The Library, on whose button new files pile.

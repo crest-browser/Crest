@@ -159,6 +159,22 @@ struct BrowserLayoutAddressFieldSettings: View {
             note: "The field grows into the command palette, rather than it opening in place.",
             isOn: Binding(
                 get: { address.animatesIntoCommandPalette }, set: { address.animatesIntoCommandPalette = $0 }))
+        if editing.form?.standsInBar == true {
+            // Only a field along the window's top or bottom has room for the
+            // palette beside it.
+            BrowserLayoutSettingsSection(title: "New Tab Palette") {
+                Picker(
+                    "New Tab Palette",
+                    selection: Binding(
+                        get: { address.opensNewTabAtField }, set: { address.opensNewTabAtField = $0 })
+                ) {
+                    Text("Centered").tag(false)
+                    Text("At the Field").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+        }
         BrowserLayoutSettingsOption(
             title: "Tint the Palette", note: "The palette’s selected row takes the Space’s colour.",
             isOn: Binding(

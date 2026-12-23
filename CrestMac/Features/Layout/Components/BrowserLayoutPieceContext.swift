@@ -123,6 +123,13 @@ struct BrowserLayoutPieceContext {
         return instances.first { $0.id == runtime.carouselSelection } ?? instances.first
     }
 
+    /// Whether a list the address field's `button` opens is out over the
+    /// page: the extensions, or the new files where they pile on it.
+    @MainActor func showsList(of button: LayoutHeldButton) -> Bool {
+        button.command == .listExtensions
+            ? extensionsList.phase.isListed : button.id == plan.newFilesCarrier && libraryFlyout.isInUse
+    }
+
     /// The context for a piece lifted off the layout, which draws as it
     /// stands in the editor but is not itself editable.
     var lifted: Self {

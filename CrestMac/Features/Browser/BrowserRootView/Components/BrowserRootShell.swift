@@ -126,7 +126,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     commandSurfaceNamespace: commandSurfaceNamespace,
                     contentInsets: BrowserChromeAppearance.contentInsets(
                         for: rect, in: proxy.size, direction: layoutDirection
-                    )
+                    ),
+                    origin: proxy.frame(in: .global).origin
                 )
             }
         }
@@ -490,7 +491,8 @@ private struct BrowserRootPermissionObserver: ViewModifier {
     /// A page card's bar asks on its own card, as a split's cards always do,
     /// so the sidebar comes out only while its field is where the request
     /// asks: when a request arrives there, or when a request still waiting
-    /// moves there, as the address bar returns to the sidebar or a split ends.
+    /// moves there, as the address bar returns to the sidebar, a split ends or
+    /// the page leaves full screen.
     func body(content: Content) -> some View {
         content.onChange(of: prompt) { _, prompt in
             if prompt.requestID != nil, prompt.asksInSidebar {
@@ -502,7 +504,8 @@ private struct BrowserRootPermissionObserver: ViewModifier {
     private var prompt: Prompt {
         Prompt(
             requestID: model.pages.pendingPermissionRequestID,
-            asksInSidebar: model.windowPlan.sidebarHoldsSiteRoute)
+            asksInSidebar: model.windowPlan.sidebarHoldsSiteRoute
+                && model.pages.promptPage?.isInFullscreenWindow != true)
     }
 }
 
@@ -540,7 +543,8 @@ private struct BrowserNativeWindowControlsHost: View {
             // The layout editor draws the buttons for itself.
             isVisible: (presentation.showsWindowControls || !isCarried) && model.chrome.layoutEditor == nil,
             anchor: anchor,
-            carriesControls: isCarried
+            carriesControls: isCarried,
+            leavingFullScreenChanged: { [chrome = model.chrome] in chrome.isLeavingFullScreen = $0 }
         )
         .frame(maxWidth: .infinity)
         .frame(height: 0)

@@ -273,6 +273,48 @@ public sealed class DeviceLayoutChangeTests {
     }
 
     [Fact]
+    public void ALayoutLeavesOutTheAddressFieldForGoodAndItsPagesThenAskForThemselves() {
+        using var directory = new StorageDirectory();
+        static Guid? Route(CrestApp app, DeviceLayout layout) => app.Query(new PlaceWindow(layout, new WindowFacts(1280, 800,
+            LayoutEdge.StandardSideWidth, SidebarShown: true, SidebarDocked: true, PageOnly: false, LayoutGrid.DesignedGap, Drawing))).SiteRoute;
+        DeviceLayout without;
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var field = Piece(shown, LayoutPieceKind.AddressField);
+            Assert.Equal(field.Id, Route(app, shown));
+            without = Changed(app, shown, new RemoveLayoutPiece(field.Id));
+            Assert.Null(without.Problem(WindowButtonsRule.Leading));
+            // The Site Controls it held go with it.
+            Assert.DoesNotContain(without.Pieces(), piece => piece.Kind == LayoutPieceKind.AddressField);
+            Assert.Null(without.Button(BrowserCommand.ShowSiteControls));
+            Assert.Null(Route(app, without));
+        }
+        {
+            var (relaunched, _, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            var kept = Layout(relaunched.Send(new AdoptDeviceLayout()));
+            Assert.Equal(without.Regions, kept.Regions);
+            // Either comes back, and the prompts go back to it: to the Site
+            // Controls on their own or in a group, and out of it again.
+            var controls = Changed(relaunched, kept, new AddLayoutAction(BrowserCommand.ShowSiteControls, Guid.NewGuid()));
+            Assert.Equal(controls.Button(BrowserCommand.ShowSiteControls), Route(relaunched, controls));
+            var library = controls.Pieces().Single(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.ToggleLibrary)));
+            var grouped = Changed(relaunched, controls, new MoveLayoutPiece(
+                controls.Pieces().Single(piece => piece.IsSiteControls), new LayoutGroupTarget(library.Id, 1, LayoutSplit.Columns)));
+            var site = grouped.Button(BrowserCommand.ShowSiteControls);
+            Assert.NotNull(site);
+            Assert.Equal(site, Route(relaunched, grouped));
+            var ungrouped = Changed(relaunched, grouped, new RemoveLayoutPiece(site.Value));
+            Assert.Null(Route(relaunched, ungrouped));
+            Assert.NotNull(ungrouped.Button(BrowserCommand.ToggleLibrary));
+            var again = Changed(relaunched, ungrouped, new AddLayoutPiece(LayoutPieceKind.AddressField, Guid.NewGuid()));
+            Assert.Equal(Piece(again, LayoutPieceKind.AddressField).Id, Route(relaunched, again));
+        }
+    }
+
+    [Fact]
     public void TheSidebarIsTheSideWithTheOpenTabsEvenInOneOfItsRows() {
         using var app = new CrestCore.Application.CrestApp();
         var adopted = Layout(app.Send(new AdoptDeviceLayout()));

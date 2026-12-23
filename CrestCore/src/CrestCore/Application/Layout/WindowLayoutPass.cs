@@ -141,7 +141,8 @@ internal sealed partial class WindowLayoutPass {
     /// own where it shows, down a side, in a bar that shows or in a corner
     /// of its own; else the address field where it stands as a field, which
     /// carries the Site Controls, in a bar, a wide side or a corner of its
-    /// own; else a Site Controls piece wherever it stands.
+    /// own; else a Site Controls piece wherever it stands; else none, and the
+    /// page asks for itself.
     private LayoutPiece? SiteRoute() {
         var sides = new[] { primary, secondary }.OfType<WindowSide>().ToList();
         var bars = new[] { top, bottom }.OfType<WindowBar>().ToList();

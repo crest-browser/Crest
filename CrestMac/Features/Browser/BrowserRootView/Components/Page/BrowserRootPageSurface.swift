@@ -104,6 +104,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             .environment(\.browserPagePresentationWindowID, model.windowState?.id)
             .environment(\.spaceContentIsInteractive, isInteractive)
             .environment(\.browserPagePresentation, pagePresentation)
+            .modifier(BrowserPagesAskForThemselves(model: model))
             .allowsHitTesting(isInteractive)
             .accessibilityHidden(!isInteractive)
             .browserSplitContentDropZone(
@@ -189,5 +190,15 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                 state: model.sidebarInteraction.sidebarReorderState
             )
         }
+    }
+}
+
+/// Tells a window's pages whether they ask for themselves, reading the
+/// layout's plan here so the pages stay as they are while the window resizes.
+private struct BrowserPagesAskForThemselves: ViewModifier {
+    let model: BrowserRootModel
+
+    func body(content: Content) -> some View {
+        content.environment(\.pagesAskForThemselves, model.windowPlan.pagesAskForThemselves)
     }
 }

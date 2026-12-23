@@ -271,9 +271,10 @@ public sealed record LayoutGroupAim(LayoutGroupTarget? Target);
 #endregion
 
 /// How a window's layout stands at its size: each open edge; the component
-/// a page's prompts ask from, `SiteRoute`, where any, and the Site Controls
-/// it holds at its end to ask from, `AskingSiteControls`, where it is an
-/// address field that names none; the window's side the Library's own
+/// a page's prompts ask from, `SiteRoute`, or null where the layout has none
+/// and each page asks for itself; the Site Controls it holds at its end to
+/// ask from, `AskingSiteControls`, where it is an address field that names
+/// none; the window's side the Library's own
 /// sidebar slides in from, `LibraryEdge`; the address field that turns into
 /// the Library's search while the Library is open, `LibrarySearch`: one
 /// standing in the side whose pages slide with the Space; the button new
