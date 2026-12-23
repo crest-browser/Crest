@@ -1,12 +1,6 @@
 import CoreGraphics
 import Foundation
 
-#if os(macOS)
-    import AppKit
-#else
-    import UIKit
-#endif
-
 /// Resting measurements for one window; registrations retain their view owner.
 ///
 /// Rows and cards are kept per Space. The Spaces of a group show the pinned
@@ -740,17 +734,7 @@ final class BrowserSidebarReorderGeometry {
             holders: holderEdges.map { CarryHolder(id: $0.key, edge: $0.value) },
             bounds: bounds.map(LayoutFrame.init),
             metrics: metrics,
-            readsRightToLeft: readsRightToLeft)
-    }
-
-    /// Whether the app lays its windows out right to left. Every frame views
-    /// measure still counts from the window's left edge.
-    private var readsRightToLeft: Bool {
-        #if os(macOS)
-            NSApp.userInterfaceLayoutDirection == .rightToLeft
-        #else
-            UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft
-        #endif
+            readsRightToLeft: CrestPlatformLayout.readsRightToLeft)
     }
 
     /// Every Space's rows, one for each item, resolved into global
