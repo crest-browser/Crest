@@ -4,10 +4,12 @@ import {
     type UtilityListAnswerVisitor,
     type UtilityListEmpty,
     type UtilityListSections,
+    UtilitySurface,
     visitUtilityListAnswer,
 } from "@crest/contracts";
 
 import LibrarySectionGrid from "./Library/LibrarySectionGrid.svelte";
+import LibraryTimeline from "./Library/LibraryTimeline.svelte";
 import UtilityListEmptyState from "./UtilityListEmptyState.svelte";
 import type { UtilityListModel } from "./UtilityListModel.svelte";
 import UtilityListSectionList from "./UtilityListSectionList.svelte";
@@ -42,6 +44,8 @@ export class UtilityAnswerView implements UtilityListAnswerVisitor<UtilityView> 
     }
 
     public utilityListSections(answer: UtilityListSections): UtilityView {
+        if (answer.surface.gathersLists || answer.surface === UtilitySurface.history)
+            return UtilityView.of(LibraryTimeline, { answer, list: this.list });
         if (this.list.layout === LibraryLayout.grid)
             return UtilityView.of(LibrarySectionGrid, { answer, list: this.list });
         return UtilityView.of(UtilityListSectionList, { answer, list: this.list });
