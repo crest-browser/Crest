@@ -25,6 +25,7 @@
         untrack(() => commits),
     );
     const filters = ShortcutFilter.all.map((filter) => ({ label: filter.title, value: filter }));
+    const guidance = $derived(model.recording ? SettingsLabel.shortcutWaitGuidance : SettingsLabel.shortcutGuidance);
 </script>
 
 <div class="shortcuts">
@@ -47,7 +48,7 @@
     {:else}
         <p class="empty"><SymbolIcon name="keyboard" size={28} />{model.emptyTitle}</p>
     {/each}
-    <p class="settings-footer">{SettingsLabel.shortcutGuidance.text}</p>
+    <p class="settings-footer">{guidance.text}</p>
     <div class="visually-hidden" role="status" aria-live="polite">{model.announcement}</div>
 </div>
 

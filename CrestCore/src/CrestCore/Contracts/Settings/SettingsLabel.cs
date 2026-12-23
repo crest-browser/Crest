@@ -115,6 +115,10 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel ShortcutGuidance = new(name: "shortcutGuidance",
         text: "Click a shortcut, then press the new keys.");
 
+    /// The same footnote while a shortcut waits for its keys.
+    public static readonly SettingsLabel ShortcutWaitGuidance = new(name: "shortcutWaitGuidance",
+        text: "Press the new keys. Delete removes the shortcut, and Escape leaves it as it is.");
+
     /// Which keys a command can have, for a person who pressed others.
     public static readonly SettingsLabel UsableShortcutKeys = new(name: "usableShortcutKeys",
         text: "Use a function key, or a key with Ctrl, Alt, or Shift.");
@@ -576,7 +580,7 @@ public sealed class SettingsLabel {
         EnterHttpsAddress, Revert, Save, CustomFiltersTooLarge, SearchSites, NoBlockingSites, NoSitesFound,
         TurnOnBlockingForSite, SearchShortcuts, ResetAllEllipsis, ShortcutActions,
         ShortcutActionsForCommand, ResetAllShortcutsQuestion, ResetAllShortcutsMessage, ResetCrestShortcuts,
-        ShortcutGuidance, UsableShortcutKeys, UsableShortcutNumbers, FindByKeys, FindByKeysHelp, PressKeysToFind, ClearSearch,
+        ShortcutGuidance, ShortcutWaitGuidance, UsableShortcutKeys, UsableShortcutNumbers, FindByKeys, FindByKeysHelp, PressKeysToFind, ClearSearch,
         NoActionUsesKeys, ShowShortcuts, PreviousKeys, NoKeys, OtherKeys, FoundByWord, UsedBy, KeptFor, AddKeys, NumbersDiffer,
         PressKeys, PressNumber, KeysFor, ResetNamedToDefault, SystemKeepsKeys, ReplaceKeys, TryOtherKeys, ChangeOneNumber,
         RepeatWhileHeld, NoShortcut, ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
