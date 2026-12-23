@@ -92,21 +92,31 @@ struct BrowserLayoutEditorComponentTile: View {
     /// The component on the Space's colours, down a sidebar, on its plate,
     /// lit as the canvas lights a piece under the pointer.
     private var picture: some View {
-        BrowserLayoutComponentColumnSample(
-            kind: part.kind, size: samples.columnSize(of: part.kind),
-            room: CGSize(width: width, height: Self.columnHeight), pieces: pieces
-        )
-        .background { plate.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
-        .clipShape(plate)
-        // The Space's ink, as the canvas gives its pieces.
-        .modifier(
-            SpaceForegroundBlend(
-                spaces: pieces.sidebar.availableSpaces, selectedSpaceID: pieces.model.browser.selectedSpaceID)
-        )
-        .modifier(
-            SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: pieces.model.browser.shownSpace)
-        )
-        .allowsHitTesting(false)
+        sample
+            .background { plate.fill(isHovering && takesMore ? CrestColor.hover : CrestColor.chromeSurface) }
+            .clipShape(plate)
+            // The Space's ink, as the canvas gives its pieces.
+            .modifier(
+                SpaceForegroundBlend(
+                    spaces: pieces.sidebar.availableSpaces, selectedSpaceID: pieces.model.browser.selectedSpaceID)
+            )
+            .modifier(
+                SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: pieces.model.browser.shownSpace)
+            )
+            .allowsHitTesting(false)
+    }
+
+    /// The component as a piece of it starts down a sidebar, or a group, which
+    /// stands only in a row, as the canvas draws an empty one there.
+    @ViewBuilder private var sample: some View {
+        if BrowserLayoutComponentSamples.standsInBothForms(part.kind) {
+            BrowserLayoutComponentColumnSample(
+                kind: part.kind, size: samples.columnSize(of: part.kind),
+                room: CGSize(width: width, height: Self.columnHeight), pieces: pieces)
+        } else {
+            BrowserLayoutEditorGroupMark()
+                .frame(width: BrowserLayoutGrid.standard.span(1), height: BrowserLayoutPlan.fieldHeight)
+        }
     }
 }
 
