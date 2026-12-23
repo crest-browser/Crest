@@ -3,14 +3,14 @@
    title over one centred column of grouped settings. */
 .settings {
     --settings-canvas: var(--crest-canvas);
-    --settings-card: var(--crest-raised-surface);
+    --settings-card: var(--crest-surface);
     --settings-ink: var(--crest-display-ink);
     --settings-secondary: var(--crest-secondary-ink);
     --settings-primary: var(--crest-text-display-light);
     --settings-hairline: var(--crest-divider);
-    --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
-    --settings-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
-    --settings-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
+    --settings-accent: var(--crest-accent-text);
+    --settings-success: var(--crest-success);
+    --settings-warning: var(--crest-warning);
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -557,7 +557,7 @@
 }
 
 .settings-button.destructive {
-    color: var(--danger, rgb(178 50 37));
+    color: var(--danger, rgb(var(--crest-danger-light)));
 }
 
 .settings-button:disabled {
@@ -988,7 +988,7 @@
 }
 
 .settings-link-button.destructive {
-    color: var(--danger, rgb(178 50 37));
+    color: var(--danger, rgb(var(--crest-danger-light)));
 }
 
 .settings-buttons-row {

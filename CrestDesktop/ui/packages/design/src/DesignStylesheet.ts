@@ -54,10 +54,11 @@ export class DesignStylesheet {
             result[`--crest-${DesignStylesheet.kebab(name)}`] = DesignColor.css(color);
         }
         for (const { name, light, dark } of [...DesignBrandTheme.all, ...StatusTone.all]) {
-            result[`--crest-${DesignStylesheet.kebab(name)}-light`] = DesignColor.channels(light);
-            result[`--crest-${DesignStylesheet.kebab(name)}-dark`] = DesignColor.channels(dark);
+            const role = `--crest-${DesignStylesheet.kebab(name)}`;
+            result[`${role}-light`] = DesignColor.channels(light);
+            result[`${role}-dark`] = DesignColor.channels(dark);
+            result[role] = `light-dark(rgb(var(${role}-light)), rgb(var(${role}-dark)))`;
         }
-        result["--crest-menu-row-height"] = `${DesignLayout.menuRowHeight.points}px`;
         result["--crest-font-system"] = this.tokens.typography.system;
         result["--crest-font-display"] = this.tokens.typography.display;
         result["--crest-font-display-weight"] = `${this.tokens.typography.displayWeight}`;
@@ -100,7 +101,6 @@ export class DesignStylesheet {
         result["--crest-sidebar-scroll-bubble-motion"] =
             `${sidebarScrollBubble.duration * 1000}ms ${DesignStylesheet.kebab(sidebarScrollBubble.ease)}`;
         result["--crest-sidebar-scroll-bubble-hidden-scale"] = String(DesignMotion.sidebarScrollBubbleHiddenScale);
-        result["--crest-sidebar-row-height"] = `${DesignLayout.sidebarRowHeight.points}px`;
         result["--crest-sidebar-row-minimum"] = `${DesignLayout.sidebarMinimumRowHeight}px`;
         result["--crest-sidebar-pin-height"] = `${DesignLayout.sidebarPinHeight}px`;
         result["--crest-sidebar-pin-minimum"] = `${DesignLayout.sidebarMinimumPinHeight}px`;
@@ -109,11 +109,9 @@ export class DesignStylesheet {
         result["--crest-sidebar-favicon-minimum-radius"] = `${DesignLayout.sidebarFaviconMinimumRadius}px`;
         result["--crest-sidebar-favicon-radius-ratio"] = String(DesignLayout.sidebarFaviconRadiusRatio);
         result["--crest-sidebar-radius-default"] = `${AppearanceNumber.cornerRadius.standard}px`;
-        result["--crest-pinned-accent-border"] = `${DesignLayout.pinnedAccentBorderWidth.points}px`;
         for (const role of DesignOpacity.all) {
             result[`--crest-opacity-${DesignStylesheet.kebab(role.name)}`] = `${role.alpha}`;
         }
-        result["--crest-opacity-disabled-glyph"] = `${DesignOpacity.disabled.alpha}`;
         return result;
     }
 
@@ -123,6 +121,7 @@ export class DesignStylesheet {
         const dark = DesignColor.channels(DesignBrandTheme.surface.dark);
         result["--crest-line-light"] = `rgb(${DesignColor.channels(line.light)} / ${line.lightAlpha})`;
         result["--crest-line-dark"] = `rgb(${DesignColor.channels(line.dark)} / ${line.darkAlpha})`;
+        result["--crest-line"] = "light-dark(var(--crest-line-light), var(--crest-line-dark))";
 
         for (const role of DesignElevation.all) {
             const color = `rgb(${DesignColor.channels(role.color)} / ${role.opacity})`;
@@ -136,9 +135,8 @@ export class DesignStylesheet {
             const prefix = DesignStylesheet.materialPrefix(material.name);
             result[`${prefix}-light`] = `var(--crest-solid-light, rgb(${light} / ${material.lightOpacity}))`;
             result[`${prefix}-dark`] = `var(--crest-solid-dark, rgb(${dark} / ${material.darkOpacity}))`;
+            result[prefix] = `light-dark(var(${prefix}-light), var(${prefix}-dark))`;
             result[`${prefix}-filter`] = `var(--crest-no-backdrop, blur(${material.blur}px))`;
-            result[`${prefix}-edge-light`] = "var(--crest-line-light)";
-            result[`${prefix}-edge-dark`] = "var(--crest-line-dark)";
             result[`${prefix}-shadow`] = `var(--crest-elevation-${DesignStylesheet.kebab(material.elevation.name)})`;
         }
     }

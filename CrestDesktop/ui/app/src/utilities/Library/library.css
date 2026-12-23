@@ -851,16 +851,16 @@ button.library-flyout-row:hover {
     width: var(--library-mark-size);
     height: var(--library-mark-size);
     border-radius: 50%;
-    background: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
+    background: var(--crest-accent);
     color: var(--crest-canvas);
 }
 
 .library-badge[data-kind="archive"] {
-    background: light-dark(rgb(var(--crest-label-light)), rgb(var(--crest-label-dark)));
+    background: var(--crest-label);
 }
 
 .library-badge[data-kind="downloads"] {
-    background: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
+    background: var(--crest-success);
 }
 
 .library-badge + .library-badge {

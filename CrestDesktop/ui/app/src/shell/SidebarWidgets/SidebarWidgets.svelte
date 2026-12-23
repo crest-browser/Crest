@@ -371,7 +371,6 @@
     }
 
     .update-card {
-        --update-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
         position: relative;
         display: flex;
         flex-direction: column;
@@ -416,7 +415,7 @@
         justify-self: start;
         padding: 0;
         border-radius: var(--crest-radius-compact);
-        color: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+        color: var(--crest-accent-text);
         font: var(--crest-type-metadata);
         font-weight: 500;
         text-align: start;
@@ -445,11 +444,11 @@
 
     .update-progress::-webkit-progress-value {
         border-radius: inherit;
-        background: var(--update-accent);
+        background: var(--crest-accent);
     }
 
     .update-activity {
-        --download-progress-ink: var(--update-accent);
+        --download-progress-ink: var(--crest-accent);
         display: flex;
         align-items: center;
         gap: var(--crest-space-small);

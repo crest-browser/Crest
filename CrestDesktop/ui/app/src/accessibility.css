@@ -16,7 +16,7 @@
 }
 
 :root {
-    --keyboard-focus: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --keyboard-focus: var(--crest-accent-text);
     --keyboard-focus-width: var(--crest-layout-focus-ring);
 }
 

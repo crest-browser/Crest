@@ -16,9 +16,8 @@
 }
 
 :is(.crest-capsule-button, .setup-button).primary {
-    --button-action: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
     --button-fill: 92%;
-    background: color-mix(in srgb, var(--button-action) var(--button-fill), transparent);
+    background: color-mix(in srgb, var(--crest-action) var(--button-fill), transparent);
     box-shadow: var(--capsule-elevation, var(--crest-elevation-control));
     color: white;
 }

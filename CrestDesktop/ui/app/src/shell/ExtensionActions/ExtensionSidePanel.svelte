@@ -87,7 +87,7 @@
         flex: none;
         overflow: hidden;
         border-radius: var(--page-inner-corner, var(--page-corner));
-        background: var(--crest-raised-surface);
+        background: var(--crest-surface);
         -webkit-app-region: no-drag;
     }
 

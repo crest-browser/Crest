@@ -245,7 +245,7 @@
 
 /* The options flyout: "Animation", and Instant to Normal. */
 .space-board-options-content {
-    --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --settings-accent: var(--crest-accent-text);
     --settings-primary: var(--crest-text-display-light);
     box-sizing: border-box;
     display: flex;

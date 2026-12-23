@@ -172,7 +172,7 @@
         width: 100%;
         overflow: hidden;
         border: 0;
-        background: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
+        background: var(--crest-canvas);
         color: var(--crest-display-ink);
         cursor: pointer;
     }
@@ -189,7 +189,7 @@
     .mirrored-page::after {
         position: absolute;
         inset: 0;
-        background: light-dark(var(--crest-material-ultra-thin-light), var(--crest-material-ultra-thin-dark));
+        background: var(--crest-material-ultra-thin);
         content: "";
     }
 
