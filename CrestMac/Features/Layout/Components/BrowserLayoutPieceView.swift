@@ -103,7 +103,18 @@ struct BrowserLayoutPieceView: View {
             .frame(
                 minWidth: sizing.leastWidth.map { CGFloat($0) }, maxWidth: sizing.growsAcross ? .infinity : unitsWidth,
                 minHeight: sizing.leastHeight.map { CGFloat($0) }, idealHeight: unitsHeight,
-                maxHeight: sizing.growsDown ? .infinity : unitsHeight)
+                maxHeight: sizing.growsDown ? .infinity : unitsHeight
+            )
+            .modifier(CrestTooltipCrowding(axis: tooltipAxis))
+    }
+
+    /// The way the tooltips of the piece's buttons open past all of it: beside
+    /// a rail, whose buttons stand under one another, and under or over a
+    /// group. Nil for any other piece, and in the editor, which names its
+    /// pieces itself.
+    private var tooltipAxis: Axis? {
+        guard !context.isInEditor else { return nil }
+        return form.isRail ? .horizontal : piece.isGroup ? .vertical : nil
     }
 
     /// How the piece sizes where it draws, as its component sizes it in
