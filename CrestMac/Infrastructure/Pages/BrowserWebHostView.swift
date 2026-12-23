@@ -316,6 +316,15 @@ final class BrowserWebHostView: NSView {
         replaced.removeFromSuperview()
     }
 
+    /// A replaced page held above its replacement is only a picture: the
+    /// pointer belongs to the page beneath it. Pressed itself, it would take
+    /// the drags and the release with it out of the window.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        guard let replacedWebView, let hostedWebView, let hit, hit.isDescendant(of: replacedWebView) else { return hit }
+        return hostedWebView.hitTest(convert(point, from: superview))
+    }
+
     // MARK: - Actions - Showing
 
     /// Puts `webView`, which this host claimed, on screen here, beneath
