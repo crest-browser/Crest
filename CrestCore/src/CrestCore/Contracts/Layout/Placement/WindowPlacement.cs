@@ -204,12 +204,12 @@ public sealed record LayoutGridFacts(int Count, double Gap, double Pitch) {
 /// it stands there, whether in a side, how wide it stands, in how many of a
 /// bar's rows, the columns of the row it stands across or of the wide side it
 /// stands down and the first of those it stands over, the most pins a Space
-/// has here, how far one row of the pinned grid stands from the next and the
-/// room between, the rows of the open tabs, and how the pinned grid fills
-/// its rows.
+/// has here and how many the Space shown has, how far one row of the pinned
+/// grid stands from the next and the room between, the rows of the open tabs,
+/// and how the pinned grid fills its rows.
 public sealed record LayoutResizeFacts(
     LayoutForm Form, bool InSide, double Width, int Lines, LayoutGridFacts? Line, LayoutGridFacts? Across,
-    int FirstColumn, int MostPins, double PinnedPitch, double PinnedGap, double TabRowPitch, LayoutPinRows PinRows);
+    int FirstColumn, int MostPins, int PinCount, double PinnedPitch, double PinnedGap, double TabRowPitch, LayoutPinRows PinRows);
 
 /// How a piece sizes where it stands: the units it may take, or none where
 /// it draws its own length; how far one unit's start stands from the next

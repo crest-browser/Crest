@@ -94,9 +94,11 @@ struct BrowserLayoutEditorFrames {
         }
 
         /// How many units the piece stands at along its run: its size, or
-        /// more where the pins it holds take more.
+        /// more where the pins it holds take more, and no more than a Space
+        /// has pins for, which its size may ask once its rows hold more.
         var standingUnits: Int {
-            max(Int(piece.units), Int(units(in: form.isAcross ? frame.width : frame.height).rounded()))
+            let stands = max(Int(piece.units), Int(units(in: form.isAcross ? frame.width : frame.height).rounded()))
+            return min(stands, max(Int(span?.maximum ?? .max), 1))
         }
 
         /// Whether the piece holds the Space's pins, which may stand it
@@ -621,9 +623,9 @@ struct BrowserLayoutEditorFrames {
             form: form.isRail ? .rail : form.isAcross ? .row : .column, inSide: form.isInSide,
             width: Double(frame.width), lines: lines, line: grid.map(\.facts),
             across: across.map(\.facts),
-            firstColumn: place?.first ?? 0, mostPins: mostPins, pinnedPitch: Double(pinnedPitch),
-            pinnedGap: Double(pinnedGap), tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0),
-            pinRows: .current)
+            firstColumn: place?.first ?? 0, mostPins: mostPins, pinCount: pinCount,
+            pinnedPitch: Double(pinnedPitch), pinnedGap: Double(pinnedGap),
+            tabRowPitch: Double(BrowserLayoutPlan.rowPitch(of: .openTabs) ?? 0), pinRows: .current)
         let resizing =
             (try? core?.query(MeasureResizing(piece: piece, facts: facts)))
             ?? LayoutResizing(
