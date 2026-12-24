@@ -66,11 +66,10 @@ type you touch. The rules that matter most:
 ## Architecture
 
 - **The core owns shared state.** Spaces, tabs, folders, splits, windows,
-  history and behavior preferences live in CrestCore. Swift renders that state
+  history and preferences live in CrestCore. Swift renders that state
   and sends intents. Never mutate `BrowserStore.session` or any other shared
   state directly from Swift; add or use a core intent and apply the change it
-  returns. Only appearance preferences, window geometry and transient
-  presentation stay in Swift.
+  returns. Only window geometry and transient presentation stay in Swift.
 - **Everything is a named object.** Intents, changes, engine commands and
   events are named record types. There are no operation strings and no code
   tables; the generator owns the wire tags. Rule failures are objects such as
