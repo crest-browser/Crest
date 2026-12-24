@@ -47,6 +47,12 @@
       "category": "fixed",
       "message": "Searching Settings starts its list at the first result, even when the list was scrolled down.",
       "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "layout-editor-narrow-address-field",
+      "category": "fixed",
+      "message": "In a narrow Customize Layout, the address field shows its search symbol where its words don’t fit, instead of words cut in the middle.",
+      "platforms": ["mac"]
     }
   ]
 }

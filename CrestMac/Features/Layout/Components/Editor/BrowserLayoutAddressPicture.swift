@@ -63,6 +63,9 @@ struct BrowserLayoutAddressPicture: View {
             morphNamespace: morph,
             spaceID: space.id,
             spaceHasAddress: tab?.url?.isEmpty == false,
+            // The editor narrows a crowded row's field further than a window
+            // does, which folds its neighbours into More.
+            promptSymbol: piece.part.symbol,
             ownAccent: space.settings.paint.primary,
             heldButtons: heldButtons
         )
