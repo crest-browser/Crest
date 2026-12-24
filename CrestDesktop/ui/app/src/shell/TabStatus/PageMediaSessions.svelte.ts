@@ -92,7 +92,7 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
     private readonly audioStates = new SvelteMap<string, PageAudio>();
     private readonly themes = new SvelteMap<string, BrandColor | null>();
     private readonly documents = new Map<string, IssuedDocument>();
-    /** The pages where a navigation that would replace the document began since it committed. */
+    /** The pages where a navigation that would replace the document began and may still commit. */
     private readonly leaving = new Set<string>();
     private readonly pageSequences = new Map<string, bigint>();
     private readonly lastSequences = new Map<string, bigint>();
@@ -199,8 +199,12 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
         this.invalidate(report.pageId);
     }
 
-    /** A finished load asks for the document's state again, as the Mac's `didFinishNavigation` does. */
+    /**
+     * A finished load asks for the document's state again, as the Mac's `didFinishNavigation` does. One that ended
+     * without a commit leaves the document in place, so a move within it later doesn't end its session.
+     */
     public override pageLoadingChanged(report: PageLoadingChanged, core: CrestCore): void {
+        if (!report.isLoading) this.leaving.delete(report.pageId);
         const issued = this.documents.get(report.pageId);
         if (report.isLoading || !issued) return;
         void core
