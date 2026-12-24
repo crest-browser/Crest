@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "layout-piece-settings-from-core",
+    "development": "sidebar-drop-part-names-from-core",
     "nightly": "windows-vault-popup-close"
   }
 }
