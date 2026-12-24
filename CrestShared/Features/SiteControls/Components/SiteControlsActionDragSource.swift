@@ -95,6 +95,7 @@ struct SiteControlsDragPreview: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.siteControlsMetrics) private var metrics
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let removes = model.dragRemoves
@@ -116,7 +117,10 @@ struct SiteControlsDragPreview: View {
             .crestElevation(.lifted)
             .scaleEffect(1.05)
             .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: removes)
+            .environment(\.layoutDirection, layoutDirection)
             .position(drag.center)
+            // The pointer counts from the left in every language.
+            .environment(\.layoutDirection, .leftToRight)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

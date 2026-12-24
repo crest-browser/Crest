@@ -61,19 +61,27 @@ final class SiteControlsModel {
     }
 
     /// The row on top as it is laid out: its frame in
-    /// ``SiteControlsModel/space``, and the room between two of its tiles.
+    /// ``SiteControlsModel/space``, the room between two of its tiles, and
+    /// which end its first tile stands at.
     struct ActionRow: Equatable {
         var frame = CGRect.zero
         var spacing: CGFloat = 0
+        var direction = LayoutDirection.leftToRight
 
-        /// Where its places stand when `count` of them share its width.
+        /// Where its places stand when `count` of them share its width, in
+        /// order, counted from the left as the pointer is.
         func places(_ count: Int) -> [CGRect] {
             let pitch = (frame.width + spacing) / CGFloat(count)
             return (0..<count).map {
-                CGRect(
-                    x: frame.minX + pitch * CGFloat($0), y: frame.minY, width: max(pitch - spacing, 0),
-                    height: frame.height)
+                CGRect(x: pitch * CGFloat($0), y: frame.minY, width: max(pitch - spacing, 0), height: frame.height)
+                    .mirrored(in: frame.width, reading: direction).offsetBy(dx: frame.minX, dy: 0)
             }
+        }
+
+        /// The place, of `count`, that a press at `point` takes hold of: the
+        /// one it is on, or the one before the gap it is in.
+        func place(at point: CGPoint, of count: Int) -> Int? {
+            places(count).lastIndex { direction == .rightToLeft ? $0.maxX >= point.x : $0.minX <= point.x }
         }
     }
 
@@ -341,10 +349,9 @@ final class SiteControlsModel {
 
     /// `drag` with the core's answer to where its action lands now.
     private func aimed(_ drag: ActionDrag) -> ActionDrag {
-        // The row counts from the left in every language, as the pointer does.
         let row = StripScene(
             .siteActions, slots: actionRow.places(shownPlaces), bounds: actionRow.frame, reach: CrestSpacing.medium,
-            readsRightToLeft: false)
+            readsRightToLeft: actionRow.direction == .rightToLeft)
         var aimed = drag
         aimed.aim =
             row.aim(

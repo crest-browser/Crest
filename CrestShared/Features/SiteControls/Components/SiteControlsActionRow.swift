@@ -35,6 +35,7 @@ struct SiteControlsActionRow: View {
 
     @Environment(\.siteControlsMetrics) private var metrics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let places = places
@@ -52,7 +53,8 @@ struct SiteControlsActionRow: View {
             // Only the row on screen says where drags land: the root's, or
             // the editor's while its page shows. One sliding away keeps quiet.
             guard isEditing == (model.shownPage != nil) else { return }
-            model.actionRow = SiteControlsModel.ActionRow(frame: frame, spacing: metrics.tileSpacing)
+            model.actionRow = SiteControlsModel.ActionRow(
+                frame: frame, spacing: metrics.tileSpacing, direction: layoutDirection)
         }
         .siteControlsActionDragSource(model, isEnabled: dragsTiles) { start, location in
             pickUp(at: start, pointer: location)
@@ -109,12 +111,11 @@ struct SiteControlsActionRow: View {
     /// keeping where the pointer holds it; nil over an empty slot.
     private func pickUp(at start: CGPoint, pointer: CGPoint) -> SiteControlsModel.ActionDrag? {
         let actions = model.topActions
-        let places = model.actionRow.places(isEditing ? SiteControlTopActions.maximumCount : actions.count)
-        // A press in the gap after a tile takes hold of that tile.
-        guard model.actionRow.frame.width > 0, let slot = places.lastIndex(where: { $0.minX <= start.x }),
+        let count = isEditing ? SiteControlTopActions.maximumCount : actions.count
+        guard model.actionRow.frame.width > 0, let slot = model.actionRow.place(at: start, of: count),
             actions.indices.contains(slot)
         else { return nil }
-        let place = places[slot]
+        let place = model.actionRow.places(count)[slot]
         return SiteControlsModel.ActionDrag(
             action: actions[slot].action, isFromRow: true, size: place.size,
             grab: CGSize(width: start.x - place.midX, height: start.y - place.midY), location: pointer)

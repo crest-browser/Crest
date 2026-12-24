@@ -42,6 +42,7 @@ struct BrowserSiteExtensionsSection: View {
 
     @Environment(\.siteControlsMetrics) private var metrics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var lift: Lift?
     @State private var gridSize = CGSize.zero
     @State private var click = BrowserDragClick()
@@ -108,8 +109,8 @@ struct BrowserSiteExtensionsSection: View {
         let places = places
         if var lifted = lift {
             lifted.location = location
-            // The places count from the left in every language, as the pointer does.
-            let grid = StripScene(.siteExtensions, slots: places, readsRightToLeft: false)
+            let grid = StripScene(
+                .siteExtensions, slots: places, readsRightToLeft: layoutDirection == .rightToLeft)
             let aim = core.flatMap {
                 grid.aim(
                     lifted: actions.firstIndex { $0.id == lifted.id }, at: location, holding: lifted.grab,
@@ -154,13 +155,15 @@ struct BrowserSiteExtensionsSection: View {
         max((gridSize.width - metrics.tileSpacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
     }
 
-    /// Where the page's extensions stand, along the rows.
+    /// Where the page's extensions stand, along the rows, counted from the
+    /// left as the pointer is.
     private var places: [CGRect] {
         actions.indices.map { place in
             CGRect(
                 x: CGFloat(place % columns) * (tileWidth + metrics.tileSpacing),
                 y: CGFloat(place / columns) * (metrics.extensionTileHeight + metrics.tileSpacing),
-                width: tileWidth, height: metrics.extensionTileHeight)
+                width: tileWidth, height: metrics.extensionTileHeight
+            ).mirrored(in: gridSize.width, reading: layoutDirection)
         }
     }
 
@@ -168,8 +171,8 @@ struct BrowserSiteExtensionsSection: View {
     /// after it or under it.
     private func reach(of place: CGRect) -> CGRect {
         CGRect(
-            x: place.minX, y: place.minY, width: place.width + metrics.tileSpacing,
-            height: place.height + metrics.tileSpacing)
+            x: layoutDirection == .rightToLeft ? place.minX - metrics.tileSpacing : place.minX, y: place.minY,
+            width: place.width + metrics.tileSpacing, height: place.height + metrics.tileSpacing)
     }
 
     // MARK: - Actions - Drawing
@@ -208,7 +211,10 @@ struct BrowserSiteExtensionsSection: View {
             }
             .crestElevation(.lifted)
             .scaleEffect(1.05)
+            .environment(\.layoutDirection, layoutDirection)
             .position(x: lift.location.x - lift.grab.width, y: lift.location.y - lift.grab.height)
+            // The pointer counts from the left in every language.
+            .environment(\.layoutDirection, .leftToRight)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
