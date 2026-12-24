@@ -272,21 +272,6 @@ extension BrowserStore {
             from: self)
     }
 
-    /// Collapses or expands a split's tabs under its header.
-    @discardableResult
-    func setSplitGroupCollapsed(
-        _ isCollapsed: Bool,
-        groupID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard spaceModel(matching: assignment) != nil else { return false }
-        return family.send(
-            CollapseSplit(
-                workspaceID: family.workspaceID, spaceID: assignment.spaceID, groupID: groupID,
-                isCollapsed: isCollapsed),
-            from: self)
-    }
-
     /// Shows the split `groupID` as one row of its tabs side by side, or opens
     /// it out, its tabs listed under its header, whatever Compact Splits says.
     @discardableResult

@@ -35,6 +35,7 @@ final class SpacePickerPresentationView: UIView {
     private var style = CrestSpaceIconPickerStyle.touch
     private weak var scrollView: UIScrollView?
     private var ids: [UUID] = []
+    private var selectedSpaceID: UUID?
     private var tones: [SpaceForegroundPresentation.Tone] = []
     private var frames: [UUID: CGRect] = [:]
     private var lastSnapshot: SpacePagerPresentation.Snapshot?
@@ -56,7 +57,9 @@ final class SpacePickerPresentationView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { disconnect() }
+        // A switcher that comes with a new layout can join the window after its
+        // last update, and nothing would draw its selection from then on.
+        if window == nil { stopFollowing() } else { follow() }
     }
 
     func update(
@@ -77,16 +80,22 @@ final class SpacePickerPresentationView: UIView {
         let newWidth = spaces.first.flatMap { frames[$0.id]?.width } ?? 0
         if ids != spaces.map(\.id) || abs(oldWidth - newWidth) > 0.5 { needsInitialPosition = true }
         ids = spaces.map(\.id)
+        self.selectedSpaceID = selectedSpaceID
         outline = SpacePickerGroupOutline(profileIDs: spaces.map(\.profileID))
         let appearance = ColorScheme(traitCollection.userInterfaceStyle) ?? .light
         tones = spaces.map {
             .init(id: $0.id, white: $0.paint.tone(over: appearance).readsLight ? 1 : 0)
         }
         self.frames = frames
+        follow()
+    }
+
+    /// Follows the pager once the view is in the window, and draws where it is.
+    private func follow() {
         // The background representable joins its enclosing native scroll view
         // after SwiftUI attaches it. No scroll delegate or private view is replaced.
         DispatchQueue.main.async { [weak self] in
-            guard let self, window != nil, self.presentation === presentation else { return }
+            guard let self, window != nil, let presentation else { return }
             var ancestor = superview
             while let candidate = ancestor {
                 if let scroll = candidate as? UIScrollView {
@@ -197,8 +206,12 @@ final class SpacePickerPresentationView: UIView {
     }
 
     func disconnect() {
-        presentation?.removeObserver(owner: self)
+        stopFollowing()
         presentation = nil
+    }
+
+    private func stopFollowing() {
+        presentation?.removeObserver(owner: self)
         scrollView = nil
         lastPosition = nil
         lastContentWidth = 0

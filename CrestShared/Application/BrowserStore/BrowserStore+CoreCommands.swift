@@ -56,14 +56,21 @@ extension BrowserStore {
         return family.refusal(of: closing, from: self)?.lastStartPage != nil
     }
 
-    /// Takes back the clear `offer` names: the core opens the tabs it archived
-    /// again where they stood, and this window shows its Space on the tab it
-    /// showed then. Throws the rule that refused it, such as `ClearedTabsGone`
-    /// once nothing is left to bring back.
-    func restoreClearedTabs(_ offer: OfferClearUndo) throws(Rejection) {
-        try family.commit(
+    /// Takes back what `offer` names: the core opens the tabs it archived again
+    /// where they stood, and this window shows its Space on the tab it showed
+    /// then. A saved folder's tabs come back under new identities, on the pages
+    /// the archived ones kept. Answers whether every tab came back as itself,
+    /// which is what archiving them again names. Throws the rule that refused
+    /// it, such as `ClearedTabsGone` once nothing is left to bring back.
+    @discardableResult
+    func restoreClearedTabs(_ offer: OfferClearUndo) throws(Rejection) -> Bool {
+        let archived = spaceModel(offer.spaceID).map(BrowserTabCopySources.init(archivedIn:))
+        let copies = try family.commit(
             RestoreClearedTabs(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: offer.spaceID, clearID: offer.clearID),
-            from: self)
+            from: self
+        ).compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }
+        if let archived { prepareAcceptedCopies(copies, from: archived) }
+        return copies.isEmpty
     }
 }

@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that split a tab, keep, unload, copy, close or delete it, and add
-/// it to the sidebar's selection.
+/// it to the sidebar's selection or start one from it.
 public sealed partial class TabMenuAction {
     #region Static Variables
 
@@ -70,6 +70,11 @@ public sealed partial class TabMenuAction {
         symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId, [subject.Tab.Placement]),
         offers: Selects);
 
+    /// Starts picking tabs with this one picked, where the surface that shows
+    /// the menu picks by tapping.
+    public static readonly TabMenuAction Select = Requesting(name: "select", MenuLabel.Select, symbol: "checkmark.circle",
+        subject => new AddTabToSidebarSelection(subject.SpaceId, subject.Tab.Id), offers: subject => subject.Surface.StartsPicking);
+
     #endregion
 
     #region Actions - Pages
@@ -78,8 +83,8 @@ public sealed partial class TabMenuAction {
     private static PutAwayTabs PuttingAway(TabMenuSubject subject) =>
         new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, [subject.Tab.Id]);
 
-    /// Whether the menu picks items for the sidebar's selection.
-    private static bool Selects(TabMenuSubject subject) => subject.Surface.SelectsItems;
+    /// Whether the menu adds items to the sidebar's selection.
+    private static bool Selects(TabMenuSubject subject) => subject.Surface.AddsToSelection;
 
     #endregion
 

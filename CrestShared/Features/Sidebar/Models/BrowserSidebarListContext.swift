@@ -28,7 +28,7 @@ struct BrowserSidebarListContext {
     var promotionNamespaces: [TabPlacement: Namespace.ID] = [:]
     /// What opening a tab means to the host. The rows decide *whether*; the
     /// host decides what appears.
-    let select: (UUID) -> Void
+    var select: (UUID) -> Void
     /// How a saved or pinned tab gets back to the page it was saved from, where
     /// the host offers it.
     var restoreSavedLocation: ((UUID) -> Void)? = nil
@@ -93,6 +93,18 @@ struct BrowserSidebarListContext {
         isCurrent(assignment)
     }
 
+    /// Whether the rows pick as they are tapped now, each with a circle at its
+    /// end. Reading it observes which Space the window shows only while the
+    /// window picks.
+    @MainActor var isPicking: Bool {
+        capabilities.picksByTapping && browser.tabMultiSelection.isPicking && window.shownSpaceID == space.id
+    }
+
+    /// Whether the rows pick now and `item` is among what is picked.
+    @MainActor func picks(_ item: BrowserSelectionItemID) -> Bool {
+        isPicking && browser.tabMultiSelection.contains(item)
+    }
+
     /// Whether the window shows the Space `assignment` names, or the rows act
     /// as though it did, unlocked, with the same profile, so a row drawn for
     /// it may act. A row captures its assignment when it draws; a profile
@@ -115,6 +127,16 @@ struct BrowserSidebarListContext {
     }
 
     // MARK: - Actions - Tabs
+
+    /// What a tap on the tab does: it opens the tab, or picks it or lets go of
+    /// it, with the rest of its split, while the rows pick.
+    @MainActor func press(_ tabID: UUID) {
+        if isPicking {
+            BrowserSidebarPicks.press(.tab(tabID), in: self)
+        } else {
+            select(tabID)
+        }
+    }
 
     /// Whether the rows show the tab as the one on show: the window shows it,
     /// or, for rows that act as though the window showed their Space, it is

@@ -9,10 +9,11 @@ internal sealed class FolderKind {
     #region Static Variables
 
     public static readonly FolderKind Folder = new(isGroup: false, holdsFolders: true, showsArtwork: true,
-        menuSymbol: "folder.fill", newTitle: "New Folder", titled: titles => titles.Folder);
+        menuSymbol: "folder.fill", newTitle: "New Folder", titled: titles => titles.Folder, archivedLabel: MenuLabel.FolderArchived);
 
     public static readonly FolderKind Group = new(isGroup: true, holdsFolders: false, showsArtwork: false,
-        menuSymbol: "rectangle.stack.fill", newTitle: "New Group", titled: titles => titles.Group);
+        menuSymbol: "rectangle.stack.fill", newTitle: "New Group", titled: titles => titles.Group,
+        archivedLabel: MenuLabel.GroupArchived);
 
     public static IReadOnlyList<FolderKind> All { get; } = [Folder, Group];
 
@@ -37,6 +38,10 @@ internal sealed class FolderKind {
     /// menu row when the platform sends no name in the person's language.
     public string NewTitle { get; }
 
+    /// What the window says once the open tabs a folder of this kind holds
+    /// are archived together.
+    public MenuLabel ArchivedLabel { get; }
+
     /// This kind's name among those a platform sends in the person's language.
     private readonly Func<NewFolderTitles, string> titled;
 
@@ -45,12 +50,13 @@ internal sealed class FolderKind {
     #region Constructors
 
     private FolderKind(bool isGroup, bool holdsFolders, bool showsArtwork, string menuSymbol, string newTitle,
-        Func<NewFolderTitles, string> titled) {
+        Func<NewFolderTitles, string> titled, MenuLabel archivedLabel) {
         IsGroup = isGroup;
         HoldsFolders = holdsFolders;
         ShowsArtwork = showsArtwork;
         MenuSymbol = menuSymbol;
         NewTitle = newTitle;
+        ArchivedLabel = archivedLabel;
         this.titled = titled;
     }
 

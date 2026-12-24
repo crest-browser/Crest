@@ -24,14 +24,15 @@ public sealed record CannotPinSplit(Guid TabId) : Rejection {
     #endregion
 }
 
-/// The workspace no longer remembers the clear `ClearId`, or none of the tabs
-/// it archived is left in the archive to bring back.
+/// The workspace no longer remembers the clear `ClearId`, of a Space's open
+/// tabs or of tabs archived together, or none of the tabs it archived is left
+/// in the archive to bring back.
 public sealed record ClearedTabsGone(Guid ClearId) : Rejection {
     #region Variables
 
     /// What the person is told.
     [Localized]
-    public string Message => "The cleared tabs are no longer in the Archive.";
+    public string Message => "Those tabs are no longer in the Archive.";
 
     #endregion
 }

@@ -199,6 +199,8 @@ struct SpaceSidebarBrowsingContent: View {
     private var titleActions: BrowserSpaceHeaderActions {
         BrowserSpaceHeaderActions(
             openNewTab: openNewTab,
+            reopenClosedTab: { if let tabID = tabActions.reopenClosedTab() { activate(tabID) } },
+            canReopenClosedTab: { tabActions.canReopenClosedTab },
             createFolder: beginCreatingFolder,
             collapseAllFolders: { _ = tabActions.collapseAllFolders() },
             canCollapseAllFolders: { tabActions.canCollapseAllFolders },

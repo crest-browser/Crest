@@ -22,9 +22,10 @@ extension PlatformAction {
         case .returnHostTabToSavedAddress(let action): action.perform(on: turn)
         case .selectAllSidebarItems(let action): action.perform(on: turn)
         case .stopHostTabSharing(let action): action.perform(on: turn)
-        // The window's store and its pages follow these, which a row whose
+        // The window, its store and its pages follow these, which a row whose
         // pages were asked first asks for later.
-        case .clearSidebarSelection, .reselectSidebarItems, .showRejectionNotice, .unloadHostTabs: break
+        case .clearSidebarSelection, .offerClearUndo, .reselectSidebarItems, .showRejectionNotice, .unloadHostTabs:
+            break
         default: assertionFailure("No sidebar menu performs \(self).")
         }
     }

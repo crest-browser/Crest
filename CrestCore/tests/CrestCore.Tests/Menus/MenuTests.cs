@@ -528,9 +528,10 @@ public sealed class MenuTests {
         }
     }
 
-    /// A locked Space's sidebar and utility list menus answer nothing, its
-    /// Settings rows leave out what needs it unlocked, and every choice it was
-    /// offered unlocked changes nothing once it locks. A private workspace is
+    /// A locked Space's sidebar and utility list menus answer nothing, and
+    /// neither does the list of its recently closed tabs, its Settings rows
+    /// leave out what needs it unlocked, and every choice it was offered
+    /// unlocked changes nothing once it locks. A private workspace is
     /// offered no lock, no Sub-Space, no group to join, no extension change
     /// and nothing of another profile's downloads, and ignores each when sent
     /// anyway.
@@ -559,8 +560,12 @@ public sealed class MenuTests {
                 .Where(choice => choice.Action == SpaceMenuAction.Rename || choice.Action == SpaceMenuAction.EditCrest))
             .ToList();
         Assert.NotEmpty(unlockedChoices);
+        var recentlyClosed = new RecentlyClosedTabs(fixture.Workspace, fixture.Space);
+        fixture.Device.Send(new CloseTab(fixture.Workspace, fixture.Window, fixture.Space, fixture.Grouped));
+        Assert.Equal(fixture.Grouped, fixture.Device.Query(recentlyClosed)[0].Tab.Id);
 
         fixture.Device.Send(new SetSpaceAccess(fixture.Workspace, fixture.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Empty(fixture.Device.Query(recentlyClosed));
         Assert.All(sidebar, question => Assert.Empty(fixture.Answer(question).Rows));
         var lockedSettings = Actions<SpaceMenuChoice, SpaceMenuAction>(
             fixture.Answer(new SpacePageMenu(fixture.Workspace, fixture.Window, fixture.Space)), choice => choice.Action);
@@ -689,32 +694,104 @@ public sealed class MenuTests {
         Assert.Null(Run(items).Sections);
     }
 
+    /// A row on tabs acts on every tab inside the picked folders, and leaves
+    /// the folders be. Only a group, which holds no folder, is not offered.
     [Fact]
-    public void SelectionShortcutsApplyTheBatchRulesWhenThePicksIncludeAFolder() {
-        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+    public void ARowOnTabsActsOnThoseInThePickedFolders() {
+        using var fixture = MenuFixture.Build();
         Guid[] tabs = [fixture.Second, fixture.Third, fixture.Pinned];
-        Guid[] folders = [fixture.Folder];
-        var selection = fixture.Device.Query(new SelectionPreview(fixture.Workspace, fixture.Space, tabs, folders)).Selection;
-        var menu = fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, tabs, folders));
-        var offered = Actions<SelectionMenuChoice, SelectionMenuAction>(menu, choice => choice.Action);
-
-        IReadOnlyList<PlatformAction> Run(SelectionMenuAction action) {
-            Assert.DoesNotContain(action, offered);
-            return PlatformActionsIn(fixture.Choose(new SelectionMenuChoice(fixture.Workspace, fixture.Space, selection, action)));
-        }
+        IReadOnlyList<PlatformAction> Run(SelectionMenuAction action) =>
+            PlatformActionsIn(fixture.Choose(SelectionRow(fixture, tabs, [fixture.Folder], action)));
+        IReadOnlyList<Guid> Filed() => [.. fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs
+            .Where(tab => tab.FolderId == fixture.Folder).Select(tab => tab.Id)];
 
         var copied = Assert.IsType<CopyLinkUrls>(Assert.Single(Run(SelectionMenuAction.CopyLinks)));
         Assert.Equal(4, copied.Links.Count);
         Assert.Contains(copied.Links, link => link.CleanedUrl == "https://filed.example/");
-        foreach (var action in new[] { SelectionMenuAction.Duplicate, SelectionMenuAction.Delete, SelectionMenuAction.Archive }) {
-            var refused = Assert.IsType<ShowRejectionNotice>(Assert.Single(Run(action)));
-            Assert.IsType<SelectionHoldsFolders>(refused.Rejection);
-        }
+        var copies = Assert.IsType<ReselectSidebarItems>(Assert.Single(Run(SelectionMenuAction.Duplicate)));
+        Assert.Equal(4, copies.TabIds.Count);
+        Assert.Equal([fixture.Filed], Filed());
+        Run(SelectionMenuAction.SeparateSplits);
+        Assert.Null(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Single(tab => tab.Id == fixture.Second).SplitGroupId);
+        Run(SelectionMenuAction.Pin);
+        Assert.Empty(Filed());
+        Assert.DoesNotContain(SelectionMenuAction.NewGroup, Actions<SelectionMenuChoice, SelectionMenuAction>(
+            fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [], [fixture.SavedFolder])),
+            choice => choice.Action));
+    }
+
+    /// Folders that hold no tab can still be deleted together, by a row that
+    /// counts none, while what acts on their tabs stays off their menu.
+    [Fact]
+    public void EmptyPickedFoldersCanBeDeleted() {
+        using var fixture = MenuFixture.Build();
+        Guid[] picks = [Guid.NewGuid(), Guid.NewGuid()];
+        foreach (var pick in picks)
+            fixture.Device.Send(new CreateFolder(fixture.Workspace, fixture.Space, pick, TabPlacement.Saved, ParentId: null, "Later",
+                Color: null, Symbol: null, [], LeavesSplits: false));
+        var rows = fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [], picks)).Rows
+            .OfType<MenuActionRow>().ToArray();
+
+        Assert.DoesNotContain(rows, row => row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.Archive);
+        var delete = Assert.Single(rows, row => row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.Delete);
+        Assert.Equal(MenuLabel.Delete.Plain(), delete.Title);
+        Assert.True(delete.IsEnabled);
+        fixture.Choose(delete.Choice);
+        Assert.DoesNotContain(fixture.Device.Authority.Current.Space(fixture.Space)!.Folders, folder => picks.Contains(folder.Id));
+    }
+
+    /// Picked folders go whole: to another Space with their tabs, or into the
+    /// archive, from where one Undo puts folders and tabs back in place, a
+    /// saved tab at the address it was saved with and a folder that held
+    /// nothing too. What was saved comes back under new identities.
+    [Fact]
+    public void PickedFoldersMoveAndArchiveWholeAndOneUndoBringsThemBack() {
+        using var fixture = MenuFixture.Build();
+        var nested = Guid.NewGuid();
+        fixture.Device.Send(new CreateFolder(fixture.Workspace, fixture.Space, nested, TabPlacement.Saved, fixture.SavedFolder, "Later",
+            Color: null, Symbol: null, [], LeavesSplits: false));
+        SpaceState Space(Guid spaceId) => fixture.Device.Authority.Current.Space(spaceId)!;
+        string? Folder(Guid? id) => Space(fixture.Space).Folders.SingleOrDefault(folder => folder.Id == id)?.Title;
+        IReadOnlyList<(string?, TabPlacement, string?, Guid?, string?)> Tabs() => [.. Space(fixture.Space).Tabs
+            .Select(tab => (tab.Url, tab.Placement, Folder(tab.FolderId), tab.SplitGroupId, tab.SavedUrl))];
+        IReadOnlyList<(string, TabPlacement, string?)> Folders() => [.. Space(fixture.Space).Folders
+            .Select(folder => (folder.Title, folder.Location, Folder(folder.ParentId)))];
+        fixture.Device.Send(new FileTabs(fixture.Workspace, fixture.Window, fixture.Space, Picking(fixture.Saved), TabPlacement.Saved,
+            fixture.SavedFolder, BeforeTabId: null, BeforeFolderId: null, LeavesSplits: false));
+        Guid[] picks = [fixture.SavedFolder, fixture.Folder, fixture.Group];
+        var (tabs, folders, shown) = (Tabs(), Folders(), fixture.Device.Tab(fixture.Window, fixture.Space));
+
+        var archive = SelectionRow(fixture, [fixture.Shown], picks, SelectionMenuAction.Archive);
+        var held = Space(fixture.Space).Tabs.Select(tab => tab.Id).ToHashSet();
+        var undo = Assert.Single(PlatformActionsIn(fixture.Choose(archive)).OfType<OfferClearUndo>());
+        held.ExceptWith(Space(fixture.Space).Tabs.Select(tab => tab.Id));
+        Assert.Superset(new HashSet<Guid> { fixture.Shown, fixture.Saved, fixture.Filed, fixture.Grouped }, held);
+        Assert.Equal(MenuLabel.TabsArchived.WithCount(held.Count), undo.Message);
+        Assert.Empty(Space(fixture.Space).Folders);
+        var restored = fixture.Device.Send(new RestoreClearedTabs(fixture.Workspace, fixture.Window, fixture.Space, undo.ClearId));
+        Assert.Equal(tabs, Tabs());
+        Assert.Equal(folders, Folders());
+        Assert.Equal([fixture.Saved], restored.OfType<TabCopied>().Select(copy => copy.SourceTabId));
+        Assert.Equal(shown, fixture.Device.Tab(fixture.Window, fixture.Space));
+        picks = [Space(fixture.Space).Folders.Single(folder => folder.Location.IsDurable && folder.ParentId is null).Id, fixture.Folder,
+            fixture.Group];
+
+        var menu = fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [fixture.Shown], picks));
+        fixture.Choose(Assert.Single(Choosable(menu.Rows), row => row.Choice is SelectionToSpaceChoice { DestinationSpaceId: var id }
+            && id == fixture.OtherSpace).Choice);
+        Assert.Empty(Space(fixture.Space).Folders);
+        var moved = Space(fixture.OtherSpace);
+        Assert.Superset(folders.Select(folder => folder.Item1).ToHashSet(), moved.Folders.Select(folder => folder.Title).ToHashSet());
+        Assert.Contains(moved.Folders, folder => folder.Title == "Later" && folder.ParentId is not null);
+        Guid? Holder(Guid tabId) => moved.Tabs.Single(tab => tab.Id == tabId).FolderId;
+        Assert.Null(Holder(fixture.Shown));
+        Assert.Equal(moved.Folders.Single(folder => folder.Title == "Work").Id, Holder(fixture.Filed));
     }
 
     /// Duplicating picks selects the copies; filing them into a folder or
-    /// pinning them keeps the same picks, folders too; deleting them clears
-    /// the selection. Each names the revision the choice came from.
+    /// pinning them keeps the same picks, folders too; deleting or archiving
+    /// them clears the selection, and archiving then offers to take it back.
+    /// Each names the revision the choice came from.
     [Fact]
     public void ActingOnASelectionAsksTheWindowToSelectExactlyWhatTheRowLeaves() {
         const int revision = 7;
@@ -756,6 +833,24 @@ public sealed class MenuTests {
             Assert.Equal([new ClearSidebarSelection(fixture.Space, revision)], PlatformActionsIn(fixture.Choose(delete, revision)));
             Assert.DoesNotContain(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs,
                 tab => tab.Id == fixture.Shown || tab.Id == fixture.Pinned);
+        }
+        using (var fixture = MenuFixture.Build()) {
+            IReadOnlyList<Guid> Tabs() => [.. fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Select(tab => tab.Id)];
+            var before = Tabs();
+            var archive = SelectionRow(fixture, [fixture.Shown, fixture.Filed], [], SelectionMenuAction.Archive);
+            var archived = PlatformActionsIn(fixture.Choose(archive, revision));
+            var undo = Assert.Single(archived.OfType<OfferClearUndo>());
+            IReadOnlyList<PlatformAction> expected = [
+                new ClearSidebarSelection(fixture.Space, revision),
+                new OfferClearUndo(fixture.Space, undo.ClearId, MenuLabel.TabsArchived.WithCount(2), undo.ArchivedBy, KeepsShownTab: false)
+            ];
+            Assert.Equal(expected, archived);
+            Assert.DoesNotContain(Tabs(), tabId => tabId == fixture.Shown || tabId == fixture.Filed);
+            var after = Tabs();
+            fixture.Device.Send(new RestoreClearedTabs(fixture.Workspace, fixture.Window, fixture.Space, undo.ClearId));
+            Assert.Equal(before, Tabs());
+            fixture.Choose(undo.ArchivedBy!, revision);
+            Assert.Equal(after, Tabs());
         }
     }
 
@@ -845,7 +940,8 @@ public sealed class MenuTests {
     }
 
     /// A surface leaves out what it cannot carry out: one that picks no items
-    /// offers no selection rows.
+    /// offers no selection rows, and one that picks by tapping starts that
+    /// from the row in place of adding to a selection.
     [Fact]
     public void ASurfaceIsOfferedOnlyTheRowsItCanCarryOut() {
         using var fixture = MenuFixture.Build();
@@ -861,6 +957,87 @@ public sealed class MenuTests {
         FolderMenuAction[] absentFromFolder = [FolderMenuAction.AddToSelection, FolderMenuAction.SelectAllItems];
         Assert.DoesNotContain(folder, absentFromFolder.Contains);
         Assert.Contains(FolderMenuAction.DeleteFolder, folder);
+
+        var touch = new SidebarMenuSurface(PicksByTapping: true);
+        tab = Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window,
+            fixture.Space, fixture.Shown, InterfaceLayoutDirection.LeftToRight, Surface: touch)), choice => choice.Action);
+        Assert.Equal(TabMenuAction.Select, tab[0]);
+        Assert.DoesNotContain(tab, absent.Contains);
+        folder = Actions<FolderMenuChoice, FolderMenuAction>(fixture.Answer(new FolderContextMenu(fixture.Workspace,
+            fixture.Window, fixture.Space, fixture.Folder, touch)), choice => choice.Action);
+        Assert.Equal(FolderMenuAction.Select, folder[0]);
+        Assert.DoesNotContain(folder, absentFromFolder.Contains);
+
+        IReadOnlyList<SplitGroupMenuAction> Split(SidebarMenuSurface? surface) => Actions<SplitGroupMenuChoice, SplitGroupMenuAction>(
+            fixture.Answer(new SplitGroupContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Split, surface)),
+            choice => choice.Action);
+        Assert.Equal(SplitGroupMenuAction.Select, Split(touch)[0]);
+        Assert.DoesNotContain(SplitGroupMenuAction.Select, Split(surface: null));
+
+        var select = new TabMenuChoice(fixture.Workspace, fixture.Space, fixture.Shown, TabMenuAction.Select);
+        Assert.Empty(fixture.Choose(select));
+        Assert.Equal([new AddTabToSidebarSelection(fixture.Space, fixture.Shown)],
+            PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(select, fixture.Context(), touch))));
+    }
+
+    /// The bar over the picks holds its five buttons whatever is picked. All
+    /// are off, and do nothing when sent, while nothing is picked and once the
+    /// Space locks. A saved folder alone leaves nothing to save, and still
+    /// moves, archives and offers more. Saving
+    /// open tabs picked beside a saved one leaves that one in its folder.
+    /// Archiving picked tabs clears the selection and offers to take it back.
+    [Fact]
+    public void TheSelectionBarKeepsItsButtonsAndItsArchiveOffersUndo() {
+        const int revision = 7;
+        using var fixture = MenuFixture.Build(DevicePlatform.Mobile);
+        SelectionBarAnswer Bar(IReadOnlyList<Guid> tabIds, IReadOnlyList<Guid> folderIds) {
+            var bar = fixture.Device.Query(new SelectionBar(fixture.Workspace, fixture.Window, fixture.Space, tabIds, folderIds));
+            Assert.Equal(5, bar.Rows.Count);
+            return bar;
+        }
+        void ActsOnNothing(SelectionBarAnswer bar) {
+            Assert.Equal(MenuLabel.SelectTabs.Plain(), bar.Title);
+            Assert.All(bar.Rows.OfType<MenuSubmenuRow>(), row => Assert.False(row.IsEnabled));
+            Assert.All(Choosable(bar.Rows), row => {
+                Assert.False(row.IsEnabled);
+                Assert.Empty(fixture.Choose(row.Choice));
+            });
+        }
+
+        ActsOnNothing(Bar([], []));
+
+        var folder = Bar([], [fixture.SavedFolder]);
+        Assert.Equal(MenuLabel.ItemsSelected.WithCount(1), folder.Title);
+        Assert.Equal([false, true], folder.Rows.OfType<MenuActionRow>().Select(row => row.IsEnabled));
+        Assert.All(folder.Rows.OfType<MenuSubmenuRow>(), row => Assert.True(row.IsEnabled));
+        bool OffersNewGroup(Guid folderId) => Choosable(Bar([], [folderId]).Rows).Single(row =>
+            row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.NewGroup).IsEnabled;
+        Assert.Equal(MenuLabel.TabsSelected.WithCount(1), Bar([], [fixture.Group]).Title);
+        Assert.True(OffersNewGroup(fixture.Group));
+        Assert.False(OffersNewGroup(fixture.SavedFolder));
+
+        (TabPlacement, Guid?) Home(Guid tabId) {
+            var tab = fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Single(tab => tab.Id == tabId);
+            return (tab.Placement, tab.FolderId);
+        }
+        fixture.Device.Send(new FileTabs(fixture.Workspace, fixture.Window, fixture.Space, Picking(fixture.Saved), TabPlacement.Saved,
+            fixture.SavedFolder, BeforeTabId: null, BeforeFolderId: null, LeavesSplits: false));
+        var save = Assert.IsType<MenuActionRow>(Bar([fixture.Saved, fixture.Grouped], []).Rows[0]);
+        Assert.True(save.IsEnabled);
+        fixture.Choose(save.Choice);
+        Assert.Equal((TabPlacement.Saved, null), Home(fixture.Grouped));
+        Assert.Equal((TabPlacement.Saved, fixture.SavedFolder), Home(fixture.Saved));
+
+        var tabs = Bar([fixture.Shown, fixture.Filed], []);
+        Assert.Equal(MenuLabel.TabsSelected.WithCount(2), tabs.Title);
+        var archive = Choosable(tabs.Rows).Single(row => row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.Archive);
+        Assert.True(archive.IsEnabled);
+        var archived = PlatformActionsIn(fixture.Choose(archive.Choice, revision));
+        Assert.Contains(new ClearSidebarSelection(fixture.Space, revision), archived);
+        Assert.Contains(archived.OfType<OfferClearUndo>(), undo => undo.Message == MenuLabel.TabsArchived.WithCount(2));
+
+        fixture.Device.Send(new SetSpaceAccess(fixture.Workspace, fixture.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        ActsOnNothing(Bar([fixture.Second, fixture.Third], []));
     }
 
     /// Unloading a mixed selection on a platform that keeps its tabs' pages

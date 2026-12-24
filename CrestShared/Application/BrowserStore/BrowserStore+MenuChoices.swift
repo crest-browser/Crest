@@ -49,14 +49,23 @@ extension BrowserStore {
             case .clearSidebarSelection(let clearing):
                 selection(ifUnchangedSince: clearing.expectedRevision)?.clear()
             case .reselectSidebarItems(let items):
-                let units =
-                    items.tabIDs.map { [BrowserSelectionItemID.tab($0)] }
-                    + items.folderIDs.map { [BrowserSelectionItemID.folder($0)] }
-                selection(ifUnchangedSince: items.expectedRevision)?.selectAll(units: units)
+                reselect(items)
             case .showRejectionNotice(let notice): explain(notice.rejection)
             default: break
             }
         }
+    }
+
+    /// Keeps what a row moved selected where it landed. Picking in a mode of
+    /// its own is done once a row has moved its picks.
+    private func reselect(_ items: ReselectSidebarItems) {
+        guard let selection = selection(ifUnchangedSince: items.expectedRevision) else { return }
+        guard !selection.isPicking else {
+            selection.clear()
+            return
+        }
+        let picks = items.tabIDs.map(BrowserSelectionItemID.tab) + items.folderIDs.map(BrowserSelectionItemID.folder)
+        selection.selectAll(units: picks.map { [$0] })
     }
 
     /// The window's selection, unless the person changed it since `revision`.

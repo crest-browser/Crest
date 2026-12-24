@@ -16,6 +16,35 @@ extension SpaceModel {
 
     // MARK: - Actions - Reading
 
+    /// The rows the sidebar's list draws, from its top: the saved section
+    /// while it is open, then the open one, each with the inside of every open
+    /// folder. Open tabs that stand as cards list no folder's inside: a group
+    /// is one card.
+    func listedRows(showsSavedTabs: Bool, showsCards: Bool = false) -> [SidebarRow] {
+        (showsSavedTabs ? listedRows(in: .saved) : [])
+            + (showsCards ? sidebar.section(.current).rows : listedRows(in: .current))
+    }
+
+    /// The rows of one section, each with the inside of every open folder.
+    func listedRows(in section: TabPlacement) -> [SidebarRow] {
+        func walk(_ list: SidebarListModel) -> [SidebarRow] {
+            list.rows.flatMap { row in
+                let isOpen = row.kind.opensList && folders.model(row.id)?.isCollapsed == false
+                return [row] + (isOpen ? walk(sidebar.inside(row.id)) : [])
+            }
+        }
+        return walk(sidebar.section(section))
+    }
+
+    /// Where among `rows` the list draws the tab: in its own row or its
+    /// split's, or in the folder around it that hides them, as a closed one
+    /// or a card does. Nil when none of them draws it.
+    func place(of tab: TabStateModel, in rows: [SidebarRow]) -> Int? {
+        rows.firstIndex { $0.id == tab.id || $0.members.contains(tab.id) }
+            ?? folderChain(from: tab.folderID).lazy
+            .compactMap { folder in rows.firstIndex { $0.id == folder.id } }.first
+    }
+
     /// The members of the split the sidebar shows as one row, in order, or
     /// none when it shows no such row.
     func splitMembers(of groupID: UUID) -> [TabStateModel] {

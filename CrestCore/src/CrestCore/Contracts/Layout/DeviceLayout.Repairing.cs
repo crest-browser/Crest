@@ -18,7 +18,7 @@ public sealed partial record DeviceLayout {
     internal DeviceLayout Repaired(WindowButtonsRule buttons) {
         if (Problem(buttons) is null) return this;
         HashSet<LayoutPart> placed = [];
-        var offered = Revising(piece => buttons.Offers(piece.Kind) ? piece : null);
+        var offered = Offered(buttons);
         var layout = this with { Regions = [.. LayoutEdge.All.Select(edge => Repaired(offered.Region(edge), placed))] };
         layout = layout with { Corners = [.. offered.Corners.Select(corner => layout.Repaired(corner, placed))] };
         foreach (var kind in Required(buttons).Where(kind => !placed.Contains(new(kind))))
@@ -28,6 +28,10 @@ public sealed partial record DeviceLayout {
             layout = layout.Placing(LayoutPiece.Running(Guid.NewGuid(), BrowserCommand.ShowSiteControls), buttons);
         return layout.Pruned();
     }
+
+    /// This layout without the pieces the platform doesn't offer, where
+    /// `buttons` say how it stands the window's.
+    internal DeviceLayout Offered(WindowButtonsRule buttons) => Revising(piece => buttons.Offers(piece.Kind) ? piece : null);
 
     /// `region` at a width or a depth it may keep, holding each of its items
     /// as it may stand there, `placed` the parts the layout holds so far.

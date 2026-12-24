@@ -4,14 +4,13 @@ import Foundation
 
 extension AddTabToSidebarSelection {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
-        turn.browser.tabMultiSelection.add(.tab(tabID), units: BrowserSidebarSelection.itemUnits(in: turn.browser))
+        turn.addToSelection(.tab(tabID))
     }
 }
 
 extension AddFolderToSidebarSelection {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
-        turn.browser.tabMultiSelection.add(
-            .folder(folderID), units: BrowserSidebarSelection.itemUnits(in: turn.browser))
+        turn.addToSelection(.folder(folderID))
     }
 }
 

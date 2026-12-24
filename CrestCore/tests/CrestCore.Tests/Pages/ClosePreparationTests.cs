@@ -314,7 +314,7 @@ public sealed class ClosePreparationTests {
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
         var cleared = app.Drain();
-        Assert.Contains(new OfferClearUndo(fixture.Space, clear, KeepsShownTab: false), PlatformActionsIn(cleared));
+        Assert.Contains(new OfferClearUndo(fixture.Space, clear, MenuLabel.TabsCleared.Plain(), ArchivedBy: null, KeepsShownTab: false), PlatformActionsIn(cleared));
         Assert.Contains(new PageRemoved(page), cleared);
         Assert.Equal(new ClosePage(page, KeepsState: true), binding.Commands[^1]);
         Assert.DoesNotContain(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
@@ -519,7 +519,7 @@ public sealed class ClosePreparationTests {
 
         host.App.Send(new ClearCurrentTabs(host.Workspace, Guid.NewGuid(), host.Space, clear));
         var cleared = host.Answer(page, leaves: true);
-        Assert.Equal(new PlatformActionRequested(host.Window, new OfferClearUndo(host.Space, clear, KeepsShownTab: false)),
+        Assert.Equal(new PlatformActionRequested(host.Window, new OfferClearUndo(host.Space, clear, MenuLabel.TabsCleared.Plain(), ArchivedBy: null, KeepsShownTab: false)),
             Assert.Single(cleared.OfType<PlatformActionRequested>()));
         Assert.DoesNotContain(tab, host.TabIds);
     }

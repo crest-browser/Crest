@@ -51,6 +51,20 @@ extension CarryOnSpace {
     var surfaceZone: CarryZoneTarget? { .carrySpaceZone(CarrySpaceZone(spaceID: spaceID)) }
 }
 
+extension CarryOnSaved {
+    // MARK: - Variables
+
+    var insertion: CarryInsert? { nil }
+
+    var splitInsertion: CarryIntoSplit? { nil }
+
+    /// A lift let go on the place that saves it glides in there and fades, for
+    /// its new row may not be in view.
+    var landsOnSurface: Bool { true }
+
+    var surfaceZone: CarryZoneTarget? { .carrySavedZone(CarrySavedZone()) }
+}
+
 extension CarryOnTab {
     // MARK: - Variables
 
@@ -74,6 +88,7 @@ extension CarryTarget {
         case .carryIntoFolder(let target): target.insertion
         case .carryIntoSplit(let target): target.insertion
         case .carryOnSpace(let target): target.insertion
+        case .carryOnSaved(let target): target.insertion
         case .carryOnTab(let target): target.insertion
         }
     }
@@ -85,6 +100,7 @@ extension CarryTarget {
         case .carryIntoFolder(let target): target.splitInsertion
         case .carryIntoSplit(let target): target.splitInsertion
         case .carryOnSpace(let target): target.splitInsertion
+        case .carryOnSaved(let target): target.splitInsertion
         case .carryOnTab(let target): target.splitInsertion
         }
     }
@@ -98,6 +114,7 @@ extension CarryTarget {
         case .carryIntoFolder(let target): target.landsOnSurface
         case .carryIntoSplit(let target): target.landsOnSurface
         case .carryOnSpace(let target): target.landsOnSurface
+        case .carryOnSaved(let target): target.landsOnSurface
         case .carryOnTab(let target): target.landsOnSurface
         }
     }
@@ -110,6 +127,7 @@ extension CarryTarget {
         case .carryIntoFolder(let target): target.surfaceZone
         case .carryIntoSplit(let target): target.surfaceZone
         case .carryOnSpace(let target): target.surfaceZone
+        case .carryOnSaved(let target): target.surfaceZone
         case .carryOnTab(let target): target.surfaceZone
         }
     }

@@ -25,8 +25,8 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset TabStrip = new(name: "tabStrip", title: "Tab Strip", note: "No sidebar, tabs in a row",
         symbol: "rectangle.split.3x1", regions: (_, buttons) => [
             new(LayoutEdge.Top, 2, false, [
-                Row(Bar(buttons.Lead), Navigation(), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Widgets),
-                    Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false), Bar(BrowserCommand.ToggleLibrary)),
+                Row([.. Lead(buttons), Navigation(), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Widgets),
+                    Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false), Bar(BrowserCommand.ToggleLibrary)]),
                 Row(Bar(LayoutPieceKind.PinnedTabs, units: 4), Bar(LayoutPieceKind.OpenTabs))
             ])
         ]);
@@ -37,8 +37,8 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar(buttons.Lead), Bar(BrowserCommand.ToggleSidebar), Navigation(), Bar(LayoutPieceKind.AddressField),
-                    Bar(LayoutPieceKind.PinnedExtensions), Bar(BrowserCommand.ToggleLibrary))
+                Row([.. Lead(buttons), Bar(BrowserCommand.ToggleSidebar), Navigation(), Bar(LayoutPieceKind.AddressField),
+                    Bar(LayoutPieceKind.PinnedExtensions), Bar(BrowserCommand.ToggleLibrary)])
             ])
         ]);
 
@@ -103,8 +103,9 @@ public sealed class LayoutPreset {
     /// The preset's layout to replace `shown`, its sidebar on `primary`, at
     /// `revision`, where `buttons` say how the platform stands the window's.
     /// Each piece and row takes the identity `shown` hands on to it, and any
-    /// other a new one, each group stays together, and the address field keeps
-    /// the buttons it holds.
+    /// other a new one, each group stays together, the address field keeps
+    /// the buttons it holds, and a piece the platform doesn't offer is left
+    /// out.
     internal DeviceLayout Layout(LayoutEdge primary, long revision, DeviceLayout shown, WindowButtonsRule buttons) {
         var filled = KeepingGroups(regions(primary, buttons), shown);
         var identities = new LayoutIdentities(shown);
@@ -112,7 +113,7 @@ public sealed class LayoutPreset {
             .. LayoutEdge.All.Select(edge => filled.FirstOrDefault(region => region.Edge == edge) is { } region
                 ? region with { Items = [.. region.Items.Select(item => item.Identified(identities))] }
                 : new LayoutRegion(edge, 0, false, []))
-        ], buttons.Corners(filled));
+        ], buttons.Corners(filled)).Offered(buttons);
         return HoldingButtons(layout, shown);
     }
 
@@ -138,7 +139,7 @@ public sealed class LayoutPreset {
     /// `layout` with its address field holding the buttons `shown`'s does, less
     /// any `layout` places itself, and the Site Controls where it would
     /// otherwise show them nowhere.
-    private static DeviceLayout HoldingButtons(DeviceLayout layout, DeviceLayout shown) {
+    internal static DeviceLayout HoldingButtons(DeviceLayout layout, DeviceLayout shown) {
         if (shown.Pieces().FirstOrDefault(piece => piece.Holds is not null) is not { Holds: { } held }
             || layout.Pieces().FirstOrDefault(piece => piece.Kind.HoldsButtons) is not { } field) return layout;
         var placed = layout.Pieces().SelectMany(piece => piece.Parts).ToHashSet();
@@ -158,7 +159,7 @@ public sealed class LayoutPreset {
     /// sidebar's own button stands at its foot, in the Space manager's place,
     /// it stands toward the page, and the Library toward the window's edge.
     internal static IReadOnlyList<LayoutRegion> Today(LayoutEdge primary, bool fieldOnTop, WindowButtonsRule buttons) {
-        LayoutPiece[] lead = [Bar(buttons.Lead)];
+        var lead = Lead(buttons);
         LayoutPiece[] foot = [Bar(BrowserCommand.ToggleLibrary), Bar(LayoutPieceKind.SpaceSwitcher),
             Bar(buttons.TogglesSidebarAtFoot ? BrowserCommand.ToggleSidebar : BrowserCommand.ShowSpaces)];
         // With the field and navigation in the bar, a head without the
@@ -186,6 +187,10 @@ public sealed class LayoutPreset {
     /// wherever a layout places them side by side.
     private static LayoutPiece Navigation() =>
         LayoutPiece.Grouping(Guid.NewGuid(), LayoutSplit.Line, BrowserCommand.Back, BrowserCommand.Forward, BrowserCommand.ReloadOrStop);
+
+    /// The piece that starts the window's top edge, or none where the rule
+    /// for the window's buttons names none.
+    private static LayoutPiece[] Lead(WindowButtonsRule buttons) => buttons.Lead is { } kind ? [Bar(kind)] : [];
 
     /// The sidebar's own button, where today's chrome stands it at the
     /// sidebar's foot.

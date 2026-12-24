@@ -17,13 +17,17 @@ internal abstract class WindowButtonsRule {
     /// outside the layout.
     public static readonly WindowButtonsRule Caption = new CaptionWindowButtons();
 
+    /// iPhone and iPad's rule: the system stands the buttons, outside the
+    /// layout.
+    public static readonly WindowButtonsRule System = new SystemWindowButtons();
+
     #endregion
 
     #region Abstract Methods
 
     /// The kind of piece that starts the window's top edge in every layout
-    /// Crest makes.
-    public abstract LayoutPieceKind Lead { get; }
+    /// Crest makes, or null where nothing has to lead it.
+    public abstract LayoutPieceKind? Lead { get; }
 
     /// Whether the sidebar's own button stands at its foot in today's chrome,
     /// as it does where the window's buttons aren't beside it at the head.

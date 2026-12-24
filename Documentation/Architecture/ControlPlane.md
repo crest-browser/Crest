@@ -708,7 +708,7 @@ core no longer hosts, or that another engine hosts, changes nothing.
   nothing. WebKit loads the window's own request there, keeping its method,
   body and referrer, and offers a `window.open()` with no address as
   `about:blank`. A tab's offer becomes a new
-  tab beside the tab, in its Space and window. Anything else joins the
+  tab where links open, in the tab's Space and window. Anything else joins the
   window's reserved Space, or else the Space it shows, after the tab it shows.
   The core refuses an offer for a locked or deleting Space, one of another
   profile, a closed window or a full Space, with `RejectOfferedPage`.

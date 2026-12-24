@@ -474,6 +474,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
             }
             .disabled(selectedCredentialIDs.isEmpty || credentials.isDeletingSelection)
         }
+        .crestFormRowButtons()
     }
 
     /// The sites the Space never offers to save a password for, each with a
@@ -492,6 +493,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                         }
                         .accessibilityIdentifier("allow-saving-\(site.host)")
                     }
+                    .crestFormRowButtons()
                 }
             }
         }
@@ -584,6 +586,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
             }
             .accessibilityIdentifier("remove-unreadable-passwords")
         }
+        .crestFormRowButtons()
     }
 
     // MARK: - Derived state
@@ -751,7 +754,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
     private func openChangePasswordPage(for origin: CredentialOrigin, in spaceID: UUID) {
         guard let url = URL(string: "\(origin.description)/.well-known/change-password") else { return }
         credentialDetailRequest = nil
-        _ = browser.openNewTab(url: url, in: spaceID)
+        browser.openLink(url, in: spaceID)
     }
 
     private func moveSelectedCredentials(to destination: UUID) {

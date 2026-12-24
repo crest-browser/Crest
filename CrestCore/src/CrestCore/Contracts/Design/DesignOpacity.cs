@@ -23,6 +23,9 @@ public sealed class DesignOpacity {
     /// The outline round a group that holds the shown tab, such as a split.
     public static readonly DesignOpacity ShownGroupBorder = new(name: "shownGroupBorder", alpha: 0.22);
 
+    /// The line between two of a split's tabs that share one row.
+    public static readonly DesignOpacity SplitDivider = new(name: "splitDivider", alpha: 0.24);
+
     /// The subtle shadow beneath a selected interactive control.
     public static readonly DesignOpacity SelectionShadow = new(name: "selectionShadow", alpha: 0.08);
 
@@ -148,6 +151,10 @@ public sealed class DesignOpacity {
     /// The white stroke over a pointer Peek's page edge.
     public static readonly DesignOpacity PeekBorder = new(name: "peekBorder", alpha: 0.16);
 
+    /// The shade a card of a pile casts on the one under it, strong enough that a white page there does not show as
+    /// white corners beside the card on top.
+    public static readonly DesignOpacity CardPileShade = new(name: "cardPileShade", alpha: 0.55);
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
@@ -156,7 +163,7 @@ public sealed class DesignOpacity {
         StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
         CompletionRest, CompletionPeak, FailurePlate, QuietButtonRest, QuietButtonHover, QuietButtonPress,
         ProminentButtonRest, ProminentButtonPress, PeekScrim, OpaquePeekScrim, PeekBorder,
-        ShownGroupBorder, Scrim, WindowOutline, ProgressTrack, QuietChromeSurface
+        ShownGroupBorder, Scrim, WindowOutline, ProgressTrack, QuietChromeSurface, SplitDivider, CardPileShade
     ];
 
     #endregion

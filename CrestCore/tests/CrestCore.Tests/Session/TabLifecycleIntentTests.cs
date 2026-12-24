@@ -374,6 +374,45 @@ public sealed class TabLifecycleIntentTests {
         Assert.Equal([fixture.Resident, .. routed], device.Authority.Current.Spaces[1].Tabs.Select(tab => tab.Id));
     }
 
+    /// While new tabs open at an end of the list, New Tab brings the Space's
+    /// unused Start Page to that end from where later tabs left it, also when
+    /// the window shows it already. One in a folder new tabs don't open in
+    /// stays there, and a new one opens at that end.
+    [Theory]
+    [InlineData("top")]
+    [InlineData("bottom")]
+    public void NewTabBringsTheUnusedStartPageToTheEndNewTabsOpenAt(string end) {
+        var fixture = new BatchSpace();
+        using var device = new TestDevice(fixture.Session);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Open));
+        var position = NewTabPosition.Named(end)!;
+        device.Send(new SetAppPreferences(device.Workspace, AppPreferences.Default with { NewTabPosition = position }));
+        void NewTab(Guid id) => device.Send(new ShowStartPage(device.Workspace, window, fixture.Space, id, OutsideSplits: false,
+            PlacesAsNewTab: true));
+        void FollowLink(bool shows) => device.Send(new OpenTab(device.Workspace, window, fixture.Space, Guid.NewGuid(),
+            new TabContent("https://link.example/", View: null, Title: null), TabPlacement.Current, AfterTabId: null, shows, TabOpening.Link));
+        Guid[] Row() => [.. device.Authority.Current.Spaces[0].Tabs.Where(tab => tab.Placement == TabPlacement.Current).Select(tab => tab.Id)];
+        Guid AtEnd() => position == NewTabPosition.Top ? Row()[0] : Row()[^1];
+
+        var start = Guid.NewGuid();
+        NewTab(start);
+        foreach (var leaves in new[] { true, false }) {
+            FollowLink(shows: leaves);
+            Assert.NotEqual(start, AtEnd());
+            NewTab(Guid.NewGuid());
+            Assert.Equal(start, device.Tab(window, fixture.Space));
+            Assert.Equal(start, AtEnd());
+        }
+
+        device.Send(new MoveTab(device.Workspace, fixture.Space, start, TabPlacement.Current, fixture.OpenFolder, null, LeavesSplit: false));
+        device.Send(new ShowTab(window, fixture.Space, fixture.Last));
+        var fresh = Guid.NewGuid();
+        NewTab(fresh);
+        Assert.Equal(fresh, device.Tab(window, fixture.Space));
+        Assert.Equal(fresh, AtEnd());
+        Assert.Equal(fixture.OpenFolder, device.Authority.Current.Spaces[0].Tabs.Single(tab => tab.Id == start).FolderId);
+    }
+
     /// Copies of several selected tabs go to the end of the open tabs, or,
     /// while new tabs open after the current tab, each after its own source: a
     /// split's together after the whole split, those of a folder's tabs in the
@@ -633,6 +672,43 @@ public sealed class TabLifecycleIntentTests {
         device.Send(new RestoreClearedTabs(device.Workspace, window, fixture.Space, all));
         Assert.Equal(restored.Tabs.Select(tab => tab.Id), device.Authority.Current.KnownSpace(fixture.Space).Tabs.Select(tab => tab.Id));
         Assert.Equal(fixture.Open, device.Tab(window, fixture.Space));
+    }
+
+    /// Archiving a group's tabs together and taking it back puts each where it
+    /// stood, in its group and split. The window goes back to the tab it
+    /// showed only when that tab was archived too: a person who has moved on
+    /// from a tab that stayed is left where they are.
+    [Fact]
+    public void TakingBackAnArchivedGroupPutsItsTabsBackAndMovesTheWindowOnlyToATabThatWent() {
+        var fixture = new BatchSpace();
+        using var device = new TestDevice(fixture.Session);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Right));
+        device.Send(new SetFolderGroup(device.Workspace, fixture.Space, fixture.OpenFolder, IsGroup: true));
+        device.Send(new FileTabs(device.Workspace, window, fixture.Space, Picking(fixture.Left, fixture.Right), TabPlacement.Current,
+            FolderId: fixture.OpenFolder, BeforeTabId: null, BeforeFolderId: null, LeavesSplits: false));
+        var before = device.Authority.Current.KnownSpace(fixture.Space);
+
+        void ArchiveAndTakeBack(Guid shown, Guid movedOnTo, Guid shownAfter) {
+            var archive = Guid.NewGuid();
+            device.Send(new ShowTab(window, fixture.Space, shown));
+            device.Send(new CloseTabs(device.Workspace, window, fixture.Space, Picking(fixture.Filed, fixture.Left, fixture.Right),
+                archive));
+            var archived = device.Authority.Current.KnownSpace(fixture.Space);
+            Assert.Equal([fixture.Pinned, fixture.Saved, fixture.Open, fixture.Last], archived.Tabs.Select(tab => tab.Id));
+            Assert.DoesNotContain(archived.Folders, folder => folder.Id == fixture.OpenFolder);
+
+            device.Send(new ShowTab(window, fixture.Space, movedOnTo));
+            device.Send(new RestoreClearedTabs(device.Workspace, window, fixture.Space, archive));
+            var restored = device.Authority.Current.KnownSpace(fixture.Space);
+            Assert.Equal(before.Folders, restored.Folders);
+            Assert.Equal(before.SplitGroups, restored.SplitGroups);
+            Assert.Equal(before.Tabs.Select(tab => (tab.Id, tab.FolderId, tab.SplitGroupId)),
+                restored.Tabs.Select(tab => (tab.Id, tab.FolderId, tab.SplitGroupId)));
+            Assert.Equal(shownAfter, device.Tab(window, fixture.Space));
+        }
+
+        ArchiveAndTakeBack(shown: fixture.Right, movedOnTo: fixture.Open, shownAfter: fixture.Right);
+        ArchiveAndTakeBack(shown: fixture.Last, movedOnTo: fixture.Open, shownAfter: fixture.Open);
     }
 
     [Fact]

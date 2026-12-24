@@ -13,8 +13,9 @@ public abstract record SessionIntent(Guid WorkspaceId) : TurnIntent {
     /// against the one it edits, as an import that brings Spaces whole is.
     internal virtual bool ValidatesWholeSession => false;
 
-    /// What a menu asks of its window once a dismissal actually commits.
-    internal PlatformAction? AfterDismissal { get; init; }
+    /// What the intent asks of its window once a dismissal actually commits,
+    /// in order.
+    internal IReadOnlyList<PlatformAction> AfterDismissal { get; init; } = [];
 
     #endregion
 
@@ -51,14 +52,15 @@ public abstract record SessionIntent(Guid WorkspaceId) : TurnIntent {
 
     /// Commits the intent's `Dismissal` for window `windowId` once every page
     /// it takes agrees to go, which is at once where none is asked. The commit,
-    /// the word that the pages may go and then `AfterDismissal`, or
+    /// the word that the pages may go and then each of `AfterDismissal`, or
     /// `afterDismissal` for an intent that names none, reach the platform in
     /// one batch.
     internal void CommitDismissing(CrestApp app, ChangeFeed changes, Guid windowId, PlatformAction? afterDismissal = null) =>
         app.ClosePreparations.DismissTabs(this, windowId, new CoreTurn(app, changes), (answering, dismissal, hearingWindowId) => {
             CommitDismissed(dismissal, windowId, answering);
-            if ((AfterDismissal ?? afterDismissal) is { } action)
-                answering.Changes.Publish(new PlatformActionRequested(hearingWindowId, action));
+            IReadOnlyList<PlatformAction> followUps = AfterDismissal.Count == 0 && afterDismissal is not null
+                ? [afterDismissal] : AfterDismissal;
+            foreach (var action in followUps) answering.Changes.Publish(new PlatformActionRequested(hearingWindowId, action));
         });
 
     /// Commits `dismissal`, whose pages agreed to go, lets go of them, and

@@ -11,7 +11,7 @@ import SwiftUI
 /// window presenting one tab is a one-column split with no dividers and no
 /// focus ring.
 ///
-/// Three conventions the callers depend on:
+/// Four conventions the callers depend on:
 ///
 /// - The outer page insets are applied here, once, so a card can wrap itself in
 ///   `BrowserRootContentSurface` with zero insets of its own and the row still
@@ -34,6 +34,12 @@ import SwiftUI
 ///   the lifted card's host, and the live web view inside it, untouched — and it
 ///   is why the row is already in the order the drop commits before the session
 ///   has heard about it.
+/// - Where the platform lets the row stack its cards
+///   (`browserSplitStacksCards`), slots that don't fit side by side stand one
+///   under another instead, each as wide as the row and all equally tall. Only
+///   the layout around the cards changes, never a card's place in the tree, so
+///   a page keeps what was typed in it, and the widths the person gave the
+///   cards wait until they fit side by side again.
 ///
 /// The row is also the coordinate space every divider drag is measured in. It
 /// declares `BrowserSplitResizeSpace` here, once, because it is the last thing
@@ -86,6 +92,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
     @Environment(\.browserSplitUsesBorderlessFrame) private var borderless
     @Environment(\.browserSplitInterCardGap) private var interCardGap
+    @Environment(\.browserSplitStacksCards) private var stacksCards
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var panelWidthTransaction = BrowserSplitPanelWidthTransaction()
     @State private var cardIdentities = BrowserSplitCardIdentities()
@@ -99,7 +106,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         let cards = cardIdentities.cards(for: members.map(\.id))
         let currentRowInsets = rowInsets
         GeometryReader { proxy in
-            columns(containerWidth: proxy.size.width, cards: cards)
+            columns(in: proxy.size, cards: cards)
         }
         .padding(currentRowInsets)
         .onChange(of: settledCards, initial: true) { _, cards in
@@ -148,12 +155,17 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         }
     }
 
-    private func columns(containerWidth: CGFloat, cards: [UUID: UUID]) -> some View {
-        let widths = slotWidths(containerWidth: containerWidth)
-        let memberWidth = memberContainerWidth(containerWidth: containerWidth)
+    private func columns(in container: CGSize, cards: [UUID: UUID]) -> some View {
+        let stackedHeight = stackedCardHeight(in: container)
+        let isStacked = stackedHeight != nil
+        let widths =
+            isStacked ? slots.map { _ in container.width } : slotWidths(containerWidth: container.width)
+        let memberWidth = memberContainerWidth(containerWidth: container.width)
         return ZStack(alignment: .leading) {
-            cardRow(widths: widths, cards: cards)
-            dividers(cardWidths: widths, containerWidth: memberWidth)
+            cardRow(widths: widths, stackedHeight: stackedHeight, cards: cards)
+            if !isStacked {
+                dividers(cardWidths: widths, containerWidth: memberWidth)
+            }
             if panel != nil, resolvedPlaceholderIndex == nil, liftedTabID == nil,
                 let panelWidth = widths.last, panelWidth > 0
             {
@@ -161,14 +173,25 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
             }
         }
         .coordinateSpace(BrowserSplitResizeSpace.coordinateSpace)
+        // Cards coming to stand one under another, or side by side again,
+        // settle as a card joining or leaving does.
+        .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: isStacked)
+        // The boundary under a finger goes with the dividers, so the widths go
+        // back to those last let go of.
+        .onChange(of: isStacked) { widthTransaction.cancel() }
     }
 
-    private func cardRow(widths: [CGFloat], cards: [UUID: UUID]) -> some View {
-        HStack(spacing: interCardGap) {
+    /// The cards side by side, or one under another at `stackedHeight` each.
+    private func cardRow(widths: [CGFloat], stackedHeight: CGFloat?, cards: [UUID: UUID]) -> some View {
+        let arrangement =
+            stackedHeight == nil
+            ? AnyLayout(HStackLayout(spacing: interCardGap)) : AnyLayout(VStackLayout(spacing: interCardGap))
+        return arrangement {
             ForEach(columns(cards: cards)) { column in
                 columnSlot(
                     column.slot,
-                    width: width(at: column.index, in: widths)
+                    width: width(at: column.index, in: widths),
+                    height: stackedHeight
                 )
                 .zIndex(cardZIndex(for: column.slot))
             }
@@ -184,14 +207,16 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         }
     }
 
-    /// One column: the shared page surface, at the width the row gave it, with
-    /// the adornments only a real member carries.
+    /// One column: the shared page surface, at the width the row gave it and
+    /// the row's own height or its share of a stack's, with the adornments only
+    /// a real member carries.
     @ViewBuilder
     private func columnSlot(
         _ slot: BrowserSplitColumnSlot<Member>,
-        width: CGFloat
+        width: CGFloat,
+        height: CGFloat?
     ) -> some View {
-        let surface = slotSurface(slot).frame(width: width)
+        let surface = slotSurface(slot).frame(width: width, height: height)
 
         switch slot {
         case .member(let member):
@@ -367,6 +392,18 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         )
     }
 
+    /// The height of each card in a stack, an equal share of `container`, or nil
+    /// where the cards stand side by side. The placeholder counts, so a drag
+    /// opens the row its drop leaves, while a row with the extension panel beside
+    /// its cards never stacks them.
+    private func stackedCardHeight(in container: CGSize) -> CGFloat? {
+        let count = slots.count
+        guard stacksCards, panel == nil,
+            BrowserSplitColumnLayout.stacks(cardCount: count, containerWidth: container.width, gap: interCardGap)
+        else { return nil }
+        return max(0, container.height - interCardGap * CGFloat(count - 1)) / CGFloat(count)
+    }
+
     /// One width per slot, placeholder included.
     ///
     /// A drag asks the same arithmetic the drop will: the fractions the joining
@@ -462,4 +499,7 @@ extension EnvironmentValues {
     /// The space between cards: wider where a display's fold runs between
     /// them, so neither page reaches into the crease.
     @Entry var browserSplitInterCardGap = BrowserSplitLayoutMetrics.interCardGap
+    /// Whether cards that don't fit side by side stand one under another,
+    /// rather than running off the row's end.
+    @Entry var browserSplitStacksCards = false
 }

@@ -4,6 +4,7 @@ import {
     type ArchiveChanged,
     type ArchivedTabState,
     type AuthenticationAsked,
+    type BarLayoutChanged,
     type Change,
     type ChangePerformer,
     type DataDeleted,
@@ -503,6 +504,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Replaces the device's appearance preferences. */
     public deviceAppearanceChanged(change: DeviceAppearanceChanged): void {
         this.state.appearance = change.appearance;
+    }
+
+    /** The bar of iPhone and iPad, which the desktop shell does not draw. */
+    public barLayoutChanged(_change: BarLayoutChanged, application: ChangeApplication): void {
+        application.updatesReadModel = false;
     }
 
     /** The Mac's window layout, which the desktop shell does not draw yet. */
