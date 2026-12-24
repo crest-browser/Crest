@@ -60,9 +60,9 @@ extension MobileBrowserPage: WKNavigationDelegate {
             activeNavigation = reload
             return
         }
+        mediaSessionCoordinator?.willCommitDocument()
         if let url = webView.url { reporter.committed(url) }
         zoomSession.committed(webView.url)
-        mediaSessionCoordinator?.didCommitNavigation()
         committedNavigationCount &+= 1
         // A new document drops the supplements that described the old one; a
         // return to history keeps the entries the person may go forward to.

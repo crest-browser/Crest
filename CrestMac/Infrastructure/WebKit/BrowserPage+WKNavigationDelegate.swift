@@ -39,11 +39,11 @@ extension BrowserPage: WKNavigationDelegate {
             activeNavigation = reload
             return
         }
+        mediaSessionCoordinator?.willCommitDocument()
         if let url = webView.url { webKitAdapter?.reporter?.committed(url) }
         zoomSession.committed(webView.url)
         linkHover?.didCommitNavigation()
         linkDrag?.didFinishNavigation()
-        mediaSessionCoordinator?.didCommitNavigation()
         pictureInPicture?.navigationDidCommit()
         committedNavigationCount += 1
         // A new document drops the supplements that described the old one; a

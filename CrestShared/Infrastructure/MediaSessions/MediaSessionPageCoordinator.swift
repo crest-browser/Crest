@@ -30,6 +30,15 @@ final class BrowserMediaSessionPageCoordinator: BrowserMediaSessionEndpoint {
     private let findOwnerTitle: @MainActor () -> String?
     /// The artwork last reported, and the document it belongs to.
     private var artwork: (documentIdentifier: String, data: Data)?
+    /// The identity of the document the page left, which the state still names
+    /// until the core's own for the new one arrives.
+    private var departedDocument: String?
+
+    /// The document on screen, or nil until the core has named it.
+    private var documentIdentifier: String? {
+        let named = page.state?.mediaDocument
+        return named == departedDocument ? nil : named
+    }
 
     var owner: BrowserTabRuntimeAssignment? { findOwner() }
 
@@ -69,6 +78,14 @@ final class BrowserMediaSessionPageCoordinator: BrowserMediaSessionEndpoint {
 
     // MARK: - Actions - Documents
 
+    /// Another document is about to take the page, before its engine reports so.
+    /// WebKit's bridge runs beside the page's own scripts, so the new document
+    /// must never be handed the identity of the one it replaces. It gets its
+    /// own once the core's change names it.
+    func willCommitDocument() {
+        departedDocument = page.state?.mediaDocument
+    }
+
     /// A move within the document keeps its session, which the engine reports
     /// again under the document's new address.
     func didCommitNavigation() {
@@ -80,7 +97,7 @@ final class BrowserMediaSessionPageCoordinator: BrowserMediaSessionEndpoint {
     }
 
     func activateDocument() {
-        guard let documentIdentifier = page.state?.mediaDocument else { return }
+        guard let documentIdentifier else { return }
         transport?.activateMediaSession(documentIdentifier: documentIdentifier)
     }
 
@@ -130,6 +147,6 @@ final class BrowserMediaSessionPageCoordinator: BrowserMediaSessionEndpoint {
     }
 
     private func isCurrent(_ documentIdentifier: String) -> Bool {
-        page.state?.mediaDocument == documentIdentifier
+        self.documentIdentifier == documentIdentifier
     }
 }
