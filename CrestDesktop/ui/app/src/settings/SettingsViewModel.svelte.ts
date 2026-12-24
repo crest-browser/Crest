@@ -162,10 +162,17 @@ export class SettingsViewModel {
         return this.destination === destination || this.destination?.parent === destination;
     }
 
-    /** Scrolls the sidebar to a page's row as it is picked, or as a search that hid it ends. */
+    /**
+     * Scrolls the sidebar to a page's row as it is picked, or as a search that hid it ends. Only the list scrolls:
+     * scrollIntoView would also pull a Space that is still sliding in out of its place.
+     */
     public revealing(destination: SettingsDestination): Attachment<HTMLElement> {
         return (row) => {
-            if (this.selectsPage(destination)) row.scrollIntoView({ block: "nearest" });
+            const list = this.selectsPage(destination) ? row.closest(".settings-nav") : null;
+            if (!list) return;
+            const shown = list.getBoundingClientRect();
+            const place = row.getBoundingClientRect();
+            list.scrollTop += Math.min(0, place.top - shown.top) + Math.max(0, place.bottom - shown.bottom);
         };
     }
 
