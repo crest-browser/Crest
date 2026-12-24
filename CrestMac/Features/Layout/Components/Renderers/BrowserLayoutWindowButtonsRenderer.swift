@@ -36,6 +36,9 @@ struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
                     let reach = Self.windowButtonsReach(in: proxy.size)
                     BrowserWindowControlsAnchorMarker(anchor: slot.context.windowControls)
                         .frame(width: reach.width, height: 1)
+                        // The buttons stay where they are while the sidebar
+                        // shakes against its floor.
+                        .modifier(CrestBoundaryShakeStill())
                         .padding(.leading, reach.minX)
                         .padding(.top, reach.minY)
                         .allowsHitTesting(false)
