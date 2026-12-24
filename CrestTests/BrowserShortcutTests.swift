@@ -45,7 +45,8 @@ final class BrowserShortcutTests: XCTestCase {
         let commandH = BrowserShortcut(key: .character("h"), modifiers: .command)
         XCTAssertEqual(BrowserShortcut(keyEquivalentOf: hide), commandH)
 
-        XCTAssertTrue(store.assign(commandH, to: .showHistory) is BrowserShortcutAssigned)
+        XCTAssertTrue(store.assign(commandH, to: .showHistory) is BrowserShortcutInUse)
+        XCTAssertTrue(store.reassign(commandH, to: .showHistory) is BrowserShortcutAssigned)
         for menu in menus { menuBar.menuNeedsUpdate(menu) }
         XCTAssertEqual(BrowserShortcut(keyEquivalentOf: history), commandH)
         XCTAssertNil(BrowserShortcut(keyEquivalentOf: hide))
