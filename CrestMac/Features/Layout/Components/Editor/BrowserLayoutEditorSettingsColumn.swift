@@ -200,11 +200,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
         }
     }
 
-    /// How many pins the piece holds, and that a larger size holds more
-    /// where one does.
+    /// How many pins the piece holds, and that a larger size than it stands
+    /// at holds more where one does.
     private func pinsHeldLine(_ held: Int, at placement: BrowserLayoutEditorFrames.Placement) -> Text {
         guard held < TabPlacement.pinnedCapacity, let span = placement.span,
-            (placement.columns?.upperBound ?? 0) > placement.columnCount || span.maximum > Int(placement.piece.units)
+            (placement.columns?.upperBound ?? 0) > placement.columnCount
+                || span.maximum > Self.shownUnits(of: placement)
         else {
             return Text("Holds ^[\(held) pin](inflect: true).", comment: "How many pinned tabs the piece has room for.")
         }

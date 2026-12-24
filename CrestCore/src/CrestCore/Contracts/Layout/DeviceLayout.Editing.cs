@@ -86,13 +86,16 @@ public sealed partial record DeviceLayout {
         return Revising(side.Edge, region => region with { Items = lines.Items() });
     }
 
-    /// How many pinned tabs the layout has room for: as many as its Pinned
-    /// Tabs hold where they stand, or every one a Space may pin while they
+    /// How many pinned tabs the layout has room for in a Space that has
+    /// `held`: as many as its Pinned Tabs hold where they stand, on the lines
+    /// they take for that Space, or every one a Space may pin while they
     /// grow, where the layout shows none, and until the person customizes it.
-    internal int PinsHeld(LayoutEditFacts facts) {
+    internal int PinsHeld(LayoutEditFacts facts, int held) {
         if (!IsCustomized || Pieces().FirstOrDefault(piece => piece.Kind == LayoutPieceKind.PinnedTabs) is not { Grows: false } pins)
             return TabPlacement.PinnedCapacity;
-        return Math.Min(TabPlacement.PinnedCapacity, Standing(pins, facts).Cells ?? pins.Units);
+        var units = Math.Max(1, pins.Units);
+        var cells = Standing(pins, facts).Cells ?? units;
+        return LayoutPinnedTabs.Room(cells, Math.Max(1, cells / units), held);
     }
 
     /// The layout without the piece `id`, and the piece it took: one the

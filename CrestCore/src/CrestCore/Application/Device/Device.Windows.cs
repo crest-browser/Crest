@@ -139,7 +139,7 @@ internal sealed partial class Device {
     internal PinRoom RoomForPins(Guid workspaceId, Guid? windowId, int held) {
         lock (gate)
             return new(held, windowId is { } id && open.TryGetValue(id, out var window) && window.WorkspaceId == workspaceId
-                ? PinCapacity(window) : TabPlacement.PinnedCapacity);
+                ? PinCapacity(window, held) : TabPlacement.PinnedCapacity);
     }
 
     /// What `window` over `workspace` shows in the Space `spaceId`, or in the
@@ -152,13 +152,14 @@ internal sealed partial class Device {
         lock (gate) shown = spaceId ?? window.ShownSpaceId;
         bool hasRecentTab = Available(session, shown) is { } space && RecentItems(window, space, pages).Count > 1;
         var drawn = Drawn(session);
-        lock (gate) return window.CommandFacts(drawn, workspace.IsPrivateBrowsing, PinCapacity(window), shown, hasRecentTab);
+        lock (gate) return window.CommandFacts(drawn, workspace.IsPrivateBrowsing, held => new(held, PinCapacity(window, held)), shown, hasRecentTab);
     }
 
     /// How many pinned tabs the layout has places for in `window`, at the
-    /// sizes it last reported. The caller holds the device lock.
-    private int PinCapacity(Window window) =>
-        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes) : TabPlacement.PinnedCapacity;
+    /// sizes it last reported, in a Space that has `held`. The caller holds the
+    /// device lock.
+    private int PinCapacity(Window window, int held) =>
+        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes, held) : TabPlacement.PinnedCapacity;
 
     /// Whether this is the only full browsing window. The Getting Started
     /// guide uses a window in its practice workspace for the in-tab exercise.
