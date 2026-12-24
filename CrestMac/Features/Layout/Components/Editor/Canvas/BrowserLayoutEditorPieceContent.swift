@@ -58,24 +58,42 @@ struct BrowserLayoutEditorPieceContent: View {
             BrowserLayoutEditorGroupMark()
         } else {
             GeometryReader { proxy in
-                let size = laidOut ?? proxy.size
-                let scale = min(1, proxy.size.width / max(size.width, 1), proxy.size.height / max(size.height, 1))
-                BrowserLayoutPieceView(piece: piece, form: form, context: context)
-                    .frame(width: size.width, height: size.height)
-                    // The cell is as wide as the piece's columns where it stands.
-                    .environment(\.browserLayoutGrid, grid(across: size.width))
-                    .environment(\.browserLayoutSpansRows, form.isAcross && lines > 1)
-                    .environment(\.browserLayoutBand, band)
-                    .scaleEffect(scale)
-                    .modifier(
-                        BrowserLayoutEditorButtonFit(
-                            size: proxy.size, hides: isButton && piece.hides, scale: fit(in: proxy.size))
-                    )
+                if isSqueezed(to: proxy.size.width) {
+                    Image(systemName: piece.part.symbol)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                } else {
+                    placed(in: proxy.size)
+                }
             }
         }
     }
 
+    /// The piece as it stands in a cell `room` large.
+    private func placed(in room: CGSize) -> some View {
+        let size = laidOut ?? room
+        let scale = min(1, room.width / max(size.width, 1), room.height / max(size.height, 1))
+        return BrowserLayoutPieceView(piece: piece, form: form, context: context)
+            .frame(width: size.width, height: size.height)
+            // The cell is as wide as the piece's columns where it stands.
+            .environment(\.browserLayoutGrid, grid(across: size.width))
+            .environment(\.browserLayoutSpansRows, form.isAcross && lines > 1)
+            .environment(\.browserLayoutBand, band)
+            .scaleEffect(scale)
+            .modifier(
+                BrowserLayoutEditorButtonFit(
+                    size: room, hides: isButton && piece.hides, scale: fit(in: room)))
+    }
+
     // MARK: - Actions - Measuring
+
+    /// Whether the piece's row holds more than the window would show, which
+    /// leaves the piece no more than `width`, too narrow for what it draws, so
+    /// its symbol stands for it.
+    private func isSqueezed(to width: CGFloat) -> Bool {
+        laidOut == nil && !isButton && form.isAcross && width < BrowserLayoutPlan.leastWidth(of: piece.kind) - 0.5
+    }
 
     /// How much smaller a button draws in a cell `size` large.
     private func fit(in size: CGSize) -> CGFloat {

@@ -143,7 +143,8 @@ internal sealed class LayoutRowFit {
 
     /// Keeps `widths` within `room` where the row holds more than fits even
     /// at every piece's least: each piece that isn't a control gives way to
-    /// a cell, in proportion to what it may give, then every piece evenly.
+    /// a cell, in proportion to what it may give, then every piece evenly but
+    /// those that keep their width.
     private void Keep(Dictionary<int, double> widths, double room) {
         var over = widths.Values.Sum() - room;
         if (over <= Tolerance) return;
@@ -156,8 +157,10 @@ internal sealed class LayoutRowFit {
             over -= total * ratio;
         }
         if (over <= Tolerance) return;
-        var scale = Math.Max(0, room) / Math.Max(1, widths.Values.Sum());
-        foreach (var index in widths.Keys.ToList()) widths[index] *= scale;
+        var narrowing = widths.Keys.Where(index => !entries[index].Component.Squeeze.KeepsWidth).ToList();
+        var kept = widths.Values.Sum() - narrowing.Sum(index => widths[index]);
+        var scale = Math.Max(0, room - kept) / Math.Max(1, narrowing.Sum(index => widths[index]));
+        foreach (var index in narrowing) widths[index] *= scale;
     }
 
     /// The order the row folds its pieces in: their own order, then those

@@ -261,9 +261,11 @@ struct BrowserLayoutEditorFrames {
 
     /// The buttons the address field drawn at `field` holds, as `plan`
     /// names them, each where the field draws it; none where the field is a
-    /// rail's button.
+    /// rail's button, or its row leaves it only its symbol.
     func heldButtons(of field: Placement, in plan: BrowserLayoutPlan) -> [(held: LayoutHeldButton, frame: CGRect)] {
-        guard field.piece.kind.holdsButtons, !field.form.isRail else { return [] }
+        guard field.piece.kind.holdsButtons, !field.form.isRail,
+            !field.form.isAcross || field.frame.width >= BrowserLayoutPlan.leastWidth(of: field.piece.kind) - 0.5
+        else { return [] }
         let held = plan.heldButtons(of: field.piece)
         let buttons = BrowserAddressHeldButtons(
             leading: held.filter(\.leads).map { BrowserAddressHeldButtons.Button(held: $0, showsOnHover: false) },

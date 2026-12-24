@@ -71,6 +71,12 @@ struct BrowserLayoutPlan {
         CGFloat(units) * unit + CGFloat(max(0, units - 1)) * gutter
     }
 
+    /// The narrowest a window ever draws a piece of `kind`, across a row or
+    /// down a side: a cell for one that stands a cell for each pin.
+    nonisolated static func leastWidth(of kind: LayoutPieceKind) -> CGFloat {
+        kind.role.holdsPins ? unit : min(span(Int(kind.sideColumns)), CGFloat(kind.minimumWidth))
+    }
+
     /// Whether `piece` grows down a wide side into what the side has left.
     nonisolated static func growsDownSide(_ piece: LayoutPiece) -> Bool {
         piece.kind.controlUnits == nil && piece.grows && piece.kind.side?.grows == true
