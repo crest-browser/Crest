@@ -41,12 +41,10 @@ struct BrowserSettingsSidebar: View {
                 .browserNativeScrollState(tabState.sidebarScroll)
                 // A page may be picked from elsewhere, such as the command
                 // palette, and a search gives the picked row back as it ends.
-                // While one is typed, the list stays on its first results.
-                .onAppear { revealSelection(reader) }
+                // Each letter typed goes back to the first results.
+                .onAppear { followSearch(reader) }
                 .onChange(of: navigation.selection.row) { revealSelection(reader) }
-                .onChange(of: navigation.query.isEmpty) { _, hasEnded in
-                    if hasEnded { revealSelection(reader) }
-                }
+                .onChange(of: navigation.query) { followSearch(reader) }
             }
         }
         .background(CrestBrandTheme.canvas)
@@ -141,6 +139,15 @@ struct BrowserSettingsSidebar: View {
         navigation.query.isEmpty || title.localizedStandardContains(navigation.query)
     }
 
+    /// The first row the search leaves in the list, nil where it finds none.
+    private var firstResult: String? {
+        let groups = visibleGroups
+        if let first = groups.first?.first { return first.id }
+        if showsSpaces { return SettingsSidebarOverWindowRow.id(of: .showSpaces) }
+        if showsLayout { return SettingsSidebarOverWindowRow.id(of: .customizeLayout) }
+        return groups.dropFirst().joined().first?.id
+    }
+
     // MARK: - Selection
 
     /// The list's selection. A page without a row selects the row it lives
@@ -153,6 +160,14 @@ struct BrowserSettingsSidebar: View {
                 openSpace(id, tab: navigation.matchingSpaceTab(locale: locale, in: state))
             }
         }
+    }
+
+    /// Shows the first results of a search, or the picked row without one.
+    private func followSearch(_ reader: ScrollViewProxy) {
+        guard !navigation.query.isEmpty else { return revealSelection(reader) }
+        // The first row can't stand at the list's foot, so the list stops at
+        // its very top, the room over that row included.
+        if let firstResult { reader.scrollTo(firstResult, anchor: .bottom) }
     }
 
     /// Scrolls the list as far as it takes to show the picked row, if the
@@ -175,6 +190,11 @@ private struct SettingsSidebarOverWindowRow: View {
     let help: LocalizedStringResource
     let identifier: String
     let action: () -> Void
+
+    // MARK: - Actions - Finding
+
+    /// What the list scrolls to the row that runs `command` by.
+    static func id(of command: BrowserCommand) -> String { command.name }
 
     // MARK: - Actions - Presentation
 
@@ -201,6 +221,7 @@ private struct SettingsSidebarOverWindowRow: View {
         .modifier(SettingsSidebarOverWindowHoverModifier())
         .commandHelp(command, titled: String(localized: help))
         .accessibilityIdentifier(identifier)
+        .id(Self.id(of: command))
     }
 }
 

@@ -41,6 +41,12 @@
       "category": "fixed",
       "message": "In a button group’s settings, a button you drop in a new place glides there in one piece, where its symbol jumped back first.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "settings-search-first-results",
+      "category": "fixed",
+      "message": "Searching Settings starts its list at the first result, even when the list was scrolled down.",
+      "platforms": ["mac", "windows", "linux"]
     }
   ]
 }
