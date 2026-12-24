@@ -44,6 +44,26 @@ export class SidebarLiftReach {
 
     // #region Actions - Reading
 
+    /** The page of each Space a lift from `spaceId` reaches in `area`, by its Space. */
+    public pagesIn(area: HTMLElement, spaceId: string): ReadonlyMap<string, HTMLElement> {
+        if (!this.spansSpaces)
+            return new Map([[spaceId, area.querySelector<HTMLElement>(".space-page:not([aria-hidden])") ?? area]]);
+        const pages = [...area.querySelectorAll<HTMLElement>("[data-space-page]")];
+        return new Map(pages.map((page) => [page.dataset.spacePage ?? "", page]));
+    }
+
+    /**
+     * The row of cards a lift from `area` may join, or null for none: the
+     * window's own, or the practice's for a lift from the practice's sidebar.
+     */
+    public cardsBeside(area: HTMLElement): HTMLElement | null {
+        if (!this.joinsCards) return null;
+        const practice = area.closest("[data-practice-window]");
+        return practice
+            ? practice.querySelector(".page-columns")
+            : document.querySelector(".space-content-page.live .page-columns");
+    }
+
     /** The Space whose page holds `element`, or null outside a page tagged with its Space. */
     public static spaceOf(element: Element | null | undefined): string | null {
         return element?.closest<HTMLElement>("[data-space-page]")?.dataset.spacePage ?? null;

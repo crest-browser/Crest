@@ -135,7 +135,7 @@ export class PointerDrag {
     }
 
     /** Whether `event` is a click of its own, rather than the end of a drag. A key's always is. */
-    public activates(event: MouseEvent): boolean {
+    public activates(event: UIEvent): boolean {
         return event.detail === 0 || !this.endedDrag;
     }
 

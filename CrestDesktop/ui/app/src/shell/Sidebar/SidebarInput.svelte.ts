@@ -109,7 +109,7 @@ export class SidebarInput {
         if (reach.selects) {
             $effect(() => this.listen());
             $effect(() => {
-                const lifting = this.drag.lift !== null;
+                const lifting = this.drag.current !== null;
                 untrack(() => SpacePager.shared.setLocked(lifting));
             });
         }
@@ -159,7 +159,7 @@ export class SidebarInput {
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */
     public activates(event: MouseEvent | KeyboardEvent): boolean {
-        return !event.ctrlKey && !event.shiftKey && !this.drag.suppressesActivation;
+        return !event.ctrlKey && !event.shiftKey && this.drag.activates(event);
     }
 
     /** Shows a tab and quietly selects the corresponding visible unit. */
@@ -289,7 +289,7 @@ export class SidebarInput {
         if (key.alt) return false;
         const keys = SidebarInput.keys;
         const selection = this.sidebar.selection;
-        if (key.code === keys.escape && this.drag.lift) {
+        if (key.code === keys.escape && this.drag.current) {
             selection.clear();
             return false;
         }

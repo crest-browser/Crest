@@ -126,9 +126,8 @@ export class TabRowModel {
      */
     public click(event: MouseEvent): void {
         if (this.ignoresTrailingClick(event)) return;
-        const onIcon = event.target instanceof Element && event.target.closest(TabRowModel.iconSelector) !== null;
         if (
-            onIcon &&
+            TabRowModel.isOver(TabRowModel.iconSelector, event) &&
             this.faviconReturns &&
             this.source.activates(event) &&
             this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event)
@@ -143,11 +142,14 @@ export class TabRowModel {
             this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event);
     }
 
+    /** Whether `event` lies over what `selector` finds. The row holds the pointer from its press, so it is every click's target. */
+    private static isOver(selector: string, { clientX, clientY }: MouseEvent): boolean {
+        return !!document.elementFromPoint(clientX, clientY)?.closest(selector);
+    }
+
     private ignoresTrailingClick(event: MouseEvent): boolean {
-        const inSlot =
-            event.target instanceof Element && event.target.closest(TabRowModel.trailingSlotSelector) !== null;
         const followsUnload = event.detail > 1 && this.source.sidebar?.tabControls.holdsDelete(this.source.tab.id);
-        return inSlot || !!followsUnload;
+        return TabRowModel.isOver(TabRowModel.trailingSlotSelector, event) || !!followsUnload;
     }
 
     /** Triggers middle-click handling when the auxiliary middle button is clicked. */

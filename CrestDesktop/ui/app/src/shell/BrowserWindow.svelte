@@ -261,6 +261,7 @@
                         focusedTabId={projection.tabIdIn(candidate, live)}
                         accent={candidate.settings.paint.primary}
                         interactive={live}
+                        aimedSlot={windowSidebar.input?.drag.splitIndex ?? null}
                         extensionPanels={model.extensionPanels}
                         reorder={{
                             spaceId: candidate.id,

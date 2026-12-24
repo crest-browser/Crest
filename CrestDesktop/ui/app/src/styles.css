@@ -2549,8 +2549,18 @@ button.settings-icon-button:hover {
     user-select: none;
 }
 
-.lifted {
+.lifted:not([data-lift-measuring] *) {
     display: none !important;
+}
+
+/* A lift measures the rows where they rest, with those it carries among them. */
+[data-lift-measuring] :is(.sidebar-row, .split-card, .current-tabs-divider, .pinned-tile) {
+    transform: none !important;
+    translate: none !important;
+}
+
+[data-lift-measuring] .pin-gap {
+    display: none;
 }
 
 /* What the window's selection holds for tab actions wears the row's hover,
@@ -2613,11 +2623,61 @@ button.settings-icon-button:hover {
     top: calc(100% + var(--crest-space-extraSmall));
 }
 
-.folder-row.drop-into,
-.tab-row.drop-nest {
+.folder-row.drop-into {
     background: color-mix(in srgb, var(--crest-paper) calc(var(--crest-opacity-selection-border) * 100%), transparent);
     box-shadow: inset 0 0 0 1.5px
         color-mix(in srgb, var(--crest-paper) calc(var(--crest-opacity-drop-indicator) * 100%), transparent);
+}
+
+/* What a lifted tab may make with the tab it is over, across that tab's row. */
+.drop-parts {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    gap: 3px;
+    padding: 2px;
+    border-radius: inherit;
+    corner-shape: squircle;
+    background: var(--sidebar-glass);
+    backdrop-filter: var(--crest-material-thin-filter);
+    pointer-events: none;
+}
+
+.drop-part {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    border-radius: inherit;
+    corner-shape: squircle;
+    background: rgb(var(--primary-rgb) / var(--crest-opacity-hover));
+    box-shadow: inset 0 0 0 0.5px var(--surface-border);
+}
+
+.drop-part.lit {
+    background: color-mix(in srgb, var(--crest-paper) 22%, transparent);
+    box-shadow: inset 0 0 0 1.5px
+        color-mix(in srgb, var(--crest-paper) calc(var(--crest-opacity-drop-indicator) * 100%), transparent);
+}
+
+.drop-panes {
+    display: flex;
+    gap: 2px;
+    padding: 2.5px;
+    border: 1.2px solid;
+    border-radius: 4px;
+}
+
+.drop-pane {
+    width: 7px;
+    height: 8px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.3;
+}
+
+.drop-pane.carried {
+    opacity: 1;
 }
 
 .lift-preview {
@@ -2671,7 +2731,7 @@ button.settings-icon-button:hover {
     text-overflow: ellipsis;
 }
 
-.lift-refusal {
+.lift-note {
     position: fixed;
     z-index: 51;
     display: flex;

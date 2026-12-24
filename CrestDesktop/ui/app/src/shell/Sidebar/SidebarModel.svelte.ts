@@ -154,27 +154,8 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** The active drag lift state, or null while idle. */
     public get lift(): Lift | null {
-        return this.input.drag.lift;
+        return this.input.drag.current;
     }
-
-    /** The folders and nested descendant folders carried by the active drag lift. */
-    public readonly liftedFolders = $derived.by(() => {
-        const lift = this.lift;
-        const carried = lift?.item.carried;
-        const found = new Set<string>(carried ? carried.folderIds : lift?.item.kind.opensList ? [lift.item.id] : []);
-        if (found.size > 0) {
-            for (let grew = true; grew;) {
-                grew = false;
-                for (const folder of this.source.space.folders) {
-                    if (folder.parentId && found.has(folder.parentId) && !found.has(folder.id)) {
-                        found.add(folder.id);
-                        grew = true;
-                    }
-                }
-            }
-        }
-        return found;
-    });
 
     /** The folder whose color or icon picker is currently open, or null. */
     public readonly lookedFolder = $derived.by(() =>
@@ -370,7 +351,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             isLive ? this.owner.renamedTab : null,
             isLive ? this.owner.renamedFolder : null,
             this.input.shaken,
-            this.liftedFolders,
             savedTabsExpanded,
             canClearAll,
             canClearOthers,
@@ -412,16 +392,14 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         return this.owner.selection.announcesSelected(item, isShown);
     }
 
-    /** Whether `tabId` is carried by the active drag lift. */
-    public isLifted(tabId: string): boolean {
-        const lift = this.lift;
-        const carried = lift?.item.carried;
-        return carried ? carried.tabIds.includes(tabId) : !!lift && !lift.item.kind.opensList && lift.item.id === tabId;
+    /** Whether the active drag lift takes the row out of its list. */
+    public isLifted(rowId: string): boolean {
+        return this.input.drag.hides(rowId);
     }
 
     /** Whether the active drag lift aims at the given insertion gap. */
     public isGapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean {
-        const gap = this.lift?.aim?.gap;
+        const gap = this.lift?.gap;
         return gap?.section === section && gap.folderId === folderId && gap.beforeRowId === beforeRow;
     }
 

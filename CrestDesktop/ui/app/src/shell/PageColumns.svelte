@@ -32,6 +32,7 @@
         focusedTabId,
         accent,
         interactive,
+        aimedSlot,
         onFocus,
         renderCard,
         reorder,
@@ -44,6 +45,8 @@
         accent: BrandColor;
         /** Whether the row is the window's own, which focuses and resizes, rather than another Space's in passing. */
         interactive: boolean;
+        /** The slot among the cards the sidebar's lift would join, or null while it aims elsewhere. */
+        aimedSlot: number | null;
         /** Makes a card the focused one; `byPointer` when the pointer only moved onto it. */
         onFocus: (tabId: string, byPointer: boolean) => void;
         reorder?: SplitCardDragContext;
@@ -61,6 +64,9 @@
             },
             get interactive() {
                 return interactive;
+            },
+            get aimedSlot() {
+                return aimedSlot;
             },
             get extensionPanels() {
                 return extensionPanels;

@@ -16,7 +16,6 @@ import type { SpaceCards } from "./SpaceCards";
 import { SplitCardDrag, type SplitCardDragContext } from "./SplitCardDrag.svelte";
 import { SplitColumnLayout } from "./SplitColumnLayout";
 import { SplitDividerDraft } from "./SplitDividerDraft.svelte";
-import { SplitDropZone } from "./SplitDropZone";
 import type { WindowSplitColumns } from "./WindowSplitColumns";
 
 /** What the row hands each card it draws. */
@@ -33,6 +32,8 @@ export interface ColumnCard {
 export interface PageColumnsSource {
     readonly cards: SpaceCards;
     readonly interactive: boolean;
+    /** The slot among the cards the sidebar's lift would join, or null while it aims elsewhere. */
+    readonly aimedSlot: number | null;
     readonly reorder: SplitCardDragContext | undefined;
     readonly extensionPanels: WindowExtensionPanels | undefined;
     focus(tabId: string, byPointer: boolean): void;
@@ -51,7 +52,6 @@ export class PageColumnsModel {
 
     // #region Variables
 
-    private readonly splitColumns: WindowSplitColumns;
     private readonly source: PageColumnsSource;
     private readonly identities: CardIdentities;
     private readonly motion: RowMotion;
@@ -109,8 +109,8 @@ export class PageColumnsModel {
 
     /** The drop placeholder index while an interactive lift aims at this window's cards, or null. */
     public get placeholder(): number | null {
-        const aimed = SplitDropZone.shared.indexFor(this.splitColumns.windowId);
-        return this.source.interactive && aimed !== null && aimed <= this.source.cards.tabIds.length ? aimed : null;
+        const { aimedSlot, cards, interactive } = this.source;
+        return interactive && aimedSlot !== null && aimedSlot <= cards.tabIds.length ? aimedSlot : null;
     }
 
     /** Whether more than one tab card is currently shown side by side. */
@@ -197,7 +197,6 @@ export class PageColumnsModel {
 
     /** Creates the column row model and wires divider updates and pre/post FLIP motion effects. */
     public constructor(splitColumns: WindowSplitColumns, source: PageColumnsSource) {
-        this.splitColumns = splitColumns;
         this.source = source;
         this.identities = new CardIdentities();
         this.motion = new RowMotion();

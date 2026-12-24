@@ -194,7 +194,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
 
     /** What the board's lift carries, or null between lifts. */
     public get lift(): Lift | null {
-        return this.input.drag.lift;
+        return this.input.drag.current;
     }
 
     /** The tab the board's lift carries, from whichever card it was lifted. */

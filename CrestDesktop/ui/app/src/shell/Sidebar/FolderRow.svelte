@@ -32,7 +32,6 @@
         renaming,
         marked,
         held,
-        lifted,
         insertsBefore,
         aimedInto,
         onPress,
@@ -54,8 +53,6 @@
         /** Whether the row draws itself selected for tab actions, and whether the selection holds it. */
         marked: boolean;
         held: boolean;
-        /** Whether a lift carries this folder now. */
-        lifted: boolean;
         /** Whether a lift would land just above this row. */
         insertsBefore: boolean;
         /** Whether a lift aims to drop inside this collapsed folder. */
@@ -93,14 +90,13 @@
     aria-label={folder.title}
     aria-expanded={expanded}
     aria-owns={branch}
-    class={`sidebar-row folder-row${folder.isGroup ? " group-row" : ""}${hasTabsToClose ? " has-close-all" : ""}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedInto ? " drop-into" : ""}`}
+    class={`sidebar-row folder-row${folder.isGroup ? " group-row" : ""}${hasTabsToClose ? " has-close-all" : ""}${marked ? " unit-selected" : ""}${insertsBefore ? " drop-before" : ""}${aimedInto ? " drop-into" : ""}`}
     style={SidebarRowMotion.placement(depth, false)}
     style:--folder-tint={model.tint}
     data-row={folder.id}
     data-before-folder={folder.id}
     data-folder={folder.id}
     data-collapsed={String(!expanded)}
-    data-location={folder.location.name}
     {@attach elements.mount(SidebarItem.folder(folder.id))}
     aria-selected={held}
     {...renaming ? {} : PreviewState.shared.rowEvents(folder.id, "folder")}

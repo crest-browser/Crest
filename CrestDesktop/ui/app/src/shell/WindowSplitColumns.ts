@@ -20,11 +20,6 @@ export class WindowSplitColumns {
     private orderConfirmed = true;
     private readingOrder = false;
 
-    /** The window whose page row the sidebar's lift aims into. */
-    public get windowId(): string {
-        return this.session.windowId;
-    }
-
     // #endregion
 
     // #region Constructors

@@ -117,7 +117,7 @@ export class WindowSidebar {
     public element = $state<HTMLElement | null>(null);
 
     /** The keys and presses of the sidebar while it is mounted. */
-    public input: SidebarInput | null = null;
+    public input = $state.raw<SidebarInput | null>(null);
 
     /** The tab being renamed in place, or null. */
     public renamedTab = $state<string | null>(null);

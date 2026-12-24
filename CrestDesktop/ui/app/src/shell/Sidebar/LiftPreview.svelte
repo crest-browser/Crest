@@ -11,7 +11,8 @@
     /**
      * What a lift carries, under the pointer where it grabbed it, as the Mac's
      * lift preview: a row, or a tile for a pinned tab, a little larger than
-     * itself, with a shadow; and why the aimed drop is refused, beside it.
+     * itself, with a shadow; and beside it why the aimed drop is refused, or
+     * what it makes of the tab it is over.
      */
     let {
         session,
@@ -44,7 +45,7 @@
 
 <div style:display="contents" {@attach (element) => drag.attachPreview(element)}>
     <div
-        class={["lift-preview", model.tile && "tile", model.card && "card"]}
+        class={["lift-preview", (model.tile || model.favicon) && "tile", model.card && "card"]}
         style:translate={model.pointer}
         style:width="{model.width}px"
         style:height="{model.height}px"
@@ -57,19 +58,21 @@
         {#if folder}
             <SymbolIcon name={folder.displaySymbol} role={glyphs.row} />
         {/if}
-        {#if !model.tile}
+        {#if !model.tile && !model.favicon}
             <span class="row-title">{tab?.displayTitle ?? folder?.title}</span>
         {/if}
     </div>
-    {#if lift.refusal}
+    {#if model.note}
         <div
-            class="lift-refusal"
+            class="lift-note"
             style:left="{lift.pointer.x + 12}px"
             style:top="{lift.pointer.y + model.height + 12}px"
             role="status"
         >
-            <SymbolIcon name="nosign" role={glyphs.row} />
-            {lift.refusal}
+            {#if lift.refusal}
+                <SymbolIcon name="nosign" role={glyphs.row} />
+            {/if}
+            {model.note}
         </div>
     {/if}
 </div>

@@ -330,13 +330,13 @@
                 inSplit={false}
                 selected={tab.id === shownTabId}
                 renaming={false}
-                row={null}
+                rowId={null}
                 marked={false}
                 held={false}
                 announcedSelected={tab.id === shownTabId}
                 lifted={false}
                 insertsBefore={false}
-                aimedAround={false}
+                drop={null}
                 onPress={(event) => model.pressPreviewRow(tab.id, event)}
                 canActivate={(event) => model.activatesRow(event)}
                 onSelect={(event) => model.activatePreviewRow(tab.id, event)}
