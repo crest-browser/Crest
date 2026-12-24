@@ -12,6 +12,13 @@ import AppKit
 /// again for each replacement, holding the main thread for seconds.
 @MainActor
 final class BrowserNavigationHistoryMenuTriggerView: NSView {
+    // MARK: - Static Variables
+
+    /// How many times the primary button was pressed in this login session.
+    private static var primaryPresses: UInt32 {
+        CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+    }
+
     // MARK: - Variables
 
     /// The entries the menu lists, nearest first, read when it opens.
@@ -26,6 +33,9 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
     /// The primary press the control took last, by its event's number, so one
     /// press is timed once.
     private var pressNumber: Int?
+    /// How many primary presses there had been, that one included, so another
+    /// since then tells that it was let go.
+    private var pressCount: UInt32 = 0
     /// Runs while that press may still be held long enough to open the menu.
     private var holdTimer: Timer?
 
@@ -81,6 +91,7 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
         guard press.eventNumber != pressNumber else { return }
         endHold()
         pressNumber = press.eventNumber
+        pressCount = Self.primaryPresses
         let timer = Timer(timeInterval: CrestMotion.longPressRecognitionDelay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.holdElapsed() }
         }
@@ -97,7 +108,7 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
     /// there are pages to list.
     private func holdElapsed() {
         endHold()
-        guard let window, NSEvent.pressedMouseButtons & 1 != 0,
+        guard let window, NSEvent.pressedMouseButtons & 1 != 0, Self.primaryPresses == pressCount,
             bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)), !items().isEmpty
         else { return }
         cancelPress(in: window)
