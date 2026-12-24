@@ -562,6 +562,10 @@ final class SidebarListView: NSView {
         for id in changedIDs {
             if let index = entryIndex[id] { heights[entries[index].heightKey] = nil }
         }
+        // A folder or a split that comes back, as Undo brings one, is no
+        // longer as tall as it was when it left, and its row may have said so
+        // while the list did not hold it.
+        for entry in entries where entry.tracksSize && !oldIDs.contains(entry.id) { heights[entry.heightKey] = nil }
         remeasureFolders(shapedAs: snapshot.folderShapes)
         let severalChanged = snapshot.showsSeveral != showsSeveralSelected
         drag = snapshot.drag
