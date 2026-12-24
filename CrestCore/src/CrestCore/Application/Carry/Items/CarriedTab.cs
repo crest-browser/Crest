@@ -11,6 +11,8 @@ public sealed record CarriedTab(Guid TabId) : CarriedItem {
 
     internal override bool TakesTileSlot => true;
 
+    internal override bool PassesByPointer => true;
+
     #endregion
 
     #region Actions - Landing

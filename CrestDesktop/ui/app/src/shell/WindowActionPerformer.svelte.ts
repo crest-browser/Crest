@@ -253,7 +253,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public offerClearUndo(action: Actions.OfferClearUndo): void {
-        this.parts.clearUndo.offer(action.spaceId, action.clearId);
+        this.parts.clearUndo.offer(action.spaceId, action.clearId, action.message);
     }
 
     // #endregion

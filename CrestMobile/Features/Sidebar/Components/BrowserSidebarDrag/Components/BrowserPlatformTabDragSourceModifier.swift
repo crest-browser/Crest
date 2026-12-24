@@ -24,10 +24,9 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if !isEnabled {
-            content
-        } else if let reorder {
+        if let reorder {
             let shape = reorder.state.picture.previewShape ?? .resting(for: tab.placement)
+            let parentItemID = parentSplitGroupID.map(BrowserSidebarReorderItemID.splitGroup)
             // The lift comes from drag-and-drop, not a gesture: a row carries a
             // context menu, and UIKit cancels a competing gesture the moment the
             // menu claims the touch. Holding still opens the menu, pulling lifts
@@ -37,10 +36,11 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
                     item: .tab(item),
                     section: section,
                     reorder: reorder,
-                    parentItemID: parentSplitGroupID.map(BrowserSidebarReorderItemID.splitGroup)
+                    parentItemID: parentItemID,
+                    isEnabled: isEnabled
                 )
-                .browserMobileDraggable(previewShape: shape) {
-                    .lifting(.tab(item), from: section, in: reorder)
+                .browserMobileDraggable(previewShape: shape, isEnabled: isEnabled) {
+                    .lifting(.tab(item), from: section, parentItemID: parentItemID, in: reorder)
                 } preview: { sourceWidth in
                     BrowserTabDragPreview(
                         tab: tab,

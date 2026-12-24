@@ -100,9 +100,11 @@ struct BrowserChromeAppearance: Equatable {
         return CGRect(x: width - frame.maxX, y: frame.minY, width: frame.width, height: frame.height)
     }
 
-    func pageInsets(docked: Bool, direction: LayoutDirection) -> EdgeInsets {
+    /// The frame round a page. A `docked` sidebar stands beside it at `edge`,
+    /// or at the one the person chose for every sidebar.
+    func pageInsets(docked: Bool, at edge: HorizontalEdge? = nil, direction: LayoutDirection) -> EdgeInsets {
         guard !borderless else { return EdgeInsets() }
-        let edge = sidebarEdge(in: direction)
+        let edge = edge ?? sidebarEdge(in: direction)
         return EdgeInsets(
             top: frameWidth,
             leading: docked && edge == .leading ? 0 : frameWidth,
@@ -126,6 +128,9 @@ extension EnvironmentValues {
     /// framed page follows on Mac. A full-screen window has none, and only the
     /// Mac measures its window.
     @Entry var browserWindowCornerRadius: CGFloat? = nil
+    /// The edge the window's own layout keeps its sidebar to, or nil for the
+    /// one the person chose for every sidebar.
+    @Entry var browserSidebarEdge: HorizontalEdge? = nil
 
     /// How far below the top of the window a view is in the window's own
     /// buttons are centred, as AppKit lays them out, which the bars beside

@@ -109,10 +109,6 @@ public sealed partial class BrowserTabCollection {
         return last < index ? index : AfterSplit(tabs[last]);
     }
 
-    /// Moves `id` to where a tab opened from `origin` goes among the open tabs,
-    /// outside every folder; see `InsertionIndexAfter`.
-    public void MoveAfter(Guid id, Guid origin, DateTimeOffset now) => MoveToPosition(id, NewTabPosition.AfterCurrent, origin, now);
-
     /// Moves `id` to where `position` puts a new tab among the open tabs,
     /// outside every folder, opened from `current` when there is one.
     public void MoveToPosition(Guid id, NewTabPosition position, Guid? current, DateTimeOffset now) {

@@ -29,4 +29,12 @@ struct BrowserCapturedSelection: Equatable, Sendable {
     var folderIDs: Set<UUID> { Set(selected.folderIDs) }
 
     var spaceID: UUID { assignment.spaceID }
+
+    /// What the window says once the selected tabs are archived together.
+    var archivedMessage: String {
+        guard ids.count > 1, let counted = try? MenuLabel.tabsArchived.localizedText(count: ids.count) else {
+            return String(localized: MenuLabel.tabArchived.text)
+        }
+        return counted
+    }
 }

@@ -19,6 +19,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
+    @Environment(\.spacePickerStandsOverList) private var standsOverList
     private let appearance = BrowserDeviceAppearanceStore.shared
     /// Which Spaces the lane hides at each end, as SwiftUI last heard.
     @State private var scrolledOverflow = BrowserSpacePickerOverflow()
@@ -100,6 +101,11 @@ struct BrowserSpaceSwitcherCompactPicker: View {
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .frame(width: allocation.scrollViewportWidth, height: style.trackHeight)
         .clipShape(CrestSpaceIconPickerShape(style: style))
+        .background {
+            if standsOverList {
+                CrestSpaceIconPickerShape(style: style).fill(.ultraThinMaterial)
+            }
+        }
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
@@ -202,4 +208,10 @@ struct BrowserSpaceSwitcherCompactPicker: View {
             reader.scrollTo(target, anchor: .center)
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Whether a Space picker stands over tabs that scroll on beneath it, so
+    /// its track blurs them.
+    @Entry var spacePickerStandsOverList: Bool = false
 }

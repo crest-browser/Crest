@@ -36,7 +36,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
         content
             .modifier(
                 BrowserSidebarTabRowBand(
-                    configuration: configuration, isHovering: interaction.isHovering, statusMarks: statusMarks)
+                    configuration: configuration, isHovering: interaction.isHovering, statusMarks: statusMarks,
+                    activate: interaction.activate)
             )
             .browserTabPromotionDestination(
                 id: usesMatchedGeometryPromotion ? configuration.promotionID : "",
@@ -131,12 +132,16 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
 }
 
 /// The band a tab row draws: its content at the row's height, on the row's
-/// surface, with the room the row keeps from its neighbours. A picture of a
-/// row draws it too, without anything the row answers.
+/// surface, with the room the row keeps from its neighbours, or a card with
+/// the content as its head where the list stands its tabs as cards. A picture
+/// of a row draws it too, without anything the row answers.
 struct BrowserSidebarTabRowBand: ViewModifier {
     let configuration: BrowserSidebarTabRowConfiguration
     @Binding var isHovering: Bool
     var statusMarks: [BrowserTabStatusMark]? = nil
+    /// Shows the tab, for a card to answer a tap on its picture with. None for
+    /// a picture of a row.
+    var activate: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -145,7 +150,19 @@ struct BrowserSidebarTabRowBand: ViewModifier {
             tabScale: BrowserDeviceAppearanceStore.shared.tabSize, dynamicTypeSize: dynamicTypeSize)
     }
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if let card = configuration.card {
+            content.modifier(
+                BrowserSidebarTabRowCard(
+                    configuration: configuration, card: card, isHovering: isHovering, statusMarks: statusMarks,
+                    activate: activate))
+        } else {
+            row(content)
+        }
+    }
+
+    private func row(_ content: Content) -> some View {
         content
             .frame(maxWidth: .infinity)
             .frame(
@@ -261,14 +278,24 @@ extension EnvironmentValues {
 }
 
 /// Leaves a row's place empty while the list's selection carries it. Its badge
-/// goes with it, so this lies over everything the row draws.
+/// goes with it, so this lies over everything the row draws. A list that moves
+/// its selection itself says so on its stage, and any other on its glide.
+///
+/// A card is never carried: the selection is a ring that changes in place.
 struct BrowserSidebarCarriedRow: ViewModifier {
     let tabID: UUID
 
     @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
+    @Environment(\.browserTabCard) private var card
 
     func body(content: Content) -> some View {
-        content.opacity(selectionStage?.look(of: tabID).opacity ?? 1)
+        content.opacity(card == nil ? look?.opacity ?? 1 : 1)
+    }
+
+    /// What the row draws of its tab, or nil where nothing moves its selection.
+    private var look: BrowserSidebarRowLook? {
+        selectionStage?.look(of: tabID) ?? selectionGlide?.look(of: tabID)
     }
 }
 

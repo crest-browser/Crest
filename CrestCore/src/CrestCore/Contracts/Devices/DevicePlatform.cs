@@ -41,6 +41,7 @@ public sealed class DevicePlatform {
         supportsSpaceManager: true,
         supportsLayoutEditor: true,
         drawsWindowLayout: true,
+        arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Leading,
         supportsShortcutCustomization: true,
         supportsCloudSync: true,
@@ -56,6 +57,7 @@ public sealed class DevicePlatform {
         listsSystemPermissions: true,
         defaultBrowserRequest: DefaultBrowserRequest.Direct,
         dragsSplitCards: true,
+        standardWidgetLook: WidgetLook.Full,
         setup: new SetupRules(
             holdsFirstWindow: true,
             showsOverWindow: false,
@@ -163,7 +165,8 @@ public sealed class DevicePlatform {
         supportsSpaceManager: false,
         supportsLayoutEditor: false,
         drawsWindowLayout: false,
-        windowButtons: WindowButtonsRule.Leading,
+        arrangesByTouch: true,
+        windowButtons: WindowButtonsRule.System,
         supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -178,6 +181,7 @@ public sealed class DevicePlatform {
         listsSystemPermissions: false,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
         dragsSplitCards: false,
+        standardWidgetLook: WidgetLook.Compact,
         setup: new SetupRules(
             holdsFirstWindow: false,
             showsOverWindow: false,
@@ -222,7 +226,7 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: false,
             shapesCorners: true,
             holdsToPreviewTabs: true,
-            showsSplitsInOneRow: false),
+            showsSplitsInOneRow: true),
         tabs: new TabRules(
             supportsFaviconReturnToSavedUrl: false,
             supportsSplitFocusFollowingPointer: false,
@@ -281,6 +285,7 @@ public sealed class DevicePlatform {
         supportsSpaceManager: true,
         supportsLayoutEditor: false,
         drawsWindowLayout: false,
+        arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Caption,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
@@ -296,6 +301,7 @@ public sealed class DevicePlatform {
         listsSystemPermissions: false,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
         dragsSplitCards: false,
+        standardWidgetLook: WidgetLook.Full,
         setup: new SetupRules(
             holdsFirstWindow: true,
             showsOverWindow: true,
@@ -470,6 +476,9 @@ public sealed class DevicePlatform {
     /// describes it, so what only a layout stands somewhere can show there.
     internal bool DrawsWindowLayout { get; }
 
+    /// Whether a person arranges this platform's bar and window by touch.
+    internal bool ArrangesByTouch { get; }
+
     /// Where the platform's windows stand their own buttons, and what that
     /// asks of the device layout.
     internal WindowButtonsRule WindowButtons { get; }
@@ -528,6 +537,11 @@ public sealed class DevicePlatform {
     /// rearrange them, which the Split View practice card describes only where
     /// the platform implements it.
     public bool DragsSplitCards { get; }
+
+    /// How the widget deck shows its widgets until the person picks a look:
+    /// each widget's card on a computer, and its compact face on iPhone and
+    /// iPad, where a card can take the whole tab list's room.
+    public WidgetLook StandardWidgetLook { get; }
 
     /// How first-run setup, the showcase and manual setup open.
     internal SetupRules Setup { get; }
@@ -597,6 +611,7 @@ public sealed class DevicePlatform {
         bool supportsSpaceManager,
         bool supportsLayoutEditor,
         bool drawsWindowLayout,
+        bool arrangesByTouch,
         WindowButtonsRule windowButtons,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
@@ -608,6 +623,7 @@ public sealed class DevicePlatform {
         bool listsSystemPermissions,
         DefaultBrowserRequest defaultBrowserRequest,
         bool dragsSplitCards,
+        WidgetLook standardWidgetLook,
         SetupRules setup,
         PromptRules prompts,
         DownloadRules downloads,
@@ -648,6 +664,7 @@ public sealed class DevicePlatform {
         SupportsSpaceManager = supportsSpaceManager;
         SupportsLayoutEditor = supportsLayoutEditor;
         DrawsWindowLayout = drawsWindowLayout;
+        ArrangesByTouch = arrangesByTouch;
         WindowButtons = windowButtons;
         SupportsShortcutCustomization = supportsShortcutCustomization;
         SupportsCloudSync = supportsCloudSync;
@@ -667,6 +684,7 @@ public sealed class DevicePlatform {
         ListsSystemPermissions = listsSystemPermissions;
         DefaultBrowserRequest = defaultBrowserRequest;
         DragsSplitCards = dragsSplitCards;
+        StandardWidgetLook = standardWidgetLook;
         Setup = setup;
         Prompts = prompts;
         Downloads = downloads;

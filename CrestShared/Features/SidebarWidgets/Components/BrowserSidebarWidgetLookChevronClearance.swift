@@ -10,7 +10,7 @@ struct BrowserSidebarWidgetLookChevronClearance: ViewModifier {
     let hasHide: Bool
 
     @Environment(\.browserSidebarWidgetShowCompact) private var showCompact
-    @Environment(\.browserSidebarWidgetCardIsHovered) private var isHovered
+    @Environment(\.browserSidebarWidgetShowsCardControls) private var showsControls
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How far the chevron reaches in from the card's trailing edge.
@@ -23,7 +23,9 @@ struct BrowserSidebarWidgetLookChevronClearance: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(BrowserSidebarTrailingControlClearance(width: width, isActive: isHovered && showCompact != nil))
-            .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: isHovered)
+            .modifier(
+                BrowserSidebarTrailingControlClearance(width: width, isActive: showsControls && showCompact != nil)
+            )
+            .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: showsControls)
     }
 }

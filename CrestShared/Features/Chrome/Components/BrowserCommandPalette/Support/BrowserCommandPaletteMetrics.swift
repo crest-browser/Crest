@@ -27,6 +27,9 @@ enum BrowserCommandPaletteMetrics {
     static let searchFieldMinimumHeight: CGFloat = 68
 
     static let resultContentPadding: CGFloat = 14
+    /// The narrowest results whose rows say in words what pressing one does.
+    /// Narrower ones leave that room to the titles.
+    static let wordedActionMinimumWidth: CGFloat = 340
     /// The least height of the row of search provider chips beside the field,
     /// which a larger text size makes taller.
     static let providerChipRowHeight: CGFloat = 44

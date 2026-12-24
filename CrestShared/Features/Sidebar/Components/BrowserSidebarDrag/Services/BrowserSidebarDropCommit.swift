@@ -94,10 +94,14 @@ struct BrowserSidebarDropCommit {
             return
         }
         let copied = Dictionary(uniqueKeysWithValues: copies.map { ($0.sourceTabID, $0.copyTabID) })
-        selection.selectAll(
-            units: captured.rootItems.map { root in
-                guard case .tab(let id) = root, let copy = copied[id] else { return [root] }
-                return [.tab(copy)]
-            })
+        let landed = captured.rootItems.map { root in
+            guard case .tab(let id) = root, let copy = copied[id] else { return root }
+            return BrowserSelectionItemID.tab(copy)
+        }
+        guard !selection.isPicking else {
+            BrowserSidebarPicks.take(landed, in: browser)
+            return
+        }
+        selection.selectAll(units: landed.map { [$0] })
     }
 }

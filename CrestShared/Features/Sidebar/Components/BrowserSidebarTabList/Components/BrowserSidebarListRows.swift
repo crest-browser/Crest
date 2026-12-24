@@ -153,8 +153,9 @@ struct BrowserSidebarListRows<Trailing: View>: View {
         var deferred: Set<BrowserSidebarReorderItemID> = []
         for item in items {
             switch item.content {
-            case .tab: rows += 1
-            case .split(_, let members): rows += members.count + 1
+            // A split counts as the one row it takes until it is opened, so
+            // it never puts a folder further away than it is.
+            case .tab, .split: rows += 1
             case .folder:
                 if rows >= deferredFolderDistance { deferred.insert(item.id) }
                 rows += 1

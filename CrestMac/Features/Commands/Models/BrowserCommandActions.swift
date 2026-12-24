@@ -360,12 +360,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         return request
     }
 
-    /// Closes the tabs selected in the sidebar together, as the selection's
-    /// Archive does, where Close Tab closes them; answers whether it did.
+    /// Closes the tabs selected in the sidebar together, with the same Undo,
+    /// as the selection's Archive does, where Close Tab closes them; answers
+    /// whether it did.
     private func closeSidebarSelection() -> Bool {
         guard let request = closingSidebarSelection else { return false }
-        BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess).perform(
-            browser.closing(request), for: request)
+        BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess).archive(
+            request, saying: request.archivedMessage, named: String(localized: MenuLabel.archiveSelectedTabs.text))
         return true
     }
 
@@ -409,6 +410,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// put away or floating, and hides one beside the page.
     var sidebarToggleAction: BrowserSidebarToggleAction {
         chrome.columnVisibility == .detailOnly ? .dock : .hide
+    }
+
+    /// Opens Settings in the Space this window shows.
+    func openSettings() {
+        if browser.showsSpaceManager { browser.presentSpaceManager(false) }
+        guard browser.openSettings() != nil else { return }
+        pages.select()
     }
 
     /// Whether the Library shows `surface` now, which the menu bar checks

@@ -11,6 +11,7 @@ struct BrowserCommandPaletteRowTrailing: View {
     var namesKind = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserCommandPaletteWordsActions) private var wordsActions
 
     @ViewBuilder
     var body: some View {
@@ -27,9 +28,15 @@ struct BrowserCommandPaletteRowTrailing: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if let action = row.kind.action {
-                Text(action)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if wordsActions {
+                    Text(action)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                        .accessibilityLabel(Text(action))
+                }
             }
         }
         .animation(CrestMotion.paletteOpening.unlessReducingMotion(reduceMotion), value: selectedOpening)

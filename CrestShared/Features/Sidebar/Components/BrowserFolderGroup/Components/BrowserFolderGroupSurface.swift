@@ -7,7 +7,8 @@ import SwiftUI
 /// folder's card opens in place of the system's menu, as a Peek opens in
 /// place of a held link's, and offers the menu behind "…". The folder still
 /// lifts as the hold begins, so a hold that moves drags it, and the drag takes
-/// the card down. VoiceOver keeps the system's menu.
+/// the card down. VoiceOver keeps the system's menu. While the sidebar picks,
+/// a hold only lifts.
 struct BrowserFolderGroupSurface: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
@@ -17,6 +18,7 @@ struct BrowserFolderGroupSurface: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.browserTabPreviewState) private var previewOverride
+    @Environment(\.browserTabCard) private var tabCard
     @State private var headerFrame = BrowserFolderHeaderFrame()
 
     private var folder: FolderStateModel { configuration.folder }
@@ -25,8 +27,10 @@ struct BrowserFolderGroupSurface: View {
     private var preview: BrowserTabPreviewState { previewOverride ?? sidebarInteraction.tabPreview }
 
     /// Whether a hold opens the folder's card in place of the system's menu.
+    /// A folder that already stands as a card among the open tabs shows its
+    /// tabs as it opens, so a hold on it raises its menu.
     private var holdOpensCard: Bool {
-        configuration.capabilities.supportsTouch && configuration.capabilities.supportsOrganization
+        tabCard == nil && configuration.capabilities.supportsTouch && configuration.capabilities.supportsOrganization
             && !voiceOverEnabled && BrowserDeviceAppearanceStore.shared.previewsFoldersOnHover && preview.isHosted
             && configuration.context.isCurrentAndUnlocked
     }
@@ -38,8 +42,11 @@ struct BrowserFolderGroupSurface: View {
         )
         .modifier(BrowserFolderHeaderFrameObserver(isEnabled: holdOpensCard, headerFrame: headerFrame))
         .modifier(
-            BrowserFolderMenuOrCard(opensCard: holdOpensCard, hold: showCardForHold) {
-                if configuration.capabilities.supportsOrganization {
+            BrowserFolderMenuOrCard(
+                configuration: configuration, interaction: interaction, tabCard: tabCard, opensCard: holdOpensCard,
+                hold: showCardForHold
+            ) {
+                if configuration.capabilities.supportsOrganization, !configuration.context.isPicking {
                     organizationMenu
                         // A long press opens this menu out of the same gesture that would
                         // otherwise lift the folder, and once the menu has the press no
@@ -88,7 +95,7 @@ struct BrowserFolderGroupSurface: View {
 
     /// Opens the folder's card where a finger held the folder.
     private func showCardForHold() {
-        guard holdOpensCard, let frame = headerFrame.value else { return }
+        guard holdOpensCard, !configuration.context.isPicking, let frame = headerFrame.value else { return }
         preview.hold(
             BrowserTabPreviewTarget(
                 subject: .folder(folder), context: configuration.context, frame: frame, isHeldByTouch: true,
@@ -103,15 +110,25 @@ struct BrowserFolderGroupSurface: View {
     }
 }
 
-/// The folder's menu, or, where a hold opens the folder's card instead, the
-/// hold that opens it.
+/// The folder's menu, with the folder's card above it where it stands as one
+/// among the open tabs, or, where a hold opens the folder's preview card
+/// instead, the hold that opens it.
 private struct BrowserFolderMenuOrCard<MenuItems: View>: ViewModifier {
+    let configuration: BrowserFolderGroupConfiguration
+    let interaction: BrowserFolderGroupInteractionContext
+    let tabCard: BrowserTabCard?
     let opensCard: Bool
     let hold: () -> Void
     @ViewBuilder let menuItems: () -> MenuItems
 
     func body(content: Content) -> some View {
-        if opensCard {
+        if let tabCard {
+            content.modifier(
+                BrowserTabCardMenu(card: tabCard, context: configuration.context, menuItems: menuItems) { whole in
+                    BrowserFolderTabCard(
+                        configuration: configuration, interaction: interaction, card: whole, isPicture: true)
+                })
+        } else if opensCard {
             content.modifier(BrowserPlatformHoldRecognizer(hold: hold))
         } else {
             content.contextMenu(menuItems: menuItems)
@@ -231,7 +248,7 @@ private struct BrowserFolderCollapsedVisibilityUpdates: ViewModifier {
 /// Mounts a folder header's popovers and deletion dialog only while one is
 /// actually requested, avoiding three idle presentation modifiers on every
 /// mounted folder during scrolling.
-private struct BrowserDeferredFolderHeaderPresentations: View {
+struct BrowserDeferredFolderHeaderPresentations: View {
     let folder: FolderStateModel
     let space: SpaceModel
     let interaction: BrowserFolderGroupInteractionContext

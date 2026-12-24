@@ -24,6 +24,8 @@ enum BrowserMobileAccessibilityID {
 
     static let tabViewerButton = "tab-viewer-button"
     static let collapsedDomainChip = "collapsed-domain-chip"
+    static let pageToolsToggle = "page-tools-toggle"
+    static let pageToolsDock = "page-tools-dock"
     static let peekOverlay = "mobile-peek-overlay"
     static let quickWindowOverlay = "mobile-quick-window-overlay"
     static let pageActionsMenu = "page-actions-menu"

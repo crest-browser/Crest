@@ -225,11 +225,18 @@ internal sealed class DevicePart {
         (records, other) => Equals(records.Layout, other.Layout),
         (store, records, _) => store.WriteLayout(records.Layout, records.LayoutItems, records.WindowButtons));
 
+    /// How this device lays out its bar on a phone, or in a window as narrow
+    /// as one, as one document.
+    public static readonly DevicePart Bar = new(
+        ["CREATE TABLE IF NOT EXISTS device_bar (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
+        (records, other) => Equals(records.Bar, other.Bar),
+        (store, records, _) => store.WriteBar(records.Bar));
+
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
         TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, SaidNotices, ContentBlockingLevel,
         FilterListChoices, BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
-        SiteControlExtensionOrder, SiteZoom, Appearance, Layout
+        SiteControlExtensionOrder, SiteZoom, Appearance, Layout, Bar
     ];
 
     #endregion

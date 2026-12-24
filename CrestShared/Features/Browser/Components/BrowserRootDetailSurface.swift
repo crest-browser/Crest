@@ -14,6 +14,7 @@ import SwiftUI
 /// the device edges and there is no frame left to draw.
 struct BrowserRootDetailSurface<Content: View>: View {
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarEdge) private var sidebarEdge
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let adjoinsLeadingSidebar: Bool
@@ -43,7 +44,8 @@ struct BrowserRootDetailSurface<Content: View>: View {
         let insets =
             usesBorderlessFrame
             ? EdgeInsets()
-            : frameInsets(appearance.pageInsets(docked: adjoinsLeadingSidebar, direction: layoutDirection))
+            : frameInsets(
+                appearance.pageInsets(docked: adjoinsLeadingSidebar, at: sidebarEdge, direction: layoutDirection))
         let effectiveTop = insets.top
         return BrowserRootContentSurface(
             cornerRadius: usesBorderlessFrame

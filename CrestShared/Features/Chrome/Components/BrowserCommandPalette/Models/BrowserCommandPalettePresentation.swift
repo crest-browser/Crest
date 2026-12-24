@@ -83,6 +83,13 @@ struct BrowserCommandPalettePresentation: Equatable, Sendable {
         closesOnExit: true, showsCloseButton: false, minimumWidth: .infinity, maximumResultHeight: .infinity,
         fieldIdentifier: "address-command-palette-field")
 
+    /// Grown out of an address bar at the top of the screen, spanning it as
+    /// ``rising`` does, its results falling below the bar.
+    static let droppingAcross = BrowserCommandPalettePresentation(
+        input: .inline, centersOverWindow: false, growsFromField: true, listsUpward: false, keepsHeight: false,
+        closesOnExit: true, showsCloseButton: false, minimumWidth: .infinity, maximumResultHeight: .infinity,
+        fieldIdentifier: "address-command-palette-field")
+
     // MARK: - Variables
 
     let input: Input

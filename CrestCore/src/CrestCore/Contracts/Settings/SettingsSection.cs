@@ -12,6 +12,13 @@ public sealed class SettingsSection {
     public static readonly SettingsSection DefaultBrowser = new(name: "defaultBrowser", title: null);
     public static readonly SettingsSection Startup = new(name: "startup", title: "Startup");
     public static readonly SettingsSection Sidebar = new(name: "sidebar", title: "Sidebar");
+
+    /// How a folding phone lays a page out on its outer display.
+    public static readonly SettingsSection ClosedDisplay = new(name: "closedDisplay", title: "When closed");
+
+    /// What a folding phone's window does with its two halves while it is partly folded.
+    public static readonly SettingsSection HalfFolded = new(name: "halfFolded", title: "Half folded");
+
     public static readonly SettingsSection Translation = new(name: "translation", title: "Translation");
     public static readonly SettingsSection TranslationLanguages = new(name: "translationLanguages",
         title: "Translate automatically from");
@@ -154,7 +161,7 @@ public sealed class SettingsSection {
         LookAndFeelPreview, AddressBar, SpaceIcons, Window, TabsAndPins, TabStatus, AddressField, Folders, Groups,
         HoverPreviews, HoldPreviews, Page, AppIcon, MoreCustomization, LookAndFeelReset, SpaceBrowsing, SpaceAutofill, SpacePinnedTabs,
         SpaceDownloads, SpaceLock, Keep, SystemPermissions, SpacesPrivacy, ChosenSpacePrivacy, SpaceExtensions,
-        SitePermissions, WebsiteData, ClearBrowsingData, SpaceGroupSharing
+        SitePermissions, WebsiteData, ClearBrowsingData, SpaceGroupSharing, ClosedDisplay, HalfFolded
     ];
 
     #endregion

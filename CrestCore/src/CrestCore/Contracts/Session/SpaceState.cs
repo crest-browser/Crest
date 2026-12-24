@@ -84,6 +84,10 @@ public sealed record SpaceState(
     /// `SessionState.Viewed`.
     internal Guid? ViewsPinsOf { get; init; }
 
+    /// The archived tabs, the one that arrived last first, which is the order
+    /// a person reopens them in.
+    internal IEnumerable<ArchivedTabState> RecentlyClosed => ArchivedTabs.OrderByDescending(archived => archived.ArchivedAt);
+
     /// When a tab of the Space was last shown, or the earliest time when it
     /// holds none.
     internal DateTimeOffset LastShownAt => Tabs.Count == 0 ? DateTimeOffset.MinValue : Tabs.Max(tab => tab.LastActivatedAt);

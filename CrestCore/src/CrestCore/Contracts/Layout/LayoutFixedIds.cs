@@ -42,6 +42,10 @@ internal static class LayoutFixedIds {
     /// whether it stands alone or in a group.
     public static Guid CompatibleButton(BrowserCommand command) => Cell(Compatible(LayoutPart.Of(command)));
 
+    /// The row of the button `part` in the system's column, which holds each
+    /// of its buttons in a row of its own.
+    public static Guid ColumnRow(LayoutPart part) => Named("row.column." + part.Name);
+
     /// The one button of the piece of actions `piece`, whose place in the
     /// layout is the piece's; and, where a layout already holds `piece` as a
     /// button, the next identity to try for another.

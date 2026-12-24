@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// Where a carry would land if it dropped now: among a list's rows, into a
-/// folder, around a tab, in another Space, or among the page's cards.
+/// folder, around a tab, among the saved tabs, in another Space, or among the page's cards.
 [ContractUnion]
 public abstract record CarryTarget {
     #region Variables

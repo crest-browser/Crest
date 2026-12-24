@@ -17,7 +17,7 @@ public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
         if (TabMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, TabId, LayoutDirection, IsNativeResident, Surface) is not { } subject)
             return new([]);
         var space = subject.Scope.Space;
-        var menu = new MenuBuilder();
+        var menu = new MenuBuilder().Add(TabMenuAction.Select.Row(subject)).Separator();
         if (IsShared) menu.Add(TabMenuAction.StopSharing.Row(subject)).Separator();
         menu.Add(TabMenuAction.CopyLinkUrl.Row(subject)).Separator();
         menu.Add(TabMenuAction.Rename.Row(subject)).Separator();

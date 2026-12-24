@@ -13,11 +13,19 @@ struct BrowserSpaceIconsAppearanceGroup: View {
 
     var body: some View {
         CrestSettingsGroup("Space icons", settings: [display]) {
-            choices
+            if sizeClass == .compact {
+                choices(faceSize: CrestPreviewButtonMetrics.compactFace)
+            } else {
+                // A page beside a sidebar can be as narrow as a phone's.
+                ViewThatFits(in: .horizontal) {
+                    choices(faceSize: CrestPreviewButtonMetrics.regularFace)
+                    choices(faceSize: CrestPreviewButtonMetrics.compactFace)
+                }
+            }
         }
     }
 
-    private var choices: some View {
+    private func choices(faceSize: CGFloat) -> some View {
         HStack(spacing: BrowserAppearancePreviewMetrics.spacing) {
             ForEach(SpaceIconDisplay.all, id: \.self) { display in
                 CrestPreviewButton(
@@ -53,10 +61,6 @@ struct BrowserSpaceIconsAppearanceGroup: View {
 
     /// The look the previews wear: a house's, as a new Space's is.
     private var look: SetupLook { .heraldic }
-
-    private var faceSize: CGFloat {
-        sizeClass == .compact ? CrestPreviewButtonMetrics.compactFace : CrestPreviewButtonMetrics.regularFace
-    }
 
     private var display: CrestResettableSetting {
         CrestResettableSetting(title: "Space icons", isDefault: appearance.spaceIcons == nil) {

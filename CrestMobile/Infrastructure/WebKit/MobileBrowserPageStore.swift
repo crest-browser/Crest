@@ -37,9 +37,14 @@ final class MobileBrowserPageStore:
     var presentedTabIDsAcrossWindows: Set<UUID> { Set(presentedTabIDs) }
     /// Pictures of the tabs this scene's pages showed, which a held tab's
     /// menu and the tab cards draw.
-    @ObservationIgnored private(set) lazy var tabPictures = BrowserTabPictures(pages: self) {
-        BrowserDeviceAppearanceStore.shared.previewsTabsOnHover
+    @ObservationIgnored private(set) lazy var tabPictures = BrowserTabPictures(
+        pages: self, shape: .card, archive: tabPictureArchive
+    ) {
+        MobileTabCardPictures.areShown || BrowserDeviceAppearanceStore.shared.previewsTabsOnHover
     }
+    /// What keeps this scene's pictures from one launch to the next. Private
+    /// browsing has none.
+    @ObservationIgnored private let tabPictureArchive: (any BrowserTabPictureArchiving)?
     var residencyRevision: Int { host.revision }
     /// The notice this window shows at its top, such as a zoom change or a
     /// copied link.
@@ -85,6 +90,7 @@ final class MobileBrowserPageStore:
         saveHTTPAuthenticationCredential:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
+        tabPictureArchive: (any BrowserTabPictureArchiving)? = nil,
         linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
@@ -98,6 +104,7 @@ final class MobileBrowserPageStore:
         // A private store's tabs leave no state on disk, even if an archive is
         // handed in.
         host = BrowserPageHost(archive: self.usesEphemeralWebsiteDataStores ? nil : tabStateArchive)
+        self.tabPictureArchive = workspaceKind.isPrivate ? nil : tabPictureArchive
         host.showsTab = { [weak browser] spaceID, tabID in browser?.spaceModel(spaceID)?.shownTab(tabID) != nil }
         self.mediaSessionStore = workspaceKind.isPrivate ? nil : mediaSessionStore
         self.permissionCenter = permissionCenter
@@ -127,6 +134,7 @@ final class MobileBrowserPageStore:
         }
         browser.core.follow(PageUnloaded.self, owner: self) { [weak self] in self?.host.pageUnloaded($0) }
         followAdoptedPages()
+        followOpenedTabs()
         followPutAwayPages()
     }
 
@@ -137,6 +145,7 @@ final class MobileBrowserPageStore:
         window browser: BrowserStore, usesEphemeralWebsiteDataStores: Bool,
         permissionCenter: BrowserSitePermissionCenter, mediaSessionStore: BrowserMediaSessionStore?,
         downloads: MobileBrowserDownloads?, tabStateArchive: (any BrowserTabStateArchiving)?,
+        tabPictureArchive: (any BrowserTabPictureArchiving)?,
         spaceAccess: BrowserSpaceAccessController, transientBrowsing: BrowserTransientBrowsingCoordinator,
         windowAnchor: MobileWindowAnchor? = nil
     ) {
@@ -151,7 +160,7 @@ final class MobileBrowserPageStore:
                     username: request.username, password: request.password,
                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
             },
-            tabStateArchive: tabStateArchive,
+            tabStateArchive: tabStateArchive, tabPictureArchive: tabPictureArchive,
             linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
@@ -176,9 +185,11 @@ final class MobileBrowserPageStore:
         browser.core.engines.webKit?.dropReadyPage()
     }
 
-    /// Memory running low takes back the page WebKit built ahead first.
+    /// Memory running low takes back the page WebKit built ahead first, and
+    /// what the tab cards draw.
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {
         dropReadyPage()
+        tabPictures.relieveMemoryPressure(level)
     }
 
     // MARK: - Actions - Selection and presentation

@@ -1,40 +1,48 @@
 import SwiftUI
 
-/// The split's disclosure in an opened split's symbol column. A pointer
-/// sidebar shows the stacked icons, and a chevron in their place while the
-/// pointer is over them, pointing down while the split is open. A touch
-/// sidebar shows a chevron in their place while the split is collapsed.
+/// The split's disclosure in an opened split's symbol column: the stacked
+/// icons. A pointer sidebar shows a chevron in their place while the pointer
+/// is over them, and a touch one shows it before them, in the column it stands
+/// in while the split is one row. It points down while the split is open, and
+/// goes where the sidebar is too narrow for the split to be one row.
 struct BrowserSidebarSplitGroupDisclosure: View {
     // MARK: - Variables
 
     let configuration: BrowserSidebarSplitGroupRowConfiguration
     /// The chevron's point size.
     let glyphSize: CGFloat
+    /// The column the stacked icons are centered in.
+    let iconWidth: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
 
     var body: some View {
-        if configuration.capabilities.showsSplitsInOneRow {
+        if configuration.metrics.alwaysShowsChevron {
+            HStack(spacing: BrowserFolderLayout.headerSpacing) {
+                // The header stands only over a split whose tabs are listed.
+                BrowserSidebarSplitGroupChevron(isListed: true, glyphSize: glyphSize)
+                    .opacity(configuration.fitsOneRow ? 1 : 0)
+                    .frame(width: configuration.chevronColumn)
+                    .accessibilityHidden(true)
+                BrowserSidebarSplitGroupIcon(configuration: configuration)
+                    .frame(width: iconWidth)
+            }
+        } else {
             ZStack {
                 BrowserSidebarSplitGroupIcon(configuration: configuration)
                     .opacity(isHovering ? 0 : 1)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: glyphSize, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(!configuration.isCompact && !reduceMotion ? 90 : 0))
-                    .flipsForRightToLeftLayoutDirection(true)
-                    .opacity(isHovering ? 1 : 0)
-                    .accessibilityHidden(true)
+                BrowserSidebarSplitGroupChevron(
+                    isListed: !configuration.isCompact && !reduceMotion, glyphSize: glyphSize
+                )
+                .opacity(isHovering ? 1 : 0)
+                .accessibilityHidden(true)
             }
             .contentShape(.rect)
             .modifier(BrowserPlatformRowHoverModifier(isHovering: $isHovering))
             .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: isHovering)
             .animation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), value: configuration.isCompact)
-        } else {
-            CrestDisclosureIcon(isCollapsed: configuration.isCollapsed, glyphSize: glyphSize) {
-                BrowserSidebarSplitGroupIcon(configuration: configuration)
-            }
+            .frame(width: iconWidth)
         }
     }
 }

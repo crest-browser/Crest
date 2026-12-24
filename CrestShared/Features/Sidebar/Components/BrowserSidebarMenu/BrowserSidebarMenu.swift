@@ -15,16 +15,20 @@ struct BrowserSidebarMenu: View {
     @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
+    /// What the sidebar knows this menu by while it is open.
+    @State private var menuID = UUID()
 
     // MARK: - Actions - Presentation
 
     var body: some View {
         let host = BrowserSidebarMenuHost(
             context: context, assignment: assignment, layoutDirection: layoutDirection,
-            allowsMultiSelection: capabilities.allowsMultiSelection, sidebarInteraction: sidebarInteraction,
-            editing: editing, confirmDeletion: confirmDeletion)
+            allowsMultiSelection: capabilities.allowsMultiSelection, picksByTapping: capabilities.picksByTapping,
+            sidebarInteraction: sidebarInteraction, editing: editing, confirmDeletion: confirmDeletion)
         CoreMenuRows(rows: host.rows(for: subject), space: host.destination, choose: host.choose)
             .tint(.primary)
+            .onAppear { sidebarInteraction?.rowMenuDidOpen(menuID) }
+            .onDisappear { sidebarInteraction?.rowMenuDidClose(menuID) }
     }
 }
 

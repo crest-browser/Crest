@@ -43,6 +43,10 @@ final class BrowserDeviceAppearanceStore {
     /// dimming does.
     var dimsSpaceColors: Bool { shownColorScheme == .dark && appearance.dimsSpaceColorsInDark }
 
+    /// How the widget deck shows its widgets: as the person picked, or as
+    /// their platform starts.
+    var widgetLook: WidgetLook { appearance.widgetLook ?? DevicePlatform.current.standardWidgetLook }
+
     var pictureInPictureAppearance: PictureInPictureAppearance {
         PictureInPictureAppearance(
             borderWidth: appearance.showsPictureInPictureBorder ? CGFloat(appearance.windowBorderWidth) : 0,

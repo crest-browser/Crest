@@ -18,7 +18,11 @@ struct BrowserPlatformSplitGroupDragSourceModifier: ViewModifier {
     let placement: TabPlacement
     let folderID: UUID?
     let reorder: BrowserSidebarReorderContext
+    /// Whether the split shows as one row, whose chevron carries it.
+    let showsOneRow: Bool
     var isEnabled = true
+
+    @Environment(\.browserTabCard) private var card
 
     private var section: BrowserSidebarReorderSection {
         .tabs(placement: placement, folderID: folderID)
@@ -41,16 +45,29 @@ struct BrowserPlatformSplitGroupDragSourceModifier: ViewModifier {
                 reorder: reorder,
                 registersContainer: false
             )
-            .browserMobileDraggable {
+            .browserMobileDraggable(liftedFrame: splitFrame) {
                 .lifting(.splitGroup(item), from: section, in: reorder)
-            } preview: { _ in
+            } preview: { width in
                 if let favicons {
                     BrowserSplitGroupDragPreview(
                         members: members,
                         favicons: favicons,
-                        profileID: item.profileID
+                        profileID: item.profileID,
+                        rowWidth: width,
+                        sourceHeight: showsOneRow ? splitFrame()?.height : nil,
+                        showsOneRow: showsOneRow
                     )
                 }
             }
+    }
+
+    /// Where the whole split stands in the window, less the room its row keeps
+    /// around its surface, which a card has none of: what a drag of its card,
+    /// chevron or header lifts.
+    private func splitFrame() -> CGRect? {
+        let split = BrowserSidebarReorderItem.splitGroup(item)
+        let frame = reorder.state.geometry.frame(ofRow: split.id, in: split.spaceAssignment)
+        guard card == nil else { return frame }
+        return frame?.insetBy(dx: BrowserSidebarMetrics.layerInset, dy: BrowserSidebarMetrics.containerSpacing)
     }
 }

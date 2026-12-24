@@ -18,6 +18,9 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     /// How tall the bar along the window's top stands where a floating
     /// sidebar would cover it, which the Mac's layout says, or nil for none.
     let topBarHeight: CGFloat?
+    /// How far past its own width a hidden sidebar moves: what a safe area
+    /// holds it off the window's edge by, as beside a phone's camera.
+    let hiddenClearance: CGFloat
     let hoverChanged: @MainActor @Sendable (Bool) -> Void
     let content: Content
 
@@ -36,6 +39,7 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         isRevealedByPointer: Bool = false,
         isResizing: Bool = false,
         topBarHeight: CGFloat? = nil,
+        hiddenClearance: CGFloat = 0,
         hoverChanged: @escaping @MainActor @Sendable (Bool) -> Void,
         @ViewBuilder content: () -> Content
     ) {
@@ -48,6 +52,7 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         self.isRevealedByPointer = isRevealedByPointer
         self.isResizing = isResizing
         self.topBarHeight = topBarHeight
+        self.hiddenClearance = hiddenClearance
         self.hoverChanged = hoverChanged
         self.content = content()
     }
@@ -190,7 +195,8 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     /// the trailing edge.
     private var hiddenOffset: CGFloat {
         guard presentation == .collapsed else { return 0 }
-        return edge == .leading ? -surfaceRegionWidth : surfaceRegionWidth
+        let distance = surfaceRegionWidth + hiddenClearance
+        return edge == .leading ? -distance : distance
     }
 }
 

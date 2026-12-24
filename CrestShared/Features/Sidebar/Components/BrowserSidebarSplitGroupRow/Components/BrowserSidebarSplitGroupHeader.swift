@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// The group's own row, standing as a folder's header does: the stacked
-/// icons in the folder symbol's column, a chevron in their place while the
-/// split is closed or, in a pointer sidebar, under the pointer, the title in
-/// a folder title's font, and the same height. A click closes the split, back
-/// into one row in a pointer sidebar and under its header in a touch one,
-/// or opens it, and a double click renames it.
+/// The group's own row over its listed tabs, standing as a folder's header
+/// does: the stacked icons in the folder symbol's column, the title in a
+/// folder title's font, and the same height. A chevron shows in the icons'
+/// place under the pointer, and always before them in a touch sidebar. A click
+/// puts the split back into one row, and a double click renames it.
 ///
 /// It is also the only part of the split that belongs to the group rather
 /// than to one of its tabs, so it carries the group's drag and its menu,
-/// which holds "Separate All Tabs", behind the trailing ellipsis too.
+/// which holds "Separate All Tabs", behind the trailing ellipsis too. While the
+/// sidebar picks, the circle that picks the split stands there.
 struct BrowserSidebarSplitGroupHeader: View {
     let configuration: BrowserSidebarSplitGroupRowConfiguration
     let interaction: BrowserSidebarSplitGroupRowInteractionContext
@@ -23,16 +23,11 @@ struct BrowserSidebarSplitGroupHeader: View {
             if interaction.isRenaming {
                 HStack(spacing: BrowserFolderLayout.headerSpacing) {
                     icon
-                    TextField("Split View Name", text: interaction.draftTitle)
-                        .textFieldStyle(.plain)
-                        .browserSidebarRenameFocus(commit: interaction.commitTitle)
-                        .submitLabel(.done)
-                        .onSubmit(interaction.commitTitle)
-                        .onKeyPress(.escape) {
-                            interaction.cancelTitleEditing()
-                            return .handled
-                        }
-                        .accessibilityIdentifier("split-group-rename-field")
+                    BrowserSidebarNameField(
+                        prompt: "Split View Name", draft: interaction.draftTitle, commit: interaction.commitTitle,
+                        cancel: interaction.cancelTitleEditing
+                    )
+                    .accessibilityIdentifier("split-group-rename-field")
                     Spacer(minLength: CrestSpacing.small)
                 }
             } else {
@@ -59,13 +54,24 @@ struct BrowserSidebarSplitGroupHeader: View {
                     )
                 )
                 .accessibilityLabel(configuration.shownTitle)
-                .accessibilityValue(BrowserChromeAccessibility.folderValue(isExpanded: !configuration.isClosed))
-                .accessibilityHint(configuration.isClosed ? "Expands this Split View" : "Collapses this Split View")
+                .accessibilityValue(BrowserChromeAccessibility.folderValue(isExpanded: !configuration.isCompact))
+                .accessibilityHint(
+                    configuration.isCompact ? "Expands this Split View" : "Collapses this Split View",
+                    isEnabled: configuration.fitsOneRow
+                )
                 .accessibilityAddTraits(configuration.isPresented ? .isSelected : [])
             }
-            actionsMenu
+            if configuration.context.isPicking {
+                BrowserSplitPickButton(configuration: configuration)
+            } else {
+                actionsMenu
+            }
         }
-        .browserFolderHeaderLayout(metrics: headerMetrics, leadingInset: leadingInset)
+        .browserFolderHeaderLayout(
+            metrics: headerMetrics, leadingInset: leadingInset,
+            trailingInset: configuration.context.isPicking
+                ? BrowserFolderLayout.headerTrailingInset(tabRowMetrics: configuration.tabRowMetrics) : nil
+        )
         // The header stands at its own height. Where that height is only a
         // floor, as on a touch screen, the label that fills it would take
         // all the room the list offers, such as the rest of a short list's
@@ -93,7 +99,7 @@ struct BrowserSidebarSplitGroupHeader: View {
             requiresSelectedSpace: true
         )
         .contextMenu {
-            if configuration.capabilities.supportsOrganization {
+            if configuration.capabilities.supportsOrganization, !configuration.context.isPicking {
                 BrowserSidebarMenu(splitOf: configuration, interaction: interaction)
                     .onAppear {
                         configuration.sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
@@ -106,34 +112,40 @@ struct BrowserSidebarSplitGroupHeader: View {
         configuration.capabilities.savedFolderHeaderMetrics
     }
 
-    /// The icons' column: the member favicons' own, past any folders around
-    /// the split.
+    /// Where the icons' column starts: the member favicons' own, past any
+    /// folders around the split. A chevron that always shows starts its own
+    /// column there instead, where it stood while the split was one row.
     private var leadingInset: CGFloat {
-        configuration.headerLeadingInset + folderIndent
+        configuration.metrics.alwaysShowsChevron
+            ? configuration.chevronIndent(past: folderIndent) : configuration.headerLeadingInset + folderIndent
     }
 
-    /// The symbol column: the stacked icons, or a chevron in their place,
-    /// turning as the Space header's does.
+    /// The symbol column: the stacked icons, with the chevron in their place
+    /// or before them.
     private var icon: some View {
-        BrowserSidebarSplitGroupDisclosure(configuration: configuration, glyphSize: chevronSize)
-            .frame(width: (headerMetrics.iconWidth + 6) * BrowserSidebarDensity(tabScale).contentScale)
-            .browserIconCustomizationPopover(
-                BrowserIconCustomizationPresentation(
-                    isPresented: interaction.isChoosingIcon,
-                    title: "Split View Icon",
-                    currentEmoji: configuration.emojiIcon,
-                    showsReset: configuration.emojiIcon != nil,
-                    resetTitle: "Use Stacked Icons",
-                    setEmoji: interaction.setEmojiIcon,
-                    reset: interaction.resetIcon
-                )
+        BrowserSidebarSplitGroupDisclosure(
+            configuration: configuration, glyphSize: chevronSize,
+            iconWidth: (headerMetrics.iconWidth + 6) * BrowserSidebarDensity(tabScale).contentScale
+        )
+        .browserIconCustomizationPopover(
+            BrowserIconCustomizationPresentation(
+                isPresented: interaction.isChoosingIcon,
+                title: "Split View Icon",
+                currentEmoji: configuration.emojiIcon,
+                showsReset: configuration.emojiIcon != nil,
+                resetTitle: "Use Stacked Icons",
+                setEmoji: interaction.setEmojiIcon,
+                reset: interaction.resetIcon
             )
+        )
     }
 
-    /// The split's chevron, sized to sit in the column the stacked icons
-    /// fill.
+    /// The split's chevron: the size it has in one row where it stays on
+    /// show, and otherwise sized to sit in the column the stacked icons fill.
     private var chevronSize: CGFloat {
-        configuration.metrics.headerGlyphSize * 0.75 * BrowserSidebarDensity(tabScale).contentScale
+        configuration.metrics.alwaysShowsChevron
+            ? configuration.chevronSize
+            : configuration.metrics.headerGlyphSize * 0.75 * BrowserSidebarDensity(tabScale).contentScale
     }
 
     /// The group's actions, the same ones its context menu holds.

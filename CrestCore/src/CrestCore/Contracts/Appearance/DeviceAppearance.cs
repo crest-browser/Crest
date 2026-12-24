@@ -10,8 +10,15 @@ namespace CrestCore.Contracts;
 /// chooses how the Space switcher shows Spaces. `LibraryLayout` is the list or
 /// grid the Library shows on every Space and window. `PinnedExtensionAlignment`
 /// and `WidgetLook` are the choices the layout editor offers on the Pinned
-/// Extensions and Widgets pieces. `CompactSplits` is how a split shows until
-/// the person chooses for that split.
+/// Extensions and Widgets pieces. `WidgetLook` stays null until the person
+/// picks a look, and the platform's `StandardWidgetLook` stands in for it.
+/// `OpenTabsLook` is how a phone or tablet shows open tabs, in rows or as cards.
+/// `CompactSplits` is how a split shows until the person chooses for that
+/// split. `FillsClosedDisplay`, `ShowsClockOnClosedDisplay` and
+/// `DocksClosedToolbar` are how a folding phone lays a page out on its outer
+/// display. `HidesBarWhileScrolling` is whether a phone's bar gives the page
+/// its room while a finger scrolls down it, and `CardsTakeFoldedHalf` whether
+/// a half folded phone's open tabs take a half of their own as cards.
 [Observed]
 public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial SurfaceMaterial, SurfaceTone SurfaceTone,
     double DarkSpaceDimming, double WindowBorderWidth, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement,
@@ -21,7 +28,9 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     double SpaceIconScale, double PeekSize, double PeekOpenLength, bool ShowsPictureInPictureBorder,
     bool UsesSquarePictureInPictureCorners, bool AllowsFloatingSidebar, bool PreviewsTabsOnHover, bool PreviewsFoldersOnHover,
     TabAppearance Tabs, AddressAppearance Address, FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength,
-    LibraryLayout LibraryLayout, PinnedExtensionAlignment PinnedExtensionAlignment, WidgetLook WidgetLook, bool CompactSplits) {
+    LibraryLayout LibraryLayout, PinnedExtensionAlignment PinnedExtensionAlignment, WidgetLook? WidgetLook,
+    OpenTabsLook OpenTabsLook, bool CompactSplits, bool FillsClosedDisplay, bool ShowsClockOnClosedDisplay, bool DocksClosedToolbar,
+    bool HidesBarWhileScrolling, bool CardsTakeFoldedHalf) {
     #region Static Variables
 
     private const double ContentScaleResponse = 0.5;
@@ -54,8 +63,10 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
             AppearanceSwitch.FoldersTintTitle.Standard),
         new GroupAppearance(AppearanceSwitch.GroupsAlwaysVisible.Standard, AppearanceSwitch.GroupsShowTabCounts.Standard,
             AppearanceSwitch.GroupsShowBorders.Standard, AppearanceSwitch.GroupsTintTitle.Standard),
-        AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List, PinnedExtensionAlignment.Center, WidgetLook.Full,
-        AppearanceSwitch.CompactSplits.Standard);
+        AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List, PinnedExtensionAlignment.Center, WidgetLook: null,
+        OpenTabsLook.Rows, AppearanceSwitch.CompactSplits.Standard, AppearanceSwitch.FillsClosedDisplay.Standard,
+        AppearanceSwitch.ShowsClockOnClosedDisplay.Standard, AppearanceSwitch.DocksClosedToolbar.Standard,
+        AppearanceSwitch.HidesBarWhileScrolling.Standard, AppearanceSwitch.CardsTakeFoldedHalf.Standard);
 
     #endregion
 

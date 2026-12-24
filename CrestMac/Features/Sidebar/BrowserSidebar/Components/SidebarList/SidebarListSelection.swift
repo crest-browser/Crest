@@ -56,9 +56,6 @@ final class SidebarListSelection {
     /// How many times at most the row looks whether the selection has come
     /// that far, which a busy main thread keeps from setting out.
     private static let approachAttempts = 5
-    /// The most the selection gathers or spreads in one scroll and still
-    /// simply follows it; any more, and it moves there along its spring.
-    private static let followedCollapse: CGFloat = 0.35
     /// How long a hand-over waits for its row, which may not be drawn.
     private static let handOverWait: Duration = .milliseconds(100)
     /// How long until the selection looks again whether the row it has
@@ -362,7 +359,8 @@ final class SidebarListSelection {
     private func send(to target: Seat, from start: SidebarListSelectorPose, animates: Bool, follows: Bool) {
         landing?.cancel()
         landing = nil
-        if animates, !follows || abs(target.pose.collapse - start.collapse) >= Self.followedCollapse {
+        let isLeap = abs(target.pose.collapse - start.collapse) >= SidebarListSelectorPose.followedCollapse
+        if animates, !follows || isLeap {
             selector.move(to: target.pose)
         } else {
             selector.place(at: target.pose)
@@ -670,17 +668,13 @@ final class SidebarListSelection {
             frame: surface, cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: lead.layerDepth),
             lead: contentLead(of: lead, width: surface.width))
         let rowSize = CGSize(width: max(1, surface.width), height: row.height)
-        let above = -surface.minY
-        let below = surface.maxY - size.height
-        let edge: VerticalEdge = above >= below ? .top : .bottom
-        let passed = min(1, max(0, max(above, below) / max(1, surface.height)))
-        // A quarter of a point off the edge is only rounding.
-        var collapse = passed * surface.height > 0.25 ? passed : 0
-        // Without a morph, show the arrow as soon as half the row is gone.
-        if reducesMotion { collapse = collapse < 0.5 ? 0 : 1 }
+        let edge = SidebarListSelectorPose.edge(ofRow: surface, in: size)
+        var collapse = SidebarListSelectorPose.collapse(ofRow: surface, in: size, reducesMotion: reducesMotion)
         // A row that shows its name being edited keeps the selection, which
         // would hide the field with the row.
-        if passed < 1, stage.renamingTabID == lead.id { collapse = 0 }
+        if SidebarListSelectorPose.shareOutOfView(ofRow: surface, in: size) < 1, stage.renamingTabID == lead.id {
+            collapse = 0
+        }
         // The pill scrolls the list when pressed, and a picture doesn't scroll.
         if list.isPicture { collapse = 0 }
         return Seat(
