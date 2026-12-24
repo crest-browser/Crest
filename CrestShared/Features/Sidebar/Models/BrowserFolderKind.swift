@@ -16,6 +16,7 @@ struct BrowserFolderKind {
         showsArtwork: true, holdsFolders: true, keepsLoadedTabsWhenClosed: true, asksBeforeDeleting: true,
         spokenName: { "\($0) folder" }, collapseHint: "Collapses this folder", expandHint: "Expands this folder",
         actionsTitle: "Folder actions", namePrompt: "Folder Name", colorTitle: "Folder Color",
+        archivedLabel: .folderArchived,
         removeTitle: "Remove from Folder", renameTitle: "Rename Folder", colorMenuTitle: "Folder Color…",
         convertTitle: "Convert to Group", convertSymbol: "rectangle.stack", saveTitle: "Move to Saved Tabs",
         deleteTitle: "Delete Folder", deleteSymbol: "trash", deleteRole: .destructive,
@@ -29,6 +30,7 @@ struct BrowserFolderKind {
         showsArtwork: false, holdsFolders: false, keepsLoadedTabsWhenClosed: false, asksBeforeDeleting: false,
         spokenName: { "\($0) group" }, collapseHint: "Collapses this group", expandHint: "Expands this group",
         actionsTitle: "Group actions", namePrompt: "Group Name", colorTitle: "Group Color",
+        archivedLabel: .groupArchived,
         removeTitle: "Remove from Group", renameTitle: "Rename Group", colorMenuTitle: "Group Color…",
         convertTitle: "Convert to Folder", convertSymbol: "folder", saveTitle: "Move to Saved Tabs as Folder",
         deleteTitle: "Ungroup", deleteSymbol: "rectangle.stack.badge.minus", deleteRole: nil,
@@ -56,6 +58,8 @@ struct BrowserFolderKind {
     let namePrompt: LocalizedStringKey
     /// The title of the popover that chooses its color.
     let colorTitle: LocalizedStringKey
+    /// What the window says once the open tabs it holds are archived together.
+    let archivedLabel: MenuLabel
     /// The tab menu item that takes a tab out of it.
     let removeTitle: LocalizedStringKey
     /// Its own menu's items: renaming it, choosing its color, turning it into

@@ -13,7 +13,20 @@ final class MobileBrowserNavigationState {
     /// out, until the pointer leaves it.
     private(set) var isRegularSidebarRevealedByPointer = false
     private(set) var compactToolbarIsHidden = false
+    /// Whether scrolling the page put the bar away, which it gives back by
+    /// itself where hiding the bar by hand lasts.
+    private(set) var scrollingHidBar = false
+    /// Whether the column beside the page of a phone on its side is away, and
+    /// whether its tabs are open there. Standing the phone up clears both.
+    var sideColumnIsAway = false
+    var sideTabsAreOpen = false
+    /// Whether the closed iPhone Duo's page toolbar is out over its page. A
+    /// docked one shows whatever this says.
+    private(set) var pageToolbarIsOut = false
     let utilityPresentation = BrowserUtilityPresentationState()
+    /// How many links other apps have opened here. Each puts away what covers
+    /// the page it opened, such as Settings.
+    private(set) var outsideLinkCount = 0
 
     /// Whether a narrow window may float its sidebar over the page. When it
     /// may not, the full-screen tab viewer is its only sidebar, and the
@@ -37,13 +50,27 @@ final class MobileBrowserNavigationState {
     @ObservationIgnored
     private var hasAdaptedPresentation = false
     /// Whether a narrow window docked a sidebar the person had hidden at
-    /// regular width, which hides again once the window widens.
+    /// regular width, which hides again once the window widens. The window's
+    /// saved state never hears of it.
     @ObservationIgnored
-    private var dockedHiddenSidebarWhileNarrow = false
+    private(set) var dockedHiddenSidebarWhileNarrow = false
     /// Whether the window put its docked sidebar away because a fold divides
     /// a split's pages. It docks again once the fold no longer does, and the
     /// window's saved state never hears of it.
     private(set) var hidSidebarForFoldedSplit = false
+    /// Whether a fold divides a split's pages now, which leaves no room for a
+    /// docked sidebar beside them.
+    private(set) var foldDividesSplit = false
+    /// Whether the wide window's editor keeps the sidebar docked for as long
+    /// as it is open. The window never saves it.
+    var docksSidebarWhileEditing = false
+    /// The half of the window a fold offers the open tabs as cards, or nil. It
+    /// stands over the sidebar the person chose, which the window goes on
+    /// keeping, and saving, as it was.
+    private(set) var cardsHalf: MobileCardsHalf?
+    /// Whether the person put those cards away, which lasts until the fold no
+    /// longer offers them a half.
+    private(set) var cardsAreAway = false
 
     init(
         regularSidebarIsPresented: Bool = true,
@@ -71,6 +98,10 @@ final class MobileBrowserNavigationState {
         compactPagePresentationPhase.showsPage
     }
 
+    /// Whether a page's bar has shrunk out of the way, by hand or by
+    /// scrolling.
+    var compactBarIsAway: Bool { compactToolbarIsHidden || scrollingHidBar }
+
     var compactPageIsFullyPresented: Bool {
         compactPagePresentationPhase == .page
     }
@@ -84,13 +115,38 @@ final class MobileBrowserNavigationState {
     }
 
     /// Where the sidebar shows. One a pointer brought out floats over the
-    /// page, while the window still keeps it, and saves it, as hidden.
+    /// page, while the window still keeps it, and saves it, as hidden. The
+    /// window's editor docks it either way, and so does a fold that gives the
+    /// open tabs a half as cards, until the person puts those away.
     var visibleRegularSidebarPresentation: BrowserSidebarPresentation {
-        isRegularSidebarRevealedByPointer ? .floating : regularSidebarPresentation
+        if docksSidebarWhileEditing { return .docked }
+        if cardsHalf != nil { return cardsAreAway ? .collapsed : .docked }
+        return isRegularSidebarRevealedByPointer ? .floating : regularSidebarPresentation
     }
 
     var regularSidebarIsDocked: Bool {
         regularSidebarPresentation == .docked
+    }
+
+    /// Whether the sidebar shows docked now, whatever the window keeps.
+    var regularSidebarStandsDocked: Bool {
+        visibleRegularSidebarPresentation == .docked
+    }
+
+    /// Whether the open tabs stand under the page as cards now, with the
+    /// window's controls in a row over them.
+    var cardsStandBelowPage: Bool {
+        cardsHalf?.standsBelowPage == true && !cardsAreAway
+    }
+
+    /// What the regular sidebar's button does now. Where a fold divides a
+    /// split's pages there is no room beside them to dock in, and where it
+    /// gives the open tabs a half there is nothing to dock.
+    var regularSidebarToggleAction: BrowserSidebarToggleAction {
+        guard foldDividesSplit || cardsHalf != nil else {
+            return visibleRegularSidebarPresentation.sidebarToggleAction
+        }
+        return regularSidebarIsPresented ? .hide : .show
     }
 
     /// A narrow phone's full-screen tab viewer is its docked sidebar. Once the
@@ -108,6 +164,11 @@ final class MobileBrowserNavigationState {
         presentation.selectTab(on: self)
     }
 
+    /// Clears the way for a page another app opened here.
+    func showOutsideLink() {
+        outsideLinkCount += 1
+    }
+
     /// Brings the page a row selection chose up over a narrow window's tab
     /// viewer.
     func presentPageFromTabViewer() {
@@ -119,15 +180,21 @@ final class MobileBrowserNavigationState {
             // toggleCompactSidebar path and keeps the floating mode.
             dockRegularSidebar()
         }
-        compactToolbarIsHidden = false
+        restPageToolbars()
         compactPagePresentationPhase = .presentingPage
+    }
+
+    /// A regular window shows its page beside the sidebar. Once it narrows,
+    /// that page stays on screen, over the tab viewer.
+    func keepPageForNarrowWidth() {
+        compactPagePresentationPhase = .page
     }
 
     /// Setup can finish before the new browser root has resolved its width.
     /// Retain the requested page even if the previous presentation was regular.
     func presentSelectedTabAfterSetup() {
         dockRegularSidebar()
-        compactToolbarIsHidden = false
+        restPageToolbars()
         compactPagePresentationPhase = .presentingPage
     }
 
@@ -135,7 +202,7 @@ final class MobileBrowserNavigationState {
     /// the visual morph between a page and its tab row. There is no modal
     /// dismissal phase to stall in.
     func showTabViewer() {
-        compactToolbarIsHidden = false
+        restPageToolbars()
         compactPagePresentationPhase = .tabViewer
         presentation.placeSidebarForTabViewer(on: self)
     }
@@ -147,7 +214,7 @@ final class MobileBrowserNavigationState {
     /// the existing window.
     func prepareForLockedSpace() {
         lockedSpaceKeepsSidebarVisible = true
-        compactToolbarIsHidden = false
+        restPageToolbars()
         presentation.prepareForLockedSpace(on: self)
     }
 
@@ -163,9 +230,10 @@ final class MobileBrowserNavigationState {
     }
 
     /// A regular window floats a hidden sidebar over the page, so the lock
-    /// stays on screen.
+    /// stays on screen, and brings back cards the person put away.
     func keepLockedSpaceBesidePage() {
         cancelTransientSidebarDismissal()
+        bringCardsBack()
         if regularSidebarPresentation == .collapsed {
             regularSidebarPresentation = .floating
         }
@@ -186,6 +254,30 @@ final class MobileBrowserNavigationState {
 
     func showCompactToolbar() {
         compactToolbarIsHidden = false
+        scrollingHidBar = false
+    }
+
+    /// Puts the bar away for a page that scrolls, or brings it back. Only a
+    /// page on show has a bar to lose, as when it is hidden by hand.
+    func setScrollingHidBar(_ isHidden: Bool) {
+        let isAway = isHidden && presentation.presentsPageOverTabViewer && compactShowsPage
+        guard isAway != scrollingHidBar else { return }
+        scrollingHidBar = isAway
+    }
+
+    func pullPageToolbarOut() {
+        pageToolbarIsOut = true
+    }
+
+    func putPageToolbarAway() {
+        pageToolbarIsOut = false
+    }
+
+    /// Puts a page's toolbars where they start: the bar at its bottom shown,
+    /// and the closed display's tools away.
+    private func restPageToolbars() {
+        showCompactToolbar()
+        pageToolbarIsOut = false
     }
 
     func completePagePresentation() {
@@ -194,8 +286,10 @@ final class MobileBrowserNavigationState {
     }
 
     /// Floats the sidebar over the page for a few seconds. One a pointer
-    /// already brought out stays the pointer's, so no timer closes it.
+    /// already brought out stays the pointer's, so no timer closes it, and
+    /// cards the person put away come back to their half instead.
     func showRegularSidebar() {
+        guard cardsHalf == nil else { return bringCardsBack() }
         guard !isRegularSidebarRevealedByPointer else { return }
         regularSidebarPresentation = .floating
         scheduleTransientSidebarDismissal()
@@ -235,7 +329,7 @@ final class MobileBrowserNavigationState {
 
     /// Brings the page up over a narrow window's tab viewer, with its toolbar.
     func presentCompactPage() {
-        compactToolbarIsHidden = false
+        restPageToolbars()
         compactPagePresentationPhase = .presentingPage
     }
 
@@ -245,7 +339,7 @@ final class MobileBrowserNavigationState {
 
     func handleRegularPageInteraction() {
         setRegularSidebarRevealedByPointer(false)
-        guard regularSidebarPresentation == .floating else { return }
+        guard regularSidebarPresentation == .floating, cardsHalf == nil else { return }
         hideRegularSidebar()
     }
 
@@ -261,7 +355,11 @@ final class MobileBrowserNavigationState {
     }
 
     func adapt(to presentation: MobileBrowserPresentation) {
-        if presentation.presentsPageOverTabViewer { setRegularSidebarRevealedByPointer(false) }
+        if presentation.presentsPageOverTabViewer {
+            setRegularSidebarRevealedByPointer(false)
+            adaptToCardsHalf(nil)
+            docksSidebarWhileEditing = false
+        }
         self.presentation = presentation
         hasAdaptedPresentation = true
         presentation.adapt(self)
@@ -272,6 +370,7 @@ final class MobileBrowserNavigationState {
     /// pages take a side each and the sidebar floats over them when called,
     /// and docks it again when the fold no longer does.
     func adaptToFoldedSplit(_ splitsPagesAtFold: Bool) {
+        foldDividesSplit = splitsPagesAtFold
         if splitsPagesAtFold {
             guard regularSidebarPresentation == .docked else { return }
             hidSidebarForFoldedSplit = true
@@ -288,10 +387,34 @@ final class MobileBrowserNavigationState {
         }
     }
 
+    /// Takes note of the half a fold offers the open tabs as cards, or that it
+    /// offers none any more, which leaves the sidebar as the person had it. One
+    /// that floated over the page then goes on counting down.
+    func adaptToCardsHalf(_ half: MobileCardsHalf?) {
+        guard half != cardsHalf else { return }
+        cardsHalf = half
+        guard half == nil else {
+            setRegularSidebarRevealedByPointer(false)
+            transientSidebarDismissalTask?.cancel()
+            return
+        }
+        cardsAreAway = false
+        scheduleTransientSidebarDismissal()
+    }
+
+    /// Puts the cards on their own half away, which gives the page the window.
+    func putCardsAway() {
+        cardsAreAway = cardsHalf != nil
+    }
+
+    func bringCardsBack() {
+        if cardsAreAway { cardsAreAway = false }
+    }
+
     /// A window that widens shows its toolbar, and hides again a sidebar it
     /// docked only because it was narrow.
     func leaveNarrowWidth() {
-        compactToolbarIsHidden = false
+        restPageToolbars()
         if dockedHiddenSidebarWhileNarrow, regularSidebarPresentation == .docked {
             hideRegularSidebar()
         }
@@ -312,7 +435,8 @@ final class MobileBrowserNavigationState {
     }
 
     private func scheduleTransientSidebarDismissal() {
-        guard regularSidebarPresentation == .floating,
+        guard cardsHalf == nil,
+            regularSidebarPresentation == .floating,
             !transientSidebarDismissalIsPaused,
             !lockedSpaceKeepsSidebarVisible
         else { return }

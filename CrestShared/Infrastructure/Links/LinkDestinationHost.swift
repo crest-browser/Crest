@@ -50,16 +50,14 @@ struct BrowserLinkDestinationHost {
         return BrowserSelectionSearchDestination(url: url, engineTitle: search.engineTitle)
     }
 
-    /// Opens `url` in a shown tab of `destination`: a link picked from the menu
-    /// of the page in `source`, which the core places where such links open,
-    /// or, for `opening` `.beside`, what Crest opens next to that page itself.
+    /// Opens `url`, picked from the menu of the page in `source`, in a shown tab
+    /// of `destination`, which the core places where links open.
     /// Only a tab in the page's own Space names the page as its source.
     @discardableResult
     func openLink(
         _ url: URL,
         from source: BrowserTabRuntimeAssignment,
-        in destination: BrowserSpaceRuntimeAssignment,
-        opening: TabOpening = .menuLink
+        in destination: BrowserSpaceRuntimeAssignment
     ) -> Bool {
         guard ExternalWebLink.accepts(url),
             canOpenLink(from: source), let browser, let spaceAccess,
@@ -67,7 +65,7 @@ struct BrowserLinkDestinationHost {
         else { return false }
         return browser.openSessionTab(
             .page(url), in: destination.spaceID,
-            insertingAfter: destination.spaceID == source.spaceID ? source.tabID : nil, opening: opening) != nil
+            insertingAfter: destination.spaceID == source.spaceID ? source.tabID : nil, opening: .link) != nil
     }
 }
 

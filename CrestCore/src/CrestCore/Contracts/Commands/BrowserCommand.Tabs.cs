@@ -218,7 +218,7 @@ public sealed partial class BrowserCommand {
     private static void ClearTabs(CommandTurn turn, Guid? keptTabId) {
         if (turn.WindowId is not { } windowId || turn.Place.ShownSpace is not { } space) return;
         var clear = new ClearCurrentTabs(turn.Place.WorkspaceId, windowId, space.Id, turn.NextId(), keptTabId);
-        turn.Dismiss(clear with { AfterDismissal = new OfferClearUndo(space.Id, clear.ClearId) }, announces: false);
+        turn.Dismiss(clear with { AfterDismissal = [clear.UndoOffer] }, announces: false);
     }
 
     /// Returns a saved or pinned tab that has wandered back to its saved

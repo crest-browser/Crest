@@ -276,6 +276,7 @@ struct BrowserCrestForge: View {
                     branding = branding.edited(by: .followSpaceColorsEdit(FollowSpaceColorsEdit()))
                 }
             }
+            .crestFormRowButtons()
         }
     }
 

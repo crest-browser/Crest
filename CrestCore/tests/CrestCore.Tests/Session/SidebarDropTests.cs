@@ -86,7 +86,7 @@ public sealed class SidebarDropTests {
         Assert.Equal(new FolderCycle(f.Open), ListRefusal(device, window, f.Space, lifted, TabPlacement.Current, f.Open));
         Assert.Null(ListRefusal(device, window, f.Space, lifted, TabPlacement.Current, f.Shut));
         Assert.Null(ListRefusal(device, window, f.Space, lifted, TabPlacement.Saved, f.Kept));
-        Assert.All(folder.SpaceIds, space => Assert.IsType<SelectionHoldsFolders>(SpaceRefusal(device, window, f.Space, lifted, space)));
+        Assert.All(folder.SpaceIds, space => Assert.Null(SpaceRefusal(device, window, f.Space, lifted, space)));
         Assert.IsType<SelectionHoldsFolders>(folder.Split!.Refusal);
         Assert.Empty(folder.FolderAroundTabIds);
 

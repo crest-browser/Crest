@@ -4,14 +4,13 @@ import Foundation
 
 extension AddTabToSidebarSelection {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
-        turn.browser.tabMultiSelection.add(.tab(tabID), units: BrowserSidebarSelection.itemUnits(in: turn.browser))
+        turn.addToSelection(.tab(tabID))
     }
 }
 
 extension AddFolderToSidebarSelection {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
-        turn.browser.tabMultiSelection.add(
-            .folder(folderID), units: BrowserSidebarSelection.itemUnits(in: turn.browser))
+        turn.addToSelection(.folder(folderID))
     }
 }
 
@@ -27,10 +26,29 @@ extension ClearSidebarSelection {
     }
 }
 
-extension ReselectSidebarItems {
+extension OfferClearUndo {
+    /// Offers the window's Undo for the tabs the row archived, which Edit ›
+    /// Undo calls what the row does.
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
+        let title = (turn.choice.rowLabel ?? .archiveTabs).text
+        turn.browser.clearUndo?.offerUndo(
+            of: BrowserTabBatchActions(browser: turn.browser, spaceAccess: turn.context.spaceAccess).archiving(
+                turn.dismissedTabIDs, in: turn.host.assignment, as: clearID, saying: message,
+                named: String(localized: title)))
+    }
+}
+
+extension ReselectSidebarItems {
+    /// Keeps what the row moved selected where it landed. Picking in a mode of
+    /// its own is done once a row has moved its picks.
+    @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
+        guard let selection = turn.selection(ifUnchangedSince: expectedRevision) else { return }
+        guard !selection.isPicking else {
+            selection.clear()
+            return
+        }
         let items = tabIDs.map(BrowserSelectionItemID.tab) + folderIDs.map(BrowserSelectionItemID.folder)
-        turn.selection(ifUnchangedSince: expectedRevision)?.selectAll(units: items.map { [$0] })
+        selection.selectAll(units: items.map { [$0] })
     }
 }
 
@@ -42,5 +60,17 @@ extension ShowRejectionNotice {
         guard rejection.linkRouteUnavailable == nil else { return }
         turn.browser.tabMultiSelection.message = rejection.placementExplanation
         turn.browser.shakePins(refusing: rejection)
+    }
+}
+
+extension MenuChoice {
+    /// The title of the row that made the choice, for a row of a folder or a
+    /// selection, whose tabs it may archive together, or nil for any other.
+    fileprivate var rowLabel: MenuLabel? {
+        switch self {
+        case .folderMenuChoice(let choice): choice.action.label
+        case .selectionMenuChoice(let choice): choice.action.label
+        default: nil
+        }
     }
 }

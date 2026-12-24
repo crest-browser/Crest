@@ -140,7 +140,7 @@ private struct SiteControlsToggleTile: View {
             Text(title)
                 .font(metrics.rowFont.weight(.semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
             Text(state)
                 .font(metrics.tileFont)
                 .foregroundStyle(isOn ? CrestBrandTheme.accentText : .secondary)

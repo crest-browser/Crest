@@ -28,6 +28,10 @@ struct BrowserFindBar: View {
     let isPageActive: Bool
 
     @FocusState private var focusedField: BrowserFindBarField?
+    #if os(iOS)
+        /// The last ask for find the query field answered.
+        @State private var answeredRequest: Int?
+    #endif
 
     var body: some View {
         HStack(spacing: metrics.itemSpacing) {
@@ -71,6 +75,13 @@ struct BrowserFindBar: View {
             )
         ) {
             guard isPageActive, port.focusesQueryField() else { return }
+            #if os(iOS)
+                // A split's other card keeps its bar on screen. A tap that comes
+                // back to that card is meant for its page, which then keeps the
+                // keyboard.
+                guard answeredRequest != port.focusRequest() else { return }
+                answeredRequest = port.focusRequest()
+            #endif
             // The returning NSViewRepresentable finishes its AppKit focus
             // replay during layout. Resume afterward so the page-owned chrome,
             // not the reattached WebKit view, remains authoritative.

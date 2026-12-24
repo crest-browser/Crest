@@ -137,8 +137,7 @@ struct BrowserPageContextMenuAction {
             guard let context, let source,
                 let search = page.linkDestinationHost.selectionSearch(for: selectionText, from: source)
             else { return false }
-            return page.linkDestinationHost.openLink(
-                search.url, from: source, in: context.assignment, opening: .beside)
+            return page.linkDestinationHost.openLink(search.url, from: source, in: context.assignment)
         }
     }
 }

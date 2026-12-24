@@ -9,7 +9,8 @@ namespace CrestCore.Application;
 /// for an edit no journal ever reads), what the window that issued it
 /// shows next, what it did that the two states cannot tell, the sweep it
 /// records, the Quick Window or Peek page it kept or archived, and the clear
-/// of a Space's open tabs it made, which a later intent may take back.
+/// it made of a Space's open tabs, or of several of them together, which a
+/// later intent may take back.
 internal sealed record SessionEdit(SessionState Next, SyncStaging? Staging, WindowFollowUp? FollowUp = null,
     SessionTabEvents? Events = null, NativeSessionAuthority.SweepMark? Sweep = null, Guid? Completes = null,
     NativeSessionAuthority.ClearMark? Clears = null);

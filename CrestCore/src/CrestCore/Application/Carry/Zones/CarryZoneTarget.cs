@@ -2,8 +2,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// What a zone a platform drew lands a carry in: a list, a folder, a Space,
-/// or the page's cards. The middle of each tab row is a zone too, which the
+/// What a zone a platform drew lands a carry in: a list, a folder, the
+/// saved tabs, a Space, or the page's cards. The middle of each tab row is a zone too, which the
 /// core finds from the rows themselves.
 ///
 /// Where zones overlap, the more specific wins, and a zone that outranks the

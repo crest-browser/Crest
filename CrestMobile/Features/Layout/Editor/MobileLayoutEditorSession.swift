@@ -1,0 +1,375 @@
+import Foundation
+import Observation
+import SwiftUI
+
+/// What the editor of a wide window's layout is doing now, and the way every
+/// change to that layout reaches the core.
+@Observable
+@MainActor
+final class MobileLayoutEditorSession {
+    // MARK: - Types
+
+    /// The piece in a person's hand.
+    struct Carried {
+        let piece: LayoutPiece
+        let size: CGSize
+        /// Where on it the finger holds it.
+        let grip: UnitPoint
+    }
+
+    /// Where the carried piece would land for now.
+    private struct Landing {
+        let edge: LayoutEdge?
+        /// What the finger asks for, in order.
+        let asked: [LayoutTarget]
+        /// The first of those the layout takes, and the layout it makes.
+        let target: LayoutTarget?
+        let layout: DeviceLayout?
+        /// Why it takes none of them.
+        let problem: LayoutProblem?
+    }
+
+    // MARK: - Static Variables
+
+    /// The most a carried piece takes of the window, so a whole tab list
+    /// doesn't hide where it goes.
+    private static let mostCarried = CGSize(width: 320, height: 52)
+    /// How far along a wide piece the finger may hold it.
+    private static let furthestGrip: CGFloat = 0.92
+
+    // MARK: - Variables
+
+    private(set) var isActive = false
+    /// A width the editor settled the sidebar at, for the window to keep as
+    /// its own.
+    private(set) var settledSidebarWidth: CGFloat?
+    /// How often the layout would not take a change, each of which shakes it.
+    private(set) var refusals = 0
+    /// How often the window was laid out anew, as one of the starting layouts.
+    private(set) var fresh = 0
+    /// The piece a person picked, which may since have left the layout.
+    private(set) var selection: UUID?
+    /// Every frame the picked piece is drawn at, as the system reports them.
+    private(set) var pickedFrames: [CGRect] = []
+    private(set) var carried: Carried?
+    /// Where the finger that carries it is, as the window reads.
+    private(set) var finger = CGPoint.zero
+    /// The edge the layout counts the system's own column to, where the window
+    /// has one, as the window was laid out last.
+    @ObservationIgnored var columnEdge: LayoutEdge?
+    private var candidate: DeviceLayout?
+    private var sizing: DeviceLayout?
+    @ObservationIgnored private var aim: MobileLayoutAim?
+    @ObservationIgnored private var landing: Landing?
+    /// The layout a move or a new piece made, which leaves the sidebar as wide
+    /// as it was.
+    @ObservationIgnored private var placed: Int64?
+    @ObservationIgnored private let frames = MobileLayoutFrames()
+    @ObservationIgnored private let core: CrestCore
+
+    /// The layout as the piece being carried, or the edge being sized, would
+    /// leave it.
+    var rendered: DeviceLayout? { candidate ?? sizing }
+
+    /// The device's layout, as the editor reads it.
+    var map: MobileLayoutMap? { core.state.deviceLayout.map(MobileLayoutMap.init) }
+
+    /// The picked piece and where it stands, while the layout holds it.
+    var picked: MobileLayoutMap.Place? { selection.flatMap { map?.place(of: $0) } }
+
+    // MARK: - Initializers
+
+    init(core: CrestCore) {
+        self.core = core
+    }
+
+    // MARK: - Actions
+
+    func begin() {
+        guard !isActive else { return }
+        settledSidebarWidth = nil
+        CrestMotion.perform(.chrome) { isActive = true }
+    }
+
+    func end() {
+        guard isActive else { return }
+        cancel()
+        CrestMotion.perform(.chrome) {
+            pick(nil)
+            sizing = nil
+            isActive = false
+        }
+        frames.clear()
+    }
+
+    /// Says that the layout would not take the last change, and why.
+    func refuse(_ problem: LayoutProblem? = nil) {
+        refusals += 1
+        guard let problem else { return }
+        AccessibilityNotification.Announcement(String(localized: problem.message)).post()
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// Keeps where `view` draws `piece`, or forgets it where it no longer
+    /// does.
+    func measure(_ frame: CGRect?, of piece: UUID, in view: UUID) {
+        frames.keep(frame, of: piece, in: view)
+        if piece == selection { pickedFrames = frames.all(of: piece) }
+    }
+
+    // MARK: - Actions - Picking
+
+    /// Picks the piece `id`, or none.
+    func pick(_ id: UUID?) {
+        selection = id
+        pickedFrames = id.map(frames.all) ?? []
+    }
+
+    /// Picks what stands at `point`, or lets go of it when it was picked.
+    func pick(at point: CGPoint, on ground: MobileLayoutGround) {
+        guard let map else { return }
+        let id = frames.standing(in: map, on: ground).piece(at: point)
+        CrestMotion.perform(.selection) { pick(id == selection ? nil : id) }
+    }
+
+    // MARK: - Actions - Carrying
+
+    /// Takes up what stands at `point`.
+    func lift(at point: CGPoint, on ground: MobileLayoutGround) {
+        guard let map else { return }
+        let standing = frames.standing(in: map, on: ground)
+        guard let id = standing.piece(at: point), let frame = standing.frames[id], let piece = map.place(of: id)?.piece
+        else { return }
+        lift(
+            MobileLayoutAim(piece: piece, isNew: false, ground: ground, map: map, standing: standing), from: frame,
+            at: point)
+    }
+
+    /// Takes a new piece up from the tray, where `plate` draws it.
+    func lift(_ offered: TouchLayoutPiece, from plate: CGRect, at point: CGPoint, on ground: MobileLayoutGround) {
+        guard let map else { return }
+        let standing = frames.standing(in: map, on: ground)
+        lift(
+            MobileLayoutAim(
+                piece: offered.made(id: UUID()), isNew: true, ground: ground, map: map, standing: standing),
+            from: plate, at: point)
+    }
+
+    private func lift(_ aim: MobileLayoutAim, from frame: CGRect, at point: CGPoint) {
+        guard isActive, carried == nil else { return }
+        self.aim = aim
+        landing = nil
+        finger = point
+        let grip = UnitPoint(
+            x: min(max((point.x - frame.minX) / max(frame.width, 1), 0), Self.furthestGrip),
+            y: min(max((point.y - frame.minY) / max(frame.height, 1), 0), 1))
+        CrestMotion.perform(.dragPreview) {
+            pick(nil)
+            carried = Carried(
+                piece: aim.piece,
+                size: CGSize(
+                    width: min(frame.width, Self.mostCarried.width), height: min(frame.height, Self.mostCarried.height)),
+                grip: grip)
+        }
+    }
+
+    /// Follows the finger to `point`, and shows the layout as letting go there
+    /// would leave it.
+    func carry(to point: CGPoint) {
+        guard let aim else { return }
+        guard core.state.deviceLayout?.revision == aim.map.layout.revision else { return cancel() }
+        finger = point
+        let edge = aim.ground.edge(at: point, held: landing?.edge)
+        let asked = aim.targets(at: point, over: edge)
+        guard asked != landing?.asked else { return }
+        let landing = landing(of: aim.piece, on: edge, among: asked)
+        self.landing = landing
+        CrestMotion.perform(.dragReorder) { candidate = landing.layout }
+    }
+
+    /// Puts the carried piece where it would land, or back where nothing takes
+    /// it.
+    func drop() {
+        guard let aim else { return }
+        let landing = landing
+        CrestMotion.perform(.dragReorder) {
+            if let target = landing?.target {
+                if place(aim.piece, at: target, from: aim.map.layout.revision) { pick(aim.piece.id) }
+            } else if let problem = landing?.problem {
+                refuse(problem)
+                if !aim.isNew { pick(aim.piece.id) }
+            }
+            letGo()
+        }
+    }
+
+    /// Puts the carried piece back.
+    func cancel() {
+        guard aim != nil else { return }
+        CrestMotion.perform(.dragReorder) { letGo() }
+    }
+
+    private func letGo() {
+        aim = nil
+        landing = nil
+        carried = nil
+        candidate = nil
+    }
+
+    // MARK: - Actions - Placing
+
+    /// Adds a piece from the tray wherever the core first finds it room.
+    func add(_ offered: TouchLayoutPiece) {
+        let id = UUID()
+        let edit = offered.added(id: id)
+        guard let edited = tried(edit), edited.problem == nil,
+            MobileLayoutMap(layout: edited.layout).place(of: id) != nil
+        else { return refuse(tried(edit)?.problem) }
+        CrestMotion.perform(.dragReorder) {
+            guard change(edit) else { return }
+            placed = core.state.deviceLayout?.revision
+            pick(id)
+        }
+    }
+
+    func remove(_ id: UUID) {
+        CrestMotion.perform(.dragReorder) {
+            if change(.removeLayoutPiece(RemoveLayoutPiece(id: id))) { pick(nil) }
+        }
+    }
+
+    /// Draws the piece `id` as one of `kind`, where it stands.
+    func replace(_ id: UUID, with kind: LayoutPieceKind) {
+        CrestMotion.perform(.dragReorder) {
+            _ = change(.replaceLayoutPiece(ReplaceLayoutPiece(id: id, kind: kind)))
+        }
+    }
+
+    /// Every step the piece `id` could take without being carried.
+    func steps(of id: UUID, joinsRows: Bool = true, direction: LayoutDirection) -> [MobileLayoutStep] {
+        map?.steps(of: id, joinsRows: joinsRows, column: columnEdge, direction: direction) ?? []
+    }
+
+    /// Moves the piece `id` a step.
+    func take(_ step: MobileLayoutStep, with id: UUID) {
+        guard let piece = map?.place(of: id)?.piece else { return }
+        let landing = landing(of: piece, on: nil, among: step.targets)
+        guard let target = landing.target else { return refuse(landing.problem) }
+        CrestMotion.perform(.dragReorder) { _ = place(piece, at: target) }
+    }
+
+    /// What the first of `asked` the layout takes makes of it.
+    private func landing(of piece: LayoutPiece, on edge: LayoutEdge?, among asked: [LayoutTarget]) -> Landing {
+        var problem: LayoutProblem?
+        for target in asked {
+            guard let edited = tried(.moveLayoutPiece(MoveLayoutPiece(piece: piece, target: target))) else { continue }
+            guard let broken = edited.problem else {
+                return Landing(edge: edge, asked: asked, target: target, layout: edited.layout, problem: nil)
+            }
+            problem = problem ?? broken
+        }
+        return Landing(edge: edge, asked: asked, target: nil, layout: nil, problem: problem)
+    }
+
+    private func place(_ piece: LayoutPiece, at target: LayoutTarget, from revision: Int64? = nil) -> Bool {
+        guard change(.moveLayoutPiece(MoveLayoutPiece(piece: piece, target: target)), from: revision) else {
+            return false
+        }
+        placed = core.state.deviceLayout?.revision
+        return true
+    }
+
+    // MARK: - Actions - Sizing
+
+    /// Shows the window as `edit`, which a finger on `edge` is still making,
+    /// would leave it, and says how far that edge then reaches.
+    func size(_ edge: LayoutEdge, by edit: LayoutEdit) -> CGFloat? {
+        guard let shown = (sizing ?? core.state.deviceLayout).map(MobileLayoutMap.init), let edited = tried(edit),
+            edited.problem == nil
+        else { return nil }
+        let next = MobileLayoutMap(layout: edited.layout)
+        // An edge follows the finger, and jumps only as it opens, closes or
+        // turns into a rail.
+        let jumps =
+            !edge.isSide || shown.isOpen(edge) != next.isOpen(edge) || shown.isRail(edge) != next.isRail(edge)
+        if edited.layout != sizing {
+            if jumps {
+                CrestMotion.perform(.dragReorder) { sizing = edited.layout }
+            } else {
+                sizing = edited.layout
+            }
+        }
+        return next.extent(of: edge)
+    }
+
+    /// Makes `edit`, which sized an edge, or leaves the edge as it was without
+    /// one. False when nothing was made.
+    func settle(by edit: LayoutEdit?) -> Bool {
+        var isMade = false
+        CrestMotion.perform(.dragReorder) {
+            isMade = edit.map { change($0) } ?? false
+            sizing = nil
+        }
+        return isMade
+    }
+
+    /// Whether `edit` would change the layout.
+    func changes(_ edit: LayoutEdit) -> Bool {
+        guard let edited = tried(edit), edited.problem == nil else { return false }
+        return edited.layout != core.state.deviceLayout
+    }
+
+    /// Lays the window out anew with `preset`, which stands the sidebar at its
+    /// own width again. A piece picked in the layout before is let go.
+    func start(over preset: () -> Void) {
+        CrestMotion.perform(.dragReorder) {
+            pick(nil)
+            preset()
+            fresh += 1
+        }
+    }
+
+    /// Has the window keep `width` for its sidebar.
+    func keep(sidebarWidth width: CGFloat) {
+        settledSidebarWidth = width
+    }
+
+    /// The same for a width the layout says now, unless a piece that moved is
+    /// why.
+    func follow(sidebarWidth width: CGFloat) {
+        guard isActive, core.state.deviceLayout?.revision != placed else { return }
+        keep(sidebarWidth: width)
+    }
+
+    // MARK: - Actions - Changing
+
+    /// The device's layout as `edit` would leave it, and the rule that breaks,
+    /// if any. Nothing changes.
+    func tried(_ edit: LayoutEdit) -> LayoutEdited? {
+        guard let layout = core.state.deviceLayout else { return nil }
+        return try? core.query(EditDeviceLayout(layout: layout, edit: edit, facts: .current))
+    }
+
+    /// Makes `edit` to the device's layout. One begun over an earlier layout
+    /// names that one's `revision`, and is refused if the layout has changed
+    /// since. False when it was refused.
+    @discardableResult
+    func change(_ edit: LayoutEdit, from revision: Int64? = nil) -> Bool {
+        send(from: revision) { ChangeDeviceLayout(edit: edit, facts: .current, expectedRevision: $0) }
+    }
+
+    /// Sends the change `intent` makes to the layout as the core holds it now,
+    /// or as it was at `revision`. False when it was refused.
+    @discardableResult
+    func send(from revision: Int64? = nil, _ intent: (Int64) -> some Intent) -> Bool {
+        guard let revision = revision ?? core.state.deviceLayout?.revision else { return false }
+        do throws(Rejection) {
+            _ = try core.send(intent(revision))
+            return true
+        } catch {
+            refuse(error.layoutRefused?.problem)
+            return false
+        }
+    }
+}

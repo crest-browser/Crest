@@ -19,6 +19,8 @@ struct MobileRegularPageSurface: View {
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     let model: MobileBrowserRootModel
     let adjoinsSidebar: Bool
+    /// Whether a Peek or a Quick Window covers the page on show.
+    let isCovered: Bool
     let usesBorderlessPageFrame: Bool
     @Binding var address: String
     @Binding var isAddressEditing: Bool
@@ -75,6 +77,7 @@ struct MobileRegularPageSurface: View {
                 space: space,
                 members: members,
                 adjoinsSidebar: adjoinsSidebar,
+                isCovered: isCovered,
                 placeholderIndex: placeholderIndex
             )
         } else {
@@ -138,6 +141,7 @@ struct MobileRegularPageSurface: View {
 /// frame where it draws it, so a drag of the border never rebuilds the page.
 private struct MobileRegularPageSwipeBorder: View {
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.browserSidebarEdge) private var sidebarEdge
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     let adjoinsSidebar: Bool
     let page: MobileBrowserPage?
@@ -146,7 +150,7 @@ private struct MobileRegularPageSwipeBorder: View {
         MobileHistorySwipeBorder(
             insets: controlPlacement.pageInsets(
                 BrowserChromeAppearance.device(windowCornerRadius: nil)
-                    .pageInsets(docked: adjoinsSidebar, direction: layoutDirection)),
+                    .pageInsets(docked: adjoinsSidebar, at: sidebarEdge, direction: layoutDirection)),
             leadingPage: page,
             trailingPage: page
         )

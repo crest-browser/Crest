@@ -23,7 +23,7 @@ public sealed class OfferedPageTests {
     [InlineData("afterCurrent", null, false)]
     [InlineData("bottom", "afterCurrent", false)]
     [InlineData("afterCurrent", "top", false)]
-    public void ModifiedLinkOffersFollowTheLinkPositionOrElseTheNewTabPositionAndKeepTheirOpener(string newTabs, string? links,
+    public void TabsAPageOpensFollowTheLinkPositionOrElseTheNewTabPositionAndKeepTheirOpener(string newTabs, string? links,
         bool foreground) {
         var (space, profile, otherSpace) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var (head, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
@@ -60,25 +60,31 @@ public sealed class OfferedPageTests {
         Assert.Equal(expected, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
         Assert.Equal(otherTabs, CurrentTabs(app, workspace, otherSpace));
 
+        // A tab the page opens by itself goes there too, in the order they
+        // opened while links open after the current tab.
         app.Report(engine, new PageOffered(Guid.NewGuid(), profile, source, window, SpaceId: null,
             "https://page-offer.example/", Foreground: false));
         var pageOffer = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
-        var explicitPlacement = expected.ToList();
-        explicitPlacement.Insert(explicitPlacement.IndexOf(sourceTab) + 1, pageOffer.TabId);
-        Assert.Equal(explicitPlacement, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
+        expected = new Dictionary<string, Guid[]> {
+            ["top"] = [pageOffer.TabId, .. expected],
+            ["bottom"] = [.. expected, pageOffer.TabId],
+            ["afterCurrent"] = [head, sourceTab, adopted.TabId, pageOffer.TabId, tail]
+        }[links ?? newTabs];
+        Assert.Equal(expected, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
     }
 
-    /// A link picked from a page's own menu opens beside its page, the latest
-    /// first, until the person chooses a place for links or opens new tabs
-    /// after the current one, and then goes there in the order they were
-    /// picked. A tab the page opens by itself never does.
+    /// A link picked from a page's own menu goes where links open, whether or
+    /// not the person chose a place for them, also when its engine names no
+    /// page for it. A page opens a picked link once: a tab offered later for
+    /// the same address with no page named, as an extension's is, goes beside
+    /// the tab the window shows.
     [Theory]
-    [InlineData("top", null, new[] { 0, 3, 2, 1, 4 })]
-    [InlineData("bottom", null, new[] { 0, 3, 2, 1, 4 })]
+    [InlineData("top", null, new[] { 3, 2, 1, 0, 4 })]
+    [InlineData("bottom", null, new[] { 0, 4, 1, 2, 3 })]
     [InlineData("top", "bottom", new[] { 0, 4, 1, 2, 3 })]
     [InlineData("top", "afterCurrent", new[] { 0, 1, 2, 3, 4 })]
     [InlineData("afterCurrent", null, new[] { 0, 1, 2, 3, 4 })]
-    public void LinksPickedFromAPageMenuGoWhereLinksOpenOnceChosen(string newTabs, string? links, int[] expected) {
+    public void LinksPickedFromAPageMenuGoWhereLinksOpen(string newTabs, string? links, int[] expected) {
         var (space, profile, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var (app, engine, _, workspace, window) = PageHost(
             SessionOf(SpaceOf(space, profile, "Work", tabs: [TabOf(sourceTab), TabOf(tail)])));
@@ -106,9 +112,9 @@ public sealed class OfferedPageTests {
         List<Guid> tabs = [sourceTab, Picked(1), Picked(2), Picked(3), tail];
         Assert.Equal(expected.Select(index => tabs[index]), CurrentTabs(app, workspace, space).Select(tab => tab.Id));
 
-        app.Send(new PickMenuLink(source, "https://menu.example/unanswered"));
-        var own = Offered("https://page-offer.example/");
-        Assert.Equal([sourceTab, own], CurrentTabs(app, workspace, space).Take(2).Select(tab => tab.Id));
+        var unnamed = Offered("https://menu.example/3", namesSource: false);
+        var row = CurrentTabs(app, workspace, space).Select(tab => tab.Id).ToList();
+        Assert.Equal(unnamed, row[row.IndexOf(sourceTab) + 1]);
     }
 
     /// A pinned tab a group shares keeps one page, which the Space its window

@@ -16,7 +16,8 @@ public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid SpaceId, CommandCont
         if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId) is not { } scope) return new([]);
         var subject = new CommandMenuSubject(new(app, Context));
         var platform = scope.Platform;
-        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.NewTab));
+        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.NewTab))
+            .Add(subject.Row(BrowserCommand.ReopenClosedTab));
         if (platform.SupportsCompactHeaderActions)
             menu.Add(subject.Row(BrowserCommand.NewWindow));
         menu.Add(SpaceMenuAction.NewSavedFolder.Row(scope))

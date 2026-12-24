@@ -122,6 +122,23 @@ enum BrowserSplitColumnLayout {
         return distributingResidual(widths, across: available)
     }
 
+    /// Whether `cardCount` cards stand one under another in a row that may
+    /// stack them: where the container can't seat each at `minimum` side by
+    /// side, and would cut the last one off.
+    ///
+    /// Only the width decides, so a keyboard that takes some of the row's height
+    /// never turns it.
+    static func stacks(
+        cardCount: Int,
+        containerWidth: CGFloat,
+        gap: CGFloat = BrowserSplitLayoutMetrics.interCardGap,
+        minimum: CGFloat = BrowserSplitLayoutMetrics.minimumCardWidth
+    ) -> Bool {
+        cardCount > 1
+            && availableWidth(containerWidth: containerWidth, columnCount: cardCount, gap: gap)
+                < minimum * CGFloat(cardCount)
+    }
+
     /// The baseline a divider actually draws at this width, after flooring.
     static func renderedFractions(
         containerWidth: CGFloat, fractions: [Double], gap: CGFloat

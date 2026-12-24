@@ -259,11 +259,6 @@ final class SidebarListSelector: NSView {
     /// How far the drawn surface stands out past the list, so its own edges
     /// never show.
     private static let groundOutset: CGFloat = 24
-    /// The soft end of what shows of the row, past the favicon once the
-    /// selection is the pill.
-    private static let fadeWidth: CGFloat = 16
-    /// How much of the way into the pill a press finds it.
-    private static let pressableCollapse: CGFloat = 0.5
 
     // MARK: - Variables
 
@@ -339,7 +334,7 @@ final class SidebarListSelector: NSView {
     }
 
     private var isPressable: Bool {
-        isShown && takesPresses && (resting?.collapse ?? 0) >= Self.pressableCollapse
+        isShown && takesPresses && (resting?.collapse ?? 0) >= SidebarListSelectorPose.pressableCollapse
     }
 
     /// The time on the motion's clock.
@@ -836,7 +831,7 @@ final class SidebarListSelector: NSView {
     /// surface's favicon is, and its middle at the surface's.
     private func origin(of carrier: Carrier, in pose: SidebarListSelectorPose) -> CGPoint {
         CGPoint(
-            x: x(ofLead: pose.lead - carrier.lead, width: carrier.size.width, in: pose),
+            x: x(ofLead: pose.contentOffset(ofLead: carrier.lead), width: carrier.size.width, in: pose),
             y: (pose.frame.height - carrier.size.height) / 2)
     }
 
@@ -866,11 +861,10 @@ final class SidebarListSelector: NSView {
             y: origin.y + (shown.frame.height - pill.size.height) / 2)
     }
 
-    /// The arrow comes in over the last half of the way into the pill, once
-    /// the title has left it room.
+    /// How much of the arrow shows where the pill's favicon is, whether that
+    /// travels or not.
     private func pressOpacity(in pose: SidebarListSelectorPose) -> Float {
-        let collapse = contentPose(of: carriers[0], in: pose).collapse
-        return Float(min(1, max(0, (collapse - Self.pressableCollapse) / (1 - Self.pressableCollapse))))
+        Float(contentPose(of: carriers[0], in: pose).arrowOpacity)
     }
 
     /// Lays the mask that shows all of a row's content over the row, and
@@ -878,8 +872,9 @@ final class SidebarListSelector: NSView {
     private func layMask(of carrier: Carrier, at pose: SidebarListSelectorPose) {
         let mask = carrier.mask
         let size = carrier.view.bounds.size
-        let width = size.width + Self.fadeWidth * 2
-        let solid = NSNumber(value: Double(1 - Self.fadeWidth / max(width, 1)))
+        let fadeWidth = SidebarListSelectorPose.fadeWidth
+        let width = size.width + fadeWidth * 2
+        let solid = NSNumber(value: Double(1 - fadeWidth / max(width, 1)))
         mask.locations = [0, solid, 1]
         mask.startPoint = CGPoint(x: isRightToLeft ? 1 : 0, y: 0.5)
         mask.endPoint = CGPoint(x: isRightToLeft ? 0 : 1, y: 0.5)
@@ -890,13 +885,8 @@ final class SidebarListSelector: NSView {
 
     private func contentMaskPosition(in pose: SidebarListSelectorPose) -> CGFloat {
         // As wide as the room every carrier has.
-        let width = bounds.width + Self.fadeWidth * 2
-        // Where the row's content has faded out, past the leading edge.
-        let wide = pose.frame.width + Self.fadeWidth
-        let narrow = pose.lead + pill.iconSize + Self.fadeWidth / 2
-        // The title leaves ahead of the arrow, which comes over the last half.
-        let share = min(1, pose.collapse / Self.pressableCollapse)
-        let end = wide + (narrow - wide) * (share * share * (3 - 2 * share))
+        let width = bounds.width + SidebarListSelectorPose.fadeWidth * 2
+        let end = pose.contentEnd(into: pill)
         return isRightToLeft ? pose.frame.width - end : end - width
     }
 

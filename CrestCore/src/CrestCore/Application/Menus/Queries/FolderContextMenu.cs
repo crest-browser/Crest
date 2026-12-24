@@ -13,6 +13,8 @@ public sealed record FolderContextMenu(Guid WorkspaceId, Guid WindowId, Guid Spa
     internal override MenuAnswer Answer(CrestApp app) {
         if (FolderMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, FolderId, Surface) is not { } subject) return new([]);
         var menu = new MenuBuilder()
+            .Add(FolderMenuAction.Select.Row(subject))
+            .Separator()
             .Add(FolderMenuAction.NewNestedFolder.Row(subject))
             .Add(FolderMenuAction.RenameFolder.Row(subject))
             .Add(FolderMenuAction.RenameGroup.Row(subject))

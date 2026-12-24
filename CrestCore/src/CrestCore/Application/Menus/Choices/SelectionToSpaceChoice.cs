@@ -9,9 +9,15 @@ public sealed record SelectionToSpaceChoice(Guid WorkspaceId, Guid SpaceId, TabS
     : MenuChoice {
     #region Actions - Menus
 
+    /// Adds to `menu` a row for each Space `subject`'s picks can go to, with a
+    /// separator between the runs of Spaces that share a group.
+    internal static void AddRows(MenuBuilder menu, SelectionMenuSubject subject) {
+        foreach (var run in subject.Scope.Destinations) menu.Add(run.Select(destination => Row(subject, destination))).Separator();
+    }
+
     /// The row that moves `subject`'s picks to `destination`, named and drawn
     /// as the Space, dimmed while the session would refuse it.
-    internal static MenuRow Row(SelectionMenuSubject subject, SpaceState destination) => new MenuActionRow(
+    private static MenuRow Row(SelectionMenuSubject subject, SpaceState destination) => new MenuActionRow(
         new MenuLiteralTitle(destination.Settings.Name), destination.MenuIcon,
         new SelectionToSpaceChoice(subject.WorkspaceId, subject.SpaceId, subject.Selection, destination.Id),
         subject.Scope.Allows(Moving(subject, destination.Id)));

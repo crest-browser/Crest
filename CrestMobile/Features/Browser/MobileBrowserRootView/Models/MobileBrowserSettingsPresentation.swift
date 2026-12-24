@@ -44,7 +44,7 @@ final class MobileBrowserSettingsPresentation {
     func open(at destination: BrowserSettingsDestination) {
         open()
         guard showsSheet || browser.shownTab?.nativeTabContent == .settings else { return }
-        state.path = [destination]
+        state.show(destination)
     }
 
     @discardableResult
@@ -66,6 +66,9 @@ final class MobileBrowserSettingsPresentation {
         else { return false }
         guard let retained = retainedState(for: tab, in: space) else { return false }
         state = retained
+        // The sheet's search field can be a closed button, which would leave
+        // its list short with nothing to say why.
+        state.searchText = ""
         browser.dismissNativeTab(tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
         pages.select()
         presentSheet(in: space, tabID: tab.id)
@@ -79,7 +82,7 @@ final class MobileBrowserSettingsPresentation {
                 .select(id, matching: source) != nil
         else { return false }
         synchronizeEmbeddedSettings()
-        state.selection = .spaces
+        state.show(.spaces)
         return true
     }
 
@@ -122,7 +125,6 @@ final class MobileBrowserSettingsPresentation {
     }
 
     func presentSheet(in space: SpaceModel, tabID: UUID?) {
-        state.prepareForSheetPresentation()
         sheetAssignment = BrowserSpaceRuntimeAssignment(space: space)
         sheetTabID = tabID
         showsSheet = true
@@ -138,11 +140,8 @@ final class MobileBrowserSettingsPresentation {
         guard let retained = retainedState(for: tab, in: space) else { return }
         state = retained
         if let sheetState, sheetState !== state {
-            state.selection = sheetState.selection
-            state.searchText = sheetState.searchText
-            state.path = sheetState.path
+            state.adopt(sheetState)
         }
-        state.prepareForEmbeddedPresentation()
         pages.select()
         navigation.selectTab()
     }

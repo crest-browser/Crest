@@ -198,7 +198,7 @@ final class CorePage {
 
     /// Tells the core the person picked the row of the engine's menu that opens
     /// the link to `url` in a new tab, so the tab the engine opens for it goes
-    /// where links picked from a menu do.
+    /// where links open even when the engine doesn't name this page for it.
     func pickMenuLink(_ url: URL) {
         _ = try? core?.send(PickMenuLink(pageID: id, url: url.absoluteString))
     }

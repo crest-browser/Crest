@@ -359,7 +359,7 @@ final class BrowserMacApplication {
     ) -> BrowserSoftwareUpdateReleasePageAction {
         BrowserSoftwareUpdateReleasePageAction(owner: owner) { [softwareUpdates] version in
             let page = BrowserReleasePage(version: version, channel: softwareUpdates.channel.releaseChannel)
-            guard browser.openNewTab(url: page.url) != nil else { return }
+            guard let space = browser.shownSpace, browser.openLink(page.url, in: space.id) != nil else { return }
             pages.select()
         }
     }

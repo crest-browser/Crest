@@ -477,13 +477,15 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     }
 
     /**
-     * Closes what `folder` holds to close, then closes the folder, as the Mac's
+     * Closes what `folder` holds to close, as the Mac's
      * `BrowserFolderGroup.closeAllTabs`: the core's folder action unloads a
-     * saved folder's loaded tabs or archives a group's or open folder's tabs.
+     * saved folder's loaded tabs, and the folder folds away, or archives a
+     * group's or open folder's tabs, which takes the folder along. That one
+     * stays unfolded, so Undo brings it back as it stood.
      */
     public closeFolderTabs(view: SidebarPageView, folder: FolderState): void {
         if (!this.folderHasTabsToClose(view, folder)) return;
-        if (view.rows.expanded.has(folder.id)) this.input.toggleFolder(folder);
+        if (folder.location.isDurable && view.rows.expanded.has(folder.id)) this.input.toggleFolder(folder);
         this.menus.presenter.choose(
             FolderMenuChoice({
                 workspaceId: this.session.workspaceId,

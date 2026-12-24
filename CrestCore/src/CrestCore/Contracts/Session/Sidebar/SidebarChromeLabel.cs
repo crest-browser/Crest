@@ -105,8 +105,9 @@ public sealed class SidebarChromeLabel {
     /// The placeholder and accessible name of a Split View header's rename field.
     public static readonly SidebarChromeLabel SplitViewName = new(name: "splitViewName", text: "Split View Name");
 
-    /// What assistive technologies call the sidebar's scroll-down bubble, as
-    /// `SidebarScrollAffordance` labels it.
+    /// What assistive technologies call the desktop sidebar's scroll-down
+    /// bubble. The Apple apps have none: there the shown tab waits as a pill at
+    /// the edge of the list it left by.
     public static readonly SidebarChromeLabel ShowMoreTabs = new(name: "showMoreTabs", text: "Show more tabs");
 
     /// What assistive technologies call the sidebar's resize handle, as

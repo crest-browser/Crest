@@ -8,7 +8,8 @@ import Foundation
 /// sides, since no folder goes in a split, and a split shown as one row, or a
 /// split's chip across a bar, offers its two ends. A row too short across for
 /// its parts floats them out of it instead, in one cluster toward the
-/// window's middle. Which parts stand, where they float, and which is lit, is
+/// window's middle, and a card opens them within its edges, the folder over
+/// the two splits. Which parts stand, where they float, and which is lit, is
 /// the core's to say, from the drop targets it listed as the lift began.
 enum BrowserSidebarTabDrop {
     // MARK: - Types
@@ -55,6 +56,14 @@ enum BrowserSidebarTabDrop {
         }
     }
 
+    /// Where the parts of a card stand on it, in the window's points.
+    struct OnCard: Equatable, Sendable {
+        /// Where the card stands.
+        let card: CGRect
+        /// Where each part stands within the card's edges, in the card's order.
+        let parts: [CGRect]
+    }
+
     /// The row's parts as the lift over it lights them.
     struct Highlight: Equatable, Sendable {
         let rowID: BrowserSidebarReorderItemID
@@ -64,6 +73,9 @@ enum BrowserSidebarTabDrop {
         /// Where the parts float out of the row, or nil while they lie
         /// across it.
         let floating: Floating?
+        /// Where the parts stand on the row's card, or nil for a row, which
+        /// they share evenly across.
+        let onCard: OnCard?
 
         /// What letting go where the pointer is makes.
         var litPart: Part {
@@ -91,7 +103,8 @@ extension BrowserSidebarTabDrop.Highlight {
     init(_ drop: CarryOnTab) {
         self.init(
             rowID: BrowserSidebarReorderItemID(drop.row), parts: drop.parts.map(BrowserSidebarTabDrop.Part.init),
-            lit: drop.lit, floating: drop.floating.map(BrowserSidebarTabDrop.Floating.init))
+            lit: drop.lit, floating: drop.floating.map(BrowserSidebarTabDrop.Floating.init),
+            onCard: drop.onCard.map(BrowserSidebarTabDrop.OnCard.init))
     }
 }
 
@@ -101,5 +114,14 @@ extension BrowserSidebarTabDrop.Floating {
     /// The cluster the core floats out of a row as `floating`.
     init(_ floating: CarryFloatingParts) {
         self.init(frame: floating.frame.rect, parts: floating.parts.map(\.rect), row: floating.row.rect)
+    }
+}
+
+extension BrowserSidebarTabDrop.OnCard {
+    // MARK: - Initializers
+
+    /// The parts the core opens on a card as `parts`.
+    init(_ parts: CarryCardParts) {
+        self.init(card: parts.card.rect, parts: parts.parts.map(\.rect))
     }
 }

@@ -40,6 +40,9 @@ struct BrowserCurrentTabsDivider: View {
     /// What the Space's title offers, where the tabs stand without it.
     var titleActions: BrowserSpaceHeaderActions?
     var isPrivateBrowsing = false
+    /// Whether the sidebar picks now, which leaves the line alone: nothing on
+    /// it acts on what is picked.
+    var isPicking = false
     /// How wide the tidy control's label draws.
     @State private var tidyLabelWidth: CGFloat = 0
     /// How wide the clear control's label draws, which the line stops short
@@ -70,7 +73,9 @@ struct BrowserCurrentTabsDivider: View {
                 .onOptionKeyChange { isOptionHeld = $0 }
             } else {
                 line
-                    .overlay(alignment: .trailing) { controls }
+                    .overlay(alignment: .trailing) {
+                        if !isPicking { controls.transition(.opacity) }
+                    }
                     .padding(
                         .top,
                         hasSavedTabsEndBand ? max(0, touchSpacing - metrics.savedSectionEndBandHeight) : touchSpacing
@@ -216,6 +221,7 @@ struct BrowserCurrentTabsDivider: View {
     /// control's share, the tidy control's label, its hit target and the gap
     /// before it while it shows, and the title's menu while it does.
     private var lineOcclusion: CGFloat {
+        guard !isPicking else { return 0 }
         let menu = capabilities.spaceHeaderMetrics.actionsControlSize + metrics.clearActionGap
         let title = showsTitleMenu ? menu : 0
         guard showsTidyButton else { return title + (showsClearButton ? clearActionOcclusion : 0) }

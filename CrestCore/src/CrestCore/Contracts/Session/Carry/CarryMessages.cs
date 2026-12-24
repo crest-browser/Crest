@@ -63,11 +63,12 @@ public sealed record CarryMetrics(double RowHeight, double FolderIndent, double 
     double PartLength, double FloatingPartSize, double FloatingGap);
 
 /// How a list lays out its tiles: the columns the person asked for, or none
-/// for as many as fit; whether the last line's tiles fill its width; the tab
-/// size the tiles take, within the sidebar's range; each tile's height, the
-/// gap between tiles and the narrowest a tile stands; the run a bar or rail
-/// lines them up in; the lines it holds; whether it shows every place it holds
-/// and whether it opens a place for a carried tab.
+/// for as many as fit, which a list of cards has exactly; whether the last
+/// line's tiles fill its width; the tab size the tiles take, within the
+/// sidebar's range; each tile's height, the gap between tiles and the
+/// narrowest a tile stands; the run a bar or rail lines them up in; the lines
+/// it holds; whether it shows every place it holds and whether it opens a
+/// place for a carried tab.
 public sealed record CarryTiles(int PreferredColumns, bool FillsLastLine, double Scale, double TileHeight,
     double TileSpacing, double MinimumTileWidth, CarryTileRun? Run, int? Holds, bool ShowsPlaces, bool OpensPlace);
 

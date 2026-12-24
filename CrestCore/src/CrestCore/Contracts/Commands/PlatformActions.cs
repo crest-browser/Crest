@@ -119,9 +119,10 @@ public sealed record CopyPlainText(string Text) : PlatformAction;
 /// Shows a non-modal notice describing `Rejection`.
 public sealed record ShowRejectionNotice(Rejection Rejection) : PlatformAction;
 
-/// Offers to take back the clear `ClearId` of `SpaceId`'s open tabs from the
-/// window's notice, as the Mac's `BrowserRootModel+ClearUndo` does.
-public sealed record OfferClearUndo(Guid SpaceId, Guid ClearId) : PlatformAction;
+/// Offers to take back `ClearId`, open tabs of `SpaceId` that were just
+/// cleared or archived together, from the window's notice, which says
+/// `Message`, as the Mac's `BrowserRootModel+ClearUndo` does.
+public sealed record OfferClearUndo(Guid SpaceId, Guid ClearId, MenuTitle Message) : PlatformAction;
 
 #endregion
 

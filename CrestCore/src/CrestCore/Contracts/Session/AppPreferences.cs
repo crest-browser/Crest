@@ -48,15 +48,9 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         init => field = [.. value];
     } = [.. TranslationRules];
 
-    /// Where a tab opened from a link goes now: where the person chose, or
-    /// where new tabs open while they never did.
+    /// Where every tab opened from a link goes now, as the tab settings show
+    /// it: where the person chose, or where new tabs open while they never did.
     internal NewTabPosition PositionForLinks => LinkTabPosition ?? NewTabPosition;
-
-    /// Where a link picked from a page's menu goes: where the person chose for
-    /// links, or, while they never did, null for beside its page, whichever
-    /// end new tabs open at. New tabs that open after the current one bring
-    /// these links with them, in the order they were picked.
-    internal NewTabPosition? PositionForMenuLinks => LinkTabPosition ?? (NewTabPosition.PlacesAfterCurrent ? NewTabPosition : null);
 
     #endregion
 

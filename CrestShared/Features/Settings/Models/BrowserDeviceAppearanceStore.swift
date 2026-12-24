@@ -304,6 +304,11 @@ final class BrowserDeviceAppearanceStore {
     var libraryLayout: LibraryLayout {
         didSet { saveSoon() }
     }
+    /// How open tabs show on every Space and window, in rows or as cards;
+    /// only iPhone and iPad offer it.
+    var openTabsLook: OpenTabsLook {
+        didSet { saveSoon() }
+    }
     /// Whether a narrow window may float its sidebar over the page instead of
     /// keeping the full-screen tab viewer. Off unless the person allows it;
     /// only iPhone and iPad offer it.
@@ -398,13 +403,43 @@ final class BrowserDeviceAppearanceStore {
     var pinnedExtensionAlignment: PinnedExtensionAlignment {
         didSet { saveSoon() }
     }
+    /// How the widget deck shows its widgets as the person picked it, or nil
+    /// for the look their platform starts with.
+    var chosenWidgetLook: WidgetLook? {
+        didSet { saveSoon() }
+    }
     /// How the widget deck shows its widgets: compact capsules or full cards.
     var widgetLook: WidgetLook {
-        didSet { saveSoon() }
+        get { chosenWidgetLook ?? DevicePlatform.current.standardWidgetLook }
+        set { chosenWidgetLook = newValue }
     }
     /// Whether a split shows as one row of its tabs side by side until the
     /// person chooses for that split.
     var compactSplits: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether pages fill a folding phone's outer display, with the toolbar
+    /// put away under the camera.
+    var fillsClosedDisplay: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether the clock stays by the camera over a page that fills that
+    /// display.
+    var showsClockOnClosedDisplay: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether that display's toolbar stays beside the page.
+    var docksClosedToolbar: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether a phone's bar shrinks to a capsule with the site's name while a
+    /// finger scrolls down the page.
+    var hidesBarWhileScrolling: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether a half folded phone's open tabs take a half of their own as
+    /// cards.
+    var cardsTakeFoldedHalf: Bool {
         didSet { saveSoon() }
     }
     /// Whether folders keep their highlight when the pointer is elsewhere and
@@ -517,6 +552,7 @@ final class BrowserDeviceAppearanceStore {
         // Never kept anywhere but the core, which brings in the person's choice.
         spaceManagerOpenLength = standard.spaceManagerOpenLength
         libraryLayout = standard.libraryLayout
+        openTabsLook = standard.openTabsLook
         if defaults.object(forKey: Self.cornerRadiusKey) != nil {
             cornerRadius = defaults.double(forKey: Self.cornerRadiusKey)
         } else {
@@ -568,8 +604,13 @@ final class BrowserDeviceAppearanceStore {
             ?? standard.pinsFillRow
         // Never kept anywhere but the core, which brings in the person's choice.
         pinnedExtensionAlignment = standard.pinnedExtensionAlignment
-        widgetLook = standard.widgetLook
+        chosenWidgetLook = standard.widgetLook
         compactSplits = standard.compactSplits
+        fillsClosedDisplay = standard.fillsClosedDisplay
+        showsClockOnClosedDisplay = standard.showsClockOnClosedDisplay
+        docksClosedToolbar = standard.docksClosedToolbar
+        hidesBarWhileScrolling = standard.hidesBarWhileScrolling
+        cardsTakeFoldedHalf = standard.cardsTakeFoldedHalf
         foldersAlwaysVisible =
             defaults.object(forKey: BrowserFolderAppearancePreference.alwaysVisibleKey) as? Bool
             ?? standard.folders.alwaysVisible
@@ -722,9 +763,15 @@ final class BrowserDeviceAppearanceStore {
         seed.peekOpenLength = peekOpenDuration
         seed.spaceManagerOpenLength = spaceManagerOpenLength
         seed.libraryLayout = libraryLayout
+        seed.openTabsLook = openTabsLook
         seed.pinnedExtensionAlignment = pinnedExtensionAlignment
-        seed.widgetLook = widgetLook
+        seed.widgetLook = chosenWidgetLook
         seed.compactSplits = compactSplits
+        seed.fillsClosedDisplay = fillsClosedDisplay
+        seed.showsClockOnClosedDisplay = showsClockOnClosedDisplay
+        seed.docksClosedToolbar = docksClosedToolbar
+        seed.hidesBarWhileScrolling = hidesBarWhileScrolling
+        seed.cardsTakeFoldedHalf = cardsTakeFoldedHalf
         seed.tabs.selectedTabOpacity = tabs.selectedTabOpacity
         seed.tabs.pinFill = tabs.pinFill
         seed.tabs.pinGlow = tabs.pinGlow
@@ -800,9 +847,15 @@ final class BrowserDeviceAppearanceStore {
         update(\.peekOpenDuration, appearance.peekOpenLength)
         update(\.spaceManagerOpenLength, appearance.spaceManagerOpenLength)
         update(\.libraryLayout, appearance.libraryLayout)
+        update(\.openTabsLook, appearance.openTabsLook)
         update(\.pinnedExtensionAlignment, appearance.pinnedExtensionAlignment)
-        update(\.widgetLook, appearance.widgetLook)
+        update(\.chosenWidgetLook, appearance.widgetLook)
         update(\.compactSplits, appearance.compactSplits)
+        update(\.fillsClosedDisplay, appearance.fillsClosedDisplay)
+        update(\.showsClockOnClosedDisplay, appearance.showsClockOnClosedDisplay)
+        update(\.docksClosedToolbar, appearance.docksClosedToolbar)
+        update(\.hidesBarWhileScrolling, appearance.hidesBarWhileScrolling)
+        update(\.cardsTakeFoldedHalf, appearance.cardsTakeFoldedHalf)
         update(\.tabs.selectedTabOpacity, appearance.tabs.selectedTabOpacity)
         update(\.tabs.pinFill, appearance.tabs.pinFill)
         update(\.tabs.pinGlow, appearance.tabs.pinGlow)
@@ -896,9 +949,16 @@ final class BrowserDeviceAppearanceStore {
         append(\.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
         append(\.pinLayout) { ChoosePinLayout(layout: $0) }
         append(\.libraryLayout) { ChooseLibraryLayout(layout: $0) }
+        append(\.openTabsLook) { ChooseOpenTabsLook(look: $0) }
         append(\.pinnedExtensionAlignment) { ChoosePinnedExtensionAlignment(alignment: $0) }
-        append(\.widgetLook) { ChooseWidgetLook(look: $0) }
+        // A picked look only ever gives way to another, so there is none to forget.
+        if let look = edited.widgetLook, look != old.widgetLook { edits.append(ChooseWidgetLook(look: look)) }
         append(\.compactSplits) { SetAppearanceSwitch(choice: .compactSplits, isOn: $0) }
+        append(\.fillsClosedDisplay) { SetAppearanceSwitch(choice: .fillsClosedDisplay, isOn: $0) }
+        append(\.showsClockOnClosedDisplay) { SetAppearanceSwitch(choice: .showsClockOnClosedDisplay, isOn: $0) }
+        append(\.docksClosedToolbar) { SetAppearanceSwitch(choice: .docksClosedToolbar, isOn: $0) }
+        append(\.hidesBarWhileScrolling) { SetAppearanceSwitch(choice: .hidesBarWhileScrolling, isOn: $0) }
+        append(\.cardsTakeFoldedHalf) { SetAppearanceSwitch(choice: .cardsTakeFoldedHalf, isOn: $0) }
         append(\.spaceIconSizing) { ChooseSpaceIconSizing(sizing: $0) }
         append(\.spaceIcons) { display in
             if let display { return ChooseSpaceIconDisplay(display: display) }

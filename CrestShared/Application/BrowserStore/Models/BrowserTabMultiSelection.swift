@@ -45,6 +45,14 @@ final class BrowserTabMultiSelection {
         set { publish(newValue, into: \.isEngagedStorage, as: \.isEngaged) }
     }
     @ObservationIgnored private var isEngagedStorage = false
+    /// Whether the window picks in a mode of its own, where a tap picks a row
+    /// rather than opening it. The mode holds on while nothing is picked, and
+    /// ends as the selection is cleared.
+    private(set) var isPicking: Bool {
+        get { observed(\.isPickingStorage, as: \.isPicking) }
+        set { publish(newValue, into: \.isPickingStorage, as: \.isPicking) }
+    }
+    @ObservationIgnored private var isPickingStorage = false
     var ownsKeyboardFocus: Bool {
         get { observed(\.ownsKeyboardFocusStorage, as: \.ownsKeyboardFocus) }
         set { publish(newValue, into: \.ownsKeyboardFocusStorage, as: \.ownsKeyboardFocus) }
@@ -143,8 +151,35 @@ final class BrowserTabMultiSelection {
         isEngaged = true
     }
 
+    // MARK: - Actions - Picking
+
+    /// Starts picking in a mode of its own, with nothing picked but what the
+    /// person had selected already.
+    func beginPicking() {
+        guard !isPicking else { return }
+        interactionRevision &+= 1
+        rangeBase = nil
+        if !isEngaged { select([]) }
+        isEngaged = true
+        isPicking = true
+    }
+
+    /// Takes `items` as all the mode has picked, `item` being the one the
+    /// person picked last, which a range begins at.
+    func pick(_ items: Set<BrowserSelectionItemID>, at item: BrowserSelectionItemID? = nil) {
+        guard isPicking else { return }
+        if let item { anchorItem = item }
+        guard items != members.members else { return }
+        interactionRevision &+= 1
+        rangeBase = nil
+        select(items)
+    }
+
+    // MARK: - Actions - Following
+
     /// Keeps only the items the sidebar still shows, and never part of a unit
-    /// that changed under the selection.
+    /// that changed under the selection. Picking in a mode of its own ends
+    /// once all it had picked is gone.
     func reconcile(units: [[BrowserSelectionItemID]]) {
         let available = Set(units.flatMap { $0 })
         func reconciled(_ items: Set<BrowserSelectionItemID>) -> Set<BrowserSelectionItemID> {
@@ -153,7 +188,12 @@ final class BrowserTabMultiSelection {
         rangeBase = rangeBase.map(reconciled)
         if let anchorItem, !available.contains(anchorItem) { self.anchorItem = nil }
         if let focusedItem, !available.contains(focusedItem) { self.focusedItem = nil }
-        select(reconciled(members.members))
+        let kept = reconciled(members.members)
+        if isPicking, kept.isEmpty, !members.members.isEmpty {
+            clear()
+        } else {
+            select(kept)
+        }
     }
 
     func clear() {
@@ -163,6 +203,7 @@ final class BrowserTabMultiSelection {
         focusedItem = nil
         rangeBase = nil
         isEngaged = false
+        isPicking = false
         ownsKeyboardFocus = false
         isFocusMovedByKeys = false
     }

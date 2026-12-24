@@ -14,6 +14,7 @@ extension PlatformAction {
         case .clearSidebarSelection(let action): action.perform(on: turn)
         case .confirmDeleteFolder(let action): action.perform(on: turn)
         case .copyLinkURLs(let action): action.perform(on: turn)
+        case .offerClearUndo(let action): action.perform(on: turn)
         case .pickFolderColor(let action): action.perform(on: turn)
         case .pickFolderIcon(let action): action.perform(on: turn)
         case .pickSplitGroupColor(let action): action.perform(on: turn)

@@ -13,6 +13,9 @@ struct BrowserSpaceHeader: View {
     @Binding var isSavedTabsExpanded: Bool
     let capabilities: BrowserInteractionCapabilities
     let actions: BrowserSpaceHeaderActions
+    /// What takes the title's place while the Space's rows are picked in a mode
+    /// of their own, or nil while they open.
+    let picking: BrowserSpaceHeaderPicking?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -20,25 +23,35 @@ struct BrowserSpaceHeader: View {
 
     init(
         space: some BrowserSpaceIdentifying, isPrivateBrowsing: Bool, isSavedTabsExpanded: Binding<Bool>,
-        capabilities: BrowserInteractionCapabilities, actions: BrowserSpaceHeaderActions
+        capabilities: BrowserInteractionCapabilities, actions: BrowserSpaceHeaderActions,
+        picking: BrowserSpaceHeaderPicking? = nil
     ) {
         self.space = space.identity
         self.isPrivateBrowsing = isPrivateBrowsing
         _isSavedTabsExpanded = isSavedTabsExpanded
         self.capabilities = capabilities
         self.actions = actions
+        self.picking = picking
     }
 
     var body: some View {
         heightConstrained(
             HStack(spacing: 0) {
-                title
+                if let picking {
+                    BrowserSpaceHeaderPickingRow(
+                        space: space, picking: picking, iconSize: iconSize, titleSpacing: titleSpacing,
+                        titleFont: titleFont
+                    )
+                    .transition(.opacity)
+                } else {
+                    title
 
-                BrowserSpaceHeaderActionsMenu(
-                    isPrivateBrowsing: isPrivateBrowsing,
-                    metrics: metrics,
-                    actions: actions
-                )
+                    BrowserSpaceHeaderActionsMenu(
+                        isPrivateBrowsing: isPrivateBrowsing,
+                        metrics: metrics,
+                        actions: actions
+                    )
+                }
             }
             .padding(.leading, leadingInset)
             .padding(.trailing, CrestSpacing.extraSmall)
@@ -49,39 +62,42 @@ struct BrowserSpaceHeader: View {
         .padding(.horizontal, CrestSpacing.small)
     }
 
+    /// The Space's name, which opens and closes the saved tabs.
     private var title: some View {
-        Button(action: toggleSavedTabs) {
-            HStack(spacing: titleSpacing) {
-                identity
-
-                Text(space.name)
-                    .font(titleFont)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                if space.requiresAuthentication {
-                    Image(systemName: "lock.fill")
-                        .font(.caption2.weight(.bold))
-                        .accessibilityLabel("Private Space")
-                }
-
-                Spacer(minLength: CrestSpacing.small)
-            }
-            .frame(
-                maxWidth: .infinity,
-                maxHeight: metrics.contentMaxHeight,
-                alignment: .leading
+        Button(action: toggleSavedTabs) { titleLabel }
+            .buttonStyle(.crestDisclosure)
+            .accessibilityLabel("\(space.name) saved tabs")
+            .accessibilityValue(isSavedTabsExpanded ? "Expanded" : "Collapsed")
+            .accessibilityHint(
+                isSavedTabsExpanded
+                    ? "Collapses saved tabs"
+                    : "Expands saved tabs"
             )
-            .contentShape(.rect)
+    }
+
+    private var titleLabel: some View {
+        HStack(spacing: titleSpacing) {
+            identity
+
+            Text(space.name)
+                .font(titleFont)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+
+            if space.requiresAuthentication {
+                Image(systemName: "lock.fill")
+                    .font(.caption2.weight(.bold))
+                    .accessibilityLabel("Private Space")
+            }
+
+            Spacer(minLength: CrestSpacing.small)
         }
-        .buttonStyle(.crestDisclosure)
-        .accessibilityLabel("\(space.name) saved tabs")
-        .accessibilityValue(isSavedTabsExpanded ? "Expanded" : "Collapsed")
-        .accessibilityHint(
-            isSavedTabsExpanded
-                ? "Collapses saved tabs"
-                : "Expands saved tabs"
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: metrics.contentMaxHeight,
+            alignment: .leading
         )
+        .contentShape(.rect)
     }
 
     /// The Space's crest, swapped for a chevron that turns as the saved tabs
@@ -172,7 +188,8 @@ struct BrowserSpaceHeader: View {
             space: BrowserSpaceBrandingPreviewFixture.simpleSpace, isPrivateBrowsing: false,
             isSavedTabsExpanded: $expanded, capabilities: BrowserInteractionCapabilities(),
             actions: BrowserSpaceHeaderActions(
-                openNewTab: {}, createFolder: {}, showHistory: {}, clearOtherTabs: {}, clearAllTabs: {})
+                openNewTab: {}, reopenClosedTab: {}, canReopenClosedTab: { true }, createFolder: {}, showHistory: {},
+                clearOtherTabs: {}, clearAllTabs: {})
         )
         .padding().frame(width: 320)
     }

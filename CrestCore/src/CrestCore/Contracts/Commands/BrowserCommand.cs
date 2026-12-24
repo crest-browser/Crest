@@ -109,7 +109,8 @@ public sealed partial class BrowserCommand {
         ReloadOrStop,
         ShowSiteControls,
         ToggleLibrary,
-        ListExtensions
+        ListExtensions,
+        OpenSettings
     }
 
     #endregion

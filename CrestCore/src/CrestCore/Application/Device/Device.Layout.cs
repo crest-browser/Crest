@@ -20,6 +20,10 @@ internal sealed partial class Device {
     /// back and Redo makes again.
     private readonly DeviceLayoutHistory layoutHistory = new();
 
+    /// Whether the system draws its own column of buttons beside a touch
+    /// device's window, or null until the platform says.
+    private bool? hasSystemColumn;
+
     /// The layout windows show: the person's own, or until they customize it,
     /// the one today's settings describe, at the revision the device holds.
     internal DeviceLayout Layout {
@@ -78,7 +82,7 @@ internal sealed partial class Device {
     internal void UndoLayout(ChangeFeed changes, long expected) {
         lock (gate) {
             var shown = Editable(expected);
-            if (layoutHistory.Undo(Standing(shown)) is { } previous) Restore(changes, previous);
+            if (layoutHistory.Undo(Standing(shown, look: null)) is { } previous) Restore(changes, previous);
         }
     }
 
@@ -87,7 +91,7 @@ internal sealed partial class Device {
     internal void RedoLayout(ChangeFeed changes, long expected) {
         lock (gate) {
             var shown = Editable(expected);
-            if (layoutHistory.Redo(Standing(shown)) is { } next) Restore(changes, next);
+            if (layoutHistory.Redo(Standing(shown, look: null)) is { } next) Restore(changes, next);
         }
     }
 
@@ -98,8 +102,10 @@ internal sealed partial class Device {
     internal void MirrorLayout(ChangeFeed changes, long expected) {
         lock (gate) {
             var shown = Editable(expected);
-            var mirrored = shown.IsCustomized ? Revised(shown.Mirrored(), shown) : null;
-            layoutHistory.Record(Standing(shown));
+            // Arranged by touch, it turns with the setting; see
+            // `FollowSettingsInLayout`.
+            var mirrored = shown.IsCustomized && !Platform.ArrangesByTouch ? Revised(shown.Mirrored(), shown) : null;
+            layoutHistory.Record(Standing(shown, Look));
             if (mirrored is not null) KeepLayout(changes, mirrored);
             ReviseAppearance(changes, appearance => appearance with { SidebarOnRight = !appearance.SidebarOnRight });
         }
@@ -123,7 +129,7 @@ internal sealed partial class Device {
                 var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
                 var shown = ShownLayout();
                 return new([.. LayoutPreset.All.Select(preset => {
-                    var layout = preset.Layout(primary, shown.Revision, shown, Platform.WindowButtons).NamingHolds(appearance.Address.ShowsCopyUrlButton);
+                    var layout = Naming(preset.Layout(primary, shown.Revision, shown, Platform.WindowButtons), appearance);
                     return new LayoutPresetOffer(preset, layout, layout.ArrangesAlike(shown));
                 })]);
             }
@@ -136,37 +142,139 @@ internal sealed partial class Device {
     /// takes changes at all, and at which revision, is the save's to say.
     internal LayoutProblem? CheckLayout(DeviceLayout candidate) {
         ArgumentNullException.ThrowIfNull(candidate);
-        lock (gate) return candidate.EdgeProblem() ?? KeptItemProblem(candidate) ?? candidate.Pruned().Problem(Platform.WindowButtons);
+        lock (gate) return candidate.EdgeProblem() ?? KeptItemProblem(candidate) ?? Problem(candidate.Pruned());
     }
 
     /// Returns the layout to the default, the sidebar staying on its side,
     /// when the device holds `expected`. A person who kept the address bar on
-    /// top before there was a layout to choose goes back to the default too.
+    /// top before there was a layout to choose goes back to the default too;
+    /// arranged by touch, that setting draws nothing, and a look a starting
+    /// layout brought goes with it.
     internal void ResetLayout(ChangeFeed changes, long expected) {
         lock (gate) {
             var shown = Editable(expected);
             if (!CanResetLayout) return;
-            layoutHistory.Record(Standing(shown));
+            var look = Platform.ArrangesByTouch ? LookLeaving(shown) : null;
+            layoutHistory.Record(Standing(shown, look));
             KeepLayout(changes, Following(shown.Revision + 1));
-            ReviseAppearance(changes, appearance => appearance with { AddressBarPlacement = AddressBarPlacement.Sidebar });
+            ReviseAppearance(changes, appearance =>
+                look?.On(appearance, Platform) ?? appearance with { AddressBarPlacement = AddressBarPlacement.Sidebar });
         }
     }
 
     /// Whether the layout is any but the default.
-    private bool CanResetLayout => ShownLayout().IsCustomized || appearance.AddressBarPlacement != AddressBarPlacement.Sidebar;
+    private bool CanResetLayout => ShownLayout().IsCustomized
+        || (!Platform.ArrangesByTouch && appearance.AddressBarPlacement != AddressBarPlacement.Sidebar);
 
     /// Whether the layout windows show changed as the settings changed from
     /// `before`: when the person has not customized theirs and today's
     /// settings describe another one, which takes a new revision, so an edit
-    /// begun on the old one is refused as outdated. The caller holds the
+    /// begun on the old one is refused as outdated. Arranged by touch, where
+    /// Settings can put the sidebar on the other side, the person's own turns
+    /// round with it, and so do the changes made to it. The caller holds the
     /// device lock and saves the device.
     private bool FollowSettingsInLayout(DeviceAppearance before) {
-        if (keptLayout is { IsCustomized: true, IsReadOnly: false }) return false;
+        var turnsRound = Platform.ArrangesByTouch && before.SidebarOnRight != appearance.SidebarOnRight;
+        if (turnsRound) layoutHistory.TurnRound();
+        if (keptLayout is { IsCustomized: true, IsReadOnly: false } customized) {
+            if (!turnsRound) return false;
+            keptLayout = customized.Mirrored() with { Revision = Math.Min(customized.Revision + 1, DeviceLayout.MaximumRevision) };
+            return true;
+        }
         if (Described(before).Regions.SequenceEqual(Described(appearance).Regions)) return false;
         if (keptLayout is not { IsReadOnly: true } && (keptLayout?.Revision ?? 0) < DeviceLayout.MaximumRevision)
             keptLayout = Following((keptLayout?.Revision ?? 0) + 1);
         return true;
     }
+
+    #endregion
+
+    #region Actions - Arranging by touch
+
+    /// Every starting layout for touch as it would lay this device out, and
+    /// which the shown layout already is.
+    internal TouchLayoutPresetOffers TouchPresetOffers {
+        get {
+            lock (gate) {
+                var (shown, place) = (ShownLayout(), TouchPlace(appearance));
+                var worn = TouchLayoutPreset.Worn(shown, place, appearance.OpenTabsLook);
+                return new([
+                    .. TouchLayoutPreset.All.Select(preset =>
+                        new TouchLayoutPresetOffer(preset, preset.Layout(place, shown.Revision, shown), IsCurrent: preset == worn))
+                ]);
+            }
+        }
+    }
+
+    /// How the open tabs, the pinned tabs and what plays look now. The caller
+    /// holds the device lock.
+    private LayoutLook Look => LayoutLook.Of(appearance, Platform);
+
+    /// Notes whether the system draws its own column of buttons, and publishes
+    /// the layout. One the person never changed then gives those buttons to the
+    /// column or takes them back; learned while the app runs, that takes a new
+    /// revision, so an edit begun on the old one is refused as outdated.
+    internal void AdoptTouchLayout(ChangeFeed changes, bool hasSystemColumn) {
+        lock (gate) {
+            if (!Platform.ArrangesByTouch) return;
+            var isNews = this.hasSystemColumn is { } known && known != hasSystemColumn;
+            this.hasSystemColumn = hasSystemColumn;
+            var shown = ShownLayout();
+            if (isNews && !shown.IsCustomized && !shown.IsReadOnly && shown.Revision < DeviceLayout.MaximumRevision)
+                KeepLayout(changes, Following(shown.Revision + 1));
+            else changes.Publish(LayoutChange());
+        }
+    }
+
+    /// Keeps `preset`'s layout as the person's, its sidebar on the side they
+    /// keep it, with the look it brings, when the device holds `expected`. One
+    /// Undo takes back both.
+    internal void ApplyTouchLayoutPreset(ChangeFeed changes, TouchLayoutPreset preset, long expected) {
+        ArgumentNullException.ThrowIfNull(preset);
+        lock (gate) {
+            if (!Platform.ArrangesByTouch) return;
+            var shown = Editable(expected);
+            var layout = preset.Layout(TouchPlace(appearance), expected, shown);
+            var look = preset.Look is { } brought ? Look with { OpenTabs = brought } : LookLeaving(shown, layout);
+            var revised = Revised(layout, shown);
+            if (revised is null && look.Equals(Look)) return;
+            layoutHistory.Record(Standing(shown, look));
+            KeepLayout(changes, revised ?? Renewed(shown));
+            ReviseAppearance(changes, appearance => look.On(appearance, Platform));
+        }
+    }
+
+    /// Gives the tabs and what plays the look `look`, when the device holds
+    /// `expected`, as a change of the layout Undo takes back.
+    internal void ChooseLayoutLook(ChangeFeed changes, LayoutLook look, long expected) {
+        ArgumentNullException.ThrowIfNull(look);
+        lock (gate) {
+            if (!Platform.ArrangesByTouch) return;
+            var shown = Editable(expected);
+            if (look.Equals(Look)) return;
+            layoutHistory.Record(Standing(shown, look));
+            KeepLayout(changes, Renewed(shown));
+            ReviseAppearance(changes, appearance => look.On(appearance, Platform));
+        }
+    }
+
+    /// The look that stays once another layout takes the place of one of
+    /// `layouts`: the person's own, but for the open tabs' where any of them
+    /// reads as a preset that brought it, which leaves with that preset. The
+    /// caller holds the device lock.
+    private LayoutLook LookLeaving(params DeviceLayout[] layouts) =>
+        layouts.Any(layout => TouchLayoutPreset.Worn(layout, TouchPlace(appearance), appearance.OpenTabsLook) is { Look: not null })
+            ? Look with { OpenTabs = DeviceAppearance.Default.OpenTabsLook } : Look;
+
+    /// `shown` as it is, at the next revision, for a change that leaves every
+    /// piece where it stands.
+    private static DeviceLayout Renewed(DeviceLayout shown) =>
+        shown.IsCustomized ? shown with { Revision = shown.Revision + 1 } : Following(shown.Revision + 1);
+
+    /// What a starting layout for touch has to know of this device in
+    /// `appearance`.
+    private TouchLayoutPlace TouchPlace(DeviceAppearance appearance) =>
+        new(appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading, hasSystemColumn == true);
 
     #endregion
 
@@ -191,14 +299,23 @@ internal sealed partial class Device {
     private DeviceLayout ShownLayout() {
         var shown = keptLayout is { IsCustomized: true, IsReadOnly: false } customized
             ? customized
-            : DeviceLayout.Compatible(appearance, keptLayout?.Revision ?? 0, Platform.WindowButtons) with { IsReadOnly = keptLayout?.IsReadOnly ?? false };
-        return shown.NamingHolds(appearance.Address.ShowsCopyUrlButton);
+            : Untouched(appearance, keptLayout?.Revision ?? 0) with { IsReadOnly = keptLayout?.IsReadOnly ?? false };
+        return Naming(shown, appearance);
     }
 
     /// The layout `described` settings describe, its fields naming the
     /// buttons they hold.
-    private DeviceLayout Described(DeviceAppearance described) =>
-        DeviceLayout.Compatible(described, 0, Platform.WindowButtons).NamingHolds(described.Address.ShowsCopyUrlButton);
+    private DeviceLayout Described(DeviceAppearance described) => Naming(Untouched(described, 0), described);
+
+    /// The layout of a device in `described` whose person never changed it, at
+    /// `revision`.
+    private DeviceLayout Untouched(DeviceAppearance described, long revision) => Platform.ArrangesByTouch
+        ? TouchLayoutPreset.Standard(TouchPlace(described), revision) : DeviceLayout.Compatible(described, revision, Platform.WindowButtons);
+
+    /// `layout` with an address field that names no buttons holding those a
+    /// device in `described` starts it with.
+    private DeviceLayout Naming(DeviceLayout layout, DeviceAppearance described) =>
+        Platform.ArrangesByTouch ? layout.NamingTouchHolds() : layout.NamingHolds(described.Address.ShowsCopyUrlButton);
 
     /// A layout that follows today's settings, at `revision`.
     private static DeviceLayout Following(long revision) =>
@@ -209,8 +326,20 @@ internal sealed partial class Device {
     /// The caller holds the device lock.
     private void Revise(ChangeFeed changes, DeviceLayout candidate, DeviceLayout shown) {
         if (Revised(candidate, shown) is not { } revised) return;
-        layoutHistory.Record(Standing(shown));
+        layoutHistory.Record(Standing(shown, Look));
+        if (Platform.ArrangesByTouch && revised.TabsSide is { } side) KeepSidebar(changes, onRight: side == LayoutEdge.Trailing);
         KeepLayout(changes, revised);
+    }
+
+    /// Has Settings say the sidebar is on the window's right, or not, as an
+    /// edit by touch that carried the open tabs across left it. The layout
+    /// stands as the edit has it, so it doesn't turn round. The caller holds
+    /// the device lock.
+    private void KeepSidebar(ChangeFeed changes, bool onRight) {
+        if (appearance.SidebarOnRight == onRight) return;
+        appearance = appearance with { SidebarOnRight = onRight };
+        storage?.EnqueueDevice(Records());
+        changes.Publish(new DeviceAppearanceChanged(appearance));
     }
 
     /// `candidate` as the person's layout to keep in place of `shown`, or
@@ -225,19 +354,24 @@ internal sealed partial class Device {
             IsCustomized = true,
             IsReadOnly = false
         };
-        if (revised.Problem(Platform.WindowButtons) is { } problem) throw new Rejected(new LayoutRefused(problem));
+        if (Problem(revised) is { } problem) throw new Rejected(new LayoutRefused(problem));
         return shown.IsCustomized && revised with { Revision = shown.Revision } == shown ? null : revised;
     }
 
+    /// The first rule `layout` breaks on this device, or null: a layout's own,
+    /// then the system's column, which holds only buttons.
+    private LayoutProblem? Problem(DeviceLayout layout) => layout.Problem(Platform.WindowButtons)
+        ?? (TouchPlace(appearance).Column is { } column ? layout.ColumnProblem(column) : null);
+
     /// Puts the layout back as `step` says it stood, from the history: the
-    /// settings an untouched one follows, then the person's own layout as it
-    /// stood, or none where it followed them. The caller holds the device
-    /// lock.
+    /// settings an untouched one follows and the look it had, then the person's
+    /// own layout as it stood, or none where it followed them. The caller holds
+    /// the device lock.
     private void Restore(ChangeFeed changes, DeviceLayoutHistory.Step step) {
-        ReviseAppearance(changes, appearance => appearance with {
-            SidebarOnRight = step.SidebarOnRight,
-            AddressBarPlacement = step.AddressBarPlacement
-        });
+        if (Platform.ArrangesByTouch) KeepSidebar(changes, step.SidebarOnRight);
+        ReviseAppearance(changes, appearance => Platform.ArrangesByTouch
+            ? step.Look?.TakenBack(Look).On(appearance, Platform) ?? appearance
+            : appearance with { SidebarOnRight = step.SidebarOnRight, AddressBarPlacement = step.AddressBarPlacement });
         var revision = ShownLayout().Revision + 1;
         KeepLayout(changes, step.Layout.IsCustomized ? step.Layout with { Revision = revision, IsReadOnly = false } : Following(revision));
     }
@@ -273,8 +407,11 @@ internal sealed partial class Device {
     private DeviceLayoutChanged LayoutChange() =>
         new(ShownLayout(), new(layoutHistory.CanUndo, layoutHistory.CanRedo, CanResetLayout));
 
-    /// How `shown` stands now, for the history to put back.
-    private DeviceLayoutHistory.Step Standing(DeviceLayout shown) => new(shown, appearance.SidebarOnRight, appearance.AddressBarPlacement);
+    /// How `shown` stands now, for the history to put back, with today's look
+    /// where the change gives the tabs and what plays another, `look`, or
+    /// always where the change isn't known yet.
+    private DeviceLayoutHistory.Step Standing(DeviceLayout shown, LayoutLook? look) =>
+        new(shown, appearance.SidebarOnRight, appearance.AddressBarPlacement, Look.Equals(look) ? null : new(Look, look ?? Look));
 
     #endregion
 }

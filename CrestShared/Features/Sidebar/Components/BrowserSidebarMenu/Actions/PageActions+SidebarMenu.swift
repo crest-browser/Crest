@@ -40,6 +40,6 @@ extension PrepareTabDismissal {
     /// the row once they agree.
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
         let closing = tabIDs.map { BrowserTabRuntimeAssignment(tabID: $0, in: turn.host.assignment) }
-        turn.browser.performPageDismissal(of: closing) { turn.continueRun(runID) }
+        turn.browser.performPageDismissal(of: closing) { turn.continueRun(runID, dismissing: tabIDs) }
     }
 }
