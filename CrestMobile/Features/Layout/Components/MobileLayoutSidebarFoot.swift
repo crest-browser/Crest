@@ -33,6 +33,7 @@ struct MobileLayoutSidebarFoot: View {
                         items: arrangement.parts.foot, isRail: arrangement.isRail, wearsGlass: !arrangement.isRail,
                         context: arrangement.pieces
                     )
+                    .environment(\.spacePickerStandsOverList, true)
                     .transition(.opacity)
                 }
             }
