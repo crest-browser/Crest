@@ -324,9 +324,9 @@ final class BrowserLayoutEditorSession {
         !layout.isReadOnly && layout.revision < DeviceLayout.maximumRevision
     }
 
-    /// Takes in a change made elsewhere: another window's editor, the Layout
-    /// menu or Settings. The drag ends, since it was aimed over a layout that
-    /// no longer stands.
+    /// Takes in a change to the layout: one this session sent, such as Undo's,
+    /// or one from another window's editor, the Layout menu or Settings. The
+    /// drag ends, since it was aimed over a layout that no longer stands.
     func follow() {
         guard let shown, shown.revision != revision else { return }
         revision = shown.revision
@@ -1114,13 +1114,14 @@ final class BrowserLayoutEditorSession {
         send(ChangeDeviceLayout(edit: edit, facts: facts, expectedRevision: revision))
     }
 
-    /// Sends one change made over the layout this session read.
+    /// Sends one change made over the layout this session read. A drag still
+    /// under way ends with it, as with a change made elsewhere: only what the
+    /// pointer lets go of puts its own drag away first.
     private func send(_ intent: some Intent) {
         do throws(Rejection) {
             _ = try core.send(intent)
-            revision = core.state.deviceLayout?.revision
             message = nil
-            followButton()
+            follow()
             // The canvas stands everything where it now is at once, which the
             // settings column reads.
             drafter?()
