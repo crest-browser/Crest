@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 import { MenuLabel, SettingsDestination, SettingsLabel, type SpaceState, UpdateLabel } from "@crest/contracts";
 
@@ -159,6 +160,13 @@ export class SettingsViewModel {
     /** Whether the sidebar row represents the current catalog page or its parent. */
     public selectsPage(destination: SettingsDestination): boolean {
         return this.destination === destination || this.destination?.parent === destination;
+    }
+
+    /** Scrolls the sidebar to a page's row as it is picked, or as a search that hid it ends. */
+    public revealing(destination: SettingsDestination): Attachment<HTMLElement> {
+        return (row) => {
+            if (this.selectsPage(destination)) row.scrollIntoView({ block: "nearest" });
+        };
     }
 
     /** The colour of a page's sidebar symbol in the window's appearance. */
