@@ -59,6 +59,14 @@ extension MobileBrowserCommandContext {
         return performed.explainsRefusal || isAllowed(command)
     }
 
+    /// Where the numbered `command` leads now, or nil while it would leave the
+    /// window as it is.
+    @MainActor
+    func selection(of command: BrowserCommand?) -> NumberedSelection? {
+        guard let command, opensPageFromTabViewer || isAllowed(command) else { return nil }
+        return numberedSelections[command]
+    }
+
     /// Runs `command` as the platform does, when it can run now.
     @MainActor
     @discardableResult

@@ -109,7 +109,7 @@ internal sealed class CommandPlace {
 
     /// A page alone, with no tab, split or folder about it.
     private WindowCommandFacts BarePage => new(ShownSpace?.Id, IsPrivate, ShownTab: null, HasArchivedTabs: false, TabCount: 0,
-        StepsToTab: false, SpaceCount: 0, HasRecentTab: false, ClearsOtherTabs: false, ClearsTabs: false, HasSplitCandidate: false,
+        StepsToTab: false, NumbersReachTab: false, SpaceCount: 0, HasRecentTab: false, ClearsOtherTabs: false, ClearsTabs: false, HasSplitCandidate: false,
         new SplitRoom(Index: 0, Count: 0), HasOpenFolder: false, HasPinnedRoom: false, PinnedCapacity: 0);
 
     /// What the platform says of the page a page's command acts on, or what

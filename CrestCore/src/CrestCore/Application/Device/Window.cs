@@ -158,6 +158,7 @@ internal sealed class Window {
         return new(space?.Id, isPrivate, shown, space?.ArchivedTabs.Count > 0,
             TabCount: stops?.Rows.Count ?? 0,
             StepsToTab: shown is not null && stops?.Step(shown.Id, AdjacentDirection.Next) is not null,
+            NumbersReachTab: ShowsSpaceManager || stops?.Tabs.Any(tab => tab != shown?.Id) == true,
             SpaceCount: spaces.Length,
             HasRecentTab: hasRecentTab ?? (space is not null && shown is not null && HoldsOtherPage(session, space, cards)),
             ClearsOtherTabs: space is not null && ClearCurrentTabs.ClearsOthers(space, shown?.Id),

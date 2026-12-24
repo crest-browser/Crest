@@ -87,16 +87,15 @@ struct MobileBrowserCommands: Commands {
 
             Divider()
 
-            let tabSelections = numberedSelections
             ForEach(1...9, id: \.self) { number in
                 let command = BrowserCommand.selecting(.tab, number: number)
                 Button("Select Tab \(number)", systemImage: "\(number).square") {
-                    if let tabID = command.flatMap({ numberedSelections[$0]?.tabID }) {
+                    if let tabID = context?.selection(of: command)?.tabID {
                         context?.selectTab(tabID)
                     }
                 }
                 .keyboardShortcut(tabSelectionShortcut(number))
-                .disabled(command.flatMap { tabSelections[$0] } == nil)
+                .disabled(context?.selection(of: command) == nil)
             }
         }
 
@@ -106,16 +105,15 @@ struct MobileBrowserCommands: Commands {
 
             Divider()
 
-            let spaceSelections = numberedSelections
             ForEach(1...9, id: \.self) { number in
                 let command = BrowserCommand.selecting(.space, number: number)
                 Button("Select Space \(number)", systemImage: "\(number).square") {
-                    if let selection = command.flatMap({ numberedSelections[$0] }) {
+                    if let selection = context?.selection(of: command) {
                         context?.selectSpace(selection.spaceID)
                     }
                 }
                 .keyboardShortcut(spaceSelectionShortcut(number))
-                .disabled(command.flatMap { spaceSelections[$0] } == nil)
+                .disabled(context?.selection(of: command) == nil)
             }
         }
 
@@ -201,11 +199,6 @@ struct MobileBrowserCommands: Commands {
         _ command: BrowserCommand
     ) -> KeyboardShortcut? {
         shortcuts.keyboardShortcut(for: command)
-    }
-
-    /// Where each numbered selection command leads right now, per the core.
-    private var numberedSelections: [BrowserCommand: NumberedSelection] {
-        context?.numberedSelections ?? [:]
     }
 
     private func tabSelectionShortcut(_ number: Int) -> KeyboardShortcut? {
