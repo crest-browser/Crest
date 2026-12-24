@@ -23,21 +23,28 @@ struct BrowserSettingsSidebar: View {
         VStack(spacing: 0) {
             BrowserSettingsBuildHeader()
             searchField
-            List(selection: selection) {
-                if !showsSpaces, !showsLayout, visibleGroups.allSatisfy(\.isEmpty) {
-                    Text("No matches").foregroundStyle(.secondary)
+            ScrollViewReader { reader in
+                List(selection: selection) {
+                    if !showsSpaces, !showsLayout, visibleGroups.allSatisfy(\.isEmpty) {
+                        Text("No matches").foregroundStyle(.secondary)
+                    }
+                    if let first = visibleGroups.first {
+                        destinationSection(first)
+                    }
+                    overWindowSection
+                    ForEach(Array(visibleGroups.dropFirst().enumerated()), id: \.offset) { _, group in
+                        destinationSection(group)
+                    }
                 }
-                if let first = visibleGroups.first {
-                    destinationSection(first)
-                }
-                overWindowSection
-                ForEach(Array(visibleGroups.dropFirst().enumerated()), id: \.offset) { _, group in
-                    destinationSection(group)
-                }
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
+                .browserNativeScrollState(tabState.sidebarScroll)
+                // A page may be picked from elsewhere, such as the command
+                // palette, and a search gives the picked row back as it ends.
+                .onAppear { revealSelection(reader) }
+                .onChange(of: navigation.selection.row) { revealSelection(reader) }
+                .onChange(of: navigation.query) { revealSelection(reader) }
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .browserNativeScrollState(tabState.sidebarScroll)
         }
         .background(CrestBrandTheme.canvas)
     }
@@ -143,6 +150,13 @@ struct BrowserSettingsSidebar: View {
                 openSpace(id, tab: navigation.matchingSpaceTab(locale: locale, in: state))
             }
         }
+    }
+
+    /// Scrolls the list as far as it takes to show the picked row, if the
+    /// list has it.
+    private func revealSelection(_ reader: ScrollViewProxy) {
+        guard case .destination(let destination) = navigation.selection.row else { return }
+        reader.scrollTo(destination.id)
     }
 }
 
