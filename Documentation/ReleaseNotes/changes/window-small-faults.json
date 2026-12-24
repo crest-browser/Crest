@@ -79,6 +79,12 @@
       "category": "fixed",
       "message": "Opening the command palette closes an open popover, such as a folder’s color, which used to stay on top of it.",
       "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "hold-back-for-history",
+      "category": "improved",
+      "message": "Press and hold Back or Forward to see that tab’s history, as a right-click shows it.",
+      "platforms": ["mac"]
     }
   ]
 }
