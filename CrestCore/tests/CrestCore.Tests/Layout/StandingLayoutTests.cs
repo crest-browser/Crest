@@ -24,6 +24,7 @@ public sealed class StandingLayoutTests {
                 PinCount: 3, ExtensionPins: 2, StretchId: null, StretchLength: 0, Drawing.SpaceCount),
             new LayoutEditorFacts(BlockGap: 8, TitleLine: null, MostPins: 3, PinnedPitch: 56, PinnedGap: 8,
                 new LayoutPinRows(Requested: 4, MinimumTileWidth: 48, TileSpacing: 8, TileInset: 4),
+                HeldButton: 24, HeldInset: 9,
                 new LayoutGripFacts(RingLine: 3, Thickness: 7, Length: 24, Least: 10, Reach: 4, Clearance: 2, PlateInset: 1, GrabberReach: 6,
                     HandleLength: 64, HandleDepth: 16, CornerHandle: 28, Badge: 18, BadgeReach: 11)),
             stretch, Carried: null, sidebar));

@@ -17,7 +17,7 @@ struct BrowserLayoutEditorActions: View {
     // MARK: - Variables
 
     @Bindable var session: BrowserLayoutEditorSession
-    let editor: BrowserLayoutEditorContext?
+    let takesChanges: Bool
     /// How many tiles stand across, and the room between them.
     let columns: Int
     let spacing: CGFloat
@@ -98,7 +98,7 @@ struct BrowserLayoutEditorActions: View {
                 Section {
                     ForEach(section.actions, id: \.command) { offer in
                         BrowserLayoutEditorActionTile(
-                            offer: offer, session: session, editor: editor, titleHeight: Self.titleHeight)
+                            offer: offer, session: session, takesChanges: takesChanges, titleHeight: Self.titleHeight)
                     }
                 } header: {
                     title(of: section.section)

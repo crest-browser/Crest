@@ -18,7 +18,7 @@ struct BrowserLayoutEditorActionTile: View {
 
     let offer: LayoutActionOffer
     let session: BrowserLayoutEditorSession
-    let editor: BrowserLayoutEditorContext?
+    let takesChanges: Bool
     /// How tall the strip at the top of the scrolling place is that the
     /// tile's section has its title in.
     let titleHeight: CGFloat
@@ -62,7 +62,7 @@ struct BrowserLayoutEditorActionTile: View {
         .overlay {
             if covered < Self.plateFoot {
                 BrowserLayoutEditorTileGrip(
-                    part: part, lifts: editor != nil && !isPlaced, session: session, editor: editor,
+                    part: part, lifts: takesChanges && !isPlaced, session: session,
                     click: press, hoverChanged: { isHovering = $0 }
                 )
                 .padding(.top, covered)
@@ -91,7 +91,7 @@ struct BrowserLayoutEditorActionTile: View {
     private func press() {
         if let placed = offer.placedID {
             session.pick(placed)
-        } else if editor != nil {
+        } else if takesChanges {
             session.add(part)
         }
     }

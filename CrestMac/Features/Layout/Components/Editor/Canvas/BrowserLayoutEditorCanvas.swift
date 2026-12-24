@@ -28,12 +28,18 @@ final class BrowserLayoutEditorCanvas: NSView {
     /// Where a layout stands in the editor: its plan, its regions, its pieces
     /// and the tiles that draw them.
     struct Measure {
+        /// What the core was asked, which a piece picked up now aims over.
+        let question: StandLayout
         let plan: BrowserLayoutPlan
         let frame: BrowserLayoutEditorFrame
         let frames: BrowserLayoutEditorFrames
         let tiles: [BrowserLayoutEditorTile]
 
-        @MainActor init(plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame, frames: BrowserLayoutEditorFrames) {
+        @MainActor init(
+            question: StandLayout, plan: BrowserLayoutPlan, frame: BrowserLayoutEditorFrame,
+            frames: BrowserLayoutEditorFrames
+        ) {
+            self.question = question
             self.plan = plan
             self.frame = frame
             self.frames = frames
@@ -365,7 +371,7 @@ final class BrowserLayoutEditorCanvas: NSView {
         self.measure = measure
         measured = layout
         session.frames = measure.frames
-        session.drawn = (measure.plan, measure.frame)
+        session.drawn = measure.question
         let isEditing = session.drag != nil || session.sizing != nil
         let spring: Spring? =
             scene.reduceMotion || !moves
@@ -388,8 +394,8 @@ final class BrowserLayoutEditorCanvas: NSView {
     /// deeper where the carried piece would land.
     private func placeSections(_ measure: Measure, along spring: Spring?) {
         var shown = Set<String>()
-        let target = session.drag.flatMap { $0.problem == nil ? $0.target : nil }
-        for (id, rect, isTargeted) in Self.sections(of: measure, target: target) {
+        let aim = session.drag.flatMap { $0.problem == nil ? $0.aim : nil }
+        for (id, rect, isTargeted) in Self.sections(of: measure, aim: aim) {
             let frame = drawn(rect.shrunk(by: Self.sectionInset))
             // A side dragged closed leaves its section no room, and the
             // section goes with it.
@@ -431,14 +437,12 @@ final class BrowserLayoutEditorCanvas: NSView {
 
     /// The open regions of `measure`, by a name that stays while each stays
     /// open, and whether the carried piece would land in each.
-    private static func sections(of measure: Measure, target: BrowserLayoutEditorSession.Target?)
-        -> [(String, CGRect, Bool)]
-    {
+    private static func sections(of measure: Measure, aim: LayoutAim?) -> [(String, CGRect, Bool)] {
         let frame = measure.frame
         let edges = LayoutEdge.all.filter { measure.plan.region(along: $0) != nil }
         let corners = frame.handledCorners.filter { frame.owners[$0]?.holdsPieces == true }
-        return edges.map { ("\($0.tag)", frame.rect(of: $0), target?.edge == $0) }
-            + corners.map { ("corner-\($0.tag)", frame.rect(of: $0), target?.corner == $0) }
+        return edges.map { ("\($0.tag)", frame.rect(of: $0), aim?.along == $0) }
+            + corners.map { ("corner-\($0.tag)", frame.rect(of: $0), aim?.into == $0) }
     }
 
     private func placeTiles(
@@ -649,12 +653,7 @@ final class BrowserLayoutEditorCanvas: NSView {
     /// Where the carried `piece` would land in `measure`: its plate, its spot
     /// in a group, or the gap a field opens for it.
     private func landingFrame(of piece: LayoutPiece, in measure: Measure) -> CGRect? {
-        if let landing = measure.frames.landing { return landing.shrunk(by: Self.plateInset) }
-        for field in measure.frames.placements where field.piece.kind.holdsButtons {
-            let held = measure.frames.heldButtons(of: field, in: measure.plan)
-            if let button = held.first(where: { $0.held.id == piece.id }) { return button.frame }
-        }
-        return nil
+        measure.frames.landing?.shrunk(by: Self.plateInset) ?? measure.frames.button(piece.id)
     }
 
     /// Outlines `frame`, where the carried piece would land, in the Space's
@@ -809,7 +808,7 @@ final class BrowserLayoutEditorCanvas: NSView {
             placeGrips()
             return
         }
-        if let measure, let hit = measure.frames.heldButton(at: point, in: measure.plan) {
+        if let hit = measure?.frames.heldButton(at: point) {
             press = Press(
                 id: hit.field.piece.id, point: point,
                 held: hit.held.part.unsized(id: hit.held.id, hides: hit.held.hides), button: hit.held.id)
@@ -842,10 +841,8 @@ final class BrowserLayoutEditorCanvas: NSView {
         self.press = nil
         setHovered(nil)
         setMoveHovered(false)
-        session.lift(
-            piece, at: point, pressedAt: press.point,
-            aim: BrowserLayoutEditorTargeting(plan: measure.plan, frame: measure.frame, frames: measure.frames))
-        session.move(to: point, over: session.target(at: point))
+        session.lift(piece, at: point, pressedAt: press.point)
+        session.move(to: point)
     }
 
     override func mouseUp(with event: NSEvent) {

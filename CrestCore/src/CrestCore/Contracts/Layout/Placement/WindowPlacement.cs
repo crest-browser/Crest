@@ -64,7 +64,15 @@ public sealed record LayoutEdgePlacement(
 /// wide as the side and as deep as the bar, and the row it draws its pieces
 /// in where it is a corner of its own, which stops `EndInset` short of the
 /// corner's end for the window's own buttons.
-public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwner Owner, LayoutFrame Frame, LayoutRow? Row, double EndInset);
+public sealed record LayoutCornerPlacement(LayoutCorner Corner, LayoutCornerOwner Owner, LayoutFrame Frame, LayoutRow? Row, double EndInset) {
+    #region Variables
+
+    /// The corner's inner tip, where the side's inner edge meets the bar's.
+    internal (double X, double Y) Tip =>
+        (Corner.Side == LayoutEdge.Leading ? Frame.MaxX : Frame.X, Corner.Bar == LayoutEdge.Top ? Frame.MaxY : Frame.Y);
+
+    #endregion
+}
 
 /// The band along the window's top where no top bar is open, which keeps
 /// room for the window's own buttons: where it stands, `Reserve`, how much
@@ -269,6 +277,26 @@ public sealed record LayoutSplitOffers(IReadOnlyList<LayoutSplitOffer> Splits, I
 /// Where what is dragged over a group goes in it, or null where the pointer
 /// means beside it.
 public sealed record LayoutGroupAim(LayoutGroupTarget? Target);
+
+/// Where a carried piece lands with the pointer at `Pointer`, or null where it
+/// lands nowhere: the edge it lands along or the corner it lands in, where it
+/// does, whether that is another place than the last answer's, and `Lead`, how
+/// far past the pointer the piece aims while the spot its buttons opened
+/// begins there.
+public sealed record LayoutAim(LayoutTarget? Target, LayoutEdge? Along, LayoutCorner? Into, CarryPoint Pointer, CarryPoint Lead, bool IsNew) {
+    #region Actions - Following
+
+    /// How far past the pointer `spot`, which this aim's buttons opened, still
+    /// begins: all the way where they opened it just now, and otherwise only
+    /// ever less, as the pointer nears it, until it is there.
+    internal CarryPoint Following(LayoutFrame spot) => new(
+        Left(Lead.X, Math.Clamp(Pointer.X, spot.X, spot.MaxX) - Pointer.X), Left(Lead.Y, Math.Clamp(Pointer.Y, spot.Y, spot.MaxY) - Pointer.Y));
+
+    private double Left(double lead, double past) =>
+        IsNew ? past : lead * past > 0 ? Math.CopySign(Math.Min(Math.Abs(lead), Math.Abs(past)), past) : 0;
+
+    #endregion
+}
 
 #endregion
 

@@ -17,7 +17,6 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
         /// What a click does, or nil where it does nothing.
         var click: (() -> Void)?
         var session: BrowserLayoutEditorSession?
-        var editor: BrowserLayoutEditorContext?
         var hoverChanged: ((Bool) -> Void)?
         /// Where the press began, in the window, until it moves far enough
         /// to pick a piece up or is let go.
@@ -55,7 +54,7 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard lifts, let press, let part, let session, let editor, let window,
+            guard lifts, let press, let part, let session, let window,
                 hypot(event.locationInWindow.x - press.x, event.locationInWindow.y - press.y)
                     >= BrowserLayoutEditorSession.liftDistance,
                 let start = session.point(press, in: window),
@@ -64,8 +63,8 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
             self.press = nil
             hoverChanged?(false)
             // Once lifted, the session follows the pointer to the release.
-            editor.lift(part.unsized(id: UUID()), at: location, pressedAt: start)
-            editor.move(to: location)
+            session.lift(part.unsized(id: UUID()), at: location, pressedAt: start)
+            session.move(to: location)
         }
 
         override func mouseUp(with event: NSEvent) {
@@ -81,7 +80,6 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
     /// Whether a press that moves picks a new piece up.
     let lifts: Bool
     let session: BrowserLayoutEditorSession
-    let editor: BrowserLayoutEditorContext?
     /// What a click does, or nil where it does nothing.
     let click: (() -> Void)?
     let hoverChanged: (Bool) -> Void
@@ -97,7 +95,6 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
         grip.lifts = lifts
         grip.click = click
         grip.session = session
-        grip.editor = editor
         grip.hoverChanged = hoverChanged
         grip.toolTip = String(localized: part.title)
     }

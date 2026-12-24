@@ -26,9 +26,9 @@ final class BrowserLayoutEditorMeasures {
         if let last, last.question == question { return last.measure }
         let standing = try? facts.core.query(question)
         let measure = BrowserLayoutEditorCanvas.Measure(
-            plan: plan(for: question.layout),
+            question: question, plan: plan(for: question.layout),
             frame: BrowserLayoutEditorFrame(
-                window: standing?.window, size: CGSize(width: question.facts.width, height: question.facts.height)),
+                standing: standing, size: CGSize(width: question.facts.width, height: question.facts.height)),
             frames: BrowserLayoutEditorFrames(of: question.layout, standing: standing, facts: facts))
         last = (question, measure)
         return measure

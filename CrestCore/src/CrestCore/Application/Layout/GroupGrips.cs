@@ -41,8 +41,7 @@ internal sealed class GroupGrips(
 
     /// Where the handle on `corner`'s inner tip takes a press.
     private static LayoutFrame HandlePress(LayoutCornerPlacement corner, LayoutGripFacts facts) {
-        var frame = corner.Frame;
-        var (x, y) = (corner.Corner.Side == LayoutEdge.Leading ? frame.MaxX : frame.X, corner.Corner.Bar == LayoutEdge.Top ? frame.MaxY : frame.Y);
+        var (x, y) = corner.Tip;
         return new LayoutFrame(x, y, 0, 0).Grown(facts.CornerHandle / 2, facts.CornerHandle / 2);
     }
 

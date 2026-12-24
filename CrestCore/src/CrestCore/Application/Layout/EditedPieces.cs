@@ -207,11 +207,27 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
 
     #endregion
 
-    #region Actions - Groups
+    #region Actions - Buttons
+
+    /// Where the buttons `piece` holds in its address field stand in `frame`,
+    /// each a square down its middle: those at its start from its edge in, and
+    /// those at its end out to its other. None where it is no field, down a
+    /// rail, or where its row leaves it only its symbol.
+    private IReadOnlyList<StandingButton> Held(LayoutPiece piece, Place place, LayoutFrame frame) {
+        if (place.Form.IsRail || (place.Form.IsAcross && frame.Width < Math.Min(LayoutPieceKind.Span(piece.Kind.SideColumns), piece.Kind.MinimumWidth) - 0.5)) return [];
+        var (leading, trailing) = ((piece.Holds ?? []).Where(held => held.Leads).ToList(), (piece.Holds ?? []).Where(held => !held.Leads).ToList());
+        StandingButton Stood(LayoutHeldButton held, double x) => new(held.Id, new(x, frame.MidY - editor.HeldButton / 2, editor.HeldButton, editor.HeldButton));
+        return [
+            .. leading.Select((held, index) => Stood(held, frame.X + editor.HeldInset + index * LayoutComponent.HeldButtonReach)),
+            .. trailing.Select((held, index) => Stood(held,
+                frame.MaxX - editor.HeldInset - editor.HeldButton - (trailing.Count - 1 - index) * LayoutComponent.HeldButtonReach))
+        ];
+    }
 
     /// Where the buttons of `piece` stand in `frame`, which they fill however
-    /// narrow its row draws it; none for a piece that is no group.
+    /// narrow its row draws it: a group's own, or those an address field holds.
     private IReadOnlyList<StandingButton> Buttons(LayoutPiece piece, Place place, LayoutFrame frame) {
+        if (piece.Kind.HoldsButtons) return Held(piece, place, frame);
         if (piece.Actions is not { IsGroup: true } || piece.Component.ControlColumns is not { } columns) return [];
         var gap = place.Grid.Gap;
         var cells = new LayoutGrid(columns, Math.Max(0, (frame.Width - (columns - 1) * gap) / columns), gap);
@@ -225,7 +241,7 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
     public LayoutFrame? Landing(LayoutPiece carried) {
         if (standing.FirstOrDefault(piece => piece.Id == carried.Id && !piece.IsFolded) is { } alone) return alone.Frame;
         var cells = (carried.Actions?.Cells ?? []).Select(cell => cell.Id).ToHashSet();
-        var room = standing.Select(group => group.Buttons.Where(button => cells.Contains(button.CellId)).Select(button => button.Frame).ToList())
+        var room = groups.Select(group => group.Buttons.Where(button => cells.Contains(button.CellId)).Select(button => button.Frame).ToList())
             .FirstOrDefault(frames => frames.Count > 0);
         return room?.Aggregate((one, other) => one.Union(other));
     }

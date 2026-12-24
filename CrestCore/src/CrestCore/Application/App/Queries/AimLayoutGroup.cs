@@ -33,7 +33,11 @@ public sealed record AimLayoutGroup(LayoutPiece Piece, LayoutFrame Frame, Layout
     #region Actions - Answering
 
     internal override LayoutGroupAim Answer(CrestApp app) =>
-        new(ReadsRightToLeft ? Target(Frame.Reflected(), Pointer.Reflected()) : Target(Frame, Pointer));
+        new(ReadsRightToLeft ? Target(Frame.Reflected(), Pointer.Reflected()) : Target());
+
+    /// The place `Dragged` goes in, where the frame and the pointer count from
+    /// the window's leading edge.
+    internal LayoutGroupTarget? Target() => Target(Frame, Pointer);
 
     private LayoutGroupTarget? Target(LayoutFrame frame, CarryPoint pointer) {
         if (Piece.Id == Dragged.Id || frame.IsEmpty || Piece.Actions is not { } actions || Dragged.Actions is not { } joining) return null;

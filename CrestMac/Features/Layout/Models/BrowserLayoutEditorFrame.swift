@@ -3,13 +3,6 @@ import SwiftUI
 /// Where each region stands in the editor, as the core stands them in a window
 /// of `size`.
 struct BrowserLayoutEditorFrame {
-    // MARK: - Types
-
-    struct Zone {
-        let edge: LayoutEdge
-        let rect: CGRect
-    }
-
     // MARK: - Variables
 
     let size: CGSize
@@ -17,20 +10,28 @@ struct BrowserLayoutEditorFrame {
     let page: CGRect
     /// What holds each corner where its side and its bar are both open.
     let owners: [LayoutCorner: LayoutCornerOwner]
+    /// The editor's controls, standing straight on the page's place. A piece
+    /// dropped here leaves the layout.
+    let tray: CGRect
     /// Every region on show. While one's handle is dragged, it reaches as far
     /// as its edge has come.
     private let edges: [LayoutEdgePlacement]
     private let corners: [LayoutCornerPlacement]
+    /// Where each edge has its grip while it is closed.
+    private let openings: [StandingOpening]
 
     // MARK: - Initializers
 
-    /// The regions of `window`, `size` large, or none of them before the core
-    /// stands it.
-    init(window: WindowPlacement?, size: CGSize) {
+    /// The regions of a window `size` large as `standing` has them, or none
+    /// of them before the core stands it.
+    init(standing: StandingLayout?, size: CGSize) {
+        let window = standing?.window
         self.size = size
         page = window?.stage.page.rect ?? CGRect(origin: .zero, size: size)
         edges = window?.edges ?? []
         corners = window?.corners ?? []
+        tray = standing?.tray.rect ?? page
+        openings = standing?.openings ?? []
         owners = Dictionary(corners.map { ($0.corner, $0.owner) }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -87,53 +88,11 @@ struct BrowserLayoutEditorFrame {
         LayoutCorner.all.filter { owners[$0] != nil }
     }
 
-    /// How far the page's place stands in from the regions round it, as
-    /// the window frames its page.
-    static let pageInset: CGFloat = CrestSpacing.small
-    /// How far the editor's controls stand in from the page's place, and in
-    /// a window narrower than `roomy`.
-    static let roomyInset: CGFloat = 32
-    static let tightInset: CGFloat = 24
-    static let roomy: CGFloat = 1100
-    static let gripDepth: CGFloat = 28
-
-    /// The band round the editor's controls, inside the page, that holds
-    /// each closed edge's grip in its middle.
-    var band: CGFloat {
-        Self.pageInset + (size.width < Self.roomy ? Self.tightInset : Self.roomyInset)
-    }
-
-    /// The editor's controls, standing straight on the page's place, clear
-    /// of the band round them. A piece dropped here leaves the layout.
-    var tray: CGRect {
-        page.shrunk(by: band)
-    }
-
-    /// The middle of the band along `edge`, where its grip stands.
-    func bandCenter(along edge: LayoutEdge) -> CGPoint {
-        let inset = band / 2
-        if edge == .top { return CGPoint(x: page.midX, y: page.minY + inset) }
-        if edge == .bottom { return CGPoint(x: page.midX, y: page.maxY - inset) }
-        if edge == .leading { return CGPoint(x: page.minX + inset, y: page.midY) }
-        return CGPoint(x: page.maxX - inset, y: page.midY)
-    }
-
-    /// The grip along each closed edge, in the band round the tray, that a
-    /// piece dropped on opens.
+    /// Where the grip of each edge that `layout` keeps closed stands, which a
+    /// piece dropped on opens. A bar that is open holds a row.
     @MainActor
-    func closedEdges(of layout: DeviceLayout) -> [Zone] {
+    func closedEdges(of layout: DeviceLayout) -> [StandingOpening] {
         let open = Set(layout.regions.filter { $0.extent > 0 && ($0.edge.isSide || !$0.items.isEmpty) }.map(\.edge))
-        return LayoutEdge.all.filter { !open.contains($0) }.map { edge in
-            let center = bandCenter(along: edge)
-            let size =
-                edge.isSide
-                ? CGSize(width: Self.gripDepth, height: tray.height)
-                : CGSize(width: tray.width, height: Self.gripDepth)
-            return Zone(
-                edge: edge,
-                rect: CGRect(
-                    x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width,
-                    height: size.height))
-        }
+        return openings.filter { !open.contains($0.edge) }
     }
 }
