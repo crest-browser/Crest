@@ -1,4 +1,4 @@
-import type { Intent, KeyCombination, SettingsLabel, ShortcutBinding } from "@crest/contracts";
+import type { BrowserCommand, Intent, KeyCombination, SettingsLabel } from "@crest/contracts";
 
 /**
  * What a row of the shortcut settings gives keys to, one command or every
@@ -16,11 +16,11 @@ export abstract class ShortcutSubject {
     /** Which keys it can have, for a person who pressed others. */
     public abstract get usableKeys(): SettingsLabel;
 
+    /** The command the core knows its row by, any of the numbers for a row of them. */
+    public abstract get command(): BrowserCommand;
+
     /** Leaves it without keys. */
     public abstract get clearing(): Intent;
-
-    /** The bindings it stands for, of all the window's. */
-    public abstract bindingsIn(bindings: readonly ShortcutBinding[]): readonly ShortcutBinding[];
 
     /** Gives it `keys`, from whoever holds them only when it `takesKeys`, or null for keys it can never have. */
     public abstract assigning(keys: KeyCombination, takesKeys: boolean): Intent | null;

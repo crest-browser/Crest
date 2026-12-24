@@ -6,10 +6,11 @@ import {
     FindShortcutHolders,
     FindShortcuts,
     type FixedShortcut,
-    type Intent,
     type KeyCap,
     type KeyCombination,
+    type MenuChoice,
     type NumberedSelectionTarget,
+    type Rejection,
     ResetShortcuts,
     SettingsConfirmedCommit,
     SettingsLabel,
@@ -17,6 +18,7 @@ import {
     ShortcutFilter,
     type ShortcutHolders,
     type ShortcutMatches,
+    ShortcutRowMenu,
     type ShortcutsChanged,
     TextFormat,
     TextJoinStyle,
@@ -28,11 +30,11 @@ import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuPoint } from "../../shell/ContextMenu/MenuLayer.svelte";
 import type { SettingsCommits } from "../SettingsCommits";
+import { CommandShortcutSubject } from "./CommandShortcutSubject";
 import { KeyRecorder } from "./KeyRecorder";
 import type { ShortcutQuestion } from "./ShortcutQuestion";
 import { ShortcutRefusal } from "./ShortcutRefusal";
 import { ShortcutRequest } from "./ShortcutRequest";
-import { ShortcutRowMenu } from "./ShortcutRowMenu";
 import { type ShortcutSettingsGroup, ShortcutSettingsRow } from "./ShortcutSettingsRow";
 import type { ShortcutSubject } from "./ShortcutSubject";
 import { UnusableKeysQuestion } from "./UnusableKeysQuestion";
@@ -283,7 +285,7 @@ export class ShortcutsModel {
         if (numbers) {
             if (shownTargets.has(numbers.target)) return null;
             shownTargets.add(numbers.target);
-            return ShortcutSettingsRow.ofNumbers(numbers, command.symbol, foundBy);
+            return ShortcutSettingsRow.ofNumbers(numbers, command, foundBy);
         }
         const binding = this.bindings.find((candidate) => candidate.command === command);
         return binding ? ShortcutSettingsRow.ofCommand(binding, foundBy) : null;
@@ -331,22 +333,21 @@ export class ShortcutsModel {
     private clearRecorded(): void {
         const recording = this.recordingNow;
         this.recordingNow = null;
-        if (recording) this.change(recording.subject.clearing);
+        if (recording) void this.session.core.sendQuietly(recording.subject.clearing);
     }
 
     // #endregion
 
     // #region Actions - Changes
 
-    public clear(row: ShortcutSettingsRow): void {
-        this.stopAsking();
-        if (row.subject) this.change(row.subject.clearing);
-    }
-
     public reset(row: ShortcutSettingsRow): void {
         if (!row.subject) return;
         this.stopAsking();
-        void this.send(new ShortcutRequest(row.id, row.subject, null, row.defaultCaps), false);
+        void this.send(this.resetOf(row, row.subject), false);
+    }
+
+    private resetOf(row: ShortcutSettingsRow, subject: ShortcutSubject): ShortcutRequest {
+        return new ShortcutRequest(row.id, subject, null, row.defaultCaps);
     }
 
     /** Asks before every command goes back to its default keys. */
@@ -366,16 +367,16 @@ export class ShortcutsModel {
 
     /** Asks the core for `request`, whose row then asks what the core left to the person. */
     public async send(request: ShortcutRequest, takesKeys: boolean): Promise<void> {
+        await this.ask(this.refusalOf(request, takesKeys));
+    }
+
+    /** Has a row ask the question a change comes back with, unless the person has gone on to something else. */
+    private async ask(refusal: Promise<ShortcutQuestion | null>): Promise<void> {
         const change = ++this.changes;
-        const question = await this.refusalOf(request, takesKeys);
+        const question = await refusal;
         if (change !== this.changes) return;
         this.asked = question;
         if (question) this.announce(question.caps, [question.message]);
-    }
-
-    /** Asks the core for `intent`, which leaves nothing to ask. */
-    public change(intent: Intent): void {
-        void this.session.core.sendQuietly(intent);
     }
 
     private async refusalOf(request: ShortcutRequest, takesKeys: boolean): Promise<ShortcutQuestion | null> {
@@ -389,8 +390,16 @@ export class ShortcutsModel {
             if (!(error instanceof CoreRejection)) throw error;
             const { keys, defaultCaps } = request;
             const caps = keys ? (await core.query(FindShortcutHolders({ keys }))).caps : defaultCaps;
-            return ShortcutRefusal.shared.respond(error.rejection, { request, caps }) ?? null;
+            return this.questionAbout(error.rejection, request, caps);
         }
+    }
+
+    private questionAbout(
+        rejection: Rejection | null,
+        request: ShortcutRequest,
+        caps: readonly KeyCap[],
+    ): ShortcutQuestion | null {
+        return (rejection && ShortcutRefusal.shared.respond(rejection, { request, caps })) ?? null;
     }
 
     // #endregion
@@ -438,11 +447,28 @@ export class ShortcutsModel {
     private openMenu(row: ShortcutSettingsRow, point: MenuPoint): void {
         const { subject } = row;
         if (!subject) return;
-        const bindings = subject.bindingsIn(this.bindings);
         const label = TextFormat.shared.format(SettingsLabel.shortcutActionsForCommand.text, [row.title]);
         const { clientX, clientY, endsAtPoint } = point;
-        const lines = new ShortcutRowMenu(this, row, bindings).lines();
-        void this.menus.layer.present({ clientX, clientY, endsAtPoint, label }, lines);
+        void this.menus.open({ clientX, clientY, endsAtPoint, label }, ShortcutRowMenu({ command: subject.command }), {
+            isCurrent: true,
+            didChoose: (choice, refusal) => this.didChoose(choice, refusal, this.resetOf(row, subject)),
+        });
+    }
+
+    /**
+     * The page's part in what the person chose in a row's menu: it waits for
+     * the keys of the number they picked, and the row asks before `reset`
+     * takes keys another command has. Clearing or resetting ends whatever else
+     * the page asks; the other choices leave it.
+     */
+    private didChoose(choice: MenuChoice, refusal: Promise<Rejection | null>, reset: ShortcutRequest): void {
+        if ("recorded" in choice) {
+            this.beginRecording(new CommandShortcutSubject(choice.recorded), reset.rowId);
+            return;
+        }
+        if (!("action" in choice)) return;
+        this.stopAsking();
+        void this.ask(refusal.then((refused) => this.questionAbout(refused, reset, reset.defaultCaps)));
     }
 
     // #endregion

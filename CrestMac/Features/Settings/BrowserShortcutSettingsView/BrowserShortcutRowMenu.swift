@@ -38,7 +38,7 @@ struct BrowserShortcutRowMenu {
         menu.addItem(.separator())
         menu.addItem(
             BrowserShortcutMenuItem(
-                SettingsLabel.repeatWhileHeld.text, symbol: "repeat", isOn: options.repeatsWhileHeld
+                MenuLabel.repeatWhileHeld.text, symbol: "repeat", isOn: options.repeatsWhileHeld
             ) {
                 model.choose(repeatsWhileHeld: !options.repeatsWhileHeld, for: row)
             })
@@ -58,7 +58,7 @@ struct BrowserShortcutRowMenu {
     /// Each number of the row with its own keys, which picking it changes.
     private func numbers(_ bindings: [ShortcutBinding]) -> NSMenuItem {
         let item = NSMenuItem(
-            title: String(localized: SettingsLabel.changeOneNumber.text), action: nil, keyEquivalent: "")
+            title: String(localized: MenuLabel.changeOneNumber.text), action: nil, keyEquivalent: "")
         item.show(symbol: "number")
         let submenu = NSMenu()
         submenu.autoenablesItems = false

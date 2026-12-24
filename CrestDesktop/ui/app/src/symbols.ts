@@ -300,7 +300,6 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "minus.circle": CircleMinus,
     keyboard: Keyboard,
     number: Hash,
-    repeat: Repeat,
     "keyboard.fill": Keyboard,
     "info.circle": Info,
     paintpalette: Palette,

@@ -144,6 +144,8 @@ public sealed class MenuLabel {
     public static readonly MenuLabel WhenWebsiteUsesTheseKeys = new(
         name: "whenWebsiteUsesTheseKeys",
         text: "When a Website Uses These Keys");
+    public static readonly MenuLabel ChangeOneNumber = new(name: "changeOneNumber", text: "Change One Number");
+    public static readonly MenuLabel RepeatWhileHeld = new(name: "repeatWhileHeld", text: "Repeat While Held");
 
     // A site's permissions (BrowserSitePermissionRecordRow, SiteControlsPermissionsPage).
     public static readonly MenuLabel Ask = new(name: "ask", text: "Ask");
@@ -258,7 +260,7 @@ public sealed class MenuLabel {
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
-        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull
+        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld
     ];
 
     #endregion

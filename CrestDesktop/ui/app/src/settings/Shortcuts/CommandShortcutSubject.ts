@@ -7,7 +7,6 @@ import {
     ReclaimShortcut,
     ResetShortcut,
     SettingsLabel,
-    type ShortcutBinding,
     UnassignShortcut,
 } from "@crest/contracts";
 
@@ -17,7 +16,7 @@ import { ShortcutSubject } from "./ShortcutSubject";
 export class CommandShortcutSubject extends ShortcutSubject {
     // #region Variables
 
-    private readonly command: BrowserCommand;
+    public readonly command: BrowserCommand;
 
     public get title(): string {
         return this.command.title;
@@ -47,10 +46,6 @@ export class CommandShortcutSubject extends ShortcutSubject {
     // #endregion
 
     // #region Actions - Shortcuts
-
-    public bindingsIn(bindings: readonly ShortcutBinding[]): readonly ShortcutBinding[] {
-        return bindings.filter((binding) => binding.command === this.command);
-    }
 
     public assigning(keys: KeyCombination, takesKeys: boolean): Intent {
         const change = { command: this.command, keys };

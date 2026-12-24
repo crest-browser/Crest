@@ -191,12 +191,6 @@ public sealed class SettingsLabel {
     /// Button that waits for other keys.
     public static readonly SettingsLabel TryOtherKeys = new(name: "tryOtherKeys", text: "Try Other Keys");
 
-    /// A row's submenu that changes the keys of one of its numbers.
-    public static readonly SettingsLabel ChangeOneNumber = new(name: "changeOneNumber", text: "Change One Number");
-
-    /// Whether holding a row's keys keeps running it, in its menu.
-    public static readonly SettingsLabel RepeatWhileHeld = new(name: "repeatWhileHeld", text: "Repeat While Held");
-
     /// How assistive technology reads the keys button of a command without any.
     public static readonly SettingsLabel NoShortcut = new(name: "noShortcut", text: "Unassigned");
 
@@ -582,8 +576,8 @@ public sealed class SettingsLabel {
         ShortcutActionsForCommand, ResetAllShortcutsQuestion, ResetAllShortcutsMessage, ResetCrestShortcuts,
         ShortcutGuidance, ShortcutWaitGuidance, UsableShortcutKeys, UsableShortcutNumbers, FindByKeys, FindByKeysHelp, PressKeysToFind, ClearSearch,
         NoActionUsesKeys, ShowShortcuts, PreviousKeys, NoKeys, OtherKeys, FoundByWord, UsedBy, KeptFor, AddKeys, NumbersDiffer,
-        PressKeys, PressNumber, KeysFor, ResetNamedToDefault, SystemKeepsKeys, ReplaceKeys, TryOtherKeys, ChangeOneNumber,
-        RepeatWhileHeld, NoShortcut, ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
+        PressKeys, PressNumber, KeysFor, ResetNamedToDefault, SystemKeepsKeys, ReplaceKeys, TryOtherKeys, NoShortcut,
+        ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
         FeatureFlagsUnavailable, ChromiumFeatureFlags,
         ResetSettingToDefault, ResetToDefault, Reset, ResetGroupToDefaults, Points, Borderless, Off, Full, Snap, NoneOfColor,
         Strong, Neutral, Accent, Thin, Compact, StandardSize, Comfortable, Large, Opaque, CustomValue, CustomAccent,

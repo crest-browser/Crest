@@ -118,19 +118,23 @@ export class ShortcutSettingsRow {
         });
     }
 
-    /** The one row of every number of a target, with the `symbol` of its first. */
-    public static ofNumbers(numbers: NumberedShortcuts, symbol: string, foundBy: string | null): ShortcutSettingsRow {
+    /** The one row of every number of a target, with the symbol of `command`, the first of them. */
+    public static ofNumbers(
+        numbers: NumberedShortcuts,
+        command: BrowserCommand,
+        foundBy: string | null,
+    ): ShortcutSettingsRow {
         const { target, caps, defaultCaps, differs, isCustomized } = numbers;
         return new ShortcutSettingsRow({
             id: target.name,
-            symbol,
+            symbol: command.symbol,
             title: target.title,
             caps,
             defaultCaps,
             differs,
             isCustomized,
             foundBy,
-            subject: new NumberedShortcutSubject(target),
+            subject: new NumberedShortcutSubject(target, command),
         });
     }
 

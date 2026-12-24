@@ -127,7 +127,8 @@ public sealed class DevicePlatform {
             requiresMainFrameForElementPicker: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
-            supportsFailureCapture: true));
+            supportsFailureCapture: true),
+        honorsShortcutRepeat: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -476,6 +477,11 @@ public sealed class DevicePlatform {
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
     internal bool SupportsShortcutCustomization { get; }
 
+    /// Whether the platform runs a held shortcut again, or only once, as the
+    /// person chose. The native shell on Windows and Linux runs a held key
+    /// each time and is never told the choice, so it is not offered there.
+    internal bool HonorsShortcutRepeat { get; }
+
     /// Whether the platform syncs browsing data through iCloud.
     internal bool SupportsCloudSync { get; }
 
@@ -612,9 +618,10 @@ public sealed class DevicePlatform {
         TabRules tabs,
         PeekRules peek,
         PaletteRules palette,
-        PageRules pages, bool verifiesSpaceProtection = false) {
+        PageRules pages, bool verifiesSpaceProtection = false, bool honorsShortcutRepeat = false) {
         Name = name;
         VerifiesSpaceProtection = verifiesSpaceProtection;
+        HonorsShortcutRepeat = honorsShortcutRepeat;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
         ImportsBrowsers = importsBrowsers;

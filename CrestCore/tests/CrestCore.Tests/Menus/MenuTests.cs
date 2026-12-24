@@ -176,6 +176,8 @@ public sealed class MenuTests {
         ("page", fixture => new SpacePageMenu(fixture.Workspace, fixture.Window, fixture.Space)),
         ("crest", fixture => new SpaceGroupCrestMenu(fixture.Workspace, fixture.Window, fixture.Space)),
         ("picker crest", fixture => new SpacePickerCrestMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("shortcut", _ => new ShortcutRowMenu(BrowserCommand.ToggleSelectedTabPinned)),
+        ("numbered shortcut", _ => new ShortcutRowMenu(BrowserCommand.SelectTab1)),
         ("site permission", fixture => new SitePermissionMenu(fixture.Space, MenuFixture.Origin, SitePermission.Popups)),
         ("permission record", fixture => new SitePermissionRecordMenu(fixture.Space, fixture.PermissionRecord)),
         ("website data", fixture => new WebsiteDataMenu(fixture.Profile, Ephemeral: false, "example.com")),
@@ -250,6 +252,33 @@ public sealed class MenuTests {
         Assert.Equal(pin, Keys(shown, MenuLabel.PinTab));
         Assert.Null(Keys(fixture.Filed, MenuLabel.PinTab));
         Assert.Null(Keys(shown, MenuLabel.RenameTab));
+    }
+
+    /// A shortcut row's menu acts on every number the row stands for, leaves
+    /// it to the page to ask before a reset takes another command's keys, and
+    /// offers repeating only where the platform's shell honors it.
+    [Fact]
+    public void AShortcutRowsMenuActsOnTheWholeRowAndOffersRepeatingOnlyWhereItIsHonored() {
+        using var mac = MenuFixture.Build();
+        using var windows = MenuFixture.Build(DevicePlatform.Windows);
+        var question = new ShortcutRowMenu(BrowserCommand.SelectTab1);
+        bool OffersRepeating(MenuFixture fixture) =>
+            fixture.Answer(question).Rows.OfType<MenuToggleRow>().Any(row => row.Choice is ShortcutRepeatChoice);
+        Assert.True(OffersRepeating(mac));
+        Assert.False(OffersRepeating(windows));
+        Assert.Empty(windows.Answer(new ShortcutRowMenu(BrowserCommand.NewTab)).Rows.OfType<MenuSubmenuRow>());
+
+        IReadOnlyList<KeyCombination?> Keys() => [
+            .. Assert.Single(windows.Answer(question).Rows.OfType<MenuSubmenuRow>()).Items.Cast<MenuActionRow>().Select(row => row.Keys)
+        ];
+        MenuChoice Choice(ShortcutMenuAction action) => new ShortcutMenuChoice(BrowserCommand.SelectTab1, action);
+        var second = Keys()[1]!;
+        windows.Choose(Choice(ShortcutMenuAction.ClearShortcut));
+        Assert.Equal(new KeyCombination?[9], Keys());
+        windows.Device.Send(new AssignShortcut(BrowserCommand.PrintPage, second));
+        var refusal = Assert.Throws<Rejected>(() => windows.Choose(Choice(ShortcutMenuAction.ResetToDefault))).Rejection;
+        Assert.Equal([BrowserCommand.PrintPage], Assert.IsType<ShortcutInUse>(refusal).Commands);
+        Assert.Equal(new KeyCombination?[9], Keys());
     }
 
     [Theory]

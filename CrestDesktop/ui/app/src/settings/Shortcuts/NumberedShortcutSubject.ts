@@ -1,11 +1,11 @@
 import {
     AssignNumberedShortcuts,
+    type BrowserCommand,
     type Intent,
     type KeyCombination,
     type NumberedSelectionTarget,
     ResetNumberedShortcuts,
     SettingsLabel,
-    type ShortcutBinding,
     UnassignNumberedShortcuts,
 } from "@crest/contracts";
 
@@ -22,6 +22,7 @@ export class NumberedShortcutSubject extends ShortcutSubject {
     // #region Variables
 
     private readonly target: NumberedSelectionTarget;
+    public readonly command: BrowserCommand;
 
     public get title(): string {
         return this.target.title;
@@ -43,20 +44,16 @@ export class NumberedShortcutSubject extends ShortcutSubject {
 
     // #region Constructors
 
-    public constructor(target: NumberedSelectionTarget) {
+    /** Every number of `target`, one of which is `command`. */
+    public constructor(target: NumberedSelectionTarget, command: BrowserCommand) {
         super();
         this.target = target;
+        this.command = command;
     }
 
     // #endregion
 
     // #region Actions - Shortcuts
-
-    public bindingsIn(bindings: readonly ShortcutBinding[]): readonly ShortcutBinding[] {
-        return bindings
-            .filter((binding) => binding.command.selects === this.target)
-            .sort((left, right) => (left.command.number ?? 0) - (right.command.number ?? 0));
-    }
 
     /** The number pressed stands for all of them, so only the keys held with it matter. */
     public assigning(keys: KeyCombination, takesKeys: boolean): Intent | null {
