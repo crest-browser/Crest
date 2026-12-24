@@ -116,11 +116,17 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
 
     /// A cell each along each of its lines, or down a wide side as many rows
     /// of its grid as it takes, up to the most a Space pins: every pin there
-    /// while it grows, and the pins it stands larger for where the Space has
-    /// more than its size.
+    /// while it grows.
     protected override int? PinsHeld(LayoutResizeFacts facts) =>
         facts.Form == LayoutForm.Column && Piece.Grows ? TabPlacement.PinnedCapacity
-            : Math.Min(Math.Max(Piece.Units * PerLine(facts), facts.PinCount), TabPlacement.PinnedCapacity);
+            : Room(Piece.Units * PerLine(facts), PerLine(facts), facts.PinCount);
+
+    /// How many pins a piece sized for `cells`, with `perLine` of them on each
+    /// line, has room for in a Space that has `held`. It stands larger for a
+    /// Space with more pins than its size, and every place on the lines it
+    /// stands in takes one.
+    internal static int Room(int cells, int perLine, int held) =>
+        Math.Min(Math.Max(cells, (held + perLine - 1) / perLine * perLine), TabPlacement.PinnedCapacity);
 
     /// How many pins each of its units holds: a cell on each of its lines, or
     /// down a wide side a row of its grid.

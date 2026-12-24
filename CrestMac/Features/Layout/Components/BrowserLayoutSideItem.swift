@@ -12,12 +12,10 @@ struct BrowserLayoutSideItem: View {
     let isTitleRow: Bool
     let context: BrowserLayoutPieceContext
 
-    @Environment(\.browserLayoutGrid) private var grid
-
     /// The room before a row's first piece: along the window's top, past
     /// what the top bar holds in the window's corner.
     private var leadingInset: CGFloat {
-        isTitleRow && side.headStandsPastCorner ? context.plan.topLeadWidth(on: grid) : BrowserLayoutGrid.inset
+        isTitleRow && side.headStart > 0 ? side.headStart : BrowserLayoutGrid.inset
     }
 
     // MARK: - Actions - Presentation

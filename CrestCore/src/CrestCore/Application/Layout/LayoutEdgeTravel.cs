@@ -28,6 +28,10 @@ internal sealed class LayoutEdgeTravel(DeviceLayout layout, LayoutEdge edge, Lay
         if (standsAsRail) stops.Add(new(rail, rail, region.Items.Count == 0 ? rail / 2 : rail));
         stops.AddRange(LayoutGrid.SideWidths(facts.ColumnGap).Where(width => width > LayoutEdge.RailMaximumWidth && width >= least && width <= most)
             .Select(width => new LayoutEdgeStop(width, width, width)));
+        // Each window keeps its sidebar's own width, so where the last whole
+        // column would take it past `most`, it goes that far with the column.
+        if (layout.Sidebar?.Edge == edge && LayoutGrid.Width(LayoutGrid.Across(most, facts.ColumnGap).Count, facts.ColumnGap) > most)
+            stops.Add(new(most, most, most));
         return new(stops, standsAsRail ? null : rail,
             standsAsRail ? [] : [.. region.Items.SelectMany(item => item.Pieces()).Where(piece => !piece.Kind.HasRailForm).Select(piece => piece.Id)]);
     }

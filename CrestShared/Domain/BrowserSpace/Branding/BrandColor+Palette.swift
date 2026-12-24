@@ -19,6 +19,7 @@ extension BrandColor {
     static let folderDefault = FolderState.defaultColor
 
     private static let readableTones = CoreAnswerTable<ReadableTone>(capacity: 512)
+    private static let markTones = CoreAnswerTable<MarkTone>(capacity: 256)
     private static let nearestHues = CoreAnswerTable<NearestHue>(capacity: 64)
 
     // MARK: - Variables
@@ -26,6 +27,10 @@ extension BrandColor {
     /// The tone that reads best over this one solid color, as the core
     /// measures every Space's text.
     var readableTone: SpaceTextTone { Self.readableTones.answer(to: ReadableTone(over: self)) }
+
+    /// The tone a glyph or a count reads in over this color, the one solid
+    /// color of its tile or badge, as the core measures it.
+    var markTone: SpaceTextTone { Self.markTones.answer(to: MarkTone(over: self)) }
 
     /// The name of the spectrum's hue the color lies nearest, as VoiceOver
     /// says it, or Gray for one with no hue to speak of.
@@ -50,17 +55,13 @@ extension BrandColor {
 
     /// Whether two colors look the same, allowing for rounding.
     func matches(_ other: BrandColor) -> Bool {
-        abs(red - other.red) < 0.004 && abs(green - other.green) < 0.004 && abs(blue - other.blue) < 0.004
+        abs(red - other.red) < Self.matchTolerance && abs(green - other.green) < Self.matchTolerance
+            && abs(blue - other.blue) < Self.matchTolerance
     }
 
     /// The named tincture this color is, if it is one.
     var tincture: Tincture? {
         Tincture.all.first { $0.color.matches(self) }
-    }
-
-    /// How light the color looks, from 0 for black to 1 for white.
-    var luminance: Double {
-        0.2126 * red + 0.7152 * green + 0.0722 * blue
     }
 
     // MARK: - Actions - Components
@@ -71,6 +72,12 @@ extension BrandColor {
 }
 
 extension ReadableTone: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(over)
+    }
+}
+
+extension MarkTone: Hashable {
     func hash(into hasher: inout Hasher) {
         hasher.combine(over)
     }

@@ -54,15 +54,12 @@ extension BrowserLayoutPlan {
     /// columns it takes.
     struct Line: Identifiable {
         /// An item of the line: the first of the side's columns it stands
-        /// over, counting from zero, and how many it takes, and, where the
-        /// core stood it, how tall it stands and whether it grows.
+        /// over, counting from zero, and how many it takes.
         struct Place: Identifiable {
             let item: LayoutItem
             let id: UUID
             let first: Int
             let columns: Int
-            var height: CGFloat = 0
-            var grows = false
         }
 
         let places: [Place]
@@ -84,11 +81,10 @@ extension BrowserLayoutPlan {
 
     /// `items` down a side `columns` columns across, in lines, as `core`
     /// lines them: each alone down a rail, and down a wide side, the pieces
-    /// narrower than it beside one another over its columns. Without the
-    /// core, each stands on a line of its own.
-    @MainActor static func lines(of items: [LayoutItem], columns: Int, inRail: Bool, core: CrestCore?) -> [Line] {
+    /// narrower than it beside one another over its columns.
+    @MainActor static func lines(of items: [LayoutItem], columns: Int, inRail: Bool, core: CrestCore) -> [Line] {
         let byID = Dictionary(items.map { (identity($0), $0) }, uniquingKeysWith: { first, _ in first })
-        guard let core, let lined = try? core.query(LineSide(items: items, columns: columns, inRail: inRail)) else {
+        guard let lined = try? core.query(LineSide(items: items, columns: columns, inRail: inRail)) else {
             return items.map { Line(places: [.init(item: $0, id: identity($0), first: 0, columns: columns)]) }
         }
         return lined.lines.compactMap { line in

@@ -45,10 +45,12 @@ struct BrowserLayoutRowOverflow: View {
         } label: {
             Label("More", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)
-                .frame(width: grid.column, height: BrowserLayoutGrid.plateHeight)
-                .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(
+            CrestChromeButtonStyle(
+                controlSize: CGSize(width: grid.column, height: BrowserLayoutGrid.plateHeight))
+        )
         .menuIndicator(.hidden)
         .fixedSize()
         .help(Text("More"))
@@ -57,6 +59,7 @@ struct BrowserLayoutRowOverflow: View {
         // width before the first piece folds.
         .opacity(acting.isEmpty ? 0 : 1)
         .allowsHitTesting(!acting.isEmpty)
+        .disabled(acting.isEmpty)
         .accessibilityHidden(acting.isEmpty)
     }
 

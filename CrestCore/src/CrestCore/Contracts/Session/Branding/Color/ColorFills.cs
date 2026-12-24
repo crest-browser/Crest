@@ -88,11 +88,25 @@ public sealed record CrestPartGallery(CrestPart Part, IReadOnlyList<CrestPartTil
 /// the look's crest wears it now.
 public sealed record CrestPartTile(string Name, StudioText Title, SpaceLookEdit Edit, PaintedLook Preview, bool IsWorn);
 
+/// A house's crest in the icon picker: the house, the edit that wears its crest as the Space's icon, the look
+/// wearing it as its tile draws it, and whether the look draws those arms now, wherever they started.
+public sealed record StarterCrestTile(SpaceHouse House, SpaceLookEdit Edit, PaintedLook Preview, bool IsWorn);
+
 /// A house's tile in the template gallery: the house and its look's paint.
 public sealed record HouseTilePaint(SpaceHouse House, SpacePaint Paint);
 
 /// A palette's tile in the palette picker: the palette and its drawn Background and Accent fills.
 public sealed record PaletteTilePaint(SpacePalette Palette, DrawnFill Background, DrawnFill Accent);
+
+/// A folder's surface as every platform draws it: how strongly its tint draws, <see cref="FillOpacity"/>; the
+/// opaque color that leaves for a folder inside it to lie over, <see cref="Composite"/>, which is the color
+/// behind it, or none, where it shows no fill; and the tone its <see cref="Text"/> reads in.
+public sealed record FolderSurfacePaint(double FillOpacity, BrandColor? Composite, SpaceTextTone Text);
+
+/// What a folder is inked in: its <see cref="Title"/> where the person tints titles, which an icon-only symbol
+/// follows; the tone of the <see cref="Glyph"/> on its drawn face; and how strongly the white highlight lies
+/// over that face, <see cref="FaceHighlight"/>.
+public sealed record FolderInkPaint(BrandColor Title, SpaceTextTone Glyph, double FaceHighlight);
 
 #endregion
 
@@ -112,6 +126,9 @@ public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? Worn
 /// What every house and palette tile draws, in picker order.
 public sealed record LookTilesAnswer(IReadOnlyList<HouseTilePaint> Houses, IReadOnlyList<PaletteTilePaint> Palettes);
 
+/// The crest of every house as a look would wear it, in picker order.
+public sealed record LookStarterCrestsAnswer(IReadOnlyList<StarterCrestTile> Crests);
+
 /// One Space of a workspace as a dark window that dims Space colors draws it: its look with
 /// its colors dimmed and its readability fade eased out as far, and that look's paint.
 public sealed record DimmedSpace(Guid SpaceId, PaintedLook Shown);
@@ -126,12 +143,11 @@ public sealed record DimmedSpacesAnswer(IReadOnlyList<DimmedSpace> Spaces);
 /// one draws, each running along a line the way the Background does.
 public sealed record SetupRoomPaint(DrawnFill OverParchment, DrawnFill OverSlate);
 
-/// The colors a favicon is seen in, as the Mac's `BrowserFaviconPalette` with the site's
-/// theme preferred: <see cref="Ring"/> is the color a pinned tab rings in, the page's theme color
-/// when it is distinctive and otherwise the icon's own primary color, or none when neither is
-/// known; <see cref="Prominent"/> are the icon's colors that each cover at least a tenth of it, the
-/// one covering most first, which a pinned tab's plate reads, or none for an icon with nothing
-/// drawn.
+/// The colors a favicon is seen in: <see cref="Ring"/> is the color a pinned tab rings in, the
+/// page's theme color when it is distinctive and otherwise the icon's own primary color, or none
+/// when neither is known; <see cref="Prominent"/> are the icon's colors that each cover at least a
+/// tenth of it, the one covering most first, which <see cref="PinnedIconPlate"/> reads, or none for
+/// an icon with nothing drawn.
 public sealed record FaviconPalette(TabIconAccent? Ring, IReadOnlyList<TabIconAccent> Prominent);
 
 #endregion

@@ -216,12 +216,12 @@ public sealed partial class BrowserTabCollection {
         if (isGroup) RequireSelectedTabs(selection);
         if (selection.HoldsFolders) {
             MakeFolder(folder, placement, title, color);
-            FileRoots(selection, placement, folder, null, null, leavesSplits: false, now);
+            FileRoots(selection, placement, folder, null, null, leavesSplits: false, now, isNew: true);
             return;
         }
         OrderSelected(selection.MemberIds);
         MakeFolder(folder, placement, title, color, isGroup);
-        FileTabs(selection.MemberIds, placement, folder, now);
+        FileTabs(selection.MemberIds, placement, folder, now, isNew: true);
     }
 
     /// Makes the open-tabs folder `folder` named `title` in `color` in the
@@ -238,7 +238,7 @@ public sealed partial class BrowserTabCollection {
             || target.Content.IsStartPage)
             throw new Rejected(new InvalidFolderPlacement());
         MakeFolder(folder, target.Placement, title, color, isGroup);
-        FileTabs([target.Id, .. selection.MemberIds], target.Placement, folder, now, inPlaceOf: target.Id);
+        FileTabs([target.Id, .. selection.MemberIds], target.Placement, folder, now, inPlaceOf: target.Id, isNew: true);
     }
 
     /// Moves each selected root into `folder` or to the top level of
@@ -250,7 +250,7 @@ public sealed partial class BrowserTabCollection {
     /// sits elsewhere, and `FolderCycle` for a destination folder the
     /// selection holds.
     private void FileRoots(ResolvedSelection selection, TabPlacement placement, Guid? folder, Guid? before, Guid? beforeFolder,
-        bool leavesSplits, DateTimeOffset now) {
+        bool leavesSplits, DateTimeOffset now, bool isNew = false) {
         if (folder is { } parent && selection.Folders.Contains(parent)) throw new Rejected(new FolderCycle(parent));
         if (!placement.HoldsFolders || before is { } tab && selection.Holds(tab)
             || beforeFolder is { } sibling && selection.Folders.Contains(sibling))
@@ -278,7 +278,7 @@ public sealed partial class BrowserTabCollection {
                 folderAnchor = block.Root.Id;
                 tabAnchor = null;
             } else {
-                FileTabs(block.Tabs, placement, folder, now, tabAnchor, folderAnchor, leavesSplits);
+                FileTabs(block.Tabs, placement, folder, now, tabAnchor, folderAnchor, leavesSplits, isNew: isNew);
                 tabAnchor = block.Tabs[0];
                 folderAnchor = null;
             }

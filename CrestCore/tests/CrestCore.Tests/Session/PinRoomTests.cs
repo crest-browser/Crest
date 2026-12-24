@@ -103,6 +103,21 @@ public sealed class PinRoomTests {
     }
 
     [Fact]
+    public void ASpaceWithMorePinsThanTheSizeFillsTheLastRowTheyStandIn() {
+        var f = new BatchSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.Open));
+        device.Send(new ReportWindowRoom(window, Sizes));
+        OpenTab Pinning(Guid tab) => new(device.Workspace, window, f.Space, tab,
+            new TabContent("https://pinned.example/", View: null, Title: null), TabPlacement.Pinned, AfterTabId: null, Shows: false, TabOpening.Beside);
+        // One more than a row, pinned before the layout has a size.
+        for (var pinned = 1; pinned <= Room; pinned++) device.Send(Pinning(Guid.NewGuid()));
+        Assert.Equal(Room - 1, RoomTold(SizePins(device, grows: false), window));
+        for (var left = Room - 1; left > 0; left--) device.Send(Pinning(Guid.NewGuid()));
+        AssertFull(2 * Room, device.Query(new CanSend(Pinning(Guid.NewGuid()))).Refusal);
+    }
+
+    [Fact]
     public void AMoveToAnotherSpaceKeepsOnlyTheSpacesOwnLimit() {
         var f = new BatchSpace();
         using var device = new TestDevice(f.Session);

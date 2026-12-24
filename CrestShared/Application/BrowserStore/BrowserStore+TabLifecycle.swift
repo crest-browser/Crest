@@ -269,7 +269,7 @@ extension BrowserStore {
     @discardableResult
     func setTabFavicon(
         _ faviconData: Data,
-        iconAccent: BrowserTabIconAccent?,
+        iconAccent: TabIconAccent?,
         for id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
@@ -289,14 +289,14 @@ extension BrowserStore {
     /// platform holds for the page, so it needs one.
     private func chooseTabIcon(
         _ mode: TabIconMode, emoji: String? = nil, faviconData: Data? = nil,
-        iconAccent: BrowserTabIconAccent? = nil, for id: UUID, matching assignment: BrowserSpaceRuntimeAssignment
+        iconAccent: TabIconAccent? = nil, for id: UUID, matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
         guard spaceModel(matching: assignment)?.shownTab(id) != nil,
             !mode.requiresFavicon || faviconData?.isEmpty == false
         else { return false }
         let choice = ChooseTabIcon(
             workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: id, mode: mode, emoji: emoji,
-            accent: iconAccent.map { TabIconAccent(red: $0.red, green: $0.green, blue: $0.blue) })
+            accent: iconAccent)
         return family.perform(choice, from: self, offering: faviconData) != nil
     }
 

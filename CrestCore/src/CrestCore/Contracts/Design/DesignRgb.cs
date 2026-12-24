@@ -7,4 +7,11 @@ public sealed record DesignRgb(
     /// The green channel, from 0 through 255.
     int Green,
     /// The blue channel, from 0 through 255.
-    int Blue);
+    int Blue) {
+    #region Variables
+
+    /// The color as a Space's look and a Settings tile hold one.
+    internal BrandColor Brand => new(Red / 255.0, Green / 255.0, Blue / 255.0);
+
+    #endregion
+}

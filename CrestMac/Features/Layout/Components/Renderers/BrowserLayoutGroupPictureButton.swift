@@ -32,6 +32,10 @@ struct BrowserLayoutGroupPictureButton: View {
                         .strokeBorder(.primary, lineWidth: Self.ringWidth)
                 }
             }
+            // The plate is another view once the button is picked, which a
+            // drop does as it moves. The symbol, plate and ring take their
+            // place as one, so none of them travels on its own.
+            .geometryGroup()
     }
 }
 
@@ -46,10 +50,11 @@ extension BrowserLayoutGroupPictureButton {
         let isPicked: Bool
         /// Whether the pointer still holds it.
         let isCarried: Bool
-        /// Its place in the picture.
-        let place: Anchor<CGRect>
-        /// How far the pointer has it from there, counted from the left.
-        let travel: CGSize
+        /// The picture it belongs to.
+        let picture: Anchor<CGRect>
+        /// Where it stands over the picture, or where the pointer has it,
+        /// counted from the picture's left edge whichever way the window reads.
+        let frame: CGRect
     }
 
     struct LiftKey: PreferenceKey {

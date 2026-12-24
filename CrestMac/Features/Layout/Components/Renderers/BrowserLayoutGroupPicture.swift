@@ -25,6 +25,13 @@ struct BrowserLayoutGroupPicture: View {
         var id: UUID { button.id }
     }
 
+    /// A button let go or put back, on its way into its place. Each release
+    /// is its own, so the end of one never ends the next.
+    private struct Settling: Equatable {
+        let id: UUID
+        let release = UUID()
+    }
+
     // MARK: - Static Variables
 
     private static let size = CGSize(width: 200, height: 112)
@@ -39,7 +46,7 @@ struct BrowserLayoutGroupPicture: View {
 
     @State private var drag: Drag?
     /// The button let go or put back, until it stands in its place again.
-    @State private var settling: UUID?
+    @State private var settling: Settling?
     /// Whether the button was put back while the pointer still holds it, which
     /// then moves nothing until it lets go.
     @State private var isPutBack = false
@@ -48,7 +55,7 @@ struct BrowserLayoutGroupPicture: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The button the editor draws over the settings, off its place here.
-    private var lifted: UUID? { drag?.id ?? settling }
+    private var lifted: UUID? { drag?.id ?? settling?.id }
 
     private var motion: Animation? { CrestMotion.dragReorder.unlessReducingMotion(reduceMotion) }
 
@@ -71,6 +78,9 @@ struct BrowserLayoutGroupPicture: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .anchorPreference(key: BrowserLayoutGroupPictureButton.LiftKey.self, value: .bounds) { picture in
+            stood.first { $0.id == lifted }.map { lift($0, in: picture) }
+        }
         // A tooltip opens past them all, as the group's do in the window.
         .modifier(CrestTooltipCrowding(axis: .vertical))
         .coordinateSpace(.named(picture))
@@ -87,18 +97,15 @@ struct BrowserLayoutGroupPicture: View {
         let isLifted = lifted == button.id
         return BrowserLayoutGroupPictureButton(button: button, isPicked: button.id == picked, size: frame.size)
             .animation(nil) { $0.opacity(isLifted ? 0 : 1) }
-            .anchorPreference(key: BrowserLayoutGroupPictureButton.LiftKey.self, value: .bounds) {
-                guard isLifted else { return nil }
-                return BrowserLayoutGroupPictureButton.Lift(
-                    button: button, isPicked: button.id == picked, isCarried: drag != nil, place: $0,
-                    travel: drag?.translation ?? .zero)
-            }
             .contentShape(.rect)
             .commandHelp(button.part.command, titled: String(localized: button.part.title))
             .gesture(carrying(button))
             .onTapGesture { session.pick(button.id) }
             .padding(.leading, frame.minX)
             .padding(.top, frame.minY)
+            // It waits in its place while the editor draws it, so it stands
+            // still there once it shows again.
+            .transaction { if isLifted { $0.animation = nil } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(button.part.title))
             .accessibilityAddTraits(button.id == picked ? [.isButton, .isSelected] : .isButton)
@@ -111,6 +118,16 @@ struct BrowserLayoutGroupPicture: View {
                     Button("Move Later") { session.reorder(button.id, to: spot.index + 1) }
                 }
             }
+    }
+
+    /// The button that stands at `spot` for the editor to draw over the
+    /// settings, off that spot by as far as the pointer has carried it.
+    private func lift(_ spot: Spot, in picture: Anchor<CGRect>) -> BrowserLayoutGroupPictureButton.Lift {
+        let travel = drag?.translation ?? .zero
+        return BrowserLayoutGroupPictureButton.Lift(
+            button: spot.button, isPicked: spot.id == picked, isCarried: drag != nil, picture: picture,
+            frame: spot.frame.mirrored(in: Self.size.width, reading: direction)
+                .offsetBy(dx: travel.width, dy: travel.height))
     }
 
     // MARK: - Actions - Dragging
@@ -169,14 +186,16 @@ struct BrowserLayoutGroupPicture: View {
     }
 
     /// Lets the carried button go into its place, which `change` may give it
-    /// anew. The editor draws it until it stands there.
+    /// anew. The editor draws it, and moves it, until it stands there to the
+    /// point.
     private func settle(_ change: () -> Void = {}) {
-        settling = drag?.id
-        withAnimation(motion) {
+        let settling = drag.map { Settling(id: $0.id) }
+        self.settling = settling
+        withAnimation(motion, completionCriteria: .removed) {
             drag = nil
             change()
         } completion: {
-            settling = nil
+            if self.settling == settling { self.settling = nil }
         }
     }
 

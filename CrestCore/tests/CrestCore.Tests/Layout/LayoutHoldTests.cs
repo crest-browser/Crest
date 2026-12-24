@@ -32,7 +32,7 @@ public sealed class LayoutHoldTests {
             + string.Join("; ", placed.Corners.Select(corner => $"{corner.Corner.Name} {corner.Owner.Name}")) + placed.Buttons?.Hides;
         double[] Of(LayoutFrame? frame) => frame is null ? [] : [frame.X, frame.Y, frame.Width, frame.Height];
         return (arrangement, [
-            .. placed.Edges.SelectMany(edge => (double[])[.. Of(edge.Frame), edge.Reserve, edge.Grid.Pitch, edge.StartInset, edge.EndInset, edge.LeadWidth, edge.HeadStartInset, edge.HeadEndInset]),
+            .. placed.Edges.SelectMany(edge => (double[])[.. Of(edge.Frame), edge.Depth, edge.Reserve, edge.Grid.Pitch, edge.StartInset, edge.EndInset, edge.LeadWidth, edge.HeadStartInset, edge.HeadEndInset]),
             .. placed.Corners.SelectMany(corner => Of(corner.Frame)), .. Of(placed.Stage.Page), placed.BarGrid.Pitch,
             .. Of(placed.Buttons?.Frame), .. Of(placed.Buttons?.Band?.Frame), placed.Buttons?.Band?.LeadWidth ?? 0
         ]);

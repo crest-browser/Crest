@@ -19,7 +19,7 @@ struct BrowserSidebarSplitGroupRowSurface: ViewModifier {
                 BrowserFolderSectionSurface(
                     color: configuration.tint ?? .folderDefault,
                     intensity: configuration.displayBranding?.folderColorIntensity ?? 0,
-                    textColorMode: configuration.displayBranding?.shownTextColorMode ?? .automatic,
+                    textColorMode: configuration.displayBranding?.textColorMode ?? .automatic,
                     depth: depth,
                     isSelected: isMultiSelected,
                     folderID: nil,

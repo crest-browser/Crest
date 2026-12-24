@@ -45,6 +45,10 @@ final class BrowserLayoutEditorSession {
         /// Where in the piece it was picked up, which stays under the
         /// pointer as the piece takes the shape of where it would land.
         let grab: UnitPoint
+        /// The side that was the window's sidebar as the drag began, which
+        /// keeps its width until the piece lands, even where the open tabs
+        /// would make the other side the sidebar.
+        let sidebar: LayoutEdge?
         /// Whether the button was picked in its group as the drag began, and
         /// is again where it is put down.
         let isPicked: Bool
@@ -113,11 +117,25 @@ final class BrowserLayoutEditorSession {
     @ObservationIgnored private(set) var sizing: DeviceLayout?
     /// The edit that makes `sizing`, which its handle's release keeps.
     @ObservationIgnored private var sizingEdit: LayoutEdit?
-    /// The edge of the window being dragged, by its grabber or its grip.
-    private(set) var edgeDrag: BrowserLayoutEdgeDrag?
+    /// The edge of the window being dragged, by its grabber or its grip. It
+    /// and `opening` are stored before they are announced, so the editor never
+    /// keeps drawing an edge that was let go; see
+    /// `BrowserStoreFirstObservable`.
+    private(set) var edgeDrag: BrowserLayoutEdgeDrag? {
+        get { observed(\.edgeDragStorage, as: \.edgeDrag) }
+        set {
+            edgeDragStorage = newValue
+            withMutation(keyPath: \.edgeDrag) {}
+        }
+    }
+    @ObservationIgnored private var edgeDragStorage: BrowserLayoutEdgeDrag?
     /// The layout with that edge at the stop it lays out at, which the editor
     /// draws in full, the page making room for it.
-    private(set) var opening: DeviceLayout?
+    private(set) var opening: DeviceLayout? {
+        get { observed(\.openingStorage, as: \.opening) }
+        set { publish(newValue, into: \.openingStorage, as: \.opening) }
+    }
+    @ObservationIgnored private var openingStorage: DeviceLayout?
     /// The edge whose drag was cancelled while its button is still down, so
     /// moving on doesn't drag it again until it is let go.
     @ObservationIgnored private var cancelledEdge: LayoutEdge?
@@ -310,9 +328,9 @@ final class BrowserLayoutEditorSession {
         !layout.isReadOnly && layout.revision < DeviceLayout.maximumRevision
     }
 
-    /// Takes in a change made elsewhere: another window's editor, the Layout
-    /// menu or Settings. The drag ends, since it was aimed over a layout that
-    /// no longer stands.
+    /// Takes in a change to the layout: one this session sent, such as Undo's,
+    /// or one from another window's editor, the Layout menu or Settings. The
+    /// drag ends, since it was aimed over a layout that no longer stands.
     func follow() {
         guard let shown, shown.revision != revision else { return }
         revision = shown.revision
@@ -353,6 +371,7 @@ final class BrowserLayoutEditorSession {
         let place = taken.flatMap { group?.place(of: $0) }
         drag = Drag(
             piece: piece, cell: taken, revision: revision, press: press, grab: grab ?? .center,
+            sidebar: shown.flatMap { BrowserLayoutPlan(editing: $0).primary?.region.edge },
             isPicked: taken != nil && taken == picked, target: place, candidate: place == nil ? nil : shown)
         followPointer()
         drafter?()
@@ -380,8 +399,7 @@ final class BrowserLayoutEditorSession {
     /// it: all the way where it `opened` just now, and otherwise only ever
     /// less, as the pointer nears it, until it is there.
     private func followSpot(opened: Bool) {
-        let group = drag?.target?.group.flatMap(frames.placement(of:))
-        guard let drag, let group, let room = frames.room(for: drag.piece, in: group) else {
+        guard drag?.target?.group != nil, let room = frames.landing else {
             lead = .zero
             return
         }
@@ -1101,13 +1119,14 @@ final class BrowserLayoutEditorSession {
         send(ChangeDeviceLayout(edit: edit, facts: facts, expectedRevision: revision))
     }
 
-    /// Sends one change made over the layout this session read.
+    /// Sends one change made over the layout this session read. A drag still
+    /// under way ends with it, as with a change made elsewhere: only what the
+    /// pointer lets go of puts its own drag away first.
     private func send(_ intent: some Intent) {
         do throws(Rejection) {
             _ = try core.send(intent)
-            revision = core.state.deviceLayout?.revision
             message = nil
-            followButton()
+            follow()
             // The canvas stands everything where it now is at once, which the
             // settings column reads.
             drafter?()
@@ -1124,3 +1143,5 @@ final class BrowserLayoutEditorSession {
         follow()
     }
 }
+
+extension BrowserLayoutEditorSession: BrowserStoreFirstObservable {}

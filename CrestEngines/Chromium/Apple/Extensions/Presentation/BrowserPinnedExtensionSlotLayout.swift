@@ -47,12 +47,6 @@ struct BrowserPinnedExtensionSlotLayout: Layout {
         arrangement.frame(ofSlot: index, count: count, width: width, from: origin)
     }
 
-    /// The slot a tile whose top leading corner is at `corner` lands in, in
-    /// room `width` wide whose first slot starts at `origin`.
-    func slot(at corner: CGPoint, width: CGFloat, from origin: CGPoint) -> Int {
-        arrangement.slot(at: corner, among: ids.count, of: count, width: width, from: origin)
-    }
-
     // MARK: - Actions - Layout
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

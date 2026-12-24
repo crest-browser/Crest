@@ -69,7 +69,12 @@
                     <SymbolIcon name="xmark.circle.fill" size={13} />
                 </button>
             </div>
-            <nav class="settings-nav" aria-label={model.settingsTitle} {@attach RovingFocus.settings.attach()}>
+            <nav
+                class="settings-nav"
+                aria-label={model.settingsTitle}
+                {@attach RovingFocus.settings.attach()}
+                {@attach model.followingSearch()}
+            >
                 <div class="settings-nav-list" role="list">
                     {#each model.leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
                 </div>

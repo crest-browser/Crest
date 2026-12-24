@@ -107,16 +107,44 @@ public sealed class FolderTree(IReadOnlyList<FolderState> folders) {
         return result;
     }
 
+    /// The folders once the tabs `removed` names leave their places in `tabs`:
+    /// each folder that holds none then keeps the place it had in the sidebar,
+    /// but for the ones `excluding` names, which move themselves.
     public List<FolderState> PreserveOrder(HashSet<Guid> removed, IReadOnlyList<BrowserTab> tabs,
-        HashSet<Guid>? excluding = null) => folders.Select(folder => {
+        HashSet<Guid>? excluding = null) {
+        var anchored = Anchored(removed, tabs, excluding);
+        BrowserTab[] left = [.. tabs.Where(tab => !removed.Contains(tab.Id))];
+        var holding = Holding(left.Select(tab => tab.FolderId));
+        // Folders that stand before the same row follow the list's order, which
+        // a folder that held tabs until now need not agree with.
+        var tree = new FolderTree(anchored);
+        var sharing = anchored.Where(folder => !holding.Contains(folder.Id) && excluding?.Contains(folder.Id) != true)
+            .GroupBy(folder => (folder.ParentId, folder.Location, tree.StandsBefore(folder, left)))
+            .Where(group => group.Skip(1).Any()).ToArray();
+        if (sharing.Length == 0) return anchored;
+        var positions = SidebarOutline.Of([.. tabs.Select(tab => tab.State)], folders).Positions();
+        List<FolderState> ordered = [.. anchored];
+        foreach (var group in sharing) {
+            int[] places = [.. group.Select(folder => anchored.IndexOf(folder))];
+            foreach (var (place, folder) in places.Zip(group.OrderBy(folder => positions.GetValueOrDefault(folder.Id))))
+                ordered[place] = folder;
+        }
+        return ordered.SequenceEqual(anchored) ? anchored : [.. new FolderTree(ordered).DisplayOrder()];
+    }
+
+    /// The folders, each that loses its last tab, or the tab it stands before,
+    /// to `removed` standing before the next tab left in its list.
+    private List<FolderState> Anchored(HashSet<Guid> removed, IReadOnlyList<BrowserTab> tabs, HashSet<Guid>? excluding) =>
+        folders.Select(folder => {
             if (excluding?.Contains(folder.Id) == true) return folder;
             var subtree = Subtree(folder.Id);
             var members = tabs.Where(tab => tab.FolderId is { } folderId && subtree.Contains(folderId)).ToArray();
             if (members.Any(tab => !removed.Contains(tab.Id))) return folder;
-            var old = members.FirstOrDefault()?.Id ?? folder.OrderAnchorTabId;
-            if (old is not { } anchor || !removed.Contains(anchor)) return folder;
-            var following = tabs.SkipWhile(tab => tab.Id != anchor);
-            if (!following.Any()) return folder;
+            if (members.Length == 0 && (folder.OrderAnchorTabId is not { } old || !removed.Contains(old))) return folder;
+            // A tab outside the folder's list never placed it, and must not once it moves in.
+            int? start = members.Length > 0 ? tabs.TakeWhile(tab => tab.Id != members[0].Id).Count() : StandsBefore(folder, tabs);
+            if (start is not { } row) return folder with { OrderAnchorTabId = null };
+            var following = tabs.Skip(row);
             var parent = folder.ParentId is { } p ? Subtree(p) : null;
             return folder with {
                 OrderAnchorTabId = following.FirstOrDefault(tab => !removed.Contains(tab.Id)
@@ -210,6 +238,21 @@ public sealed class FolderTree(IReadOnlyList<FolderState> folders) {
             yield return folder;
             next = folder.ParentId;
         }
+    }
+
+    /// Where in `tabs` the row starts that `folder`, which holds no tab, stands
+    /// before in the sidebar, or null for one that ends its list.
+    internal int? StandsBefore(FolderState folder, IReadOnlyList<BrowserTab> tabs) {
+        int index = -1;
+        for (int at = 0; at < tabs.Count && index < 0; at++) if (tabs[at].Id == folder.OrderAnchorTabId) index = at;
+        if (index < 0 || tabs[index] is not { Content.IsStartPage: false } anchor || anchor.Placement != folder.Location) return null;
+        if (anchor.FolderId == folder.ParentId)
+            return BrowserTabCollection.SplitRun(tabs, index, tab => tab.SplitGroupId).First;
+        if (anchor.FolderId is not { } inside || !byId.ContainsKey(inside)
+            || Around(inside).FirstOrDefault(around => around.ParentId == folder.ParentId) is not { } sibling) return null;
+        var within = Subtree(sibling.Id);
+        for (int at = 0; at < index; at++) if (tabs[at].FolderId is { } id && within.Contains(id)) return at;
+        return index;
     }
 
     public Guid? TabAnchor(Guid id, IReadOnlyList<BrowserTab> tabs) {

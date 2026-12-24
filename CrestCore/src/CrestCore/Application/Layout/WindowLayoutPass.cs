@@ -101,7 +101,7 @@ internal sealed partial class WindowLayoutPass {
         IReadOnlyList<LayoutCornerPlacement> corners = [.. LayoutCorner.All.Select(Corner).OfType<LayoutCornerPlacement>()];
         var route = SiteRoute();
         return new(edges, route?.AskingId, route?.Component.AskingSiteControls, LibraryEdge, LibrarySearch, NewFilesCarrier, corners, Stage,
-            BarGrid.Facts, Measuring.Measures(), Sizings(edges, corners, route), buttons.Stand(this), Hold());
+            BarGrid, Measuring.Measures(), Sizings(edges, corners, route), buttons.Stand(this), Hold());
     }
 
     /// The page's room between the edges that take some, whether the address
@@ -250,8 +250,8 @@ internal sealed partial class WindowLayoutPass {
         var owner = OwnerOf(corner.Side, corner.Bar, bar.Hides);
         var row = owner.HoldsPieces
             ? new LayoutRow(corner.RowId, layout.Corners.First(held => held.Corner == corner).Items) : null;
-        holding.Turns(width - side.Width);
-        return new(corner, owner, corner.Side.Strip(corner.Bar.Strip(Window, bar.Depth), side.Width), row,
+        holding.Turns(width - side.CornerWidth);
+        return new(corner, owner, corner.Side.Strip(corner.Bar.Strip(Window, bar.Depth), side.CornerWidth), row,
             row is not null && HoldsButtons(corner.Side, corner.Bar) ? ButtonsWidth : 0);
     }
 
@@ -387,7 +387,7 @@ internal sealed partial class WindowLayoutPass {
         var side = SideAlong(end);
         if (side is null) return 0;
         var owner = OwnerOf(end, bar, hides);
-        return owner.HoldsPieces ? side.Width : owner.TakesFromSide ? new LayoutLength(0) : side.Reserve;
+        return owner.HoldsPieces ? side.CornerWidth : owner.TakesFromSide ? new LayoutLength(0) : side.Reserve;
     }
 
     /// How wide the pieces a top bar holds in the window's corner stand,
@@ -395,7 +395,7 @@ internal sealed partial class WindowLayoutPass {
     /// holds none.
     private LayoutLength LeadWidth(IReadOnlyList<LayoutPiece> lead) =>
         lead.Count == 0 ? 0 : LayoutGrid.Inset + lead.Aggregate(new LayoutLength(0),
-            (reach, piece) => reach + (Span(piece.Component.FullColumns(BarGrid.Gap)) + BarGrid.Gap));
+            (reach, piece) => reach + Span(piece.Component.FullColumns(BarGrid.Gap))) + lead.Count * BarGrid.Gap;
 
     /// How wide `columns` of the bars' columns stand, which widen with a wide
     /// sidebar's.

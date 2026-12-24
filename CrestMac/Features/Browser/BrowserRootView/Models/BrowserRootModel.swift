@@ -121,7 +121,7 @@ final class BrowserRootModel {
     /// The window owns the lift so its preview can outlive the source surface.
     let splitCardLift = BrowserSplitCardLiftState()
     /// The window owns a carried extension tile for the same reason.
-    let extensionTileLift = BrowserExtensionTileLiftState()
+    let extensionTileLift: BrowserExtensionTileLiftState
     /// This window's extension side panel, if one is open. Transient by
     /// construction: nothing about it reaches the session, disk or sync.
     let extensionSidePanel = BrowserExtensionSidePanelHost()
@@ -138,6 +138,7 @@ final class BrowserRootModel {
         persistedSidebarWidth: CGFloat
     ) {
         self.browser = browser
+        extensionTileLift = BrowserExtensionTileLiftState(core: browser.core)
         sidebarInteraction = BrowserSidebarInteractionState.connected(to: browser)
         self.pages = pages
         self.chrome = chrome

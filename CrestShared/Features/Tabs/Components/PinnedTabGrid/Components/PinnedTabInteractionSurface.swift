@@ -5,8 +5,8 @@ struct PinnedTabInteractionSurface: ViewModifier {
 
     let tabID: UUID
     /// The colors the pin's favicon is seen in, once read from its image.
-    let palette: BrowserFaviconPalette?
-    let siteTheme: BrowserTabIconAccent?
+    let palette: FaviconPalette?
+    let siteTheme: TabIconAccent?
     /// Whether the tile draws the selection itself.
     let isSelected: Bool
     let isHovering: Bool
@@ -77,8 +77,8 @@ struct PinnedTabInteractionSurface: ViewModifier {
         return nil
     }
 
-    private var accent: BrowserTabIconAccent? {
-        siteTheme?.preferring(extracted: palette?.primary.iconAccent) ?? palette?.primary.iconAccent
+    private var accent: TabIconAccent? {
+        siteTheme?.ring ?? palette?.ring
     }
 
     private var resolvedAccent: Color {

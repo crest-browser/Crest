@@ -19,6 +19,9 @@ struct BrowserAddressContent: View {
     var editorAccessibilityIdentifier = "address-field"
     var summaryAccessibilityIdentifier = "address-display"
     var prompt: LocalizedStringKey = "Search or enter website"
+    /// The symbol that stands for the prompt where there is no room for the
+    /// whole of it, or nil to cut the prompt short.
+    var promptSymbol: String?
     /// The field the address centers its text in, when controls on one side
     /// of the address outweigh those on the other. Without it the text centers
     /// between the controls beside it.
@@ -179,7 +182,14 @@ struct BrowserAddressContent: View {
     private func addressSummaryLabel(
         _ presentation: BrowserAddressPresentation
     ) -> some View {
-        if display.stacksPath {
+        if text.isEmpty, let promptSymbol {
+            ViewThatFits(in: .horizontal) {
+                domainLabel(presentation)
+                Image(systemName: promptSymbol)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        } else if display.stacksPath {
             VStack(spacing: -1) {
                 domainLabel(presentation)
 

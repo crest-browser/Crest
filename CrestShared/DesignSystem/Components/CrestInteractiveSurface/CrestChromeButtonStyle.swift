@@ -31,6 +31,10 @@ struct CrestChromeButtonStyle: ButtonStyle {
     /// `CrestReachingButtonStyle` gives a button's room back, and a menu
     /// gives back its own.
     var pressReach = EdgeInsets()
+    /// How far past the control its surface draws on each side, for a control
+    /// that shares its surface with what lies over its end. It takes neither
+    /// room nor presses there.
+    var surfaceReach = EdgeInsets()
     /// The color the control's glyph and title draw in while it is enabled,
     /// for a control that leads its group, or nil for the text's own color.
     var tint: Color? = nil
@@ -66,6 +70,7 @@ struct CrestChromeButtonStyle: ButtonStyle {
                     isSelected: isSelected,
                     hitOutset: hitOutset,
                     pressReach: pressReach,
+                    surfaceReach: surfaceReach,
                     tint: tint
                 )
             )
@@ -81,6 +86,7 @@ private struct CrestChromeButtonSurface: ViewModifier {
     let isSelected: Bool
     let hitOutset: CGFloat
     let pressReach: EdgeInsets
+    let surfaceReach: EdgeInsets
     let tint: Color?
 
     @Environment(\.isEnabled) private var isEnabled
@@ -96,6 +102,7 @@ private struct CrestChromeButtonSurface: ViewModifier {
             )
             .frame(width: controlSize?.width, height: controlSize?.height)
             .contentShape(.rect)
+            .padding(surfaceReach)
             .crestInteractiveSurface(
                 isSelected: isSelected,
                 isHovering: isHovering && isEnabled,
@@ -108,6 +115,7 @@ private struct CrestChromeButtonSurface: ViewModifier {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.quaternary)
                 }
             }
+            .padding(surfaceReach.givenBack)
             .padding(pressReach)
             .contentShape(.rect)
             .onHover { isHovering = $0 }

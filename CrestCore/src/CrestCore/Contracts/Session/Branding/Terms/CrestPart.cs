@@ -80,12 +80,16 @@ public sealed class CrestPart {
     #region Actions - Galleries
 
     /// This part's gallery for `look`: every choice, drawn as `look`'s crest wearing it, even while `look`
-    /// draws a plain icon.
+    /// draws a plain icon. No part moves a color, so the tiles share one paint but for the figure each draws.
     internal CrestPartGallery Gallery(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
         var crest = look with { IconStyle = SpaceIconStyle.LayeredCrest };
-        return new(this, [.. choices(look.Crest).Select(choice =>
-            new CrestPartTile(choice.Name, choice.Title, choice.Edit, choice.Edit.Apply(crest).Painted(), choice.IsWorn))]);
+        var paint = SpaceBranding.Normalized(crest).Paint();
+        return new(this, [.. choices(look.Crest).Select(choice => {
+            var wearing = choice.Edit.Apply(crest);
+            return new CrestPartTile(choice.Name, choice.Title, choice.Edit,
+                new(wearing, paint with { Charge = wearing.Crest.ResolvedCharge }), choice.IsWorn);
+        })]);
     }
 
     /// The parts a gallery `offered`, and then `worn` where it is none of them, since a crest that already

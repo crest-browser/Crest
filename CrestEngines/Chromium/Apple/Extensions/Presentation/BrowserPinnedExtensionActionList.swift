@@ -203,8 +203,8 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
 
     // MARK: - Actions - Lifting
 
-    /// Lifts the tile as the drag first moves, then carries it, holding open
-    /// the slot its leading edge is nearest.
+    /// Lifts the tile as the drag first moves, then carries it over the
+    /// strip's slots.
     private func moved(from start: CGPoint, to location: CGPoint) {
         guard !isRejected, let reordering, let tileLift else { return }
         if ownsLift {
@@ -213,7 +213,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
                 isRejected = true
                 return
             }
-            tileLift.update(pointer: location, gapIndex: gapIndex(at: location, grabbing: lift.grabOffset))
+            tileLift.update(pointer: location, over: slotFrames)
             return
         }
         guard tileLift.lift == nil, let index = order.firstIndex(of: action.id) else {
@@ -224,12 +224,12 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
             extensionID: action.id, spaceID: reordering.space.id, profileID: reordering.space.profileID,
             icon: action.icon, frame: slots.frame(ofSlot: index, width: room.width, from: room.origin),
             pointer: start, order: order)
-        guard let lift = tileLift.lift, lift.extensionID == action.id else {
+        guard tileLift.lift?.extensionID == action.id else {
             isRejected = true
             return
         }
         ownsLift = true
-        tileLift.update(pointer: location, gapIndex: gapIndex(at: location, grabbing: lift.grabOffset))
+        tileLift.update(pointer: location, over: slotFrames)
     }
 
     /// Lets the tile go onto the slot the gap holds, and moves it there.
@@ -237,6 +237,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
         defer {
             ownsLift = false
             isRejected = false
+            tileLift?.pointerReleased()
         }
         guard ownsLift, let reordering, let tileLift, tileLift.isCarrying, let lift = tileLift.lift else { return }
         let frame = slots.frame(ofSlot: lift.gapIndex, width: room.width, from: room.origin)
@@ -244,9 +245,8 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
         reordering.move(move.extensionID, move.beforeID)
     }
 
-    private func gapIndex(at location: CGPoint, grabbing grabOffset: CGSize) -> Int {
-        slots.slot(
-            at: CGPoint(x: location.x - grabOffset.width, y: location.y - grabOffset.height), width: room.width,
-            from: room.origin)
+    /// Where each tile's slot is in the window.
+    private var slotFrames: [CGRect] {
+        slots.ids.indices.map { slots.frame(ofSlot: $0, width: room.width, from: room.origin) }
     }
 }

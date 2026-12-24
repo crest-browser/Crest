@@ -8,7 +8,7 @@ struct PinnedTabSelectionButton: View {
     let profileID: UUID
     let isSelected: Bool
     let isLoaded: Bool
-    let siteTheme: BrowserTabIconAccent?
+    let siteTheme: TabIconAccent?
     let select: () -> Void
     var isMultiSelected = false
     /// The accent of the Space the tile belongs to.
@@ -24,7 +24,7 @@ struct PinnedTabSelectionButton: View {
     @Environment(\.browserPinnedTabArrangement) private var arrangement
     @State private var isHovering = false
     /// The colors the pin's favicon is seen in, once read from its image.
-    @State private var palette: BrowserFaviconPalette?
+    @State private var palette: FaviconPalette?
     private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
     private var favicon: FaviconAssets.Image? { tab.iconMode.showsFavicon ? favicons.icon(of: tab.id) : nil }
 

@@ -63,6 +63,7 @@ struct BrowserSidebarAddressFieldContent<
                 summaryAccessibilityIdentifier: configuration
                     .addressDisplayAccessibilityIdentifier,
                 prompt: configuration.prompt,
+                promptSymbol: configuration.promptSymbol,
                 swapID: configuration.swapID,
                 display: BrowserDeviceAppearanceStore.shared.address.display,
                 submit: configuration.submit

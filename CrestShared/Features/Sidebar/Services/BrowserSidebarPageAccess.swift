@@ -21,7 +21,7 @@ struct BrowserSidebarPageAccess {
     let containsResidentPageMatching: @MainActor (BrowserTabRuntimeAssignment) -> Bool
 
     /// The accent a site's own theme color contributes to its favicon.
-    let siteThemeIconAccent: @MainActor (BrowserTabRuntimeAssignment) -> BrowserTabIconAccent?
+    let siteThemeIconAccent: @MainActor (BrowserTabRuntimeAssignment) -> TabIconAccent?
 
     /// Bumped by the store whenever residency changes. Read it to make a view
     /// depend on residency, which is otherwise invisible to Observation.

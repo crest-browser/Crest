@@ -141,7 +141,7 @@ final class BrowserPageHost {
     /// `assignment` names, or it went while the icon loaded.
     func pullFavicon(
         for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
-    ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)? {
+    ) async -> (data: Data, iconAccent: TabIconAccent?)? {
         guard let page = runtimes[tabID]?.page,
             serves(page, tabID: tabID, spaceID: assignment.spaceID, profileID: assignment.profileID),
             let data = await page.pullFavicon(),

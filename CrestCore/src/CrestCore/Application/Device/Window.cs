@@ -123,21 +123,21 @@ internal sealed class Window {
     /// What the window shows over `session`, as the platform reads it: what
     /// it chose to show, the cards its content shows for the tab it shows in
     /// each Space, or will show on entering one, and the commands it cannot
-    /// run now, and what is left of the `pinCapacity` places its layout has for
+    /// run now, and what is left of the `pinRoom` its layout has for a Space's
     /// pinned tabs. A window over a private workspace keeps nothing, which its
     /// commands read.
-    public WindowState State(SessionState session, bool isPrivate, int pinCapacity) {
+    public WindowState State(SessionState session, bool isPrivate, Func<int, PinRoom> pinRoom) {
         ArgumentNullException.ThrowIfNull(session);
         IReadOnlyList<ShownCards> cards = [.. session.Spaces.OrderBy(candidate => candidate.Id).Select(session.Viewed)
             .Select(candidate => Entered(candidate) is { } tabId ? Published(candidate, tabId) : null)
             .OfType<ShownCards>()];
-        var facts = CommandFacts(session, isPrivate, pinCapacity);
+        var facts = CommandFacts(session, isPrivate, pinRoom);
         return new(Id, WorkspaceId, ShownSpaceId,
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
             cards, [.. BrowserCommand.All.Where(command => !command.IsAvailable(facts))], ShowsSpaceManager,
             cameFor is not null && cameFor == Tab(ShownSpaceId),
-            new PinRoom(session.ViewedSpace(ShownSpaceId)?.Tabs.Count(tab => tab.IsPinned) ?? 0, pinCapacity).Left);
+            pinRoom(session.ViewedSpace(ShownSpaceId)?.Tabs.Count(tab => tab.IsPinned) ?? 0).Left);
     }
 
     /// What the window shows over `session`, a session as the layout draws it,
@@ -146,7 +146,7 @@ internal sealed class Window {
     /// to go to, which follows which pages are loaded. Without it the window
     /// has one while another tab could have a page, so what it publishes stays
     /// true as pages load.
-    public WindowCommandFacts CommandFacts(SessionState session, bool isPrivate, int pinCapacity, Guid? spaceId = null,
+    public WindowCommandFacts CommandFacts(SessionState session, bool isPrivate, Func<int, PinRoom> pinRoom, Guid? spaceId = null,
         bool? hasRecentTab = null) {
         ArgumentNullException.ThrowIfNull(session);
         var spaces = Showable(session).ToArray();
@@ -154,7 +154,7 @@ internal sealed class Window {
         var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
         var stops = space?.Stops();
         IReadOnlyList<Guid> cards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds : [];
-        var pins = new PinRoom(space?.Tabs.Count(tab => tab.IsPinned) ?? 0, pinCapacity);
+        var pins = pinRoom(space?.Tabs.Count(tab => tab.IsPinned) ?? 0);
         return new(space?.Id, isPrivate, shown, space?.ArchivedTabs.Count > 0,
             TabCount: stops?.Rows.Count ?? 0,
             StepsToTab: shown is not null && stops?.Step(shown.Id, AdjacentDirection.Next) is not null,
@@ -166,7 +166,7 @@ internal sealed class Window {
             HasSplitCandidate: space is not null && shown is not null && space.SplitCandidate(shown.Id) is not null,
             new SplitRoom(shown is null ? 0 : cards.TakeWhile(card => card != shown.Id).Count(), cards.Count),
             HasOpenFolder: space?.Folders.Any(folder => folder.CollapsesWithAll) == true,
-            HasPinnedRoom: pins.Holds(1), pinCapacity);
+            HasPinnedRoom: pins.Holds(1), pins.Capacity);
     }
 
     /// Whether `space`, or the rest of its Sub-Space group, holds a tab with a

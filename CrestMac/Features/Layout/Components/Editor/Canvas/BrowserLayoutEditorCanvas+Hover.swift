@@ -16,9 +16,10 @@ extension BrowserLayoutEditorCanvas {
             setMoveHovered(false)
             return
         }
-        // The piece being sized keeps its grabbers and chip, which follow
-        // its edges as they snap.
+        // The piece being sized keeps its badge, grabbers and chip, which
+        // follow its edges as they snap.
         if resizing != nil {
+            placeBadge()
             placeGrips()
             placeChip()
             return
@@ -156,23 +157,8 @@ extension BrowserLayoutEditorCanvas {
     }
 
     /// Where that group's grip stands.
-    var moveGripPlace: BrowserLayoutEditorGroupGrip? {
-        guard let group = movedPlacement, let measure else { return nil }
-        let frame = measure.frame
-        let handles =
-            LayoutEdge.all.filter { measure.plan.region(along: $0) != nil }.map {
-                BrowserLayoutEditorRegionHandle.hitRect(along: $0, at: frame.handle(along: $0))
-            }
-            + frame.handledCorners.map { BrowserLayoutEditorCornerHandle.hitRect(at: frame.handle(of: $0)) }
-        let badge = badgeRect(of: group).map { [$0] } ?? []
-        let ring = Self.ring(of: group)
-        let radius = Self.ringRadius(of: group)
-        let pieces =
-            measure.frames.placements.filter { $0.piece.id != group.piece.id }.map {
-                $0.frame.shrunk(by: Self.plateInset)
-            } + Self.grips(of: group).map { $0.hitRect(of: group, around: ring, radius: radius) }
-        return BrowserLayoutEditorGroupGrip(
-            of: group, ring: ring, on: frame.size, handles: handles + badge, pieces: pieces)
+    var moveGripPlace: (frame: CGRect, hitRect: CGRect, way: CGRect)? {
+        movedPlacement.flatMap { measure?.frames.moveGrip(of: $0) }
     }
 
     /// Whether the pointer at `point` is between the group it was on and that
@@ -237,7 +223,7 @@ extension BrowserLayoutEditorCanvas {
 
     /// How far past a piece's edge the line of the ring round its plate
     /// runs, where its grabbers stand.
-    private static var ringLine: CGFloat {
+    static var ringLine: CGFloat {
         PieceCell.ringGap + PieceCell.ringWidth / 2 - plateInset
     }
 
@@ -367,7 +353,7 @@ extension BrowserLayoutEditorCanvas {
             // Clear of the grabber on the bar's inner edge.
             let center = CGPoint(x: frame.midX, y: frame.midY)
             let bar = measure.flatMap { measure in
-                [measure.frame.top, measure.frame.bottom].first { $0.contains(center) }
+                [LayoutEdge.top, .bottom].map(measure.frame.rect(of:)).first { $0.contains(center) }
             }
             let clearance = BrowserLayoutEditorGrabber.hoverThickness / 2 + gap
             let y =

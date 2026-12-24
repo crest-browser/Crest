@@ -20,16 +20,34 @@ final class CoreState {
     var deviceAppearance = DeviceAppearance.default
     /// How this device lays out a window's chrome, once the platform asked
     /// for it at launch.
-    var deviceLayout: DeviceLayout?
+    var deviceLayout: DeviceLayout? {
+        get { observed(\.deviceLayoutStorage, as: \.deviceLayout) }
+        set { publish(newValue, into: \.deviceLayoutStorage, as: \.deviceLayout) }
+    }
+    @ObservationIgnored private var deviceLayoutStorage: DeviceLayout?
     /// What the device's layout history holds: a change Undo takes back, or
     /// one Redo makes again.
-    var deviceLayoutHistory = LayoutHistory(canUndo: false, canRedo: false, canReset: false)
+    var deviceLayoutHistory: LayoutHistory {
+        get { observed(\.deviceLayoutHistoryStorage, as: \.deviceLayoutHistory) }
+        set { publish(newValue, into: \.deviceLayoutHistoryStorage, as: \.deviceLayoutHistory) }
+    }
+    @ObservationIgnored private var deviceLayoutHistoryStorage = LayoutHistory(
+        canUndo: false, canRedo: false, canReset: false)
     /// How this device lays out its bar on a phone, or in a window as narrow
     /// as one, once the platform asked for it at launch.
-    var barLayout: BarLayout?
+    var barLayout: BarLayout? {
+        get { observed(\.barLayoutStorage, as: \.barLayout) }
+        set { publish(newValue, into: \.barLayoutStorage, as: \.barLayout) }
+    }
+    @ObservationIgnored private var barLayoutStorage: BarLayout?
     /// What the bar's history holds: a change Undo takes back, or one Redo
     /// makes again.
-    var barLayoutHistory = LayoutHistory(canUndo: false, canRedo: false, canReset: false)
+    var barLayoutHistory: LayoutHistory {
+        get { observed(\.barLayoutHistoryStorage, as: \.barLayoutHistory) }
+        set { publish(newValue, into: \.barLayoutHistoryStorage, as: \.barLayoutHistory) }
+    }
+    @ObservationIgnored private var barLayoutHistoryStorage = LayoutHistory(
+        canUndo: false, canRedo: false, canReset: false)
 
     /// Each workspace attached to this device, by workspace. The dictionary
     /// changes only when a workspace joins or leaves.

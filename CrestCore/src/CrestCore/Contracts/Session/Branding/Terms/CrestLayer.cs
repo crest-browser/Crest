@@ -1,9 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// A part of a crest that wears a color of its own, as the Mac's `BrowserCrestForgeLayer`. Each
-/// layer knows its entry in a layered crest palette, its role when the crest follows the Space's colors,
-/// how to read and write its index on a crest, whether the crest draws it, and the step and hint that
-/// enable it.
+/// A part of a crest that wears a color of its own. Each layer knows its entry in a layered crest
+/// palette, its role when the crest follows the Space's colors, how to read and write its index on a
+/// crest, whether the crest draws it, and the step and hint that enable it.
 public sealed class CrestLayer {
     #region Static Variables
 

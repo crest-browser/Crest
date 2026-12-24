@@ -34,11 +34,6 @@ extension TabStateModel {
         BrowserIconSymbol.emoji(from: symbol)
     }
 
-    /// The accent the tab's icon was given, in the vocabulary the views draw.
-    var iconTint: BrowserTabIconAccent? {
-        iconAccent.map { BrowserTabIconAccent(red: $0.red, green: $0.green, blue: $0.blue) }
-    }
-
     /// Whether a person can replace or return to the address the tab keeps.
     var supportsSavedLocationEditing: Bool {
         placement.isDurable && (savedURL ?? url) != nil

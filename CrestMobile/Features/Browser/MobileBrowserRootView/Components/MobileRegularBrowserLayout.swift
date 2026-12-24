@@ -102,10 +102,11 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
                     width: $preferredSidebarWidth,
                     onResizeEnded: commitSidebarWidth, edge: sidebarEdge, floor: layout.leastSidebarWidth
                 )
+                // Towards the trailing edge, as SwiftUI mirrors an offset
+                // itself.
                 .offset(
-                    x: layoutDirection.leadingOffset(
-                        (layout.sidebarWidth - MobileBrowserRootLayout.resizeHandleOverlap)
-                            * (sidebarEdge == .leading ? 1 : -1))
+                    x: (layout.sidebarWidth - MobileBrowserRootLayout.resizeHandleOverlap)
+                        * (sidebarEdge == .leading ? 1 : -1)
                 )
                 .zIndex(BrowserRootMetrics.sidebarResizeControlZIndex)
             }

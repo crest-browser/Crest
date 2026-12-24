@@ -34,7 +34,7 @@ public sealed partial record SpaceBranding {
     internal bool ShowsPattern => ThemeMode == SpaceThemeMode.Banner && BannerPattern != SpaceBannerPattern.Solid;
 
     /// The sidebar pattern the look wears, which its pattern tile shows chosen: its own, or Solid for a sidebar
-    /// that draws its colors as one gradient, as the Mac's `BrowserCrestForge.patternChoice(_:)`.
+    /// that draws its colors as one gradient.
     internal SpaceBannerPattern WornPattern => ThemeMode == SpaceThemeMode.Gradient ? SpaceBannerPattern.Solid : BannerPattern;
 
     /// Whether the crest wears the Space's colors, each layer its role's.

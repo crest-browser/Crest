@@ -27,6 +27,7 @@ struct BrowserQuickWindowAddressControl: View {
                 spaces: model.availableSpaceModels.map(\.identity),
                 selectSpace: model.selectSpace
             )
+            .environment(\.browserWindowCommands, windowCommands)
             BrowserQuickWindowAddressSecurityIcon(
                 isSecure: model.page?.live.security.isSecure == true
             )

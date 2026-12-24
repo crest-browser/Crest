@@ -190,8 +190,7 @@ private struct BrowserSidebarSplitGroupTitle: View {
         Text(configuration.shownTitle)
             .foregroundStyle(
                 tintsTitle
-                    ? (configuration.tint ?? .folderDefault).folderTitleColor(onDarkBackground: colorScheme == .dark)
-                        .color
+                    ? (configuration.tint ?? .folderDefault).folderInk(over: colorScheme).title.color
                     : .primary
             )
             .fontWeight(tintsTitle || (alwaysVisible && configuration.isPresented) ? .semibold : .regular)

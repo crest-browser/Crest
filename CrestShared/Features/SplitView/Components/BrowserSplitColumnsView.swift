@@ -94,7 +94,6 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     @Environment(\.browserSplitInterCardGap) private var interCardGap
     @Environment(\.browserSplitStacksCards) private var stacksCards
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var layoutDirection
     @State private var panelWidthTransaction = BrowserSplitPanelWidthTransaction()
     @State private var cardIdentities = BrowserSplitCardIdentities()
     @State private var topSectionSlideOffset: CGFloat = 0
@@ -309,13 +308,14 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                 begin: { widthTransaction.cancel() },
                 cancel: { widthTransaction.cancel() }
             )
+            // SwiftUI mirrors an offset itself where the app reads right to
+            // left.
             .offset(
-                x: layoutDirection.leadingOffset(
-                    BrowserSplitColumnLayout.dividerLeadingDistance(
-                        after: index,
-                        cardWidths: cardWidths,
-                        gap: interCardGap
-                    ))
+                x: BrowserSplitColumnLayout.dividerLeadingDistance(
+                    after: index,
+                    cardWidths: cardWidths,
+                    gap: interCardGap
+                )
             )
         }
     }
@@ -348,10 +348,9 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
             accessibilityDirection: -1
         )
         .offset(
-            x: layoutDirection.leadingOffset(
-                BrowserSplitColumnLayout.dividerLeadingDistance(
-                    after: members.count - 1, cardWidths: cardWidths, gap: interCardGap
-                )))
+            x: BrowserSplitColumnLayout.dividerLeadingDistance(
+                after: members.count - 1, cardWidths: cardWidths, gap: interCardGap
+            ))
     }
 
     private func resizePanel(delta: CGFloat) {

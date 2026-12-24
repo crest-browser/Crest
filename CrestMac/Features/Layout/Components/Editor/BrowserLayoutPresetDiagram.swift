@@ -13,6 +13,8 @@ struct BrowserLayoutPresetDiagram: View {
     /// How tall each bar row draws, of the picture's height, and at least.
     private static let rowShare: CGFloat = 0.1
     private static let leastRow: CGFloat = 7
+    /// The room left at each end of a side's and a bar's marks.
+    private static let markInset: CGFloat = 3
     /// The thickness of a mark's line.
     private static let stroke = BrowserLayoutDiagramDot.stroke
 
@@ -56,7 +58,8 @@ struct BrowserLayoutPresetDiagram: View {
     }
 
     /// A side, as wide as its share of the window: its items down it, or a
-    /// rail's icons.
+    /// rail's icons. A row holding more than the side's width leaves the rest
+    /// out at its end.
     private func side(_ side: BrowserLayoutPlan.Side, in size: CGSize) -> some View {
         let width = max(8, CGFloat(side.region.extent) / Self.windowWidth * size.width)
         return VStack(alignment: .leading, spacing: 2.5) {
@@ -70,8 +73,8 @@ struct BrowserLayoutPresetDiagram: View {
             Spacer(minLength: 0)
         }
         .padding(.top, max(8, size.height * 0.14))
-        .padding(.horizontal, 3)
-        .frame(width: width, height: size.height, alignment: .top)
+        .frame(width: max(0, width - 2 * Self.markInset), height: size.height, alignment: .topLeading)
+        .padding(.horizontal, Self.markInset)
         .clipped()
     }
 
@@ -80,7 +83,7 @@ struct BrowserLayoutPresetDiagram: View {
         VStack(spacing: 0) {
             ForEach(bar.rows) { row in
                 marks(of: row)
-                    .padding(.horizontal, 3)
+                    .padding(.horizontal, Self.markInset)
                     .frame(height: max(Self.leastRow, size.height * Self.rowShare))
             }
         }

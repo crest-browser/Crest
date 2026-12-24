@@ -237,7 +237,7 @@ struct BrowserFolderGroup: View {
                 color: folder.displayColor,
                 kind: folder.kind,
                 intensity: configuration.displayBranding?.folderColorIntensity ?? 0,
-                textColorMode: configuration.displayBranding?.shownTextColorMode ?? .automatic,
+                textColorMode: configuration.displayBranding?.textColorMode ?? .automatic,
                 depth: depth,
                 isSelected: BrowserSidebarSelection.showsSelected(.folder(folder.id), in: context),
                 folderID: folder.id, reorder: sidebarInteraction.sidebarReorderState)

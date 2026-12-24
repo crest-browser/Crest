@@ -65,8 +65,12 @@ public sealed partial class BrowserTabCollection {
         var group = copyTarget ? ids.Next() : target.SplitGroupId ?? ids.Next();
         var folder = copyTarget ? null : target.FolderId;
         var moving = members.Select(t => t.Id).ToHashSet();
-        // Preserve empty folder positions when a current member leaves its old folder.
-        var nextFolders = new FolderTree(folders).PreserveOrder(moving, tabs);
+        // The split stands where the target's was, so an empty folder before it
+        // stays before it, as does one the joining tab leaves empty.
+        var staying = targetMembers.Select(t => t.Id).ToHashSet();
+        var nextFolders = new FolderTree(folders).PreserveOrder([.. moving.Where(id => !staying.Contains(id))], tabs)
+            .Select(f => f.OrderAnchorTabId is { } anchor && moving.Contains(anchor) ? f with { OrderAnchorTabId = members[0].Id } : f)
+            .ToList();
         var remaining = tabs.Where(t => !moving.Contains(t.Id)).ToList();
         int insertion;
         if (copyTarget) {

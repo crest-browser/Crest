@@ -5,7 +5,7 @@ extension BrowserLayoutPlan {
     /// Space's own pieces, the Space's own pieces with whatever stands among
     /// them, which page with the Space, and what stands below them.
     struct Side {
-        let region: LayoutRegion
+        private(set) var region: LayoutRegion
         let edge: HorizontalEdge
         /// What stands above the Space's own pieces.
         private(set) var head: [LayoutItem] = []
@@ -22,18 +22,22 @@ extension BrowserLayoutPlan {
         /// Whether the side was given less room than its rows need, so it
         /// draws as a rail whatever width it keeps.
         private(set) var isNarrowed = false
+        /// How the core stands the side, where it has placed the window.
+        private var placement: LayoutEdgePlacement?
+
         /// Whether the side hides for now, with the sidebar or for the page
-        /// only, and whether it hides until the pointer reaches its edge, as
-        /// the core places the window.
-        var isConcealed = false
-        var hides = false
-        /// The pieces the side gives a top bar whenever it hides, as the
-        /// core places the window.
-        var lends: [LayoutPiece] = []
-        /// Whether the side's first row stands past what the top bar holds
-        /// in the window's corner, wherever the side reaches the window's
-        /// top, as the core places the window.
-        var headStandsPastCorner = false
+        /// only, and whether it hides until the pointer reaches its edge.
+        var isConcealed: Bool { placement?.isConcealed ?? false }
+        var hides: Bool { placement?.hides ?? false }
+        /// The pieces the side gives a top bar whenever it hides.
+        var lends: [LayoutPiece] { placement?.lends ?? [] }
+        /// How far in from the window's edge the side's first row starts,
+        /// wherever the side reaches the window's top: past what the top bar
+        /// holds in the window's corner. Nothing where it holds none there.
+        var headStart: CGFloat { CGFloat(placement?.headStartInset ?? 0) }
+        /// How wide the side stands before it gives way to the page, where the
+        /// core has placed the window.
+        var placedWidth: CGFloat? { placement.map { CGFloat($0.depth) } }
 
         /// Whether the side draws as a narrow rail of icons.
         var isRail: Bool {
@@ -68,41 +72,28 @@ extension BrowserLayoutPlan {
             spacePieces.contains { $0.kind == .openTabs }
         }
 
-        /// The side `region` stands, with its items in lines as `core`
-        /// lines them, or each on a line of its own without one.
-        @MainActor init(region: LayoutRegion, core: CrestCore?) {
+        /// The side `region` stands, each of its items on a line of its own.
+        @MainActor init(region: LayoutRegion) {
             self.region = region
             edge = region.edge == .trailing ? .trailing : .leading
-            split(by: core)
+            split(by: nil)
         }
 
-        /// Splits the side's items round the Space's own pieces, as `core`
-        /// lines them: what stands among them stays among them, and pages
-        /// with the Space, as does what stands beside them across a wide
-        /// side.
-        @MainActor mutating func split(by core: CrestCore?) {
-            let pieces = region.items.map(BrowserLayoutPlan.spacePiece)
-            spacePieces = pieces.compactMap { $0 }
-            guard var first = pieces.firstIndex(where: { $0 != nil }), var last = pieces.lastIndex(where: { $0 != nil })
-            else {
-                head = region.items
-                spaceItems = []
-                foot = []
-                return
-            }
-            if !isRail {
-                let columns = BrowserLayoutGrid(width: CGFloat(region.extent)).count
-                var start = 0
-                for line in BrowserLayoutPlan.lines(of: region.items, columns: columns, inRail: false, core: core) {
-                    let end = start + line.places.count - 1
-                    if (start...end).contains(first) { first = start }
-                    if (start...end).contains(last) { last = end }
-                    start = end + 1
-                }
-            }
-            head = Array(region.items[..<first])
-            spaceItems = Array(region.items[first...last])
-            foot = Array(region.items[(last + 1)...])
+        /// Stands the side as the core places it, without the pieces it gives
+        /// a top bar.
+        @MainActor mutating func place(as placement: LayoutEdgePlacement) {
+            let parts = placement.parts
+            self.placement = placement
+            region.items = parts.head + parts.body + parts.foot
+            stand(head: parts.head, spaceItems: parts.body, foot: parts.foot)
+        }
+
+        /// Stands the side's items in the parts it draws them in.
+        @MainActor mutating func stand(head: [LayoutItem], spaceItems: [LayoutItem], foot: [LayoutItem]) {
+            self.head = head
+            self.spaceItems = spaceItems
+            self.foot = foot
+            spacePieces = spaceItems.compactMap(BrowserLayoutPlan.spacePiece)
         }
     }
 }

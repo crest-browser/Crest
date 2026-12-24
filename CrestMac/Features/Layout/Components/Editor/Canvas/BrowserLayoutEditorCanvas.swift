@@ -6,11 +6,11 @@ import SwiftUI
 /// group a cell of its own over the group's, and what is being carried
 /// floating over them where it would land.
 ///
-/// The canvas lays every piece out itself, for the window's layout and for
-/// each draft of it while a piece is carried or sized, and moves them on Core
-/// Animation. Carrying a piece follows the pointer at the display's full rate,
-/// the pieces making room for it glide on the render server, and SwiftUI lays
-/// nothing out until the piece is put down. It
+/// The canvas draws every piece where the core stands it, for the window's
+/// layout and for each draft of it while a piece is carried or sized, and
+/// moves them on Core Animation. Carrying a piece follows the pointer at the
+/// display's full rate, the pieces making room for it glide on the render
+/// server, and SwiftUI lays nothing out until the piece is put down. It
 /// takes every press over a piece itself, so a piece answers the pointer as
 /// one, and lets every other press through to the editor beneath it.
 @MainActor
@@ -38,7 +38,7 @@ final class BrowserLayoutEditorCanvas: NSView {
             self.frame = frame
             self.frames = frames
             tiles = frames.placements.flatMap {
-                BrowserLayoutEditorTile.tiles(of: $0, buttons: frames.buttons(of: $0))
+                BrowserLayoutEditorTile.tiles(of: $0, buttons: $0.buttons)
             }
         }
 
@@ -207,9 +207,9 @@ final class BrowserLayoutEditorCanvas: NSView {
     private var measured: DeviceLayout?
     /// How deep the bars stood when the canvas last drew them.
     private var drawnBars: (top: CGFloat, bottom: CGFloat)?
-    /// How wide the sides laid their pieces out when the canvas last drew
-    /// them, and whether an edge followed the pointer.
-    private var drawnContent: (left: CGFloat, right: CGFloat)?
+    /// The columns the sides laid their pieces out on when the canvas last
+    /// drew them, and whether an edge followed the pointer.
+    private var drawnColumns: (leading: LayoutGridFacts?, trailing: LayoutGridFacts?)?
     private var drewFollowing = false
     var cells: [Tile.ID: PieceCell] = [:]
     /// What each cell draws, so a cell redraws only when that changes:
@@ -347,18 +347,19 @@ final class BrowserLayoutEditorCanvas: NSView {
     func place(redraws: Bool) {
         guard let scene, let painter, let layout = session.rendered else { return }
         let measure = scene.measure(layout, stretch)
-        let bars = (top: measure.frame.topHeight, bottom: measure.frame.bottomHeight)
-        let content = (left: measure.frame.leftContent, right: measure.frame.rightContent)
+        let frame = measure.frame
+        let bars = (top: frame.rect(of: .top).height, bottom: frame.rect(of: .bottom).height)
+        let columns = (leading: frame.columns(along: .leading), trailing: frame.columns(along: .trailing))
         // Let go, a region or a piece whose edge followed the pointer glides
         // to the size it keeps; while a side's edge follows it, its pieces
         // glide to each count of columns it comes to.
         let settles =
             (!scene.followsEdge && (drewFollowing || drawnBars.map { $0 != bars } ?? false))
-            || (scene.followsEdge && drawnContent.map { $0 != content } ?? false)
+            || (scene.followsEdge && drawnColumns.map { $0 != columns } ?? false)
             || (drawnStretch != nil && stretch == nil)
         let moves = (measured.map { $0 != layout } ?? false) || settles
         drawnBars = bars
-        drawnContent = content
+        drawnColumns = columns
         drewFollowing = scene.followsEdge
         drawnStretch = stretch
         self.measure = measure
@@ -433,23 +434,11 @@ final class BrowserLayoutEditorCanvas: NSView {
     private static func sections(of measure: Measure, target: BrowserLayoutEditorSession.Target?)
         -> [(String, CGRect, Bool)]
     {
-        let plan = measure.plan
         let frame = measure.frame
-        var sections: [(String, CGRect, Bool)] = []
-        for side in [plan.primary, plan.secondary].compactMap({ $0 }) {
-            let edge = side.region.edge
-            sections.append(("\(edge.tag)", frame.side(side.edge), target?.edge == edge))
-        }
-        for bar in [plan.top, plan.bottom].compactMap({ $0 }) {
-            let edge = bar.region.edge
-            sections.append(("\(edge.tag)", frame.rect(of: edge), target?.edge == edge))
-        }
-        for corner in plan.ownCorners where plan.bar(along: corner.corner.bar) != nil {
-            let isTargeted: Bool
-            isTargeted = target?.corner == corner.corner
-            sections.append(("corner-\(corner.corner.tag)", frame.rect(of: corner.corner), isTargeted))
-        }
-        return sections
+        let edges = LayoutEdge.all.filter { measure.plan.region(along: $0) != nil }
+        let corners = frame.handledCorners.filter { frame.owners[$0]?.holdsPieces == true }
+        return edges.map { ("\($0.tag)", frame.rect(of: $0), target?.edge == $0) }
+            + corners.map { ("corner-\($0.tag)", frame.rect(of: $0), target?.corner == $0) }
     }
 
     private func placeTiles(
@@ -660,14 +649,7 @@ final class BrowserLayoutEditorCanvas: NSView {
     /// Where the carried `piece` would land in `measure`: its plate, its spot
     /// in a group, or the gap a field opens for it.
     private func landingFrame(of piece: LayoutPiece, in measure: Measure) -> CGRect? {
-        if let tile = measure.tiles.first(where: { $0.id == piece.tileID }) {
-            return tile.frame.shrunk(by: Self.plateInset)
-        }
-        if let group = session.drag?.target?.group.flatMap(measure.frames.placement(of:)),
-            let room = measure.frames.room(for: piece, in: group)
-        {
-            return room.shrunk(by: Self.plateInset)
-        }
+        if let landing = measure.frames.landing { return landing.shrunk(by: Self.plateInset) }
         for field in measure.frames.placements where field.piece.kind.holdsButtons {
             let held = measure.frames.heldButtons(of: field, in: measure.plan)
             if let button = held.first(where: { $0.held.id == piece.id }) { return button.frame }
@@ -750,7 +732,7 @@ final class BrowserLayoutEditorCanvas: NSView {
         let units = piece.controlColumns ?? piece.kind.bar?.standard ?? piece.units
         return CGSize(
             width: BrowserLayoutGrid.standard.span(max(1, Int(units))),
-            height: measure.frames.height(of: piece, form: .bar))
+            height: measure.frames.restingHeight(of: piece))
     }
 
     /// `size`, cut to no wider or taller than a carried piece draws under

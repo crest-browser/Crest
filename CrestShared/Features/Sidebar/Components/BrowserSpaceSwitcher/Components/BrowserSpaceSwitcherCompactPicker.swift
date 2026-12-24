@@ -20,8 +20,13 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     @Environment(\.self) private var environment
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
     private let appearance = BrowserDeviceAppearanceStore.shared
-    @State private var overflow = BrowserSpacePickerOverflow()
+    /// Which Spaces the lane hides at each end, as SwiftUI last heard.
+    @State private var scrolledOverflow = BrowserSpacePickerOverflow()
+    @State private var lane = SpacePickerLane()
     @State private var viewport = CGRect.zero
+
+    /// Which Spaces the lane hides at each end, for the arrows there.
+    private var overflow: BrowserSpacePickerOverflow { lane.overflow ?? scrolledOverflow }
 
     /// The picker's style with corners as round as the tabs' and pins'.
     private var shapedStyle: CrestSpaceIconPickerStyle {
@@ -88,6 +93,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
             }
             .frame(minWidth: allocation.scrollViewportWidth, alignment: .center)
         }
+        .environment(\.spacePickerLane, lane)
         // `.hidden` still reserves a legacy scrollbar on macOS. The flanking
         // buttons provide scrolling without requiring a horizontal gesture.
         .scrollIndicators(.never)
@@ -106,7 +112,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                 spaceCount: spaces.count, segmentWidth: segmentWidth, style: style
             )
         } action: { _, value in
-            overflow = value
+            scrolledOverflow = value
         }
     }
 
@@ -135,7 +141,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                     let color = wellTone.symbolOverride(
                         for: space, over: sidebar, groupTone: group,
                         selectorTone: index == selectedIndex ? selectorTone : nil,
-                        foreground: foreground, environment: environment)
+                        foreground: foreground)
                 else { return nil }
                 return (space.id, color)
             })
@@ -146,6 +152,10 @@ struct BrowserSpaceSwitcherCompactPicker: View {
         let title: LocalizedStringResource = forward ? "Show Next Spaces" : "Show Previous Spaces"
         return Button {
             guard let targetIndex, spaces.indices.contains(targetIndex) else { return }
+            if let mover = lane.mover {
+                mover.bring(targetIndex, to: forward ? .leading : .trailing, animation: scrollAnimation)
+                return
+            }
             withAnimation(scrollAnimation) {
                 reader.scrollTo(spaces[targetIndex].id, anchor: forward ? .leading : .trailing)
             }

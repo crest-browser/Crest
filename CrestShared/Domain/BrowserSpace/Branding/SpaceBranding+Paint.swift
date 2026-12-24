@@ -19,15 +19,6 @@ extension SpaceBranding {
 
     /// This look with its paint.
     var painted: PaintedLook { PaintedLook(look: self, paint: paint) }
-
-    // MARK: - Actions - Normalizing
-
-    /// This look with the core's branding rules applied, announcing the
-    /// readability and rendering vocabulary it needs, as a Space keeps it. A
-    /// core that cannot answer keeps the look as it is.
-    func normalized() -> SpaceBranding {
-        (try? CrestCore.answer(NormalizeBranding(branding: self)))?.branding ?? self
-    }
 }
 
 extension LookPaint: Hashable {

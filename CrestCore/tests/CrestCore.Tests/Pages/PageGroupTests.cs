@@ -93,6 +93,24 @@ public sealed class PageGroupTests {
     }
 
     [Fact]
+    public void AnExtensionsNewGroupStandsWhereItsFirstTabStood() {
+        var session = TwoSpaceSession();
+        var space = SpaceId(session["spaces"]![0]!);
+        var (app, engine, _, workspace, window) = PageHost(session);
+        using var disposal = app;
+        var pages = new[] { "one", "two", "three" }
+            .Select(name => LiveTab(app, engine, workspace, window, space, $"https://{name}.example/"))
+            .ToDictionary(live => live.Item1, live => live.Item2);
+        Guid[] Order() => [.. CurrentTabs(app, workspace, space).Select(tab => tab.Id)];
+        var before = Order();
+        var first = before.First(pages.ContainsKey);
+        Assert.NotEqual(first, before[^1]);
+
+        app.Report(engine, new PageGroupChanged(Guid.NewGuid(), window, "Work", TabGroupColor.Blue, IsCollapsed: false, [pages[first]]));
+        Assert.Equal(before, Order());
+    }
+
+    [Fact]
     public void TheDeviceStoreKeepsAPersistentSessionsGroupSoItsFolderMakesItAgainAfterARelaunch() {
         using var directory = new StorageDirectory();
         var group = Guid.NewGuid();

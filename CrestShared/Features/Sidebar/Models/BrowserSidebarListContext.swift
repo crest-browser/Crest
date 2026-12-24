@@ -175,7 +175,7 @@ struct BrowserSidebarListContext {
 
     /// The color the tab's page declares for itself, when it declares one.
     /// Reading it observes the page's theme.
-    @MainActor func siteThemeAccent(of tabID: UUID) -> BrowserTabIconAccent? {
+    @MainActor func siteThemeAccent(of tabID: UUID) -> TabIconAccent? {
         pageAccess.siteThemeIconAccent(runtimeAssignment(of: tabID))
     }
 

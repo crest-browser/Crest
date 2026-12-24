@@ -10,6 +10,9 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
 
     let slot: BrowserLayoutComponentSlot
 
+    @State private var reaches = BrowserLayoutAnswers<MeasureReach>(capacity: 4)
+    @State private var fits = BrowserLayoutAnswers<FitPinnedExtensions>(capacity: 4)
+
     private var model: BrowserRootModel { slot.context.model }
     private var context: BrowserLayoutPieceContext { slot.context }
     private var piece: LayoutPiece { slot.piece }
@@ -60,10 +63,9 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     /// locked.
     private func extensionReach(of space: SpaceModel) -> CGFloat {
         guard !context.sidebar.spaceAccess.isLocked(space) else { return 0 }
-        let reach = try? model.browser.core.query(
-            MeasureReach(
-                piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: pinCount(in: space)))
-        return CGFloat(reach ?? 0)
+        let query = MeasureReach(
+            piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: pinCount(in: space))
+        return CGFloat(reaches.answer(to: query, from: model.browser.core) ?? 0)
     }
 
     /// How many extensions `space` has pinned.
@@ -133,8 +135,9 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
         of pins: Int, on grid: BrowserLayoutGrid, columns: Int, inEditor: Bool = false
     ) -> BrowserPinnedExtensionArrangement {
         let unit = BrowserLayoutPlan.unit
-        let fit = try? model.browser.core.query(
-            FitPinnedExtensions(piece: piece, form: form.layoutForm, columns: columns, lines: lines, pins: pins))
+        let query = FitPinnedExtensions(
+            piece: piece, form: form.layoutForm, columns: columns, lines: lines, pins: pins)
+        let fit = fits.answer(to: query, from: model.browser.core)
         return BrowserPinnedExtensionArrangement(
             tile: CGSize(width: form.isRail ? unit : grid.column, height: unit),
             spacing: form.isRail ? BrowserLayoutPlan.gutter : grid.gap, wraps: !form.isAcross,

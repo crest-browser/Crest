@@ -273,8 +273,8 @@ button {
     /* The Mac's regular glass over a dark look, as B15's Show more tabs. */
     --sidebar-glass: var(--crest-material-thin-dark);
     --sidebar-glass-hover: color-mix(in srgb, var(--sidebar-glass), white calc(var(--crest-opacity-hover) * 100%));
-    /* A tinted folder title over a dark look: its face lifted toward white
-     (BrandColor.folderTitleColor(onDarkBackground: true)). */
+    /* A tinted folder title over a dark look: its face lifted toward white,
+     as the core's FolderInk works it out. */
     --folder-title-mix: 73%;
     --folder-title-lift: white;
 }
@@ -4473,10 +4473,17 @@ embed.page-frame {
     font: var(--crest-type-note);
 }
 
-/* The palette in place takes the column's width, up to the card's most. */
+/* The palette in place takes the column's width, up to the card's most. It
+   fades out while the window's own palette stands over it, whose glass would
+   show its field and list. */
 .palette-card.embedded {
     width: 100%;
     max-width: 720px;
+    transition: opacity var(--crest-interaction-duration, var(--crest-row-surface-duration)) ease-in-out;
+}
+
+.palette-card.embedded.obscured {
+    opacity: 0;
 }
 
 /* Under the overlay palette it blurs nothing but the Space's smooth banner,

@@ -52,6 +52,13 @@ struct BrowserLayoutGrid: Equatable, Sendable {
         self.gap = gap
     }
 
+    /// The columns as the core stands a window on them.
+    init(_ grid: LayoutGrid) {
+        count = grid.count
+        column = CGFloat(grid.column)
+        gap = CGFloat(grid.gap)
+    }
+
     /// Columns `column` wide with `gap` between them, as a piece standing in
     /// some of them measures them.
     init(column: CGFloat, gap: CGFloat) {

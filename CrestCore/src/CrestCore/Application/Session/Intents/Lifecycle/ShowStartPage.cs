@@ -59,7 +59,7 @@ public sealed record ShowStartPage(Guid WorkspaceId, Guid WindowId, Guid SpaceId
     /// tab opened from `current`, or `space` itself when it already does.
     private static SpaceState Moved(BrowserTabCollection edited, SpaceState space, Guid draft, NewTabPosition position,
         Guid? current, bool joinsFolder, DateTimeOffset now) {
-        edited.Reposition(draft, position, current, now);
+        edited.MoveToPosition(draft, position, current, now);
         if (joinsFolder && current is { } source)
             edited.JoinFolderOf(source, draft, now, savesInSavedFolder: true, followsOrigin: position.PlacesAfterCurrent);
         return edited.TabStates.Select(tab => (tab.Id, tab.FolderId)).SequenceEqual(space.Tabs.Select(tab => (tab.Id, tab.FolderId)))

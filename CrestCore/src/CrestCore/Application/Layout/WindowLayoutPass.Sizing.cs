@@ -6,21 +6,24 @@ internal sealed partial class WindowLayoutPass {
     #region Actions - Sizing
 
     /// How each component of `edges`, of the corners' own rows and of the band
-    /// for the window's own buttons sizes where it stands, and each button the address fields among them hold,
-    /// the Site Controls `route` asks from included. The pinned tabs are left
-    /// out: how far they reach is each Space's own.
+    /// for the window's own buttons sizes where it stands, and each button the
+    /// address fields among them hold, the Site Controls `route` asks from
+    /// included. The pinned tabs are left out: how far they reach is each
+    /// Space's own.
     private IReadOnlyList<LayoutComponentSizing> Sizings(
         IReadOnlyList<LayoutEdgePlacement> edges, IReadOnlyList<LayoutCornerPlacement> corners, LayoutPiece? route) {
         List<LayoutComponentSizing> sizings = [];
         void Stand(IEnumerable<LayoutPiece> pieces, LayoutForm form, LayoutGridFacts grid, bool spansRows = false,
             bool sharesBar = false, bool inSide = false) {
             var where = new LayoutSizingFacts(form, IsHeld: false, grid, spansRows, sharesBar, inSide, InEditor: false, PinReach: null, facts.Drawing);
+            // A held button stands across its field, wherever the field does.
+            var held = where with { Form = LayoutForm.Row, IsHeld = true, InSide = false };
             foreach (var piece in pieces) {
-                if (!piece.Kind.Role.StandsAsPins) sizings.Add(new(piece.Id, piece.Component.Sizing(where)));
+                if (!piece.Kind.Role.StandsAsPins) sizings.Add(new(piece.Id, where, piece.Component.Sizing(where)));
                 if (form.IsRail) continue;
                 var asking = piece.Id == route?.Id ? piece.Component.AskingSiteControls : null;
-                foreach (var held in (piece.Holds ?? []).Concat(asking is null ? [] : [asking]))
-                    sizings.Add(new(held.Id, held.Standing().Component.Sizing(where with { IsHeld = true })));
+                foreach (var button in (piece.Holds ?? []).Concat(asking is null ? [] : [asking]))
+                    sizings.Add(new(button.Id, held, button.Standing().Component.Sizing(held)));
             }
         }
         foreach (var edge in edges) {

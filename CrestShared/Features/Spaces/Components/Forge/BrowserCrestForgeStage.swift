@@ -17,9 +17,9 @@ struct BrowserCrestForgeStage: View {
     let shuffle: () -> Void
     let undo: () -> Void
     /// Shows a step of the Forge, for a color whose part the crest doesn't draw.
-    let openStep: (BrowserCrestStudioStep) -> Void
+    let openStep: (CrestStudioStep) -> Void
 
-    @State private var openLayer: BrowserCrestForgeLayer?
+    @State private var openLayer: CrestLayer?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deviceColorScheme) private var deviceColorScheme
 
@@ -58,6 +58,13 @@ struct BrowserCrestForgeStage: View {
     /// it then stands to the leading side of; alone, it stands in the middle.
     private var showsSwatches: Bool {
         showsCrestColors && branding.iconStyle == .layeredCrest
+    }
+
+    /// The layers whose colors the stage shows: every layer of a crest, drawn
+    /// or not, or an icon's one figure.
+    private var layers: [CrestLayerPaint] {
+        let layers = branding.choices.crestLayers
+        return branding.iconStyle == .layeredCrest ? layers : layers.filter(\.layer.isIconFigure)
     }
 
     private var wideStage: some View {
@@ -112,7 +119,7 @@ struct BrowserCrestForgeStage: View {
     /// The crest's parts' colors in columns of `columnWidth`.
     private func swatches(columnWidth: CGFloat) -> some View {
         swatchGroup(branding.iconStyle.title) {
-            ForEach(BrowserCrestForgeLayer.shown(by: branding)) { layer in
+            ForEach(layers, id: \.layer) { layer in
                 layerSwatch(layer, columnWidth: columnWidth)
             }
         }
@@ -161,15 +168,14 @@ struct BrowserCrestForgeStage: View {
         }
     }
 
-    private func layerSwatch(_ layer: BrowserCrestForgeLayer, columnWidth: CGFloat) -> some View {
-        let isDrawn = layer.isDrawn(by: branding)
+    private func layerSwatch(_ paint: CrestLayerPaint, columnWidth: CGFloat) -> some View {
+        let layer = paint.layer
         return BrowserCrestForgeSwatch(
-            title: layer.title(in: branding), fill: branding.forgeFill(of: layer), isDrawn: isDrawn,
-            hint: isDrawn ? nil : layer.enablingHint(for: branding), isOpen: openLayer == layer,
-            columnWidth: columnWidth
+            title: paint.title, fill: paint.fill, isDrawn: paint.isDrawn,
+            hint: paint.isDrawn ? nil : paint.enablingHint, isOpen: openLayer == layer, columnWidth: columnWidth
         ) {
             // A part the crest doesn't draw opens the step that adds it.
-            if isDrawn { openLayer = layer } else { openStep(layer.enablingStep(for: branding)) }
+            if paint.isDrawn { openLayer = layer } else { openStep(paint.enablingStep) }
         }
         .crestPopover(
             isPresented: Binding(get: { openLayer == layer }, set: { if !$0, openLayer == layer { openLayer = nil } }),
@@ -177,8 +183,11 @@ struct BrowserCrestForgeStage: View {
         ) {
             CrestColorPopover(
                 fill: Binding(
-                    get: { branding.forgeFill(of: layer).picked },
-                    set: { branding.setForgeFill($0, of: layer) })
+                    get: { branding.choices.crestLayers[layer.slot].fill.picked },
+                    set: {
+                        branding = branding.edited(
+                            by: .crestLayerFillEdit(CrestLayerFillEdit(layer: layer, fill: $0)))
+                    })
             )
             .presentationCompactAdaptation(.popover)
         }
@@ -188,11 +197,11 @@ struct BrowserCrestForgeStage: View {
 /// One color on the stage, named by what it paints. A part the crest doesn't
 /// draw shows its color faintly, says on hover how to add it, and leads there.
 private struct BrowserCrestForgeSwatch: View {
-    let title: LocalizedStringResource
+    let title: String
     /// What the part wears: one color, or a gradient.
     let fill: DrawnFill
     var isDrawn = true
-    var hint: LocalizedStringResource? = nil
+    var hint: String? = nil
     let isOpen: Bool
     let columnWidth: CGFloat
     let open: () -> Void
