@@ -383,7 +383,6 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     shuffle: Shuffle,
     "plus.magnifyingglass": ZoomIn,
     "minus.magnifyingglass": ZoomOut,
-    "1.magnifyingglass": Search,
     "text.magnifyingglass": TextSearch,
     "chevron.up": ChevronUp,
     "chevron.backward.2": ChevronsLeft,

@@ -103,6 +103,10 @@ export class DrawnSymbol {
             "M2.5 1.4h7M1.7 3h8.6M6.1 10.4H1V4.7h10v1.1m-1.9.6v4.8M6.7 8.8h4.8",
         ),
         DrawnSymbol.outline("rectangle.stack.badge.minus", "M2.5 1.4h7M1.7 3h8.6M6.1 10.4H1V4.7h10v1.1M6.7 8.8h4.8"),
+        DrawnSymbol.outline(
+            "1.magnifyingglass",
+            "M10.5 10.5 8.35 8.35M9.5 5.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4.7 4.45l.95-.7v3.5",
+        ),
         DrawnSymbol.outline("rectangle.badge.minus", "M6.1 10H1V2h10v3.4M6.7 8.7h4.8"),
         DrawnSymbol.filled(
             "rectangle.inset.filled.and.person.filled",
