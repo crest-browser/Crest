@@ -86,7 +86,7 @@ struct BrowserLayoutStripEntry: View {
                     highlight: highlight, cornerRadius: BrowserLayoutPlan.chipRadius,
                     glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), namesLitPart: false
                 )
-                .frame(minWidth: BrowserSidebarTabDrop.partsReach, maxWidth: .infinity)
+                .frame(minWidth: CGFloat(DesignLayout.sidebarDropPartsReach), maxWidth: .infinity)
                 .frame(height: BrowserLayoutGrid.plateHeight)
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }

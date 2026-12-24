@@ -113,9 +113,9 @@ final class BrowserSidebarReorderGeometry {
     /// The measures the sidebar draws its rows by, which the core aims with.
     private static let metrics = CarryMetrics(
         rowHeight: CrestLayout.sidebarRowHeight, folderIndent: BrowserFolderLayout.contentIndent,
-        previewRowHeight: BrowserTabDragPreviewLayout.rowSize.height, partsReach: BrowserSidebarTabDrop.partsReach,
-        partLength: BrowserSidebarTabDrop.partLength, floatingPartSize: BrowserSidebarTabDrop.floatingPartSize,
-        floatingGap: CrestSpacing.small)
+        previewRowHeight: BrowserTabDragPreviewLayout.rowSize.height,
+        partsReach: Double(DesignLayout.sidebarDropPartsReach), partLength: Double(DesignLayout.sidebarDropPartLength),
+        floatingPartSize: Double(DesignLayout.sidebarFloatingDropPartSize), floatingGap: CrestSpacing.small)
 
     // MARK: - Variables
 

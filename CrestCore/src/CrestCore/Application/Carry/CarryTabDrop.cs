@@ -14,10 +14,12 @@ internal sealed record CarryTabDrop(CarryRowId Row, Guid TabId, int? MemberIndex
     private IReadOnlyList<CarryTabPart> Candidates {
         get {
             int before = MemberIndex ?? 0;
-            CarryTabPart leading = new(TabId, MakesFolder: false, Index: before, Slots: MemberCount + 1, CarriedSlot: before);
+            var split = MemberCount > 1 ? SidebarChromeLabel.DropJoinsSplit : SidebarChromeLabel.DropMakesSplit;
+            CarryTabPart leading = new(TabId, MakesFolder: false, Index: before, Slots: MemberCount + 1, CarriedSlot: before, split);
             CarryTabPart trailing = new(TabId, MakesFolder: false, Index: MemberIndex + 1, Slots: MemberCount + 1,
-                CarriedSlot: MemberIndex + 1 ?? MemberCount);
-            CarryTabPart folder = new(TabId, MakesFolder: true, Index: null, Slots: 0, CarriedSlot: 0);
+                CarriedSlot: MemberIndex + 1 ?? MemberCount, split);
+            CarryTabPart folder = new(TabId, MakesFolder: true, Index: null, Slots: 0, CarriedSlot: 0,
+                SidebarChromeLabel.DropMakesFolder);
             return Folds ? [leading, folder, trailing] : [leading, trailing];
         }
     }

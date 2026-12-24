@@ -25,12 +25,9 @@ enum BrowserSidebarTabDrop {
         let slots: Int
         /// Where the lift stands among those tabs.
         let carriedSlot: Int
-
         /// What letting go over the part makes, as the part and the bubble
         /// under the carried tab name it.
-        var title: LocalizedStringResource {
-            makesFolder ? "New Folder" : slots > 2 ? "Add to Split" : "Split"
-        }
+        let label: SidebarChromeLabel
     }
 
     /// Where the parts of a row too short across for them float out of it,
@@ -73,17 +70,6 @@ enum BrowserSidebarTabDrop {
             parts[lit]
         }
     }
-
-    // MARK: - Static Variables
-
-    /// The least the parts reach across a narrow chip, about its middle, so a
-    /// pointer can pick between them.
-    static let partsReach: CGFloat = 120
-    /// The least room across a row each part needs to lie on it, its picture
-    /// and the room around it; a row with less for each floats its parts out.
-    static let partLength: CGFloat = 44
-    /// How big each part stands, square, floated out of its row.
-    static let floatingPartSize: CGFloat = 40
 }
 
 extension BrowserSidebarTabDrop.Part {
@@ -93,7 +79,7 @@ extension BrowserSidebarTabDrop.Part {
     init(_ part: CarryTabPart) {
         self.init(
             tabID: part.tabID, makesFolder: part.makesFolder, index: part.index, slots: part.slots,
-            carriedSlot: part.carriedSlot)
+            carriedSlot: part.carriedSlot, label: part.label)
     }
 }
 

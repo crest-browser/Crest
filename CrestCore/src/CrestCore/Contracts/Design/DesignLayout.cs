@@ -13,8 +13,19 @@ public sealed class DesignLayout {
     public const int SidebarFaviconMinimumRadius = 2;
     public const double SidebarFaviconRadiusRatio = 0.2;
     public const int SidebarLiftTileSize = 52;
+    public const int SidebarLiftFaviconSize = 32;
     public const int SidebarLiftCardWidth = 240;
     public const int SidebarLiftCardHeight = 160;
+
+    /// The least the parts a carried tab may land on reach across a narrow
+    /// chip, about its middle.
+    public const int SidebarDropPartsReach = 120;
+
+    /// The least room across a row each of those parts needs to lie on it.
+    public const int SidebarDropPartLength = 44;
+
+    /// How big each of those parts stands, square, floated out of its row.
+    public const int SidebarFloatingDropPartSize = 40;
 
     /// Height of the determinate progress line across a page waiting for paint.
     public const int PageLoadingProgressHeight = 2;

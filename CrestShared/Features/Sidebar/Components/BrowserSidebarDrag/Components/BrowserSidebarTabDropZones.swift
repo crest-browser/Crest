@@ -143,7 +143,7 @@ struct BrowserSidebarTabDropPartLabel: View {
             HStack(spacing: CrestSpacing.small) {
                 BrowserSidebarTabDropPartPicture(part: part)
                 if isLit && isNamed {
-                    Text(part.title)
+                    Text(part.label.text)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
                         .fixedSize()
