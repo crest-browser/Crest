@@ -4,6 +4,11 @@ import CoreGraphics
 enum BrowserSettingsLayout {
     static let sidebarWidth = CGFloat(DesignLayout.settingsSidebarWidth.points)
     static let sidebarIconSize: CGFloat = 24
+    /// The narrowest a page beside the sidebar is laid out.
+    static let minimumPageWidth: CGFloat = 320
+    /// The narrowest Settings is laid out, the sidebar and a page with the
+    /// line between them. In less room it scrolls sideways.
+    static let minimumWidth = sidebarWidth + 1 + minimumPageWidth
     static let maximumReadableContentWidth: CGFloat = 700
     /// The width of a settings page's one column of grouped rows.
     static let formColumnWidth = CGFloat(DesignLayout.settingsFormWidth.points)

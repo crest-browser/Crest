@@ -19,6 +19,9 @@ struct BrowserSettingsView: View {
     @Bindable var tabState: BrowserSettingsTabState
     let tabAssignment: BrowserTabRuntimeAssignment?
 
+    /// Whether Settings has less room than its narrowest layout takes.
+    @State private var isCramped = false
+
     init(
         browser: BrowserStore,
         window: BrowserStore,
@@ -47,21 +50,24 @@ struct BrowserSettingsView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
-                .frame(width: BrowserSettingsLayout.sidebarWidth)
-            Divider()
-
-            // The page stays built while its Space is off screen, as a webpage
-            // does, so switching to this Space doesn't rebuild the form.
-            page
-                .id(tabState.navigation.selection)
-                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+        Group {
+            if isCramped {
+                ScrollView(.horizontal) {
+                    columns.frame(width: BrowserSettingsLayout.minimumWidth)
+                }
+            } else {
+                columns
+            }
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(CrestBrandTheme.canvas)
         .tint(CrestBrandTheme.accent)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < BrowserSettingsLayout.minimumWidth
+        } action: {
+            isCramped = $0
+        }
         .environment(\.browserSettingsTabState, tabState)
         .environment(\.browserSettingsIsTab, true)
         .environment(\.browserSettingsUsesLiveSidebar, usesLiveSidebar)
@@ -92,6 +98,21 @@ struct BrowserSettingsView: View {
             if case .space(let id) = tabState.navigation.selection, !ids.contains(id) {
                 tabState.navigation.selection = .destination(.general)
             }
+        }
+    }
+
+    /// The list of pages beside the one picked.
+    private var columns: some View {
+        HStack(spacing: 0) {
+            BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
+                .frame(width: BrowserSettingsLayout.sidebarWidth)
+            Divider()
+
+            // The page stays built while its Space is off screen, as a webpage
+            // does, so switching to this Space doesn't rebuild the form.
+            page
+                .id(tabState.navigation.selection)
+                .frame(minWidth: BrowserSettingsLayout.minimumPageWidth, maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
