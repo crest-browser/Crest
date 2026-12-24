@@ -66,11 +66,6 @@ export class SpaceBoardPace {
         return { ...timing, duration: timing.duration * this.length, delay };
     }
 
-    /** `timing` for what changes place or size, or null where motion is reduced and it takes its new one at once. */
-    public travel(timing: Timing): Timing | null {
-        return this.reducesMotion ? null : timing;
-    }
-
     /** `timing` as CSS transitions of `properties`, or none for a change that jumps. */
     public static transition(properties: readonly string[], timing: Timing | null): string {
         if (!timing) return "none";

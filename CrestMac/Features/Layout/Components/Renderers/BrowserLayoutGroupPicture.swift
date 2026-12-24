@@ -90,7 +90,8 @@ struct BrowserLayoutGroupPicture: View {
             .anchorPreference(key: BrowserLayoutGroupPictureButton.LiftKey.self, value: .bounds) {
                 guard isLifted else { return nil }
                 return BrowserLayoutGroupPictureButton.Lift(
-                    button: button, isPicked: button.id == picked, place: $0, travel: drag?.translation ?? .zero)
+                    button: button, isPicked: button.id == picked, isCarried: drag != nil, place: $0,
+                    travel: drag?.translation ?? .zero)
             }
             .contentShape(.rect)
             .commandHelp(button.part.command, titled: String(localized: button.part.title))

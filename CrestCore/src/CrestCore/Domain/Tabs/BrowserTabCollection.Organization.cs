@@ -171,7 +171,9 @@ public sealed partial class BrowserTabCollection {
         if (inPlaceOf is not null) members = [.. requested.Select(id => members.Single(t => t.Id == id))];
         var memberIds = members.Select(t => t.Id).ToHashSet();
         var remaining = tabs.Where(t => !memberIds.Contains(t.Id)).ToList();
-        var nextFolders = tree.PreserveOrder(memberIds, tabs);
+        // The tab the new folder takes the place of stays there, in it, so an
+        // empty folder before that tab stays before it.
+        var nextFolders = tree.PreserveOrder([.. memberIds.Where(id => id != inPlaceOf)], tabs);
         var remainingTree = new FolderTree(nextFolders);
         var anchor = beforeFolder is { } target ? remainingTree.TabAnchor(target, remaining) : before;
         if (anchor is { } a && (memberIds.Contains(a) || !remaining.Any(t => t.Id == a && t.Placement == location)))
