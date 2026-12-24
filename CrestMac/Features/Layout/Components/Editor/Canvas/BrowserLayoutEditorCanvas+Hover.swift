@@ -16,9 +16,10 @@ extension BrowserLayoutEditorCanvas {
             setMoveHovered(false)
             return
         }
-        // The piece being sized keeps its grabbers and chip, which follow
-        // its edges as they snap.
+        // The piece being sized keeps its badge, grabbers and chip, which
+        // follow its edges as they snap.
         if resizing != nil {
+            placeBadge()
             placeGrips()
             placeChip()
             return
