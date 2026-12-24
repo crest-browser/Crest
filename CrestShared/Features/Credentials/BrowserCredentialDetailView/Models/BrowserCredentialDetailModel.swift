@@ -1,5 +1,4 @@
 import Foundation
-import LocalAuthentication
 import Observation
 
 // MARK: - Types
@@ -425,18 +424,9 @@ final class BrowserCredentialDetailModel {
             && credential.descriptor.spaceID == descriptor.spaceID
     }
 
+    /// Declining to authenticate says nothing.
     private func handleAccessError(_ error: Error) {
-        guard !Self.isAuthenticationCancellation(error) else { return }
+        guard (error as? BrowserCredentialSensitiveAccessError) != .authenticationDenied else { return }
         errorMessage = Self.accessFailureMessage
-    }
-
-    private static func isAuthenticationCancellation(_ error: Error) -> Bool {
-        guard let error = error as? LAError else { return false }
-        return switch error.code {
-        case .userCancel, .appCancel, .systemCancel:
-            true
-        default:
-            false
-        }
     }
 }
