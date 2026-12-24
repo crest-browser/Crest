@@ -11,6 +11,12 @@
       "category": "fixed",
       "message": "The window buttons stay still when the sidebar shakes at its narrowest width.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-edge-right-to-left",
+      "category": "fixed",
+      "message": "In a right-to-left window, the sidebar’s edge and the dividers between split cards can be dragged where they are drawn.",
+      "platforms": ["mac", "ios"]
     }
   ]
 }

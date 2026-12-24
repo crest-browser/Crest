@@ -72,10 +72,10 @@ struct BrowserRootShellControls: View {
             floor: model.sidebarFloor,
             hitFloor: model.sidebarHitFloor
         )
+        // Towards the trailing edge, as SwiftUI mirrors an offset itself.
         .offset(
-            x: layoutDirection.leadingOffset(
-                (cardInset + model.sidebarWidth - BrowserRootMetrics.sidebarResizeHandleOffset)
-                    * (sidebarEdge == .leading ? 1 : -1)))
+            x: (cardInset + model.sidebarWidth - BrowserRootMetrics.sidebarResizeHandleOffset)
+                * (sidebarEdge == .leading ? 1 : -1))
     }
 
     /// How wide the collapsed sidebar's reveal strip is, as Settings sets it.
