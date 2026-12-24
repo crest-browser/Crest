@@ -151,10 +151,28 @@ struct BrowserLayoutEditorView: View {
             }
         }
         .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
+        .overlayPreferenceValue(BrowserLayoutGroupPictureButton.LiftKey.self) { lift in
+            if let lift { liftedButton(lift) }
+        }
         // Everything here stands on the Space's colours, so it wears the
         // Space's ink, as the sidebar does.
         .modifier(SpacePagerColorScheme(spaces: pieces.sidebar.availableSpaces, shown: model.browser.shownSpace))
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.shown)
+    }
+
+    /// The button carried in a group's picture, where the pointer has it. Both
+    /// its place and the pointer count from the left, whichever way the window
+    /// reads.
+    private func liftedButton(_ lift: BrowserLayoutGroupPictureButton.Lift) -> some View {
+        GeometryReader { proxy in
+            let place = proxy[lift.place]
+            BrowserLayoutGroupPictureButton(button: lift.button, isPicked: lift.isPicked, size: place.size)
+                .environment(\.layoutDirection, layoutDirection)
+                .offset(x: place.minX + lift.travel.width, y: place.minY + lift.travel.height)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// Puts one thing away, or closes the editor once nothing is left to.

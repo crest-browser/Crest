@@ -359,9 +359,11 @@
         align-items: center;
     }
 
+    /* From left to right whichever way the interface reads. */
     .media-playback {
         grid-column: 2;
         display: flex;
+        direction: ltr;
         align-items: center;
         gap: var(--crest-space-small);
     }

@@ -56,6 +56,9 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// The page a Quick Window in front shows, which the page commands act on
     /// in place of the browser window's; nil in a browser window.
     var quickWindowPage: BrowserPage?
+    /// Whether a person pressed keys for the command, rather than picking it
+    /// in a menu, the palette or a button.
+    var fromKeys = false
     /// Which way the cards are laid out, for the commands that name a side of
     /// the screen. Only the split-card moves read it; see
     /// `BrowserSplitCardMoveDirection`.
@@ -184,7 +187,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     func select(_ selection: NumberedSelection) {
         let spaceID = browser.selectedSpaceID
         selection.select(on: self)
-        if browser.selectedSpaceID != spaceID { chrome.requestSpaceShortcutSidebar() }
+        if browser.selectedSpaceID != spaceID { showSpaceForShortcut() }
     }
 
     /// The page the page commands act on: a Quick Window's in front, or else
@@ -845,6 +848,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             guard browser.selectAdjacentSpace(direction) != nil else { return }
             pages.selectSpace(accessController: spaceAccess)
         }
+        showSpaceForShortcut()
+    }
+
+    /// Lets a hidden sidebar show the Space that keys moved the window to. A
+    /// Space picked in a menu or the palette leaves the sidebar hidden.
+    private func showSpaceForShortcut() {
+        guard fromKeys else { return }
         chrome.requestSpaceShortcutSidebar()
     }
 

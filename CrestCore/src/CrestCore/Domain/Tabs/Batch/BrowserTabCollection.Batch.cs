@@ -211,10 +211,8 @@ public sealed partial class BrowserTabCollection {
         if (!target.Placement.HoldsFolders || target.FolderId is not null || target.SplitGroupId is not null
             || target.Content.IsStartPage)
             throw new Rejected(new InvalidFolderPlacement());
-        Guid[] wrapped = [target.Id, .. selection.MemberIds];
-        OrderSelected(wrapped);
         MakeFolder(folder, target.Placement, title, color, isGroup);
-        FileTabs(wrapped, target.Placement, folder, now);
+        FileTabs([target.Id, .. selection.MemberIds], target.Placement, folder, now, inPlaceOf: target.Id);
     }
 
     /// Moves each selected root into `folder` or to the top level of

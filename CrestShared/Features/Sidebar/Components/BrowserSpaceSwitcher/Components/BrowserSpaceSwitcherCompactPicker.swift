@@ -157,6 +157,9 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                     height: style.height
                 )
                 .contentShape(.rect)
+                // The sidebar's own ink reaches the arrow, so the button
+                // style leaves it as strong where it does nothing.
+                .opacity(targetIndex == nil ? CrestOpacity.disabledGlyph : 1)
         }
         .buttonStyle(.borderless)
         .disabled(targetIndex == nil)

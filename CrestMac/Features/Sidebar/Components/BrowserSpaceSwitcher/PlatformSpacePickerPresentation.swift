@@ -51,7 +51,10 @@ final class SpacePickerPresentationView: NSView {
     private var activeTransition: SpacePagerSettlement?
     private var isObserving = false
     private var connectionScheduled = false
+    /// How wide the lane and the Spaces in it were when the shown Space was
+    /// last centered.
     private var lastViewportWidth: CGFloat = 0
+    private var lastContentWidth: CGFloat = 0
     private var needsInitialPosition = true
 
     override init(frame frameRect: NSRect) {
@@ -82,15 +85,20 @@ final class SpacePickerPresentationView: NSView {
     }
 
     /// The Spaces keep their width as the lane they scroll in narrows, so only
-    /// the lane says that it did.
-    @objc private func viewportDidResize(_ notification: Notification) {
+    /// the lane says that it did. What the lane scrolls widens for a new Space
+    /// only once that Space has been drawn here, so it says so itself.
+    @objc private func laneDidResize(_ notification: Notification) {
         keepSelectionInView()
     }
 
-    /// Centers the shown Space again once the lane has another width.
+    /// Centers the shown Space again once the lane, or what it scrolls, has
+    /// another width.
     private func keepSelectionInView() {
-        guard let clipView, lastViewportWidth != clipView.bounds.width else { return }
+        guard let clipView else { return }
+        let contentWidth = clipView.documentView?.frame.width ?? 0
+        guard lastViewportWidth != clipView.bounds.width || lastContentWidth != contentWidth else { return }
         lastViewportWidth = clipView.bounds.width
+        lastContentWidth = contentWidth
         needsInitialPosition = true
         if let snapshot = lastSnapshot, snapshot.phase == .idle {
             receive(snapshot)
@@ -99,14 +107,14 @@ final class SpacePickerPresentationView: NSView {
 
     private func follow(_ clipView: NSClipView?) {
         guard self.clipView !== clipView else { return }
-        if let previous = self.clipView {
-            NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: previous)
-        }
+        NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
         self.clipView = clipView
         guard let clipView else { return }
-        clipView.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(viewportDidResize), name: NSView.frameDidChangeNotification, object: clipView)
+        for view in [clipView, clipView.documentView].compactMap(\.self) {
+            view.postsFrameChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(laneDidResize), name: NSView.frameDidChangeNotification, object: view)
+        }
     }
 
     func update(
@@ -193,11 +201,10 @@ final class SpacePickerPresentationView: NSView {
         drawHighlight(at: snapshot.position)
 
         if snapshot.phase == .idle {
-            if let scrollSegment, previous?.phase != .idle,
+            if let scrollSegment, !needsInitialPosition, previous?.phase != .idle,
                 snapshot.destinationID == scrollSegment.destinationID
             {
                 advanceScroll(scrollSegment, position: snapshot.position)
-                needsInitialPosition = false
             } else if needsInitialPosition || previous == nil || previous?.position != snapshot.position
                 || previous?.phase != .idle
             {
@@ -410,6 +417,7 @@ final class SpacePickerPresentationView: NSView {
         highlight.removeAllAnimations()
         groupOutline.removeAllAnimations()
         lastViewportWidth = 0
+        lastContentWidth = 0
         needsInitialPosition = true
     }
 }

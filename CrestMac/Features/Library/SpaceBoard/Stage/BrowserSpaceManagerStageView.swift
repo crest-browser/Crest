@@ -393,7 +393,7 @@ final class BrowserSpaceManagerStageView: NSView {
                 if index == editedIndex {
                     zPosition = 1
                 } else {
-                    offset = CGPoint(x: 0, y: viewport.height)
+                    offset = motion.fades ? .zero : CGPoint(x: 0, y: viewport.height)
                     opacity = 0
                     isAway = true
                     delay = motion.fallDelay(atDistance: abs(index - editedIndex))
@@ -414,7 +414,7 @@ final class BrowserSpaceManagerStageView: NSView {
             if let id, lifted.contains(id) { zPosition = Self.carriedZPosition }
             piece.isAway = isAway
             piece.layer?.zPosition = zPosition
-            piece.move(to: offset, at: time, along: spring, after: delay)
+            piece.move(to: offset, at: time, along: motion.travel(spring), after: delay)
             piece.fade(to: opacity, at: time, along: spring, after: delay)
         }
 
@@ -515,16 +515,16 @@ final class BrowserSpaceManagerStageView: NSView {
         board.addSubview(piece, positioned: .above, relativeTo: scrollView)
         piece.lie(at: settingsFrame)
         piece.fade(to: 0, at: 0, along: nil)
-        piece.grow(to: CrestMotion.entranceScale, at: 0, along: nil)
+        let motion = BrowserSpaceManagerStageMotion(pace: scene.pace)
+        piece.grow(to: CrestMotion.entranceScale.unlessReducingMotion(motion.fades), at: 0, along: nil)
         piece.layoutSubtreeIfNeeded()
         settings = piece
         settingsSpaceID = id
 
         let time = CACurrentMediaTime()
-        let spring = BrowserSpaceManagerStageMotion(pace: scene.pace).focus
         let delay = max(0, CrestMotion.spaceManagerSettingsDelay - (time - asked))
-        piece.fade(to: 1, at: time, along: spring, after: delay)
-        piece.grow(to: 1, at: time, along: spring, after: delay)
+        piece.fade(to: 1, at: time, along: motion.focus, after: delay)
+        piece.grow(to: 1, at: time, along: motion.travel(motion.focus), after: delay)
         piece.playIfNeeded(from: time, step: frameStep)
         scheduleFinish()
     }

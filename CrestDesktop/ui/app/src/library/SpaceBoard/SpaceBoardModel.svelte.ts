@@ -240,7 +240,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
     /** How the card under a group grows and shrinks as a Space joins it or leaves. */
     public get trayTransition(): string {
         return [
-            SpaceBoardPace.transition(["width"], motion.collection),
+            SpaceBoardPace.transition(["width"], this.pace.travel(motion.collection)),
             SpaceBoardPace.transition(["opacity"], motion.spaceManagerFocus),
         ].join(", ");
     }
@@ -362,7 +362,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
     /** How the card's place moves: with the pointer while carried, else on the collection's spring as the order changes. */
     public placeTransition(spaceId: string): string {
         if (this.drag.carried.includes(spaceId)) return "none";
-        return SpaceBoardPace.transition(["transform"], motion.collection);
+        return SpaceBoardPace.transition(["transform"], this.pace.travel(motion.collection));
     }
 
     /** Where the card of `spaceId` stacks: carried or settling above every card, the edited one above the rest. */
@@ -406,13 +406,14 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
     /**
      * How the card at `index` stands while a Space's settings show
      * (`BrowserSpaceBoardFocusPath`): that card in the board's first place,
-     * wherever the board was scrolled, and every other dropped below the board.
+     * wherever the board was scrolled, and every other dropped below the
+     * board, or fading where it stands where motion is reduced.
      */
     public focusOffset(index: number): string {
         const edited = this.editedIndex;
         if (edited === null) return "0px 0px";
         if (index === edited) return `${this.scroll - index * this.stride}px 0px`;
-        return `0px ${this.height}px`;
+        return this.pace.reducesMotion ? "0px 0px" : `0px ${this.height}px`;
     }
 
     /** Whether the card at `index` dropped away below the board for another Space's settings. */
@@ -421,8 +422,12 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
         return edited !== null && index !== edited;
     }
 
-    /** How the card at `index` moves for a Space's settings, nearer cards dropping away first. */
+    /**
+     * How the card at `index` moves for a Space's settings, nearer cards
+     * dropping away first, or only fades where motion is reduced.
+     */
     public focusTransition(index: number): string {
+        if (this.pace.reducesMotion) return SpaceBoardPace.transition(["opacity"], motion.reducedMotionFade);
         const edited = this.editedIndex;
         const delay =
             edited !== null && index !== edited ? (Math.abs(index - edited) - 1) * motion.spaceBoardDealStagger : 0;
