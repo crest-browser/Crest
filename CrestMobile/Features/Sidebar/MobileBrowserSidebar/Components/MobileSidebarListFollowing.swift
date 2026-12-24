@@ -38,7 +38,7 @@ struct MobileSidebarListFollowing: ViewModifier {
             listIsOnScreen: listIsOnScreen,
             isShown: listIsOnScreen && context.window.shownSpaceID == context.space.id,
             shownTabID: shownTab?.id,
-            shownTabHasRow: shownTab.map { MobileSidebarListState.hasRow($0, as: openTabsLook) } ?? false,
+            shownTabHasRow: shownTab.map { MobileSidebarListState.hasRow($0) } ?? false,
             showsSavedTabs: context.showsSavedTabs,
             openTabsLook: openTabsLook,
             isHalfFolded: foldShowsCards,

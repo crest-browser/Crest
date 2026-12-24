@@ -224,6 +224,9 @@ final class BrowserSidebarReorderGeometry {
     /// Scroll content origins snapshotted while a lift is in flight, shifted
     /// uniformly by `scrollableContentDidMove(in:by:)`; nil at rest.
     private var frozenScrollContentOrigins: [UUID: CGPoint]?
+    /// Where each Space's list last laid out its line of cards, in the list's
+    /// own content.
+    private(set) var deckFrames: [BrowserSpaceRuntimeAssignment: CGRect] = [:]
     private var sidebarViewports: [UUID: CGRect] = [:]
     /// Where each page lays out its Space's sidebar, by page.
     private var columns: [UUID: (space: BrowserSpaceRuntimeAssignment, frame: CGRect, sidebarViewportID: UUID?)] = [:]
@@ -779,6 +782,10 @@ final class BrowserSidebarReorderGeometry {
     func register(scrollRegionFrame frame: CGRect, for id: UUID) {
         scrollRegions[id] = frame
         if isHolding { didMoveUnderLift?(false) }
+    }
+
+    func register(deckFrame frame: CGRect, in space: BrowserSpaceRuntimeAssignment) {
+        deckFrames[space] = frame
     }
 
     /// Has the list that scrolls in the region `id` cover `frame`, where a lift

@@ -14,9 +14,6 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// The folder whose title the window's sidebar is editing, such as one it
     /// just made. The folder's row starts editing when it appears.
     var editingFolderRequest: BrowserFolderRuntimeAssignment?
-    /// Whether the open tabs' look leaves the saved tabs out of the sidebar,
-    /// so none of them can be picked or named there.
-    var hidesSavedTabs = false
     /// The last tab the window opened or stepped to, until its list takes it.
     var revealRequest: BrowserSidebarRevealRequest?
     /// The field a row's name is being edited in, and the row menu that is
@@ -152,6 +149,15 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
             || tabPreview.shown?.isHeldByTouch == true
     }
 
+    /// Whether what the person is doing keeps a finger from moving a card out
+    /// of the list. A row's menu does only where the finger rested first: the
+    /// system makes a menu's rows for any slow touch, before it opens one.
+    func keepsFinger(thatRested hasRested: Bool) -> Bool {
+        hasRested
+            ? isWorkedInByTouch
+            : sidebarReorderState.hasLiftInFlight || isNamingRow || tabPreview.shown?.isHeldByTouch == true
+    }
+
     /// Notes that the field `fieldID` now edits a row's name.
     func beginNamingRow(in fieldID: UUID) {
         namingFieldID = fieldID
@@ -280,10 +286,8 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     }
 
     /// Starts renaming the folder `folderID` of `space` where the sidebar draws
-    /// it, as a group is named the moment it is made. A saved folder the
-    /// sidebar leaves out keeps the name it has.
+    /// it, as a group is named the moment it is made.
     func beginRenaming(folder folderID: UUID, in space: SpaceModel) {
-        if hidesSavedTabs, space.folders.model(folderID)?.location.isDurable == true { return }
         editingFolderRequest = BrowserFolderRuntimeAssignment(
             folderID: folderID, spaceID: space.id, profileID: space.profileID)
     }

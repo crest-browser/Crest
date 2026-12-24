@@ -72,6 +72,16 @@ struct BrowserOpenTabDeck: View {
         } action: { frame in
             place.deckDidMove(to: frame, in: state)
         }
+        // The list around brings the cards into view by where they lie in it.
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: BrowserSidebarReorderSpace.scrollContent)
+        } action: { frame in
+            state?.geometry.register(
+                deckFrame: CGRect(
+                    x: frame.minX, y: frame.minY + BrowserOpenTabsCards.lineInsets.top, width: frame.width,
+                    height: cards.faceHeight),
+                in: context.assignment)
+        }
         .onAppear { place.deckDidAppear(in: state) }
         .onDisappear { place.deckDidLeave(state) }
         // A cleared Deck still takes a drop. Touches go to what lies around it.

@@ -15,6 +15,9 @@ import SwiftUI
 /// own height, so the room left below them goes to the empty area and never to
 /// a row that can stretch.
 struct MobileBrowserSpaceTabListScroll<Content: View>: View {
+    /// The rows' room that the seam and the New Tab row take over the cards.
+    private static var rowsOverCards: Int { 2 }
+
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
     let context: BrowserSidebarListContext
@@ -122,12 +125,18 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
         let appearance = BrowserDeviceAppearanceStore.shared
         let rowHeight = context.capabilities.tabRowHeight(
             tabScale: appearance.tabScale, dynamicTypeSize: dynamicTypeSize)
-        // The New Tab row is all the list shows over a line of cards.
+        // One line of cards leaves room for what the list shows over it: the
+        // saved tabs, the seam and the New Tab row. Only then does the list
+        // ask how many saved rows there are.
         let separation = BrowserSidebarDensity.current.rowSeparation(
             hasBorders: appearance.tabs.borders.bordersEveryTab)
+        let savedRows =
+            openTabsLook.movesSideways && context.showsSavedTabs
+            ? context.space.listedRows(in: .saved).count : 0
         return BrowserOpenTabsCards(
             look: openTabsLook, room: size, headHeight: rowHeight,
-            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, heightAbove: rowHeight + separation,
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            heightAbove: CGFloat(savedRows + Self.rowsOverCards) * (rowHeight + separation),
             isHalfFolded: foldShowsCards)
     }
 }

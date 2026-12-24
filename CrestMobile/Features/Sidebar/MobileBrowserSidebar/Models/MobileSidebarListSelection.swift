@@ -166,7 +166,7 @@ final class MobileSidebarListSelection {
     /// Where the selection of `tab` belongs now, or nil where the list has no
     /// row of it, or cannot tell yet where that is.
     private func seat(of tab: TabStateModel, rowsAreLaidOut: Bool = false) -> Seat? {
-        guard list.isMeasured, list.hasRow(tab) else { return nil }
+        guard list.isMeasured, MobileSidebarListState.hasRow(tab) else { return nil }
         let isClosedAway = list.isClosedAway(tab)
         if !isClosedAway, let frame = list.row(of: tab) {
             list.remember(frame, of: tab)
@@ -190,7 +190,7 @@ final class MobileSidebarListSelection {
     /// it away while any of the card is in view. Until the list tells where
     /// the card is, a pill stays.
     private func seatCard(of tab: TabStateModel, isAnotherTab: Bool, rowsAreLaidOut: Bool) {
-        guard list.isMeasured, gathersOutOfView, list.hasRow(tab), !list.isLifted(tab) else {
+        guard list.isMeasured, gathersOutOfView, MobileSidebarListState.hasRow(tab), !list.isLifted(tab) else {
             return putCardPill(nil)
         }
         let edge: VerticalEdge?

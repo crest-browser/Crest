@@ -382,7 +382,8 @@ final class MobileSidebarListFollower {
     private func bring(
         _ tabID: UUID, to placement: MobileSidebarRowPlacement, isAnimated: Bool = true, opensList: Bool = false
     ) {
-        guard let tab = list.space?.shownTab(tabID), list.hasRow(tab), !list.isClosedAway(tab) else { return }
+        guard let tab = list.space?.shownTab(tabID), MobileSidebarListState.hasRow(tab), !list.isClosedAway(tab)
+        else { return }
         if let ask, ask.tabID == tabID, !placement.takesPrecedence(over: ask.placement) { return }
         request(tabID, to: placement, isAnimated: isAnimated, opensList: opensList)
     }

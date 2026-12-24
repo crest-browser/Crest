@@ -21,20 +21,19 @@ extension SpaceModel {
     /// folder. Open tabs that stand as cards list no folder's inside: a group
     /// is one card.
     func listedRows(showsSavedTabs: Bool, showsCards: Bool = false) -> [SidebarRow] {
-        var rows: [SidebarRow] = []
-        func walk(_ list: SidebarListModel) {
-            for row in list.rows {
-                rows.append(row)
-                if row.kind.opensList, folders.model(row.id)?.isCollapsed == false { walk(sidebar.inside(row.id)) }
+        (showsSavedTabs ? listedRows(in: .saved) : [])
+            + (showsCards ? sidebar.section(.current).rows : listedRows(in: .current))
+    }
+
+    /// The rows of one section, each with the inside of every open folder.
+    func listedRows(in section: TabPlacement) -> [SidebarRow] {
+        func walk(_ list: SidebarListModel) -> [SidebarRow] {
+            list.rows.flatMap { row in
+                let isOpen = row.kind.opensList && folders.model(row.id)?.isCollapsed == false
+                return [row] + (isOpen ? walk(sidebar.inside(row.id)) : [])
             }
         }
-        if showsSavedTabs { walk(sidebar.section(.saved)) }
-        if showsCards {
-            rows.append(contentsOf: sidebar.section(.current).rows)
-        } else {
-            walk(sidebar.section(.current))
-        }
-        return rows
+        return walk(sidebar.section(section))
     }
 
     /// Where among `rows` the list draws the tab: in its own row or its

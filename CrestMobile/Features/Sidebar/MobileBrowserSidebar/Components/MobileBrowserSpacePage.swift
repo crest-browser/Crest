@@ -85,9 +85,6 @@ struct MobileBrowserSpacePage: View {
         }
         .environment(\.browserSidebarSelectionGlide, follower.glide)
         .environment(\.openTabsLook, openTabsLook)
-        .onChange(of: openTabsLook.hidesSavedTabs, initial: true) { _, hides in
-            sidebarInteraction.hidesSavedTabs = hides
-        }
         .modifier(
             MobileBrowserReorderDropFeed(
                 browser: browser,
@@ -160,7 +157,7 @@ struct MobileBrowserSpacePage: View {
     /// The Space's name over the list of its tabs.
     @ViewBuilder private func openTabs(_ listContext: BrowserSidebarListContext) -> some View {
         header(listContext)
-            .modifier(MobileSaveDropPlace(space: space, look: openTabsLook))
+            .modifier(MobileSaveDropPlace(space: space))
 
         MobileBrowserSpaceTabListScroll(
             context: listContext,

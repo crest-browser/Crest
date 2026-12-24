@@ -4,8 +4,7 @@ import SwiftUI
 /// The sidebar's tab list, on every shell: the saved run, the seam below it, and
 /// the current run.
 ///
-/// The list owns the order those three appear in and nothing else. A look that
-/// hides the saved run leaves the current one alone in it. The list reads only
+/// The list owns the order those three appear in and nothing else. It reads only
 /// whether the saved section is open; each section reads its own list, so
 /// a move, a collapse or another shown tab never redraws it. Each shell wraps
 /// it in its own scrolling chrome and drops this composition inside it.
@@ -19,12 +18,8 @@ struct BrowserSidebarTabList: View {
     var showsClearAction = false
     let openNewTab: () -> Void
 
-    @Environment(\.browserOpenTabsCards) private var cards
-
     var body: some View {
-        let hidesSavedTabs = cards?.hidesSavedTabs == true
-        let isSavedTabsExpanded =
-            !hidesSavedTabs && (alwaysShowsSavedTabs || context.space.settings.isSavedTabsExpanded)
+        let isSavedTabsExpanded = alwaysShowsSavedTabs || context.space.settings.isSavedTabsExpanded
         if isSavedTabsExpanded {
             BrowserSavedTabsDropSection(context: context)
                 // Only the open tabs stand as cards.
@@ -32,17 +27,10 @@ struct BrowserSidebarTabList: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }
 
-        if !hidesSavedTabs {
-            BrowserCurrentTabsSeam(
-                context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
-        }
+        BrowserCurrentTabsSeam(
+            context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
 
         BrowserCurrentTabsDropSection(context: context, openNewTab: openNewTab)
-            .background {
-                // No seam where the open tabs are all the list shows, so what
-                // the seam keeps going goes on without it, and takes no room.
-                if hidesSavedTabs { BrowserTidyBackgroundWork(context: context) }
-            }
     }
 }
 

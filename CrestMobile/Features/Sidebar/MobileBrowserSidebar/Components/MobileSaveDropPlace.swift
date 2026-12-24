@@ -1,20 +1,19 @@
 import SwiftUI
 
 /// Has the Space's heading turn into a place to save a tab while one is
-/// carried and the list shows no saved tabs to drop it among: in a Deck, which
-/// leaves them out, and while the person has them closed. It takes the
-/// heading's own room, so no card moves as it comes and goes.
+/// carried and the person has the saved tabs closed, so the list shows none to
+/// drop it among. It takes the heading's own room, so no card moves as it comes
+/// and goes.
 struct MobileSaveDropPlace: ViewModifier {
     // MARK: - Variables
 
     let space: SpaceModel
-    let look: OpenTabsLook
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOffered: Bool {
-        (look.hidesSavedTabs || !space.settings.isSavedTabsExpanded) && sidebarInteraction.carriesUnsaved(of: space)
+        !space.settings.isSavedTabsExpanded && sidebarInteraction.carriesUnsaved(of: space)
     }
 
     // MARK: - Actions - Presentation

@@ -19,7 +19,7 @@ final class MobileSidebarListState {
         let isShown: Bool
         /// The tab the window shows in the Space.
         let shownTabID: UUID?
-        /// Whether that tab has a row in the list; see `hasRow(_:as:)`.
+        /// Whether that tab has a row in the list; see `hasRow(_:)`.
         let shownTabHasRow: Bool
         let showsSavedTabs: Bool
         /// How the open tabs show.
@@ -36,6 +36,8 @@ final class MobileSidebarListState {
         let accent: Color
         let reducesMotion: Bool
 
+        /// Whether the open tabs stand in one line of cards.
+        var showsDeck: Bool { openTabsLook.movesSideways }
         /// Whether the open tabs stand as cards rather than rows.
         var showsCards: Bool { openTabsLook.showsPictures }
 
@@ -185,18 +187,10 @@ final class MobileSidebarListState {
 
     // MARK: - Actions - Finding Rows
 
-    /// Whether the list has a row or a card of its own for `tab`, with the open
-    /// tabs in `look`. A pinned tab and a Start Page have none, nor has a saved
-    /// tab that the look hides. A line of cards that scrolls sideways brings
-    /// its own to the middle, so nothing in the list follows those.
-    static func hasRow(_ tab: TabStateModel, as look: OpenTabsLook) -> Bool {
-        guard !tab.isStartPage, !tab.placement.isGrid else { return false }
-        return tab.placement == .current ? !look.movesSideways : !look.hidesSavedTabs
-    }
-
-    /// Whether the list has a row or a card for `tab` as it stands now.
-    func hasRow(_ tab: TabStateModel) -> Bool {
-        scene.map { Self.hasRow(tab, as: $0.openTabsLook) } ?? false
+    /// Whether the list has a row or a card of its own for `tab`. A pinned tab
+    /// and a Start Page have none.
+    static func hasRow(_ tab: TabStateModel) -> Bool {
+        !tab.isStartPage && !tab.placement.isGrid
     }
 
     /// Whether the row of `tab` is closed away in the saved section.
@@ -222,7 +216,22 @@ final class MobileSidebarListState {
     /// only while that is missing. A tab in a group's card lies where that
     /// does. A few lookups, cheap enough for every scroll frame.
     func row(of tab: TabStateModel) -> CGRect? {
-        frame(of: .tab(tab.id)) ?? tab.splitGroupID.flatMap { frame(of: .splitGroup($0)) } ?? groupCard(around: tab)
+        if standsInDeck(tab) { return deck }
+        return frame(of: .tab(tab.id)) ?? tab.splitGroupID.flatMap { frame(of: .splitGroup($0)) }
+            ?? groupCard(around: tab)
+    }
+
+    /// Whether the card of `tab` stands in the one line of cards, which brings it
+    /// to the middle itself. The list only brings the line into view.
+    private func standsInDeck(_ tab: TabStateModel) -> Bool {
+        scene?.showsDeck == true && tab.placement == .current
+    }
+
+    /// Where the one line of cards lies, or nil until it is laid out.
+    private var deck: CGRect? {
+        guard let space, let reorderState else { return nil }
+        return reorderState.geometry.deckFrames[BrowserSpaceRuntimeAssignment(space: space)]?
+            .offsetBy(dx: 0, dy: -metrics.offset)
     }
 
     /// Where the card of the group around `tab` lies, or nil where the tab
@@ -257,6 +266,7 @@ final class MobileSidebarListState {
     /// had no such row. After that the rows are walked in order, once for each
     /// height the content comes to rest at, and never while the list scrolls.
     func awayRow(of tab: TabStateModel) -> CGRect? {
+        guard !standsInDeck(tab) else { return nil }
         let mayWalkRows = isStill && !isScrolling
         if let away = awayRows[tab.id], !mayWalkRows || away.contentHeight == metrics.contentHeight {
             return away.frame.offsetBy(dx: 0, dy: -metrics.offset)

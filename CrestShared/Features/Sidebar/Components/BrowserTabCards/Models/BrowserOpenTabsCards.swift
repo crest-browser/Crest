@@ -109,8 +109,6 @@ struct BrowserOpenTabsCards: Equatable, Sendable {
     var piles: Bool { arrangement.piles }
     /// Whether the cards stand in one line that scrolls sideways by itself.
     var movesSideways: Bool { look.movesSideways }
-    /// Whether the Space's saved tabs leave the list while the cards show.
-    var hidesSavedTabs: Bool { look.hidesSavedTabs }
     /// How far apart two cards stand.
     var spacing: CGFloat { arrangement.spacing }
     /// How far apart two neighboring cards start.

@@ -4,8 +4,7 @@ import SwiftUI
 struct BrowserPlatformCardFlickModifier: ViewModifier {
     let isEnabled: Bool
     let direction: BrowserTabCardFlick.Direction
-    let touched: () -> Void
-    let mayBegin: () -> Bool
+    let mayBegin: (_ hasRested: Bool) -> Bool
     let changed: (BrowserTabCardFlick.Phase) -> Void
 
     func body(content: Content) -> some View {

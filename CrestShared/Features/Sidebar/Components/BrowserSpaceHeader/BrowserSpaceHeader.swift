@@ -20,7 +20,6 @@ struct BrowserSpaceHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.spaceIconTakesTextColor) private var iconTakesTextColor
-    @Environment(\.openTabsLook) private var openTabsLook
 
     init(
         space: some BrowserSpaceIdentifying, isPrivateBrowsing: Bool, isSavedTabsExpanded: Binding<Bool>,
@@ -63,32 +62,22 @@ struct BrowserSpaceHeader: View {
         .padding(.horizontal, CrestSpacing.small)
     }
 
-    /// The Space's name. It opens and closes the saved tabs, unless the look of
-    /// the open tabs leaves them out of the list.
-    @ViewBuilder private var title: some View {
-        if openTabsLook.hidesSavedTabs {
-            titleLabel {
-                BrowserSpaceIdentityIcon(identity: space, size: iconSize)
-                    .frame(width: iconSize, height: iconSize)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-        } else {
-            Button(action: toggleSavedTabs) { titleLabel { identity } }
-                .buttonStyle(.crestDisclosure)
-                .accessibilityLabel("\(space.name) saved tabs")
-                .accessibilityValue(isSavedTabsExpanded ? "Expanded" : "Collapsed")
-                .accessibilityHint(
-                    isSavedTabsExpanded
-                        ? "Collapses saved tabs"
-                        : "Expands saved tabs"
-                )
-        }
+    /// The Space's name, which opens and closes the saved tabs.
+    private var title: some View {
+        Button(action: toggleSavedTabs) { titleLabel }
+            .buttonStyle(.crestDisclosure)
+            .accessibilityLabel("\(space.name) saved tabs")
+            .accessibilityValue(isSavedTabsExpanded ? "Expanded" : "Collapsed")
+            .accessibilityHint(
+                isSavedTabsExpanded
+                    ? "Collapses saved tabs"
+                    : "Expands saved tabs"
+            )
     }
 
-    private func titleLabel(@ViewBuilder identity: () -> some View) -> some View {
+    private var titleLabel: some View {
         HStack(spacing: titleSpacing) {
-            identity()
+            identity
 
             Text(space.name)
                 .font(titleFont)

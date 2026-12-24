@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Closes a tab by moving its card out of the list, up from a line of cards and
-/// left from a pile. The card follows the finger and fades on the way: let go far enough or fast enough it is gone, and else it springs
-/// back. With Reduce Motion it fades where it is.
+/// left from a pile. The card follows the finger and fades on the way: let go
+/// far enough or fast enough it is gone, and else it springs back. With Reduce
+/// Motion it fades where it is.
 ///
 /// A group's and a split's card hold more than one tab, so neither takes it.
 struct BrowserTabCardFlick: ViewModifier {
@@ -72,12 +73,11 @@ struct BrowserTabCardFlick: ViewModifier {
                 BrowserPlatformCardFlickModifier(
                     isEnabled: tabID != nil,
                     direction: direction,
-                    // A finger that rested on the card first can have had its
-                    // menu made without its opening, and nothing says it went.
-                    touched: { sidebarInteraction?.forgetRowMenu() },
                     // An open menu, a lifted card and a name being edited keep
                     // the finger.
-                    mayBegin: { canClose && sidebarInteraction?.isWorkedInByTouch != true },
+                    mayBegin: { hasRested in
+                        canClose && sidebarInteraction?.keepsFinger(thatRested: hasRested) != true
+                    },
                     changed: change)
             )
             .onDisappear(perform: rest)
@@ -88,6 +88,8 @@ struct BrowserTabCardFlick: ViewModifier {
     private func change(_ phase: Phase) {
         switch phase {
         case .moved(let distance):
+            // Whatever menu the finger had made on its way never opened.
+            sidebarInteraction?.forgetRowMenu()
             // The list cuts nothing off at its sides that needs to show.
             if direction == .up, let tabID { sidebarInteraction?.beginFlicking(tabID) }
             self.distance = max(distance, 0)

@@ -12,16 +12,15 @@ import UIKit
 struct BrowserPlatformCardFlickModifier: ViewModifier {
     let isEnabled: Bool
     let direction: BrowserTabCardFlick.Direction
-    /// Hears that a new touch has come down on the card.
-    let touched: () -> Void
-    /// Whether the card may be moved now.
-    let mayBegin: () -> Bool
+    /// Whether the card may be moved now, by a finger that rested on it first
+    /// or by one that did not.
+    let mayBegin: (_ hasRested: Bool) -> Bool
     let changed: (BrowserTabCardFlick.Phase) -> Void
 
     func body(content: Content) -> some View {
         content.background {
             if isEnabled {
-                MobileCardFlickAnchor(direction: direction, touched: touched, mayBegin: mayBegin, changed: changed)
+                MobileCardFlickAnchor(direction: direction, mayBegin: mayBegin, changed: changed)
                     .accessibilityHidden(true)
             }
         }
@@ -30,8 +29,7 @@ struct BrowserPlatformCardFlickModifier: ViewModifier {
 
 private struct MobileCardFlickAnchor: UIViewRepresentable {
     let direction: BrowserTabCardFlick.Direction
-    let touched: () -> Void
-    let mayBegin: () -> Bool
+    let mayBegin: (_ hasRested: Bool) -> Bool
     let changed: (BrowserTabCardFlick.Phase) -> Void
 
     func makeUIView(context: Context) -> MobileCardFlickAnchorView {
@@ -42,7 +40,6 @@ private struct MobileCardFlickAnchor: UIViewRepresentable {
 
     func updateUIView(_ view: MobileCardFlickAnchorView, context: Context) {
         view.direction = direction
-        view.touched = touched
         view.mayBegin = mayBegin
         view.changed = changed
     }
@@ -54,13 +51,20 @@ final class MobileCardFlickAnchorView: UIView {
 
     /// How many times further up than sideways a finger goes in a flick up.
     private static let steepness: CGFloat = 2
+    /// How long a finger stays before it rests on the card, as long as the
+    /// system waits to open a menu.
+    private static let restDelay: TimeInterval = 0.5
+
+    /// How far under the list's foot a card may end and still show whole.
+    private static let footTolerance: CGFloat = 1
 
     // MARK: - Variables
 
     var direction = BrowserTabCardFlick.Direction.up
-    var touched: () -> Void = {}
-    var mayBegin: () -> Bool = { false }
+    var mayBegin: (_ hasRested: Bool) -> Bool = { _ in false }
     var changed: (BrowserTabCardFlick.Phase) -> Void = { _ in }
+    /// When the finger came down, on the system's uptime clock.
+    private var touchBegan: TimeInterval = 0
     private lazy var recognizer: UIPanGestureRecognizer = {
         let recognizer = UIPanGestureRecognizer(target: self, action: #selector(moved(_:)))
         recognizer.maximumNumberOfTouches = 1
@@ -107,6 +111,14 @@ final class MobileCardFlickAnchorView: UIView {
         }
     }
 
+    /// Whether the list has none of the card left to scroll up to, where a drag
+    /// up is the list's until all of the card shows.
+    private var isWholeInList: Bool {
+        guard direction == .up, let list = enclosingScrollViews.dropFirst().first else { return true }
+        let foot = list.bounds.maxY - list.adjustedContentInset.bottom
+        return convert(bounds, to: list).maxY <= foot + Self.footTolerance
+    }
+
     @objc private func moved(_ recognizer: UIPanGestureRecognizer) {
         let distance = travel(recognizer.translation(in: window))
         switch recognizer.state {
@@ -130,13 +142,14 @@ final class MobileCardFlickAnchorView: UIView {
 extension MobileCardFlickAnchorView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard bounds.contains(touch.location(in: self)) else { return false }
-        touched()
-        return mayBegin()
+        touchBegan = touch.timestamp
+        return mayBegin(false)
     }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === recognizer else { return super.gestureRecognizerShouldBegin(gestureRecognizer) }
-        return takesCard(recognizer.velocity(in: window)) && mayBegin()
+        let hasRested = ProcessInfo.processInfo.systemUptime - touchBegan >= Self.restDelay
+        return takesCard(recognizer.velocity(in: window)) && isWholeInList && mayBegin(hasRested)
     }
 
     func gestureRecognizer(

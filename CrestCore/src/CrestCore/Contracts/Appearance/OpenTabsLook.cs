@@ -11,19 +11,19 @@ public sealed class OpenTabsLook {
 
     /// Rows one under another, the look a device starts with.
     public static readonly OpenTabsLook Rows = new(name: "rows", title: "Rows", symbol: "list.bullet", showsPictures: false,
-        hidesSavedTabs: false, movesSideways: false);
+        movesSideways: false);
 
     /// Cards of one size, side by side in lines that wrap down.
     public static readonly OpenTabsLook Grid = new(name: "grid", title: "Grid", symbol: "square.grid.2x2", showsPictures: true,
-        hidesSavedTabs: false, movesSideways: false);
+        movesSideways: false);
 
     /// Cards laid down the list over one another, a strip of each showing.
     public static readonly OpenTabsLook Stack = new(name: "stack", title: "Stack", symbol: "rectangle.stack", showsPictures: true,
-        hidesSavedTabs: false, movesSideways: false);
+        movesSideways: false);
 
     /// Large cards in one line, one in the middle at a time.
     public static readonly OpenTabsLook Deck = new(name: "deck", title: "Deck", symbol: "rectangle.split.3x1", showsPictures: true,
-        hidesSavedTabs: true, movesSideways: true);
+        movesSideways: true);
 
     public static IReadOnlyList<OpenTabsLook> All { get; } = [Rows, Grid, Stack, Deck];
 
@@ -44,9 +44,6 @@ public sealed class OpenTabsLook {
     /// keeping.
     public bool ShowsPictures { get; }
 
-    /// Whether the look takes the whole list, leaving the saved tabs out.
-    public bool HidesSavedTabs { get; }
-
     /// Whether a sideways drag over the tabs moves them, rather than the
     /// Space.
     public bool MovesSideways { get; }
@@ -55,12 +52,11 @@ public sealed class OpenTabsLook {
 
     #region Constructors
 
-    private OpenTabsLook(string name, string title, string symbol, bool showsPictures, bool hidesSavedTabs, bool movesSideways) {
+    private OpenTabsLook(string name, string title, string symbol, bool showsPictures, bool movesSideways) {
         Name = name;
         Title = title;
         Symbol = symbol;
         ShowsPictures = showsPictures;
-        HidesSavedTabs = hidesSavedTabs;
         MovesSideways = movesSideways;
     }
 

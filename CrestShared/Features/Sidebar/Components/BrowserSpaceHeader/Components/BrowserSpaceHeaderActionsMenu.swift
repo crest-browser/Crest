@@ -17,7 +17,6 @@ struct BrowserSpaceHeaderActionsMenu: View {
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserInteractionCapabilities) private var capabilities
-    @Environment(\.openTabsLook) private var openTabsLook
 
     var body: some View {
         styledMenu
@@ -73,15 +72,11 @@ struct BrowserSpaceHeaderActionsMenu: View {
                 .accessibilityIdentifier("new-browser-window")
         }
 
-        // A folder goes among the saved tabs, which the open tabs' look can
-        // leave out of the sidebar.
-        if !openTabsLook.hidesSavedTabs {
-            Button(
-                "New Folder",
-                systemImage: "folder.badge.plus",
-                action: actions.createFolder
-            )
-        }
+        Button(
+            "New Folder",
+            systemImage: "folder.badge.plus",
+            action: actions.createFolder
+        )
 
         if let collapseAllFolders = actions.collapseAllFolders {
             Button(BrowserCommand.collapseAllFolders) {
