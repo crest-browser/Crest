@@ -237,10 +237,14 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
         return -2 * this.ordered.length;
     }
 
-    /** How the card under a group grows and shrinks as a Space joins it or leaves. */
+    /**
+     * How the card under a group grows and shrinks as a Space joins it or
+     * leaves, or only fades where motion is reduced.
+     */
     public get trayTransition(): string {
+        if (this.pace.reducesMotion) return SpaceBoardPace.transition(["opacity"], motion.reducedMotionFade);
         return [
-            SpaceBoardPace.transition(["width"], this.pace.travel(motion.collection)),
+            SpaceBoardPace.transition(["width"], motion.collection),
             SpaceBoardPace.transition(["opacity"], motion.spaceManagerFocus),
         ].join(", ");
     }
@@ -359,10 +363,14 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
         return SpaceBoardMetrics.margin + index * this.stride + (this.drag.offset(spaceId) ?? 0);
     }
 
-    /** How the card's place moves: with the pointer while carried, else on the collection's spring as the order changes. */
+    /**
+     * How the card's place moves: with the pointer while carried, else on the
+     * collection's spring as the order changes, or at once where motion is
+     * reduced.
+     */
     public placeTransition(spaceId: string): string {
-        if (this.drag.carried.includes(spaceId)) return "none";
-        return SpaceBoardPace.transition(["transform"], this.pace.travel(motion.collection));
+        if (this.drag.carried.includes(spaceId) || this.pace.reducesMotion) return "none";
+        return SpaceBoardPace.transition(["transform"], motion.collection);
     }
 
     /** Where the card of `spaceId` stacks: carried or settling above every card, the edited one above the rest. */
