@@ -1080,6 +1080,26 @@ public sealed class MenuTests {
         Assert.Contains(fixture.Shown, tabs);
     }
 
+    /// Archiving a folder's tabs again after an Undo takes the tabs it took
+    /// before, and leaves one filed in the folder since.
+    [Fact]
+    public void ArchivingAFoldersTabsAgainLeavesATabFiledSince() {
+        using var fixture = MenuFixture.Build();
+        var (workspace, space, folder) = (fixture.Workspace, fixture.Space, fixture.Folder);
+        HashSet<Guid> Tabs() => [.. fixture.Device.Authority.Current.Space(space)!.Tabs.Select(tab => tab.Id)];
+        var archived = Assert.Single(PlatformActionsIn(fixture.Choose(new FolderMenuChoice(workspace, space, folder,
+            FolderMenuAction.ArchiveTabs))).OfType<OfferClearUndo>());
+        Assert.DoesNotContain(fixture.Filed, Tabs());
+        fixture.Device.Send(new RestoreClearedTabs(workspace, fixture.Window, space, archived.ClearId));
+        fixture.Choose(new TabToFolderChoice(workspace, space, fixture.Shown, folder));
+
+        var again = Assert.Single(PlatformActionsIn(fixture.Choose(archived.ArchivedBy!)).OfType<OfferClearUndo>());
+        Assert.DoesNotContain(fixture.Filed, Tabs());
+        Assert.Contains(fixture.Shown, Tabs());
+        Assert.Equal(archived.Message, again.Message);
+        Assert.NotEqual(archived.ClearId, again.ClearId);
+    }
+
     /// A saved folder's header button unloads its loaded tabs together and
     /// keeps them saved; the folder's menu doesn't list it, as on the Mac.
     [Fact]

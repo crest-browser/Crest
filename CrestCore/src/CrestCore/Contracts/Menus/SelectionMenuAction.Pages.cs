@@ -93,7 +93,7 @@ public sealed partial class SelectionMenuAction {
         new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection);
 
     /// What the window says of `count` picked tabs once they are archived.
-    private static MenuTitle Archived(int count) =>
+    internal static MenuTitle Archived(int count) =>
         count == 1 ? MenuLabel.TabArchived.Plain() : MenuLabel.TabsArchived.WithCount(count);
 
     #endregion

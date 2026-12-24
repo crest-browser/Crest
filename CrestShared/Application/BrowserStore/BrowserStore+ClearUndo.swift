@@ -22,19 +22,19 @@ extension BrowserStore {
         guard let model = spaceModel(offer.spaceID) else { return }
         let assignment = BrowserSpaceRuntimeAssignment(space: model)
         guard let space = unlockedSpace(matching: assignment, accessController: accessController) else { return }
-        guard let row = offer.archivedBy else {
+        guard let again = offer.archivedBy else {
             clearCurrentTabs(matching: assignment, keepingShownTab: offer.keepsShownTab)
             return
         }
         // The core acts on a selection only in a Space the window presents.
         if !presentsSpace(space.id) { selectSpace(space.id) }
-        if case .selectionMenuChoice(let choice) = row {
+        if case .selectionMenuChoice(let choice) = again {
             let tabs = choice.selection.memberTabIDs.map(BrowserSelectionItemID.tab)
             guard let request = BrowserSidebarSelection.capture(tabs, in: space, of: self), !request.ids.isEmpty
             else { return }
             perform(choice.action, for: request)
         } else {
-            choose(row, matching: assignment)
+            choose(again, matching: assignment)
         }
     }
 }
@@ -44,7 +44,7 @@ extension OfferClearUndo {
     /// command that did it.
     var actionName: String {
         switch archivedBy {
-        case .folderMenuChoice(let choice): String(localized: choice.action.label.text)
+        case .archiveTabsAgainChoice: String(localized: MenuLabel.archiveTabs.text)
         case .selectionMenuChoice(let choice): String(localized: choice.action.label.text)
         default: (keepsShownTab ? BrowserCommand.clearOtherTabs : .clearAllTabs).title()
         }

@@ -73,8 +73,8 @@ public sealed partial class FolderMenuAction {
         allows: subject => subject.Tabs is { } tabs && subject.Scope.Allows(Archiving(subject, tabs)),
         perform: (subject, turn) => {
             if (subject.Tabs is not { } tabs) return;
-            var row = new FolderMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id, ArchiveTabs!);
-            turn.TryCommit(Archiving(subject, tabs).OfferingUndo(turn.NextId(), subject.Kind.ArchivedLabel.Plain(), row), announces: true);
+            var again = new ArchiveTabsAgainChoice(subject.WorkspaceId, subject.SpaceId, tabs.MemberTabIds, subject.Kind.ArchivedLabel);
+            turn.TryCommit(Archiving(subject, tabs).OfferingUndo(turn.NextId(), subject.Kind.ArchivedLabel.Plain(), again), announces: true);
         },
         announces: true);
 
