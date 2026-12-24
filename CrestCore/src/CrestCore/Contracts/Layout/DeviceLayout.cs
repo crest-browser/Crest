@@ -344,6 +344,12 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     /// the identity it keeps every time it is made.
     private static LayoutItem Compatible(LayoutItem item, LayoutRegion region, int index) => item switch {
         LayoutPiece { Actions.Cells: [{ Command: { } command }] } => LayoutPiece.Running(LayoutFixedIds.Compatible(LayoutPart.Of(command)), command),
+        LayoutPiece { Actions: { Cells: [{ Command: { } first }, ..] } actions } group => group with {
+            Id = LayoutFixedIds.CompatibleGroup(first),
+            Actions = actions with {
+                Cells = [.. actions.Cells.Select(cell => cell.Command is { } command ? cell with { Id = LayoutFixedIds.CompatibleButton(command) } : cell)]
+            }
+        },
         LayoutPiece piece => piece with { Id = LayoutFixedIds.Compatible(new LayoutPart(piece.Kind)) },
         LayoutRow row => row with {
             Id = !region.Edge.IsSide ? LayoutFixedIds.BarRow : index == 0 ? LayoutFixedIds.LightsRow : LayoutFixedIds.FootRow,

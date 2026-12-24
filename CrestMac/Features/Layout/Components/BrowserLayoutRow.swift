@@ -57,9 +57,12 @@ struct BrowserLayoutRow: View {
         // let go, the row's other pieces moving with them.
         .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: makesRoomForPins)
         // Buttons one over another stand taller than the row's fields, and
-        // every button takes presses over the row's whole band. The editor
-        // folds nothing, and its pieces' badges reach past the row.
-        .clipShape(BrowserLayoutRowBounds(depth: band.depth, outset: context.isInEditor ? 60 : 0))
+        // every button takes presses over the row's whole band, and as far past
+        // its ends as between two pieces, where a local page's menu beside
+        // Reload draws. The editor folds nothing, and its pieces' badges reach
+        // past the row.
+        .clipShape(
+            BrowserLayoutRowBounds(depth: band.depth, reach: grid.gap / 2, outset: context.isInEditor ? 60 : 0))
     }
 
     /// Whether the row folded `piece` away, rather than left it out for now.
@@ -79,17 +82,20 @@ struct BrowserLayoutRow: View {
 }
 
 /// What a row shows of its pieces: all of its band across it, `depth` deep,
-/// and nothing past its ends, where the pieces it folds away stand.
+/// and nothing past `reach` from its ends, where the pieces it folds away
+/// stand.
 private struct BrowserLayoutRowBounds: Shape {
     // MARK: - Variables
 
     let depth: CGFloat
+    /// How far past its ends its buttons reach.
+    let reach: CGFloat
     /// How far past its ends and its band it shows them all the same.
     let outset: CGFloat
 
     // MARK: - Actions - Drawing
 
     nonisolated func path(in rect: CGRect) -> Path {
-        Path(rect.insetBy(dx: -outset, dy: min(0, (rect.height - depth) / 2) - outset))
+        Path(rect.insetBy(dx: -reach - outset, dy: min(0, (rect.height - depth) / 2) - outset))
     }
 }

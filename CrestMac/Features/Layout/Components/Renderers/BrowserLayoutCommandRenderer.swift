@@ -18,6 +18,10 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         .toggleSidebar: "browser-sidebar-toggle", .showSpaces: "space-manager-button",
     ]
 
+    /// The narrowest a local page's menu stands beside Reload in a group,
+    /// where its arrow still reads as one.
+    private static let leastReloadMenuWidth: CGFloat = 5
+
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
@@ -200,40 +204,62 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     }
 
     /// Whether the page Reload acts on is a local one, whose reload offers a
-    /// menu. A group's cell narrower than a button has no room for one.
+    /// menu where there is room for one.
     private var isDeveloperMode: Bool {
-        (form.isHeld || plate.width >= BrowserLayoutPlan.unit)
-            && navigationPort.activeURL()?.isLocalDevelopmentAddress == true
+        hasReloadMenuRoom && navigationPort.activeURL()?.isLocalDevelopmentAddress == true
     }
 
+    /// Whether a menu has room beside Reload: what a group's cell leaves it,
+    /// and none in a button of its own narrower than a unit.
+    private var hasReloadMenuRoom: Bool {
+        slot.isInGroup
+            ? reloadMenuWidth >= Self.leastReloadMenuWidth : form.isHeld || plate.width >= BrowserLayoutPlan.unit
+    }
+
+    /// The room beside Reload's icon in the middle of its plate.
+    private var roomBesideReload: CGFloat { max(0, plate.width - metrics.reloadSymbolPointSize) / 2 }
+
+    /// How wide the menu beside Reload stands: in a group, no wider than the
+    /// room beside the icon and what the cell's presses reach past it.
+    private var reloadMenuWidth: CGFloat {
+        min(
+            metrics.reloadMenuControlSize.width,
+            slot.isInGroup ? roomBesideReload + slot.pressReach().trailing : .infinity)
+    }
+
+    /// Reload with a local page's menu beside it. The two share a button's own
+    /// column. In a group the icon stays in the middle of its cell, over the
+    /// ones below it, and the menu lies over the cell's end and past it.
     private var reloadControl: some View {
         let port = navigationPort
-        // In a group the menu's arrow takes only the room beside the icon.
-        let menuWidth = min(
-            metrics.reloadMenuControlSize.width,
-            slot.isInGroup ? max(0, plate.width - metrics.reloadSymbolPointSize) / 2 : .infinity)
-        let menuOverlap = slot.isInGroup ? menuWidth : 0
+        let hasMenu = isDeveloperMode
+        let reach = slot.pressReach()
+        let menuWidth = reloadMenuWidth
+        let menuOverlap = slot.isInGroup ? min(menuWidth, roomBesideReload) : 0
+        // How far the menu stands past the cell, which its presses then reach
+        // that much less past.
+        let menuOverhang = hasMenu && slot.isInGroup ? menuWidth - menuOverlap : 0
         return BrowserReloadControl(
             isLoading: port.isLoading(),
-            isDeveloperMode: isDeveloperMode,
+            isDeveloperMode: hasMenu,
             reloadOrStop: port.reloadOrStop,
             reload: port.reload,
             reloadFromOrigin: port.reloadFromOrigin,
             clearCookiesAndReload: port.clearCookiesAndReload,
             isEnabled: port.hasActivePage(),
-            // A local page's menu shares the column with the button, over
-            // its end in a group, so the icon stays over the ones below it.
-            reloadControlSize: isDeveloperMode
-                ? CGSize(width: max(0, plate.width - menuWidth + menuOverlap), height: plate.height)
+            reloadControlSize: hasMenu && !slot.isInGroup
+                ? CGSize(width: max(0, plate.width - menuWidth), height: plate.height)
                 : plate,
             menuControlSize: CGSize(
                 width: menuWidth, height: min(metrics.reloadMenuControlSize.height, plate.height)),
             menuOverlap: menuOverlap,
-            pressReach: slot.pressReach(),
+            pressReach: EdgeInsets(
+                top: reach.top, leading: reach.leading, bottom: reach.bottom, trailing: reach.trailing - menuOverhang),
             symbolPointSize: metrics.reloadSymbolPointSize
         )
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: plate))
+        .padding(.trailing, -menuOverhang)
     }
 
     /// How large the Site Controls' button stands: the field's own, or as

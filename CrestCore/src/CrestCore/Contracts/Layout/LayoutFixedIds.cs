@@ -35,6 +35,13 @@ internal static class LayoutFixedIds {
     /// The compatible layout's piece that is `part`.
     public static Guid Compatible(LayoutPart part) => Compatible(part.Name);
 
+    /// The compatible layout's group whose first button runs `command`.
+    public static Guid CompatibleGroup(BrowserCommand command) => Compatible("group." + command.Name);
+
+    /// The button that runs `command` in the compatible layout, the same one
+    /// whether it stands alone or in a group.
+    public static Guid CompatibleButton(BrowserCommand command) => Cell(Compatible(LayoutPart.Of(command)));
+
     /// The one button of the piece of actions `piece`, whose place in the
     /// layout is the piece's; and, where a layout already holds `piece` as a
     /// button, the next identity to try for another.

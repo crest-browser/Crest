@@ -3,9 +3,9 @@ namespace CrestCore.Contracts;
 /// The identities a shown layout hands on to the pieces and rows of a layout
 /// that replaces it, as a preset does: each piece takes the identity of the
 /// first piece not yet taken that is the same part, a button as the person set
-/// it, and each row that of the row its first piece stood in. What only moves
-/// stays the same piece, so a window moves it to its new place rather than
-/// making it again.
+/// it, whether it now stands alone or in a group, and each row that of the row
+/// its first piece stood in. What only moves stays the same piece, so a window
+/// moves it to its new place rather than making it again.
 internal sealed class LayoutIdentities {
     #region Variables
 
@@ -39,9 +39,10 @@ internal sealed class LayoutIdentities {
 
     /// The shown piece whose identity `piece` takes, or null where none is
     /// left that is the same part.
-    internal LayoutPiece? Piece(LayoutPiece piece) =>
-        piece.Parts.Select(part => pieces.TryGetValue(part, out var kept) && kept.TryDequeue(out var shown) ? shown : null)
-            .FirstOrDefault(shown => shown is not null);
+    internal LayoutPiece? Piece(LayoutPiece piece) => piece.Parts.Select(Piece).FirstOrDefault(shown => shown is not null);
+
+    /// The shown piece, no group, that is `part`, or null where none is left.
+    internal LayoutPiece? Piece(LayoutPart part) => pieces.TryGetValue(part, out var kept) && kept.TryDequeue(out var shown) ? shown : null;
 
     /// The identity `row` takes, its items already given theirs.
     internal Guid Row(LayoutRow row) =>

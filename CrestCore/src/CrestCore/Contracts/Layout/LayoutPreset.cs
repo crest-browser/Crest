@@ -25,9 +25,8 @@ public sealed class LayoutPreset {
     public static readonly LayoutPreset TabStrip = new(name: "tabStrip", title: "Tab Strip", note: "No sidebar, tabs in a row",
         symbol: "rectangle.split.3x1", regions: (_, buttons) => [
             new(LayoutEdge.Top, 2, false, [
-                Row(Bar(buttons.Lead), Bar(BrowserCommand.Back), Bar(BrowserCommand.Forward), Bar(BrowserCommand.ReloadOrStop), Bar(LayoutPieceKind.AddressField),
-                    Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Widgets), Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false),
-                    Bar(BrowserCommand.ToggleLibrary)),
+                Row(Bar(buttons.Lead), Navigation(), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(LayoutPieceKind.Widgets),
+                    Bar(LayoutPieceKind.SpaceSwitcher, units: 4, grows: false), Bar(BrowserCommand.ToggleLibrary)),
                 Row(Bar(LayoutPieceKind.PinnedTabs, units: 4), Bar(LayoutPieceKind.OpenTabs))
             ])
         ]);
@@ -38,8 +37,8 @@ public sealed class LayoutPreset {
             Side(primary, LayoutEdge.RailMinimumWidth, [Column(LayoutPieceKind.PinnedTabs, units: 3), Column(LayoutPieceKind.OpenTabs),
                 Column(LayoutPieceKind.Widgets), Column(LayoutPieceKind.SpaceSwitcher, units: 3)]),
             new(LayoutEdge.Top, 1, false, [
-                Row(Bar(buttons.Lead), Bar(BrowserCommand.ToggleSidebar), Bar(BrowserCommand.Back), Bar(BrowserCommand.Forward), Bar(BrowserCommand.ReloadOrStop),
-                    Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions), Bar(BrowserCommand.ToggleLibrary))
+                Row(Bar(buttons.Lead), Bar(BrowserCommand.ToggleSidebar), Navigation(), Bar(LayoutPieceKind.AddressField),
+                    Bar(LayoutPieceKind.PinnedExtensions), Bar(BrowserCommand.ToggleLibrary))
             ])
         ]);
 
@@ -118,19 +117,22 @@ public sealed class LayoutPreset {
     }
 
     /// `filled` with each group of buttons `shown` holds where `filled` puts
-    /// the first of them it places, the others not placed again. A group it
-    /// places none of goes, as a button it doesn't place does.
+    /// the first of them it places, the others not placed again. Where that is
+    /// in a group of its own, the buttons left of it stay there together, and
+    /// they and the person's groups stand in the order of the first button
+    /// each has of it. A group it places none of goes, as a button it doesn't
+    /// place does.
     private static IReadOnlyList<LayoutRegion> KeepingGroups(IReadOnlyList<LayoutRegion> filled, DeviceLayout shown) {
-        foreach (var group in shown.Pieces().Where(piece => piece.Actions is { IsGroup: true })) {
-            var placed = filled.SelectMany(region => region.Items).SelectMany(item => item.Pieces()).ToList();
-            var members = group.Parts.Select(part => placed.FirstOrDefault(piece => piece.Parts.Contains(part))).OfType<LayoutPiece>().ToList();
-            if (members.Count == 0) continue;
-            filled = [.. filled.Select(region => region with {
-                Items = LayoutItem.Revised(region.Items, piece =>
-                    piece == members[0] ? group with { Breadth = 0 } : members.Contains(piece) ? null : piece)
-            })];
+        var placed = filled.SelectMany(region => region.Items).SelectMany(item => item.Pieces()).ToList();
+        var groups = shown.Pieces().Where(piece => piece.Actions is { IsGroup: true }).ToLookup(group =>
+            group.Parts.Select(part => placed.FirstOrDefault(piece => piece.Parts.Contains(part))?.Id).FirstOrDefault(home => home is not null));
+        var kept = groups.SelectMany(group => group).SelectMany(group => group.Parts).ToHashSet();
+        IEnumerable<LayoutPiece> Standing(LayoutPiece piece) {
+            var parts = piece.Parts.ToList();
+            return groups[piece.Id].Select(group => group with { Breadth = 0 }).Append(piece.Without(kept)).OfType<LayoutPiece>()
+                .OrderBy(standing => parts.FindIndex(part => standing.Parts.Contains(part)));
         }
-        return filled;
+        return [.. filled.Select(region => region with { Items = [.. region.Items.SelectMany(item => item.Replaced(Standing))] })];
     }
 
     /// `layout` with its address field holding the buttons `shown`'s does, less
@@ -156,7 +158,6 @@ public sealed class LayoutPreset {
     /// sidebar's own button stands at its foot, in the Space manager's place,
     /// it stands toward the page, and the Library toward the window's edge.
     internal static IReadOnlyList<LayoutRegion> Today(LayoutEdge primary, bool fieldOnTop, WindowButtonsRule buttons) {
-        LayoutPiece[] navigation = [Bar(BrowserCommand.Back), Bar(BrowserCommand.Forward), Bar(BrowserCommand.ReloadOrStop)];
         LayoutPiece[] lead = [Bar(buttons.Lead)];
         LayoutPiece[] foot = [Bar(BrowserCommand.ToggleLibrary), Bar(LayoutPieceKind.SpaceSwitcher),
             Bar(buttons.TogglesSidebarAtFoot ? BrowserCommand.ToggleSidebar : BrowserCommand.ShowSpaces)];
@@ -168,7 +169,7 @@ public sealed class LayoutPreset {
             .. !hasHead ? [] : new LayoutItem[] {
                 Row([
                     .. barLeads ? [] : lead, .. buttons.TogglesSidebarAtFoot ? [] : new[] { Bar(BrowserCommand.ToggleSidebar) },
-                    Bar(LayoutPieceKind.FlexibleSpace), .. fieldOnTop ? [] : navigation
+                    Bar(LayoutPieceKind.FlexibleSpace), .. fieldOnTop ? [] : new[] { Navigation() }
                 ])
             },
             .. fieldOnTop ? [] : new LayoutItem[] { Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedExtensions) },
@@ -177,9 +178,14 @@ public sealed class LayoutPreset {
         ]);
         if (!fieldOnTop) return [side];
         return [side, new(LayoutEdge.Top, 1, false, [
-            Row([.. barLeads ? lead : [], .. navigation, Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions)])
+            Row([.. barLeads ? lead : [], Navigation(), Bar(LayoutPieceKind.AddressField), Bar(LayoutPieceKind.PinnedExtensions)])
         ])];
     }
+
+    /// Back, Forward and Reload, three across in the one group they stand in
+    /// wherever a layout places them side by side.
+    private static LayoutPiece Navigation() =>
+        LayoutPiece.Grouping(Guid.NewGuid(), LayoutSplit.Line, BrowserCommand.Back, BrowserCommand.Forward, BrowserCommand.ReloadOrStop);
 
     /// The sidebar's own button, where today's chrome stands it at the
     /// sidebar's foot.
