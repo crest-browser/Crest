@@ -53,6 +53,11 @@
       "category": "fixed",
       "message": "In a narrow Customize Layout, the address field shows its search symbol where its words don’t fit, instead of words cut in the middle.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "now-playing-survives-download",
+      "category": "fixed",
+      "message": "A page that is playing keeps its Now Playing card and speaker mark when a link in it starts a download, or when a load is stopped before it opens."
     }
   ]
 }

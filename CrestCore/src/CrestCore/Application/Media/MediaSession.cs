@@ -23,7 +23,7 @@ internal sealed class MediaSession(string document) {
     /// The identity the core issued for the document.
     internal string Document => document;
 
-    /// The document is on its way out, so it says nothing more.
+    /// The document is gone, or another page took its tab's session, so it says nothing more.
     private bool hasEnded;
 
     private long lastSequence;
@@ -77,7 +77,8 @@ internal sealed class MediaSession(string document) {
     /// The person hid the session's card. The session goes on, and so does its tab's mark.
     internal void Hide() => isHidden = true;
 
-    /// Another document takes the page, or the page's renderer stopped.
+    /// The page's renderer stopped, an error page took the document's place, or
+    /// another page took its tab's session.
     internal void End() {
         hasEnded = true;
         shown = null;

@@ -39,16 +39,29 @@ public sealed class MediaSessionTests {
         Assert.Equal((page, "Next", TabStatusKind.Muted),
             Shown(app.Send(playing with { Sequence = 3, Location = "https://song.example/#next", Title = "Next", Muted = true })));
 
-        // The document stops being heard once another starts to take its place.
+        // A navigation that never replaces the document, such as a download, leaves it playing and heard.
         app.Report(engine, new NavigationStarted(page, "https://news.example/", SameDocument: false));
+        Assert.Empty(Media(app.Drain()));
+        Assert.Equal((page, "Next", TabStatusKind.Playing),
+            Shown(app.Send(playing with { Sequence = 4, Location = "https://song.example/#next", Title = "Next" })));
+
+        // It stops being heard once another document takes its place.
+        app.Report(engine, new NavigationCommitted(page, "https://news.example/", SameDocument: false));
         Assert.Empty(Assert.Single(Media(app.Drain())).Sessions);
-        Assert.Empty(Media(app.Send(playing with { Sequence = 4, Location = "https://song.example/#next" })));
+        Assert.Empty(Media(app.Send(playing with { Sequence = 5, Location = "https://news.example/" })));
         var next = Commit(app, engine, page, "https://news.example/");
         Assert.NotEqual(document, next);
         // Scripts of both sites can read theirs, so neither names the tab's page.
         Assert.All([document, next], identity => Assert.DoesNotContain($"{page:N}", identity));
         Assert.Empty(Media(app.Send(playing with { Sequence = 5, Location = "https://news.example/" })));
         Assert.Equal((page, null, TabStatusKind.Playing), Shown(app.Send(Playing(page, next, 1, "https://news.example/"))));
+
+        // An engine's own error page takes the document's place without a commit.
+        app.Report(engine, new NavigationStarted(page, "https://gone.example/", SameDocument: false));
+        app.Report(engine, new NavigationFailed(page, new(NavigationError.CannotFindServer, "https://gone.example/", ReplacedDocument: true, "net", -105)));
+        Assert.Empty(Assert.Single(Media(app.Drain())).Sessions);
+        next = Commit(app, engine, page, "https://news.example/");
+        app.Send(Playing(page, next, 1, "https://news.example/"));
 
         // A page that goes takes its session with it.
         Assert.Empty(Assert.Single(Media(app.Send(new ReleasePage(page, KeepsState: false)))).Sessions);

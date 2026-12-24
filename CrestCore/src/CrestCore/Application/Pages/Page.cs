@@ -255,9 +255,12 @@ internal sealed class Page {
     /// it was recorded, and how often its visit took a later title.
     private (string Title, DateTimeOffset At, int VisitTitles)? record;
 
-    /// What the document on screen plays, once the page committed one. A
-    /// document leaving for another, or whose renderer stopped, plays nothing.
+    /// What the document on screen plays, once the page committed one, until
+    /// another document takes the page. One whose renderer stopped plays nothing.
     internal MediaSession? Media { get; private set; }
+
+    /// Whether a navigation that would replace the document began since the document committed.
+    private bool isLeaving;
 
     /// How many documents the page has shown, so a question it answered can
     /// tell whether that document is still the one it shows.
@@ -369,6 +372,7 @@ internal sealed class Page {
     private void Arrive(Engine engine, string? address, string? load, Guid? entry) {
         Documents++;
         Media = null;
+        isLeaving = false;
         Engine = engine;
         Phase = PagePhase.Opening;
         rehostedAddress = load;
@@ -427,9 +431,10 @@ internal sealed class Page {
 
     /// The engine began a navigation that will replace the document, to
     /// `url`: the one the person or Crest asked for, or one the page started
-    /// itself, which takes its place.
+    /// itself, which takes its place. The document plays on until another
+    /// commits: a download, an empty answer or a stopped load never does.
     public void Begin(string url) {
-        Media?.End();
+        isLeaving = true;
         if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
     }
 
@@ -456,6 +461,7 @@ internal sealed class Page {
             stoppedUnseen = null;
             Documents++;
             Media = new($"{ids.Next():N}");
+            isLeaving = false;
             if (PublishesSiteControlDocument) {
                 siteControlRevision++;
                 SiteControlShowsError = false;
@@ -520,9 +526,14 @@ internal sealed class Page {
         shown = shown with { PendingUrl = refused.Url };
     }
 
-    /// Invalidates Windows Site Controls when an error replaces its document.
-    internal void NoteSiteControlFailure(PageFailure reason) {
-        if (!PublishesSiteControlDocument || !reason.ReplacedDocument) return;
+    /// An error took the document's place, so what the document played ends, and
+    /// so do Windows' Site Controls for it.
+    internal void NoteErrorDocument(PageFailure reason) {
+        if (!reason.ReplacedDocument) return;
+        // An engine may show its error page without a commit. A load that fails
+        // once its document committed leaves that document playing.
+        if (isLeaving) Media?.End();
+        if (!PublishesSiteControlDocument) return;
         siteControlRevision++;
         SiteControlShowsError = true;
     }
@@ -706,7 +717,7 @@ internal sealed class Page {
         if (ProcessRecoveryAction.For(crashes).Reloads) return true;
         var reason = new PageFailure(NavigationError.WebContentProcessStopped, ShownAddress, ReplacedDocument: true, domain, code);
         failure = reason;
-        NoteSiteControlFailure(reason);
+        NoteErrorDocument(reason);
         CancelLoad();
         return false;
     }
