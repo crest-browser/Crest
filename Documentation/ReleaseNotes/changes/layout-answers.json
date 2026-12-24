@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "click-right-after-dropping-tile",
+      "category": "fixed",
+      "message": "A click right after you drop an extension’s tile or a Site Controls action in its new place now goes through.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "site-controls-drag-right-to-left",
+      "category": "fixed",
+      "message": "In a right-to-left window, dragging an action or an extension in Site Controls picks up the one under the pointer and keeps it there.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "layout-answers-from-core",
+      "category": "internal",
+      "message": "The window’s layout, the frames Customize Layout draws and the place a dragged tile, action or split card lands come from the shared core, asked once and kept until something changes.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}
