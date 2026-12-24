@@ -322,7 +322,7 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
                 }
                 .onChange(of: tabID) { oldTabID, newTabID in
                     if disabledTabID == oldTabID || !isSelectionEnabled {
-                        clearDisabledSelection(for: oldTabID, in: assignment)
+                        clearDisabledSelection(in: assignment)
                         updateDisabledSelection(tabID: newTabID, assignment: assignment, enabled: isSelectionEnabled)
                     }
                 }
@@ -335,7 +335,7 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
                     updateDisabledSelection(tabID: tabID, assignment: newAssignment, enabled: isSelectionEnabled)
                 }
                 .onDisappear {
-                    clearDisabledSelection(for: disabledTabID ?? tabID, in: assignment)
+                    clearDisabledSelection(in: assignment)
                 }
         } else {
             content
@@ -357,7 +357,7 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
         tabID: UUID, assignment: BrowserSpaceRuntimeAssignment, enabled: Bool
     ) {
         if enabled {
-            clearDisabledSelection(for: tabID, in: assignment)
+            clearDisabledSelection(in: assignment)
         } else {
             if let existing = disabledTabID, existing != tabID {
                 state.geometry.setRowSelectionDisabled(false, for: .tab(existing), in: assignment, owner: owner)
@@ -367,8 +367,10 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
         }
     }
 
-    private func clearDisabledSelection(for tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) {
-        guard disabledTabID != nil else { return }
+    /// Lets the tab the row last kept from being picked be picked again. The
+    /// row may stand for another tab by now.
+    private func clearDisabledSelection(in assignment: BrowserSpaceRuntimeAssignment) {
+        guard let tabID = disabledTabID else { return }
         disabledTabID = nil
         state.geometry.setRowSelectionDisabled(false, for: .tab(tabID), in: assignment, owner: owner)
     }

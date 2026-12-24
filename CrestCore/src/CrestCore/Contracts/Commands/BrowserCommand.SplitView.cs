@@ -24,7 +24,7 @@ public sealed partial class BrowserCommand {
     // move between virtual desktops, so the cards there wait for keys a
     // person chooses.
     public static readonly BrowserCommand FocusNextSplitCard = new(Kinds.FocusNextSplitCard, name: "focusNextSplitCard",
-        CommandSection.SplitView, title: "Focus Next Split Card", symbol: "rectangle.righthalf.filled",
+        CommandSection.SplitView, title: "Focus Next Split Card", symbol: "rectangle.trailinghalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.RightArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
         needs: [CommandNeed.Split], whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,
@@ -32,7 +32,7 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand FocusPreviousSplitCard = new(Kinds.FocusPreviousSplitCard,
         name: "focusPreviousSplitCard", CommandSection.SplitView, title: "Focus Previous Split Card",
-        symbol: "rectangle.lefthalf.filled",
+        symbol: "rectangle.leadinghalf.filled",
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.LeftArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
         needs: [CommandNeed.Split], whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,

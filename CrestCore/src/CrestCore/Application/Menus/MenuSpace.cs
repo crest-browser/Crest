@@ -97,6 +97,19 @@ internal sealed class MenuSpace {
         WindowId is { } windowId && App.Pages.PageShowing(WorkspaceId, windowId, tab.Id)?.DocumentAddress is { } address
             ? address : tab.Url;
 
+    /// The keys that do now what a row does to `tabs`: those `command` answers
+    /// to on this device, while the window that asked shows one of the tabs,
+    /// which is what the command acts on. Null for any other tab, whose row
+    /// the keys would not run, and for a row no command does.
+    internal KeyCombination? Keys(BrowserCommand? command, params IReadOnlyList<Guid> tabs) {
+        if (command is null || WindowId is not { } windowId || App.Device.OpenWindow(windowId) is not { } window) return null;
+        var offered = Engines.OfferedCommands(App.RegisteredEngines(), Platform);
+        lock (App.Device.Gate) {
+            if (window.ShownSpaceId != Space.Id || window.Tab(Space.Id) is not { } shown || !tabs.Contains(shown)) return null;
+            return App.Device.ShortcutOverrides.Effective(command, App.Device.ShortcutCatalog(offered))?.Keys;
+        }
+    }
+
     /// The rule that would refuse `intent` now, or null when the session
     /// would take it.
     internal Rejection? Refusal(SessionIntent intent) => Device.Refusal(Workspace, intent, App.Clock.Now, App.Pages);

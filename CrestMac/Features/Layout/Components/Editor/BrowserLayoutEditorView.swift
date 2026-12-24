@@ -78,8 +78,9 @@ struct BrowserLayoutEditorView: View {
         // menu or Settings, ends the drag and starts Undo over.
         .onChange(of: session.shown?.revision) { session.follow() }
         // Tab picks a piece, and past the last goes on to the controls; the
-        // arrow keys along its row or column move it, and Delete takes it
-        // out; Escape puts one thing away at a time before it closes.
+        // arrow keys along its row or column move it, or the button picked in
+        // it among its group's, and Delete takes it out; Escape puts one
+        // thing away at a time before it closes.
         .onKeyPress(.tab, phases: .down) { press in
             guard session.takesChanges, session.drag == nil else { return .ignored }
             return session.selectNext(backwards: press.modifiers.contains(.shift), wraps: false) ? .handled : .ignored
@@ -137,8 +138,8 @@ struct BrowserLayoutEditorView: View {
             BrowserLayoutEditorCanvasView(
                 session: session, pieces: pieces.lifted, layout: session.shown,
                 measure: measure(size: frame.size, extensionPins: pieces.extensionPins),
-                selection: session.selection, takesChanges: pieces.editor != nil, samples: samples,
-                followsEdge: session.edgeDrag != nil
+                selection: session.selection, button: session.pickedButton, takesChanges: pieces.editor != nil,
+                samples: samples, followsEdge: session.edgeDrag != nil
             )
             .frame(width: frame.size.width, height: frame.size.height)
             if pieces.editor != nil {
@@ -183,9 +184,9 @@ struct BrowserLayoutEditorView: View {
     /// Whether the piece picked stands within `rect`, a side, and shows
     /// the grabber on its trailing edge that sizes its columns.
     private func sizesColumns(within rect: CGRect) -> Bool {
-        guard case .piece(let id) = session.selected, let placement = session.frames.placement(of: id) else {
-            return false
-        }
+        guard let id = session.selection, session.pickedButton == nil,
+            let placement = session.frames.placement(of: id)
+        else { return false }
         return placement.columns != nil && rect.contains(CGPoint(x: placement.frame.midX, y: placement.frame.midY))
     }
 

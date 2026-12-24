@@ -2,10 +2,12 @@ import SwiftUI
 
 /// A shortcut's row: what it does, the keys it had while they are not its
 /// default ones, the button that holds and takes its keys, and its menu. A
-/// row of the system's keys shows a lock in place of its controls.
+/// row of the system's keys has none of these, and shows a lock where no
+/// command can take them.
 ///
-/// Everything keeps its place whatever the row shows, and a question about the
-/// keys is asked over the row, as tall as it.
+/// Its controls keep their places whatever the row shows, and a question about
+/// the keys is asked over the row, as tall as it. Where the page is narrow the
+/// default keys go first and the title last.
 struct BrowserShortcutRowView: View, @MainActor Equatable {
     // MARK: - Variables
 
@@ -13,6 +15,8 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     /// What the row waits for keys for, or nil while it does not.
     let recording: BrowserShortcutRecording?
     let question: BrowserShortcutQuestion?
+    /// How wide the row's keys are, which is less on a narrow page.
+    let keysWidth: CGFloat
     let model: BrowserShortcutSettingsModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,7 +27,7 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     // MARK: - Actions - Identity
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.question?.id == rhs.question?.id
+        lhs.row == rhs.row && lhs.question?.id == rhs.question?.id && lhs.keysWidth == rhs.keysWidth
             && lhs.recording?.subject.title == rhs.recording?.subject.title
     }
 
@@ -54,18 +58,30 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
 
     private var content: some View {
         HStack(spacing: CrestSpacing.small) {
-            BrowserShortcutRowTitle(row: row)
+            if row.showsDefault {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CrestSpacing.small) {
+                        BrowserShortcutRowTitle(row: row)
+                        previousKeys
+                    }
+                    BrowserShortcutRowTitle(row: row)
+                }
+            } else {
+                BrowserShortcutRowTitle(row: row)
+            }
             if row.subject == nil {
                 kept
             } else {
-                defaultKeys
-                BrowserShortcutKeyButton(row: row, title: title, recording: recording, model: model)
+                resetButton
+                BrowserShortcutKeyButton(
+                    row: row, title: title, width: keysWidth, recording: recording, model: model)
                 moreButton
             }
         }
     }
 
-    /// The system's keys, where another row has its button, and a lock.
+    /// The system's keys, where another row has its button, and a lock on
+    /// those no command can take.
     @ViewBuilder
     private var kept: some View {
         Group {
@@ -76,51 +92,61 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
                 CrestKeyCaps(caps: row.caps)
             }
         }
-        .frame(width: BrowserShortcutSettingsMetrics.keysSize.width)
-        Image(systemName: "lock.fill")
-            .foregroundStyle(.secondary)
-            .frame(width: CrestLayout.pointerHitTarget)
-            .help(Text(SettingsLabel.systemKeepsKeys.text))
-            .accessibilityLabel(Text(SettingsLabel.systemKeepsKeys.text))
+        .frame(width: keysWidth)
+        Group {
+            if row.isLocked {
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.secondary)
+                    .help(Text(SettingsLabel.systemKeepsKeys.text))
+                    .accessibilityLabel(Text(SettingsLabel.systemKeepsKeys.text))
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: CrestLayout.pointerHitTarget)
     }
 
-    /// The default keys of a row that has others, and the arrow that puts them
-    /// back, which keep their room while the row has nothing to put back.
-    private var defaultKeys: some View {
+    /// The default keys of a row that has others.
+    private var previousKeys: some View {
         HStack(spacing: CrestSpacing.extraSmall) {
-            HStack(spacing: CrestSpacing.extraSmall) {
-                Text(SettingsLabel.previousKeys.text)
-                if row.defaultCaps.isEmpty {
-                    Text(SettingsLabel.noKeys.text)
-                } else {
-                    CrestKeyCaps(caps: row.defaultCaps, size: .compact)
+            Text(SettingsLabel.previousKeys.text)
+            if row.defaultCaps.isEmpty {
+                Text(SettingsLabel.noKeys.text)
+            } else {
+                CrestKeyCaps(caps: row.defaultCaps, size: .compact)
+            }
+        }
+        .font(CrestTypography.metadata)
+        .foregroundStyle(.secondary)
+        .fixedSize()
+    }
+
+    /// The arrow that puts the default keys back, whose room stays while the
+    /// row has nothing to put back.
+    private var resetButton: some View {
+        Color.clear
+            .frame(
+                width: BrowserShortcutSettingsMetrics.resetTarget, height: BrowserShortcutSettingsMetrics.resetTarget
+            )
+            .overlay {
+                if row.isCustomized {
+                    Button {
+                        model.reset(row)
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(CrestTypography.badge)
+                    }
+                    .buttonStyle(
+                        CrestChromeButtonStyle.circle(
+                            diameter: BrowserShortcutSettingsMetrics.resetDiameter, showsRestingFill: true,
+                            hitOutset: BrowserShortcutSettingsMetrics.resetOutset)
+                    )
+                    .accessibilityLabel(Text(verbatim: resetTitle))
+                    .help(Text(verbatim: resetTitle))
+                    .transition(.opacity)
                 }
             }
-            .font(CrestTypography.metadata)
-            .foregroundStyle(.secondary)
-            .fixedSize()
-            .opacity(row.showsDefault ? 1 : 0)
-            .accessibilityHidden(!row.showsDefault)
-
-            Button {
-                model.reset(row)
-            } label: {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(CrestTypography.badge)
-            }
-            .buttonStyle(
-                CrestChromeButtonStyle.circle(
-                    diameter: BrowserShortcutSettingsMetrics.resetDiameter, showsRestingFill: true,
-                    hitOutset: BrowserShortcutSettingsMetrics.resetOutset)
-            )
-            .opacity(row.isCustomized ? 1 : 0)
-            .allowsHitTesting(row.isCustomized)
-            .disabled(!row.isCustomized)
-            .accessibilityHidden(!row.isCustomized)
-            .accessibilityLabel(Text(verbatim: resetTitle))
-            .help(Text(verbatim: resetTitle))
-        }
-        .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: row.isCustomized)
+            .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: row.isCustomized)
     }
 
     private var moreButton: some View {
@@ -145,6 +171,10 @@ private struct BrowserShortcutRowTitle: View {
 
     let row: BrowserShortcutRow
 
+    /// Whether a second line stands under the title, which otherwise may take
+    /// two lines itself.
+    private var hasSecondLine: Bool { detail != nil || row.keepsRoomForAlternates }
+
     private var detail: String? {
         if let word = row.foundBy { return SettingsLabel.foundByWord.text.filled(with: word) }
         if let command = row.takenBy { return SettingsLabel.usedBy.text.filled(with: command.title()) }
@@ -156,9 +186,9 @@ private struct BrowserShortcutRowTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CrestFormRowMetrics.titleSpacing) {
             Text(row.title)
-                .lineLimit(1)
+                .lineLimit(hasSecondLine ? 1 : 2)
                 .help(Text(row.title))
-            if detail != nil || row.keepsRoomForAlternates {
+            if hasSecondLine {
                 HStack(spacing: CrestSpacing.small) {
                     if let detail {
                         Text(verbatim: detail)
@@ -174,16 +204,27 @@ private struct BrowserShortcutRowTitle: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// As many of the other keys as there is room for, so they never widen
+    /// the row.
     private var alternates: some View {
-        HStack(spacing: CrestSpacing.extraSmall) {
-            Text(SettingsLabel.otherKeys.text)
-            ForEach(row.alternates.indices, id: \.self) { index in
-                CrestKeyCaps(caps: row.alternates[index], size: .compact)
-            }
+        ViewThatFits(in: .horizontal) {
+            otherKeys(row.alternates)
+            otherKeys(row.alternates.prefix(1))
+            Color.clear
         }
         .frame(height: CrestKeyCapSize.compact.side)
         .opacity(row.alternates.isEmpty ? 0 : 1)
         .accessibilityHidden(row.alternates.isEmpty)
+    }
+
+    /// `combinations` far enough apart to read as one each.
+    private func otherKeys(_ combinations: some Collection<[KeyCap]>) -> some View {
+        HStack(spacing: CrestSpacing.medium) {
+            Text(SettingsLabel.otherKeys.text)
+            ForEach(Array(combinations.enumerated()), id: \.offset) { _, caps in
+                CrestKeyCaps(caps: caps, size: .compact)
+            }
+        }
     }
 }
 
@@ -194,6 +235,7 @@ private struct BrowserShortcutKeyButton: View {
 
     let row: BrowserShortcutRow
     let title: String
+    let width: CGFloat
     let recording: BrowserShortcutRecording?
     let model: BrowserShortcutSettingsModel
 
@@ -218,14 +260,19 @@ private struct BrowserShortcutKeyButton: View {
         }
         .buttonStyle(
             CrestChromeButtonStyle(
-                controlSize: BrowserShortcutSettingsMetrics.keysSize,
+                controlSize: CGSize(width: width, height: BrowserShortcutSettingsMetrics.keysHeight),
                 showsRestingFill: row.caps.isEmpty && !isRecording, isSelected: isRecording,
                 tint: isRecording ? CrestBrandTheme.accentText : nil)
         )
         .background {
             if isRecording {
                 BrowserShortcutKeyCatcher(
-                    receive: model.record, clear: model.clearRecorded, end: { model.endRecording(in: row.id) })
+                    receive: model.record, clear: model.clearRecorded, end: endRecording, endsWhenPressedOutside: true
+                )
+                .onScrollVisibilityChange(threshold: BrowserShortcutSettingsMetrics.recordingVisibility) { isVisible in
+                    if !isVisible { endRecording() }
+                }
+                .onDisappear(perform: endRecording)
             }
         }
         .help(Text(SettingsLabel.shortcutRecorderHelp.text))
@@ -234,6 +281,10 @@ private struct BrowserShortcutKeyButton: View {
         .accessibilityHint(Text(SettingsLabel.shortcutRecorderHelp.text))
         .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.recorderPrefix + row.id)
     }
+
+    /// Leaves the row's keys as they are: the person went elsewhere, or
+    /// scrolled the row away.
+    private func endRecording() { model.endRecording(in: row.id) }
 
     @ViewBuilder
     private var keys: some View {

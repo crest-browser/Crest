@@ -404,11 +404,13 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         return true;
     }
 
-    /// Applies a page's edit to the session of the workspace it lives in; a
-    /// workspace that is gone takes nothing.
+    /// Applies a page's edit to the session of the workspace it lives in, then
+    /// has the windows there follow it; a workspace that is gone takes nothing.
     internal void Edit(Page page, PageEdit edit, ChangeFeed changes) {
         if (device.Attached(page.WorkspaceId) is not { } workspace) return;
+        var before = workspace.Current.ViewedSpace(edit.SpaceId);
         foreach (var change in workspace.Apply(edit)) changes.Publish(change);
+        if (before is not null) device.PageEdited(workspace, before, changes);
     }
 
     #endregion

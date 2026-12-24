@@ -155,7 +155,7 @@ struct BrowserGettingStartedPracticeWindow: View {
                 HStack(spacing: 8) { moveButtons(tab) }
                 VStack(alignment: .leading, spacing: 8) { moveButtons(tab) }
             }
-            keysNote([.moveSplitCardLeft, .moveSplitCardRight]) { "\($0) moves the focused card." }
+            keysNote([.moveSplitCardLeft, .moveSplitCardRight])
         } else {
             Image(systemName: "cursorarrow")
                 .font(.system(size: 32, weight: .light)).foregroundStyle(CrestBrandPalette.sky)
@@ -165,7 +165,7 @@ struct BrowserGettingStartedPracticeWindow: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button("Focus this card", systemImage: "cursorarrow.click") { practice.browser.selectTab(tab.id) }
                 .buttonStyle(.crestSecondary)
-            keysNote([.focusPreviousSplitCard, .focusNextSplitCard]) { "\($0) focuses the previous or next card." }
+            keysNote([.focusPreviousSplitCard, .focusNextSplitCard])
             Divider()
             Text(
                 "To focus by hovering, enable Focus Follows Mouse in Split View in Settings → General. Shortcuts can also be changed in Settings."
@@ -175,16 +175,19 @@ struct BrowserGettingStartedPracticeWindow: View {
         }
     }
 
-    /// What the keys `commands` have now do together; nothing once none has
-    /// any.
-    @ViewBuilder private func keysNote(
-        _ commands: [BrowserCommand], _ note: (String) -> LocalizedStringKey
-    ) -> some View {
-        let keys = commands.compactMap { shortcuts?.shortcut(for: $0)?.displayString }
-        if !keys.isEmpty {
-            Text(note(keys.joined(separator: " / ")))
-                .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
+    /// What the keys each of `commands` has now do, a line for each; nothing
+    /// for one without any.
+    private func keysNote(_ commands: [BrowserCommand]) -> some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
+            ForEach(commands.filter { shortcuts?.shortcut(for: $0) != nil }) { command in
+                HStack(spacing: CrestSpacing.small) {
+                    CrestCommandKeys(command: command)
+                    Text(command.title)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
+        .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
     }
 
     @ViewBuilder private func moveButtons(_ tab: TabStateModel) -> some View {

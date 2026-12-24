@@ -148,10 +148,9 @@ extension BrowserMacShell {
     /// opened, such as a Quick Window or setup, can close itself.
     func canPerform(_ command: BrowserCommand) -> Bool {
         guard !isQuitting, NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil else { return false }
-        if let windowless = BrowserMacCommand.of(command)?.withoutWindow, let windows {
-            return actions(for: command) != nil || windowless.isAvailable(windows)
-        }
-        return actions(for: command)?.canPerform(command) == true
+        if let actions = actions(for: command) { return actions.canPerform(command) }
+        guard let windowless = BrowserMacCommand.of(command)?.withoutWindow, let windows else { return false }
+        return windowless.isAvailable(windows)
     }
 
     /// Whether `command`'s keys do anything now: it can run, or its refusal

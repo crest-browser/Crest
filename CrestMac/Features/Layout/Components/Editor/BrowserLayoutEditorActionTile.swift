@@ -81,6 +81,7 @@ struct BrowserLayoutEditorActionTile: View {
         .accessibilityValue(isPlaced ? Text("In the layout") : Text(""))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { press() }
+        .commandHelp(offer.command, titled: String(localized: part.title))
     }
 
     // MARK: - Actions - Pressing

@@ -56,7 +56,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// Where a layout stands in the editor at the window's size and its
         /// sides' widths, which the canvas asks of each layout it draws.
         let measure: Measuring
+        /// The piece picked.
         let selection: UUID?
+        /// The button picked in it, where it is a group.
+        let button: UUID?
         let takesChanges: Bool
         /// How each component stands down a sidebar, which a piece carried
         /// there or nowhere shows.
@@ -68,6 +71,15 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         /// canvas follows at once; let go, the region glides to the rows or
         /// the width it keeps.
         var followsEdge = false
+
+        /// The piece picked itself, which wears the ring and its grabbers: none
+        /// while a button of it is picked, which is ringed instead.
+        var ringed: UUID? { button == nil ? selection : nil }
+
+        /// Whether `tile` is what is picked.
+        func rings(_ tile: Tile) -> Bool {
+            tile.isMember ? tile.piece.id == button : tile.placement.piece.id == ringed
+        }
     }
 
     /// The stacking of the canvas's layers: the regions' sections, the cards
@@ -83,6 +95,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         static let selected: CGFloat = 1
         /// A group's buttons, over the group's plate and any ring.
         static let member: CGFloat = 2
+        /// The selected button of a group, whose ring reaches over the others.
+        static let selectedMember: CGFloat = 3
         static let landing: CGFloat = 5
         static let carried: CGFloat = 10
         static let carriedMember: CGFloat = 11
@@ -795,8 +809,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             return
         }
         if let (placement, grip) = grip(at: point) {
-            // Sizing a piece picks it.
-            session.selected = .piece(placement.piece.id)
+            // Sizing a piece picks it, rather than a button of it.
+            session.pick(placement.piece.id)
             resizing = placement
             resizingGrip = grip
             gripOffset = placement.form.isAcross ? point.x - placement.frame.maxX : point.y - placement.frame.maxY
@@ -939,12 +953,13 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// Tints `cell` as `tile` rests: on its plate, lifted by the pointer, and
     /// ringed while selected. The widget deck down a side is a card of its
     /// own, with no plate under it, and a group is only an outline round its
-    /// buttons, lit while the carried piece would land in it.
+    /// buttons, lit while the carried piece would land in it. A button selected
+    /// in a group is ringed in the group's place.
     func tint(_ cell: PieceCell, for tile: Tile, in scene: Scene, animated: Bool) {
         let placement = tile.placement
         let kind = placement.piece.kind
         let isGroup = tile.piece.isGroup
-        let isSelected = scene.selection == placement.piece.id && !tile.isMember
+        let isSelected = scene.rings(tile)
         let isPlated =
             !isGroup && !(kind.role.standsAsCard && placement.form == .column)
             && (!kind.role.isEmptyRoom || placement.frame.width >= Self.flexiblePlateWidth)
@@ -955,7 +970,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             fill, border: tile.holdsButtons ? CrestLayout.hairline : 0,
             borderColor: color(CrestColor.subtleBorder), animated: animated)
         cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
-        cell.layer?.zPosition = tile.isMember ? Depth.member : isSelected ? Depth.selected : Depth.piece
+        let (resting, selected) = tile.isMember ? (Depth.member, Depth.selectedMember) : (Depth.piece, Depth.selected)
+        cell.layer?.zPosition = isSelected ? selected : resting
     }
 
     /// `color` as the canvas's appearance draws it.

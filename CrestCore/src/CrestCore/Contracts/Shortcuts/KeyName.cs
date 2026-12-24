@@ -7,10 +7,10 @@ namespace CrestCore.Contracts;
 public sealed class KeyName {
     #region Static Variables
 
-    public static readonly KeyName Control = new(name: "control", title: "Control", spokenName: "control");
-    public static readonly KeyName Option = new(name: "option", title: "Option", spokenName: "option");
+    public static readonly KeyName Control = new(name: "control", title: "Control", spokenName: "control", shortForms: ["ctrl"]);
+    public static readonly KeyName Option = new(name: "option", title: "Option", spokenName: "option", shortForms: ["opt", "alt"]);
     public static readonly KeyName Shift = new(name: "shift", title: "Shift", spokenName: "shift");
-    public static readonly KeyName Command = new(name: "command", title: "Command", spokenName: "command");
+    public static readonly KeyName Command = new(name: "command", title: "Command", spokenName: "command", shortForms: ["cmd"]);
     public static readonly KeyName Ctrl = new(name: "ctrl", title: "Ctrl", spokenName: "control");
     public static readonly KeyName Alt = new(name: "alt", title: "Alt", spokenName: "alt");
     public static readonly KeyName WindowsLogo = new(name: "windowsLogo", title: "Win", spokenName: "windows");
@@ -72,15 +72,20 @@ public sealed class KeyName {
     /// The character the key types, or null for one that types none.
     public string? Character { get; }
 
+    /// How people write the key for short, which finds it in a search too.
+    internal IReadOnlyList<string> ShortForms { get; }
+
     #endregion
 
     #region Constructors
 
-    private KeyName(string name, string? title, string spokenName, string? character = null) {
+    private KeyName(string name, string? title, string spokenName, string? character = null,
+        IReadOnlyList<string>? shortForms = null) {
         Name = name;
         Title = title;
         SpokenName = spokenName;
         Character = character;
+        ShortForms = shortForms ?? [];
     }
 
     private static KeyName Typing(string character, string name, string spokenName) => new(name, title: null, spokenName, character);

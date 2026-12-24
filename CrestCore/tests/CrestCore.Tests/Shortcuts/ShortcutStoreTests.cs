@@ -174,7 +174,7 @@ public sealed class ShortcutStoreTests {
             app.Send(new ChooseShortcutRepeat(BrowserCommand.CloseTabOrWindow, RepeatsWhileHeld: true));
 
             // Keys a text field edits with stay the field's first, whatever the command prefers.
-            var undo = Bindings(app.Send(new AssignShortcut(BrowserCommand.ReopenClosedTab, Typed("z", ShortcutModifiers.Command))));
+            var undo = Bindings(app.Send(new ReassignShortcut(BrowserCommand.ReopenClosedTab, Typed("z", ShortcutModifiers.Command))));
             Assert.Equal(ShortcutPreference.PreferWebsite, undo[BrowserCommand.ReopenClosedTab].Preference);
             Assert.False(undo[BrowserCommand.ReopenClosedTab].ChoosesPreference);
             Assert.True(undo[BrowserCommand.ReopenClosedTab].YieldsToTextEditing);
@@ -196,6 +196,24 @@ public sealed class ShortcutStoreTests {
         Assert.False(cleared.IsCustomized);
         Assert.All(cleared.Bindings, binding => Assert.False(binding.IsCustomized));
         Assert.Empty(relaunched.Send(new ResetShortcuts()).OfType<ShortcutsChanged>());
+    }
+
+    /// Keys the Mac gives away are found by pressing them and are taken only
+    /// once the person knows what had them; it keeps the rest.
+    [Fact]
+    public void KeysTheSystemGivesAwayAreNamedBeforeACommandTakesThem() {
+        using var directory = new StorageDirectory();
+        var (app, _, _) = DeviceApp(directory);
+        using var disposal = app;
+        app.Send(new AdoptShortcuts(null));
+        var minimize = Typed("m", ShortcutModifiers.Command);
+        Assert.Equal(FixedShortcut.Minimize, app.Query(new FindShortcutHolders(minimize)).Fixed);
+        Assert.Equal(FixedShortcut.Minimize, Assert.IsType<ShortcutInUse>(Assert.Throws<Rejected>(() =>
+            app.Send(new AssignShortcut(BrowserCommand.NewTab, minimize))).Rejection).Fixed);
+        var taken = Assert.Single(app.Send(new ReassignShortcut(BrowserCommand.NewTab, minimize)).OfType<ShortcutsChanged>());
+        Assert.Equal(BrowserCommand.NewTab, taken.Fixed.Single(kept => kept.Shortcut == FixedShortcut.Minimize).TakenBy);
+        Assert.Equal(new ShortcutIsFixed(FixedShortcut.Quit), Assert.Throws<Rejected>(() =>
+            app.Send(new ReassignShortcut(BrowserCommand.NewTab, Typed("q", ShortcutModifiers.Command)))).Rejection);
     }
 
     /// Resetting a command whose default keys another now holds waits for the

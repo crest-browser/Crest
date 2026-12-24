@@ -8,7 +8,8 @@ public sealed partial class TabMenuAction {
     #region Static Variables
 
     public static readonly TabMenuAction Pin = Moving(name: "pin", MenuLabel.PinTab, symbol: "pin", TabPlacement.Pinned,
-        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && subject.HasRoomToPin);
+        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && subject.HasRoomToPin,
+        command: BrowserCommand.ToggleSelectedTabPinned);
 
     /// Takes Pin's place, dimmed, while the Space, or the window's layout, has
     /// no room for another pinned tab.
@@ -18,14 +19,17 @@ public sealed partial class TabMenuAction {
 
     /// Moves a pinned tab to the open tabs, as Pin or Unpin Tab does.
     public static readonly TabMenuAction Unpin = Moving(name: "unpin", MenuLabel.UnpinTab, symbol: "pin.slash",
-        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Pinned);
+        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Pinned,
+        command: BrowserCommand.ToggleSelectedTabPinned);
 
     /// Moves a saved tab back among the open tabs, as Save or Unsave Tab does.
     public static readonly TabMenuAction Unsave = Moving(name: "unsave", MenuLabel.UnsaveTab, symbol: "bookmark.slash",
-        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Saved);
+        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Saved,
+        command: BrowserCommand.ToggleSelectedTabSaved);
 
     public static readonly TabMenuAction Save = Moving(name: "save", MenuLabel.SaveTab, symbol: "bookmark", TabPlacement.Saved,
-        offers: subject => subject.Tab.Placement == TabPlacement.Current && !subject.Tab.IsStartPage);
+        offers: subject => subject.Tab.Placement == TabPlacement.Current && !subject.Tab.IsStartPage,
+        command: BrowserCommand.ToggleSelectedTabSaved);
 
     /// Files the tab into a new group, whose name then starts editing.
     public static readonly TabMenuAction NewGroup = MakingFolder(name: "newGroup", MenuLabel.NewGroup,

@@ -27,23 +27,31 @@ struct BrowserShortcutSettingsControls: View {
             }
             .buttonStyle(
                 CrestChromeButtonStyle(
-                    controlSize: BrowserShortcutSettingsMetrics.findByKeysSize, showsRestingFill: true,
-                    isSelected: model.keySearch != nil)
+                    controlSize: BrowserShortcutSettingsMetrics.findByKeysSize,
+                    showsRestingFill: model.keySearch == nil, isSelected: model.keySearch != nil,
+                    tint: model.keySearch == nil ? nil : CrestBrandTheme.accentText)
             )
             .help(Text(SettingsLabel.findByKeysHelp.text))
             .accessibilityAddTraits(model.keySearch == nil ? [] : .isSelected)
             .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.findByKeys)
 
-            Button(SettingsLabel.resetAllEllipsis.text, action: requestReset)
-                .disabled(!model.hasCustomizations)
-                .fixedSize()
-                .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
+            Button(action: requestReset) {
+                Text(SettingsLabel.resetAllEllipsis.text)
+                    .padding(.horizontal, CrestSpacing.medium)
+                    .frame(height: BrowserShortcutSettingsMetrics.findByKeysSize.height)
+            }
+            .buttonStyle(CrestChromeButtonStyle(controlSize: nil, showsRestingFill: true))
+            .disabled(!model.hasCustomizations)
+            .fixedSize()
+            .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
         }
     }
 }
 
 /// Stands where the search field does while the person looks for a
-/// combination: it waits for the keys, then shows them.
+/// combination: it waits for the keys, shows them, and takes the next ones in
+/// their place, so none of them runs an action. Once the keyboard went to
+/// something else, pressing it waits again.
 private struct BrowserShortcutKeySearchField: View {
     // MARK: - Variables
 
@@ -54,7 +62,7 @@ private struct BrowserShortcutKeySearchField: View {
 
     var body: some View {
         HStack(spacing: CrestSpacing.small) {
-            Image(systemName: "keyboard")
+            Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             if let holders = search.holders {
@@ -62,12 +70,6 @@ private struct BrowserShortcutKeySearchField: View {
             } else {
                 Text(SettingsLabel.pressKeysToFind.text)
                     .foregroundStyle(.secondary)
-                    .background {
-                        BrowserShortcutKeyCatcher(
-                            receive: { shortcut in shortcut.map(model.search) },
-                            clear: nil,
-                            end: model.endKeySearch)
-                    }
             }
             Spacer(minLength: 0)
             Button(action: model.toggleKeySearch) {
@@ -77,6 +79,16 @@ private struct BrowserShortcutKeySearchField: View {
             }
             .buttonStyle(CrestChromeButtonStyle.circle(diameter: CrestFieldMetrics.clearControlDiameter))
         }
-        .crestFieldSurface(isFocused: search.holders == nil, minHeight: CrestFieldMetrics.pointerSearchHeight)
+        .background {
+            if search.isWaiting {
+                BrowserShortcutKeyCatcher(
+                    receive: { shortcut in shortcut.map(model.search) },
+                    clear: nil,
+                    end: model.endKeySearch)
+            }
+        }
+        .crestFieldSurface(isFocused: search.isWaiting, minHeight: CrestFieldMetrics.pointerSearchHeight)
+        .contentShape(.rect)
+        .onTapGesture(perform: model.resumeKeySearch)
     }
 }

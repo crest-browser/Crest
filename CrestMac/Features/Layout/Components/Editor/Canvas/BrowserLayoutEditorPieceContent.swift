@@ -103,7 +103,8 @@ private struct BrowserLayoutEditorPieceAccessibility: ViewModifier {
     let session: BrowserLayoutEditorSession
 
     private var isPicked: Bool {
-        isMember ? session.selection != nil && session.button == piece.id : session.selection == piece.id
+        guard !isMember else { return session.selection != nil && session.button == piece.id }
+        return session.selection == piece.id && session.pickedButton(in: piece) == nil
     }
 
     // MARK: - Actions - Presentation

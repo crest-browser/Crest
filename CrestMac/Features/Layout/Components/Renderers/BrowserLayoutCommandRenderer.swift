@@ -208,6 +208,11 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     private var reloadControl: some View {
         let port = navigationPort
+        // In a group the menu's arrow takes only the room beside the icon.
+        let menuWidth = min(
+            metrics.reloadMenuControlSize.width,
+            slot.isInGroup ? max(0, plate.width - metrics.reloadSymbolPointSize) / 2 : .infinity)
+        let menuOverlap = slot.isInGroup ? menuWidth : 0
         return BrowserReloadControl(
             isLoading: port.isLoading(),
             isDeveloperMode: isDeveloperMode,
@@ -216,13 +221,14 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             reloadFromOrigin: port.reloadFromOrigin,
             clearCookiesAndReload: port.clearCookiesAndReload,
             isEnabled: port.hasActivePage(),
-            // A local page's menu shares the column with the button.
+            // A local page's menu shares the column with the button, over
+            // its end in a group, so the icon stays over the ones below it.
             reloadControlSize: isDeveloperMode
-                ? CGSize(width: max(0, plate.width - metrics.reloadMenuControlSize.width), height: plate.height)
+                ? CGSize(width: max(0, plate.width - menuWidth + menuOverlap), height: plate.height)
                 : plate,
             menuControlSize: CGSize(
-                width: metrics.reloadMenuControlSize.width,
-                height: min(metrics.reloadMenuControlSize.height, plate.height)),
+                width: menuWidth, height: min(metrics.reloadMenuControlSize.height, plate.height)),
+            menuOverlap: menuOverlap,
             pressReach: slot.pressReach(),
             symbolPointSize: metrics.reloadSymbolPointSize
         )

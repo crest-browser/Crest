@@ -220,16 +220,17 @@ struct BrowserLayoutEditorSettingsColumn: View {
         of placement: BrowserLayoutEditorFrames.Placement, sizes: (LayoutSpan) -> Bool
     ) -> some View {
         let piece = placement.piece
-        let rows = placement.span.flatMap { sizes($0) ? $0 : nil }
+        let stands = Self.shownUnits(of: placement)
+        let rows = placement.span.flatMap { sizes($0) ? Self.rows($0, standing: stands) : nil }
         if rows != nil || placement.columns != nil {
             let columns = placement.columns ?? placement.columnCount...placement.columnCount
-            let down = rows.map { $0.minimum...min($0.maximum, Self.mostRowCells) } ?? 1...1
+            let down = rows.map { $0.lowerBound...min($0.upperBound, Self.mostRowCells) } ?? 1...1
             section("Size", readout: sizeReadout(of: placement)) {
                 BrowserLayoutEditorSizeCells(
                     across: columns, down: down,
                     size: (
                         placement.columnCount,
-                        piece.grows ? down.upperBound : min(Self.shownUnits(of: placement), down.upperBound)
+                        piece.grows ? down.upperBound : min(stands, down.upperBound)
                     )
                 ) { across, down in
                     // One that reaches the side's far end takes what it is
@@ -265,7 +266,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 Text(
                     isAcross
                         ? rangeLine(columns: span.minimum...span.maximum, rows: nil)
-                        : rangeLine(columns: nil, rows: span)))
+                        : rangeLine(columns: nil, rows: Self.rows(span, standing: stands))))
         }
     }
 
@@ -541,8 +542,15 @@ struct BrowserLayoutEditorSettingsColumn: View {
         return placement.holdsPins ? placement.standingUnits : Int(placement.piece.units)
     }
 
+    /// The rows a piece that stands `stands` tall may take: those of `span`,
+    /// and the size it stands at, which another Space's pins may ask more
+    /// than.
+    private static func rows(_ span: LayoutSpan, standing stands: Int) -> ClosedRange<Int> {
+        min(span.minimum, max(1, stands))...span.maximum
+    }
+
     /// The sizes a piece takes down a wide side, each way it may change.
-    private func rangeLine(columns: ClosedRange<Int>?, rows: LayoutSpan?) -> String {
+    private func rangeLine(columns: ClosedRange<Int>?, rows: ClosedRange<Int>?) -> String {
         // A size the pins hold at its most reads as that one size.
         let across = columns.map {
             $0.lowerBound == $0.upperBound
@@ -550,9 +558,9 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 : String(localized: "\($0.lowerBound)–\($0.upperBound) columns")
         }
         let down = rows.map {
-            $0.minimum == $0.maximum
-                ? String(AttributedString(localized: "^[\($0.minimum) row](inflect: true)").characters)
-                : String(localized: "\($0.minimum)–\($0.maximum) rows")
+            $0.lowerBound == $0.upperBound
+                ? String(AttributedString(localized: "^[\($0.lowerBound) row](inflect: true)").characters)
+                : String(localized: "\($0.lowerBound)–\($0.upperBound) rows")
         }
         return [across, down].compactMap { $0 }.joined(separator: " · ")
     }

@@ -224,10 +224,10 @@ extension BrowserLayoutEditorCanvas {
         badge.isHidden = false
     }
 
-    /// The piece whose grabbers show: the one being sized, or the selected
-    /// one where it takes more than one size.
+    /// The piece whose grabbers show: the one being sized, or the ringed one
+    /// where it takes more than one size.
     var grabbedPlacement: Placement? {
-        guard let id = resizing?.piece.id ?? scene?.selection,
+        guard let id = resizing?.piece.id ?? scene?.ringed,
             let placement = measure?.frames.placement(of: id), !Self.grips(of: placement).isEmpty
         else { return nil }
         return placement

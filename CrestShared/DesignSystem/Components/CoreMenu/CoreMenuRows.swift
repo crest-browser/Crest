@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The rows of a menu the core answered, for a `Menu` or a `contextMenu`: each
-/// with its icon, submenus included. The core says what each row is and
+/// with its icon and the keys that do the same, submenus included. The core says what each row is and
 /// whether it is enabled; choosing one hands its choice to `choose`.
 struct CoreMenuRows: View {
     // MARK: - Variables
@@ -40,6 +40,7 @@ struct CoreMenuRows: View {
         } label: {
             value.icon.drawn(by: CoreMenuLabel(title: value.title, space: space(value.choice)))
         }
+        .menuKeys(value.keys)
         .disabled(!value.isEnabled)
     }
 
@@ -65,6 +66,7 @@ struct CoreMenuRows: View {
         Toggle(isOn: Binding(get: { value.isChecked }, set: { _ in choose(value.choice) })) {
             value.icon.drawn(by: CoreMenuLabel(title: value.title, space: space(value.choice)))
         }
+        .menuKeys(value.keys)
         .disabled(!value.isEnabled)
     }
 }

@@ -15,7 +15,9 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     /// Where any layout stands in the editor, which the canvas asks of each
     /// draft it draws.
     let measure: BrowserLayoutEditorCanvas.Measuring
+    /// The piece picked, and the button picked in it where it is a group.
     let selection: UUID?
+    let button: UUID?
     let takesChanges: Bool
     /// How each component stands down a sidebar, which a piece carried
     /// there or nowhere shows.
@@ -32,7 +34,7 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     func updateNSView(_ canvas: BrowserLayoutEditorCanvas, context: Context) {
         let environment = context.environment
         let scene = BrowserLayoutEditorCanvas.Scene(
-            measure: measure, selection: selection, takesChanges: takesChanges, samples: samples,
+            measure: measure, selection: selection, button: button, takesChanges: takesChanges, samples: samples,
             reduceMotion: environment.accessibilityReduceMotion, direction: environment.layoutDirection,
             followsEdge: followsEdge)
         let (pieces, session) = (pieces, session)

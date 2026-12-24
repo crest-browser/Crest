@@ -27,7 +27,7 @@ struct BrowserMacCommand {
         .newPrivateWindow, withoutWindow: .always { $0.openPrivateWindow() },
         run: { $0.openPrivateWindow() })
     static let closeTabOrWindow = BrowserMacCommand(
-        .closeTabOrWindow, withoutWindow: .closesShellWindow, run: { $0.closeTabOrWindow() })
+        .closeTabOrWindow, withoutWindow: .closesPaletteOrShellWindow, run: { $0.closeTabOrWindow() })
     static let closeWindow = BrowserMacCommand(
         .closeWindow, withoutWindow: .closesShellWindow, run: { $0.closeKeyWindow() })
     static let back = BrowserMacCommand(
@@ -346,6 +346,11 @@ struct BrowserMacWindowlessCommand {
     /// Closes the key window when it is one the shell opened.
     static let closesShellWindow = BrowserMacWindowlessCommand(
         isAvailable: { $0.isShellWindowKey }, run: { _ in NSApp.keyWindow?.performClose(nil) })
+    /// Puts away the palette open in the key Quick Window, as Close does in a
+    /// browser window, or else closes the key window as above.
+    static let closesPaletteOrShellWindow = BrowserMacWindowlessCommand(
+        isAvailable: closesShellWindow.isAvailable,
+        run: { if !$0.dismissKeyQuickWindowPalette() { closesShellWindow.run($0) } })
     /// Opens an empty Quick Window beside the key one, in its Space.
     static let opensQuickWindowBesideKeyQuickWindow = BrowserMacWindowlessCommand(
         isAvailable: { $0.isQuickWindowKey }, run: { $0.openQuickWindowBesideKeyQuickWindow() })

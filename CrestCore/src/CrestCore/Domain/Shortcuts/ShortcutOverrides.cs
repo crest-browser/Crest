@@ -151,10 +151,13 @@ public sealed partial class ShortcutOverrides {
     #region Actions - Changes
 
     /// `command` answering to `chord`. Throws `Rejected` with `ShortcutInUse`
-    /// naming every other offered command that answers to it.
+    /// naming every other offered command that answers to it, or what the
+    /// platform has it for where it gives way and no command has it yet.
     public ShortcutOverrides Assigning(BrowserCommand command, ShortcutChord chord, ShortcutCatalog catalog) {
         var holders = Holders(chord, command, catalog);
-        if (holders.Count > 0) throw new Rejected(new ShortcutInUse(holders));
+        if (holders.Count > 0) throw new Rejected(new ShortcutInUse(holders, Fixed: null));
+        if (Effective(command, catalog) != chord && FixedShortcut.Holding(chord, catalog.Platform) is { GivesWay: true } kept)
+            throw new Rejected(new ShortcutInUse([], kept));
         return Setting(command, chord, catalog);
     }
 
@@ -194,7 +197,7 @@ public sealed partial class ShortcutOverrides {
     /// naming every other offered command that answers to its default chord.
     public ShortcutOverrides Resetting(BrowserCommand command, ShortcutCatalog catalog) {
         var holders = DefaultHolders(command, catalog);
-        if (holders.Count > 0) throw new Rejected(new ShortcutInUse(holders));
+        if (holders.Count > 0) throw new Rejected(new ShortcutInUse(holders, Fixed: null));
         return Forgetting(command);
     }
 

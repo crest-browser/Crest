@@ -5,7 +5,9 @@ namespace CrestCore.Application;
 /// Fits a row's pieces along the room it has. Room that holds nothing goes
 /// first, the last first; then pieces fold away in their own order, those
 /// the row's More menu offers before those it drops, from the row's end, and
-/// whatever the window keeps in view never folds. What is left narrows, each
+/// whatever the window keeps in view never folds. A piece that folded comes
+/// back once a wider one that folded after it leaves it room. What is left
+/// narrows, each
 /// piece giving up room in proportion to what it may give, or else those
 /// that grow share the spare room by weight.
 internal sealed class LayoutRowFit {
@@ -63,6 +65,7 @@ internal sealed class LayoutRowFit {
     /// the same pieces fold.
     public LayoutRowPlacement Fit(double width) {
         var shown = Enumerable.Range(0, entries.Count).Where(index => entries[index].Shows).ToList();
+        var folded = new List<int>();
         var showsMore = false;
         double LeastNeeded() => shown.Sum(index => entries[index].Least) + (showsMore ? more : 0)
             + Math.Max(0, shown.Count + (showsMore ? 1 : 0) - 1) * gap;
@@ -80,12 +83,24 @@ internal sealed class LayoutRowFit {
             if (Fits()) break;
             shown.Remove(index);
         }
-        var folded = new HashSet<int>();
-        foreach (var index in folds ? FoldOrder().Where(shown.Contains).ToList() : []) {
-            if (Fits()) break;
+        void Fold(int index) {
             shown.Remove(index);
             folded.Add(index);
-            showsMore |= entries[index].Component.OffersMenuRow;
+            showsMore = folded.Any(piece => entries[piece].Component.OffersMenuRow);
+        }
+        void Unfold(int index) {
+            folded.Remove(index);
+            shown.Add(index);
+            showsMore = folded.Any(piece => entries[piece].Component.OffersMenuRow);
+        }
+        foreach (var index in folds ? FoldOrder().Where(shown.Contains).ToList() : []) {
+            if (Fits()) break;
+            Fold(index);
+        }
+        // The last to fold is what made the rest fit, so it stays away.
+        foreach (var index in folded.SkipLast(1).Reverse().ToList()) {
+            Unfold(index);
+            if (!Fits()) Fold(index);
         }
         var widths = Widths(shown, width - (showsMore ? more + gap : 0));
         if (keepsInReach) Keep(widths, width - Math.Max(0, shown.Count - 1) * gap);

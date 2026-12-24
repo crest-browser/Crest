@@ -25,6 +25,9 @@ struct BrowserLayoutComponentSlot {
     /// Where each button the piece is stands and takes a press, in order,
     /// without those its run leaves out.
     let places: [LayoutActionPlace]
+    /// Whether the piece is a button of a group, whose icons stand in
+    /// columns.
+    var isInGroup = false
 
     // MARK: - Actions - Buttons
 
@@ -40,7 +43,7 @@ struct BrowserLayoutComponentSlot {
         BrowserLayoutComponentSlot(
             piece: button, form: form, context: context, grid: grid,
             plate: CGSize(width: place.frame.width, height: place.frame.height), lines: lines, columns: columns,
-            spansRows: spansRows, places: [place])
+            spansRows: spansRows, places: [place], isInGroup: true)
     }
 
     /// How far past what the piece's button draws, `size` large in the middle

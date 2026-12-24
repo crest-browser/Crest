@@ -1,10 +1,10 @@
-import { type BrowserCommand, type KeyCap, SettingsLabel, TextFormat, TextJoinStyle } from "@crest/contracts";
+import { type KeyCap, SettingsLabel, type ShortcutInUse, TextFormat, TextJoinStyle } from "@crest/contracts";
 
 import { ShortcutQuestion } from "./ShortcutQuestion";
 import type { ShortcutRequest } from "./ShortcutRequest";
 import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
-/** Other commands hold the keys, so the person chooses whether to take them, as the Mac's `BrowserShortcutInUse`. */
+/** Other commands or the system hold the keys, so the person chooses whether to take them, as the Mac's `BrowserShortcutInUse`. */
 export class KeysInUseQuestion extends ShortcutQuestion {
     // #region Variables
 
@@ -16,7 +16,7 @@ export class KeysInUseQuestion extends ShortcutQuestion {
 
     // #region Constructors
 
-    public constructor(request: ShortcutRequest, caps: readonly KeyCap[], holders: readonly BrowserCommand[]) {
+    public constructor(request: ShortcutRequest, caps: readonly KeyCap[], holders: ShortcutInUse) {
         const names = KeysInUseQuestion.names(holders);
         super(request, caps, TextFormat.shared.format(SettingsLabel.usedBy.text, [names]));
     }
@@ -30,9 +30,10 @@ export class KeysInUseQuestion extends ShortcutQuestion {
     }
 
     /** The holders by name, all the numbers of one row as that row. */
-    private static names(holders: readonly BrowserCommand[]): string {
-        const titles = holders.map(({ title, selects }) => {
-            const isRow = selects && holders.filter((holder) => holder.selects === selects).length > 1;
+    private static names({ commands, fixed }: ShortcutInUse): string {
+        if (fixed) return fixed.title;
+        const titles = commands.map(({ title, selects }) => {
+            const isRow = selects && commands.filter((command) => command.selects === selects).length > 1;
             return isRow ? selects.title : title;
         });
         return TextFormat.shared.join(TextJoinStyle.conjunction, [...new Set(titles)]);

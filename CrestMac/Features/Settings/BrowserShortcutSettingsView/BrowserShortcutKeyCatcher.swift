@@ -1,12 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// Takes the next combination pressed in the window, before the menus and the
+/// Takes every combination pressed in the window, before the menus and the
 /// page can act on it, for as long as it is in place. It draws nothing: the
 /// control it stands behind says that it waits.
 ///
-/// Escape alone ends the wait, as does moving the keyboard elsewhere, and
-/// Delete alone clears what the keys are for, where that can be cleared.
+/// Escape alone ends the wait, as does moving the keyboard elsewhere or, where
+/// it stands behind one control, pressing anything but that control. Delete
+/// alone clears what the keys are for, where that can be cleared.
 struct BrowserShortcutKeyCatcher: NSViewRepresentable {
     // MARK: - Variables
 
@@ -14,6 +15,7 @@ struct BrowserShortcutKeyCatcher: NSViewRepresentable {
     let receive: (BrowserShortcut?) -> Void
     let clear: (() -> Void)?
     let end: () -> Void
+    var endsWhenPressedOutside = false
 
     // MARK: - Actions - View
 
@@ -27,6 +29,7 @@ struct BrowserShortcutKeyCatcher: NSViewRepresentable {
         view.receive = receive
         view.clear = clear
         view.end = end
+        view.endsWhenPressedOutside = endsWhenPressedOutside
     }
 
     static func dismantleNSView(_ view: BrowserShortcutKeyCatcherView, coordinator: ()) {
@@ -41,6 +44,7 @@ final class BrowserShortcutKeyCatcherView: NSView {
     var receive: ((BrowserShortcut?) -> Void)?
     var clear: (() -> Void)?
     var end: (() -> Void)?
+    var endsWhenPressedOutside = false
 
     private var eventMonitor: Any?
 
@@ -60,8 +64,15 @@ final class BrowserShortcutKeyCatcherView: NSView {
         super.viewDidMoveToWindow()
         guard window != nil else { return stop() }
         guard eventMonitor == nil else { return }
-        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.window?.isKeyWindow == true else { return event }
+        eventMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
+            guard let self else { return event }
+            guard event.type == .keyDown else {
+                self.press(event)
+                return event
+            }
+            guard self.window?.isKeyWindow == true else { return event }
             self.handle(event)
             return nil
         }
@@ -88,6 +99,14 @@ final class BrowserShortcutKeyCatcherView: NSView {
         receive = nil
         clear = nil
         end = nil
+    }
+
+    /// Ends the wait for a press outside the control, whose own press the
+    /// control answers itself.
+    private func press(_ event: NSEvent) {
+        guard endsWhenPressedOutside else { return }
+        if event.window == window, bounds.contains(convert(event.locationInWindow, from: nil)) { return }
+        end?()
     }
 
     private func handle(_ event: NSEvent) {

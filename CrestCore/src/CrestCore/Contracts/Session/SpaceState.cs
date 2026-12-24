@@ -153,6 +153,11 @@ public sealed record SpaceState(
     /// its sidebar shows and its Start Pages; see <see cref="SidebarOutline.FallbackTab"/>.
     public Guid? FallbackTab() => Sidebar.FallbackTab(Tabs, Folders, Shows);
 
+    /// Whether each tab shows the kind of content it shows in `other`, this
+    /// Space before or after an edit: a page, a native view or a Start Page.
+    internal bool HoldsPagesOf(SpaceState other) => ReferenceEquals(Tabs, other.Tabs)
+        || Tabs.Select(tab => (tab.Id, tab.Surface)).SequenceEqual(other.Tabs.Select(tab => (tab.Id, tab.Surface)));
+
     /// The Space as a menu row draws it: its crest, from its symbol and look.
     internal MenuIcon MenuIcon => new SpaceCrestMenuIcon(Settings.Symbol, Settings.Look);
 
