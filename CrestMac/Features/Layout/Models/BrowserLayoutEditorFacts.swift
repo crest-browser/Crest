@@ -48,10 +48,10 @@ struct BrowserLayoutEditorFacts {
     // MARK: - Actions - Asking
 
     /// Asks where `layout` stands, the piece `stretch` names as long as it
-    /// reaches, while `edge` is dragged and `carried` is carried.
+    /// reaches, while `edge` is dragged and `drag` carries a piece.
     func standing(
         _ layout: DeviceLayout, stretch: BrowserLayoutEditorFrames.Stretch?, edge: BrowserLayoutEdgeDrag?,
-        carried: LayoutPiece?
+        drag: BrowserLayoutEditorSession.Drag?
     ) -> StandLayout {
         let holder = layout.regions.flatMap(\.items).flatMap(BrowserLayoutPlan.pieces)
             .first(where: \.kind.role.standsAsPins)
@@ -59,7 +59,7 @@ struct BrowserLayoutEditorFacts {
             layout: layout, facts: window, column: column(holding: holder.map { Int($0.units) }, stretch: stretch),
             editor: editor,
             stretch: edge.map { LayoutStretch(edge: $0.edge, reach: $0.reach, stop: $0.stop.depth) },
-            carried: carried)
+            carried: drag?.piece, sidebar: drag?.sidebar)
     }
 
     /// What the pieces down a side stand by, the pinned tabs in as many rows

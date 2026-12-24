@@ -45,6 +45,10 @@ final class BrowserLayoutEditorSession {
         /// Where in the piece it was picked up, which stays under the
         /// pointer as the piece takes the shape of where it would land.
         let grab: UnitPoint
+        /// The side that was the window's sidebar as the drag began, which
+        /// keeps its width until the piece lands, even where the open tabs
+        /// would make the other side the sidebar.
+        let sidebar: LayoutEdge?
         /// Whether the button was picked in its group as the drag began, and
         /// is again where it is put down.
         let isPicked: Bool
@@ -367,6 +371,7 @@ final class BrowserLayoutEditorSession {
         let place = taken.flatMap { group?.place(of: $0) }
         drag = Drag(
             piece: piece, cell: taken, revision: revision, press: press, grab: grab ?? .center,
+            sidebar: shown.flatMap { BrowserLayoutPlan(editing: $0).primary?.region.edge },
             isPicked: taken != nil && taken == picked, target: place, candidate: place == nil ? nil : shown)
         followPointer()
         drafter?()

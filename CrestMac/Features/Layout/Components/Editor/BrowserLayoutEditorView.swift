@@ -275,7 +275,7 @@ struct BrowserLayoutEditorView: View {
         let (measures, session) = (measures, session)
         return { @MainActor layout, stretch in
             measures.measure(
-                facts.standing(layout, stretch: stretch, edge: session.edgeDrag, carried: session.drag?.piece),
+                facts.standing(layout, stretch: stretch, edge: session.edgeDrag, drag: session.drag),
                 by: facts)
         }
     }

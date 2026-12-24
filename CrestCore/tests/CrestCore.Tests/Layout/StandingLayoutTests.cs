@@ -13,8 +13,10 @@ public sealed class StandingLayoutTests {
     #region Actions - Reading
 
     /// `layout` in the editor of a window 800 tall that shows its page only,
-    /// while `stretch` is dragged.
-    private static StandingLayout Standing(CrestApp app, DeviceLayout layout, double width, LayoutStretch? stretch = null) =>
+    /// while `stretch` is dragged, or a piece is carried that was picked up
+    /// with the sidebar along `sidebar`.
+    private static StandingLayout Standing(CrestApp app, DeviceLayout layout, double width, LayoutStretch? stretch = null,
+        LayoutEdge? sidebar = null) =>
         app.Query(new StandLayout(layout,
             new WindowFacts(width, 800, LayoutEdge.StandardSideWidth, SidebarShown: false, SidebarDocked: false, PageOnly: true,
                 LayoutGrid.DesignedGap, Drawing),
@@ -24,7 +26,7 @@ public sealed class StandingLayoutTests {
                 new LayoutPinRows(Requested: 4, MinimumTileWidth: 48, TileSpacing: 8, TileInset: 4),
                 new LayoutGripFacts(RingLine: 3, Thickness: 7, Length: 24, Least: 10, Reach: 4, Clearance: 2, PlateInset: 1, GrabberReach: 6,
                     HandleLength: 64, HandleDepth: 16, CornerHandle: 28, Badge: 18, BadgeReach: 11)),
-            stretch, Carried: null));
+            stretch, Carried: null, sidebar));
 
     /// Whether two pieces stand the same, the buttons of a group among them,
     /// whose list a record tells apart by which list it is.
@@ -77,5 +79,26 @@ public sealed class StandingLayoutTests {
         Assert.Equal(20, opening.Window.Stage.Page.Y);
         Assert.Empty(opening.Window.Corners);
         Assert.Equal(settled.Pieces, opening.Pieces, StandAlike);
+    }
+
+    [Fact]
+    public void ASideKeepsItsWidthWhileTheOpenTabsAreCarriedAcross() {
+        using var app = new CrestApp();
+        const double across = 336;
+        DeviceLayout Edited(DeviceLayout layout, LayoutEdit edit) => app.Query(new EditDeviceLayout(layout, edit, LayoutEditFacts.Designed)).Layout;
+        static Dictionary<LayoutEdge, double> Widths(StandingLayout standing) => standing.Window.Edges.ToDictionary(edge => edge.Edge, edge => edge.Frame.Width);
+        var layout = Edited(Layout(app.Send(new AdoptDeviceLayout())), new OpenLayoutEdge(LayoutEdge.Trailing, across));
+        var tabs = layout.Pieces().Single(piece => piece.Kind == LayoutPieceKind.OpenTabs);
+        var carried = Edited(layout, new MoveLayoutPiece(tabs, new LayoutColumnTarget(LayoutEdge.Trailing, 0, null)));
+        Assert.Contains(tabs.Id, Pieces(carried.Region(LayoutEdge.Trailing)));
+
+        var picked = Widths(Standing(app, layout, 1280));
+        Assert.Equal(LayoutEdge.StandardSideWidth, picked[LayoutEdge.Leading]);
+        Assert.Equal(across, picked[LayoutEdge.Trailing]);
+        Assert.Equal(picked, Widths(Standing(app, carried, 1280, sidebar: LayoutEdge.Leading)));
+
+        // Put down, the side that holds them is the sidebar, as wide as the
+        // window keeps it.
+        Assert.Equal(LayoutEdge.StandardSideWidth, Widths(Standing(app, carried, 1280))[LayoutEdge.Trailing]);
     }
 }

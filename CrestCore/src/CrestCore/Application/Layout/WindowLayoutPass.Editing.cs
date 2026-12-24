@@ -6,9 +6,11 @@ internal sealed partial class WindowLayoutPass {
     #region Constructors
 
     /// A window as the layout editor shows it: nothing hides, each edge keeps
-    /// its own pieces and its own rows however narrow the window, and the
-    /// edge `stretch` drags reaches as far as it says.
-    private WindowLayoutPass(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutStretch? stretch) {
+    /// its own pieces and its own rows however narrow the window, the edge
+    /// `stretch` drags reaches as far as it says, and the side along
+    /// `sidebarEdge`, where any, stands as the sidebar whichever side the
+    /// layout has for one.
+    private WindowLayoutPass(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutStretch? stretch, LayoutEdge? sidebarEdge) {
         this.layout = layout;
         this.facts = facts;
         this.buttons = buttons;
@@ -18,8 +20,9 @@ internal sealed partial class WindowLayoutPass {
         Window = new LayoutFrame(0, 0, facts.Width, facts.Height);
         Measuring = new LayoutMeasuring(layout, facts.ColumnGap, ButtonsWidth);
         primaryLends = [];
-        var sidebar = layout.Sidebar;
-        var across = layout.Regions.FirstOrDefault(region => region.Edge.IsSide && region.IsOpen && region.Edge != sidebar?.Edge);
+        var sides = layout.Regions.Where(region => region.Edge.IsSide && region.IsOpen).ToList();
+        sidebarEdge ??= layout.Sidebar?.Edge;
+        var (sidebar, across) = (sides.Find(region => region.Edge == sidebarEdge), sides.Find(region => region.Edge != sidebarEdge));
         var (near, far) = (sidebar is null ? null : PrimarySide(sidebar), across is null ? null : SecondarySide(across));
         var scale = Scale([.. new[] { near, far }.OfType<WindowSide>().Select(side => Drawn(side, stretch).Reach)]);
         primary = near is null ? null : Fitted(near, stretch, scale);
@@ -35,14 +38,16 @@ internal sealed partial class WindowLayoutPass {
     #region Actions - Editing
 
     /// `layout` as its editor shows it in the window `facts` give, whatever
-    /// the window or the layout hides.
-    internal static WindowLayoutPass Editing(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutStretch? stretch) => new(
+    /// the window or the layout hides, the side along `sidebar`, where any, as
+    /// wide as the window keeps its sidebar.
+    internal static WindowLayoutPass Editing(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutStretch? stretch,
+        LayoutEdge? sidebar) => new(
         layout with {
             Regions = [.. layout.Regions.Select(region => region with { AutoHides = false, HidesWithSidebar = false })],
             // A bar pulled open takes its corners once it holds a row.
             Corners = [.. layout.Corners.Where(corner => corner.Corner.Bar != stretch?.Edge || HoldsRows(layout.Region(corner.Corner.Bar)))]
         },
-        facts with { SidebarShown = true, SidebarDocked = true, PageOnly = false }, buttons, stretch);
+        facts with { SidebarShown = true, SidebarDocked = true, PageOnly = false }, buttons, stretch, sidebar);
 
     /// How the window stands and where each piece of it does, where `column`
     /// and `editor` say what the platform knows of them and `carried` is the
