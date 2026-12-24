@@ -70,6 +70,7 @@
                                             branding={look}
                                             paint={space.settings.paint}
                                             size={22}
+                                            takesTextColor={paints.iconTakesTextColor(space)}
                                         />
                                     </span>
                                 </span>

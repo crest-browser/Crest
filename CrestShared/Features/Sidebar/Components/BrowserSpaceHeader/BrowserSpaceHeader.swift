@@ -16,6 +16,7 @@ struct BrowserSpaceHeader: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.spaceIconTakesTextColor) private var iconTakesTextColor
 
     init(
         space: some BrowserSpaceIdentifying, isPrivateBrowsing: Bool, isSavedTabsExpanded: Binding<Bool>,
@@ -88,7 +89,7 @@ struct BrowserSpaceHeader: View {
     /// sideways as the section opens.
     private var identity: some View {
         CrestDisclosureIcon(isCollapsed: !isSavedTabsExpanded, glyphSize: metrics.disclosureGlyphSize) {
-            BrowserSpaceIdentityIcon(identity: space, size: iconSize)
+            BrowserSpaceIdentityIcon(identity: space, size: iconSize, takesTextColor: iconTakesTextColor)
         }
         .frame(width: iconSize, height: iconSize)
     }
