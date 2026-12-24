@@ -437,7 +437,12 @@ internal sealed class Page {
     /// its own, without the icon of the one it replaced. A move within the
     /// document begins one only when it reaches another page: a fragment is
     /// part of the page it names, and the document keeps its icon.
-    public void Commit(string url, bool sameDocument) {
+    ///
+    /// A page's scripts can read the identity its media reports carry, so each
+    /// document gets one of its own from `ids` that says nothing of the page
+    /// or of the document before it: two sites a tab shows can't know each
+    /// other by it, and neither can speak for the other.
+    public void Commit(string url, bool sameDocument, IIdSource ids) {
         onScreen = url;
         // A move within the empty document a page opens with shows that document.
         if (!sameDocument || Documents == 0 || requested is { } request && Canonical(request.Url).IsSamePage(Canonical(url)))
@@ -450,7 +455,7 @@ internal sealed class Page {
             httpFallback = null;
             stoppedUnseen = null;
             Documents++;
-            Media = new($"{Id:N}.{Documents}");
+            Media = new($"{ids.Next():N}");
             if (PublishesSiteControlDocument) {
                 siteControlRevision++;
                 SiteControlShowsError = false;

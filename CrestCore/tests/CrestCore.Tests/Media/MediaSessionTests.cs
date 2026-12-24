@@ -45,6 +45,8 @@ public sealed class MediaSessionTests {
         Assert.Empty(Media(app.Send(playing with { Sequence = 4, Location = "https://song.example/#next" })));
         var next = Commit(app, engine, page, "https://news.example/");
         Assert.NotEqual(document, next);
+        // Scripts of both sites can read theirs, so neither names the tab's page.
+        Assert.All([document, next], identity => Assert.DoesNotContain($"{page:N}", identity));
         Assert.Empty(Media(app.Send(playing with { Sequence = 5, Location = "https://news.example/" })));
         Assert.Equal((page, null, TabStatusKind.Playing), Shown(app.Send(Playing(page, next, 1, "https://news.example/"))));
 
