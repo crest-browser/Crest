@@ -19,7 +19,8 @@ struct BrowserReloadControl: View {
         width: CrestLayout.minimumHitTarget,
         height: CrestLayout.minimumHitTarget
     )
-    /// How far the menu's control lies over the button's end.
+    /// How far the menu's control lies over the button's end. Its arrow draws
+    /// smaller in a control narrower than it.
     var menuOverlap: CGFloat = 0
     /// How far past the control its presses reach, the button's and its
     /// menu's meeting where they do.
@@ -88,7 +89,7 @@ struct BrowserReloadControl: View {
                     .crestMenuActionLabelStyle()
                 } label: {
                     Image(systemName: isClearingSiteData ? "progress.indicator" : "chevron.down")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.system(size: min(8, menuControlSize.width), weight: .bold))
                         .frame(
                             width: menuControlSize.width,
                             height: menuControlSize.height
