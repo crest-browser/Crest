@@ -57,6 +57,19 @@ extension BrowserTabPicture {
 @MainActor
 @Observable
 final class BrowserTabPictures {
+    // MARK: - Types
+
+    /// A page whose pictures were let go of because what sites kept in it was
+    /// cleared. It still shows what it showed before, so it is not pictured
+    /// again until it has loaded anew.
+    private struct ClearedPage {
+        weak var page: BrowserPlatformPage?
+        /// Whether the page was loading when last looked at.
+        var isLoading: Bool
+        /// Whether the page began a load since it was cleared.
+        var hasBegunAnew = false
+    }
+
     // MARK: - Static Variables
 
     /// The width each picture is taken at, in points.
@@ -107,6 +120,12 @@ final class BrowserTabPictures {
     /// Counts the times pictures were let go of by request, so one that was
     /// being taken or read meanwhile is let go of too.
     @ObservationIgnored private var removals = 0
+    /// The pages that show what they did before their pictures were cleared,
+    /// by tab.
+    @ObservationIgnored private var clearedPages: [UUID: ClearedPage] = [:]
+    /// Counts the times `clearedPages` began to be watched, so only the last
+    /// watch goes on.
+    @ObservationIgnored private var clearedWatches = 0
     @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var pruning: Task<Void, Never>?
 
@@ -250,7 +269,7 @@ final class BrowserTabPictures {
                 if !refreshing, last.url == url, elapsed < Self.minimumInterval { continue }
             }
             let assignment = BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID)
-            guard let page = pages.host.page(matching: assignment) else { continue }
+            guard !holdsBack(tabID), let page = pages.host.page(matching: assignment) else { continue }
             lastCaptures[tabID] = (now, url)
             page.enginePage.capture(width: Self.width) { [weak self, shape, removals] png in
                 guard let png else {
@@ -412,19 +431,58 @@ final class BrowserTabPictures {
     }
 
     /// Lets go of the pictures of `tabIDs`, and of any being taken now, as
-    /// when what their pages kept is cleared. The ones the window still shows
-    /// are pictured again.
+    /// when what their pages kept is cleared. Their pages still show what they
+    /// did, so each is pictured again only once it has loaded anew.
     func forget(_ tabIDs: Set<UUID>) {
         removals += 1
         for tabID in tabIDs {
             lastCaptures[tabID] = nil
             decodedImages[tabID] = nil
             cardImages.removeObject(forKey: tabID as NSUUID)
+            if let page = pages?.host.page(for: tabID) {
+                clearedPages[tabID] = ClearedPage(page: page, isLoading: page.live.isLoading)
+            }
         }
         if tabIDs.contains(where: { pictures[$0] != nil }) {
             pictures = pictures.filter { !tabIDs.contains($0.key) }
         }
-        if isLocked != nil { settle() }
+        watchClearedPages()
+    }
+
+    /// Whether the page `tabID` shows is still the one its pictures were
+    /// cleared of, so none is taken of it.
+    func holdsBack(_ tabID: UUID) -> Bool {
+        clearedPages[tabID].map { $0.page != nil && $0.page === pages?.host.page(for: tabID) } ?? false
+    }
+
+    /// Follows the loads of the cleared pages until each has loaded anew.
+    private func watchClearedPages() {
+        clearedWatches += 1
+        guard !clearedPages.isEmpty else { return }
+        withObservationTracking {
+            for cleared in clearedPages.values { _ = cleared.page?.live.isLoading }
+        } onChange: { [weak self, clearedWatches] in
+            Task { @MainActor [weak self] in
+                guard let self, self.clearedWatches == clearedWatches else { return }
+                releaseLoadedPages()
+                watchClearedPages()
+            }
+        }
+    }
+
+    /// Lets the cleared pages that finished a load begun since, or that went,
+    /// be pictured again.
+    private func releaseLoadedPages() {
+        let held = clearedPages.count
+        clearedPages = clearedPages.compactMapValues { cleared in
+            guard let page = cleared.page else { return nil }
+            var cleared = cleared
+            let isLoading = page.live.isLoading
+            if isLoading, !cleared.isLoading { cleared.hasBegunAnew = true }
+            cleared.isLoading = isLoading
+            return cleared.hasBegunAnew && !isLoading ? nil : cleared
+        }
+        if clearedPages.count < held, isLocked != nil { settle(refreshing: true) }
     }
 
     /// Releases decoded bitmaps on warning pressure and drops every kept

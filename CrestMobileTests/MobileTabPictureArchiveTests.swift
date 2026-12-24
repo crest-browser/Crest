@@ -44,6 +44,27 @@ final class MobileTabPictureArchiveTests: XCTestCase {
         XCTAssertEqual(try privately.tabIDs(), [])
     }
 
+    /// Clearing what sites kept lets go of a page's picture, and none is taken
+    /// of the page while it still shows what it did: only once it loads anew.
+    func testAClearedPageIsHeldBackUntilItLoadsAnew() async throws {
+        let tab = TabState.Seed(title: "Shown", url: URL(string: "about:blank"), placement: .current)
+        let home = space("Home", tabs: [tab])
+        let browser = BrowserStore.hostingPages(
+            SessionState.Seed(spaces: [home]), showing: home.id, tabs: [home.id: tab.id])
+        let pages = MobileBrowserPageStore(browser: browser, usesEphemeralWebsiteDataStores: true)
+        pages.select()
+        let page = try XCTUnwrap(pages.activePage)
+        try await waitUntil { !page.live.isLoading }
+        XCTAssertFalse(pages.tabPictures.holdsBack(tab.id))
+
+        pages.tabPictures.forget([tab.id])
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(pages.tabPictures.holdsBack(tab.id))
+
+        page.webView.loadHTMLString("<p>Signed out</p>", baseURL: URL(string: "https://shown.example"))
+        try await waitUntil { !pages.tabPictures.holdsBack(tab.id) }
+    }
+
     // MARK: - Fixtures
 
     /// Whether the device's tab list draws pictures.

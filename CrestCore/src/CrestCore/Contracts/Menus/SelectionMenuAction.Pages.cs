@@ -64,11 +64,11 @@ public sealed partial class SelectionMenuAction {
         runs: (subject, turn) => Archiving(subject).OfferingUndo(turn.NextId(), Archived(subject.Count)));
 
     /// Deletes the picked tabs, including their saved or pinned records, and
-    /// the picked folders with their tabs, after preparing their pages for
-    /// dismissal.
+    /// the picked folders with their tabs, empty ones too, after preparing
+    /// their pages for dismissal.
     public static readonly SelectionMenuAction Delete = Dismissing(name: "delete", MenuLabel.DeleteTabs, symbol: "trash",
         subject => new DeleteTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        isDestructive: true);
+        isDestructive: true, emptyLabel: MenuLabel.Delete);
 
     public static readonly SelectionMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
         symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId,

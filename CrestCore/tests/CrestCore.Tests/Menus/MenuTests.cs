@@ -720,6 +720,27 @@ public sealed class MenuTests {
             choice => choice.Action));
     }
 
+    /// Folders that hold no tab can still be deleted together, by a row that
+    /// counts none, while what acts on their tabs stays off their menu.
+    [Fact]
+    public void EmptyPickedFoldersCanBeDeleted() {
+        using var fixture = MenuFixture.Build();
+        Guid[] picks = [Guid.NewGuid(), Guid.NewGuid()];
+        foreach (var pick in picks)
+            fixture.Device.Send(new CreateFolder(fixture.Workspace, fixture.Space, pick, TabPlacement.Saved, ParentId: null, "Later",
+                Color: null, Symbol: null, [], LeavesSplits: false));
+        var rows = fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [], picks)).Rows
+            .OfType<MenuActionRow>().ToArray();
+
+        Assert.DoesNotContain(rows, row => row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.Archive);
+        var delete = Assert.Single(rows, row => row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.Delete);
+        Assert.Equal(MenuLabel.Delete.Plain(), delete.Title);
+        Assert.True(delete.IsEnabled);
+        var asked = PlatformActionsIn(fixture.Choose(delete.Choice)).OfType<PrepareTabDismissal>().SingleOrDefault();
+        if (asked is not null) fixture.Device.Send(new ContinueRun(asked.RunId));
+        Assert.DoesNotContain(fixture.Device.Authority.Current.Space(fixture.Space)!.Folders, folder => picks.Contains(folder.Id));
+    }
+
     /// Picked folders go whole: to another Space with their tabs, or into the
     /// archive, from where one Undo puts folders and tabs back in place, a
     /// saved tab at the address it was saved with and a folder that held
