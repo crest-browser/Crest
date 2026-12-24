@@ -78,12 +78,7 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
             let title = LocalizedStringKey(row.title)
             let selected = value.options.first(where: \.isSelected)?.title ?? ""
             CrestSettingRow(title, setting: resettable) {
-                HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
-                    Text(note.text)
-                        .font(CrestTypography.metadata)
-                        .foregroundStyle(CrestColor.textSecondary)
-                        .opacity(note.applies ? 1 : 0)
-                        .accessibilityHidden(true)
+                CrestSettingNotedControl(note: Text(note.text), applies: note.applies) {
                     picker(value.options)
                         .pickerStyle(.segmented)
                         .labelsHidden()

@@ -16,12 +16,7 @@ struct BrowserAdBlockingLevelSection: View {
         let lists = core.state.filterLists
         Section {
             CrestSettingRow("Blocking", setting: restore(lists)) {
-                HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
-                    Text("Customized")
-                        .font(CrestTypography.metadata)
-                        .foregroundStyle(CrestColor.textSecondary)
-                        .opacity(lists.isCustomized ? 1 : 0)
-                        .accessibilityHidden(true)
+                CrestSettingNotedControl(note: Text("Customized"), applies: lists.isCustomized) {
                     Picker("Blocking", selection: level) {
                         ForEach(ContentBlockingLevel.all, id: \.self) { level in
                             Text(level.title).tag(level)
