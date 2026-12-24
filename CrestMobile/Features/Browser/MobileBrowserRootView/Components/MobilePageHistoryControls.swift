@@ -15,7 +15,7 @@ struct MobilePageHistoryControls: View {
             } else {
                 historyButton(
                     title: "Back",
-                    systemImage: "chevron.left",
+                    systemImage: BrowserCommand.back.symbol,
                     enabled: false,
                     action: {}
                 )
@@ -63,7 +63,7 @@ struct MobilePageHistoryControls: View {
     ) -> some View {
         historyButton(
             title: "Back",
-            systemImage: "chevron.left",
+            systemImage: BrowserCommand.back.symbol,
             enabled: pageActions.canGoBack,
             wearsGlass: wearsGlass,
             action: pageActions.goBack
@@ -84,7 +84,7 @@ struct MobilePageHistoryControls: View {
     ) -> some View {
         historyButton(
             title: "Forward",
-            systemImage: "chevron.right",
+            systemImage: BrowserCommand.forward.symbol,
             enabled: true,
             wearsGlass: false,
             action: pageActions.goForward

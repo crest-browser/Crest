@@ -76,8 +76,8 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
     /// the field, with equal room above and below.
     private var cardBar: some View {
         HStack(spacing: BrowserPageBarMetrics.pageCard.spacing) {
-            Image(systemName: "chevron.left")
-            Image(systemName: "chevron.right").opacity(0.45)
+            Image(systemName: "chevron.backward")
+            Image(systemName: "chevron.forward").opacity(0.45)
             addressField
         }
         .font(.system(size: BrowserChromeLayout.sidebarNavigationSymbolPointSize, weight: .medium))
@@ -135,8 +135,8 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
             }
             Spacer()
             if !addressBarPlacement.showsBarInPageCards {
-                Image(systemName: "chevron.left")
-                Image(systemName: "chevron.right").opacity(0.45)
+                Image(systemName: "chevron.backward")
+                Image(systemName: "chevron.forward").opacity(0.45)
                 Image(systemName: "arrow.clockwise")
                     .padding(.leading, 4)
             }
