@@ -20,12 +20,18 @@ struct BrowserCrestForgeStage: View {
     let openStep: (BrowserCrestStudioStep) -> Void
 
     @State private var openLayer: BrowserCrestForgeLayer?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.deviceColorScheme) private var deviceColorScheme
+
+    /// The scheme the Space's sidebar reads in, which the stage reads in too.
+    private var spaceScheme: ColorScheme { branding.paint.colorScheme(over: colorScheme) }
 
     var body: some View {
         stage
             .overlay(alignment: .topTrailing) { tools }
             .clipShape(.rect(cornerRadius: CrestRadius.card, style: .continuous))
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, spaceScheme)
+            .environment(\.deviceColorScheme, deviceColorScheme ?? colorScheme)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("space-forge-stage")
     }
@@ -112,15 +118,19 @@ struct BrowserCrestForgeStage: View {
         }
     }
 
-    /// The Space's own sidebar field, shaded toward the colors so they read.
+    /// The Space's own sidebar field, drawn over the window as the sidebar
+    /// is, and shaded toward the colors so they read: darker under light
+    /// text, lighter under dark.
     private func field(shadeFrom start: UnitPoint, to end: UnitPoint) -> some View {
-        ZStack {
+        let shade = spaceScheme == .dark ? Color.black : Color.white
+        return ZStack {
             BrowserSpaceBannerBackground(look: branding.painted)
+                .environment(\.colorScheme, colorScheme)
             LinearGradient(
                 stops: [
-                    .init(color: .black.opacity(0.05), location: 0),
-                    .init(color: .black.opacity(0.28), location: 0.62),
-                    .init(color: .black.opacity(0.34), location: 1),
+                    .init(color: shade.opacity(0.05), location: 0),
+                    .init(color: shade.opacity(0.28), location: 0.62),
+                    .init(color: shade.opacity(0.34), location: 1),
                 ],
                 startPoint: start, endPoint: end)
         }
