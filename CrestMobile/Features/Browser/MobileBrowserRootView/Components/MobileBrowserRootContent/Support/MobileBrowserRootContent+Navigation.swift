@@ -107,6 +107,13 @@ extension MobileBrowserRootContent {
         model.showRegularSidebar(reduceMotion: reduceMotion)
     }
 
+    /// Floats the sidebar over the page for a command that works in it, unless
+    /// it is docked beside the page already, where it stays.
+    func showHiddenRegularSidebar() {
+        guard !navigation.regularSidebarIsDocked else { return }
+        showRegularSidebar()
+    }
+
     func toggleRegularSidebar() {
         model.toggleSidebar(
             presentation: .regular,
