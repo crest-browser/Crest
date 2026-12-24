@@ -14,7 +14,7 @@ import SwiftUI
 /// takes every press over a piece itself, so a piece answers the pointer as
 /// one, and lets every other press through to the editor beneath it.
 @MainActor
-final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
+final class BrowserLayoutEditorCanvas: NSView {
     // MARK: - Types
 
     typealias PieceCell = BrowserLayoutEditorCell<BrowserLayoutEditorPieceContent>
@@ -110,6 +110,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let piece: Piece
         let badge: () -> BrowserLayoutEditorRemoveBadge
         let caption: (LocalizedStringResource?) -> BrowserLayoutEditorProblemCaption
+        /// Names a piece, with the keys a button's command has now.
+        let tooltip: @MainActor (LayoutPiece) -> CrestTooltipAnchorView
         /// Whether the canvas draws in a dark scheme.
         let isDark: Bool
         /// The Space's ink, which rings the selected piece.
@@ -236,6 +238,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// own, or one button of a group.
     var hovered: UUID?
     var hoveredTile: Tile.ID?
+    /// What names the tile under the pointer in Crest's own tooltip, and that
+    /// tile.
+    var tooltip: CrestTooltipAnchorView?
+    var namedTile: Tile.ID?
     /// The grip that moves a whole group, and whether the pointer is over it.
     var moveGrip: NSHostingView<BrowserLayoutEditorGrabber>?
     var isMoveHovered = false
@@ -316,14 +322,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let redraws = drawnDark != painter.isDark
         drawnDark = painter.isDark
         place(redraws: redraws)
-        // The selected piece names itself in the settings column, and its
-        // chip stands by it, which a tooltip would cover. A group's buttons
-        // name themselves, and the group only while it holds none.
-        removeAllToolTips()
-        for tile in measure?.tiles ?? []
-        where tile.isMember || (!tile.holdsButtons && tile.placement.piece.id != scene.selection) {
-            addToolTip(drawn(tile.frame), owner: self, userData: nil)
-        }
     }
 
     /// Shakes the pieces with `ids` where they show, as a drag meets what
@@ -920,6 +918,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         guard resizing == nil else { return }
         setHovered(nil)
         setMoveHovered(false)
+        name(nil)
     }
 
     /// Grow, Default Size and Remove, on a secondary click, and over a button
@@ -929,13 +928,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let tile = measure?.tile(at: location(of: event))
         else { return nil }
         return BrowserLayoutEditorPieceMenu(tile: tile, session: session)
-    }
-
-    func view(
-        _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
-    ) -> String {
-        guard let tile = measure?.tile(at: read(point)) else { return "" }
-        return String(localized: tile.piece.title)
     }
 
     private func location(of event: NSEvent) -> CGPoint {

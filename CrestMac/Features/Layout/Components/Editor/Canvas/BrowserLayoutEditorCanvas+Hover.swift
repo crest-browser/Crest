@@ -10,6 +10,7 @@ extension BrowserLayoutEditorCanvas {
     }
 
     func updateHover(at point: CGPoint) {
+        name(session.drag == nil && resizing == nil ? measure?.tile(at: point) : nil)
         guard let scene, scene.takesChanges, session.drag == nil else {
             setHovered(nil)
             setMoveHovered(false)
@@ -61,6 +62,33 @@ extension BrowserLayoutEditorCanvas {
         setHovered(tile?.placement.piece.id, tile: tile?.id)
         setGrowHovered(false)
         setGripHovered(at: point)
+    }
+
+    /// Has the pointer's tooltip name `tile`, or nothing. The selected piece
+    /// names itself in the settings column, and its chip stands by it, which a
+    /// tooltip would cover. A group's buttons name themselves, and the group
+    /// only while it holds none.
+    func name(_ tile: Tile?) {
+        let named = tile.flatMap { tile in
+            tile.isMember || (!tile.holdsButtons && tile.placement.piece.id != scene?.selection) ? tile : nil
+        }
+        if named?.id != namedTile {
+            namedTile = named?.id
+            tooltip?.removeFromSuperview()
+            tooltip = named.flatMap { painter?.tooltip($0.piece) }
+            if let named, let tooltip {
+                tooltip.frame = drawn(named.frame)
+                // Past the group or the rail, so it covers no button beside
+                // its own.
+                let isRail = named.placement.form.isRail
+                if isRail || named.isMember, let crowd = cells[named.placement.piece.tileID] {
+                    tooltip.crowd = CrestTooltipCrowd(axis: isRail ? .horizontal : .vertical, over: crowd)
+                }
+                addSubview(tooltip, positioned: .below, relativeTo: nil)
+            }
+        } else if let named {
+            tooltip?.frame = drawn(named.frame)
+        }
     }
 
     /// Thickens the selected piece's grabber the pointer is over.
