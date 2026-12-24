@@ -141,7 +141,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                     let color = wellTone.symbolOverride(
                         for: space, over: sidebar, groupTone: group,
                         selectorTone: index == selectedIndex ? selectorTone : nil,
-                        foreground: foreground, environment: environment)
+                        foreground: foreground)
                 else { return nil }
                 return (space.id, color)
             })

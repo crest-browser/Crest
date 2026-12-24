@@ -17,6 +17,11 @@ public sealed record ColorPalette(IReadOnlyList<BrandColor> Colors) {
     /// The least WCAG contrast a symbol keeps over what it lies on to be told from it.
     private const double SymbolContrast = 3;
 
+    /// The inks a symbol that can't be told from what it lies on takes instead: a light one, and the dark ones in
+    /// the order they are tried.
+    private static readonly BrandColor LightInk = DesignBrandPalette.Paper.Brand;
+    private static readonly IReadOnlyList<BrandColor> DarkInks = [DesignBrandPalette.Slate.Brand, DesignBrandPalette.Ink.Brand];
+
     #endregion
 
     #region Variables
@@ -62,6 +67,21 @@ public sealed record ColorPalette(IReadOnlyList<BrandColor> Colors) {
         double overlay = FadeOverlay(readabilityFade);
         return Colors.Select(color => Drawn(color, text, WindowLevel(window), strength, overlay).WcagLuminance).All(ground =>
             fill.Colors.All(color => BrandColor.Contrast(color.WcagLuminance, ground) >= SymbolContrast));
+    }
+
+    /// The color a symbol in `colors` takes over this palette, or null where each of its own can be told from
+    /// every color it lies on: the first ink that can be, beginning with those of the tone of `text`, or the ink
+    /// that stands farthest from the palette where none can.
+    internal BrandColor? Ink(IReadOnlyList<BrandColor> colors, SpaceTextTone text) {
+        ArgumentNullException.ThrowIfNull(colors);
+        ArgumentNullException.ThrowIfNull(text);
+        if (Colors.Count == 0) return null;
+        double[] grounds = [.. Colors.Select(color => color.WcagLuminance)];
+        double Weakest(BrandColor color) => grounds.Min(ground =>
+            BrandColor.Contrast((color.WcagLuminance * color.Alpha) + (ground * (1 - color.Alpha)), ground));
+        if (colors.All(color => Weakest(color) >= SymbolContrast)) return null;
+        IReadOnlyList<BrandColor> inks = text.ReadsLight ? [LightInk, .. DarkInks] : [.. DarkInks, LightInk];
+        return inks.FirstOrDefault(ink => Weakest(ink) >= SymbolContrast) ?? inks.MaxBy(Weakest);
     }
 
     /// The gray level of a window whose own text reads `window`.
