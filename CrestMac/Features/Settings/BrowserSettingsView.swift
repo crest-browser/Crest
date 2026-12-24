@@ -97,6 +97,7 @@ struct BrowserSettingsView: View {
         HStack(spacing: 0) {
             BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
                 .frame(width: BrowserSettingsLayout.sidebarWidth)
+                .background(BrowserSettingsFocusReveal())
             Divider()
 
             // The page stays built while its Space is off screen, as a webpage
@@ -104,6 +105,7 @@ struct BrowserSettingsView: View {
             page
                 .id(tabState.navigation.selection)
                 .frame(minWidth: BrowserSettingsLayout.minimumPageWidth, maxWidth: .infinity, maxHeight: .infinity)
+                .background(BrowserSettingsFocusReveal())
         }
     }
 
