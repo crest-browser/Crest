@@ -55,7 +55,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
     /// The Space the strip last came to rest on, which a fade leaves.
     private var restingSpaceID: UUID?
     /// Lands a page that is still on its way when a press lands on it.
-    private var pressMonitor: Any?
+    private let pressLanding = SpacePagerPressLanding()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -164,15 +164,9 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if let pressMonitor { NSEvent.removeMonitor(pressMonitor) }
-        pressMonitor = nil
-        guard window != nil else { return }
-        pressMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        ) { [weak self] event in
-            self?.land(pressedBy: event)
-            return event
-        }
+        pressLanding.watch(
+            self, isLanding: { [weak self] in self?.isLanding ?? false },
+            finish: { [weak self] in self?.presentation?.finishSettling() })
     }
 
     /// Whether the page the strip goes to has yet to take the pointer: its
@@ -181,21 +175,6 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
     private var isLanding: Bool {
         guard let snapshot else { return false }
         return snapshot.phase == .settling || (snapshot.phase == .idle && snapshot.destinationID != selectedSpaceID)
-    }
-
-    /// Brings the page to rest before AppKit looks for the view under a press
-    /// on it. The view a press goes to keeps the drags and the release that
-    /// follow, so only a press the page takes itself can drag a link, select
-    /// text or click.
-    private func land(pressedBy event: NSEvent) {
-        guard isLanding, let window, event.window === window, let content = window.contentView,
-            content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
-                === self
-        else { return }
-        presentation?.finishSettling()
-        // The page takes input once the window's views show its Space
-        // selected, which they otherwise do only after this press.
-        window.layoutIfNeeded()
     }
 
     private var matchingSnapshot: SpacePagerPresentation.Snapshot? {

@@ -89,6 +89,8 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     private lazy var frameObserver = SpacePagerFrameObserver { [weak self] interval in
         self?.advanceFrame(interval: interval)
     }
+    /// Lands a page that is still on its way when a press lands on it.
+    private let pressLanding = SpacePagerPressLanding()
     private lazy var gesture: SpacePagerGesture<Content> = {
         @MainActor in SpacePagerGesture(viewport: self)
     }()
@@ -270,6 +272,9 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         gesture.attach(to: window)
+        pressLanding.watch(
+            self, isLanding: { [weak self] in self?.isLanding ?? false },
+            finish: { [weak self] in self?.finishSettling() })
         if window == nil {
             presentationSpaceID = expectedSelection ?? selectedSpaceID
             cancelMotion()
@@ -317,23 +322,15 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         glideIntoLayout()
     }
 
+    /// Whether the page the pager goes to has yet to take the pointer: its
+    /// slide still settles, or the window has yet to show its Space selected.
+    private var isLanding: Bool {
+        motion.map { $0.settledDestination != nil } ?? (expectedSelection != nil)
+    }
+
     func finishSettling() {
         guard let current = motion, let destination = current.settledDestination else { return }
         finishMotion(token: current.generation, destination: destination)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        if let current = motion, let destination = current.settledDestination {
-            finishMotion(token: current.generation, destination: destination)
-            let local = convert(event.locationInWindow, from: nil)
-            if let key = assignment(for: destination),
-                let target = hosts[key]?.hitTest(local), target !== self
-            {
-                target.mouseDown(with: event)
-                return
-            }
-        }
-        super.mouseDown(with: event)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
