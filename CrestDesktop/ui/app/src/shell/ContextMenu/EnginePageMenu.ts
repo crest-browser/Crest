@@ -89,7 +89,7 @@ export class EnginePageMenu {
      * for a row that copies an address, closes its menu while Crest copies
      * the address as Super Copy leaves it. The core hears of a link the row
      * opens in a new tab before the engine opens it, so the tab goes where
-     * links picked from a menu do.
+     * links open even when the engine doesn't name this page for it.
      */
     public choose(row: EnginePageMenuRow): void {
         const copies = row.row.role?.copies;

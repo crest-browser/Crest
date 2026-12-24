@@ -33,13 +33,13 @@ public sealed class PageContentMenuAction {
         perform: (subject, turn) => turn.Request(new OpenQuickWindow(subject.Page.SpaceId, subject.Link)));
 
     /// Searches for the selected text with the Space's engine, in a new tab
-    /// after the page's, which the window shows.
+    /// where links open, which the window shows.
     public static readonly PageContentMenuAction SearchSelection = new(name: "searchSelection", symbol: "magnifyingglass",
         isTrailing: false, title: subject => MenuLabel.SearchWith.WithName(subject.Search!.EngineTitle),
         offers: subject => subject.Search is not null,
         perform: (subject, turn) => turn.TryCommit(new OpenTab(subject.Space!.WorkspaceId, subject.WindowId!.Value,
             subject.Space.Space.Id, turn.App.Ids.Next(), new TabContent(subject.Search!.Url, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: subject.Page.TabId, Shows: true, TabOpening.Beside), announces: true));
+            TabPlacement.Current, AfterTabId: subject.Page.TabId, Shows: true, TabOpening.Link), announces: true));
 
     /// Starts the element picker on what the person right-clicked, to block
     /// it on the page's site from now on.

@@ -24,6 +24,10 @@ public sealed partial class SelectionMenuAction {
     /// What the row is called, counting the picked tabs where it counts them.
     public MenuLabel Label { get; }
 
+    /// What the row is called where the picks are folders that hold no tab,
+    /// for a row such picks have too.
+    private MenuLabel? EmptyLabel { get; }
+
     /// The SF Symbol beside the row.
     public string Symbol { get; }
 
@@ -58,9 +62,10 @@ public sealed partial class SelectionMenuAction {
 
     private SelectionMenuAction(string name, MenuLabel label, string symbol, Func<SelectionMenuSubject, bool> offers,
         Func<SelectionMenuSubject, bool> allows, Action<SelectionMenuSubject, CommandTurn> perform, bool isDestructive = false,
-        bool hasShortcut = false) {
+        bool hasShortcut = false, MenuLabel? emptyLabel = null) {
         Name = name;
         Label = label;
+        EmptyLabel = emptyLabel;
         Symbol = symbol;
         IsDestructive = isDestructive;
         this.offers = offers;
@@ -81,9 +86,16 @@ public sealed partial class SelectionMenuAction {
 
     /// The row for `subject`, or null when its menu does not hold it.
     internal MenuRow? Row(SelectionMenuSubject subject) => offers(subject)
-        ? new MenuActionRow(Label.Counting(subject.Count), new SymbolMenuIcon(Symbol),
+        ? new MenuActionRow(TitleOf(subject), new SymbolMenuIcon(Symbol),
             new SelectionMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Selection, this), allows(subject), IsDestructive)
         : null;
+
+    /// What the row is called for `subject`: `EmptyLabel` in place of a count of none.
+    private MenuTitle TitleOf(SelectionMenuSubject subject) =>
+        subject.Count == 0 && EmptyLabel is { } empty ? empty.Plain() : Label.Counting(subject.Count);
+
+    /// Whether the menu of `subject` holds the row enabled.
+    internal bool IsEnabled(SelectionMenuSubject subject) => offers(subject) && allows(subject);
 
     /// Runs a shortcut action or an action still offered in the menu.
     /// A row the core would refuse now says why, as the Mac's
@@ -95,14 +107,20 @@ public sealed partial class SelectionMenuAction {
     #endregion
 
     #region Actions - Catalog
-    /// A row that clears the captured selection only after its dismissal commits.
-    private static SelectionMenuAction Dismissing(string name, MenuLabel label, string symbol,
-        Func<SelectionMenuSubject, SessionIntent> intent, bool isDestructive) =>
-        new(name, label, symbol, HoldsTabsAlone, subject => subject.Scope.Allows(intent(subject)), (subject, turn) => {
-            var followUp = new ClearSidebarSelection(subject.SpaceId, turn.Place.Context.SelectionRevision);
-            turn.Dismiss(intent(subject) with { AfterDismissal = followUp }, announces: true);
-        }, isDestructive, hasShortcut: true);
 
+    /// A row that clears the captured selection only after its dismissal
+    /// commits. It dismisses with the intent `runs` makes in the turn the row
+    /// was chosen in, such as one that offers Undo, or else with the `intent`
+    /// that says whether the row is enabled. Picks that hold no tab have it
+    /// only when `emptyLabel` names it for them.
+    private static SelectionMenuAction Dismissing(string name, MenuLabel label, string symbol,
+        Func<SelectionMenuSubject, SessionIntent> intent, bool isDestructive,
+        Func<SelectionMenuSubject, CommandTurn, SessionIntent>? runs = null, MenuLabel? emptyLabel = null) =>
+        new(name, label, symbol, subject => emptyLabel is not null || HoldsTabs(subject), subject => subject.Scope.Allows(intent(subject)), (subject, turn) => {
+            var dismissing = runs is null ? intent(subject) : runs(subject, turn);
+            var deselecting = new ClearSidebarSelection(subject.SpaceId, turn.Place.Context.SelectionRevision);
+            turn.Dismiss(dismissing with { AfterDismissal = [deselecting, .. dismissing.AfterDismissal] }, announces: true);
+        }, isDestructive, hasShortcut: true, emptyLabel);
 
     /// A row that commits the intent `intent` makes and then has the window
     /// select what `reselection` leaves, enabled when the session would take the
@@ -117,22 +135,25 @@ public sealed partial class SelectionMenuAction {
             },
             isDestructive, hasShortcut);
 
-    /// A row that files the picks at the top level of `placement`'s section,
-    /// keeping them selected.
+    /// A row that files the picks, or what `filed` takes of them, at the top
+    /// level of `placement`'s section, keeping them selected.
     private static SelectionMenuAction Filing(string name, MenuLabel label, string symbol, TabPlacement placement,
-        Func<SelectionMenuSubject, bool> offers) => Committing(name, label, symbol,
-        subject => new FileTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection, placement,
+        Func<SelectionMenuSubject, bool> offers, Func<SelectionMenuSubject, TabSelection>? filed = null) => Committing(name, label,
+        symbol, subject => new FileTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId,
+            filed is null ? subject.Selection : filed(subject), placement,
             FolderId: null, BeforeTabId: null, BeforeFolderId: null, LeavesSplits: false),
         SidebarReselection.Items, offers);
 
-    /// A row that files the picks into a new folder of `kind` at the top
-    /// level of `placement`'s section, keeps them selected, opens the saved
+    /// A row that files the picks, or their tabs alone where `kind` holds no
+    /// folders, into a new folder of `kind` at the top level of `placement`'s
+    /// section, keeps them selected, opens the saved
     /// tabs when `opensSavedTabs` so the name never edits out of sight, and
     /// starts renaming the folder.
     private static SelectionMenuAction MakingFolder(string name, MenuLabel label, string symbol, TabPlacement placement,
         FolderKind kind, bool opensSavedTabs, Func<SelectionMenuSubject, bool> offers) {
         SessionIntent Making(SelectionMenuSubject subject, Guid folderId, NewFolderTitles? titles) => new FolderTabs(subject.WorkspaceId,
-            subject.WindowId, subject.SpaceId, folderId, subject.Selection, placement, kind.NewTitleIn(titles), kind.IsGroup);
+            subject.WindowId, subject.SpaceId, folderId, kind.HoldsFolders ? subject.Selection : subject.Tabs, placement,
+            kind.NewTitleIn(titles), kind.IsGroup);
         return new(name, label, symbol, offers, subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next(), titles: null)),
             (subject, turn) => {
                 var before = turn.Mark();
@@ -151,7 +172,11 @@ public sealed partial class SelectionMenuAction {
         Func<SelectionMenuSubject, CommandTurn, PlatformAction> action, Func<SelectionMenuSubject, bool> offers) =>
         new(name, label, symbol, offers, _ => true, (subject, turn) => turn.Request(action(subject, turn)));
 
-    /// Whether the picks are tabs alone, whose menu offers what acts on tabs.
+    /// Whether the picks hold a tab, on its own or in a picked folder.
+    private static bool HoldsTabs(SelectionMenuSubject subject) => subject.Count > 0;
+
+    /// Whether the picks are tabs alone, whose menu offers what a folder
+    /// cannot be part of.
     private static bool HoldsTabsAlone(SelectionMenuSubject subject) => !subject.HoldsFolders;
 
     #endregion

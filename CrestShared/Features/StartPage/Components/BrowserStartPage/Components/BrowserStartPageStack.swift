@@ -3,6 +3,8 @@ import SwiftUI
 /// The start page's column: the header, then the palette.
 struct BrowserStartPageStack: View {
     let page: BrowserStartPage
+    /// How wide the page is, where that is known.
+    var width: CGFloat?
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -22,7 +24,8 @@ struct BrowserStartPageStack: View {
                     \.colorScheme,
                     SurfaceTone.shownScheme(over: page.headerColorScheme ?? colorScheme, window: colorScheme))
         }
-        .padding(page.layout.padding)
+        .padding(.horizontal, page.layout.padding(in: width))
+        .padding(.vertical, page.layout.verticalPadding)
         .frame(maxWidth: page.layout.maximumWidth)
     }
 }

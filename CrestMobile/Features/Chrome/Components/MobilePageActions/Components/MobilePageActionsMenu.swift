@@ -25,6 +25,9 @@ struct MobilePageActionsMenu: View {
     var downloadsAccess: MobileDownloadsMenuAccess? = nil
     var hideToolbar: (() -> Void)? = nil
     var controlSize = CGSize(width: CrestLayout.minimumHitTarget, height: CrestLayout.minimumHitTarget)
+    /// The glyph's color while nothing waits on the person, as the controls
+    /// beside it have it.
+    var ink = Color.secondary
     /// Whether the menu is a toolbar item, whose label the system draws so a
     /// side toolbar can stand it on end with the others.
     var isToolbarItem = false
@@ -119,7 +122,7 @@ struct MobilePageActionsMenu: View {
         ZStack(alignment: .topTrailing) {
             Image(systemName: systemImage)
                 .font(CrestTypography.compactControlGlyph)
-                .foregroundStyle(waits ? CrestColor.warning : Color.secondary)
+                .foregroundStyle(waits ? CrestColor.warning : ink)
             if waits {
                 Circle()
                     .fill(CrestColor.warning)

@@ -106,10 +106,10 @@ public sealed class CarryAimTests {
             Zone(f.Space, TabPlacement.Pinned, y: 0, height: 47), Zone(f.Space, TabPlacement.Saved, y: 100, height: CarryRowHeight),
             Zone(f.Space, TabPlacement.Current, y: 300, height: 200), At(new CarryFolderZone(f.Shut), new(0, 380, 200, CarryRowHeight)),
             At(new CarrySpaceZone(f.Space), new(0, 720, 40, 40)), At(new CarrySpaceZone(f.Second), new(40, 720, 40, 40)),
-            At(new CarryPageZone(f.Space), new(300, 0, 500, 800))
+            At(new CarryPageZone(f.Space), new(300, 0, 500, 800)), At(new CarrySavedZone(), new(0, 60, 200, 30))
         ], new CarryCard(f.Space, new(300, 0, 500, 800)));
         CarryPoint pins = new(100, 20), saved = new(100, 104), tabRow = new(100, 320), folderRow = new(100, 400), ownTile = new(20, 740),
-            otherTile = new(60, 740), page = new(700, 400);
+            otherTile = new(60, 740), page = new(700, 400), savePlace = new(100, 75);
 
         (string Carry, CarriedItem Item, TabSelection Selection, CarryPoint At, SidebarLandingPlace? Lands)[] carries = [
             ("a tab among the pins", tab, one, pins, new SidebarListGap(TabPlacement.Pinned, null, null)),
@@ -121,9 +121,12 @@ public sealed class CarryAimTests {
             ("a folder on itself", folder, folded, folderRow, new SidebarListGap(TabPlacement.Current, null, f.Split)),
             ("a tab on another Space", tab, one, otherTile, new SidebarSpaceTile(f.Second)),
             ("a tab on its own Space", tab, one, ownTile, null),
-            ("a folder on another Space", folder, folded, otherTile, null),
+            ("a folder on another Space", folder, folded, otherTile, new SidebarSpaceTile(f.Second)),
             ("a tab on the page", tab, one, page, new SidebarSplitSlot(f.C1, Index: 1)),
-            ("a folder on the page", folder, folded, page, null)
+            ("a folder on the page", folder, folded, page, null),
+            ("a tab on the place that saves", tab, one, savePlace, new SidebarListGap(TabPlacement.Saved, null, null)),
+            ("a split on the place that saves", split, both, savePlace, new SidebarListGap(TabPlacement.Saved, null, null)),
+            ("a folder on the place that saves", folder, folded, savePlace, new SidebarListGap(TabPlacement.Saved, null, null))
         ];
         foreach (var (carry, item, selection, at, lands) in carries) {
             using var device = new TestDevice(f.Session);
@@ -135,6 +138,77 @@ public sealed class CarryAimTests {
             Assert.True(lands == state.Place, $"{carry} lands at {state.Place}, not {lands}.");
             if (state.Place is { } place) device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, selection, place));
         }
+    }
+
+    /// Cards hold still under a carry that passes them. One moves out of the
+    /// way once the carry rests at its edge, and a rest further in opens the
+    /// parts around it, which stay until the carry rests at the edge again.
+    [Fact]
+    public void ACardMovesForARestAtItsEdgeAndOpensItsPartsForOneFurtherIn() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        CarrySection current = new CarryTabsSection(TabPlacement.Current, null);
+        CarryRowId[] cards = [new(SidebarRowKind.Tab, f.C1), new(SidebarRowKind.Split, f.Split), new(SidebarRowKind.Tab, f.C2),
+            new(SidebarRowKind.Folder, f.Shut), new(SidebarRowKind.Tab, f.C5)];
+        LayoutFrame Slot(int index) => new(index % 2 * 105, 100 + (index / 2 * 110), 95, 100);
+        var scene = Scene(f.Space, [.. cards.Select((card, index) => new CarryRow(card, f.Space, current, Slot(index), Parent: null,
+            ScrollRegionId: null, Shown: true, Holder: null, CarryArrangement.Cards))],
+            [new CarryZone(new CarrySectionZone(current), new(0, 100, 200, 320), MinimumHeight: 100, f.Space, ScrollRegionId: null, ViewportId: null,
+                Holder: null, CarryArrangement.Cards, new CarryTiles(PreferredColumns: 2, FillsLastLine: false, Scale: 1, TileHeight: 100,
+                    TileSpacing: 10, MinimumTileWidth: 0, Run: null, Holds: null, ShowsPlaces: false, OpensPlace: false), ArrivingLength: null)]);
+        var lift = new CarryLift(new CarriedTab(f.C5), f.Space, current, Holder: null, CarryArrangement.Cards, Picks: null, Picking(f.C5),
+            device.Query(new DropTargets(device.Workspace, window, f.Space, Picking(f.C5))));
+        CarryState? state = null;
+        CarryState To(double x, double y, bool rests) => state = device.Query(new AimCarry(device.Workspace, window, lift, scene, new(x, y),
+            ContentMoved: false, rests, state));
+        To(47, 370, rests: false);
+
+        Assert.Empty(To(1, 260, rests: false).Shifts);
+        Assert.Equal(Slot(4), state!.Landing);
+
+        Assert.Equal([new(cards[2], 105, 0, 0), new(cards[3], -105, 110, 0)], To(1, 260, rests: true).Shifts);
+        Assert.Equal(new SidebarListGap(TabPlacement.Current, null, f.C2), state!.Place);
+        Assert.Equal(Slot(2), state!.Landing);
+
+        Assert.Equal(new SidebarTabSide(f.C1, 0), To(30, 170, rests: true).Place);
+        LayoutFrame[] parts = [new(14.25, 150, 33.25, 35), new(14.25, 115, 66.5, 35), new(47.5, 150, 33.25, 35)];
+        Assert.Equal(parts, state!.TabDrop!.OnCard!.Parts.Select(part => new LayoutFrame(Math.Round(part.X, 6), Math.Round(part.Y, 6),
+            Math.Round(part.Width, 6), Math.Round(part.Height, 6))));
+        Assert.Equal(new SidebarTabCentre(f.C1), To(2, 102, rests: false).Place);
+        Assert.Equal(new SidebarListGap(TabPlacement.Current, null, f.C1), To(2, 102, rests: true).Place);
+    }
+
+    /// Cards in one line across move aside along it and never wrap, and the
+    /// room beside the first of them aims into the line too.
+    [Fact]
+    public void CardsInOneLineMoveAlongItAndTakeACarryRestingBesideTheFirst() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        CarrySection current = new CarryTabsSection(TabPlacement.Current, null);
+        CarryRowId[] cards = [new(SidebarRowKind.Tab, f.C1), new(SidebarRowKind.Split, f.Split), new(SidebarRowKind.Tab, f.C2),
+            new(SidebarRowKind.Folder, f.Shut), new(SidebarRowKind.Tab, f.C5)];
+        LayoutFrame Slot(int index) => new(60 + (index * 110), 100, 100, 300);
+        var scene = Scene(f.Space, [.. cards.Select((card, index) => new CarryRow(card, f.Space, current, Slot(index), Parent: null,
+            ScrollRegionId: null, Shown: true, Holder: null, CarryArrangement.CardsAcross))],
+            [new CarryZone(new CarrySectionZone(current), new(60, 100, 540, 300), MinimumHeight: 300, f.Space, ScrollRegionId: null,
+                ViewportId: null, Holder: null, CarryArrangement.CardsAcross, new CarryTiles(PreferredColumns: 1, FillsLastLine: false,
+                    Scale: 1, TileHeight: 300, TileSpacing: 10, MinimumTileWidth: 100, new CarryTileRun(IsAcross: true, TileWidth: 100,
+                        TileHeight: 300, Spacing: 10, Lines: 1, LineSpacing: 10), Holds: null, ShowsPlaces: false, OpensPlace: false),
+                ArrivingLength: null)]);
+        var lift = new CarryLift(new CarriedTab(f.C5), f.Space, current, Holder: null, CarryArrangement.CardsAcross, Picks: null,
+            Picking(f.C5), device.Query(new DropTargets(device.Workspace, window, f.Space, Picking(f.C5))));
+        CarryState? state = null;
+        CarryState To(double x, double y, bool rests) => state = device.Query(new AimCarry(device.Workspace, window, lift, scene, new(x, y),
+            ContentMoved: false, rests, state));
+        To(550, 250, rests: false);
+
+        Assert.Equal([new(cards[2], 110, 0, 0), new(cards[3], 110, 0, 0)], To(282, 250, rests: true).Shifts);
+        Assert.Equal(Slot(2), state!.Landing);
+
+        Assert.Equal(new SidebarListGap(TabPlacement.Current, null, f.C1), To(5, 250, rests: true).Place);
+        Assert.Equal(Slot(0), state!.Landing);
     }
 
     /// In a window that reads right to left the first row of a line stands at
@@ -204,5 +278,23 @@ public sealed class CarryAimTests {
         int? SlotAt(double x) => Carry(device, window, f.Space, f.C1, scene, new(800, 120), new(x, 400)).SplitInsertion?.Index;
 
         Assert.Equal([0, 1, 1, 2], new[] { SlotAt(550), SlotAt(400), SlotAt(200), SlotAt(50) });
+    }
+
+    /// Three cards or more stand one under another in a window too narrow for
+    /// them side by side, so a tab carried there goes before or after the one
+    /// under the pointer by how far down it stands, wherever it is across.
+    [Fact]
+    public void ATabCarriedAmongCardsThatStandOneUnderAnotherTakesTheSlotUnderThePointer() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.A));
+        var scene = Scene(f.Space, [CarriedRow(f.Space, f.C1, TabPlacement.Current, y: 100)],
+            [new CarryZone(new CarryPageZone(f.Space), new(200, 0, 600, 916), MinimumHeight: 0, SpaceId: null, ScrollRegionId: null, ViewportId: null,
+                Holder: null, CarryArrangement.ListDown, Tiles: null, ArrivingLength: null)],
+            new(f.Space, new(200, 616, 600, 300)), new(f.Space, new(200, 0, 600, 300)), new(f.Space, new(200, 308, 600, 300)));
+
+        int? SlotAt(double x, double y) => Carry(device, window, f.Space, f.C1, scene, new(100, 120), new(x, y)).SplitInsertion?.Index;
+
+        Assert.Equal([0, 1, 1, 2, 3], new[] { SlotAt(780, 100), SlotAt(220, 200), SlotAt(780, 400), SlotAt(220, 604), SlotAt(220, 900) });
     }
 }

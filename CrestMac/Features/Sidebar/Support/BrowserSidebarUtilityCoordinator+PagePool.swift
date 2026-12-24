@@ -20,7 +20,7 @@ extension BrowserSidebarUtilityCoordinator {
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
                 openHistoryEntry: { url, assignment in
-                    guard browser.openNewTab(url: url, matching: assignment) != nil
+                    guard browser.openLink(url, matching: assignment) != nil
                     else { return }
                     pages.select()
                     pages.load(url)

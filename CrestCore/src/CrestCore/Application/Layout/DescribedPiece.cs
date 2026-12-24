@@ -3,11 +3,12 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// A piece as its settings are described: the layout that holds it, how the
-/// editor stands that layout, how Crest looks on this device, what an edit
-/// needs and the button picked in it. It describes what is set of any piece,
-/// and makes the rows its component describes of its own.
+/// editor stands that layout, how Crest looks on this device and what that
+/// device starts with, what an edit needs and the button picked in it. It
+/// describes what is set of any piece, and makes the rows its component
+/// describes of its own.
 internal sealed record DescribedPiece(LayoutPiece Piece, DeviceLayout Layout, StandingLayout Standing, DeviceAppearance Appearance,
-    LayoutEditFacts Facts, Guid? Button) {
+    DevicePlatform Platform, LayoutEditFacts Facts, Guid? Button) {
     #region Static Variables
 
     /// The most rows of cells a size shows; a larger piece takes more by its
@@ -24,6 +25,9 @@ internal sealed record DescribedPiece(LayoutPiece Piece, DeviceLayout Layout, St
 
     /// The units it may take where it stands, or null where it takes none.
     private LayoutSpan? Span => Stood?.Resizing.Span;
+
+    /// How the widgets show: as the person picked, or as the device starts.
+    internal WidgetLook WidgetLook => Appearance.WidgetLook ?? Platform.StandardWidgetLook;
 
     internal bool StandsInColumn => Stood?.Form == LayoutForm.Column;
     internal bool StandsInRail => Stood?.Form.IsRail == true;

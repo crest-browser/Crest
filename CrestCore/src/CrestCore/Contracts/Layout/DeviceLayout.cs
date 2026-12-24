@@ -56,6 +56,18 @@ public sealed record LayoutRegion(LayoutEdge Edge, double Extent, bool AutoHides
 
     #endregion
 
+    #region Actions - Showing
+
+    /// The region without a bar's rows that hold nothing but empty room, and
+    /// closed where it is a side that holds nothing else.
+    internal LayoutRegion WithoutEmptyRoom() {
+        var held = Items.Where(item => item.Pieces().Any(piece => !piece.Kind.Role.IsEmptyRoom)).ToList();
+        if (held.Count == 0) return this with { Extent = 0, Items = [] };
+        return Edge.IsSide ? this : this with { Extent = held.Count, Items = held };
+    }
+
+    #endregion
+
     #region Actions - Equality
 
     public bool Equals(LayoutRegion? other) =>
@@ -141,11 +153,15 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     /// tabs, or else the first side open. Null in a layout with no side.
     internal LayoutRegion? Sidebar {
         get {
+            var tabs = TabsSide;
             var sides = Regions.Where(region => region.Edge.IsSide && region.IsOpen).ToList();
-            return sides.FirstOrDefault(region =>
-                region.Items.SelectMany(item => item.Pieces()).Any(piece => piece.Kind == LayoutPieceKind.OpenTabs)) ?? sides.FirstOrDefault();
+            return sides.FirstOrDefault(region => region.Edge == tabs) ?? sides.FirstOrDefault();
         }
     }
+
+    /// The side the open tabs stand on, or null where a bar holds them.
+    internal LayoutEdge? TabsSide => Regions.FirstOrDefault(region => region.Edge.IsSide && region.IsOpen
+        && region.Items.SelectMany(item => item.Pieces()).Any(piece => piece.Kind == LayoutPieceKind.OpenTabs))?.Edge;
 
     /// Whether the bar along `bar` always shows: one beside a corner that
     /// holds pieces of its own, which would otherwise stand alone.
@@ -336,11 +352,11 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         ArgumentNullException.ThrowIfNull(appearance);
         var primary = appearance.SidebarOnRight ? LayoutEdge.Trailing : LayoutEdge.Leading;
         var today = LayoutPreset.Today(primary, fieldOnTop: appearance.AddressBarPlacement.ShowsBarInPageCards, buttons);
-        return new(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
+        return new DeviceLayout(CurrentSchema, revision, IsCustomized: false, IsReadOnly: false, [
             .. LayoutEdge.All.Select(edge => today.FirstOrDefault(region => region.Edge == edge) is { } region
                 ? region with { Items = [.. region.Items.Select((item, index) => Compatible(item, region, index))] }
                 : new LayoutRegion(edge, 0, false, []))
-        ], buttons.Corners(today));
+        ], buttons.Corners(today)).Offered(buttons);
     }
 
     /// `item`, standing `index` places into `region` of today's chrome, with

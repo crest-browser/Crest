@@ -4,6 +4,7 @@ import SwiftUI
 struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Variables
 
+    private let core: CrestCore
     let space: BrowserSpaceAppearance?
     let showsInlinePreviews: Bool
     @Binding var showsMore: Bool
@@ -16,6 +17,7 @@ struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Initializers
 
     init(browser: BrowserStore, space: BrowserSpaceAppearance?, showsInlinePreviews: Bool, showsMore: Binding<Bool>) {
+        core = browser.core
         self.space = space
         self.showsInlinePreviews = showsInlinePreviews
         _showsMore = showsMore
@@ -40,6 +42,7 @@ struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
+        BrowserPlatformLayoutSettingsSection(core: core)
         ForEach(primarySections, id: \.section) { section in
             primaryGroup(section)
         }
@@ -78,6 +81,9 @@ struct BrowserSettingsAppearanceGroups: View {
         switch section.section {
         case .addressBar:
             BrowserPlatformAddressBarSettingsSection()
+        case .tabsAndPins:
+            BrowserPlatformOpenTabsSettingsSection(paint: space?.look.paint)
+            group(section, presenter: primary)
         case .spaceIcons:
             BrowserSpaceIconsAppearanceGroup()
         case .appIcon:

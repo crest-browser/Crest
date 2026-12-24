@@ -11,6 +11,12 @@ public sealed record MenuAnswer(IReadOnlyList<MenuRow> Rows);
 /// opens the link in a new tab leads the menu, ahead of `Leading`.
 public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IReadOnlyList<MenuRow> Trailing, bool LeadsWithNewTab);
 
+/// What a window that picks by tapping shows of its picks: `Title` in the
+/// Space's header, or `Count` alone where its words have no room, and `Rows`
+/// across the bar in order, each an action or a submenu, off while it cannot
+/// act.
+public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows);
+
 #region Rows
 
 /// One row of a `MenuAnswer`: an action, toggle, submenu, informational note,

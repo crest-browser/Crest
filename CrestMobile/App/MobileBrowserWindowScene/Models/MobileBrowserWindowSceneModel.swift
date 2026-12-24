@@ -51,6 +51,9 @@ final class MobileBrowserWindowSceneModel {
 
     @ObservationIgnored private let privateDownloads: MobileBrowserDownloads?
     @ObservationIgnored private let cloudSyncLifecycle: MobileCloudSyncLifecycle
+    /// The pictures of tabs kept as files, which this window's private
+    /// browsing never has.
+    @ObservationIgnored private let tabPictureArchive: MobileTabPictureArchive?
     /// Whether the window closed, taking its private workspace with it.
     @ObservationIgnored private var isClosed = false
 
@@ -74,6 +77,7 @@ final class MobileBrowserWindowSceneModel {
         spaceAccess: BrowserSpaceAccessController,
         cloudSyncLifecycle: MobileCloudSyncLifecycle,
         tabStateArchive: (any BrowserTabStateArchiving)?,
+        tabPictureArchive: MobileTabPictureArchive? = nil,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
         usesEphemeralWebsiteDataStores: Bool = false,
@@ -96,7 +100,8 @@ final class MobileBrowserWindowSceneModel {
             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter,
             mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
-            spaceAccess: spaceAccess, transientBrowsing: transientBrowsing, windowAnchor: windowAnchor)
+            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing,
+            windowAnchor: windowAnchor)
         browser.tabLinkProvider = pages
         browser.tabCopying = pages
         self.browser = browser
@@ -113,6 +118,7 @@ final class MobileBrowserWindowSceneModel {
         self.pageStoreRegistry = pageStoreRegistry
         self.spaceAccess = spaceAccess
         self.cloudSyncLifecycle = cloudSyncLifecycle
+        self.tabPictureArchive = tabPictureArchive
         self.startupBehavior = startupBehavior
     }
 
@@ -233,10 +239,11 @@ final class MobileBrowserWindowSceneModel {
         if placement.opensQuickWindow {
             transientBrowsing.presentQuickWindow(BrowserQuickWindowRequest(url: url, spaceAssignment: assignment))
         } else {
-            guard browser.openNewTab(url: url, matching: assignment) != nil else { return false }
+            guard browser.openLink(url, matching: assignment) != nil else { return false }
             pages.selectAndNavigate(to: url.absoluteString)
             navigation.selectTab()
         }
+        navigation.showOutsideLink()
         if placement.substitutesForLockedSpace {
             pages.notices.show(Self.linkOpenedBesideLockedSpace)
         }
@@ -314,10 +321,11 @@ final class MobileBrowserWindowSceneModel {
         // it while suspended, so the flush, and the send after it, keep it
         // running until they are done.
         let backgroundTask = MobileBackgroundTask(named: "Save pending edits")
-        Task { [browser, pages, cloudSyncLifecycle] in
+        Task { [browser, pages, cloudSyncLifecycle, tabPictureArchive] in
             await BrowserPersistenceFlush().run {
                 await browser.flushPendingSyncPersistenceUntilSettled()
                 await pages.flushPendingTabStateWrites()
+                await tabPictureArchive?.settle()
             }
             if sendingPendingChanges { await cloudSyncLifecycle.sendPendingChanges() }
             backgroundTask.end()

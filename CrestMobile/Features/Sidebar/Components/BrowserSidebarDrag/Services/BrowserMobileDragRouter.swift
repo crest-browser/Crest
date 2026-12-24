@@ -2,11 +2,20 @@ import UIKit
 
 /// One native source interaction per context-menu host. Row anchors supply geometry,
 /// payload and preview; shared reorder state continues to own every drop rule.
+///
+/// A drag outlives what it was lifted from: a row can scroll away, and a tab
+/// group can close around the finger. From when the drag moves until UIKit ends
+/// it, the router and its host stay, whatever becomes of the views around them,
+/// so the end of the drag always reaches the lift.
 @MainActor
 final class BrowserMobileDragRouter: NSObject, UIDragInteractionDelegate {
     private static let routers = NSMapTable<UIView, BrowserMobileDragRouter>.weakToStrongObjects()
+    /// The routers whose drags are under way.
+    private static var dragging: Set<BrowserMobileDragRouter> = []
     private let anchors = NSHashTable<BrowserMobileDragAnchor>.weakObjects()
     private weak var host: UIView?
+    /// The host for as long as a drag from it is under way.
+    private var draggingHost: UIView?
     private var window: UIWindow? { host?.window }
     private lazy var interaction = UIDragInteraction(delegate: self)
     private let sessions = NSMapTable<AnyObject, BrowserMobileDragSession>.weakToStrongObjects()
@@ -61,13 +70,13 @@ final class BrowserMobileDragRouter: NSObject, UIDragInteractionDelegate {
         // A tab inside an expanded folder or split group owns the narrower
         // source. The enclosing header remains the source for the whole block.
         let source = anchors.allObjects
-            .filter { $0.visibleFrame(in: window).contains(point) }
+            .filter { !$0.isCovered && $0.visibleFrame(in: window).contains(point) }
             .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
-        guard let source, let active = source.begin?() else { return [] }
+        guard let source, let begin = source.begin, let active = begin() else { return [] }
         active.source = source
         active.previewShape = source.previewShape
-        active.previewView = source.makePreview?(source.bounds.width, window.screen.scale)
-        active.sourceFrame = source.convert(source.bounds, to: window)
+        active.sourceFrame = source.sourceFrame(in: window)
+        active.previewView = source.makePreview?(active.sourceFrame.width, window.screen.scale, active.count)
         // Keep ownership here. Filling native localContext/localObject made
         // SwiftUI's destination reject otherwise valid JSON drops on iOS 26.
         sessions.setObject(active, forKey: session)
@@ -78,7 +87,7 @@ final class BrowserMobileDragRouter: NSObject, UIDragInteractionDelegate {
         guard let window else { return }
         for active in sessions.objectEnumerator()?.allObjects as? [BrowserMobileDragSession] ?? [] {
             guard !active.isDropping, active.source === source, active.previewShape != source.previewShape,
-                let view = source.makePreview?(active.sourceFrame.width, window.screen.scale)
+                let view = source.makePreview?(active.sourceFrame.width, window.screen.scale, active.count)
             else { continue }
             active.previewShape = source.previewShape
             active.previewView = view
@@ -100,12 +109,16 @@ final class BrowserMobileDragRouter: NSObject, UIDragInteractionDelegate {
         }
         let frame = active.sourceFrame
         let size = view.bounds.size
+        // A preview can be wider than what it lifts, as that of a tab in a
+        // split's one row is, and it stays whole beside the window's edge.
+        let reach = min(size.width, window.bounds.width) / 2
+        let centerX = min(max(frame.midX, reach), window.bounds.width - reach)
         let parameters = UIDragPreviewParameters()
         parameters.backgroundColor = .clear
         return UITargetedDragPreview(
             view: view, parameters: parameters,
             target: UIDragPreviewTarget(
-                container: window, center: CGPoint(x: frame.midX, y: frame.minY + size.height / 2)))
+                container: window, center: CGPoint(x: centerX, y: frame.minY + size.height / 2)))
     }
 
     func dragInteraction(_ interaction: UIDragInteraction, sessionAllowsMoveOperation session: any UIDragSession)
@@ -126,6 +139,11 @@ final class BrowserMobileDragRouter: NSObject, UIDragInteractionDelegate {
         }
     }
 
+    func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: any UIDragSession) {
+        draggingHost = host
+        Self.dragging.insert(self)
+    }
+
     func dragInteraction(_ interaction: UIDragInteraction, prefersFullSizePreviewsFor session: any UIDragSession)
         -> Bool
     {
@@ -142,6 +160,10 @@ final class BrowserMobileDragRouter: NSObject, UIDragInteractionDelegate {
         let active = sessions.object(forKey: session)
         sessions.removeObject(forKey: session)
         active?.finish()
+        if sessions.keyEnumerator().allObjects.isEmpty {
+            draggingHost = nil
+            Self.dragging.remove(self)
+        }
         detachIfUnused()
     }
 }

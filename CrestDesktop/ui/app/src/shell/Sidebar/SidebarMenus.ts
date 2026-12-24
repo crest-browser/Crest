@@ -99,14 +99,14 @@ export class SidebarMenus {
      */
     public splitGroup(event: MouseEvent, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
-        const question = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
+        const question = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId, surface: null });
         this.row(event, spaceId, SidebarItem.tab(firstMemberId), question);
     }
 
     /** The split's own menu, from the button at the end of its header. */
     public splitGroupActions(anchor: Element, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
-        const own = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
+        const own = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId, surface: null });
         this.presenter.openBelow(anchor, this.rowQuestion(spaceId, SidebarItem.tab(firstMemberId), own));
     }
 

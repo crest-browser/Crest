@@ -69,7 +69,7 @@ public sealed record SelectionChanged : Rejection {
     #endregion
 }
 
-/// The selection holds folders, which only filing and keeping pages loaded act on.
+/// The selection holds folders, and the action is one on tabs alone.
 public sealed record SelectionHoldsFolders : Rejection {
     #region Variables
 

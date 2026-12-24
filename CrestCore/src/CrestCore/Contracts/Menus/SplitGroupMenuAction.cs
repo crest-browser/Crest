@@ -30,7 +30,13 @@ public sealed class SplitGroupMenuAction {
         perform: (subject, turn) => turn.Dismiss(Closing(subject), announces: false),
         isDestructive: true);
 
-    public static IReadOnlyList<SplitGroupMenuAction> All { get; } = [Rename, ChangeIcon, ChangeColor, SeparateAllTabs, CloseSplit];
+    /// Starts picking with the split picked, where the surface that shows the
+    /// menu picks by tapping. Picking one of its tabs picks them all.
+    public static readonly SplitGroupMenuAction Select = Requesting(name: "select", MenuLabel.Select, symbol: "checkmark.circle",
+        subject => new AddTabToSidebarSelection(subject.SpaceId, subject.Members[0]), offers: subject => subject.Surface.StartsPicking);
+
+    public static IReadOnlyList<SplitGroupMenuAction> All { get; } =
+        [Rename, ChangeIcon, ChangeColor, SeparateAllTabs, CloseSplit, Select];
 
     #endregion
 
@@ -104,10 +110,12 @@ public sealed class SplitGroupMenuAction {
 
     #region Actions - Catalog
 
-    /// A row that asks the platform for the action `action` makes.
+    /// A row that asks the platform for the action `action` makes, in every
+    /// split's menu unless `offers` says which.
     private static SplitGroupMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<SplitGroupMenuSubject, PlatformAction> action) =>
-        new(name, label, symbol, _ => true, _ => true, (subject, turn) => turn.Request(action(subject)), isDestructive: false);
+        Func<SplitGroupMenuSubject, PlatformAction> action, Func<SplitGroupMenuSubject, bool>? offers = null) =>
+        new(name, label, symbol, offers ?? (_ => true), _ => true, (subject, turn) => turn.Request(action(subject)),
+            isDestructive: false);
 
     /// A row that commits the intent `intent` makes, enabled while the
     /// session would take it.

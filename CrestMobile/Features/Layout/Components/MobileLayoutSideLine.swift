@@ -1,0 +1,56 @@
+import SwiftUI
+
+/// One line of a side: a row of buttons, or a piece on its own. A rail stands
+/// a row's buttons one over another.
+struct MobileLayoutSideLine: View {
+    // MARK: - Variables
+
+    let item: LayoutItem
+    let isRail: Bool
+    var wearsGlass = false
+    let context: MobileLayoutPieceContext
+
+    /// Whether the line is a row of buttons, or one button.
+    private var isRow: Bool {
+        guard case .layoutPiece(let piece) = item else { return true }
+        return piece.command != nil
+    }
+
+    var body: some View {
+        if isRail {
+            ForEach(item.pieces) { piece in
+                line(of: piece, in: .rail)
+            }
+        } else if isRow {
+            // A row its last button left takes no room.
+            if !item.pieces.isEmpty {
+                MobileLayoutRow(
+                    id: item.lineID, pieces: item.pieces, form: .row, spacing: MobileLayoutSideLines.spacing,
+                    wearsGlass: wearsGlass, context: context
+                )
+                .padding(.horizontal, MobileLayoutSideLines.inset)
+            }
+        } else {
+            ForEach(item.pieces) { piece in
+                line(of: piece, in: .line)
+                    .padding(.horizontal, holdsItsOwnInset(piece) ? 0 : MobileLayoutSideLines.inset)
+            }
+        }
+    }
+
+    // MARK: - Actions - Drawing
+
+    private func line(of piece: LayoutPiece, in form: MobileLayoutPieceForm) -> some View {
+        MobileLayoutPieceView(piece: piece, form: form, context: context)
+            .modifier(MobileLayoutPieceEditing(piece: piece, session: context.model.windowLayout.editing))
+    }
+
+    // MARK: - Actions - Reading
+
+    /// Whether the piece holds itself off the side's edges, as the sidebar's
+    /// switcher and its deck do. While the window is being arranged the well
+    /// behind each stands as far off them as every other.
+    private func holdsItsOwnInset(_ piece: LayoutPiece) -> Bool {
+        !context.isArranging && (piece.kind == .spaceSwitcher || piece.kind == .widgets)
+    }
+}

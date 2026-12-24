@@ -87,7 +87,8 @@ struct BrowserMobileGettingStartedView: View {
         BrowserGettingStartedPracticeSidebar(
             practice: practice,
             capabilities: BrowserInteractionCapabilities(
-                supportsHover: false, supportsTouch: true, pairsRowWithPromotedSurface: false)
+                supportsHover: false, supportsTouch: true, pairsRowWithPromotedSurface: false,
+                supportsMultiSelection: false)
         )
         .clipShape(.rect(cornerRadius: Self.practiceSidebarCornerRadius))
         .overlay(RoundedRectangle(cornerRadius: Self.practiceSidebarCornerRadius).strokeBorder(CrestBrandTheme.line))

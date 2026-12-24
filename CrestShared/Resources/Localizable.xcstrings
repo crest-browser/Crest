@@ -502,6 +502,9 @@
         }
       }
     },
+    "%lld Across" : {
+
+    },
     "%lld additional rejected rows are included in the final count." : {
 
     },
@@ -1030,6 +1033,9 @@
     "%lld tabs" : {
 
     },
+    "%lld Tabs Archived" : {
+
+    },
     "%lld tabs selected" : {
       "comment" : "How many tabs are selected, at the top of the context menu for them.",
       "localizations" : {
@@ -1478,6 +1484,9 @@
     "Add" : {
 
     },
+    "Add %@" : {
+
+    },
     "Add a Sub-Space to %@" : {
 
     },
@@ -1644,6 +1653,9 @@
     "Address field preview" : {
 
     },
+    "Address Only" : {
+
+    },
     "Address Saved" : {
 
     },
@@ -1661,6 +1673,9 @@
 
     },
     "Addresses…" : {
+
+    },
+    "Adds it to the bar" : {
 
     },
     "Adds or removes this password from the selection." : {
@@ -2564,6 +2579,9 @@
     "Bar" : {
 
     },
+    "Bar in narrow windows" : {
+
+    },
     "Bars" : {
       "extractionState" : "manual"
     },
@@ -2852,7 +2870,10 @@
         }
       }
     },
-    "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar" : {
+    "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation translate system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar iPhone Duo closed full screen clock" : {
+
+    },
+    "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation translate system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar iPhone Duo closed full screen clock half folded cards" : {
 
     },
     "Browser window preview" : {
@@ -2970,6 +2991,12 @@
 
     },
     "Card Saved" : {
+
+    },
+    "Cards" : {
+
+    },
+    "Cards on their own half" : {
 
     },
     "Castle" : {
@@ -3537,6 +3564,9 @@
     "close fold folders sidebar tidy" : {
 
     },
+    "Close iPhone to customize it" : {
+
+    },
     "Close Peek" : {
       "localizations" : {
         "ar" : {
@@ -3589,6 +3619,9 @@
           }
         }
       }
+    },
+    "Close Tabs" : {
+
     },
     "Close Window" : {
       "localizations" : {
@@ -4878,6 +4911,9 @@
     "Customize the window’s layout" : {
 
     },
+    "Customize Toolbar" : {
+
+    },
     "Customized" : {
 
     },
@@ -4897,6 +4933,9 @@
 
     },
     "Date" : {
+
+    },
+    "Deck" : {
 
     },
     "Deep Work, Side A" : {
@@ -5468,6 +5507,12 @@
 
     },
     "Dock Sidebar" : {
+
+    },
+    "Dock the sidebar to customize it" : {
+
+    },
+    "Dock Toolbar" : {
 
     },
     "Don’t Allow" : {
@@ -6152,6 +6197,9 @@
     "Every layout keeps Widgets, so a waiting update always has somewhere to show." : {
 
     },
+    "Every Space" : {
+
+    },
     "Every Space of %@’s group shows %@’s pinned tabs." : {
 
     },
@@ -6458,6 +6506,9 @@
     "Filling a card always asks for Touch ID or your device password." : {
 
     },
+    "Fills its bar or its row. In a narrow side it is a search button." : {
+
+    },
     "Fills the address without opening it. Press Tab or Right Arrow to accept." : {
 
     },
@@ -6714,6 +6765,9 @@
     "Folder actions" : {
 
     },
+    "Folder Archived" : {
+
+    },
     "Folder Color" : {
       "localizations" : {
         "ar" : {
@@ -6764,6 +6818,30 @@
     },
     "Folders hold tabs and other folders. Add Weekends, then nest Ideas inside it. Folders also work below the line with open tabs." : {
 
+    },
+    "Folding iPhone, closed" : {
+      "comment" : "Names the layout of a folding iPhone while closed",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Closed"
+          }
+        }
+      }
+    },
+    "Folding iPhone, open" : {
+      "comment" : "Names the layout of a folding iPhone while open",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
     },
     "Follow Space accent" : {
 
@@ -6879,6 +6957,9 @@
     "Full Page Capture Copied" : {
 
     },
+    "Full screen" : {
+
+    },
     "Full URL" : {
 
     },
@@ -6942,6 +7023,9 @@
     "Goes forward to the page after." : {
 
     },
+    "Goes to private browsing, and back." : {
+
+    },
     "Goes when the Sidebar Button hides the sidebar." : {
 
     },
@@ -6988,7 +7072,13 @@
         }
       }
     },
+    "Group" : {
+      "comment" : "A button whose menu puts the selected tabs in a new group or folder."
+    },
     "Group actions" : {
+
+    },
+    "Group Archived" : {
 
     },
     "Group Color" : {
@@ -7016,6 +7106,9 @@
 
     },
     "Gunmetal" : {
+
+    },
+    "Half folded" : {
 
     },
     "Hammer" : {
@@ -7095,6 +7188,12 @@
     "Hide AI Overviews" : {
 
     },
+    "Hide bar while scrolling" : {
+
+    },
+    "Hide Buttons" : {
+
+    },
     "Hide Crest" : {
 
     },
@@ -7115,6 +7214,9 @@
 
     },
     "Hide Others" : {
+
+    },
+    "Hide Page Tools" : {
 
     },
     "Hide Password" : {
@@ -8065,6 +8167,9 @@
     "left bracket" : {
 
     },
+    "Left Side" : {
+
+    },
     "Left Sidebar" : {
 
     },
@@ -8277,7 +8382,10 @@
     "Look" : {
 
     },
-    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide" : {
+    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen full screen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide" : {
+
+    },
+    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen full screen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide open tabs rows grid stack deck toolbar bar customize buttons hide bar while scrolling bar top bottom" : {
 
     },
     "Look for Other Browsers" : {
@@ -8337,6 +8445,12 @@
 
     },
     "Make Sub-Space of" : {
+
+    },
+    "Make the window narrow to customize it" : {
+
+    },
+    "Make the window wide to customize it" : {
 
     },
     "Make Upper Case" : {
@@ -8579,7 +8693,16 @@
         }
       }
     },
+    "Move" : {
+      "comment" : "A button whose menu moves the selected tabs to another Space."
+    },
     "Move Back" : {
+
+    },
+    "Move Bar to Bottom" : {
+
+    },
+    "Move Bar to Top" : {
 
     },
     "Move Crest to your Applications folder to connect agents." : {
@@ -8596,6 +8719,9 @@
       }
     },
     "Move Earlier" : {
+
+    },
+    "Move into Address" : {
 
     },
     "Move Later" : {
@@ -8641,6 +8767,12 @@
 
     },
     "Move to %@" : {
+
+    },
+    "Move to Bar" : {
+
+    },
+    "Move to Column" : {
 
     },
     "Move to Current Tabs" : {
@@ -8743,6 +8875,12 @@
 
     },
     "Name, crest, colors, and background" : {
+
+    },
+    "Narrow Window" : {
+
+    },
+    "Narrow windows" : {
 
     },
     "Native macOS handling" : {
@@ -9169,6 +9307,9 @@
     "No passwords saved for this site" : {
 
     },
+    "No Recently Closed Tabs" : {
+
+    },
     "No recovery checkpoint is available. Retry after checking that your disk is available and has free space." : {
 
     },
@@ -9393,6 +9534,12 @@
         }
       }
     },
+    "Off for this site" : {
+
+    },
+    "Off in this Space" : {
+
+    },
     "Off while Reader is on" : {
 
     },
@@ -9468,6 +9615,9 @@
           }
         }
       }
+    },
+    "One Button" : {
+
     },
     "One line" : {
 
@@ -9652,6 +9802,9 @@
     "Open in Split View" : {
 
     },
+    "Open iPhone to customize it" : {
+
+    },
     "Open Last Active Tab" : {
 
     },
@@ -9784,6 +9937,9 @@
     "OPEN TABS" : {
 
     },
+    "Open tabs become a grid beside or below the page." : {
+
+    },
     "Open tabs cleared" : {
 
     },
@@ -9902,6 +10058,9 @@
 
     },
     "Opens in %@" : {
+
+    },
+    "Opens Settings." : {
 
     },
     "Opens the address field for editing" : {
@@ -10116,6 +10275,9 @@
       }
     },
     "Page zoom %@" : {
+
+    },
+    "Pages fill the display. Tap the arrow under the camera for the toolbar." : {
 
     },
     "Pages open once you start browsing." : {
@@ -11072,6 +11234,9 @@
     "Purple" : {
 
     },
+    "Pushes the pieces on either side apart." : {
+
+    },
     "Put new sites in" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11345,6 +11510,9 @@
 
     },
     "Recent Tabs" : {
+
+    },
+    "Recently Closed" : {
 
     },
     "Recently Updated" : {
@@ -12188,6 +12356,12 @@
     "right bracket" : {
 
     },
+    "Right Hand" : {
+
+    },
+    "Right Side" : {
+
+    },
     "Right Sidebar" : {
 
     },
@@ -12971,6 +13145,12 @@
     "Select Tab 1–9" : {
 
     },
+    "Select tabs" : {
+      "comment" : "The title over the tabs of a Space while the person selects some and none is selected yet."
+    },
+    "Select Tabs" : {
+
+    },
     "Select this Space, or drop a tab to move it here" : {
       "localizations" : {
         "ar" : {
@@ -13339,6 +13519,12 @@
     "Show border" : {
 
     },
+    "Show Buttons" : {
+
+    },
+    "Show clock" : {
+
+    },
     "Show Code" : {
 
     },
@@ -13443,6 +13629,9 @@
     "Show Page Only" : {
 
     },
+    "Show Page Tools" : {
+
+    },
     "Show Previous Spaces" : {
 
     },
@@ -13473,6 +13662,16 @@
     },
     "Show sidebar" : {
 
+    },
+    "Show Sidebar" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار الشريط الجانبي"
+          }
+        }
+      }
     },
     "Show sidebar on hover in full screen" : {
 
@@ -13552,6 +13751,9 @@
 
     },
     "Shows while it has something" : {
+
+    },
+    "Shows while something plays, and leaves its room to Open Tabs when nothing does." : {
 
     },
     "Shuffle" : {
@@ -13877,6 +14079,9 @@
     "Space background" : {
 
     },
+    "Space Between" : {
+
+    },
     "Space cleanup needs another attempt: %@" : {
 
     },
@@ -14182,6 +14387,9 @@
 
     },
     "Stable" : {
+
+    },
+    "Stack" : {
 
     },
     "Stag" : {
@@ -14713,6 +14921,9 @@
     "Tab" : {
 
     },
+    "Tab Archived" : {
+
+    },
     "Tab Icon" : {
 
     },
@@ -14772,6 +14983,9 @@
     "Takes no room while it has nothing to show. The editor still shows where it goes." : {
 
     },
+    "Takes the room the other pieces leave. In a bar it is a strip of tabs, in a narrow side it is icons. Always in the layout." : {
+
+    },
     "Taller" : {
 
     },
@@ -14779,6 +14993,9 @@
 
     },
     "Tap the address bar’s translation button for options, or touch and hold it to translate immediately." : {
+
+    },
+    "Tap to change Space. Swiping anywhere on the tabs does the same." : {
 
     },
     "Tap what you want to block" : {
@@ -14922,9 +15139,6 @@
 
     },
     "The checkpoint could not be restored. Your original files have been preserved." : {
-
-    },
-    "The cleared tabs are no longer in the Archive." : {
 
     },
     "The connection to %@ ended before the page finished loading." : {
@@ -15194,6 +15408,9 @@
 
     },
     "The Space’s open tabs, folders and Split Views." : {
+
+    },
+    "The Space’s pinned tabs. Tiles in a side, a run of icons in a bar." : {
 
     },
     "The split changed. Select the whole group again." : {
@@ -15788,6 +16005,9 @@
     "This website doesn’t use an encrypted connection." : {
 
     },
+    "Those tabs are no longer in the Archive." : {
+
+    },
     "Three" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -15903,6 +16123,9 @@
 
     },
     "Too many agents are using Crest right now." : {
+
+    },
+    "Toolbar" : {
 
     },
     "Tooltip" : {
@@ -16312,6 +16535,9 @@
 
     },
     "Undock Sidebar" : {
+
+    },
+    "Undock Toolbar" : {
 
     },
     "Ungroup" : {
@@ -17066,6 +17292,9 @@
     "When a Website Uses These Keys" : {
 
     },
+    "When closed" : {
+
+    },
     "When Crest opens" : {
       "localizations" : {
         "ar" : {
@@ -17105,6 +17334,9 @@
 
     },
     "Wide Desktop" : {
+
+    },
+    "Wide windows" : {
 
     },
     "Widget %lld, %@" : {

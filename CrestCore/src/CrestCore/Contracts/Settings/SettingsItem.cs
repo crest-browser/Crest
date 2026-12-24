@@ -575,6 +575,20 @@ public sealed class SettingsItem {
     public static readonly SettingsItem ShowsNowPlaying = new(name: "showsNowPlaying", title: "Now Playing",
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle");
 
+    public static readonly SettingsItem FillsClosedDisplay = new(name: "fillsClosedDisplay", title: "Full screen",
+        subtitle: "Pages fill the display. Tap the arrow under the camera for the toolbar.", accessibilityIdentifier: "fills-closed-display");
+
+    public static readonly SettingsItem ShowsClockOnClosedDisplay = new(name: "showsClockOnClosedDisplay", title: "Show clock",
+        accessibilityIdentifier: "shows-clock-on-closed-display");
+
+    /// Whether a phone's bar shrinks out of the page's way while a finger scrolls down it.
+    public static readonly SettingsItem HidesBarWhileScrolling = new(name: "hidesBarWhileScrolling", title: "Hide bar while scrolling",
+        accessibilityIdentifier: "hides-bar-while-scrolling");
+
+    /// Whether a half folded phone's open tabs take a half of their own as cards.
+    public static readonly SettingsItem CardsTakeFoldedHalf = new(name: "cardsTakeFoldedHalf", title: "Cards on their own half",
+        subtitle: "Open tabs become a grid beside or below the page.", accessibilityIdentifier: "cards-take-folded-half");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -604,7 +618,7 @@ public sealed class SettingsItem {
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
-        LinkTabPosition
+        LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf
     ];
 
     #endregion

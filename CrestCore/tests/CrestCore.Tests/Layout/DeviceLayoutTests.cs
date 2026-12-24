@@ -113,7 +113,8 @@ public sealed class DeviceLayoutTests {
 
     [Fact]
     public void EveryPresetIsALayoutTheDeviceKeepsOnEitherSideOnEveryPlatform() {
-        foreach (var platform in DevicePlatform.All) {
+        // A device arranged by touch has starting layouts of its own.
+        foreach (var platform in DevicePlatform.All.Where(platform => !platform.ArrangesByTouch)) {
             using var app = new CrestApp(new AppConfiguration(null, platform));
             foreach (var onRight in new[] { false, true }) {
                 app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));

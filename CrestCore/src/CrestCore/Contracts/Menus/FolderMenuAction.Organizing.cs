@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that nest, rename, recolor, convert, move, archive and delete a
-/// folder or group, and add it to the sidebar's selection.
+/// folder or group, and add it to the sidebar's selection or start one from it.
 public sealed partial class FolderMenuAction {
     #region Static Variables
 
@@ -66,12 +66,14 @@ public sealed partial class FolderMenuAction {
         offers: subject => subject.Kind.HoldsFolders, enables: subject => subject.Folder.ParentId is not null);
 
     /// Archives every tab a folder of the open tabs holds, as a selection of
-    /// those tabs, once their pages agree to go, announcing a refusal.
+    /// those tabs, once their pages agree to go, and offers to take them back,
+    /// announcing a refusal.
     public static readonly FolderMenuAction ArchiveTabs = new(name: "archiveTabs", MenuLabel.ArchiveTabs, symbol: "archivebox",
         offers: subject => subject.IsOpen,
         allows: subject => subject.Tabs is { } tabs && subject.Scope.Allows(Archiving(subject, tabs)),
         perform: (subject, turn) => {
-            if (subject.Tabs is { } tabs) turn.Dismiss(Archiving(subject, tabs), announces: true);
+            if (subject.Tabs is { } tabs)
+                turn.Dismiss(Archiving(subject, tabs).OfferingUndo(turn.NextId(), subject.Kind.ArchivedLabel.Plain()), announces: true);
         },
         announces: true);
 
@@ -106,12 +108,18 @@ public sealed partial class FolderMenuAction {
     public static readonly FolderMenuAction SelectAllItems = Requesting(name: "selectAllItems", MenuLabel.SelectAllItems,
         symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId, Sections: null), offers: Selects);
 
+    /// Starts picking with the folder picked, where the surface that shows the
+    /// menu picks by tapping.
+    public static readonly FolderMenuAction Select = Requesting(name: "select", MenuLabel.Select, symbol: "checkmark.circle",
+        subject => new AddFolderToSidebarSelection(subject.SpaceId, subject.Folder.Id),
+        offers: subject => subject.Surface.StartsPicking);
+
     #endregion
 
     #region Actions - Organizing
 
-    /// Whether the menu picks items for the sidebar's selection.
-    private static bool Selects(FolderMenuSubject subject) => subject.Surface.SelectsItems;
+    /// Whether the menu adds items to the sidebar's selection.
+    private static bool Selects(FolderMenuSubject subject) => subject.Surface.AddsToSelection;
 
     /// Archives `tabs`, the subject's tabs as picks.
     private static CloseTabs Archiving(FolderMenuSubject subject, TabSelection tabs) =>

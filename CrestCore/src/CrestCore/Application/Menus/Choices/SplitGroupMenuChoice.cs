@@ -7,7 +7,7 @@ public sealed record SplitGroupMenuChoice(Guid WorkspaceId, Guid SpaceId, Guid G
     #region Actions - Choosing
 
     internal override void Perform(CommandTurn turn) {
-        if (SplitGroupMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, GroupId) is { } subject)
+        if (SplitGroupMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, GroupId, turn.Caller.Surface) is { } subject)
             Action.Run(subject, turn);
     }
 

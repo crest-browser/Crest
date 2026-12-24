@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// A measured region that can accept a lifted sidebar item: a list, a
-/// collapsed folder's row, a Space's segment or the page's cards. The core
+/// collapsed folder's row, the place that saves, a Space's segment or the
+/// page's cards. The core
 /// ranks the zones a lift reaches and aims it at one.
 struct BrowserSidebarReorderZone: Equatable, Sendable {
     // MARK: - Types
@@ -33,6 +34,12 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
         /// A Space picker segment: dropping moves the item to that Space.
         static func space(_ assignment: BrowserSpaceRuntimeAssignment) -> Self {
             Self(carry: .carrySpaceZone(CarrySpaceZone(spaceID: assignment.spaceID)), section: nil)
+        }
+
+        /// A place that stands for the Space's saved tabs where the list does
+        /// not show them: dropping there saves the item, after the last of them.
+        static var saved: Self {
+            Self(carry: .carrySavedZone(CarrySavedZone()), section: nil)
         }
 
         /// The window's web-content area for a Space: dropping a tab there adds
@@ -66,6 +73,9 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     /// How long a row carried in from elsewhere stands along the zone's
     /// line, or nil for as tall as a sidebar's row.
     var arrivingLength: CGFloat? = nil
+    /// The measures of the cards the zone's list lays out, or nil for a list
+    /// of rows and for the pinned tabs, which bring their own.
+    var tiles: CarryTiles? = nil
 
     /// Whether the zone lays its rows out as tiles: the pinned tabs.
     private var laysOutTiles: Bool { arrangement == nil && target.section?.usesGridOrdering == true }
@@ -82,7 +92,8 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
             scrollRegionID: scrollRegionID, viewportID: viewportID, holder: holder,
             arrangement: arrangement
                 ?? (laysOutTiles ? pinnedArrangement.carryArrangement : target.section?.arrangement ?? .listDown),
-            tiles: laysOutTiles ? pinnedArrangement.carryTiles(width: frame.width, touch: supportsTouch) : nil,
+            tiles: tiles
+                ?? (laysOutTiles ? pinnedArrangement.carryTiles(width: frame.width, touch: supportsTouch) : nil),
             arrivingLength: arrivingLength.map(Double.init))
     }
 }

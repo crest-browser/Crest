@@ -120,7 +120,10 @@ internal sealed class CommandTurn {
         if (App.Device.Attached(intent.WorkspaceId) is not { } workspace
             || Refuses(Device.Refusal(workspace, intent, App.Clock.Now, App.Pages), announces)
             || intent.Dismissal(workspace) is not { } dismissal) return;
-        if (dismissal.Closing.Count == 0) {
+        if (dismissal.Closing.Count == 0 && dismissal.Unloading.Count == 0) {
+            // Folders that hold no tab have no page to prepare or put away.
+            TryCommit(intent, announces);
+        } else if (dismissal.Closing.Count == 0) {
             Request(new UnloadHostTabs(dismissal.Unloading));
         } else if (Caller.AgreedTabIds is { } agreed) {
             if (agreed.SetEquals(dismissal.Closing)) TryCommit(intent, announces);

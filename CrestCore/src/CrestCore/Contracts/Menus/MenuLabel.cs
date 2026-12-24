@@ -233,6 +233,32 @@ public sealed class MenuLabel {
 
     public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
 
+    // What a notice that offers Undo says went to the Archive.
+    public static readonly MenuLabel TabsCleared = new(name: "tabsCleared", text: "Tabs Cleared");
+    public static readonly MenuLabel TabArchived = new(name: "tabArchived", text: "Tab Archived");
+    public static readonly MenuLabel TabsArchived = new(name: "tabsArchived", text: "%lld Tabs Archived");
+    public static readonly MenuLabel GroupArchived = new(name: "groupArchived", text: "Group Archived");
+    public static readonly MenuLabel FolderArchived = new(name: "folderArchived", text: "Folder Archived");
+
+    // Picking by tapping: what starts it in a held row's menu, the header's
+    // title while nothing is picked, and the bar's buttons (`SelectionBar`).
+    public static readonly MenuLabel Select = new(name: "select", text: "Select");
+    public static readonly MenuLabel SelectTabs = new(
+        name: "selectTabs",
+        text: "Select tabs",
+        textComment: "The title over the tabs of a Space while the person selects some and none is selected yet.");
+    public static readonly MenuLabel Save = new(name: "save", text: "Save");
+    public static readonly MenuLabel Group = new(
+        name: "group",
+        text: "Group",
+        textComment: "A button whose menu puts the selected tabs in a new group or folder.");
+    public static readonly MenuLabel Move = new(
+        name: "move",
+        text: "Move",
+        textComment: "A button whose menu moves the selected tabs to another Space.");
+    public static readonly MenuLabel Archive = new(name: "archive", text: "Archive");
+    public static readonly MenuLabel More = new(name: "more", text: "More");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -260,7 +286,9 @@ public sealed class MenuLabel {
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
-        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld
+        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
+        TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
+        Select, SelectTabs, Save, Group, Move, Archive, More
     ];
 
     #endregion

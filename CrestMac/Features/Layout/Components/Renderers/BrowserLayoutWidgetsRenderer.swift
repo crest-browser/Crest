@@ -34,8 +34,7 @@ struct BrowserLayoutWidgetsRenderer: BrowserLayoutComponentRenderer {
                 BrowserSidebarWidgetHost(
                     capabilities: BrowserSidebarWidgetTabs.capabilities,
                     activateMediaSession: tabs.activate,
-                    ownerFaviconData: tabs.faviconData,
-                    offersLooks: true
+                    ownerFaviconData: tabs.faviconData
                 )
                 .modifier(BrowserSidebarWidgetDeckWheel())
             }

@@ -56,6 +56,15 @@ struct BrowserSpaceHeaderActionsMenu: View {
         Button(BrowserCommand.newTab, action: actions.openNewTab)
             .menuKeys(of: .newTab)
             .disabled(!capabilities.opensNewTabs)
+        Button(BrowserCommand.reopenClosedTab, action: actions.reopenClosedTab)
+            .menuKeys(of: .reopenClosedTab)
+            .disabled(!capabilities.opensNewTabs || !actions.canReopenClosedTab())
+
+        if let selectTabs = actions.selectTabs {
+            Button("Select Tabs", systemImage: "checkmark.circle", action: selectTabs)
+                .accessibilityIdentifier("select-tabs")
+            Divider()
+        }
 
         if let openNewWindow = actions.openNewWindow, supportsMultipleWindows {
             Button(BrowserCommand.newWindow, action: openNewWindow)

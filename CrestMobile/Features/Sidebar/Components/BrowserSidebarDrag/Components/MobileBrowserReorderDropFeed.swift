@@ -22,7 +22,6 @@ struct MobileBrowserReorderDropFeed: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentShape(.rect)
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
@@ -37,6 +36,7 @@ struct MobileBrowserReorderDropFeed: ViewModifier {
                     ),
                     origin: origin
                 )
+                .ignoresSafeArea(.container, edges: .bottom)
                 // A committed drop must not intercept the next tap.
                 .allowsHitTesting(sidebarInteraction.sidebarReorderState.hasLiftInFlight)
                 .accessibilityHidden(true)

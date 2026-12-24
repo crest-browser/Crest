@@ -42,17 +42,22 @@ internal sealed partial class Device {
 
     /// Carries the appearance `legacy` holds in place of the device's own,
     /// once, its numbers held to their ranges, and notes it as carried, held
-    /// or not. The appearance and its marker are saved together, so a launch
-    /// that could not save them carries it again. A device that keeps no file
-    /// carries nothing.
+    /// or not. Then forgets, once, a full widget look on a device that starts
+    /// in another: earlier releases saved it with every other choice, before
+    /// such a device offered the person a look to pick. The appearance and
+    /// both markers are saved together, so a launch that could not save them
+    /// does this again. A device that keeps no file carries nothing.
     internal void Adopt(AdoptDeviceAppearance legacy) {
         lock (gate) {
-            if (storage is not { } target || !adopted.Add(DeviceAdoption.DeviceAppearance)) return;
-            if (legacy.Legacy is { } carried) {
-                var before = appearance;
-                appearance = carried.Bounded();
-                FollowSettingsInLayout(before);
-            }
+            if (storage is not { } target) return;
+            bool carries = adopted.Add(DeviceAdoption.DeviceAppearance);
+            bool forgetsLook = adopted.Add(DeviceAdoption.WidgetLook);
+            if (!carries && !forgetsLook) return;
+            var before = appearance;
+            if (carries && legacy.Legacy is { } carried) appearance = carried.Bounded();
+            if (forgetsLook && appearance.WidgetLook == WidgetLook.Full && platform.StandardWidgetLook != WidgetLook.Full)
+                appearance = appearance with { WidgetLook = null };
+            FollowSettingsInLayout(before);
             target.EnqueueDevice(Records());
         }
     }

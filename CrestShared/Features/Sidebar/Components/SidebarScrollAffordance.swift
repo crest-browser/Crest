@@ -1,69 +1,26 @@
 import SwiftUI
 
-extension View {
-    /// Marks real rows, before the empty hit area expands to fill the viewport.
-    func sidebarScrollContent() -> some View {
-        modifier(SidebarScrollContentExtent())
-    }
-}
-
-extension EnvironmentValues {
-    @Entry fileprivate var sidebarScrollActivity: SidebarScrollActivity? = nil
-}
-
-private struct SidebarScrollContentExtent: ViewModifier {
-    @Environment(\.sidebarScrollActivity) private var activity
-
-    func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGFloat.self) {
-            $0.size.height
-        } action: { height in
-            activity?.contentHeight = height
-        }
-    }
-}
-
 /// The touch sidebar's vertical-scroll affordance: a quiet bar of its own
 /// while the list moves, in place of the system's. Its geometry updates are
 /// observed only by the indicator, never the tab rows.
 struct SidebarScrollAffordance: ViewModifier {
-    /// How long the scroll a press of the indicator asks for takes.
-    private static let pageScrollDuration: TimeInterval = 0.22
-
-    var isDragging = false
     @State private var activity = SidebarScrollActivity()
-    @State private var position = ScrollPosition()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .environment(\.sidebarScrollActivity, activity)
             .scrollIndicators(.never)
-            .scrollPosition($position)
             .onScrollGeometryChange(for: SidebarScrollMetrics.self) { geometry in
                 SidebarScrollMetrics(
                     offset: geometry.contentOffset.y + geometry.contentInsets.top,
-                    contentHeight: geometry.contentSize.height + geometry.contentInsets.top
-                        + geometry.contentInsets.bottom,
-                    viewportHeight: geometry.containerSize.height,
-                    visibleBottom: geometry.visibleRect.maxY)
+                    contentHeight: geometry.contentSize.height,
+                    viewportHeight: geometry.containerSize.height)
             } action: { _, metrics in
                 activity.update(metrics)
             }
             .onScrollPhaseChange { _, phase in
                 activity.setScrolling(phase != .idle)
             }
-            .overlay {
-                SidebarScrollIndicator(activity: activity, isDragging: isDragging) {
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: Self.pageScrollDuration)) {
-                        position.scrollTo(
-                            y: min(
-                                activity.metrics.maximumOffset,
-                                activity.metrics.offset + activity.metrics.viewportHeight
-                                    * CGFloat(DesignMotion.sidebarScrollPageShare)))
-                    }
-                }
-            }
+            .overlay { SidebarScrollIndicatorBar(activity: activity) }
             .onDisappear { activity.reset() }
     }
 }
@@ -71,8 +28,8 @@ struct SidebarScrollAffordance: ViewModifier {
 private struct SidebarScrollMetrics: Equatable {
     var offset: CGFloat = 0
     var contentHeight: CGFloat = 0
+    /// The height of what shows, which leaves out the insets.
     var viewportHeight: CGFloat = 0
-    var visibleBottom: CGFloat = 0
     var maximumOffset: CGFloat { max(0, contentHeight - viewportHeight) }
 }
 
@@ -82,10 +39,6 @@ private final class SidebarScrollActivity {
     /// How long the indicator stays once scrolling stops.
     private static let indicatorIdleDelay = Duration.milliseconds(DesignMotion.sidebarScrollIdleMilliseconds)
 
-    @ObservationIgnored var contentHeight: CGFloat = 0 {
-        didSet { updateHasMoreBelow() }
-    }
-    private(set) var hasMoreBelow = false
     /// Kept outside `@Observable`, so only the bar, which reads `barMetrics`,
     /// follows the list on every scroll frame.
     @ObservationIgnored private(set) var metrics = SidebarScrollMetrics()
@@ -101,7 +54,6 @@ private final class SidebarScrollActivity {
             && value.viewportHeight == metrics.viewportHeight && value.contentHeight == metrics.contentHeight
         metrics = value
         barMetrics = value
-        updateHasMoreBelow()
         // Discrete mouse wheels and programmatic drag autoscrolling may move
         // without a native gesture phase. They use the same idle deadline.
         if moved {
@@ -130,11 +82,6 @@ private final class SidebarScrollActivity {
         if showsIndicator { showsIndicator = false }
     }
 
-    private func updateHasMoreBelow() {
-        let next = contentHeight > metrics.visibleBottom + 1
-        if next != hasMoreBelow { hasMoreBelow = next }
-    }
-
     private func scheduleIdle() {
         idleDeadline = .now + Self.indicatorIdleDelay
         guard idleTask == nil else { return }
@@ -152,63 +99,13 @@ private final class SidebarScrollActivity {
     }
 }
 
-private struct SidebarScrollIndicator: View {
-    /// The bubble's size, and how far its centered hit frame drops, so the
-    /// bubble itself sits just above the sidebar's foot.
-    private static let bubbleDiameter: CGFloat = 22
-    private static let bubbleDrop: CGFloat = 5
-    /// How strongly the scroll indicator's bar draws.
-    private static let barOpacity = 0.45
-
-    let activity: SidebarScrollActivity
-    let isDragging: Bool
-    let scrollDown: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var showsBubble: Bool {
-        activity.hasMoreBelow && !activity.showsIndicator && !isDragging
-    }
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            SidebarScrollIndicatorBar(activity: activity, barOpacity: Self.barOpacity)
-
-            // The bubble stands on the device's material, as the pins do,
-            // and takes presses a full hit target around it, so a touch
-            // just beside it scrolls rather than reaching the row behind.
-            Button(action: scrollDown) {
-                Image(systemName: "arrow.down")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(
-                CrestChromeButtonStyle(
-                    controlSize: CGSize(width: Self.bubbleDiameter, height: Self.bubbleDiameter),
-                    cornerRadius: Self.bubbleDiameter / 2, restsOnMaterial: true,
-                    hitOutset: (CrestLayout.minimumHitTarget - Self.bubbleDiameter) / 2)
-            )
-            .scaleEffect(
-                reduceMotion || showsBubble ? 1 : CGFloat(DesignMotion.sidebarScrollBubbleHiddenScale), anchor: .bottom
-            )
-            .offset(y: reduceMotion || showsBubble ? Self.bubbleDrop : CrestLayout.minimumHitTarget + 8)
-            .opacity(showsBubble ? 1 : 0)
-            .allowsHitTesting(showsBubble)
-            .accessibilityHidden(!showsBubble)
-            .accessibilityLabel("Show more tabs")
-            .accessibilityIdentifier("sidebar-more-tabs")
-        }
-        // The stack fills the list, so the bubble stays at its foot.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .animation(CrestMotion.sidebarScrollBubble.unlessReducingMotion(reduceMotion), value: showsBubble)
-        .clipped()
-    }
-}
-
 /// Draws the scroll bar in its own leaf, so only it follows the list's offset
 /// on every scroll frame.
 private struct SidebarScrollIndicatorBar: View {
+    /// How strongly the bar draws.
+    private static let opacity = 0.45
+
     let activity: SidebarScrollActivity
-    let barOpacity: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -218,7 +115,7 @@ private struct SidebarScrollIndicatorBar: View {
             let height = min(track, max(24, track * metrics.viewportHeight / max(1, metrics.contentHeight)))
             let fraction = min(1, max(0, metrics.offset / max(1, metrics.maximumOffset)))
             Capsule()
-                .fill(.primary.opacity(barOpacity))
+                .fill(.primary.opacity(Self.opacity))
                 .frame(width: 3, height: height)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.trailing, 3)

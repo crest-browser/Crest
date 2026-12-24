@@ -54,7 +54,7 @@ public sealed partial class FolderMenuAction {
         All = [
             NewNestedFolder, RenameFolder, RenameGroup, FolderIcon, FolderColor, GroupColor, ConvertToGroup, ConvertToFolder,
             MoveToSavedTabs, MoveGroupToSavedTabs, MoveToCurrentTabs, MoveToTopLevel, ArchiveTabs, DeleteFolder, Ungroup,
-            AddToSelection, SelectAllItems, UnloadAllTabs
+            AddToSelection, SelectAllItems, UnloadAllTabs, Select
         ];
     }
 
