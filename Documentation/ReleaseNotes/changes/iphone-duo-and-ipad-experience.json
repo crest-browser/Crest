@@ -336,7 +336,7 @@
     {
       "id": "open-tabs-as-cards-on-touch",
       "category": "new",
-      "message": "Your open tabs on iPhone and iPad can show as cards with a picture of each page. Choose Grid, Stack or Deck under Open Tabs in Appearance settings, or keep Rows.",
+      "message": "Your open tabs on iPhone and iPad can show as cards with a picture of each page. Choose Grid, Stack or Deck under Open Tabs in Appearance settings, or keep Rows. Swipe a card left in Stack, or up in Deck, to close its tab.",
       "platforms": [
         "ios"
       ]

@@ -12,6 +12,10 @@ struct BrowserTabCard: Equatable, Sendable {
     /// How wide the ring around the shown tab's card is, all of it outside the
     /// card.
     static let ringWidth: CGFloat = 2.5
+    /// How far the shade under the next card of a pile takes to come in, and
+    /// how much of that lies below the card's upper edge.
+    static let shadeReach: CGFloat = 18
+    static let shadeOverlap: CGFloat = 6
     /// How large a tab's icon draws on a card that has no picture.
     static let blankIconSize: CGFloat = 40
     /// Where a head's icon starts.

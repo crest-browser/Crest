@@ -5,10 +5,11 @@ import SwiftUI
 struct MobileLayoutSideLines: View {
     // MARK: - Static Variables
 
-    /// How far a side's lines stand off its edges, how far apart they stand,
-    /// and how far apart the buttons of one are.
-    static let inset: CGFloat = 10
-    static let lineSpacing: CGFloat = 8
+    /// How far a side's lines stand off its edges and from each other, as on the
+    /// Mac.
+    static let inset = CGFloat(LayoutPieceKind.sideInsetPoints)
+    static let lineSpacing = inset
+    /// How far apart the buttons of a line are.
     static let spacing: CGFloat = 4
 
     // MARK: - Variables

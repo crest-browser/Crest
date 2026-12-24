@@ -19,6 +19,7 @@ enum CrestOpacity {
     static let splitDivider = DesignOpacity.splitDivider.alpha
     static let windowOutline = DesignOpacity.windowOutline.alpha
     static let scrim = DesignOpacity.scrim.alpha
+    static let cardPileShade = DesignOpacity.cardPileShade.alpha
     static let dropSlot = DesignOpacity.dropSlot.alpha
     static let unloadedTab = DesignOpacity.unloadedTab.alpha
     static let folderWash = DesignOpacity.folderWash.alpha

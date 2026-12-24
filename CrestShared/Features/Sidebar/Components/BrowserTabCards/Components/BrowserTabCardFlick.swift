@@ -1,26 +1,40 @@
 import SwiftUI
 
-/// Closes a tab by flicking its card up. The card follows the finger and fades
-/// on the way: let go far enough or fast enough it is gone, and else it springs
+/// Closes a tab by moving its card out of the list, up from a line of cards and
+/// left from a pile. The card follows the finger and fades on the way: let go far enough or fast enough it is gone, and else it springs
 /// back. With Reduce Motion it fades where it is.
 ///
 /// A group's and a split's card hold more than one tab, so neither takes it.
 struct BrowserTabCardFlick: ViewModifier {
     // MARK: - Types
 
-    /// What a finger that moves a card up does.
+    /// The way a card leaves its list.
+    enum Direction {
+        case up
+        case left
+
+        /// Where a card `distance` along the way stands from its place.
+        func offset(_ distance: CGFloat) -> CGSize {
+            switch self {
+            case .up: CGSize(width: 0, height: -distance)
+            case .left: CGSize(width: -distance, height: 0)
+            }
+        }
+    }
+
+    /// What a finger that moves a card out of the list does.
     enum Phase {
-        /// The card is `distance` above its place.
+        /// The card is `distance` along the way from its place.
         case moved(CGFloat)
-        /// The finger let go of the card there, moving up at `speed` points a
-        /// second.
+        /// The finger let go of the card there, moving on at `speed` points
+        /// a second.
         case ended(distance: CGFloat, speed: CGFloat)
         case cancelled
     }
 
     // MARK: - Static Variables
 
-    /// The share of a card's height it has to travel to close its tab.
+    /// The share of the way out a card has to travel to close its tab.
     private static let closingShare: CGFloat = 1 / 3
     /// How fast a finger lets go in a flick that closes the tab wherever the
     /// card is, in points a second.
@@ -31,12 +45,14 @@ struct BrowserTabCardFlick: ViewModifier {
     /// The tab the card stands for, or nil where a flick closes nothing.
     let tabID: UUID?
     let context: BrowserSidebarListContext
-    /// The card's height.
-    let height: CGFloat
+    let direction: Direction
+    /// How far the card goes until it is gone: its height, or its width where
+    /// it leaves sideways.
+    let length: CGFloat
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// How far above its place the card is.
+    /// How far along the way the card is.
     @State private var distance: CGFloat = 0
 
     private var canClose: Bool {
@@ -50,11 +66,15 @@ struct BrowserTabCardFlick: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(1 - min(distance / height, 1))
-            .offset(y: reduceMotion ? 0 : -distance)
+            .opacity(1 - min(distance / length, 1))
+            .offset(direction.offset(reduceMotion ? 0 : distance))
             .modifier(
                 BrowserPlatformCardFlickModifier(
                     isEnabled: tabID != nil,
+                    direction: direction,
+                    // A finger that rested on the card first can have had its
+                    // menu made without its opening, and nothing says it went.
+                    touched: { sidebarInteraction?.forgetRowMenu() },
                     // An open menu, a lifted card and a name being edited keep
                     // the finger.
                     mayBegin: { canClose && sidebarInteraction?.isWorkedInByTouch != true },
@@ -68,12 +88,13 @@ struct BrowserTabCardFlick: ViewModifier {
     private func change(_ phase: Phase) {
         switch phase {
         case .moved(let distance):
-            if let tabID { sidebarInteraction?.beginFlicking(tabID) }
+            // The list cuts nothing off at its sides that needs to show.
+            if direction == .up, let tabID { sidebarInteraction?.beginFlicking(tabID) }
             self.distance = max(distance, 0)
         case .ended(let distance, let speed):
             // The release that ends a flick opens nothing.
             sidebarInteraction?.sidebarReorderState.suppressActivation()
-            if distance > height * Self.closingShare || speed > Self.closingSpeed {
+            if distance > length * Self.closingShare || speed > Self.closingSpeed {
                 close()
             } else {
                 settle()
@@ -102,7 +123,7 @@ struct BrowserTabCardFlick: ViewModifier {
     /// does. A tab that stays all the same has its card come back.
     private func close() {
         withAnimation(reduceMotion ? CrestMotion.reducedMotionFade : CrestMotion.dismissal) {
-            distance = height
+            distance = length
         } completion: {
             guard canClose, let tabID else { return settle() }
             context.closeTab(tabID, matching: context.assignment)

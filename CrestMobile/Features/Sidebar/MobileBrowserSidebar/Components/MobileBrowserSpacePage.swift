@@ -48,8 +48,15 @@ struct MobileBrowserSpacePage: View {
         foldShowsCards ? .grid : BrowserDeviceAppearanceStore.shared.openTabsLook
     }
 
+    /// Whether the window is being arranged, when each piece stands on a well of
+    /// its own, off the side's edges and the pieces over and under it.
+    private var isArranging: Bool { arrangement?.pieces.isArranging == true }
+
+    /// How far a well stands off the side's edges.
+    private var wellInset: CGFloat { isArranging ? MobileLayoutSideLines.inset : 0 }
+
     private func content(_ listContext: BrowserSidebarListContext) -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing: isArranging ? MobileLayoutSideLines.lineSpacing : 0) {
             if let arrangement {
                 ForEach(arrangement.bodyLines) { line in
                     self.line(line.item, of: arrangement, in: listContext)
@@ -62,7 +69,11 @@ struct MobileBrowserSpacePage: View {
                 openTabs(listContext)
             }
         }
+        // With what the head keeps under it, the first line stands as far from
+        // the head as the lines do from each other.
+        .padding(.top, isArranging ? MobileLayoutSideLines.lineSpacing - CrestSpacing.extraSmall : 0)
         .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: listContext.isPicking)
+        .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: isArranging)
         .background {
             MobileTabPickReconciler(context: listContext, reorderState: sidebarInteraction.sidebarReorderState)
         }
@@ -100,10 +111,11 @@ struct MobileBrowserSpacePage: View {
         if let piece = item.pieces.first(where: { $0.kind == .openTabs }) {
             VStack(spacing: 0) { openTabs(listContext) }
                 .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
+                .padding(.horizontal, wellInset)
         } else if case .layoutPiece(let piece) = item, piece.kind == .pinnedTabs {
             Group {
                 // The editor keeps a place for them while a Space has none.
-                if space.shownPins.isEmpty, arrangement.pieces.isArranging {
+                if space.shownPins.isEmpty, isArranging {
                     MobileLayoutStandIn(piece: piece)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -111,9 +123,10 @@ struct MobileBrowserSpacePage: View {
                 }
             }
             .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
+            .padding(.horizontal, wellInset)
         } else {
             MobileLayoutSideLine(item: item, isRail: false, context: arrangement.pieces.of(space))
-                .padding(.vertical, CrestSpacing.extraSmall)
+                .padding(.vertical, isArranging ? 0 : CrestSpacing.extraSmall)
         }
     }
 
@@ -147,6 +160,7 @@ struct MobileBrowserSpacePage: View {
     /// The Space's name over the list of its tabs.
     @ViewBuilder private func openTabs(_ listContext: BrowserSidebarListContext) -> some View {
         header(listContext)
+            .modifier(MobileSaveDropPlace(space: space, look: openTabsLook))
 
         MobileBrowserSpaceTabListScroll(
             context: listContext,

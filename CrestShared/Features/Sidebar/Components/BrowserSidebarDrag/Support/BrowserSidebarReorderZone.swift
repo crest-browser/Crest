@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// A measured region that can accept a lifted sidebar item: a list, a
-/// collapsed folder's row, a Space's segment or the page's cards. The core
+/// collapsed folder's row, the place that saves, a Space's segment or the
+/// page's cards. The core
 /// ranks the zones a lift reaches and aims it at one.
 struct BrowserSidebarReorderZone: Equatable, Sendable {
     // MARK: - Types
@@ -33,6 +34,12 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
         /// A Space picker segment: dropping moves the item to that Space.
         static func space(_ assignment: BrowserSpaceRuntimeAssignment) -> Self {
             Self(carry: .carrySpaceZone(CarrySpaceZone(spaceID: assignment.spaceID)), section: nil)
+        }
+
+        /// A place that stands for the Space's saved tabs where the list does
+        /// not show them: dropping there saves the item, after the last of them.
+        static var saved: Self {
+            Self(carry: .carrySavedZone(CarrySavedZone()), section: nil)
         }
 
         /// The window's web-content area for a Space: dropping a tab there adds

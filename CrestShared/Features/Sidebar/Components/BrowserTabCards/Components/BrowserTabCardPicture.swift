@@ -24,6 +24,11 @@ struct BrowserTabCardPicture: View {
     /// way into its card.
     private static let freshness: TimeInterval = 1
 
+    /// How far a page reaches past its card's trailing edge. The last pixels of
+    /// a picture can be blank where the page's width fell between two, which
+    /// would draw a light line down the card.
+    private static let trailingOverhang: CGFloat = 2
+
     // MARK: - Variables
 
     let tab: TabStateModel
@@ -84,7 +89,7 @@ struct BrowserTabCardPicture: View {
     /// The page, as wide as the card, or wider where it is too short to fill
     /// the card's height. The card then shows where its lines begin.
     private func page(_ picture: BrowserTabPictureImage) -> some View {
-        let width = max(size.width, size.height / max(picture.aspectRatio, 0.01))
+        let width = max(size.width + Self.trailingOverhang, size.height / max(picture.aspectRatio, 0.01))
         return Image(decorative: picture.image, scale: 1)
             .resizable()
             .frame(width: width, height: width * picture.aspectRatio)

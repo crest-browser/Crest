@@ -106,10 +106,10 @@ public sealed class CarryAimTests {
             Zone(f.Space, TabPlacement.Pinned, y: 0, height: 47), Zone(f.Space, TabPlacement.Saved, y: 100, height: CarryRowHeight),
             Zone(f.Space, TabPlacement.Current, y: 300, height: 200), At(new CarryFolderZone(f.Shut), new(0, 380, 200, CarryRowHeight)),
             At(new CarrySpaceZone(f.Space), new(0, 720, 40, 40)), At(new CarrySpaceZone(f.Second), new(40, 720, 40, 40)),
-            At(new CarryPageZone(f.Space), new(300, 0, 500, 800))
+            At(new CarryPageZone(f.Space), new(300, 0, 500, 800)), At(new CarrySavedZone(), new(0, 60, 200, 30))
         ], new CarryCard(f.Space, new(300, 0, 500, 800)));
         CarryPoint pins = new(100, 20), saved = new(100, 104), tabRow = new(100, 320), folderRow = new(100, 400), ownTile = new(20, 740),
-            otherTile = new(60, 740), page = new(700, 400);
+            otherTile = new(60, 740), page = new(700, 400), savePlace = new(100, 75);
 
         (string Carry, CarriedItem Item, TabSelection Selection, CarryPoint At, SidebarLandingPlace? Lands)[] carries = [
             ("a tab among the pins", tab, one, pins, new SidebarListGap(TabPlacement.Pinned, null, null)),
@@ -123,7 +123,10 @@ public sealed class CarryAimTests {
             ("a tab on its own Space", tab, one, ownTile, null),
             ("a folder on another Space", folder, folded, otherTile, new SidebarSpaceTile(f.Second)),
             ("a tab on the page", tab, one, page, new SidebarSplitSlot(f.C1, Index: 1)),
-            ("a folder on the page", folder, folded, page, null)
+            ("a folder on the page", folder, folded, page, null),
+            ("a tab on the place that saves", tab, one, savePlace, new SidebarListGap(TabPlacement.Saved, null, null)),
+            ("a split on the place that saves", split, both, savePlace, new SidebarListGap(TabPlacement.Saved, null, null)),
+            ("a folder on the place that saves", folder, folded, savePlace, new SidebarListGap(TabPlacement.Saved, null, null))
         ];
         foreach (var (carry, item, selection, at, lands) in carries) {
             using var device = new TestDevice(f.Session);

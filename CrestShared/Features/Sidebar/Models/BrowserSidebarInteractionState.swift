@@ -93,6 +93,19 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
             && sidebarReorderState.picture.aimsIntoPins(of: BrowserSpaceRuntimeAssignment(space: space))
     }
 
+    /// Whether something of `space` that is not saved yet is being carried: a
+    /// tab, a Split View or a folder.
+    func carriesUnsaved(of space: SpaceModel) -> Bool {
+        guard let lift = sidebarReorderState.lift,
+            lift.item.spaceAssignment == BrowserSpaceRuntimeAssignment(space: space)
+        else { return false }
+        if let folderID = lift.item.id.folderID {
+            return space.folders.model(folderID)?.location.isDurable == false
+        }
+        guard case .carryTabsSection(let section) = lift.section.carrySection else { return false }
+        return section.placement != .saved
+    }
+
     // MARK: - Actions - Selection
 
     /// The selection `spaceID`'s list in a customized side moves between its

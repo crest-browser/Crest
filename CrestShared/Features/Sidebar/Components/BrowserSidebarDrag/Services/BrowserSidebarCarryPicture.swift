@@ -349,6 +349,13 @@ final class BrowserSidebarCarryPicture {
         targetedFolderID == folderID
     }
 
+    /// Whether the lift is over the place that saves it, where it would be
+    /// taken.
+    var aimsAtSaving: Bool {
+        guard case .carryOnSaved = resolvedTarget else { return false }
+        return constraintMessage == nil
+    }
+
     /// Whether the lift is aimed into `space`'s pinned tiles, where it
     /// would be taken.
     func aimsIntoPins(of space: BrowserSpaceRuntimeAssignment) -> Bool {

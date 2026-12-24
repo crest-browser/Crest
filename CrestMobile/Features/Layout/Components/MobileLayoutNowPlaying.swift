@@ -36,7 +36,6 @@ struct MobileLayoutNowPlaying: View {
             if instance == nil, context.isArranging {
                 MobileLayoutStandIn(piece: piece)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, MobileLayoutSideLines.inset)
             } else if BrowserSidebarWidgetHost.isShown(
                 sidebarIsPresented: true, isPrivateBrowsing: context.browser.isPrivateBrowsing)
             {

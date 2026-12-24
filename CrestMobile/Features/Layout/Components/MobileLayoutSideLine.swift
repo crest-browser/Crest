@@ -48,8 +48,9 @@ struct MobileLayoutSideLine: View {
     // MARK: - Actions - Reading
 
     /// Whether the piece holds itself off the side's edges, as the sidebar's
-    /// switcher and its deck do.
+    /// switcher and its deck do. While the window is being arranged the well
+    /// behind each stands as far off them as every other.
     private func holdsItsOwnInset(_ piece: LayoutPiece) -> Bool {
-        piece.kind == .spaceSwitcher || piece.kind == .widgets
+        !context.isArranging && (piece.kind == .spaceSwitcher || piece.kind == .widgets)
     }
 }

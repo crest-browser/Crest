@@ -1,16 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// Tells of a finger that moves the card up, from where it plainly goes up
-/// rather than sideways.
+/// Tells of a finger that moves the card out of its list, up or left, from
+/// where it plainly goes that way.
 ///
 /// A clear anchor in the card's place hangs the recognizer on the scroll view
 /// around the card, above the card's own buttons, which would keep the drag
 /// from one inside them. It answers only touches that begin on the card. The
-/// scroll views around wait for it to give a touch up, which it does as soon
-/// as the finger goes any other way.
+/// scroll views around, the list and the Space pager, wait for it to give a touch
+/// up, which it does as soon as the finger goes any other way.
 struct BrowserPlatformCardFlickModifier: ViewModifier {
     let isEnabled: Bool
+    let direction: BrowserTabCardFlick.Direction
+    /// Hears that a new touch has come down on the card.
+    let touched: () -> Void
     /// Whether the card may be moved now.
     let mayBegin: () -> Bool
     let changed: (BrowserTabCardFlick.Phase) -> Void
@@ -18,7 +21,7 @@ struct BrowserPlatformCardFlickModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             if isEnabled {
-                MobileCardFlickAnchor(mayBegin: mayBegin, changed: changed)
+                MobileCardFlickAnchor(direction: direction, touched: touched, mayBegin: mayBegin, changed: changed)
                     .accessibilityHidden(true)
             }
         }
@@ -26,6 +29,8 @@ struct BrowserPlatformCardFlickModifier: ViewModifier {
 }
 
 private struct MobileCardFlickAnchor: UIViewRepresentable {
+    let direction: BrowserTabCardFlick.Direction
+    let touched: () -> Void
     let mayBegin: () -> Bool
     let changed: (BrowserTabCardFlick.Phase) -> Void
 
@@ -36,6 +41,8 @@ private struct MobileCardFlickAnchor: UIViewRepresentable {
     }
 
     func updateUIView(_ view: MobileCardFlickAnchorView, context: Context) {
+        view.direction = direction
+        view.touched = touched
         view.mayBegin = mayBegin
         view.changed = changed
     }
@@ -45,13 +52,13 @@ private struct MobileCardFlickAnchor: UIViewRepresentable {
 final class MobileCardFlickAnchorView: UIView {
     // MARK: - Static Variables
 
-    /// How many times further up than sideways a finger goes in a flick.
+    /// How many times further up than sideways a finger goes in a flick up.
     private static let steepness: CGFloat = 2
-    /// How near its end a list counts as scrolled there.
-    private static let tolerance: CGFloat = 1
 
     // MARK: - Variables
 
+    var direction = BrowserTabCardFlick.Direction.up
+    var touched: () -> Void = {}
     var mayBegin: () -> Bool = { false }
     var changed: (BrowserTabCardFlick.Phase) -> Void = { _ in }
     private lazy var recognizer: UIPanGestureRecognizer = {
@@ -60,14 +67,6 @@ final class MobileCardFlickAnchorView: UIView {
         recognizer.delegate = self
         return recognizer
     }()
-
-    /// Whether the list around the line of cards has more to show further down,
-    /// which a finger that goes up then brings into view.
-    private var listScrollsOn: Bool {
-        guard let list = enclosingScrollViews.dropFirst().first else { return false }
-        let last = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
-        return last - list.contentOffset.y > Self.tolerance
-    }
 
     // MARK: - Initializers
 
@@ -89,8 +88,27 @@ final class MobileCardFlickAnchorView: UIView {
 
     // MARK: - Actions - Moving
 
+    /// How much of `movement` goes the way the card leaves.
+    private func travel(_ movement: CGPoint) -> CGFloat {
+        switch direction {
+        case .up: -movement.y
+        case .left: -movement.x
+        }
+    }
+
+    /// Whether a finger moving at `velocity` takes the card along. In a pile
+    /// every drag that goes left more than up or down does, so none that starts
+    /// on a card changes the Space.
+    private func takesCard(_ velocity: CGPoint) -> Bool {
+        let speed = travel(velocity)
+        return switch direction {
+        case .up: speed > 0 && speed > Self.steepness * abs(velocity.x)
+        case .left: speed > 0 && speed > abs(velocity.y)
+        }
+    }
+
     @objc private func moved(_ recognizer: UIPanGestureRecognizer) {
-        let distance = -recognizer.translation(in: window).y
+        let distance = travel(recognizer.translation(in: window))
         switch recognizer.state {
         case .began:
             // The card sets out from under the finger, not from where the
@@ -100,7 +118,7 @@ final class MobileCardFlickAnchorView: UIView {
         case .changed:
             changed(.moved(distance))
         case .ended:
-            changed(.ended(distance: distance, speed: -recognizer.velocity(in: window).y))
+            changed(.ended(distance: distance, speed: travel(recognizer.velocity(in: window))))
         case .cancelled, .failed:
             changed(.cancelled)
         default:
@@ -111,13 +129,14 @@ final class MobileCardFlickAnchorView: UIView {
 
 extension MobileCardFlickAnchorView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        bounds.contains(touch.location(in: self)) && mayBegin() && !listScrollsOn
+        guard bounds.contains(touch.location(in: self)) else { return false }
+        touched()
+        return mayBegin()
     }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === recognizer else { return super.gestureRecognizerShouldBegin(gestureRecognizer) }
-        let velocity = recognizer.velocity(in: window)
-        return velocity.y < 0 && -velocity.y > Self.steepness * abs(velocity.x) && mayBegin()
+        return takesCard(recognizer.velocity(in: window)) && mayBegin()
     }
 
     func gestureRecognizer(

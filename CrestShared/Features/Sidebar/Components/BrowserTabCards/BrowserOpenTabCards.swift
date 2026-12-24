@@ -68,7 +68,8 @@ struct BrowserOpenTabCards: View {
         .modifier(BrowserOpenTabCardsDrop(items: items, space: context.space, cards: cards))
     }
 
-    /// The pile, each card over the one before it. It keeps its whole height
+    /// The pile, each card over the one before it. A tab's card swiped left
+    /// closes the tab, and the Space stays. The pile keeps its whole height
     /// while its cards are still being made, except while a drag opens a gap
     /// in it.
     private func pile(of items: [BrowserSidebarListItem]) -> some View {
@@ -79,6 +80,11 @@ struct BrowserOpenTabCards: View {
                 BrowserSidebarListRow(item: item, context: context)
                     .equatable()
                     .environment(\.browserTabCard, cards.card(isLast: item.id == last))
+                    .modifier(
+                        BrowserTabCardFlick(
+                            tabID: item.isTabRow ? item.firstTabID : nil, context: context, direction: .left,
+                            length: cards.cardWidth)
+                    )
                     .zIndex(Double(index))
             }
         }

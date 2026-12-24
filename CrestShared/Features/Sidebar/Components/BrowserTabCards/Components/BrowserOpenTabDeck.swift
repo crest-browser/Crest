@@ -111,7 +111,8 @@ struct BrowserOpenTabDeck: View {
                     .environment(\.browserTabCard, cards.card(isLast: true))
                     .modifier(
                         BrowserTabCardFlick(
-                            tabID: item.isTabRow ? item.firstTabID : nil, context: context, height: cards.faceHeight)
+                            tabID: item.isTabRow ? item.firstTabID : nil, context: context, direction: .up,
+                            length: cards.faceHeight)
                     )
                     .frame(width: cards.cardWidth)
                     .frame(width: cards.stride, alignment: .leading)
