@@ -17,6 +17,12 @@
       "category": "fixed",
       "message": "In a right-to-left window, the sidebar’s edge and the dividers between split cards can be dragged where they are drawn.",
       "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "reload-and-more-hover",
+      "category": "fixed",
+      "message": "Reload’s highlight takes in its whole arrow on a local page, and the More button at the end of a narrow row lights up under the pointer.",
+      "platforms": ["mac"]
     }
   ]
 }

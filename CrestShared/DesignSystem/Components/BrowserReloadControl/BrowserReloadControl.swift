@@ -55,7 +55,8 @@ struct BrowserReloadControl: View {
                         controlSize: reloadControlSize,
                         pressReach: EdgeInsets(
                             top: pressReach.top, leading: pressReach.leading, bottom: pressReach.bottom,
-                            trailing: isDeveloperMode ? 0 : pressReach.trailing)))
+                            trailing: isDeveloperMode ? 0 : pressReach.trailing),
+                        surfaceReach: surfaceReach))
             )
             .accessibilityLabel(isLoading ? "Stop" : "Reload")
             .accessibilityIdentifier("reload-control")
@@ -117,6 +118,14 @@ struct BrowserReloadControl: View {
         .task(id: isLoading) {
             await showStop(isLoading)
         }
+    }
+
+    /// How far past the button its surface draws: under the whole of the
+    /// menu's arrow where that lies over the button's end, so its edge never
+    /// crosses the arrow.
+    private var surfaceReach: EdgeInsets {
+        guard isDeveloperMode, menuOverlap > 0 else { return EdgeInsets() }
+        return EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: menuControlSize.width - menuOverlap)
     }
 
     /// How far past the menu's control its presses reach: up to the button's.
