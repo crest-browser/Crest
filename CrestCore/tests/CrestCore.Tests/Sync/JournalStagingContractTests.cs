@@ -209,6 +209,25 @@ public sealed class JournalStagingContractTests {
         Assert.Contains(Fixed(102), Ids(FirstSpace(receiver.Materialize(other))["tabs"]));
     }
 
+    /// Keeping a tab is the person's choice for that tab, so it reaches the
+    /// other devices even while this one no longer syncs its category.
+    [Fact]
+    public void KeepingATabOnTheDeviceDeletesItsRecordWhileItsCategoryDoesNotSync() {
+        var session = OneSpaceSession();
+        var syncing = new JournalUnderTest(Fixed(305));
+        syncing.Stage(session);
+        syncing.MarkUploaded();
+        var journal = new JournalUnderTest(Fixed(305), currentTabs: false);
+        journal.Merge(syncing.Records);
+
+        FirstSpace(session)["tabs"]![0]!["staysOnDevice"] = true;
+        journal.Stage(session, SyncDeletionReason.Superseded, at: 200);
+
+        var record = journal.Record(SyncRecordKind.Tab, Fixed(102))!;
+        Assert.Equal("superseded", record["tombstone"]?["reason"]?.GetValue<string>());
+        Assert.Contains(Name(SyncRecordKind.Tab, Fixed(102)), journal.Pending);
+    }
+
     [Theory]
     [InlineData("pinned")]
     [InlineData("saved")]
