@@ -33,7 +33,7 @@ public sealed record CreateFolder(Guid WorkspaceId, Guid SpaceId, Guid FolderId,
             if (Color is { } color) edited.SetFolderColor(FolderId, color);
             if (Symbol is { } symbol) edited.SetFolderSymbol(FolderId, symbol);
             if (TabIds.Count > 0)
-                edited.FileTabs(TabIds, Placement, FolderId, turn.Now, null, null, LeavesSplits, InPlaceOf);
+                edited.FileTabs(TabIds, Placement, FolderId, turn.Now, null, null, LeavesSplits, InPlaceOf, isNew: true);
             if (LeavesSplits) edited.PruneSplitMetadata();
         });
 

@@ -151,12 +151,13 @@ public sealed partial class BrowserTabCollection {
     /// Moves the tabs `requested` names, each with its split unless
     /// `detachSplitMembers`, into `folder` or to the top level of `location`,
     /// before the tab `before` or the folder `beforeFolder`, or at its end, in
-    /// the order the Space holds them. A folder that holds no tab yet stands
-    /// where the first of them was, or, with `inPlaceOf`, one of them, where
-    /// that tab was, and they go in as `requested` orders them.
+    /// the order the Space holds them. A folder that holds no tab yet keeps its
+    /// place, unless `isNew`: a folder made for them stands where the first of
+    /// them was, or, with `inPlaceOf`, one of them, where that tab was, and
+    /// they go in as `requested` orders them.
     public void FileTabs(IReadOnlyCollection<Guid> requested, TabPlacement location, Guid? folder,
         DateTimeOffset now, Guid? before = null, Guid? beforeFolder = null, bool detachSplitMembers = false,
-        Guid? inPlaceOf = null) {
+        Guid? inPlaceOf = null, bool isNew = false) {
         if (requested.Count == 0 || !location.HoldsFolders) throw new Rejected(new InvalidFolderPlacement());
         foreach (var id in requested) _ = Tab(id);
         var tree = new FolderTree(folders);
@@ -181,7 +182,10 @@ public sealed partial class BrowserTabCollection {
         var predecessors = remainingTree.EmptyPredecessors(beforeFolder, anchor, folder, location, remaining);
         int insertion;
         if (anchor is { } actual) insertion = remaining.FindIndex(t => t.Id == actual);
-        else if (folder is { } destination && tree.Subtree(destination) is var within
+        else if (folder is { } empty && !isNew && StandingPlace(remainingTree, empty, remaining) is var (standing, earlier)) {
+            insertion = standing;
+            predecessors.UnionWith(earlier);
+        } else if (folder is { } destination && tree.Subtree(destination) is var within
             && remaining.FindLastIndex(t => t.FolderId is { } owner && within.Contains(owner)) is var last && last >= 0) insertion = last + 1;
         else insertion = folder is null ? SectionEnd(remaining, location)
             : tabs.TakeWhile(t => t.Id != place).Count(t => !memberIds.Contains(t.Id));
@@ -189,7 +193,7 @@ public sealed partial class BrowserTabCollection {
             && remaining[insertion].SplitGroupId is { } crossing && remaining[insertion - 1].SplitGroupId == crossing)
             while (insertion < remaining.Count && remaining[insertion].SplitGroupId == crossing) insertion++;
         ValidateInsertion(remaining, insertion);
-        nextFolders = nextFolders.Select(f => predecessors.Contains(f.Id) ? f with { OrderAnchorTabId = members[0].Id } : f).ToList();
+        nextFolders = Standing(nextFolders, predecessors, members[0].Id);
         // No mutation before all topology and split-boundary checks have passed.
         foreach (var tab in members) {
             tab.Place(location, folder, now, preservesSplit: !detachSplitMembers);
@@ -200,6 +204,31 @@ public sealed partial class BrowserTabCollection {
         tabs.Clear(); tabs.AddRange(remaining); folders.Clear(); folders.AddRange(nextFolders);
         if (detachSplitMembers) NormalizeSplits(now);
     }
+
+    /// Where the first tab goes into `folder`, which holds none of `remaining`,
+    /// for the folder to keep its place in the sidebar, with the empty folders
+    /// that stand before it there; or null for a folder that holds a tab. An
+    /// empty folder around it keeps its place with it.
+    private static (int Index, HashSet<Guid> Before)? StandingPlace(FolderTree tree, Guid folder, List<BrowserTab> remaining) {
+        var holding = tree.Holding(remaining.Select(tab => tab.FolderId));
+        if (holding.Contains(folder)) return null;
+        HashSet<Guid> before = [];
+        for (var standing = tree.Folder(folder); ; standing = tree.Folder(standing.ParentId!.Value)) {
+            var place = tree.StandsBefore(standing, remaining);
+            before.UnionWith(tree.Children(standing.ParentId).TakeWhile(sibling => sibling.Id != standing.Id)
+                .Where(sibling => sibling.Location == standing.Location && !holding.Contains(sibling.Id)
+                    && tree.StandsBefore(sibling, remaining) == place)
+                .Select(sibling => sibling.Id));
+            if (standing.ParentId is not { } parent) return (place ?? SectionEnd(remaining, standing.Location), before);
+            if (!holding.Contains(parent)) continue;
+            var within = tree.Subtree(parent);
+            return (place ?? remaining.FindLastIndex(tab => tab.FolderId is { } id && within.Contains(id)) + 1, before);
+        }
+    }
+
+    /// `source` with the empty folders `earlier` names standing before the tab `tabId`.
+    private static List<FolderState> Standing(IReadOnlyList<FolderState> source, HashSet<Guid> earlier, Guid tabId) =>
+        [.. source.Select(folder => earlier.Contains(folder.Id) ? folder with { OrderAnchorTabId = tabId } : folder)];
 
     public void MoveFolder(Guid id, TabPlacement? location, Guid? parent, DateTimeOffset now,
         Guid? beforeFolder = null, Guid? beforeTab = null) {
@@ -234,14 +263,16 @@ public sealed partial class BrowserTabCollection {
         nextFolders = new FolderTree(nextFolders).DisplayOrder().ToList();
         int insertion;
         if (anchor is { } actual && remaining.FindIndex(t => t.Id == actual) is var at && at >= 0) insertion = at;
-        else if (remaining.FindLastIndex(t => t.FolderId is { } f && within.Contains(f)) is var last && last >= 0)
+        else if (members.Length > 0 && parent is { } empty && StandingPlace(remainingTree, empty, remaining) is var (standing, earlier)) {
+            insertion = standing;
+            predecessors.UnionWith(earlier);
+        } else if (remaining.FindLastIndex(t => t.FolderId is { } f && within.Contains(f)) is var last && last >= 0)
             insertion = last + 1;
         else insertion = SectionEnd(remaining, destination);
         ValidateInsertion(remaining, insertion);
         foreach (var tab in members) { tab.Place(destination, tab.FolderId, now, preservesSplit: true); tab.MarkPosition(now); }
         remaining.InsertRange(insertion, members);
-        if (members.Length > 0) nextFolders = nextFolders.Select(f => predecessors.Contains(f.Id) && !movingIds.Contains(f.Id)
-            ? f with { OrderAnchorTabId = members[0].Id } : f).ToList();
+        if (members.Length > 0) nextFolders = Standing(nextFolders, [.. predecessors.Where(f => !movingIds.Contains(f))], members[0].Id);
         tabs.Clear(); tabs.AddRange(remaining); folders.Clear(); folders.AddRange(nextFolders);
     }
 

@@ -8,7 +8,8 @@ public sealed partial class BrowserTabCollection {
     #region Actions - Editing
 
     /// Moves a tab into `folder`, or to the top level of `placement`'s section,
-    /// before `before` when it is there, or after the section's last tab.
+    /// before `before` when it is there, or after the section's last tab. An
+    /// empty folder it goes into keeps its place.
     /// Answers whether anything moved. Refused with `UnknownFolder` or
     /// `InvalidFolderPlacement` for a folder that is not there or not in the
     /// section, or a tab named to go before itself, and with `PinnedTabsFull`
@@ -22,14 +23,18 @@ public sealed partial class BrowserTabCollection {
         var remaining = tabs.Where(t => t.Id != id).ToList();
         RequireRoom(placement, remaining.Count(t => t.Placement == placement) + 1);
         bool Matches(BrowserTab tab) => tab.Placement == placement && tab.FolderId == folder;
+        var nextFolders = new FolderTree(folders).PreserveOrder([id], tabs);
         int insertion = before is { } target ? remaining.FindIndex(t => t.Id == target && Matches(t)) : -1;
+        if (insertion < 0 && folder is { } empty && StandingPlace(new FolderTree(nextFolders), empty, remaining) is var (standing, earlier)) {
+            insertion = standing;
+            nextFolders = Standing(nextFolders, earlier, id);
+        }
         if (insertion < 0) {
             int last = remaining.FindLastIndex(t => Matches(t));
             insertion = last >= 0 ? last + 1 : NextSection(remaining, placement);
         }
         if (tabs.IndexOf(tab) == insertion && tab.Placement == placement && tab.FolderId == folder
             && (!detachSplit || tab.SplitGroupId is null)) return false;
-        var nextFolders = new FolderTree(folders).PreserveOrder([id], tabs);
         tab.Place(placement, folder, now, preservesSplit: !detachSplit);
         if (detachSplit) tab.SetSplit(null);
         tab.MarkPosition(now); remaining.Insert(insertion, tab);
