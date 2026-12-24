@@ -17,6 +17,9 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private unowned let shell: BrowserMacShell
     private let shortcuts: BrowserShortcutStore
     private let state: CoreState
+    /// The bar installed, which knows an item pressed on the keyboard from one
+    /// picked.
+    private weak var bar: BrowserMacMainMenu?
     /// The Mac's own items that have their keys only while no command holds
     /// them.
     private var givingWayItems: [(shortcut: FixedShortcut, item: NSMenuItem)] = []
@@ -55,6 +58,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     func install() {
         let bar = BrowserMacMainMenu()
         bar.shell = shell
+        self.bar = bar
         applicationMenu(in: bar)
         for menu in ShortcutMenu.all {
             let items = submenu(String(localized: menu.title), in: bar)
@@ -203,7 +207,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func runCommand(_ item: NSMenuItem) {
         guard let command = item.representedObject as? BrowserCommand else { return }
-        shell.perform(command)
+        shell.perform(command, fromKeys: bar?.isMatchingKeys == true)
     }
 
     /// Edit › Undo: the window's own action when it comes first, and

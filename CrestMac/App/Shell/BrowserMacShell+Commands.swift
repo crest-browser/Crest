@@ -74,7 +74,7 @@ extension BrowserMacShell {
             {
                 return true
             }
-            perform(command)
+            perform(command, fromKeys: true)
             return true
         }
         // A key no page may have stays Crest's while its command has nothing
@@ -125,7 +125,7 @@ extension BrowserMacShell {
         guard application.shortcuts.yieldsToTextEditing(command) else {
             if canPerform(command) || leavesOutRepeat { return leavesOutRepeat }
             // Its item is dimmed, so the keys say why themselves.
-            perform(command)
+            perform(command, fromKeys: true)
             return true
         }
         if (NSApp.keyWindow?.firstResponder as? NSView)?.inputContext != nil, let editMenu,
@@ -136,7 +136,7 @@ extension BrowserMacShell {
                 return true
             }
         }
-        if !leavesOutRepeat { perform(command) }
+        if !leavesOutRepeat { perform(command, fromKeys: true) }
         return true
     }
 
@@ -163,9 +163,12 @@ extension BrowserMacShell {
 
     /// Runs `command` in the key browser window, or on the page of a key
     /// Quick Window, or with neither, the commands that need no window.
-    func perform(_ command: BrowserCommand) {
+    /// `fromKeys` says a person pressed keys for it, rather than picking it in
+    /// the menu bar.
+    func perform(_ command: BrowserCommand, fromKeys: Bool) {
         guard answersKeys(of: command) else { return }
-        if let actions = actions(for: command) {
+        if var actions = actions(for: command) {
+            actions.fromKeys = fromKeys
             actions.perform(command)
             return
         }
