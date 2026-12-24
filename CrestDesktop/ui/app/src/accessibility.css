@@ -20,11 +20,17 @@
     --keyboard-focus-width: var(--crest-layout-focus-ring);
 }
 
-:is(.title-bar, .sidebar, .address-area, .space-page, .space-strip-utilities).reads-light {
+/* A ring over a Space's colors takes the tone of its ink: that of the window's Space on the chrome around the
+   page, and its own on a surface that wears another Space's. */
+:where(.browser-window, .quick-window).reads-light
+    :where(.title-bar, .sidebar, .address-area, .space-strip, .sidebar-resize-handle, .split-divider),
+:is(.sidebar, .space-page).reads-light {
     --keyboard-focus: rgb(var(--crest-accent-text-dark));
 }
 
-:is(.title-bar, .sidebar, .address-area, .space-page, .space-strip-utilities).reads-dark {
+:where(.browser-window, .quick-window).reads-dark
+    :where(.title-bar, .sidebar, .address-area, .space-strip, .sidebar-resize-handle, .split-divider),
+:is(.sidebar, .space-page).reads-dark {
     --keyboard-focus: rgb(var(--crest-accent-text-light));
 }
 
@@ -87,6 +93,30 @@
 
     :where(.settings-switch.on) {
         --keyboard-focus: light-dark(var(--crest-paper), var(--crest-ink));
+    }
+
+    /* A flyout wears its own surface, whatever it opened from. */
+    :where(
+        .crest-popover,
+        .tab-preview,
+        .site-control-panel,
+        .notice,
+        .context-menu,
+        .share-source-picker,
+        .login-prompt,
+        .engine-info-bar
+    ) {
+        --keyboard-focus: var(--crest-accent-text);
+    }
+
+    /* The command palette takes the scheme of its Space. */
+    :where(.palette-card) {
+        --keyboard-focus: var(--pal-accent-text);
+    }
+
+    /* Getting Started's practice window lies on the guide's paper, not in its Space's colors. */
+    .practice-window :is(.sidebar, .space-page) {
+        --keyboard-focus: var(--crest-accent-text);
     }
 
     :where(.sheet-button.primary:not(.destructive)) {
@@ -156,7 +186,9 @@
 
 @media (forced-colors: active) {
     :root,
-    :is(.title-bar, .sidebar, .address-area, .space-page, .space-strip-utilities):is(.reads-light, .reads-dark) {
+    :is(.browser-window, .quick-window):is(.reads-light, .reads-dark)
+        :where(.title-bar, .sidebar, .address-area, .space-strip, .sidebar-resize-handle, .split-divider),
+    :is(.sidebar, .space-page):is(.reads-light, .reads-dark) {
         --keyboard-focus: Highlight;
     }
 

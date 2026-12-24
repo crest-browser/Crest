@@ -109,6 +109,7 @@
                         ]}
                         style:width="{model.style.segmentWidth}px"
                         style:height="{model.style.segmentHeight}px"
+                        style:border-radius="{model.style.cornerRadius}px"
                         style:transform={model.reordering.transformOf(space.id)}
                         aria-label={name}
                         {...{ "aria-description": model.description(locked, selected) }}
