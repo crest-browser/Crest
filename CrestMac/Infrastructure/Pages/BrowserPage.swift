@@ -672,6 +672,10 @@ final class BrowserPage: NSObject {
         minimizedInfoBarIDs = []
         developerPanel = nil
         webContentFailureMessage = nil
+        // The filters' session runs its scripts in the old engine's page. An
+        // engine that runs them itself brings its own; WebKit's comes with the
+        // first message its bridge posts.
+        cosmeticFilters = nil
         // Whether an extension handles passwords was the old engine's to say;
         // the new one says again if it has such extensions.
         credentialState.passwordsHandledElsewhere = false
