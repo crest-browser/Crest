@@ -106,7 +106,7 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
                     var transaction = Transaction(animation: nil)
                     transaction.disablesAnimations = true
                     withTransaction(transaction) {
-                        proxy.scrollTo(current.tabID, anchor: .center)
+                        proxy.scrollTo(BrowserSidebarReorderItemID.tab(current.tabID), anchor: .center)
                     }
                 }
                 .onChange(of: sidebarInteraction.revealRequest) { takeReveal(scrolling: proxy) }
@@ -123,7 +123,7 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
         guard !request.isStale, !sidebarInteraction.sidebarReorderState.isDragging,
             context.window.shownTabs.contains(where: { $0.spaceID == request.spaceID && $0.tabID == request.tabID })
         else { return }
-        proxy.scrollTo(request.tabID)
+        proxy.scrollTo(BrowserSidebarReorderItemID.tab(request.tabID))
     }
 
     /// Where the page the window shows would grow out of, which reads only the

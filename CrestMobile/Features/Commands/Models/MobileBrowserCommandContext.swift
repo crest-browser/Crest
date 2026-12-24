@@ -31,6 +31,9 @@ struct MobileBrowserCommandContext {
     let isOffered: @MainActor (BrowserCommand) -> Bool
     /// Whether what the window shows allows a command, per the core.
     let isAllowed: @MainActor (BrowserCommand) -> Bool
+    /// Whether a narrow window shows its tabs over the page, where picking
+    /// even the shown tab or Space opens the page.
+    let opensPageFromTabViewer: Bool
     let readerModeActionTitle: LocalizedStringResource
     let canToggleReaderMode: Bool
     let canToggleTranslationToolbar: Bool

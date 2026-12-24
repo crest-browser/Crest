@@ -89,7 +89,7 @@ struct BrowserNotice: Equatable, Hashable {
     static func passwordsMoved(count: Int, to spaceName: String) -> BrowserNotice {
         BrowserNotice(
             message: String(localized: "Moved \(count) passwords to \(spaceName)"),
-            systemImage: "arrow.right.circle.fill"
+            systemImage: "arrow.forward.circle.fill"
         )
     }
 
@@ -113,6 +113,12 @@ struct BrowserNotice: Equatable, Hashable {
         return BrowserNotice(
             message: String(localized: title),
             systemImage: cleared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+    }
+
+    /// A palette or Start Page field could not run `command`, which the
+    /// person picked.
+    static func commandRefused(_ command: BrowserCommand) -> BrowserNotice {
+        failure(String(localized: "Couldn’t run “\(command.title())”"))
     }
 
     /// A page kept `shortcut`, and pressing it again runs `command`.

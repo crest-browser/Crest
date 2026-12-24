@@ -38,7 +38,7 @@ struct BrowserSitePermissionRow: View {
                 .crestMenuActionLabelStyle()
             }
             .menuStyle(.borderlessButton)
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             .fixedSize()
         }
     }

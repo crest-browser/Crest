@@ -620,10 +620,10 @@ final class BrowserCommandPaletteModel {
     }
 
     /// Tells the person, at the top of the window, that what they picked did
-    /// not open, and notes `reason` in the palette's log.
-    private func refuse(_ reason: String) {
+    /// not open, or as `notice` says, and notes `reason` in the palette's log.
+    private func refuse(_ reason: String, saying notice: BrowserNotice = .pickRefused) {
         logRefusal(reason)
-        BrowserNoticeCenter.shared.post(.pickRefused, for: browser.windowID)
+        BrowserNoticeCenter.shared.post(notice, for: browser.windowID)
     }
 
     /// Refuses a pick the palette cannot act on now because it no longer
@@ -892,7 +892,9 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
     }
 
     func paletteCommandMove(_ value: PaletteCommandMove) {
-        guard commands?.perform(value.command) == true else { return refuse("commandUnavailable") }
+        guard commands?.perform(value.command) == true else {
+            return refuse("commandUnavailable", saying: .commandRefused(value.command))
+        }
         finish(value.remember)
     }
 

@@ -122,7 +122,8 @@ extension BrowserTabSelectionKey.Press {
         }
         selection.click(
             units[index][0], units: units, shift: true,
-            activeItem: assignment.flatMap { browser.selectedTabID(in: $0.spaceID) }.map(BrowserSelectionItemID.tab))
+            activeItem: assignment.flatMap { browser.selectedTabID(in: $0.spaceID) }.map(BrowserSelectionItemID.tab),
+            byKeys: true)
         return true
     }
 

@@ -66,9 +66,7 @@ struct MobileBrowserPresentation: Equatable, Sendable {
         // A docked sidebar shows the list where it stands; a hidden one
         // floats in with it.
         presentsList: { content, surface in
-            if !content.navigation.regularSidebarIsDocked {
-                content.showRegularSidebar()
-            }
+            content.showHiddenRegularSidebar()
             content.navigation.utilityPresentation.present(surface)
         },
         beginsNewTab: { content in
@@ -84,7 +82,7 @@ struct MobileBrowserPresentation: Equatable, Sendable {
             }
         },
         opensLocation: { content in
-            content.showRegularSidebar()
+            content.showHiddenRegularSidebar()
             if content.showsStartPage {
                 content.focusStartPageCommandPalette()
             } else {

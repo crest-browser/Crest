@@ -60,7 +60,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
         #if os(macOS)
             if let sidebarPin {
                 tile
-                    .environment(\.colorScheme, showsSelection && style.liesOnPaper ? .light : materialScheme)
+                    .environment(\.colorScheme, contentScheme(style: style, showsSelection: showsSelection))
                     .anchorPreference(key: BrowserSidebarTileUnderlay.self, value: .bounds) { bounds in
                         [
                             .init(
@@ -101,10 +101,14 @@ struct BrowserTabAppearanceSurface: ViewModifier {
             selectionPaper: showsSelection ? paper(style: style) : nil)
         return Group {
             if let zoom {
-                tile.background {
-                    Color.clear.modifier(surface)
-                        .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
-                }
+                // The surface lies under the pin alone, so the pin takes the
+                // scheme it would read in on the surface.
+                tile
+                    .environment(\.colorScheme, contentScheme(style: style, showsSelection: showsSelection))
+                    .background {
+                        Color.clear.modifier(surface)
+                            .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
+                    }
             } else {
                 tile.modifier(surface)
             }
@@ -121,6 +125,12 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     }
 
     // MARK: - Actions - Drawing
+
+    /// The scheme a pin's icon reads in where its surface is drawn apart from
+    /// it: light on a sheet of paper, the material's on the material.
+    private func contentScheme(style: SelectedTabStyle, showsSelection: Bool) -> ColorScheme {
+        showsSelection && style.liesOnPaper ? .light : materialScheme
+    }
 
     /// The sheet a selection in `style` lies on, or nil on the material: as
     /// opaque as the person chose, or solid where transparency is reduced.

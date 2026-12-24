@@ -50,6 +50,13 @@ final class BrowserTabMultiSelection {
         set { publish(newValue, into: \.ownsKeyboardFocusStorage, as: \.ownsKeyboardFocus) }
     }
     @ObservationIgnored private var ownsKeyboardFocusStorage = false
+    /// Whether the arrow keys brought the focus where it is, rather than a
+    /// click, an accessibility action or a command that selected the item.
+    private(set) var isFocusMovedByKeys: Bool {
+        get { observed(\.isFocusMovedByKeysStorage, as: \.isFocusMovedByKeys) }
+        set { publish(newValue, into: \.isFocusMovedByKeysStorage, as: \.isFocusMovedByKeys) }
+    }
+    @ObservationIgnored private var isFocusMovedByKeysStorage = false
     /// What the person is told of an action on the selection the core refused.
     var message: String? {
         get { observed(\.messageStorage, as: \.message) }
@@ -86,15 +93,17 @@ final class BrowserTabMultiSelection {
 
     /// A shift click ranges from the anchor, or from `activeItem` when no
     /// anchor is set, such as right after a tab was opened or activated.
+    /// `byKeys` says the arrow keys chose the item as a click would.
     func click(
         _ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]], command: Bool = false, shift: Bool = false,
-        activeItem: BrowserSelectionItemID? = nil
+        activeItem: BrowserSelectionItemID? = nil, byKeys: Bool = false
     ) {
         guard let target = units.firstIndex(where: { $0.contains(id) }) else { return }
         interactionRevision &+= 1
         if command || shift { forgetPressAway(from: activeItem, units: units) }
         focusedItem = units[target].first
         ownsKeyboardFocus = true
+        isFocusMovedByKeys = byKeys
         if shift, anchorItem == nil, let activeItem, let active = units.first(where: { $0.contains(activeItem) }) {
             // A new anchor starts a new range, never one over a base an earlier anchor left.
             anchorItem = active.first
@@ -126,10 +135,11 @@ final class BrowserTabMultiSelection {
         rangeBase = nil
         isEngaged = true
         ownsKeyboardFocus = true
+        isFocusMovedByKeys = false
     }
 
     func selectForKeyboard(_ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]]) {
-        click(id, units: units)
+        click(id, units: units, byKeys: true)
         isEngaged = true
     }
 
@@ -154,6 +164,7 @@ final class BrowserTabMultiSelection {
         rangeBase = nil
         isEngaged = false
         ownsKeyboardFocus = false
+        isFocusMovedByKeys = false
     }
 
     /// Lets the selection go as the menu of a row outside it opens, whose Add

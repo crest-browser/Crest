@@ -147,7 +147,7 @@ struct BrowserSidebarSplitGroupHeader: View {
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .crestMenuActionLabelStyle()
+        .labelStyle(.titleAndIcon)
         .tint(.primary)
         .fixedSize()
         .accessibilityLabel("Split View actions")

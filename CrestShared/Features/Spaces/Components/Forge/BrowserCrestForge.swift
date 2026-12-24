@@ -121,7 +121,7 @@ struct BrowserCrestForge: View {
                 HStack(spacing: CrestSpacing.small) {
                     Text("More Customization")
                     Spacer(minLength: CrestSpacing.small)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
@@ -158,7 +158,7 @@ struct BrowserCrestForge: View {
             Button {
                 withAnimation(CrestMotion.surface.unlessReducingMotion(reduceMotion)) { showsMore = false }
             } label: {
-                Label("Appearance", systemImage: "chevron.left")
+                Label("Appearance", systemImage: "chevron.backward")
                     .font(.body.weight(.semibold))
             }
             .buttonStyle(CrestChromeButtonStyle())

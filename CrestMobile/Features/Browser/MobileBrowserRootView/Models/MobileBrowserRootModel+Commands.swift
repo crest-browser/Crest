@@ -55,6 +55,7 @@ extension MobileBrowserRootModel {
             layoutDirection: layoutDirection,
             isOffered: { [state = browser.core.state] in $0.isOffered(in: state) },
             isAllowed: { [browser] in browser.allows($0) },
+            opensPageFromTabViewer: navigation.defersPageActivation,
             readerModeActionTitle: pageActions?.readerModeActionTitle ?? "Show Reader",
             canToggleReaderMode: pageActions?.readerModeState.canToggle == true,
             canToggleTranslationToolbar: usesPageToolbars && pageActions?.isAvailable == true

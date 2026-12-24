@@ -45,7 +45,7 @@ struct MobilePageActionsMenu: View {
             menu {
                 chromeLabel
             }
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             .tint(.primary)
             .menuStyle(.button)
             .buttonStyle(.plain)

@@ -171,11 +171,15 @@ internal sealed class CommandNeed {
 
     #region Actions - Making
 
-    /// The sidebar shows a tab at the 1-based `number`.
-    internal static CommandNeed TabAt(int number) => InWindow(facts => facts.TabCount >= number, _ => new NoOtherTab());
+    /// The sidebar shows a tab at the 1-based `number`, and not only the one
+    /// the window shows.
+    internal static CommandNeed TabAt(int number) =>
+        InWindow(facts => facts.NumbersReachTab && facts.TabCount >= number, _ => new NoOtherTab());
 
-    /// The window can show a Space at the 1-based `number`.
-    internal static CommandNeed SpaceAt(int number) => InWindow(facts => facts.SpaceCount >= number, _ => new NoOtherSpace());
+    /// The window can show a Space at the 1-based `number`, and not only the
+    /// one it shows.
+    internal static CommandNeed SpaceAt(int number) =>
+        InWindow(facts => facts.SpaceCount > 1 && facts.SpaceCount >= number, _ => new NoOtherSpace());
 
     /// The engine of the page a page's command acts on does `capability`.
     internal static CommandNeed Engine(EngineCapability capability) => Supporting(capability, place => place.CommandPage?.Engine);

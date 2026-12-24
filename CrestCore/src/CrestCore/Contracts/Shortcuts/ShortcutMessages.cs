@@ -156,6 +156,8 @@ public sealed record SplitRoom(int Index, int Count) {
 /// `SpaceId`: The Space shown, or null while the window shows none.
 /// `TabCount`: How many tabs a number or a step reaches, a split as one.
 /// `StepsToTab`: Whether a step from the shown tab reaches another.
+/// `NumbersReachTab`: Whether some number shows a tab the window doesn't show
+/// already.
 /// `SpaceCount`: How many Spaces the window may show.
 /// `HasRecentTab`: Whether the window has another recent tab to go to.
 /// `ClearsOtherTabs`: Whether the Space lists an open tab, and holds one
@@ -165,7 +167,7 @@ public sealed record SplitRoom(int Index, int Count) {
 /// `HasPinnedRoom`: Whether the Space and the window's layout have room for
 /// one more pinned tab, of the `PinnedCapacity` they hold.
 public sealed record WindowCommandFacts(Guid? SpaceId, bool IsPrivate, TabState? ShownTab, bool HasArchivedTabs, int TabCount,
-    bool StepsToTab, int SpaceCount, bool HasRecentTab, bool ClearsOtherTabs, bool ClearsTabs, bool HasSplitCandidate,
+    bool StepsToTab, bool NumbersReachTab, int SpaceCount, bool HasRecentTab, bool ClearsOtherTabs, bool ClearsTabs, bool HasSplitCandidate,
     SplitRoom SplitRoom, bool HasOpenFolder, bool HasPinnedRoom, int PinnedCapacity) {
     #region Variables
 

@@ -140,6 +140,9 @@ struct BrowserSidebarListRows<Trailing: View>: View {
                 item: item, context: context, keptTabIDs: keptTabIDs, defersContents: deferrals.contains(item.id)
             )
             .equatable()
+            // Outside the comparison above, which hides an identity within
+            // it from a list that scrolls to a row it has not made yet.
+            .id(item.id)
         }
     }
 
@@ -208,8 +211,6 @@ struct BrowserSidebarListRow: View {
                     // including native controls and SwiftUI drawing layers.
                     .geometryGroup()
                 #endif
-                // Keep the identity used when revealing the shown tab.
-                .id(tab.id)
         case .split(let groupID, let members):
             BrowserSidebarSplitGroupRow(groupID: groupID, members: members, context: context)
                 .equatable()

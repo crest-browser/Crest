@@ -287,8 +287,11 @@ struct BrowserDownloadRowLabel<Picture: View>: View {
         }
     }
 
-    private func line(_ text: String, needsAttention: Bool) -> Text {
+    /// One line of the details, shortened where the row is narrow. What went
+    /// wrong is read whole, and so is every line at the accessibility sizes.
+    private func line(_ text: String, needsAttention: Bool) -> some View {
         Text(verbatim: text)
             .foregroundStyle(needsAttention ? AnyShapeStyle(CrestColor.danger) : AnyShapeStyle(.secondary))
+            .lineLimit(needsAttention || dynamicTypeSize.isAccessibilitySize ? nil : 1)
     }
 }

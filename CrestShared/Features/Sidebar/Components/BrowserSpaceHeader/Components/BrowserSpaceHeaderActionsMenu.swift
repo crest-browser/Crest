@@ -48,7 +48,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
         } label: {
             label
         }
-        .crestMenuActionLabelStyle()
+        .labelStyle(.titleAndIcon)
     }
 
     @ViewBuilder

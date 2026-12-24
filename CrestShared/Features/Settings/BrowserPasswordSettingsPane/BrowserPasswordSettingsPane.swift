@@ -509,7 +509,13 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
         .disabled(credentials.isChangingSynchronization)
 
         if credentials.isChangingSynchronization {
-            ProgressView("Updating existing credentials…")
+            HStack(spacing: CrestSpacing.small) {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+                Text("Updating existing credentials…")
+                    .foregroundStyle(.secondary)
+            }
         }
 
         if browser.passwords.systemPasswordWriteThroughAvailability == .available {

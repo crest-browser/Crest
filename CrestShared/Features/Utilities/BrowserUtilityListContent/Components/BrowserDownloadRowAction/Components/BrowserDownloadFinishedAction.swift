@@ -27,7 +27,7 @@ struct BrowserDownloadFinishedAction: View {
                         )
                         .contentShape(.rect)
                 }
-                .crestMenuActionLabelStyle()
+                .labelStyle(.titleAndIcon)
                 .menuIndicator(.hidden)
                 .modifier(BrowserPlatformUtilityFilterMenuStyle())
                 .frame(

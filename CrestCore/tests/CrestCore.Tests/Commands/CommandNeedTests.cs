@@ -16,11 +16,10 @@ public sealed class CommandNeedTests {
     [Fact]
     public void SteppingAndNumbersNeedATabToReach() {
         using var host = new Host(SavedSession().Document["session"]!);
-        BrowserCommand[] steps = [BrowserCommand.NextTab, BrowserCommand.PreviousTab, BrowserCommand.SelectTab2];
+        BrowserCommand[] steps = [BrowserCommand.NextTab, BrowserCommand.PreviousTab, BrowserCommand.SelectTab1, BrowserCommand.SelectTab2];
         // The saved tab waits in a closed folder, so the open one is all the sidebar shows.
         host.Device.Send(new ShowTab(host.Window, host.Space, host.OpenTab()));
         Assert.True(host.Lacks(steps));
-        Assert.True(host.Has(BrowserCommand.SelectTab1));
 
         host.OpenTab();
         Assert.True(host.Has(steps));
@@ -39,10 +38,9 @@ public sealed class CommandNeedTests {
 
     [Fact]
     public void GoingToASpaceNeedsAnotherSpace() {
-        BrowserCommand[] going = [BrowserCommand.NextSpace, BrowserCommand.PreviousSpace, BrowserCommand.SelectSpace2];
+        BrowserCommand[] going = [BrowserCommand.NextSpace, BrowserCommand.PreviousSpace, BrowserCommand.SelectSpace1, BrowserCommand.SelectSpace2];
         using var alone = new Host(SavedSession().Document["session"]!);
         Assert.True(alone.Lacks(going));
-        Assert.False(alone.Lacks(BrowserCommand.SelectSpace1));
 
         using var two = new Host(TwoSpaceSession());
         Assert.True(two.Has(going));

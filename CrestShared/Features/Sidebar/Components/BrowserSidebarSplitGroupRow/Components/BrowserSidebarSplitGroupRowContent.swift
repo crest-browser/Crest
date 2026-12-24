@@ -40,7 +40,7 @@ struct BrowserSidebarSplitGroupRowContent: View {
             ForEach(configuration.shownMembers, id: \.id) { member in
                 BrowserSidebarTabRow(tab: member, context: configuration.context, isSplitGroupMember: true)
                     .equatable()
-                    .id(member.id)
+                    .id(BrowserSidebarReorderItemID.tab(member.id))
             }
             .environment(\.sidebarRowContentIndent, folderIndent + BrowserFolderLayout.contentIndent)
         }

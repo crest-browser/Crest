@@ -396,7 +396,7 @@ private struct SiteControlsEngineRow: View {
             .menuIndicator(.hidden)
             .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: 6))
             .fixedSize()
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             .accessibilityLabel(Text("Opens in \(choice.current.title)"))
             .accessibilityIdentifier("site-engine-picker")
         }

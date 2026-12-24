@@ -31,6 +31,7 @@ struct BrowserTabPreviewLayer: View {
     let picture: (UUID) -> BrowserTabPreviewPicture?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.layoutDirection) private var layoutDirection
 
     // MARK: - Actions - Presentation
 
@@ -48,16 +49,20 @@ struct BrowserTabPreviewLayer: View {
                 }
                 BrowserTabPreviewCardSlot(
                     preview: preview, bounds: bounds, opensTrailing: opensTrailing,
-                    edge: edge(bounds: bounds, opensTrailing: opensTrailing), picture: picture)
+                    edge: edge(bounds: bounds, opensTrailing: opensTrailing), readingDirection: layoutDirection,
+                    picture: picture)
                 if case .folder = preview.shown?.subject {
                     BrowserTabPreviewCardSlot(
                         preview: preview.inner, bounds: bounds, opensTrailing: opensTrailing,
                         edge: preview.cardFrame.map { opensTrailing ? $0.maxX - bounds.minX : $0.minX - bounds.minX },
-                        picture: picture)
+                        readingDirection: layoutDirection, picture: picture)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        // Rows say where they are from the window's left edge in every
+        // language, so the cards are placed from there too.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// Where the card that shows leans, in a layer at `bounds`: on the edge
@@ -101,6 +106,8 @@ private struct BrowserTabPreviewCardSlot: View {
     /// Where the card's near edge leans, in the layer, or nil to lean on the
     /// row's own edge.
     let edge: CGFloat?
+    /// Which way the window reads, which the card's own contents follow.
+    let readingDirection: LayoutDirection
     let picture: (UUID) -> BrowserTabPreviewPicture?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -113,6 +120,7 @@ private struct BrowserTabPreviewCardSlot: View {
             if let target = preview.shown, target.context.isCurrentAndUnlocked {
                 let placement = placement(of: target)
                 card(for: target)
+                    .environment(\.layoutDirection, readingDirection)
                     .environment(\.browserTabPreviewOpeningTime, openingTime)
                     .environment(\.browserTabPreviewCardWidth, width(of: target))
                     // A card on a touch shell leaves the keyboard down until

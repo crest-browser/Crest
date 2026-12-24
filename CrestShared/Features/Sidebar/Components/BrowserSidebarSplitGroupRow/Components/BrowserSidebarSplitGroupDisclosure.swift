@@ -23,6 +23,7 @@ struct BrowserSidebarSplitGroupDisclosure: View {
                     .font(.system(size: glyphSize, weight: .bold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(!configuration.isCompact && !reduceMotion ? 90 : 0))
+                    .flipsForRightToLeftLayoutDirection(true)
                     .opacity(isHovering ? 1 : 0)
                     .accessibilityHidden(true)
             }

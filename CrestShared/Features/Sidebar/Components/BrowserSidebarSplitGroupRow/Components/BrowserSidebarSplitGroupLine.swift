@@ -47,7 +47,7 @@ struct BrowserSidebarSplitGroupLine: View {
     /// inset is the tab's as any row's is.
     private var disclosure: some View {
         Button(action: open) {
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.system(size: chevronSize, weight: .bold))
                 .foregroundStyle(.secondary)
                 .modifier(BrowserSelectedTabRowAppearance(isSelected: firstTabIsShown))

@@ -477,9 +477,11 @@ final class BrowserCredentialSpaceStore {
                 unsavedDetails += 1
             }
         }
-        importReview = nil
         // The import is done; a Space chosen meanwhile shows its own passwords.
-        guard isStillSelected(), browser.spaceModel(matching: plan.destination) != nil else { return }
+        // Asked before the review goes, as the asker looks for it.
+        let isShown = isStillSelected() && browser.spaceModel(matching: plan.destination) != nil
+        importReview = nil
+        guard isShown else { return }
         if unsavedDetails == 0 {
             BrowserNoticeCenter.shared.post(resolution.summary.notice)
         }
