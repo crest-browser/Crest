@@ -105,6 +105,7 @@
                         branding={space.settings.look}
                         paint={space.settings.paint}
                         size={DesignGlyph.paletteIntent.size}
+                        takesTextColor
                     />
                 {:else}
                     <SymbolIcon name="square.grid.2x2" size={DesignGlyph.paletteIntent.size} />
