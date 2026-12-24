@@ -391,6 +391,11 @@ extension BrowserLayoutEditorCanvas {
                 let below = frame.maxY + clearance
                 let y = below + size.height <= bounds.maxY - 4 ? below : frame.minY - clearance - size.height
                 origin = CGPoint(x: frame.midX - size.width / 2, y: y)
+                // Within the side where it fits, since a chip wider than a
+                // piece at the side's end would reach those controls too.
+                if size.width <= reach.width {
+                    origin.x = min(max(origin.x, reach.minX), reach.maxX - size.width)
+                }
             }
         }
         origin.x = min(max(origin.x, 4), bounds.maxX - size.width - 4)
