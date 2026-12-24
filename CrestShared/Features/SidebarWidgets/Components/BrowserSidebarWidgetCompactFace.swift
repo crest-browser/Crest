@@ -110,7 +110,8 @@ struct BrowserSidebarWidgetCompactFace: View {
         }
     }
 
-    /// Back, play or pause, and forward, where the page offers them.
+    /// Back, play or pause, and forward, where the page offers them, from left
+    /// to right whichever way the interface reads.
     private func transport(_ session: BrowserMediaSessionSnapshot) -> some View {
         let isPlaying = session.playbackState == .playing && instance.availableActions.contains(.pause)
         let toggle: BrowserSidebarWidgetAction = isPlaying ? .pause : .play
@@ -119,6 +120,7 @@ struct BrowserSidebarWidgetCompactFace: View {
             control(toggle, symbol: isPlaying ? "pause.fill" : "play.fill", title: isPlaying ? "Pause" : "Play")
             control(.nextTrack, symbol: "forward.fill", title: "Next")
         }
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder

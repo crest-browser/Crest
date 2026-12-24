@@ -209,13 +209,15 @@ struct BrowserLayoutWidgetPiece: View {
     }
 
     /// The previous track, play or pause, and the next track, each where
-    /// what plays offers it, and all three in the editor's sample.
+    /// what plays offers it, and all three in the editor's sample. They run
+    /// from left to right whichever way the interface reads.
     private var controls: some View {
         HStack(spacing: 2) {
             control(.previousTrack, symbol: "backward.fill", label: "Previous")
             playback(controlSize: Self.cardControlSize)
             control(.nextTrack, symbol: "forward.fill", label: "Next")
         }
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder
@@ -242,7 +244,7 @@ struct BrowserLayoutWidgetPiece: View {
                     runtime?.selectCarouselInstance(next.id, visibleInstances: instances)
                 }
             } label: {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
             }
             .buttonStyle(CrestChromeButtonStyle(controlSize: Self.cardControlSize))
             .accessibilityLabel(Text("Next Widget"))
