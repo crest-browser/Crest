@@ -161,13 +161,17 @@ struct BrowserLayoutEditorView: View {
 
     /// The button carried in a group's picture, where the pointer has it. Both
     /// its place and the pointer count from the left, whichever way the window
-    /// reads.
+    /// reads. Let go, its travel goes on the picture's own motion, apart from
+    /// its place, which the picture moves frame by frame under it: one offset
+    /// for both would end that motion at the place's next frame.
     private func liftedButton(_ lift: BrowserLayoutGroupPictureButton.Lift) -> some View {
         GeometryReader { proxy in
             let place = proxy[lift.place]
             BrowserLayoutGroupPictureButton(button: lift.button, isPicked: lift.isPicked, size: place.size)
                 .environment(\.layoutDirection, layoutDirection)
-                .offset(x: place.minX + lift.travel.width, y: place.minY + lift.travel.height)
+                .offset(lift.travel)
+                .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: lift.isCarried)
+                .offset(x: place.minX, y: place.minY)
         }
         .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)

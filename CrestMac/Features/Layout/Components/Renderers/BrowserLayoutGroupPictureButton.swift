@@ -44,6 +44,8 @@ extension BrowserLayoutGroupPictureButton {
     struct Lift {
         let button: LayoutPiece
         let isPicked: Bool
+        /// Whether the pointer still holds it.
+        let isCarried: Bool
         /// Its place in the picture.
         let place: Anchor<CGRect>
         /// How far the pointer has it from there, counted from the left.
