@@ -27,7 +27,7 @@ struct BrowserMacCommand {
         .newPrivateWindow, withoutWindow: .always { $0.openPrivateWindow() },
         run: { $0.openPrivateWindow() })
     static let closeTabOrWindow = BrowserMacCommand(
-        .closeTabOrWindow, withoutWindow: .closesPaletteOrShellWindow, run: { $0.closeTabOrWindow() })
+        throughCore: .closeTabOrWindow, showsPage: false, withoutWindow: .closesPaletteOrShellWindow)
     static let closeWindow = BrowserMacCommand(
         .closeWindow, withoutWindow: .closesShellWindow, run: { $0.closeKeyWindow() })
     static let back = BrowserMacCommand(
@@ -48,32 +48,28 @@ struct BrowserMacCommand {
         explainsRefusal: { $0.pinsAreFullForShownTab },
         title: { $0.pinsAreFullForShownTab ? "Pinned Tabs Is Full" : nil },
         run: { $0.toggleSelectedTabPinned() })
-    static let toggleSelectedTabSaved = BrowserMacCommand(.toggleSelectedTabSaved) { $0.toggleSelectedTabSaved() }
+    static let toggleSelectedTabSaved = BrowserMacCommand(throughCore: .toggleSelectedTabSaved)
     static let returnToSavedAddress = BrowserMacCommand(
         .returnToSavedAddress, isAvailable: { $0.browser.shownTab?.isAwayFromSavedAddress == true },
         run: { $0.returnSelectedTabToSavedAddress() })
-    static let duplicateTab = BrowserMacCommand(.duplicateTab) { $0.duplicateSelectedTab() }
-    static let reopenClosedTab = BrowserMacCommand(.reopenClosedTab) { $0.reopenClosedTab() }
-    static let clearOtherTabs = BrowserMacCommand(.clearOtherTabs) { $0.clearCurrentTabs(keepingShownTab: true) }
-    static let clearAllTabs = BrowserMacCommand(.clearAllTabs) { $0.clearCurrentTabs(keepingShownTab: false) }
-    static let archiveTab = BrowserMacCommand(.archiveTab) { $0.archiveSelectedTab() }
-    static let previousTab = BrowserMacCommand(.previousTab) { $0.selectPreviousTab() }
-    static let nextTab = BrowserMacCommand(.nextTab) { $0.selectNextTab() }
-    static let mostRecentTab = BrowserMacCommand(.mostRecentTab) { $0.selectMostRecentTab() }
-    static let mostRecentTabBackward = BrowserMacCommand(.mostRecentTabBackward) { $0.selectLeastRecentTab() }
-    static let splitWithNextTab = BrowserMacCommand(.splitWithNextTab) { $0.splitWithNextTab() }
-    static let focusNextSplitCard = BrowserMacCommand(.focusNextSplitCard) { $0.focusAdjacentSplitCard(offset: 1) }
-    static let focusPreviousSplitCard = BrowserMacCommand(.focusPreviousSplitCard) {
-        $0.focusAdjacentSplitCard(offset: -1)
-    }
-    static let removeTabFromSplit = BrowserMacCommand(.removeTabFromSplit) { $0.removeSelectedTabFromSplit() }
-    static let separateSplitTabs = BrowserMacCommand(.separateSplitTabs) { $0.separateSplitTabs() }
+    static let duplicateTab = BrowserMacCommand(throughCore: .duplicateTab)
+    static let reopenClosedTab = BrowserMacCommand(throughCore: .reopenClosedTab)
+    static let clearOtherTabs = BrowserMacCommand(throughCore: .clearOtherTabs, showsPage: false)
+    static let clearAllTabs = BrowserMacCommand(throughCore: .clearAllTabs, showsPage: false)
+    static let archiveTab = BrowserMacCommand(throughCore: .archiveTab, showsPage: false)
+    static let previousTab = BrowserMacCommand(throughCore: .previousTab)
+    static let nextTab = BrowserMacCommand(throughCore: .nextTab)
+    static let mostRecentTab = BrowserMacCommand(throughCore: .mostRecentTab)
+    static let mostRecentTabBackward = BrowserMacCommand(throughCore: .mostRecentTabBackward)
+    static let splitWithNextTab = BrowserMacCommand(throughCore: .splitWithNextTab)
+    static let focusNextSplitCard = BrowserMacCommand(throughCore: .focusNextSplitCard)
+    static let focusPreviousSplitCard = BrowserMacCommand(throughCore: .focusPreviousSplitCard)
+    static let removeTabFromSplit = BrowserMacCommand(throughCore: .removeTabFromSplit)
+    static let separateSplitTabs = BrowserMacCommand(throughCore: .separateSplitTabs)
     static let moveSplitCardLeft = BrowserMacCommand(
-        .moveSplitCardLeft, isAvailable: { $0.canMoveFocusedSplitCard(.left) },
-        run: { $0.moveFocusedSplitCard(.left) })
+        throughCore: .moveSplitCardLeft, showsPage: false, isAvailable: { $0.canMoveFocusedSplitCard(.left) })
     static let moveSplitCardRight = BrowserMacCommand(
-        .moveSplitCardRight, isAvailable: { $0.canMoveFocusedSplitCard(.right) },
-        run: { $0.moveFocusedSplitCard(.right) })
+        throughCore: .moveSplitCardRight, showsPage: false, isAvailable: { $0.canMoveFocusedSplitCard(.right) })
     static let previousSpace = BrowserMacCommand(.previousSpace) { $0.selectPreviousSpace() }
     static let nextSpace = BrowserMacCommand(.nextSpace) { $0.selectNextSpace() }
     static let toggleReaderMode = BrowserMacCommand(
@@ -268,6 +264,20 @@ struct BrowserMacCommand {
     let runsInQuickWindow: Bool
 
     // MARK: - Initializers
+
+    /// A command the core runs. The window shows the page the command leaves
+    /// it on at once when `showsPage`; one that closes tabs asks their pages
+    /// first, and the window follows once they are gone.
+    private init(
+        throughCore kind: BrowserCommand.Kinds,
+        showsPage: Bool = true,
+        isAvailable: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in true },
+        withoutWindow: BrowserMacWindowlessCommand? = nil
+    ) {
+        self.init(
+            kind, isAvailable: { actions, _ in isAvailable(actions) }, withoutWindow: withoutWindow,
+            run: { $0.performThroughCore($1, showsPage: showsPage) })
+    }
 
     private init(
         _ kind: BrowserCommand.Kinds,
