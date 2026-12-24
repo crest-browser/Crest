@@ -192,11 +192,6 @@ final class BrowserPagePool:
         followAdoptedPages()
         followOpenedTabs()
         followPutAwayPages()
-        core.follow(TabPagesDismissed.self, owner: self) { [weak self] dismissed in
-            guard let self, !browser.isClosed, dismissed.workspaceID == browser.window.workspaceID else { return }
-            reconcile()
-            select()
-        }
         core.follow(WindowBroughtForward.self, owner: self) { [weak self] brought in
             guard let self, self.browser.isOpen(as: brought.windowID) else { return }
             bringForward()

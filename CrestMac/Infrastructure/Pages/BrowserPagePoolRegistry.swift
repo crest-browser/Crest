@@ -28,6 +28,20 @@ final class BrowserPagePoolRegistry: BrowserSpaceDataDeleting {
 
     init(primary: BrowserPagePool) {
         self.primary = primary
+        primary.browser.core.follow(TabPagesDismissed.self, owner: self) { [weak self] in self?.letGo($0) }
+    }
+
+    /// Lets go of the pages of the tabs a workspace closed, and shows what
+    /// each of its windows shows now. A pool no window presents, as the
+    /// primary one, would load the page of a tab nobody sees.
+    private func letGo(_ dismissed: TabPagesDismissed) {
+        for runtime in windowRuntimes.values {
+            guard let browser = runtime.browser, let pages = runtime.pages, !browser.isClosed,
+                browser.window.workspaceID == dismissed.workspaceID
+            else { continue }
+            pages.reconcile()
+            pages.select()
+        }
     }
 
     func register(_ pool: BrowserPagePool) {
