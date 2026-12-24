@@ -4473,10 +4473,17 @@ embed.page-frame {
     font: var(--crest-type-note);
 }
 
-/* The palette in place takes the column's width, up to the card's most. */
+/* The palette in place takes the column's width, up to the card's most. It
+   fades out while the window's own palette stands over it, whose glass would
+   show its field and list. */
 .palette-card.embedded {
     width: 100%;
     max-width: 720px;
+    transition: opacity var(--crest-interaction-duration, var(--crest-row-surface-duration)) ease-in-out;
+}
+
+.palette-card.embedded.obscured {
+    opacity: 0;
 }
 
 /* Under the overlay palette it blurs nothing but the Space's smooth banner,
