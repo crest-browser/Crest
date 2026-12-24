@@ -4122,6 +4122,9 @@
     "Couldn’t open this link because every Space is locked" : {
 
     },
+    "Couldn’t run “%@”" : {
+
+    },
     "Couldn’t Save Portrait Capture" : {
 
     },
@@ -12447,7 +12450,7 @@
     "Save Tab" : {
 
     },
-    "Save this sign-in in the %@ Space" : {
+    "Save this sign-in in the Space “%@”" : {
 
     },
     "Save this tab" : {
@@ -15708,10 +15711,13 @@
     "This setup key isn’t valid." : {
 
     },
-    "This sign-in belongs only to the %@ Space and cannot be saved because the connection is not protected by HTTPS." : {
+    "This sign-in belongs only to the Space “%@”." : {
 
     },
-    "This sign-in belongs only to the %@ Space. Crest saves it only after the site accepts it." : {
+    "This sign-in belongs only to the Space “%@”. Crest saves it only after the site accepts it." : {
+
+    },
+    "This sign-in belongs only to the Space “%@”. Crest won’t save it." : {
 
     },
     "This sign-in form belongs to a different website." : {
