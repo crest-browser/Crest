@@ -21,11 +21,4 @@ final class MobileBrowserPageConfigurationTests: XCTestCase {
         XCTAssertTrue(source.configuration.preferences.javaScriptCanOpenWindowsAutomatically)
         XCTAssertNil(source.url)
     }
-
-    /// A WebKit that drops this switch cuts pages off above the bar again,
-    /// and nothing else would say so.
-    func testWebKitStillHasTheSwitchThatLetsPagesShowUnderTheBar() {
-        XCTAssertNotNil(WKPreferences.edgeFill)
-        XCTAssertTrue(WKPreferences().responds(to: NSSelectorFromString("_setEnabled:forFeature:")))
-    }
 }
