@@ -138,9 +138,7 @@ struct BrowserSearchProviderEditor: View {
         Binding {
             draft.color.color
         } set: { value in
-            let resolved = value.resolve(in: EnvironmentValues())
-            draft.color = BrandColor(
-                red: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue))
+            draft.color = BrandColor(value.resolve(in: EnvironmentValues()))
             draft.choseColor = true
         }
     }

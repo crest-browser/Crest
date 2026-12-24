@@ -35,9 +35,7 @@ struct BrowserSpaceBannerBackground: View {
 
     /// Palette samples under the same base and readability layers as the banner.
     static func colorSamples(of paint: SpacePaint, environment: EnvironmentValues) -> [BrandColor] {
-        let resolved = CrestColor.windowBackground.resolve(in: environment)
-        let base = BrandColor(
-            clampingRed: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue), alpha: 1)
+        let base = BrandColor(CrestColor.windowBackground.resolve(in: environment))
         let opacity = paint.bannerOpacity(
             reducesTransparency: environment.accessibilityReduceTransparency, contrast: environment.colorSchemeContrast)
         let ink = paint.tone(over: environment.colorScheme).readsLight ? 0.0 : 1.0

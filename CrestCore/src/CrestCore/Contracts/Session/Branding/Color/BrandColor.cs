@@ -35,6 +35,12 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
     /// The tone that reads best over this one solid color.
     internal SpaceTextTone TextTone => new ColorPalette([this]).TextTone(strength: 1, readabilityFade: 0, window: SpaceTextTone.Light);
 
+    /// The tone a mark has the greater WCAG contrast in over this color, dark on a tie.
+    internal SpaceTextTone MarkTone =>
+        Contrast(WcagLuminance, SpaceTextTone.Dark.TextLevel) >= Contrast(WcagLuminance, SpaceTextTone.Light.TextLevel)
+            ? SpaceTextTone.Dark
+            : SpaceTextTone.Light;
+
     #endregion
 
     #region Actions - Making
