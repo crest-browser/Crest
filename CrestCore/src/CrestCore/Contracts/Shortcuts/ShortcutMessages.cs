@@ -158,8 +158,9 @@ public sealed record SplitRoom(int Index, int Count) {
 /// `StepsToTab`: Whether a step from the shown tab reaches another.
 /// `SpaceCount`: How many Spaces the window may show.
 /// `HasRecentTab`: Whether the window has another recent tab to go to.
-/// `ClearsOtherTabs`: Whether the Space holds an open tab beside those shown.
-/// `ClearsTabs`: Whether the Space holds an open tab.
+/// `ClearsOtherTabs`: Whether the Space lists an open tab, and holds one
+/// beside those shown.
+/// `ClearsTabs`: Whether the Space lists an open tab.
 /// `SplitRoom`: Where the shown card stands in its split.
 /// `HasPinnedRoom`: Whether the Space and the window's layout have room for
 /// one more pinned tab, of the `PinnedCapacity` they hold.

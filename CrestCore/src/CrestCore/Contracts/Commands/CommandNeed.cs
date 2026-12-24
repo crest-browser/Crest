@@ -21,8 +21,6 @@ internal sealed class CommandNeed {
 
     internal static readonly CommandNeed Space = InWindow(facts => facts.ShowsSpace, _ => new NoSpaceShown());
 
-    internal static readonly CommandNeed Tab = InWindow(facts => facts.ShownTab is not null, _ => new NoTabShown());
-
     /// A tab other than a Start Page.
     internal static readonly CommandNeed PageTab = InWindow(facts => facts.ShownTab is { IsStartPage: false }, _ => new NoPageShown());
 
