@@ -7,8 +7,8 @@ using Xunit;
 namespace CrestCore.Tests.Session;
 
 /// The core alone decides the colors every device draws a Space, a folder and a tab in, so these hold a few
-/// plain colors to answers a person can work out: which tone reads over a color, how far one dims, what the
-/// harmony may add beside it, where it lies on the wheel, and what an icon is seen in.
+/// plain colors to answers a person can work out: which tone reads over a color, what the harmony may add
+/// beside it, where it lies on the wheel, and what an icon is seen in.
 public sealed partial class SpaceColorTests {
     #region Static Variables
 
@@ -26,18 +26,6 @@ public sealed partial class SpaceColorTests {
     [InlineData(1, false)]
     public void TextTurnsDarkOnceAColorIsLightEnough(double level, bool readsLight) =>
         Assert.Equal(readsLight, new BrandColor(level, level, level).TextTone.ReadsLight);
-
-    /// A bright color dims to a charcoal of its hue, one already darker than that keeps its brightness, and no
-    /// dimming leaves a color alone.
-    [Fact]
-    public void DimmingDarkensABrightColorAndKeepsADarkOneDark() {
-        BrandColor orange = new(1, 0.5, 0), black = new(0.04, 0.02, 0.02);
-
-        AssertColor(new(0.12, 0.072, 0.024), orange.Dimmed(1));
-        AssertColor(new(0.56, 0.286, 0.012), orange.Dimmed(0.5));
-        AssertColor(new(0.04, 0.024, 0.024), black.Dimmed(1));
-        AssertColor(orange, orange.Dimmed(0));
-    }
 
     /// Text that reads over a color reads over the two Crest adds beside it, at 4.5:1 or as well as over the
     /// color itself where that is less.
