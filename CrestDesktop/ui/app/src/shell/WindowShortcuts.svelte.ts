@@ -222,14 +222,7 @@ export class WindowShortcuts {
         );
         if (!bound || (bound.yieldsToText && WindowShortcuts.editsText(document.activeElement))) return;
         event.preventDefault();
-        if (event.repeat && !this.repeats(bound.command)) return;
         this.ran(bound.command);
-    }
-
-    /** Whether holding the keys of what the table names `name` keeps running it, as the window's own keys always do. */
-    private repeats(name: string): boolean {
-        if (InterfaceShortcut.named(name)) return true;
-        return this.bindings.some((binding) => binding.command.name === name && binding.repeatsWhileHeld);
     }
 
     /** A page kept the keys, so the window says how to run the command instead, as the Mac's does. */
