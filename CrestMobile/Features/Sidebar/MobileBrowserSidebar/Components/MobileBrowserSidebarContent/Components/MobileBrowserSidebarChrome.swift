@@ -39,10 +39,10 @@ struct MobileBrowserSidebarChrome: View {
                 Label(message, systemImage: "nosign")
                     .font(CrestTypography.metadata)
                     .padding(CrestSpacing.small)
-                    .frame(maxWidth: 280, alignment: .leading)
                     .background {
                         CrestSurfaceLayer(shape: .rect(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: 0)))
                     }
+                    .frame(maxWidth: 280)
                     .alignmentGuide(.bottom) { $0[.top] - CrestSpacing.small }
                     .allowsHitTesting(false)
             }
