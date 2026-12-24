@@ -15,9 +15,6 @@ import SwiftUI
 /// own height, so the room left below them goes to the empty area and never to
 /// a row that can stretch.
 struct MobileBrowserSpaceTabListScroll<Content: View>: View {
-    /// The rows' room that the seam and the New Tab row take over the cards.
-    private static var rowsOverCards: Int { 2 }
-
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
     let context: BrowserSidebarListContext
@@ -27,6 +24,8 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
     /// Whether the person sees the list, or would with its Space shown.
     let listIsOnScreen: Bool
     let openNewTab: () -> Void
+    /// Whether rows have scrolled under what stands over the list.
+    @Binding var runsUnderHead: Bool
     @ViewBuilder let content: () -> Content
 
     @Environment(\.openTabsLook) private var openTabsLook
@@ -70,6 +69,11 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
             } action: { _, metrics in
                 follower.listDidScroll(to: metrics, in: sidebarInteraction, as: listID)
             }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 1
+            } action: { _, isScrolled in
+                runsUnderHead = isScrolled
+            }
             .background {
                 Color.clear
                     .onGeometryChange(for: CGRect.self) { proxy in
@@ -102,6 +106,7 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
                         isDragging: sidebarInteraction.sidebarReorderState.isDragging
                     )
             )
+            .mask { reach(beyond: geometry.safeAreaInsets) }
             .simultaneousGesture(
                 TapGesture().onEnded {
                     BrowserAddressFocusDismissal.dismiss()
@@ -116,6 +121,25 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
         }
     }
 
+    // MARK: - Actions - Reach
+
+    /// What shows of the list: all of it down to the window's foot, under the
+    /// controls there, and upward until it has faded out behind the Space's
+    /// name, so nothing of it crowds the name or lies behind the pinned tabs.
+    private func reach(beyond insets: EdgeInsets) -> some View {
+        let fade = min(MobileListHeadBlur.reach, insets.top)
+        return VStack(spacing: 0) {
+            LinearGradient(
+                stops: [.init(color: .clear, location: 0.5), .init(color: .black, location: 1)], startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: fade + MobileListHeadBlur.foot)
+            Color.black
+        }
+        .padding(.top, -fade)
+        .padding(.bottom, -insets.bottom)
+    }
+
     // MARK: - Actions - Cards
 
     /// How the open tabs stand as cards in a list of `size`, or nil for rows.
@@ -125,18 +149,14 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
         let appearance = BrowserDeviceAppearanceStore.shared
         let rowHeight = context.capabilities.tabRowHeight(
             tabScale: appearance.tabScale, dynamicTypeSize: dynamicTypeSize)
-        // One line of cards leaves room for what the list shows over it: the
-        // saved tabs, the seam and the New Tab row. Only then does the list
-        // ask how many saved rows there are.
+        // One line of cards leaves room for the New Tab row alone, so it fills
+        // the list while the saved tabs are collapsed. Open, they push it
+        // down whole, and the list scrolls to it.
         let separation = BrowserSidebarDensity.current.rowSeparation(
             hasBorders: appearance.tabs.borders.bordersEveryTab)
-        let savedRows =
-            openTabsLook.movesSideways && context.showsSavedTabs
-            ? context.space.listedRows(in: .saved).count : 0
         return BrowserOpenTabsCards(
             look: openTabsLook, room: size, headHeight: rowHeight,
-            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
-            heightAbove: CGFloat(savedRows + Self.rowsOverCards) * (rowHeight + separation),
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, heightAbove: rowHeight + separation,
             isHalfFolded: foldShowsCards)
     }
 }

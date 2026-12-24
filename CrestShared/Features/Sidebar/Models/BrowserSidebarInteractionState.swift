@@ -222,11 +222,11 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
 
     // MARK: - Actions - Flicking
 
-    /// Whether a card leaves the list upward, which must not cut it off
-    /// meanwhile.
+    /// Whether a finger moves a card out of its list, or of an open group,
+    /// which must not cut it off meanwhile.
     var isFlickingCard: Bool { flickedTabID != nil }
 
-    /// Notes that a finger now moves the card of the tab `tabID` up.
+    /// Notes that a finger now moves the card of the tab `tabID` out.
     func beginFlicking(_ tabID: UUID) {
         guard flickedTabID != tabID else { return }
         flickedTabID = tabID

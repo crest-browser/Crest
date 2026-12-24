@@ -17,11 +17,11 @@ struct MobileOpenFolderCards: View {
     let scrollOffset: CGFloat
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
+    @Environment(\.mobileFoldShowsCards) private var foldShowsCards
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let tabIDs = context.space.tabIDs(inFolder: folder.id)
         LazyVGrid(
             columns: Array(
                 repeating: GridItem(.fixed(layout.cards.cardWidth), spacing: layout.cards.spacing),
@@ -32,7 +32,13 @@ struct MobileOpenFolderCards: View {
                 BrowserSidebarListRow(item: item, context: context)
                     .equatable()
                     .environment(\.browserTabCard, layout.card)
-                    .modifier(flight(of: item, at: index, among: tabIDs))
+                    .modifier(
+                        BrowserTabCardFlick(
+                            tabID: flickDirection != nil && item.isTabRow ? item.firstTabID : nil, context: context,
+                            direction: flickDirection ?? .up,
+                            length: flickDirection == .left ? layout.card.width : layout.card.faceHeight)
+                    )
+                    .modifier(flight(at: index))
             }
         }
         .frame(width: layout.cards.width)
@@ -46,21 +52,21 @@ struct MobileOpenFolderCards: View {
         .environment(\.browserOpenTabsCards, layout.cards)
     }
 
-    /// The way of the card at `index`, which stands for `item`, from the small
-    /// picture of its first tab. The group's card shows its tabs in the order
-    /// of `tabIDs`, those of a Split View and of a folder inside included.
-    private func flight(
-        of item: BrowserSidebarListItem, at index: Int, among tabIDs: [UUID]
-    ) -> MobileOpenFolderCardFlight {
-        let place = firstTabID(of: item).flatMap { tabIDs.firstIndex(of: $0) } ?? index
-        return MobileOpenFolderCardFlight(
-            isOpen: isOpen, picture: passage?.picture(at: place),
-            showsPicture: passage?.showsPicture(at: place) ?? true,
-            rest: layout.cardFrame(at: index, scrolledBy: scrollOffset), headHeight: layout.card.headHeight)
+    /// The way a swipe closes a tab's card in the list the group stands over,
+    /// which holds in the group too, or nil where no swipe does.
+    private var flickDirection: BrowserTabCardFlick.Direction? {
+        guard !foldShowsCards else { return nil }
+        let look = BrowserDeviceAppearanceStore.shared.openTabsLook
+        return look.movesSideways ? .up : look == .stack ? .left : nil
     }
 
-    private func firstTabID(of item: BrowserSidebarListItem) -> UUID? {
-        item.firstTabID ?? item.id.folderID.flatMap { context.space.tabIDs(inFolder: $0).first }
+    /// The way of the card at `index` from its small picture. The group's card
+    /// shows the same cards in the same order.
+    private func flight(at index: Int) -> MobileOpenFolderCardFlight {
+        MobileOpenFolderCardFlight(
+            isOpen: isOpen, picture: passage?.picture(at: index),
+            showsPicture: passage?.showsPicture(at: index) ?? true,
+            rest: layout.cardFrame(at: index, scrolledBy: scrollOffset), headHeight: layout.card.headHeight)
     }
 }
 

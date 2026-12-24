@@ -12,9 +12,11 @@ struct BrowserFolderCardPlateLayout: Equatable {
     static let cornerRadius: CGFloat = 8
     private static let pictureLimit = 4
     /// How many pictures stand side by side on a whole card.
-    private static let wholeColumnCount = 2
+    static let wholeColumnCount = 2
     /// How wide a picture in a strip is for its height.
     private static let stripPictureShape: CGFloat = 1.4
+    /// How tall for their width the pictures of an open group may stand.
+    private static let openPictureShapes: ClosedRange<CGFloat> = 0.95...1.4
     /// The room a strip keeps after its pictures for the count.
     private static let stripCountWidth: CGFloat = 48
 
@@ -38,6 +40,14 @@ struct BrowserFolderCardPlateLayout: Equatable {
         return CGSize(
             width: max((shownSize.width - 3 * Self.inset) / 2, 0),
             height: max((shownSize.height - 3 * Self.inset) / 2, 0))
+    }
+
+    /// How tall for its width a picture stands once the group is open: as it
+    /// does on the card, so the group only grows. A strip's lie too flat.
+    var openPictureShape: CGFloat {
+        let size = pictureSize
+        guard !card.isCovered, size.width > 0 else { return Self.openPictureShapes.lowerBound }
+        return min(max(size.height / size.width, Self.openPictureShapes.lowerBound), Self.openPictureShapes.upperBound)
     }
 
     /// How many pictures stand side by side: two on a whole card, and in a

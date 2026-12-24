@@ -44,7 +44,7 @@ struct BrowserSidebarTabRowCard: ViewModifier {
         } picture: {
             BrowserTabCardPicture(
                 tab: configuration.tab, context: configuration.context, size: card.pictureSize,
-                topIsDark: $pageTopIsDark)
+                headHeight: card.headHeight, topIsDark: $pageTopIsDark)
         }
     }
 

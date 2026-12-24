@@ -13,6 +13,8 @@ struct MobileSideArrangement {
         let id: UUID?
         let item: LayoutItem
 
+        var holdsOpenTabs: Bool { item.pieces.contains { $0.kind == .openTabs } }
+
         init(_ item: LayoutItem) {
             self.item = item
             id = item.pieces.contains { $0.kind == .openTabs } ? nil : item.lineID
@@ -46,13 +48,7 @@ struct MobileSideArrangement {
     var holdsAddress: Bool { parts.head.contains { $0.isAddress } }
 
     /// Whether the open tabs stand down this side, rather than across a bar.
-    var holdsOpenTabs: Bool {
-        parts.body.contains { line in line.pieces.contains { $0.kind == .openTabs } }
-    }
-
-    /// Whether lines of its own stand under the pages of the Spaces, which end
-    /// over them.
-    var holdsFoot: Bool { !parts.foot.isEmpty }
+    var holdsOpenTabs: Bool { bodyLines.contains(where: \.holdsOpenTabs) }
 
     // MARK: - Initializers
 
@@ -71,7 +67,4 @@ extension EnvironmentValues {
     /// How the sidebar stands in a window with a layout of its own, or nil
     /// for the sidebar as Crest first had it.
     @Entry var mobileSideArrangement: MobileSideArrangement?
-    /// Whether the pages of the Spaces end over what stands at the sidebar's
-    /// foot, rather than going on beneath controls of glass.
-    @Entry var spacePagesEndAtFoot = false
 }

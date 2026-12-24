@@ -13,25 +13,23 @@ struct MobileBrowserSidebarPager: View {
 
     var body: some View {
         GeometryReader { geometry in
-            VStack(spacing: 0) {
+            BrowserSidebarSpacePager(context: configuration.context) { space, isSelected in
+                if let arrangement, arrangement.isRail {
+                    MobileLayoutRailPage(
+                        space: space, isSelected: isSelected, items: arrangement.parts.body,
+                        context: arrangement.pieces)
+                } else {
+                    MobileBrowserSidebarSpaceSurface(
+                        configuration: configuration, space: space, isSelected: isSelected)
+                }
+            }
+            .environment(\.browserListInnerEdges, innerEdges(beside: geometry.safeAreaInsets))
+            // The lists scroll on beneath the chrome. Its refusal label hangs
+            // below its bounds, over the pages, and takes no hits.
+            .safeAreaInset(edge: .top, spacing: 0) {
                 MobileBrowserSidebarChrome(configuration: configuration)
                     .fixedSize(horizontal: false, vertical: true)
-                    // The chrome's refusal label hangs below its bounds, over the
-                    // pager. Drawing the chrome later keeps the label visible;
-                    // the label takes no hits, so the pages keep theirs.
-                    .zIndex(1)
-                BrowserSidebarSpacePager(context: configuration.context) { space, isSelected in
-                    if let arrangement, arrangement.isRail {
-                        MobileLayoutRailPage(
-                            space: space, isSelected: isSelected, items: arrangement.parts.body,
-                            context: arrangement.pieces)
-                    } else {
-                        MobileBrowserSidebarSpaceSurface(
-                            configuration: configuration, space: space, isSelected: isSelected)
-                    }
-                }
-                .environment(\.browserListInnerEdges, innerEdges(beside: geometry.safeAreaInsets))
-                .environment(\.spacePagesEndAtFoot, arrangement?.holdsFoot == true)
+                    .modifier(MobileListCover())
             }
         }
         .background {

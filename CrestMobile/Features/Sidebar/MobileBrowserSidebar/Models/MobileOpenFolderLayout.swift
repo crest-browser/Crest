@@ -7,13 +7,17 @@ struct MobileOpenFolderLayout: Equatable {
     // MARK: - Static Variables
 
     /// The least the group keeps from the edges of the room.
-    static let margin = CrestSpacing.large
+    private static let margin = CrestSpacing.large
+    /// What it keeps in a list as narrow as a sidebar, for its cards to stand
+    /// two by two there as well.
+    private static let narrowMargin = CrestSpacing.small
+    private static let narrowRoom: CGFloat = 300
     /// The room around the cards inside the panel.
     static let inset = BrowserOpenTabsCards.sideInset
     /// The panel's corners, which run along those of the cards in it.
     static let cornerRadius = BrowserTabCard.cornerRadius + inset
     /// The widest a panel gets, however wide the list is.
-    private static let widest: CGFloat = 560
+    private static let widest: CGFloat = 420
     private static let headingGap = CrestSpacing.small
 
     // MARK: - Variables
@@ -26,19 +30,24 @@ struct MobileOpenFolderLayout: Equatable {
     // MARK: - Initializers
 
     /// The places of a group of `itemCount` cards in `room`, whose name takes
-    /// `headingHeight`. `headHeight` is a tab row's height, and `isHalfFolded`
-    /// has its cards as low as those on a half of a folded window.
+    /// `headingHeight`. `headHeight` is a tab row's height. The cards stand as
+    /// the small ones on the group's own `folderCard` do, only larger, except
+    /// that `isHalfFolded` has them as low as those on a half of a folded
+    /// window.
     init?(
-        room: CGSize, itemCount: Int, headHeight: CGFloat, headingHeight: CGFloat, isAccessibilitySize: Bool,
-        isHalfFolded: Bool = false
+        room: CGSize, itemCount: Int, folderCard: BrowserTabCard, headHeight: CGFloat, headingHeight: CGFloat,
+        isAccessibilitySize: Bool, isHalfFolded: Bool = false
     ) {
-        let width = min(room.width - 2 * Self.margin, Self.widest)
+        let sideMargin = room.width < Self.narrowRoom ? Self.narrowMargin : Self.margin
+        let width = min(room.width - 2 * sideMargin, Self.widest)
         let above = Self.margin + headingHeight + Self.headingGap
         let height = room.height - above - Self.margin
         guard width > 0, height > 0,
             let cards = BrowserOpenTabsCards(
                 look: .grid, room: CGSize(width: width, height: height), headHeight: headHeight,
-                isAccessibilitySize: isAccessibilitySize, isHalfFolded: isHalfFolded)
+                isAccessibilitySize: isAccessibilitySize, isHalfFolded: isHalfFolded,
+                groupPictureShape: isHalfFolded
+                    ? nil : BrowserFolderCardPlateLayout(card: folderCard).openPictureShape)
         else { return nil }
         self.cards = cards
         card = cards.card(isLast: true)

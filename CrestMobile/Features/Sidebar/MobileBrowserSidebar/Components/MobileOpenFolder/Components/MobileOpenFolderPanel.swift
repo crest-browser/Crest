@@ -15,6 +15,8 @@ struct MobileOpenFolderPanel: View {
     private static let panelShownAt: CGFloat = 0.08
     /// How far it has opened as its name begins to show.
     private static let headingHiddenAt: CGFloat = 0.5
+    /// How far outside the panel a card on its way out of the group shows.
+    private static let openReach: CGFloat = 4000
 
     // MARK: - Variables
 
@@ -39,6 +41,7 @@ struct MobileOpenFolderPanel: View {
 
     private var folder: FolderStateModel { opening.origin.folder }
     private var reorderState: BrowserSidebarReorderState { sidebarInteraction.sidebarReorderState }
+    private var flickReach: CGFloat { sidebarInteraction.isFlickingCard ? Self.openReach : 0 }
     /// Whether the group is open and its panel in its place, or on the way.
     private var isShown: Bool { hasLeftCard && openFolder.isOpen }
 
@@ -61,7 +64,7 @@ struct MobileOpenFolderPanel: View {
         let items = items
         GeometryReader { room in
             let layout = MobileOpenFolderLayout(
-                room: room.size, itemCount: items.count,
+                room: room.size, itemCount: items.count, folderCard: opening.origin.card,
                 headHeight: context.capabilities.tabRowHeight(
                     tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize),
                 headingHeight: headingHeight, isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
@@ -112,9 +115,11 @@ struct MobileOpenFolderPanel: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             cards(items, in: layout, through: passage)
+                // A card a finger moves out of the group is cut nowhere.
                 .clipShape(
                     MobileOpenFolderWindow(
-                        frame: plate.offsetBy(dx: -layout.panel.minX, dy: -layout.panel.minY),
+                        frame: plate.offsetBy(dx: -layout.panel.minX, dy: -layout.panel.minY)
+                            .insetBy(dx: -flickReach, dy: -flickReach),
                         cornerRadius: cornerRadius)
                 )
                 .position(x: layout.panel.midX, y: layout.panel.midY)
@@ -154,7 +159,7 @@ struct MobileOpenFolderPanel: View {
         .scrollBounceBehavior(.basedOnSize)
         // The cards fly in from outside the panel, and nothing scrolled out of
         // it may be lifted once they have.
-        .scrollClipDisabled(!isSettled || !openFolder.isOpen)
+        .scrollClipDisabled(!isSettled || !openFolder.isOpen || sidebarInteraction.isFlickingCard)
         .onScrollGeometryChange(for: MobileSidebarListState.Metrics.self) {
             MobileSidebarListState.Metrics($0)
         } action: { _, metrics in

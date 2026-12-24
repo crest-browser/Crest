@@ -90,8 +90,8 @@ struct BrowserTabCardFlick: ViewModifier {
         case .moved(let distance):
             // Whatever menu the finger had made on its way never opened.
             sidebarInteraction?.forgetRowMenu()
-            // The list cuts nothing off at its sides that needs to show.
-            if direction == .up, let tabID { sidebarInteraction?.beginFlicking(tabID) }
+            // The list around cuts nothing of the card off meanwhile.
+            if let tabID { sidebarInteraction?.beginFlicking(tabID) }
             self.distance = max(distance, 0)
         case .ended(let distance, let speed):
             // The release that ends a flick opens nothing.

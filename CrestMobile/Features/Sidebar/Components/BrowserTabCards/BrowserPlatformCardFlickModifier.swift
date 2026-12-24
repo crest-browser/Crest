@@ -112,9 +112,16 @@ final class MobileCardFlickAnchorView: UIView {
     }
 
     /// Whether the list has none of the card left to scroll up to, where a drag
-    /// up is the list's until all of the card shows.
+    /// up is the list's until all of the card shows. In an open group, whose
+    /// cards stand in lines, it is the group's until its last line shows.
     private var isWholeInList: Bool {
-        guard direction == .up, let list = enclosingScrollViews.dropFirst().first else { return true }
+        guard direction == .up, let nearest = enclosingScrollViews.first else { return true }
+        let isLine = nearest.contentSize.width > nearest.bounds.width + Self.footTolerance
+        guard isLine || enclosingScrollViews.count > 1 else {
+            let foot = nearest.contentSize.height + nearest.adjustedContentInset.bottom
+            return nearest.bounds.maxY >= foot - Self.footTolerance
+        }
+        guard let list = enclosingScrollViews.dropFirst().first else { return true }
         let foot = list.bounds.maxY - list.adjustedContentInset.bottom
         return convert(bounds, to: list).maxY <= foot + Self.footTolerance
     }

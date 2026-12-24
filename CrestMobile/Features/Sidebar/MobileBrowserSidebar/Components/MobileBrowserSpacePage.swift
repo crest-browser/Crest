@@ -35,6 +35,8 @@ struct MobileBrowserSpacePage: View {
     /// Keeps the list with the shown tab, and moves the Space's selection
     /// between its rows, its pinned tabs and the list's edge.
     @State private var follower = MobileSidebarListFollower()
+    /// Whether rows have scrolled under the Space's name.
+    @State private var listRunsUnderHead = false
 
     var body: some View {
         if let listContext {
@@ -56,46 +58,79 @@ struct MobileBrowserSpacePage: View {
     private var wellInset: CGFloat { isArranging ? MobileLayoutSideLines.inset : 0 }
 
     private func content(_ listContext: BrowserSidebarListContext) -> some View {
-        VStack(spacing: isArranging ? MobileLayoutSideLines.lineSpacing : 0) {
-            if let arrangement {
-                ForEach(arrangement.bodyLines) { line in
-                    self.line(line.item, of: arrangement, in: listContext)
-                }
-                // The list fills its side. One without it keeps its lines at
-                // the top.
-                if !arrangement.holdsOpenTabs { Spacer(minLength: 0) }
-            } else {
-                pinnedTabs(listContext)
-                openTabs(listContext)
+        lines(listContext)
+            // With what the head keeps under it, the first line stands as far from
+            // the head as the lines do from each other.
+            .padding(.top, isArranging ? MobileLayoutSideLines.lineSpacing - CrestSpacing.extraSmall : 0)
+            .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: listContext.isPicking)
+            .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: isArranging)
+            .background {
+                MobileTabPickReconciler(context: listContext, reorderState: sidebarInteraction.sidebarReorderState)
             }
-        }
-        // With what the head keeps under it, the first line stands as far from
-        // the head as the lines do from each other.
-        .padding(.top, isArranging ? MobileLayoutSideLines.lineSpacing - CrestSpacing.extraSmall : 0)
-        .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: listContext.isPicking)
-        .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: isArranging)
-        .background {
-            MobileTabPickReconciler(context: listContext, reorderState: sidebarInteraction.sidebarReorderState)
-        }
-        // Behind the whole page, so the selection crosses the header without
-        // the list's clip or any icon or title over it moving.
-        .background {
-            MobileSidebarSelectionGlideLayer(
-                context: listContext, selection: follower.selection, isCovered: compactPageIsFullyPresented)
-        }
-        .environment(\.browserSidebarSelectionGlide, follower.glide)
-        .environment(\.openTabsLook, openTabsLook)
-        .modifier(
-            MobileBrowserReorderDropFeed(
-                browser: browser,
-                spaceAccess: spaceAccess
+            // Behind the whole page, so the selection crosses the header without
+            // the list's clip or any icon or title over it moving.
+            .background {
+                MobileSidebarSelectionGlideLayer(
+                    context: listContext, selection: follower.selection, isCovered: compactPageIsFullyPresented)
+            }
+            .environment(\.browserSidebarSelectionGlide, follower.glide)
+            .environment(\.openTabsLook, openTabsLook)
+            .modifier(
+                MobileBrowserReorderDropFeed(
+                    browser: browser,
+                    spaceAccess: spaceAccess
+                )
             )
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(
-            BrowserSpaceAccessibilityID.sidebar(space.id)
-        )
-        .accessibilityLabel("\(space.settings.name) Space sidebar")
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(
+                BrowserSpaceAccessibilityID.sidebar(space.id)
+            )
+            .accessibilityLabel("\(space.settings.name) Space sidebar")
+    }
+
+    /// What the page stands on its side, from top to bottom. The list scrolls
+    /// under all that stands over and under it, except while the window is
+    /// being arranged, when each piece keeps to its well.
+    @ViewBuilder private func lines(_ listContext: BrowserSidebarListContext) -> some View {
+        if let arrangement {
+            let lines = arrangement.bodyLines
+            if !isArranging, let list = lines.firstIndex(where: \.holdsOpenTabs) {
+                tabList(listContext)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(lines[..<list]) { line($0.item, of: arrangement, in: listContext) }
+                            header(listContext)
+                                .modifier(MobileSaveDropPlace(space: space))
+                                .modifier(MobileListHeadBlur(isOverRows: listRunsUnderHead))
+                        }
+                        .modifier(MobileListCover())
+                    }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(lines[(list + 1)...]) { line($0.item, of: arrangement, in: listContext) }
+                        }
+                        .modifier(MobileListCover())
+                    }
+            } else {
+                VStack(spacing: isArranging ? MobileLayoutSideLines.lineSpacing : 0) {
+                    ForEach(lines) { line($0.item, of: arrangement, in: listContext) }
+                    // The list fills its side. One without it keeps its lines
+                    // at the top.
+                    if !arrangement.holdsOpenTabs { Spacer(minLength: 0) }
+                }
+            }
+        } else {
+            tabList(listContext)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        pinnedTabs(listContext)
+                        header(listContext)
+                            .modifier(MobileSaveDropPlace(space: space))
+                            .modifier(MobileListHeadBlur(isOverRows: listRunsUnderHead))
+                    }
+                    .modifier(MobileListCover())
+                }
+        }
     }
 
     /// One line of a layout of the window's own that pages with the Space: its
@@ -106,9 +141,13 @@ struct MobileBrowserSpacePage: View {
     ) -> some View {
         let editing = arrangement.pieces.model.windowLayout.editing
         if let piece = item.pieces.first(where: { $0.kind == .openTabs }) {
-            VStack(spacing: 0) { openTabs(listContext) }
-                .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
-                .padding(.horizontal, wellInset)
+            VStack(spacing: 0) {
+                header(listContext)
+                    .modifier(MobileSaveDropPlace(space: space))
+                tabList(listContext)
+            }
+            .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
+            .padding(.horizontal, wellInset)
         } else if case .layoutPiece(let piece) = item, piece.kind == .pinnedTabs {
             Group {
                 // The editor keeps a place for them while a Space has none.
@@ -154,16 +193,14 @@ struct MobileBrowserSpacePage: View {
             }
     }
 
-    /// The Space's name over the list of its tabs.
-    @ViewBuilder private func openTabs(_ listContext: BrowserSidebarListContext) -> some View {
-        header(listContext)
-            .modifier(MobileSaveDropPlace(space: space))
-
+    /// The list of the Space's tabs, without its name.
+    private func tabList(_ listContext: BrowserSidebarListContext) -> some View {
         MobileBrowserSpaceTabListScroll(
             context: listContext,
             follower: follower,
             listIsOnScreen: listIsOnScreen,
-            openNewTab: openNewTab
+            openNewTab: openNewTab,
+            runsUnderHead: $listRunsUnderHead
         ) {
             BrowserSidebarTabList(context: listContext, openNewTab: openNewTabIfAvailable)
                 .equatable()

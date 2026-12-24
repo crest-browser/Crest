@@ -47,7 +47,6 @@ struct PlatformSpacePager<Content: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var presentation
-    @Environment(\.spacePagesEndAtFoot) private var endsAtFoot
     @State private var progress = TouchSpacePagerProgress()
     @State private var choices = TouchSpacePagerChoices()
     @State private var visibleSpaceID: UUID?
@@ -196,12 +195,13 @@ struct PlatformSpacePager<Content: View>: View {
                     recenter(using: proxy)
                 }
             }
-            // The fixed top chrome stays clear. Rows may continue beneath the
-            // bottom glass controls, whose safe-area inset still keeps the
-            // final tab reachable above them when scrolled to the end. What
-            // else stands at the foot shows through, so there they end.
-            .mask(alignment: .top) {
-                Rectangle().padding(.bottom, endsAtFoot ? 0 : -viewport.safeAreaInsets.bottom)
+            // Rows go on beneath the chrome at the head and the foot, whose
+            // safe-area insets still keep the first and the last tab reachable
+            // between them. The pages beside this one stay out of sight.
+            .mask {
+                Rectangle()
+                    .padding(.top, -viewport.safeAreaInsets.top)
+                    .padding(.bottom, -viewport.safeAreaInsets.bottom)
             }
         }
     }

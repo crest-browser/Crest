@@ -18,8 +18,17 @@ struct BrowserTabCard: Equatable, Sendable {
     static let shadeOverlap: CGFloat = 6
     /// How large a tab's icon draws on a card that has no picture.
     static let blankIconSize: CGFloat = 40
+    /// How far under the head the blur behind it takes to clear.
+    static let headFade: CGFloat = 24
+    /// How much of the ground lies over the page behind the head.
+    static let veilOpacity: CGFloat = 0.3
     /// Where a head's icon starts.
     static let headLeadingInset: CGFloat = 11
+    /// The narrowest a card may be and still show a tab's icon beside its name.
+    /// On a narrower one, as in a group open in a narrow sidebar, the name has
+    /// the room.
+    private static let leastWidthForIcon: CGFloat = 120
+    private static let headLeadingInsetWithoutIcon: CGFloat = 3
 
     // MARK: - Variables
 
@@ -50,11 +59,12 @@ struct BrowserTabCard: Equatable, Sendable {
 
     /// A tab's row as the head of this card draws it.
     var headMetrics: BrowserSidebarTabRowMetrics {
-        BrowserSidebarTabRowMetrics(
+        let showsIcon = width >= Self.leastWidthForIcon
+        return BrowserSidebarTabRowMetrics(
             contentSpacing: 0,
-            contentLeadingInset: Self.headLeadingInset,
+            contentLeadingInset: showsIcon ? Self.headLeadingInset : Self.headLeadingInsetWithoutIcon,
             contentTrailingInset: 0,
-            faviconSlot: .touch,
+            faviconSlot: showsIcon ? .touch : .hidden,
             fillsRowHeight: false,
             titleSizeStep: titleSizeStep,
             shownTitleWeight: .semibold,

@@ -97,4 +97,7 @@ struct BrowserSidebarTabFaviconSlot: Equatable, Sendable {
 
     /// A touch shell's column, read at arm's length.
     static let touch = BrowserSidebarTabFaviconSlot(width: 20, glyphSize: 17, glyphWeight: .medium)
+
+    /// No column at all, on a card too narrow for an icon beside its name.
+    static let hidden = BrowserSidebarTabFaviconSlot(width: 0, glyphSize: 17, glyphWeight: .medium)
 }

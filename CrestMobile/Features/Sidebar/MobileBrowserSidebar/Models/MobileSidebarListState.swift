@@ -52,6 +52,8 @@ final class MobileSidebarListState {
     struct Metrics: Equatable {
         // MARK: - Variables
 
+        /// Where the part of the content that shows starts, under what stands
+        /// over the list.
         var visibleOrigin = CGPoint.zero
         var offset: CGFloat = 0
         var contentHeight: CGFloat = 0
@@ -69,8 +71,8 @@ final class MobileSidebarListState {
         init() {}
 
         init(_ geometry: ScrollGeometry) {
-            visibleOrigin = geometry.visibleRect.origin
             offset = geometry.contentOffset.y + geometry.contentInsets.top
+            visibleOrigin = CGPoint(x: geometry.visibleRect.minX, y: offset)
             contentHeight = geometry.contentSize.height
             viewportHeight = geometry.containerSize.height
             underlap = geometry.contentInsets.bottom

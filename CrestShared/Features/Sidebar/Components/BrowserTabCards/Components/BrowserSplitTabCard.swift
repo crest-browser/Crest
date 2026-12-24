@@ -16,6 +16,10 @@ struct BrowserSplitTabCard: View {
     let interaction: BrowserSidebarSplitGroupRowInteractionContext
     let card: BrowserTabCard
 
+    @Environment(\.browserTabPictures) private var pictures
+    /// Whether the top of the first page is dark, which the name lies on.
+    @State private var pageTopIsDark: Bool?
+
     private var context: BrowserSidebarListContext { configuration.context }
     private var state: BrowserSidebarReorderState { configuration.sidebarInteraction.sidebarReorderState }
 
@@ -89,7 +93,7 @@ struct BrowserSplitTabCard: View {
         BrowserTabCardFace(
             card: card, accent: BrowserTabCard.accent(of: context.space, shownAs: configuration.spacePresentation),
             isShown: open != nil && configuration.isPresented, isHighlighted: open != nil && isSelected,
-            isPicked: open != nil && isPicked, open: open
+            isPicked: open != nil && isPicked, headScheme: headScheme(in: card), open: open
         ) {
             BrowserTabCardHead(
                 title: title, titleSizeStep: card.titleSizeStep,
@@ -103,7 +107,7 @@ struct BrowserSplitTabCard: View {
                 nameField
             }
         } picture: {
-            pages(in: card.pictureSize)
+            pages(in: card)
         }
     }
 
@@ -112,14 +116,29 @@ struct BrowserSplitTabCard: View {
         return BrowserTabPickButton(item: .tab(first.id), context: context)
     }
 
-    private func pages(in size: CGSize) -> some View {
+    /// Light or dark as the top of the first page is.
+    private func headScheme(in card: BrowserTabCard) -> ColorScheme? {
+        let ready = configuration.members.first.flatMap {
+            pictures?.readyPicture(for: $0.id, width: pageWidth(in: card))
+        }
+        return (ready?.topIsDark ?? pageTopIsDark).map { $0 ? .dark : .light }
+    }
+
+    /// How wide each page draws.
+    private func pageWidth(in card: BrowserTabCard) -> CGFloat {
         let count = CGFloat(max(configuration.members.count, 1))
-        let width = max((size.width - (count - 1) * Self.pageGap) / count, 0)
+        return max((card.width - (count - 1) * Self.pageGap) / count, 0)
+    }
+
+    private func pages(in card: BrowserTabCard) -> some View {
+        let width = pageWidth(in: card)
+        let first = configuration.members.first?.id
         return HStack(spacing: Self.pageGap) {
             ForEach(configuration.members, id: \.id) { member in
                 BrowserTabCardPicture(
-                    tab: member, context: context, size: CGSize(width: width, height: size.height),
-                    iconSize: min(BrowserTabCard.blankIconSize, width / 2))
+                    tab: member, context: context, size: CGSize(width: width, height: card.pictureSize.height),
+                    iconSize: min(BrowserTabCard.blankIconSize, width / 2), headHeight: card.headHeight,
+                    followsPage: member.id != first, topIsDark: member.id == first ? $pageTopIsDark : .constant(nil))
             }
         }
     }

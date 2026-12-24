@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A tab group as one card, the size of any other, as a folder is on a Home
 /// Screen: its icon and name in the head, and under it a plate in the group's
-/// color with small pictures of its first tabs and how many it holds. The
+/// color with the first cards it opens to, small, and how many tabs it holds. The
 /// ring stands around it while the shown tab is inside. While the sidebar
 /// picks, a tap picks the group, and its icon opens it.
 ///
@@ -72,7 +72,7 @@ struct BrowserFolderTabCard: View {
                 nameField
             }
         } picture: {
-            BrowserFolderCardPlate(folder: folder, tabs: tabs, context: context, card: card)
+            BrowserFolderCardPlate(folder: folder, context: context, card: card)
         }
         .modifier(BrowserTabCardPromotion(shownTab: zoomSource(for: shownTab), context: context))
         .overlay {
@@ -103,11 +103,6 @@ struct BrowserFolderTabCard: View {
         return context.space.tabIDs(inFolder: openGroup.groupID).contains(shownTab.id) ? nil : shownTab
     }
 
-    /// The group's tabs, however deep, in the order the list has them.
-    private var tabs: [TabStateModel] {
-        configuration.folderTabIDs.compactMap { context.space.tabs.model($0) }
-    }
-
     private var nameField: some View {
         BrowserSidebarNameField(
             prompt: folder.kind.namePrompt, draft: interaction.draftTitle, commit: interaction.commitTitle,
@@ -133,22 +128,26 @@ struct BrowserFolderTabCard: View {
     }
 }
 
-/// The plate under a group's head, in the group's color: up to four of its
-/// tabs' pictures, two by two, and how many tabs it holds. Where only a strip
-/// of the card shows, the pictures stand in one line that fits it.
+/// The plate under a group's head, in the group's color: up to four of the
+/// cards it opens to, two by two, and how many tabs it holds. A Split View is
+/// one of them, as it is in the open group. The plate's color reaches
+/// up behind the head, so the card is one surface. Where only a strip of the
+/// card shows, the pictures stand in one line that fits it.
 private struct BrowserFolderCardPlate: View {
     // MARK: - Static Variables
-
-    private static let iconSize: CGFloat = 18
 
     // MARK: - Variables
 
     let folder: FolderStateModel
-    let tabs: [TabStateModel]
     let context: BrowserSidebarListContext
     let card: BrowserTabCard
 
     private var layout: BrowserFolderCardPlateLayout { BrowserFolderCardPlateLayout(card: card) }
+    private var items: [BrowserSidebarListItem] {
+        guard context.space.folders.contains(folder.id) else { return [] }
+        return BrowserSidebarListItem.items(of: context.space.sidebar.inside(folder.id), in: context.space)
+    }
+    private var tabCount: Int { context.space.tabIDs(inFolder: folder.id).count }
 
     // MARK: - Actions - Presentation
 
@@ -156,6 +155,7 @@ private struct BrowserFolderCardPlate: View {
         let layout = layout
         folder.displayColor.color
             .opacity(CrestOpacity.statusSurface)
+            .padding(.top, -card.headHeight)
             .overlay(alignment: .topLeading) {
                 pictures(layout)
                     .padding(BrowserFolderCardPlateLayout.inset)
@@ -171,8 +171,8 @@ private struct BrowserFolderCardPlate: View {
             columns: Array(repeating: GridItem(.fixed(size.width), spacing: inset), count: layout.columnCount),
             alignment: .leading, spacing: inset
         ) {
-            ForEach(tabs.prefix(layout.pictureCount), id: \.id) { tab in
-                BrowserTabCardPicture(tab: tab, context: context, size: size, iconSize: Self.iconSize)
+            ForEach(items.prefix(layout.pictureCount)) { item in
+                BrowserFolderCardMiniature(item: item, context: context, size: size)
                     .clipShape(.rect(cornerRadius: BrowserFolderCardPlateLayout.cornerRadius, style: .continuous))
             }
         }
@@ -180,13 +180,79 @@ private struct BrowserFolderCardPlate: View {
     }
 
     private var count: some View {
-        Text(tabs.count, format: .number)
+        Text(tabCount, format: .number)
             .font(.caption.weight(.semibold).monospacedDigit())
             .foregroundStyle(.primary)
             .padding(.horizontal, CrestSpacing.small)
             .padding(.vertical, CrestSpacing.extraExtraSmall)
             .background(BrowserCardGround(shape: Capsule()))
             .padding(BrowserFolderCardPlateLayout.inset + CrestSpacing.extraSmall)
+    }
+}
+
+/// One card of a group, small and without its head: a tab's page, a Split
+/// View's pages side by side, or the color of a group inside this one over the
+/// first pages in it.
+private struct BrowserFolderCardMiniature: View {
+    // MARK: - Static Variables
+
+    private static let iconSize: CGFloat = 18
+    /// The room between a Split View's two pages.
+    private static let pageGap: CGFloat = 1
+    /// How many pages of a group inside this one show.
+    private static let nestedLimit = 4
+
+    // MARK: - Variables
+
+    let item: BrowserSidebarListItem
+    let context: BrowserSidebarListContext
+    let size: CGSize
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        switch item.content {
+        case .tab(let tab):
+            page(tab, size: size)
+        case .split(_, let members):
+            let count = CGFloat(max(members.count, 1))
+            let width = max((size.width - (count - 1) * Self.pageGap) / count, 0)
+            HStack(spacing: Self.pageGap) {
+                ForEach(members, id: \.id) { page($0, size: CGSize(width: width, height: size.height)) }
+            }
+            .background(BrowserTabCard.ground(in: colorScheme))
+        case .folder(let folder):
+            nested(folder)
+        }
+    }
+
+    private func nested(_ folder: FolderStateModel) -> some View {
+        let gap = CrestSpacing.extraSmall
+        let small = CGSize(width: max((size.width - 3 * gap) / 2, 0), height: max((size.height - 3 * gap) / 2, 0))
+        let tabs = context.space.tabIDs(inFolder: folder.id).prefix(Self.nestedLimit)
+            .compactMap { context.space.tabs.model($0) }
+        return ZStack(alignment: .topLeading) {
+            BrowserTabCard.ground(in: colorScheme)
+            folder.displayColor.color.opacity(CrestOpacity.statusSurface)
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.fixed(small.width), spacing: gap), count: 2), alignment: .leading,
+                spacing: gap
+            ) {
+                ForEach(tabs, id: \.id) { tab in
+                    page(tab, size: small).clipShape(.rect(cornerRadius: gap, style: .continuous))
+                }
+            }
+            .fixedSize()
+            .padding(gap)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    private func page(_ tab: TabStateModel, size: CGSize) -> some View {
+        BrowserTabCardPicture(
+            tab: tab, context: context, size: size, iconSize: min(Self.iconSize, size.width / 2))
     }
 }
 

@@ -3,6 +3,10 @@ import SwiftUI
 /// What every card of a Space's open tabs is made of: a head, a picture under
 /// it, the ground both lie on and the ring around the shown tab's card.
 ///
+/// The picture reaches up behind the head by itself, blurred there, so the
+/// card has no edge between the two. A thin veil of the ground lies over that
+/// part and keeps the name readable on any page.
+///
 /// The card takes the height that shows in its list, and its face hangs below
 /// that where the next card of a pile covers it, so everything the card
 /// answers, and the frame its page zooms out of, ends where the next card
@@ -73,14 +77,15 @@ struct BrowserTabCardFace<Head: View, Picture: View>: View {
     private var face: some View {
         shape
             .fill(BrowserTabCard.ground(in: scheme))
-            .crestElevation(.card)
             .overlay(alignment: .bottom) {
                 picture
                     .frame(height: card.pictureSize.height, alignment: .top)
                     .frame(maxWidth: .infinity)
                     .environment(\.colorScheme, spaceScheme)
-                    .clipShape(bottomShape)
             }
+            .overlay(alignment: .top) { veil }
+            .clipShape(shape)
+            .background { shape.fill(BrowserTabCard.ground(in: scheme)).crestElevation(.card) }
             .overlay { shape.fill(.primary.opacity(isHighlighted ? CrestOpacity.hover : 0)) }
             .overlay { shape.fill(accent.opacity(isPicked ? CrestOpacity.selectedPinTint : 0)) }
             .overlay { shade }
@@ -109,10 +114,15 @@ struct BrowserTabCardFace<Head: View, Picture: View>: View {
         .opacity(card.isCovered ? 1 : 0)
     }
 
-    /// The picture's own corners, at the foot of the card.
-    private var bottomShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            bottomLeadingRadius: card.cornerRadius, bottomTrailingRadius: card.cornerRadius, style: .continuous)
+    /// The ground over the head's part of the picture, gone where the page is
+    /// sharp.
+    private var veil: some View {
+        let ground = BrowserTabCard.ground(in: scheme)
+        return LinearGradient(
+            colors: [ground.opacity(BrowserTabCard.veilOpacity), ground.opacity(0)], startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: card.headHeight + BrowserTabCard.headFade)
     }
 
     /// The ring around the shown tab's card. It comes and goes in place, so

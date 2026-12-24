@@ -24,9 +24,9 @@ Open tabs can show as a list or as cards with a picture of each page. Choose und
 - **Rows** lists tabs by name.
 - **Grid** stands cards side by side, as many as fit.
 - **Stack** lays cards over one another, so you see the top of each page. Swipe a tab’s card left to close the tab. To change Spaces with a left swipe, start it outside the tabs’ cards.
-- **Deck** shows one large card at a time. Swipe sideways over it for the next. Swipe a tab’s card up to close the tab.
+- **Deck** shows one large card at a time. Swipe sideways over it for the next. Scroll down past your saved tabs to reach it, or tap the Space’s name to collapse them. Swipe a tab’s card up to close the tab.
 
-Tap a card to open its tab. A folder is one card: tap it to open the folder over the list, and tap outside it to close it. A Split View is one card too, and tapping it opens the split.
+Tap a card to open its tab. A folder is one card: tap it to open the folder over the list, and tap outside it to close it. In Stack and Deck, the swipe that closes a tab works in an open folder too. A Split View is one card too, and tapping it opens the split.
 
 Touch and hold a card, then drag it. The others make room for it, and holding it near the top or bottom scrolls the list. Over the middle of another card, the top half makes a folder of the two, and the bottom half puts them side by side in a Split View. Drag a card out of an open folder to take the tab out of it. To save a tab, drag its card up among the saved tabs. While saved tabs are closed, drag it to the Space’s name, which becomes a place to drop it.
 

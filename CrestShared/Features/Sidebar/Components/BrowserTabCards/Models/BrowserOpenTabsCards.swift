@@ -61,7 +61,7 @@ struct BrowserOpenTabsCards: Equatable, Sendable {
         /// showing at the sides.
         static let deck = Arrangement(
             piles: false, leastWidth: 140, span: Span(share: 2 / 3, widest: 268),
-            largeTextSpan: Span(inset: 2 * sideInset, widest: 480), faceHeight: .room(240...456), spacing: 16,
+            largeTextSpan: Span(inset: 2 * sideInset, widest: 480), faceHeight: .room(180...456), spacing: 16,
             titleSizeStep: -2, cornerRadius: 26, carry: .cardsAcross)
 
         let piles: Bool
@@ -136,27 +136,32 @@ struct BrowserOpenTabsCards: Equatable, Sendable {
     // MARK: - Initializers
 
     /// The cards of `chosen` in `room`, or nil for a look that draws rows.
-    /// `headHeight` is a tab row's height, and `heightAbove` what the list
-    /// shows over the cards, which one line of them leaves in view.
+    /// `headHeight` is a tab row's height, and `heightAbove` what one line of
+    /// cards leaves in view over it.
     /// `isHalfFolded` tells that the room is one half of a partly folded
-    /// window. Accessibility text sizes take the whole width for each card.
+    /// window. `groupPictureShape` is how tall for its width a picture on a
+    /// tab group's card stands, for the cards that group opens to: they stand
+    /// two by two in that shape, as they do on it, however narrow the room is.
+    /// Accessibility text sizes
+    /// take the whole width for each card.
     init?(
         look chosen: OpenTabsLook, room: CGSize, headHeight: CGFloat, isAccessibilitySize: Bool,
-        heightAbove: CGFloat = 0, isHalfFolded: Bool = false
+        heightAbove: CGFloat = 0, isHalfFolded: Bool = false, groupPictureShape: CGFloat? = nil
     ) {
         let folded = isHalfFolded ? Self.foldedArrangements[chosen] : nil
         guard chosen.showsPictures, let arrangement = folded ?? Self.arrangements[chosen] else { return nil }
         let span = isAccessibilitySize ? arrangement.largeTextSpan : arrangement.span
         let width = max(span.points(in: room.width), arrangement.leastWidth)
         let fitting = Int((width + arrangement.spacing) / (arrangement.leastWidth + arrangement.spacing))
-        let columns = arrangement.piles || isAccessibilitySize ? 1 : max(fitting, 1)
+        let most = groupPictureShape == nil ? max(fitting, 1) : BrowserFolderCardPlateLayout.wholeColumnCount
+        let columns = arrangement.piles || isAccessibilitySize ? 1 : most
         let cardWidth = (width - CGFloat(columns - 1) * arrangement.spacing) / CGFloat(columns)
         look = chosen
         self.headHeight = headHeight
         self.arrangement = arrangement
         columnCount = columns
         self.cardWidth = cardWidth
-        faceHeight = arrangement.faceHeight.points(
+        faceHeight = (groupPictureShape.map(FaceHeight.pictureShare) ?? arrangement.faceHeight).points(
             forWidth: cardWidth, under: headHeight,
             in: room.height - heightAbove - Self.lineInsets.top - Self.lineInsets.bottom)
         lineMargin = max((room.width - cardWidth) / 2, 0)
