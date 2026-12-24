@@ -137,6 +137,22 @@
         --keyboard-focus: currentColor;
     }
 
+    /* The selected tab lies on paper, whatever the Space's colors. */
+    .paper-selection
+        :where(
+            .tab-row.selected,
+            .library-view-segment.selected,
+            .pinned-tile.selected:not([data-selection-arriving])
+        ) {
+        --keyboard-focus: rgb(var(--crest-accent-text-light));
+    }
+
+    /* Its surface lies over the edge of its row or tile, so the surface carries the ring. */
+    .selected:focus-visible > :is(.row-selection, .pin-ring) {
+        outline: var(--keyboard-focus-width) solid var(--keyboard-focus);
+        outline-offset: calc(-1 * var(--keyboard-focus-width));
+    }
+
     :root {
         --field-surface-focus: 3px solid rgb(var(--crest-accent-light) / 0.32);
     }
