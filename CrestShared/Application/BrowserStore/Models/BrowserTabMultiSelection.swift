@@ -69,6 +69,9 @@ final class BrowserTabMultiSelection {
     /// User transitions invalidate actions captured by an earlier press.
     @ObservationIgnored private(set) var interactionRevision = 0
     @ObservationIgnored private var rangeBase: Set<BrowserSelectionItemID>?
+    /// The items a row's menu let go as it opened, and the interaction they
+    /// went with.
+    @ObservationIgnored private var released: (items: Set<BrowserSelectionItemID>, revision: Int)?
 
     // MARK: - Actions - Reading
 
@@ -151,6 +154,25 @@ final class BrowserTabMultiSelection {
         rangeBase = nil
         isEngaged = false
         ownsKeyboardFocus = false
+    }
+
+    /// Lets the selection go as the menu of a row outside it opens, whose Add
+    /// to Selection has it back.
+    func release() {
+        let items = isEngaged ? members.members : []
+        clear()
+        released = items.isEmpty ? nil : (items, interactionRevision)
+    }
+
+    /// Adds the item whose menu this was chosen in, as a Command click does,
+    /// to the selection that menu let go.
+    func add(_ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]]) {
+        if let released, released.revision == interactionRevision {
+            select(released.items)
+            reconcile(units: units)
+        }
+        released = nil
+        click(id, units: units, command: true)
     }
 
     /// Forgets the row a plain press marked for a later Command or Shift click,
