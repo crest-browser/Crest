@@ -47,12 +47,14 @@ public sealed record LayoutEdgeParts(
 /// `StartInset` and `EndInset` are how far it stops short of the window's
 /// edges along its own length, for what holds the corners there, and
 /// `LeadWidth` how far in from the window's edge the pieces in `Lead` reach.
-/// `Parts` are its items as it draws them. `HeadEndInset` is how much of a
-/// side's first row the window's own buttons stand over, at its end.
+/// `Parts` are its items as it draws them. A side that reaches the window's
+/// top starts its first row `HeadStartInset` in from the window's edge, past
+/// what a top bar holds in the corner for it, and `HeadEndInset` is how much
+/// of that row the window's own buttons stand over, at its end.
 public sealed record LayoutEdgePlacement(
     LayoutEdge Edge, IReadOnlyList<LayoutRow> Rows, IReadOnlyList<LayoutPiece> Lead, IReadOnlyList<LayoutPiece> Lends, bool Hides,
     bool IsConcealed, LayoutFrame Frame, double Reserve, LayoutForm Form, LayoutGridFacts Grid, double StartInset, double EndInset,
-    double LeadWidth, LayoutEdgeParts Parts, double HeadEndInset);
+    double LeadWidth, LayoutEdgeParts Parts, double HeadStartInset, double HeadEndInset);
 
 /// A corner where an open side meets an open bar: who holds it for now, as a
 /// bar that hides gives its corner back to the side, where it stands, as

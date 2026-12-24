@@ -30,6 +30,10 @@ extension BrowserLayoutPlan {
         /// The pieces the side gives a top bar whenever it hides, as the
         /// core places the window.
         var lends: [LayoutPiece] = []
+        /// Whether the side's first row stands past what the top bar holds
+        /// in the window's corner, wherever the side reaches the window's
+        /// top, as the core places the window.
+        var headStandsPastCorner = false
 
         /// Whether the side draws as a narrow rail of icons.
         var isRail: Bool {

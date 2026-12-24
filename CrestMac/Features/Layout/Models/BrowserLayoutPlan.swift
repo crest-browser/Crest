@@ -234,7 +234,9 @@ struct BrowserLayoutPlan {
     @MainActor private mutating func measure() {
         guard let core else { return }
         var standing = layout
-        let sides = [primary, secondary].compactMap { $0?.region }
+        // A sidebar whose first row stands past the pieces the window's
+        // corner holds needs room for those too.
+        let sides = [primary, secondary].compactMap { $0 }.filter { !$0.headStandsPastCorner }.map(\.region)
         standing.regions = layout.regions.map { region in sides.first { $0.edge == region.edge } ?? region }
         measures = try? core.query(MeasureLayout(layout: standing, columnGap: Double(BrowserLayoutGrid.spacedGap)))
     }
@@ -243,16 +245,18 @@ struct BrowserLayoutPlan {
 
     /// The sidebar with its rows as the core stands them, without the
     /// pieces it gives a top bar, and with those it gives whenever it hides.
-    private mutating func placePrimary(rows: [LayoutRow], lends: [LayoutPiece]) {
+    private mutating func placePrimary(as placed: LayoutEdgePlacement) {
         guard let primary else { return }
         var region = primary.region
         region.items = region.items.map { item in
-            guard let row = Self.row(item), let placed = rows.first(where: { $0.id == row.id }) else { return item }
-            return .layoutRow(placed)
+            guard let row = Self.row(item), let standing = placed.rows.first(where: { $0.id == row.id })
+            else { return item }
+            return .layoutRow(standing)
         }
         var side = Side(region: region, core: core)
         if primary.isNarrowed { side = side.narrowed }
-        side.lends = lends
+        side.lends = placed.lends
+        side.headStandsPastCorner = placed.headStartInset > 0
         self.primary = side
     }
 
@@ -284,7 +288,7 @@ struct BrowserLayoutPlan {
                 plan.top?.lead = edge.lead
             }
             if plan.bottom?.region.edge == edge.edge, !edge.rows.isEmpty { plan.bottom?.placedLines = edge.rows }
-            if plan.primary?.region.edge == edge.edge { plan.placePrimary(rows: edge.rows, lends: edge.lends) }
+            if plan.primary?.region.edge == edge.edge { plan.placePrimary(as: edge) }
             plan.hide(edge)
         }
         plan.measure()

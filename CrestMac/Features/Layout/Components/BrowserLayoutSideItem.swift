@@ -12,6 +12,14 @@ struct BrowserLayoutSideItem: View {
     let isTitleRow: Bool
     let context: BrowserLayoutPieceContext
 
+    @Environment(\.browserLayoutGrid) private var grid
+
+    /// The room before a row's first piece: along the window's top, past
+    /// what the top bar holds in the window's corner.
+    private var leadingInset: CGFloat {
+        isTitleRow && side.headStandsPastCorner ? context.plan.topLeadWidth(on: grid) : BrowserLayoutGrid.inset
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
@@ -50,7 +58,8 @@ struct BrowserLayoutSideItem: View {
                 .frame(height: BrowserLayoutPlan.fieldHeight)
                 // Along the window's top, on the line of its buttons.
                 .modifier(BrowserLayoutTitleLine(isOn: isTitleRow, band: BrowserLayoutPlan.rowHeight))
-                .padding(.horizontal, BrowserLayoutGrid.inset)
+                .padding(.leading, leadingInset)
+                .padding(.trailing, BrowserLayoutGrid.inset)
                 .frame(height: BrowserLayoutPlan.rowHeight)
                 .environment(\.browserLayoutBand, BrowserLayoutBand(depth: BrowserLayoutPlan.rowHeight))
                 // The room round the row moves the window as the row does.
