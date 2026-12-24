@@ -104,14 +104,14 @@ public sealed partial class BrowserTabCollection {
         return last < index ? index : AfterSplit(tabs[last]);
     }
 
-    /// Moves `id` to where a tab opened from `origin` goes among the open tabs,
-    /// outside every folder; see `InsertionIndexAfter`.
-    public void MoveAfter(Guid id, Guid origin, DateTimeOffset now) {
+    /// Moves `id` to where `position` puts a tab opened from `current` among
+    /// the open tabs, outside every folder; see `NewTabPosition.InsertionIndex`.
+    public void Reposition(Guid id, NewTabPosition position, Guid? current, DateTimeOffset now) {
         var tab = Tab(id);
         var orderedFolders = new FolderTree(folders).PreserveOrder([id], tabs);
         tabs.Remove(tab);
         tab.Place(TabPlacement.Current, folder: null, now);
-        InsertTab(tab, InsertionIndexAfter(origin));
+        InsertTab(tab, position.InsertionIndex(this, current));
         folders.Clear(); folders.AddRange(orderedFolders);
         tab.MarkPosition(now);
     }

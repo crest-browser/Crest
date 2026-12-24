@@ -52,7 +52,7 @@ final class MobileBrowserPage: NSObject {
     private(set) var underPageColor: UIColor?
     /// The history swipe of the view showing this page, for a swipe that
     /// starts on the frame beside it.
-    @ObservationIgnored weak var historySwipe: MobileHistorySwipe?
+    var historySwipe: MobileHistorySwipe? { (webView.superview as? MobileBrowserWebHostView)?.historySwipe }
     /// Documents the page committed and finished, which reveal its surface.
     var committedNavigationCount = 0
     /// Whether the top-level navigation under way follows a link the person
@@ -593,11 +593,20 @@ final class MobileBrowserPage: NSObject {
     }
 
     func dismissFind() {
+        if !findSession.query.isEmpty { clearMatch() }
         findSession.dismiss(using: enginePage)
     }
 
     func find(_ query: String, direction: BrowserFindDirection = .forward) {
+        if query.isEmpty { clearMatch() } else if query != findSession.query { webView.returnToFoundMatch() }
         findSession.find(query, direction: direction, using: enginePage)
+    }
+
+    /// Lets go of the match Find marked and selected. WebKit takes a search
+    /// for nothing as no search and leaves the last match as it was, while one
+    /// that comes up empty clears it. No text holds this character.
+    private func clearMatch() {
+        webView.find("\u{FFFF}") { _ in }
     }
 
     func refreshReaderModeAvailability() async {

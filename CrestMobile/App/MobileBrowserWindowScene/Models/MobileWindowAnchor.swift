@@ -38,6 +38,19 @@ final class MobileWindowAnchor {
     func putKeyboardAway() {
         window?.endEditing(true)
     }
+
+    /// Has the system let go of the room of a keyboard that went as the window
+    /// moved to a folding phone's other display. It keeps that room until the
+    /// next keyboard comes up, so this asks for one and drops it in the same
+    /// turn, which shows nothing.
+    func clearKeyboardRoom() {
+        guard let window else { return }
+        let field = UITextField()
+        window.addSubview(field)
+        field.becomeFirstResponder()
+        field.resignFirstResponder()
+        field.removeFromSuperview()
+    }
 }
 
 extension EnvironmentValues {

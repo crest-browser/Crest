@@ -12,6 +12,9 @@ struct BrowserSidebarMenuTurn {
     /// The selection the person chose the row over. A row that finishes after
     /// a page was asked leaves a newer selection alone.
     private let selectionRevision: Int
+    /// The tabs whose pages agreed to go as the row went on, which the
+    /// window's Undo names once they are archived.
+    private(set) var dismissedTabIDs: [UUID] = []
 
     var context: BrowserSidebarListContext { host.context }
     var browser: BrowserStore { context.browser }
@@ -32,9 +35,14 @@ struct BrowserSidebarMenuTurn {
         send(ChooseMenuEntry(choice: choice, context: commandContext, surface: host.surface))
     }
 
-    /// Goes on with the row the core holds as `runID`, once every page it
-    /// closes agreed to go. Answers whether the session changed.
-    func continueRun(_ runID: UUID) -> Bool { send(ContinueRun(runID: runID)) }
+    /// Goes on with the row the core holds as `runID`, once every page of
+    /// `tabIDs`, the tabs it closes, agreed to go. Answers whether the session
+    /// changed.
+    func continueRun(_ runID: UUID, dismissing tabIDs: [UUID]) -> Bool {
+        var turn = self
+        turn.dismissedTabIDs = tabIDs
+        return turn.send(ContinueRun(runID: runID))
+    }
 
     private func send(_ intent: some Intent) -> Bool {
         guard let space = browser.spaceModel(matching: host.assignment) else { return false }
@@ -55,6 +63,16 @@ struct BrowserSidebarMenuTurn {
     }
 
     // MARK: - Actions - Selection
+
+    /// Adds `item` to the window's selection, or starts picking with it where
+    /// the sidebar picks by tapping.
+    func addToSelection(_ item: BrowserSelectionItemID) {
+        if host.picksByTapping {
+            BrowserSidebarPicks.begin(with: item, in: browser)
+        } else {
+            browser.tabMultiSelection.add(item, units: BrowserSidebarSelection.itemUnits(in: browser))
+        }
+    }
 
     /// The window's selection, unless the person changed it since `revision`.
     func selection(ifUnchangedSince revision: Int?) -> BrowserTabMultiSelection? {

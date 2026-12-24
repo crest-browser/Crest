@@ -28,9 +28,9 @@ extension BrowserStore {
     }
 
     /// Shows a Start Page in the Space this window shows, which the core
-    /// chooses or opens, and answers it. With `placesAsNewTab` a new one goes
-    /// where the app's preferences put a new tab, which may be the folder the
-    /// shown tab sits in.
+    /// chooses or opens, and answers it. With `placesAsNewTab` it goes where
+    /// the app's preferences put a new tab, which may be the folder the shown
+    /// tab sits in, whether it is new or was left open unused.
     private func showStartPage(outsideSplits: Bool, placesAsNewTab: Bool = false) -> UUID? {
         guard let space = shownSpace else { return nil }
         let opening = ShowStartPage(
@@ -81,6 +81,23 @@ extension BrowserStore {
         )
     }
 
+    /// Opens `url` in a new tab of Space `spaceID`, where links open, for a
+    /// link that comes from no tab: one another app handed Crest, a visit from
+    /// History, or a page Crest itself points to, such as a release's notes.
+    /// The tab shown there may say where it goes, but never which folder it
+    /// joins.
+    @discardableResult
+    func openLink(_ url: URL, in spaceID: UUID) -> UUID? {
+        guard !isDeleting(spaceID), spaceModel(spaceID) != nil else { return nil }
+        return openSessionTab(.page(url), in: spaceID, opening: .link)
+    }
+
+    @discardableResult
+    func openLink(_ url: URL, matching assignment: BrowserSpaceRuntimeAssignment) -> UUID? {
+        guard spaceModel(matching: assignment) != nil else { return nil }
+        return openLink(url, in: assignment.spaceID)
+    }
+
     /// Opens `url` in a new tab behind the one shown in Space `spaceID`, as a
     /// person asked from a link, and confirms it. Tabs opened for anyone else,
     /// such as an agent, use `openNewTab`.
@@ -120,8 +137,9 @@ extension BrowserStore {
         }
     }
 
-    /// Opens an address another app handed Crest in the Space this window
-    /// shows, as `openAddress` does.
+    /// Opens an address from outside this window's pages in the Space it shows,
+    /// as `openAddress` does. A link another app sends goes to the Space the
+    /// core picks for it instead, with `openLink`.
     @discardableResult
     func openExternalURL(_ url: URL) -> Bool {
         guard ExternalWebLink.accepts(url), let space = shownSpace else { return false }
@@ -189,8 +207,14 @@ extension BrowserStore {
                 workspaceID: self.family.workspaceID, windowID: self.windowID, spaceID: assignment.spaceID,
                 clearID: clearID, keptTabID: kept)
             guard self.family.perform(clear, from: self) != nil else { return false }
+            let command = keepingShownTab ? BrowserCommand.clearOtherTabs : .clearAllTabs
             self.clearUndo?.offerUndo(
-                of: BrowserTabsClearing(id: clearID, space: assignment, keepsShownTab: keepingShownTab))
+                of: BrowserTabsClearing(
+                    id: clearID, space: assignment, message: String(localized: MenuLabel.tabsCleared.text),
+                    actionName: command.title()
+                ) { browser in
+                    browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
+                })
             return true
         }
     }

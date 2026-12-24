@@ -10,7 +10,9 @@ struct MobileSpaceNeighborPage: View {
     // MARK: - Variables
 
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.mobilePagesMayStack) private var mayStackPages
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarEdge) private var sidebarEdge
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.colorScheme) private var colorScheme
     let space: SpaceModel
@@ -63,13 +65,14 @@ struct MobileSpaceNeighborPage: View {
     }
 
     /// The Space's split, a card for each of `members`, at the widths the
-    /// window keeps for it.
+    /// window keeps for it, or one under another where the shown Space's would
+    /// stand so.
     private func row(of members: [TabStateModel]) -> some View {
         BrowserSplitColumnsView(
             members: members,
             focusedTabID: shownTab?.id,
             frameInsets: controlPlacement.pageInsets(
-                appearance.pageInsets(docked: adjoinsSidebar, direction: layoutDirection)),
+                appearance.pageInsets(docked: adjoinsSidebar, at: sidebarEdge, direction: layoutDirection)),
             accent: space.settings.paint.primary.color,
             placeholderIndex: nil,
             liftedTabID: nil,
@@ -90,6 +93,7 @@ struct MobileSpaceNeighborPage: View {
             }
         )
         .environment(\.browserSplitUsesBorderlessFrame, appearance.borderless)
+        .environment(\.browserSplitStacksCards, mayStackPages)
     }
 
     /// What a card shows for `tab`: its live `page`, the icon and title of a

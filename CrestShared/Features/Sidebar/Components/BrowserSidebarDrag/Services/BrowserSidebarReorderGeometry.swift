@@ -49,9 +49,9 @@ final class BrowserSidebarReorderGeometry {
         let isContentRelative: Bool
     }
 
-    /// A run of tab rows of one height that a list lays out itself, giving
-    /// each row's exact geometry and hit target without a geometry observer
-    /// per row or registration churn while scrolling.
+    /// A run of tab rows of one height, or of cards of one size, that a list
+    /// lays out itself, giving each one's exact geometry and hit target without
+    /// a geometry observer per row or registration churn while scrolling.
     struct VirtualRowRun {
         let id: UUID
         let space: BrowserSpaceRuntimeAssignment
@@ -62,20 +62,77 @@ final class BrowserSidebarReorderGeometry {
         var itemIDs: [BrowserSidebarReorderItemID]
         var itemIndexByID: [BrowserSidebarReorderItemID: Int]
         var visibleIndices: Range<Int>
+        /// How the run's rows give way, or nil for as their section's do.
+        var arrangement: CarryArrangement? = nil
+        /// The measures of the run's cards, which stand side by side in lines
+        /// that wrap down or in one line across,
+        /// or nil for rows, one under the other.
+        var tiles: CarryTiles? = nil
+        /// The tabs of each split the run holds, which share its card.
+        var splitTabs: [BrowserSidebarReorderItemID: [BrowserSidebarReorderItemID]] = [:]
+        /// Whether a line of cards reads from the right.
+        var readsRightToLeft = false
+
+        /// How many rows stand side by side.
+        private var columnCount: Int { tiles?.columnCount(of: itemIDs.count) ?? 1 }
+        /// How far a row stands from the one beside it.
+        private var columnStride: CGFloat {
+            let spacing = CGFloat(tiles?.tileSpacing ?? 0)
+            return (frame.width + spacing) / CGFloat(columnCount)
+        }
+
+        /// How large each row is.
+        var rowSize: CGSize {
+            guard let tiles else { return CGSize(width: frame.width, height: rowStride) }
+            return CGSize(width: columnStride - CGFloat(tiles.tileSpacing), height: CGFloat(tiles.tileHeight))
+        }
 
         func row(at index: Int) -> BrowserSidebarReorderRow {
             BrowserSidebarReorderRow(
-                id: itemIDs[index],
-                space: space,
-                section: section,
-                frame: CGRect(
-                    x: frame.minX,
-                    y: frame.minY + CGFloat(index) * rowStride,
-                    width: frame.width,
-                    height: rowStride
-                ),
-                parentItemID: nil
-            )
+                id: itemIDs[index], space: space, section: section, frame: rowFrame(at: index),
+                parentItemID: nil, arrangement: arrangement)
+        }
+
+        /// The tabs of the split at `index`, side by side across its card, in
+        /// the order they read; none for any other row.
+        func splitRows(at index: Int) -> [BrowserSidebarReorderRow] {
+            guard let tabs = splitTabs[itemIDs[index]], !tabs.isEmpty else { return [] }
+            let card = rowFrame(at: index)
+            let width = card.width / CGFloat(tabs.count)
+            return tabs.enumerated().map { place, id in
+                BrowserSidebarReorderRow(
+                    id: id, space: space, section: section,
+                    frame: CGRect(
+                        x: leading(CGFloat(place) * width, wide: width, in: card), y: card.minY, width: width,
+                        height: card.height),
+                    parentItemID: itemIDs[index], arrangement: arrangement)
+            }
+        }
+
+        /// Which row stands at `point`, a point the run covers, or nil for the
+        /// room between two cards and past the last.
+        func index(at point: CGPoint) -> Int? {
+            let line = Int(floor((point.y - frame.minY) / rowStride))
+            guard tiles != nil else { return itemIDs.indices.contains(line) ? line : nil }
+            let across = readsRightToLeft ? frame.maxX - point.x : point.x - frame.minX
+            let column = Int(floor(across / columnStride))
+            guard line >= 0, (0..<columnCount).contains(column) else { return nil }
+            let index = line * columnCount + column
+            guard itemIDs.indices.contains(index), rowFrame(at: index).contains(point) else { return nil }
+            return index
+        }
+
+        private func rowFrame(at index: Int) -> CGRect {
+            let size = rowSize
+            return CGRect(
+                x: leading(CGFloat(index % columnCount) * columnStride, wide: size.width, in: frame),
+                y: frame.minY + CGFloat(index / columnCount) * rowStride, width: size.width, height: size.height)
+        }
+
+        /// Where what stands `offset` from the leading edge of `bounds`, `width`
+        /// wide, starts.
+        private func leading(_ offset: CGFloat, wide width: CGFloat, in bounds: CGRect) -> CGFloat {
+            readsRightToLeft ? bounds.maxX - offset - width : bounds.minX + offset
         }
     }
 
@@ -96,6 +153,13 @@ final class BrowserSidebarReorderGeometry {
     struct SplitCard {
         let owner: UUID
         let space: BrowserSpaceRuntimeAssignment
+        let frame: CGRect
+    }
+
+    /// The part of the window a list covers while it stands over others, as an
+    /// open tab group does over its Space's lists.
+    private struct Cover {
+        let scrollRegionID: UUID
         let frame: CGRect
     }
 
@@ -150,6 +214,8 @@ final class BrowserSidebarReorderGeometry {
     /// Where each scroll viewport shows its rows, the part of them a click can
     /// reach.
     private(set) var scrollRegions: [UUID: CGRect] = [:]
+    /// What a list standing over the others covers, or nil while none does.
+    private var cover: Cover?
     /// The live global origin of each scrolling list's content coordinate space.
     private var scrollContentOrigins: [UUID: CGPoint] = [:]
     /// On-demand live content-origin readers backed by the host scroll view,
@@ -181,12 +247,27 @@ final class BrowserSidebarReorderGeometry {
     /// Where the window shows what a lift floats over, once measured.
     private var bounds: CGRect?
     /// Told when what a lift in flight aims over moves: with true as its
-    /// content scrolls, and with false as it shows through another viewport or
-    /// leaves with one.
+    /// content scrolls or a list that covered it goes, and with false as it
+    /// shows through another viewport or leaves with one.
     var didMoveUnderLift: (@MainActor (_ contentMoved: Bool) -> Void)?
 
     /// Whether a lift is in flight, which holds what was registered still.
     private var isHolding: Bool { frozenScrollContentOrigins != nil }
+
+    /// Whether a list on screen waits for the pointer to rest before anything
+    /// in it moves.
+    var movesOnRest: Bool {
+        zones.values.contains { $0.zone.arrangement?.movesOnRest == true }
+    }
+
+    /// Whether one list stands over the others, as an open tab group does.
+    var isCovered: Bool { cover != nil }
+
+    /// The scroll viewports a lift can reach: all of them, or, while one list
+    /// covers others, that list and what it leaves clear.
+    var reachableScrollRegions: [CGRect] {
+        scrollRegions.filter { isReachable($0.value, in: $0.key) }.map(\.value)
+    }
 
     /// All registered zones resolved into global coordinates.
     private var resolvedZones: [RegisteredZone] {
@@ -248,10 +329,13 @@ final class BrowserSidebarReorderGeometry {
     }
 
     /// Where the run of `space` that lays out the item puts it, resolved into
-    /// global coordinates.
-    private func runRow(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> RegisteredRow? {
+    /// global coordinates: a run that scrolls in the region `scrollRegionID`
+    /// names, or any for nil.
+    private func runRow(
+        _ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID? = nil
+    ) -> RegisteredRow? {
         guard let spaceRuns = virtualRuns[space] else { return nil }
-        for run in spaceRuns.values {
+        for run in spaceRuns.values where scrollRegionID == nil || run.scrollRegionID == scrollRegionID {
             if let index = run.itemIndexByID[id] {
                 return resolved(
                     RegisteredRow(
@@ -310,12 +394,18 @@ final class BrowserSidebarReorderGeometry {
 
     /// Where the row of `item` in `space` is now, while it scrolls in the
     /// region `scrollRegionID` names, or stands above the list as a pinned
-    /// tile for nil; nil while no row of it is laid out there.
+    /// tile for nil; nil while no row of it is laid out there. Two lists can
+    /// show the same Space, as one under a page and a card over the page do,
+    /// and each finds its own row.
     func frame(
         ofRow id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID?
     ) -> CGRect? {
-        guard let registered = row(id, in: space), registered.scrollRegionID == scrollRegionID else { return nil }
-        return registered.row.frame
+        guard let registered = row(id, in: space) else { return nil }
+        guard registered.scrollRegionID != scrollRegionID else { return registered.row.frame }
+        if let scrollRegionID, let row = runRow(id, in: space, scrollRegionID: scrollRegionID) { return row.row.frame }
+        return replacedRows[Key(id: id, space: space)]?.values
+            .first { $0.scrollRegionID == scrollRegionID }
+            .map { resolved($0).row.frame }
     }
 
     /// Every row `space`'s page lays out, nested ones too, where it rests.
@@ -569,13 +659,18 @@ final class BrowserSidebarReorderGeometry {
         }
     }
 
+    /// What a press at `globalPoint` selects in `space`: in the list that
+    /// scrolls in the region `scrollRegionID` names, where another can show the
+    /// same Space under it, or anywhere for nil.
     func selectionItem(
         at globalPoint: CGPoint,
-        in space: BrowserSpaceRuntimeAssignment
+        in space: BrowserSpaceRuntimeAssignment,
+        scrollRegionID: UUID? = nil
     ) -> BrowserSelectionItemID? {
         var best: (itemID: BrowserSelectionItemID, area: CGFloat)?
         for target in selectionTargets.values where target.space == space {
-            guard !target.frame.isEmpty else { continue }
+            guard !target.frame.isEmpty, scrollRegionID == nil || target.scrollRegionID == scrollRegionID
+            else { continue }
             guard
                 let visibleFrame = visibleGlobalFrame(
                     target.frame,
@@ -589,7 +684,9 @@ final class BrowserSidebarReorderGeometry {
                 best = (target.itemID, area)
             }
         }
-        if let hit = tabRow(at: globalPoint, in: space, skipsDisabled: true), hit.area < best?.area ?? .infinity {
+        if let hit = tabRow(at: globalPoint, in: space, scrollRegionID: scrollRegionID, skipsDisabled: true),
+            hit.area < best?.area ?? .infinity
+        {
             return .tab(hit.tabID)
         }
         return best?.itemID
@@ -603,9 +700,11 @@ final class BrowserSidebarReorderGeometry {
     }
 
     /// The smallest tab row a list shows at `globalPoint`, and its area,
-    /// passing over the rows whose selection is disabled when `skipsDisabled`.
+    /// passing over the rows whose selection is disabled when `skipsDisabled`,
+    /// and over any other list's than the one `scrollRegionID` names.
     private func tabRow(
-        at globalPoint: CGPoint, in space: BrowserSpaceRuntimeAssignment, skipsDisabled: Bool
+        at globalPoint: CGPoint, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID? = nil,
+        skipsDisabled: Bool
     ) -> (tabID: UUID, area: CGFloat)? {
         var best: (tabID: UUID, area: CGFloat)?
         let disabled = skipsDisabled ? disabledSelectionRows[space] : nil
@@ -614,7 +713,8 @@ final class BrowserSidebarReorderGeometry {
             else { return }
             best = (tabID, area)
         }
-        for registration in (rows[space] ?? [:]).values where registration.isContentRelative {
+        for registration in measuredRows(in: space, scrollRegionID: scrollRegionID)
+        where registration.isContentRelative {
             let frame = registration.row.frame
             guard !frame.isEmpty,
                 visibleGlobalFrame(
@@ -623,18 +723,31 @@ final class BrowserSidebarReorderGeometry {
             else { continue }
             offer(registration.row.id, area: frame.width * frame.height)
         }
-        for run in (virtualRuns[space] ?? [:]).values where run.rowStride > 0 && !run.frame.isEmpty {
+        for run in (virtualRuns[space] ?? [:]).values
+        where run.rowStride > 0 && !run.frame.isEmpty
+            && (scrollRegionID == nil || run.scrollRegionID == scrollRegionID)
+        {
             guard
                 visibleGlobalFrame(
                     run.frame, scrollRegionID: run.scrollRegionID, sidebarViewportID: nil, isContentRelative: true
                 )?.contains(globalPoint) == true
             else { continue }
             let origin = liveContentOrigin(for: run.scrollRegionID, isContentRelative: true)
-            let index = Int(floor((globalPoint.y - origin.y - run.frame.minY) / run.rowStride))
-            guard run.itemIDs.indices.contains(index) else { continue }
-            offer(run.itemIDs[index], area: run.frame.width * run.rowStride)
+            guard let index = run.index(at: CGPoint(x: globalPoint.x - origin.x, y: globalPoint.y - origin.y))
+            else { continue }
+            offer(run.itemIDs[index], area: run.rowSize.width * run.rowSize.height)
         }
         return best
+    }
+
+    /// The rows views measured in `space`: those in use, or all of the list
+    /// `scrollRegionID` names, whose rows give way as another list that shows
+    /// the same Space measures its own.
+    private func measuredRows(in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID?) -> [RegisteredRow] {
+        let inUse = Array((rows[space] ?? [:]).values)
+        guard let scrollRegionID else { return inUse }
+        let replaced = replacedRows.filter { $0.key.space == space }.flatMap { $0.value.values }
+        return (inUse + replaced).filter { $0.scrollRegionID == scrollRegionID }
     }
 
     private func visibleGlobalFrame(
@@ -668,9 +781,19 @@ final class BrowserSidebarReorderGeometry {
         if isHolding { didMoveUnderLift?(false) }
     }
 
-    /// Forgets the scroll viewport `id` names and what scrolls in it.
+    /// Has the list that scrolls in the region `id` cover `frame`, where a lift
+    /// aims at nothing else until the region goes.
+    func register(cover frame: CGRect, for id: UUID) {
+        cover = Cover(scrollRegionID: id, frame: frame)
+        if isHolding { didMoveUnderLift?(false) }
+    }
+
+    /// Forgets the scroll viewport `id` names, what scrolls in it and what it
+    /// covered.
     func removeScrollRegion(for id: UUID) {
         scrollRegions[id] = nil
+        let coveredOthers = cover?.scrollRegionID == id
+        if coveredOthers { cover = nil }
         scrollContentOrigins[id] = nil
         scrollContentOriginProviders[id] = nil
         frozenScrollContentOrigins?[id] = nil
@@ -699,7 +822,7 @@ final class BrowserSidebarReorderGeometry {
             let kept = spaceRuns.filter { $0.value.scrollRegionID != id }
             return kept.isEmpty ? nil : kept
         }
-        if isHolding { didMoveUnderLift?(false) }
+        if isHolding { didMoveUnderLift?(coveredOthers) }
     }
 
     /// Moves what scrolls in the region `id` by `offset` while a lift holds
@@ -770,9 +893,9 @@ final class BrowserSidebarReorderGeometry {
     /// What the registry measured, as the core reads it to aim a lift.
     func scene() -> CarryScene {
         CarryScene(
-            rows: carryRows(),
+            rows: reachableRows(),
             marks: marks.values.map(\.mark),
-            zones: resolvedZones.map {
+            zones: resolvedZones.filter { isReachable($0.zone.frame, in: $0.scrollRegionID) }.map {
                 $0.zone.carryZone(scrollRegionID: $0.scrollRegionID, viewportID: $0.sidebarViewportID)
             },
             columns: columns.values.map {
@@ -785,6 +908,26 @@ final class BrowserSidebarReorderGeometry {
             bounds: bounds.map(LayoutFrame.init),
             metrics: Self.metrics,
             readsRightToLeft: CrestPlatformLayout.readsRightToLeft)
+    }
+
+    /// Whether a lift can reach what lies at `frame` in the region
+    /// `scrollRegionID` names: nothing covers it, or it is in the list that
+    /// covers the others.
+    private func isReachable(_ frame: CGRect, in scrollRegionID: UUID?) -> Bool {
+        guard let cover else { return true }
+        return cover.scrollRegionID == scrollRegionID || !cover.frame.intersects(frame)
+    }
+
+    /// Every Space's rows, those a list over them covers as out of view, so a
+    /// lift takes no part of a tab it cannot see.
+    private func reachableRows() -> [CarryRow] {
+        let rows = carryRows()
+        guard cover != nil else { return rows }
+        return rows.map { row in
+            var row = row
+            row.shown = row.shown && isReachable(row.frame.rect, in: row.scrollRegionID)
+            return row
+        }
     }
 
     /// Every Space's rows, one for each item, resolved into global
@@ -804,8 +947,14 @@ final class BrowserSidebarReorderGeometry {
                         RegisteredRow(
                             owner: run.id, row: run.row(at: index), scrollRegionID: run.scrollRegionID,
                             isContentRelative: true))
-                    result.append(
-                        row.row.carryRow(shown: run.visibleIndices.contains(index), scrollRegionID: run.scrollRegionID))
+                    let isShown = run.visibleIndices.contains(index)
+                    result.append(row.row.carryRow(shown: isShown, scrollRegionID: run.scrollRegionID))
+                    for tab in run.splitRows(at: index) where laidOut.insert(tab.id).inserted {
+                        let tab = resolved(
+                            RegisteredRow(
+                                owner: run.id, row: tab, scrollRegionID: run.scrollRegionID, isContentRelative: true))
+                        result.append(tab.row.carryRow(shown: isShown, scrollRegionID: run.scrollRegionID))
+                    }
                 }
             }
             for registration in (rows[space] ?? [:]).values where !laidOut.contains(registration.row.id) {

@@ -37,6 +37,10 @@ struct MobileBrowserSidebarSpaceSurface: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(isSelected)
         .accessibilityHidden(!isSelected)
+        .onChange(of: isLocked) { _, isLocked in
+            // Nothing in a locked Space can stay picked.
+            if isLocked, isSelected { configuration.context.browser.tabMultiSelection.clear() }
+        }
     }
 
     /// The sidebar reads its foreground from the Space's own branding rather

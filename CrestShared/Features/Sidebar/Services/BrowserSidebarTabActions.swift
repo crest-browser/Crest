@@ -90,6 +90,21 @@ struct BrowserSidebarTabActions {
         return true
     }
 
+    /// Whether the window shows the Space, unlocked, and has a closed tab of
+    /// it to reopen.
+    var canReopenClosedTab: Bool {
+        browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
+            && browser.allows(.reopenClosedTab)
+    }
+
+    /// Reopens the tab the Space archived last, which the core chooses, and
+    /// answers it for the shell to show, or nil when there is none to reopen.
+    func reopenClosedTab() -> UUID? {
+        guard canReopenClosedTab, browser.reopenClosedTab() else { return nil }
+        syncPagesAfterMutation()
+        return browser.shownTab?.id
+    }
+
     /// Whether Tidy is ready and the Space is the one shown, unlocked, with
     /// enough loose web pages to sort.
     var canTidy: Bool {

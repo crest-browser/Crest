@@ -182,7 +182,6 @@ struct BrowserAddressContent: View {
         if display.stacksPath {
             VStack(spacing: -1) {
                 domainLabel(presentation)
-                    .truncationMode(.middle)
 
                 if let route = presentation.route {
                     Text(route)
@@ -197,7 +196,6 @@ struct BrowserAddressContent: View {
             // too long for the field is cut short in its middle.
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 domainLabel(presentation)
-                    .truncationMode(.middle)
                     .layoutPriority(1)
                 if let route = presentation.route {
                     Text(route)
@@ -209,14 +207,16 @@ struct BrowserAddressContent: View {
             }
         } else {
             domainLabel(presentation)
-                .truncationMode(.middle)
         }
     }
 
+    /// The site, cut short in its middle where the field is too narrow, or
+    /// the field's prompt, cut short at its end.
     private func domainLabel(_ presentation: BrowserAddressPresentation) -> some View {
         domainText(presentation)
             .font(.callout)
             .lineLimit(1)
+            .truncationMode(text.isEmpty ? .tail : .middle)
     }
 
     private func domainText(_ presentation: BrowserAddressPresentation) -> Text {

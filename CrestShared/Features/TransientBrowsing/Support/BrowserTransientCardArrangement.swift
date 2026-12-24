@@ -32,6 +32,9 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
     /// The room a pointer card keeps from the page it floats over.
     static let pointerMargin = CrestSpacing.extraExtraLarge
 
+    /// The room a card on a large touch screen keeps from the overlay's edges.
+    static let canvasMargin: CGFloat = 28
+
     /// A card beside a window's reserved leading chrome, filling the room
     /// there less a margin that keeps it floating, or the share of that room
     /// the person chose, and dismissed with the pointer or a key. Its controls
@@ -95,11 +98,11 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
             )
         },
         insetsContent: { safeAreaInsets, _ in
-            BrowserTransientCardLayout.cardInsets(
-                safeAreaInsets: safeAreaInsets,
-                minimumHorizontal: 28,
-                minimumVertical: 28
-            )
+            // The open iPhone Duo's buttons stand in its side inset, so the
+            // card keeps its margin from them as well as from the sidebar.
+            EdgeInsets(
+                top: max(safeAreaInsets.top, canvasMargin), leading: safeAreaInsets.leading + canvasMargin,
+                bottom: max(safeAreaInsets.bottom, canvasMargin), trailing: safeAreaInsets.trailing + canvasMargin)
         },
         cardCornerRadius: CGFloat(DesignLayout.peekCardRadius.points), cardBorderOpacity: 0.18,
         cardElevation: .floatingPage, fadesScrim: false)

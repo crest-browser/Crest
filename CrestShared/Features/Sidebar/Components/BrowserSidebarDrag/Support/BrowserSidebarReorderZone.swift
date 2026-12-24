@@ -66,6 +66,9 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
     /// How long a row carried in from elsewhere stands along the zone's
     /// line, or nil for as tall as a sidebar's row.
     var arrivingLength: CGFloat? = nil
+    /// The measures of the cards the zone's list lays out, or nil for a list
+    /// of rows and for the pinned tabs, which bring their own.
+    var tiles: CarryTiles? = nil
 
     /// Whether the zone lays its rows out as tiles: the pinned tabs.
     private var laysOutTiles: Bool { arrangement == nil && target.section?.usesGridOrdering == true }
@@ -82,7 +85,8 @@ struct BrowserSidebarReorderZone: Equatable, Sendable {
             scrollRegionID: scrollRegionID, viewportID: viewportID, holder: holder,
             arrangement: arrangement
                 ?? (laysOutTiles ? pinnedArrangement.carryArrangement : target.section?.arrangement ?? .listDown),
-            tiles: laysOutTiles ? pinnedArrangement.carryTiles(width: frame.width, touch: supportsTouch) : nil,
+            tiles: tiles
+                ?? (laysOutTiles ? pinnedArrangement.carryTiles(width: frame.width, touch: supportsTouch) : nil),
             arrivingLength: arrivingLength.map(Double.init))
     }
 }

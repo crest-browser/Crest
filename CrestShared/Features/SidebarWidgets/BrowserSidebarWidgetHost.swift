@@ -4,10 +4,11 @@ extension EnvironmentValues {
     @Entry var browserSidebarWidgetRuntime: BrowserSidebarWidgetRuntime? = nil
     @Entry var browserApplicationIcon: Image? = nil
     /// Switches the deck to its compact faces, where the deck offers its
-    /// looks; a full card shows a chevron for it while the pointer is over it.
+    /// looks; a full card shows a chevron for it while its controls show.
     @Entry var browserSidebarWidgetShowCompact: (() -> Void)? = nil
-    /// Whether the pointer is over the front card.
-    @Entry var browserSidebarWidgetCardIsHovered = false
+    /// Whether the front card shows the controls that wait for the pointer:
+    /// while it is over the card, or always for a finger.
+    @Entry var browserSidebarWidgetShowsCardControls = false
 }
 
 /// Presents the application widget deck independently of the selected Space.
@@ -24,11 +25,9 @@ struct BrowserSidebarWidgetHost: View {
     let capabilities: BrowserSidebarWidgetCapabilities
     let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
     let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
-    /// Whether the deck may show its widgets compact as well as full, as
-    /// the Mac's does; elsewhere it shows full cards.
-    var offersLooks = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserInteractionCapabilities) private var interaction
     @Environment(\.browserSidebarWidgetRuntime) private var runtime
     @State private var visibleInstanceID: BrowserSidebarWidgetID?
 
@@ -43,7 +42,8 @@ struct BrowserSidebarWidgetHost: View {
                             instances: instances,
                             selectedInstanceID: visibleInstanceID,
                             select: select,
-                            cycle: cycle
+                            cycle: cycle,
+                            keepsPageIndicator: !look.showsCards && metrics.stacksFaces
                         )
                         .frame(width: BrowserSidebarWidgetDeckStyle.sideStepperRailWidth)
                         .offset(
@@ -81,10 +81,10 @@ struct BrowserSidebarWidgetHost: View {
         }
     }
 
-    /// The widgets in the look the deck shows: the front one's compact
-    /// face, or the deck of cards.
+    /// The widgets in the look the deck shows: the front one's compact face
+    /// alone, or the deck of cards or stacked faces.
     @ViewBuilder private var deck: some View {
-        if !look.showsCards, let front {
+        if !look.showsCards, !metrics.stacksFaces, let front {
             BrowserSidebarWidgetCompactFace(
                 instance: front, perform: perform, activateMediaSession: activateMediaSession,
                 showFull: { choose(.full) }
@@ -98,16 +98,20 @@ struct BrowserSidebarWidgetHost: View {
                 perform: perform,
                 activateMediaSession: activateMediaSession,
                 ownerFaviconData: ownerFaviconData,
-                cycle: cycle
+                cycle: cycle,
+                look: look,
+                showFull: { choose(.full) }
             )
-            .environment(\.browserSidebarWidgetShowCompact, offersLooks ? { choose(.compact) } : nil)
+            .environment(\.browserSidebarWidgetShowCompact, { choose(.compact) })
             .transition(.opacity)
         }
     }
 
-    /// Compact and Full, where the deck offers both.
+    /// Compact and Full, where the chevrons between them wait for the
+    /// pointer. A finger always has the chevrons, and a menu that opens on a
+    /// hold would get in the way of dragging the deck.
     @ViewBuilder private var looksMenu: some View {
-        if offersLooks {
+        if !metrics.keepsControlsShown {
             ForEach(WidgetLook.all, id: \.self) { choice in
                 Button {
                     choose(choice)
@@ -124,10 +128,11 @@ struct BrowserSidebarWidgetHost: View {
         }
     }
 
-    /// The look the deck shows: the person's choice where it offers both.
-    private var look: WidgetLook {
-        offersLooks ? BrowserDeviceAppearanceStore.shared.widgetLook : .full
-    }
+    private var metrics: BrowserSidebarWidgetMetrics { interaction.widgetMetrics }
+
+    /// The look the deck shows: the one the person picked, or the one their
+    /// platform starts with.
+    private var look: WidgetLook { BrowserDeviceAppearanceStore.shared.widgetLook }
 
     private var front: BrowserSidebarWidgetInstance? {
         instances.first { $0.id == visibleInstanceID } ?? instances.first

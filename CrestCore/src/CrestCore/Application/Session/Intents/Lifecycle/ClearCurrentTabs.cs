@@ -12,10 +12,16 @@ namespace CrestCore.Contracts;
 /// `UnknownTab` when it no longer holds the tab to keep.
 public sealed record ClearCurrentTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid ClearId, Guid? KeptTabId = null)
     : SessionIntent(WorkspaceId) {
+    #region Variables
+
+    /// What the window offers once the clear commits: to take it back.
+    internal OfferClearUndo UndoOffer => new(SpaceId, ClearId, MenuLabel.TabsCleared.Plain());
+
+    #endregion
+
     #region Actions - Routing
 
-    internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, new OfferClearUndo(SpaceId, ClearId));
+    internal override void Commit(CrestApp app, ChangeFeed changes) => CommitDismissing(app, changes, WindowId, UndoOffer);
 
     #endregion
 
@@ -39,7 +45,7 @@ public sealed record ClearCurrentTabs(Guid WorkspaceId, Guid WindowId, Guid Spac
         edited.PruneSplitMetadata();
         followUp.ShowTab(space.Id, selected);
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp,
-            Clears: new(ClearId, space, open.ToHashSet(), shown));
+            Clears: new(ClearId, space, open.ToHashSet(), FolderIds: new HashSet<Guid>(), shown));
     }
 
     /// The open tabs of `tabs` clearing archives, in order: every one, or all

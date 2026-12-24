@@ -59,11 +59,12 @@ struct BrowserStartPage: View {
         if layout.scrollsContent {
             GeometryReader { viewport in
                 ScrollView {
-                    BrowserStartPageStack(page: self)
+                    BrowserStartPageStack(page: self, width: viewport.size.width)
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: viewport.size.height, alignment: .top)
+                        .frame(minHeight: viewport.size.height, alignment: layout.alignment)
                         .background { editingDismissal }
                 }
+                .scrollBounceBehavior(layout.alwaysBounces ? .automatic : .basedOnSize)
                 .scrollDismissesKeyboard(.interactively)
             }
         } else {

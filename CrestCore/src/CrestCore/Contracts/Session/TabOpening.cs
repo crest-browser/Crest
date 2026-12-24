@@ -1,31 +1,30 @@
 namespace CrestCore.Contracts;
 
 /// Why a tab opens, which says where among the open tabs it goes and whether
-/// it joins the folder of the tab it opened from: what a page or Crest opens
-/// beside another tab, a link the person followed, a link they picked from a
-/// page's menu, or a new tab they asked for. An opening travels as its index
-/// in `All`, so `All` is append-only.
+/// it joins the folder of the tab it opened from: a tab that goes beside
+/// another, as one an extension or an agent opens does, a link, or a new tab
+/// the person asked for. An opening travels as its index in `All`, so `All` is
+/// append-only.
 public sealed class TabOpening {
     #region Static Variables
 
-    /// What a page, another app or Crest itself opens: directly after the tab
-    /// it names, or where its section puts a new tab, and in no folder.
+    /// A tab that goes beside another, as one an extension opens by itself or
+    /// one an agent opens: directly after the tab it names, or where its
+    /// section puts a new tab, and in no folder.
     public static readonly TabOpening Beside = new(name: "beside", position: _ => null, isPersons: false, followsShownTab: false);
 
-    /// A link the person followed into a tab: where links open.
+    /// Every link that opens in a tab, whether the person followed it or
+    /// picked it from a menu, its page opened a tab for it, or another app
+    /// sent it, and what opens as one: a visit from History, a page Crest
+    /// points to, and a search for selected text. It goes where links open.
     public static readonly TabOpening Link = new(name: "link", position: preferences => preferences.PositionForLinks);
-
-    /// A link the person picked from a page's menu to open in a tab: where
-    /// links open once the person chose a place for them, and beside its page,
-    /// as `Beside`, until then.
-    public static readonly TabOpening MenuLink = new(name: "menuLink", position: preferences => preferences.PositionForMenuLinks);
 
     /// A tab the person asked for, as New Tab or an address they typed for
     /// one: where new tabs open, saved with a saved folder it joins.
     public static readonly TabOpening NewTab = new(name: "newTab", position: preferences => preferences.NewTabPosition,
         savesInSavedFolder: true);
 
-    public static IReadOnlyList<TabOpening> All { get; } = [Beside, Link, MenuLink, NewTab];
+    public static IReadOnlyList<TabOpening> All { get; } = [Beside, Link, NewTab];
 
     #endregion
 

@@ -23,7 +23,11 @@ struct BrowserSidebarTabLabelContent: View {
     var body: some View {
         Label {
             Text(tab.shownTitle(in: isLoaded ? core?.state : nil))
-                .modifier(BrowserSidebarDensityFont(scale: textScale, supportsTouch: capabilities.supportsTouch))
+                .modifier(
+                    BrowserSidebarDensityFont(
+                        scale: textScale, supportsTouch: capabilities.supportsTouch, sizeStep: metrics.titleSizeStep,
+                        weight: isSelected ? metrics.shownTitleWeight : metrics.restingTitleWeight)
+                )
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .browserTabResidency(isLoaded: isLoaded)

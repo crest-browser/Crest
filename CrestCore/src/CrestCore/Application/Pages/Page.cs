@@ -658,11 +658,10 @@ internal sealed class Page {
     /// the engine spells it.
     internal bool PickedMenuLink(string url) => MenuLink is { } picked && Canonical(picked).IsSamePage(Canonical(url));
 
-    /// Whether `url` is the link the person picked from the page's menu. The page opens a picked link once.
-    internal bool TakesMenuLink(string url) {
-        if (!PickedMenuLink(url)) return false;
-        MenuLink = null;
-        return true;
+    /// Forgets the link the person picked from the page's menu once the page opens `url` for it. The page opens a
+    /// picked link once, so a later tab for the same address that names no page is not taken for this one's.
+    internal void ForgetMenuLink(string url) {
+        if (PickedMenuLink(url)) MenuLink = null;
     }
 
     /// `url` spelled as its absolute address, so a host spelled without a path names the same page as with one.

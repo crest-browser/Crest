@@ -27,7 +27,7 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
     func settingsSwitchControl(_ value: SettingsSwitchControl) -> some View {
         let binding = Binding(get: { value.isOn }, set: { _ in presenter.commit(value.toggle) })
         if row.style.showsReset {
-            CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
+            CrestSettingRow(LocalizedStringKey(row.title), setting: resettable, wrapsTitle: true) {
                 Toggle(row.title, isOn: binding)
                     .labelsHidden()
                     .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
@@ -75,17 +75,14 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
     @ViewBuilder
     func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> some View {
         if row.style.showsReset, let note = row.note, note.keepsRoom {
-            let title = LocalizedStringKey(row.title)
             let selected = value.options.first(where: \.isSelected)?.title ?? ""
-            CrestSettingRow(title, setting: resettable) {
-                CrestSettingNotedControl(note: Text(note.text), applies: note.applies) {
-                    picker(value.options)
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                        .accessibilityValue(note.applies ? Text("\(selected), customized") : Text(selected))
-                        .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
-                }
+            CrestCustomizedChoiceRow(
+                title: LocalizedStringKey(row.title), setting: resettable, note: Text(note.text),
+                isCustomized: note.applies
+            ) {
+                picker(value.options)
+                    .accessibilityValue(note.applies ? Text("\(selected), customized") : Text(selected))
+                    .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
             }
         } else if row.style.showsReset {
             CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {

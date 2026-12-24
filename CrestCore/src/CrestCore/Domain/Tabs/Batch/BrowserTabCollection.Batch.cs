@@ -8,22 +8,32 @@ namespace CrestCore.Domain;
 public sealed partial class BrowserTabCollection {
     #region Actions - Closing
 
-    /// Archives the selected open tabs, and answers the tab the window shows
-    /// next: `fallback` in place of `shown` when it went, or none. Refused with
-    /// `CurrentTabsOnly` for a saved or pinned tab.
+    /// Archives the selected open tabs and every tab in the selected folders,
+    /// and answers the tab the window shows next: `fallback` in place of
+    /// `shown` when it went, or none. A saved folder goes with its tabs, which
+    /// are archived as deleted ones are, since only a deletion takes a saved
+    /// tab from every device; a folder of the open tabs goes once it is empty.
+    /// Refused with `CurrentTabsOnly` for a saved or pinned tab selected
+    /// outside a selected folder.
     public Guid? CloseSelected(ResolvedSelection selection, Guid? shown, Guid? fallback, DateTimeOffset now) {
-        RequireSelectedTabs(selection);
-        if (selection.Members.FirstOrDefault(tab => tab.Placement.IsDurable) is { } durable)
+        RequireWholeSplits(selection);
+        if (LooseTabs(selection).FirstOrDefault(tab => tab.Placement.IsDurable) is { } durable)
             throw new Rejected(new CurrentTabsOnly(durable.Id));
-        return DismissTabs(selection.MemberIds, shown, fallback, now, ArchiveReason.Closed, ensureSelection: false);
+        foreach (var kept in selection.Members.ToLookup(tab => tab.Placement.IsDurable, tab => tab.Id))
+            shown = DismissTabs([.. kept], shown, fallback, now, kept.Key ? ArchiveReason.Deleted : ArchiveReason.Closed,
+                ensureSelection: false);
+        folders.RemoveAll(folder => selection.Folders.Contains(folder.Id) && !folder.GoesWhenEmptied);
+        return shown;
     }
 
-    /// Deletes the selected tabs into the archive as open tabs, and answers the
-    /// tab the window shows next: `fallback` in place of `shown` when it went,
-    /// or none.
+    /// Deletes the selected tabs into the archive as open tabs, and the
+    /// selected folders with every tab in them, and answers the tab the window
+    /// shows next: `fallback` in place of `shown` when it went, or none.
     public Guid? DeleteSelected(ResolvedSelection selection, Guid? shown, Guid? fallback, DateTimeOffset now) {
-        RequireSelectedTabs(selection);
-        return DeleteIntoArchive(selection.MemberIds, shown, fallback, now);
+        RequireWholeSplits(selection);
+        var next = selection.Members.Count > 0 ? DeleteIntoArchive(selection.MemberIds, shown, fallback, now) : shown;
+        folders.RemoveAll(folder => selection.Folders.Contains(folder.Id));
+        return next;
     }
 
     #endregion
@@ -122,29 +132,45 @@ public sealed partial class BrowserTabCollection {
 
     #region Actions - Moving
 
-    /// Moves the selected tabs into `destination`, another Space's
+    /// Moves the selected tabs and folders into `destination`, another Space's
     /// organization, each to the end of its own section there, and answers the
-    /// tab each Space's window shows next. The window gives up `shown` for
-    /// `fallback` when it moved; when `follows`, the destination shows the
-    /// shown tab if it moved, or else the first moved tab. Refused with
-    /// `CannotMoveSplitAcrossSpaces` for a split member and `PinnedTabsFull`
-    /// when the destination cannot hold them all.
+    /// tab each Space's window shows next. A folder moves whole, as
+    /// `TransferFolderTo` moves it. The window gives up `shown` for `fallback`
+    /// when it moved; when `follows`, the destination shows the shown tab if it
+    /// moved, or else the first moved tab. Refused with
+    /// `CannotMoveSplitAcrossSpaces` for a split member selected outside a
+    /// selected folder, `PinnedTabsFull` when the destination cannot hold them
+    /// all, and as `TransferFolderTo` refuses.
     public (Guid? Shown, Guid? DestinationShown) MoveSelected(ResolvedSelection selection, BrowserTabCollection destination, Guid? shown,
-        Guid? fallback, Guid? destinationShown, bool follows, DateTimeOffset now) {
+        Guid? fallback, Guid? destinationShown, bool follows, IIdSource ids, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(destination);
-        RequireSelectedTabs(selection);
-        if (selection.Members.FirstOrDefault(tab => tab.SplitGroupId is not null) is { } member)
+        RequireWholeSplits(selection);
+        if (LooseTabs(selection).FirstOrDefault(tab => tab.SplitGroupId is not null) is { } member)
             throw new Rejected(new CannotMoveSplitAcrossSpaces(member.Id));
         foreach (var placement in TabPlacement.All)
             RequireRoom(placement, destination.tabs.Count(tab => tab.Placement == placement)
                 + selection.Members.Count(tab => tab.Placement == placement));
-        var followed = shown is { } active && selection.Holds(active) ? active : selection.MemberIds[0];
-        foreach (var id in selection.MemberIds)
-            shown = TransferTo(destination, id, shown, fallback, null, null, null, afterSelection: false, destinationShown, now);
-        if (!follows) return (shown, destinationShown);
-        destination.Tab(followed).Activate(now);
-        return (shown, followed);
+        var followed = shown is { } active && selection.Holds(active) ? active : selection.MemberIds.Cast<Guid?>().FirstOrDefault();
+        if (selection.HoldsFolders) {
+            // Read before anything moves, as a moved folder is no longer known here.
+            (TabPlacement Section, ResolvedSelection Held)[] parts =
+                [.. TabPlacement.All.Select(placement => (placement, Within(selection, placement)))];
+            foreach (var part in parts.Where(part => part.Held.Roots.Count > 0))
+                shown = FileSelectedInto(destination, part.Held, part.Section, null, null, null, shown, fallback, ids, now);
+        } else {
+            foreach (var id in selection.MemberIds)
+                shown = TransferTo(destination, id, shown, fallback, null, null, null, afterSelection: false, destinationShown, now);
+        }
+        if (!follows || followed is not { } following) return (shown, destinationShown);
+        destination.Tab(following).Activate(now);
+        return (shown, following);
     }
+
+    /// The part of `selection` in `placement`'s section.
+    private ResolvedSelection Within(ResolvedSelection selection, TabPlacement placement) => new(
+        [.. selection.Roots.Where(root => (root.IsFolder ? KnownFolder(root.Id).Location : Tab(root.Id).Placement) == placement)],
+        selection.Folders.Where(id => KnownFolder(id).Location == placement).ToHashSet(),
+        [.. selection.Members.Where(tab => tab.Placement == placement)]);
 
     #endregion
 
@@ -297,6 +323,10 @@ public sealed partial class BrowserTabCollection {
             if (tab.SplitGroupId is { } group && SplitMembers(tab.Id).Any(member => !selection.Holds(member.Id)))
                 throw new Rejected(new IncompleteSplit(group));
     }
+
+    /// The selected tabs that no selected folder holds.
+    private IEnumerable<BrowserTab> LooseTabs(ResolvedSelection selection) =>
+        selection.Roots.Where(root => !root.IsFolder).Select(root => Tab(root.Id));
 
     /// The splits the selected tabs belong to, in the order they come.
     private static IReadOnlyList<Guid> SelectedGroups(ResolvedSelection selection) =>

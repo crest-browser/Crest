@@ -23,6 +23,9 @@ public sealed class DesignOpacity {
     /// The outline round a group that holds the shown tab, such as a split.
     public static readonly DesignOpacity ShownGroupBorder = new(name: "shownGroupBorder", alpha: 0.22);
 
+    /// The line between two of a split's tabs that share one row.
+    public static readonly DesignOpacity SplitDivider = new(name: "splitDivider", alpha: 0.24);
+
     /// The subtle shadow beneath a selected interactive control.
     public static readonly DesignOpacity SelectionShadow = new(name: "selectionShadow", alpha: 0.08);
 
@@ -156,7 +159,7 @@ public sealed class DesignOpacity {
         StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
         CompletionRest, CompletionPeak, FailurePlate, QuietButtonRest, QuietButtonHover, QuietButtonPress,
         ProminentButtonRest, ProminentButtonPress, PeekScrim, OpaquePeekScrim, PeekBorder,
-        ShownGroupBorder, Scrim, WindowOutline, ProgressTrack, QuietChromeSurface
+        ShownGroupBorder, Scrim, WindowOutline, ProgressTrack, QuietChromeSurface, SplitDivider
     ];
 
     #endregion

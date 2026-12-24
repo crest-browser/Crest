@@ -112,6 +112,10 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// is written by are.
     internal WindowButtonsRule WindowButtons { get; init; } = WindowButtonsRule.Leading;
 
+    /// How this device lays out its bar on a phone, or in a window as narrow
+    /// as one, or null until it keeps one.
+    public BarLayout? Bar { get; init; }
+
     #endregion
 
     #region Actions - Adoption

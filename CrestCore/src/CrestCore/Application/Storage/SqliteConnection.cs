@@ -201,7 +201,8 @@ internal sealed partial class SqliteConnection : IDisposable {
             Appearance = ReadAppearance(),
             Layout = layout.Layout,
             LayoutItems = layout.Items,
-            WindowButtons = buttons
+            WindowButtons = buttons,
+            Bar = BarLayoutDocument.Read(KeptBar())
         };
     }
 
@@ -220,6 +221,13 @@ internal sealed partial class SqliteConnection : IDisposable {
     internal string? KeptLayout() {
         string? document = null;
         Rows("SELECT document FROM device_layout", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
+
+    /// The bar's document the store holds, or null before it holds one.
+    internal string? KeptBar() {
+        string? document = null;
+        Rows("SELECT document FROM device_bar", statement => document = Sqlite.ColumnText(statement, 0));
         return document;
     }
 
@@ -779,6 +787,16 @@ internal sealed partial class SqliteConnection : IDisposable {
         if (layout is null || DeviceLayoutDocument.Write(layout, items, KeptLayout(), buttons) is not { } document) return;
         Execute("DELETE FROM device_layout");
         Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
+    }
+
+    /// How this device lays out its bar, over the document the store holds, so
+    /// what a later build added to it stays. A device that keeps no bar of its
+    /// own writes none.
+    internal void WriteBar(BarLayout? bar) {
+        if (bar is null) return;
+        string document = BarLayoutDocument.Write(bar, KeptBar());
+        Execute("DELETE FROM device_bar");
+        Insert("INSERT INTO device_bar(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }
 
     /// The zoom each profile keeps for its hosts, least recent first.

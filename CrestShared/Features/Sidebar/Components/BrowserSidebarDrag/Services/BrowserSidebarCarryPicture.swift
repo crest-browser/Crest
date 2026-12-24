@@ -75,6 +75,13 @@ final class BrowserSidebarCarryPicture {
         set { publish(newValue, into: \.resolvedTargetStorage, as: \.resolvedTarget) }
     }
     @ObservationIgnored private var resolvedTargetStorage: CarryTarget?
+    /// The place among a list's rows the lift keeps open, which stays while
+    /// the lift aims at what one of them makes with it.
+    private(set) var openPlace: CarryInsert? {
+        get { observed(\.openPlaceStorage, as: \.openPlace) }
+        set { publish(newValue, into: \.openPlaceStorage, as: \.openPlace) }
+    }
+    @ObservationIgnored private var openPlaceStorage: CarryInsert?
     /// Non-nil only while a drag hovers the page area for Split View insertion,
     /// keeping `BrowserRootPageSurface` completely idle during sidebar drags.
     private(set) var splitInsertionTarget: CarryTarget? {
@@ -146,8 +153,8 @@ final class BrowserSidebarCarryPicture {
     }
     @ObservationIgnored private var activeLiftHeightStorage: CGFloat = 0
     /// How far each row steps aside: in the sidebar's list aimed into while
-    /// the core lays out no room, and in a strip of the layout whenever the
-    /// core moves its rows.
+    /// the core lays out no room, and in a strip of the layout or a list of
+    /// cards whenever the core moves its rows.
     private var shifts: [BrowserSidebarReorderItemID: CarryRowShift] {
         get { observed(\.shiftsStorage, as: \.shifts) }
         set { publish(newValue, into: \.shiftsStorage, as: \.shifts) }
@@ -200,6 +207,7 @@ final class BrowserSidebarCarryPicture {
         carry = next
         let target = next?.target
         resolvedTarget = target
+        openPlace = next?.gapTarget?.insertion
         splitInsertionTarget = next?.splitInsertion == nil ? nil : target
         targetedFolderID = next?.targetedFolderID
         let tabDrop = next?.tabDrop.map(BrowserSidebarTabDrop.Highlight.init)
@@ -294,9 +302,10 @@ final class BrowserSidebarCarryPicture {
         return CGSize(width: shift.x, height: shift.y)
     }
 
-    /// How far the row `id` of a strip of the layout stands from where it
-    /// was drawn, and how much longer it grows along the strip, as the core
-    /// moves the strip's rows for the lift; nil for one it leaves in place.
+    /// How far the row `id` of a strip of the layout, or the card, stands from
+    /// where it was drawn, and how much longer it grows along the strip, as
+    /// the core moves the strip's rows or the cards for the lift; nil for one
+    /// it leaves in place.
     func step(of id: BrowserSidebarReorderItemID) -> CarryRowShift? {
         guard isLayoutActive else { return nil }
         return shifts[id]
@@ -344,7 +353,8 @@ final class BrowserSidebarCarryPicture {
     /// would be taken.
     func aimsIntoPins(of space: BrowserSpaceRuntimeAssignment) -> Bool {
         guard let insertion = resolvedTarget?.insertion else { return false }
-        return insertion.spaceID == space.spaceID && !insertion.arrangement.givesWay && constraintMessage == nil
+        return insertion.spaceID == space.spaceID && !insertion.arrangement.givesWay
+            && !insertion.arrangement.movesOnRest && constraintMessage == nil
     }
 
     /// The landing among the rows of a list of `space`'s sidebar the lift

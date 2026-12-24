@@ -6,6 +6,8 @@ struct BrowserSidebarToggleAction: Hashable, Sendable {
 
     static let hide = BrowserSidebarToggleAction(name: "hide", title: "Hide Sidebar")
     static let dock = BrowserSidebarToggleAction(name: "dock", title: "Dock Sidebar")
+    static let undock = BrowserSidebarToggleAction(name: "undock", title: "Undock Sidebar")
+    static let show = BrowserSidebarToggleAction(name: "show", title: "Show Sidebar")
 
     // MARK: - Variables
 

@@ -12,12 +12,19 @@ struct BrowserTabBatch {
     /// Whether the action closes the selected tabs' pages, which may first
     /// ask the person to leave them.
     let closesPages: Bool
+    /// What the window offers to take back once the core accepts the action,
+    /// or nil for an action it has no Undo for.
+    let undo: BrowserTabsClearing?
 
     // MARK: - Initializers
 
-    init(_ intent: any SessionIntent, reselection: BrowserTabReselection, closesPages: Bool = false) {
+    init(
+        _ intent: any SessionIntent, reselection: BrowserTabReselection, closesPages: Bool = false,
+        undo: BrowserTabsClearing? = nil
+    ) {
         self.intent = intent
         self.reselection = reselection
         self.closesPages = closesPages
+        self.undo = undo
     }
 }

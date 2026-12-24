@@ -32,6 +32,7 @@ struct PinnedTabTile: View {
         let isShared = context?.isSharedAsTab(tab.id) ?? false
         let multiSelection = context?.browser.tabMultiSelection
         let showsRejection = !reduceMotion && multiSelection?.rejectedPinnedIDs.contains(tab.id) == true
+        let isPicking = context?.isPicking == true
         PinnedTabSelectionButton(
             tab: tab,
             favicons: grid.favicons,
@@ -95,9 +96,9 @@ struct PinnedTabTile: View {
         }
         .simultaneousGesture(
             TapGesture(count: 2).onEnded {
-                guard tab.placement == .pinned, tab.supportsSavedLocationEditing, isCurrentAndUnlocked else {
-                    return
-                }
+                guard tab.placement == .pinned, tab.supportsSavedLocationEditing, isCurrentAndUnlocked,
+                    context?.isPicking != true
+                else { return }
                 context?.restoreSavedLocation?(tab.id)
             }
         )
@@ -129,7 +130,19 @@ struct PinnedTabTile: View {
                 }
             }
         )
-        .modifier(BrowserTabStatusBadgeHost(tab: statusSource, anchor: .tile))
+        // The circle takes the status badge's corner while the sidebar picks.
+        .modifier(BrowserTabStatusBadgeHost(tab: isPicking ? nil : statusSource, anchor: .tile))
+        .overlay(alignment: .topTrailing) {
+            if isPicking {
+                BrowserTabPickMark(
+                    isPicked: context?.picks(.tab(tab.id)) == true, size: BrowserTabPickMark.tileSize
+                )
+                .padding(CrestSpacing.extraExtraSmall)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .transition(.opacity)
+            }
+        }
         .animation(
             CrestMotion.contentState.unlessReducingMotion(reduceMotion),
             value: loaded

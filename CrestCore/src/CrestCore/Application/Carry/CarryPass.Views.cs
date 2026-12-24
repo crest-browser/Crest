@@ -6,23 +6,25 @@ internal sealed partial class CarryPass {
     #region Actions - Zones
 
     /// The zones of `spaceId` a carry may aim at, where they stand once the
-    /// rows make room: each list of tiles over the whole of its tile layout,
-    /// one with no tile yet over the room it keeps for the first,
+    /// rows make room: each list of tiles or cards over the whole of its
+    /// layout, one with none yet over the room it keeps for the first,
     /// every zone clipped to what its scroll region and viewport show, a list
     /// reaching past its sidebar's trailing edge, and the middle of each tab
     /// row in view whose holder offers its parts, a chip's reaching over all
-    /// of its parts while the carry aims at them. Where the holder's parts
+    /// of its parts while the carry aims at them. A list of cards takes the
+    /// carry over each card itself. Where the holder's parts
     /// wait for the pointer to rest, as parts that float out of a row too
     /// short for them always do, a tab's middle takes the carry only once the
     /// pointer rests over it, where the row is drawn or, where the open room
     /// now stands, where it rested before stepping aside, or while the carry
     /// already aims at its parts; floated parts then hold the carry over the
     /// whole row, and over their cluster and the gap between.
-    private List<CarryZone> VisibleZones(Guid spaceId, CarryTileLayout? tiles) {
+    private List<CarryZone> VisibleZones(Guid spaceId, CarryTileLayout? tiles, IReadOnlyList<CarryCards> cards) {
         List<CarryZone> result = [];
         foreach (var zone in scene.Zones) {
             if (zone.SpaceId is { } zoneSpaceId && zoneSpaceId != spaceId) continue;
-            LayoutFrame? frame = zone.Target.Section is not null && !zone.Arrangement.GivesWay && tiles is not null
+            LayoutFrame? frame = cards.FirstOrDefault(list => ReferenceEquals(list.Zone, zone)) is { } list ? list.Bounds
+                : zone.Target.Section is not null && zone.Arrangement.OpensTileSlot && tiles is not null
                 && (zone.Frame == tiles.Bounds || zone.Frame.Intersects(tiles.Bounds))
                 ? tiles.Bounds with { Height = Math.Max(tiles.Height, tiles.EmptyHeight) }
                 : layout is null ? zone.Frame : zone.Target.Project(zone.Frame, zone, layout);
@@ -41,7 +43,7 @@ internal sealed partial class CarryPass {
             result.Add(zone with { Frame = frame });
         }
         foreach (var (drop, row) in CarryTabDrop.In(scene.Shown(spaceId))) {
-            if (!row.Arrangement.OffersTabParts || Placed(row) is not { } placed) continue;
+            if (!row.Arrangement.OffersTabParts || row.Arrangement.MovesOnRest || Placed(row) is not { } placed) continue;
             bool aimed = target?.TabDrop?.Row == drop.Row;
             var floats = scene.Float(row);
             var floating = floats.Parts(placed, drop.Parts(lift.Targets).Count);
@@ -106,13 +108,23 @@ internal sealed partial class CarryPass {
     }
 
     /// Where the room `insertion` opens stands: the gap a list that gives way
-    /// opens, or the slot its Space's tiles open.
+    /// opens, or the slot its Space's tiles or the list's cards open.
     internal LayoutFrame? Room(CarryInsert insertion) =>
-        insertion.Arrangement.GivesWay ? layout?.GapFrame : TilesIn(insertion.SpaceId)?.GapFrame();
+        insertion.Arrangement.GivesWay ? layout?.GapFrame
+            : insertion.Arrangement.OpensTileSlot ? TilesIn(insertion.SpaceId)?.GapFrame()
+            : Cards(insertion.Section, insertion.SpaceId, insertion.Holder)?.Room;
 
     /// Where the row `id` of the Space the carry aims into stands once the
     /// rows make room, or null where it shows nowhere or the carry hides it.
-    internal LayoutFrame? Settled(CarryRowId id) => scene.Row(id, aimedSpaceId ?? lift.SpaceId) is { } row ? Placed(row) : null;
+    internal LayoutFrame? Settled(CarryRowId id) {
+        if (scene.Row(id, aimedSpaceId ?? lift.SpaceId) is not { } row) return null;
+        return Cards(row.Section, row.SpaceId, row.Holder) is { } cards ? cards.Frame(id) : Placed(row);
+    }
+
+    /// The cards of the list `section` of `spaceId` that `holder` drew, or
+    /// null where it draws rows.
+    private CarryCards? Cards(CarrySection section, Guid spaceId, Guid? holder) =>
+        CardsIn(spaceId).FirstOrDefault(list => list.Draws(section, spaceId, holder));
 
     /// The slots the tiles of the Space the lift left, and of the Space it
     /// aims into, leave out and open.
@@ -172,6 +184,7 @@ internal sealed partial class CarryPass {
             double x = placed.X - row.Frame.X, y = placed.Y - row.Frame.Y, grows = axis.Length(placed) - axis.Length(row.Frame);
             if (x != 0 || y != 0 || grows != 0) result.Add(new(row.Key, x, y, grows));
         }
+        result.AddRange(spaceIds.SelectMany(CardsIn).SelectMany(list => list.Steps()));
         return result;
     }
 

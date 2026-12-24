@@ -10,6 +10,8 @@ struct MobileSidebarPointerReveal: ViewModifier {
 
     let navigation: MobileBrowserNavigationState
     let sidebarWidth: CGFloat
+    /// Whether the sidebar keeps to the window's right.
+    let sidebarOnRight: Bool
     /// Whether the sidebar may be out: nothing stands over the page that it
     /// would cover.
     let isAllowed: Bool
@@ -31,7 +33,7 @@ struct MobileSidebarPointerReveal: ViewModifier {
             .background {
                 if followsPointer {
                     MobileSidebarPointerRegion(
-                        sidebarOnRight: BrowserDeviceAppearanceStore.shared.sidebarOnRight,
+                        sidebarOnRight: sidebarOnRight,
                         revealWidth: CGFloat(AppearanceNumber.sidebarRevealWidth.standard),
                         revealDelay: .milliseconds(AppearanceNumber.sidebarRevealDelay.standard),
                         sidebarWidth: BrowserSidebarPresentation.floatingHoverRegionWidth(sidebarWidth: sidebarWidth)

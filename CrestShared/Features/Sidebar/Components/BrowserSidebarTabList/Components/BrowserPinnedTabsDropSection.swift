@@ -75,7 +75,7 @@ private struct BrowserPinnedTabsGrid: View {
             window: context.window,
             select: { runtimeAssignment in
                 guard context.isCurrentAndUnlocked else { return }
-                context.select(runtimeAssignment.tabID)
+                context.press(runtimeAssignment.tabID)
             },
             context: context,
             siteThemeAccent: context.pageAccess.siteThemeIconAccent,

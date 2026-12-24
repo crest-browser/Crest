@@ -3,18 +3,23 @@ import SwiftUI
 struct MobileBrowserSidebarChrome: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
+    @Environment(\.mobileSideArrangement) private var arrangement
 
     let configuration: MobileBrowserSidebarContentConfiguration
 
     var body: some View {
         VStack(spacing: 0) {
-            MobileBrowserSidebarTopChrome(configuration: configuration)
+            if let arrangement {
+                MobileLayoutSidebarHead(arrangement: arrangement, configuration: configuration)
+            } else {
+                MobileBrowserSidebarTopChrome(configuration: configuration)
 
-            BrowserSpaceSwitcher(
-                browser: configuration.context.browser,
-                capabilities: configuration.context.capabilities,
-                selectSpace: chooseSpace
-            )
+                BrowserSpaceSwitcher(
+                    browser: configuration.context.browser,
+                    capabilities: configuration.context.capabilities,
+                    selectSpace: chooseSpace
+                )
+            }
         }
         .modifier(
             SpaceForegroundBlend(

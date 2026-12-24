@@ -194,6 +194,7 @@ struct BrowserMacCommand {
         withoutWindow: .opensNextExtensionOverKeyPopup, run: { $0.openNextExtension() })
     static let listExtensions = BrowserMacCommand(
         .listExtensions, isAvailable: { $0.canListExtensions }, run: { $0.listExtensions() })
+    static let openSettings = BrowserMacCommand(.openSettings) { $0.openSettings() }
     /// ⌘1–⌘9 and ⌃1–⌃9: the stop or Space the core says the number leads to now.
     static let selectNumbered = BrowserMacCommand(
         .selectNumbered, isAvailable: { actions, command in actions.numberedSelections[command] != nil },
@@ -224,7 +225,7 @@ struct BrowserMacCommand {
         showDownloads,
         showWebInspector,
         toggleTranslationToolbar, toggleDeveloperToolbar, openNextExtension, listExtensions, selectNumbered,
-        showSpaces, customizeLayout,
+        showSpaces, customizeLayout, openSettings,
     ]
 
     /// Each command by the kind it runs, which the menu bar looks up for every

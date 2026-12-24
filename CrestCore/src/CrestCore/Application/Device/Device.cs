@@ -121,6 +121,7 @@ internal sealed partial class Device {
         appearance = records.Appearance;
         keptLayout = records.Layout;
         keptLayoutItems = records.LayoutItems;
+        keptBar = records.Bar;
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
@@ -405,6 +406,7 @@ internal sealed partial class Device {
         Appearance = appearance,
         Layout = keptLayout,
         LayoutItems = keptLayoutItems,
+        Bar = keptBar,
         WindowButtons = Platform.WindowButtons
     };
 

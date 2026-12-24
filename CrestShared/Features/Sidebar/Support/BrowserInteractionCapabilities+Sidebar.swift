@@ -123,6 +123,15 @@ extension BrowserInteractionCapabilities {
         supportsTouch ? .touch : .compact
     }
 
+    /// The geometry a sidebar widget's compact face draws itself with, and
+    /// when a widget's controls show.
+    ///
+    /// Touch decides this like it decides a row's trailing control: a control
+    /// that waits for the pointer is unreachable to a finger.
+    var widgetMetrics: BrowserSidebarWidgetMetrics {
+        supportsTouch ? .touch : .pointer
+    }
+
     /// Whether a row anchors the surface that grows out of it with a
     /// matched-geometry destination.
     ///

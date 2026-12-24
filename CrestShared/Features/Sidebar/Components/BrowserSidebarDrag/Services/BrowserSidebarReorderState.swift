@@ -50,7 +50,8 @@ final class BrowserSidebarReorderState {
 
     /// How long the pointer holds still before the carry counts it as
     /// resting, which opens the parts of a tab that wait for it: a bar
-    /// chip's, and those floated out of any row too short for them.
+    /// chip's, a card's, and those floated out of any row too short for them,
+    /// and which moves a card out of the way.
     private static let restDelay: Duration = .milliseconds(500)
     /// How far the pointer may drift and still count as holding still.
     private static let restStillness: CGFloat = 4
@@ -85,6 +86,7 @@ final class BrowserSidebarReorderState {
     /// directly via `addPointerObserver`.
     @ObservationIgnored private(set) var pointer: CGPoint = .zero
     @ObservationIgnored private var pointerObservers: [UUID: @MainActor (CGPoint) -> Void] = [:]
+    @ObservationIgnored private var restObservers: [UUID: @MainActor (CGPoint) -> Void] = [:]
     @ObservationIgnored private var pointerContinuation:
         (
             session: BrowserDragSessionToken, update: (CGPoint, Bool) -> Void
@@ -178,7 +180,7 @@ final class BrowserSidebarReorderState {
         self.stagedLiftExpiration = stagedLiftExpiration
         self.clock = clock
         landing = BrowserSidebarLandingFlight(clock: clock)
-        geometry.didMoveUnderLift = { [weak self] contentMoved in self?.aim(contentMoved: contentMoved) }
+        geometry.didMoveUnderLift = { [weak self] contentMoved in self?.didMoveUnderLift(contentMoved: contentMoved) }
     }
 
     // MARK: - Actions - Following the pointer
@@ -208,6 +210,18 @@ final class BrowserSidebarReorderState {
 
     func removePointerObserver(_ id: UUID) {
         pointerObservers[id] = nil
+    }
+
+    /// Has `observer` told where the pointer is each time it comes to rest
+    /// with the lift, once the lift has aimed for it.
+    func addRestObserver(_ observer: @escaping @MainActor (CGPoint) -> Void) -> UUID {
+        let id = UUID()
+        restObservers[id] = observer
+        return id
+    }
+
+    func removeRestObserver(_ id: UUID) {
+        restObservers[id] = nil
     }
 
     private func notifyPointerObservers() {
@@ -374,7 +388,20 @@ final class BrowserSidebarReorderState {
             guard !Task.isCancelled, let self, lift != nil else { return }
             rests = true
             aim()
+            for observer in restObservers.values { observer(pointer) }
         }
+    }
+
+    /// Aims again as what the lift is over moves, with its content when
+    /// `contentMoved`. A list that waits for the pointer to rest waits anew
+    /// for what its content brings under it, so nothing opens or gives way
+    /// while it scrolls.
+    private func didMoveUnderLift(contentMoved: Bool) {
+        if contentMoved, lift != nil, geometry.movesOnRest {
+            restAnchor = nil
+            awaitRest()
+        }
+        aim(contentMoved: contentMoved)
     }
 
     /// Stops waiting for the pointer to rest.

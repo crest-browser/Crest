@@ -16,6 +16,7 @@ enum CrestOpacity {
     static let quietChromeSurface = DesignOpacity.quietChromeSurface.alpha
     static let border = DesignOpacity.border.alpha
     static let shownGroupBorder = DesignOpacity.shownGroupBorder.alpha
+    static let splitDivider = DesignOpacity.splitDivider.alpha
     static let windowOutline = DesignOpacity.windowOutline.alpha
     static let scrim = DesignOpacity.scrim.alpha
     static let dropSlot = DesignOpacity.dropSlot.alpha

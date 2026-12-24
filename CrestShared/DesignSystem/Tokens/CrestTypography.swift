@@ -12,17 +12,27 @@ enum CrestTypography {
     static let controlTitle = Font.body.weight(.medium)
     /// A button's title: rounded and bold.
     static var buttonTitle: Font { display(.body, weight: .bold) }
+    /// A button's title at a text size a view keeps to.
+    static func buttonTitle(at textSize: DynamicTypeSize) -> Font { display(.body, weight: .bold, at: textSize) }
     /// A compact button's title, as on a card in the sidebar: rounded and
     /// bold, a size down.
-    static var compactButtonTitle: Font { display(.subheadline, weight: .bold) }
+    static func compactButtonTitle(at textSize: DynamicTypeSize) -> Font {
+        display(.subheadline, weight: .bold, at: textSize)
+    }
     /// A page's one large call to action: rounded and heavy.
-    static var largeButtonTitle: Font { display(.title3, weight: .heavy) }
+    static func largeButtonTitle(at textSize: DynamicTypeSize) -> Font {
+        display(.title3, weight: .heavy, at: textSize)
+    }
     /// A small caps label over a section or a group, in rounded heavy; set
     /// with `crestCapsLabel()`, which adds its tracking and color.
     static var capsLabel: Font { CrestDisplayFace.allo.font(size: DesignTypography.capsLabel.size, weight: .heavy) }
     /// A settings or setup section's title: rounded heavy, at the size the
     /// platform gives section headers.
     static var sectionHeading: Font { display(.headline, weight: .heavy) }
+    /// A section's title at a text size a view keeps to.
+    static func sectionHeading(at textSize: DynamicTypeSize) -> Font {
+        display(.headline, weight: .heavy, at: textSize)
+    }
     /// A glyph alone on a control a finger presses, as on the phone's and
     /// iPad's chrome.
     static let touchControlGlyph = Font.system(size: 17, weight: .medium)
@@ -34,6 +44,10 @@ enum CrestTypography {
     static let placeGlyph = Font.system(size: 11, weight: .medium)
     /// Supporting copy at reading size, such as a guide's paragraphs.
     static var supportingBody: Font { sans(DesignTypography.supportingBody.size, relativeTo: .body) }
+    /// Supporting copy at a text size a view keeps to.
+    static func supportingBody(at textSize: DynamicTypeSize) -> Font {
+        sans(DesignTypography.supportingBody.size, relativeTo: .body, at: textSize)
+    }
     /// A short label in the system face, semibold: a small heading over a
     /// window, a choice's title, a text button or a Space chip.
     static var label: Font { sans(DesignTypography.label.size, relativeTo: .body, weight: .semibold) }
@@ -70,14 +84,17 @@ enum CrestTypography {
     }
 
     /// System type at `size`, scaling with Dynamic Type as `style` does where
-    /// the platform has it.
+    /// the platform has it, or as it does at `textSize`.
     private static func sans(
         _ size: CGFloat,
         relativeTo style: Font.TextStyle,
-        weight: Font.Weight = .regular
+        weight: Font.Weight = .regular,
+        at textSize: DynamicTypeSize? = nil
     ) -> Font {
         #if os(iOS)
-            let scaled = UIFontMetrics(forTextStyle: platformStyle(of: style)).scaledValue(for: size)
+            let traits = textSize.map { UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory($0)) }
+            let scaled = UIFontMetrics(forTextStyle: platformStyle(of: style))
+                .scaledValue(for: size, compatibleWith: traits)
             return .system(size: scaled, weight: weight)
         #else
             return .system(size: size, weight: weight)
@@ -85,10 +102,14 @@ enum CrestTypography {
     }
 
     /// Display type at the size `style` has now, which follows the person's
-    /// text size where the platform has one.
-    private static func display(_ style: Font.TextStyle, weight: CrestDisplayFace.Weight) -> Font {
+    /// text size where the platform has one, or at `textSize`, for a view
+    /// that lets its text grow only so far.
+    private static func display(
+        _ style: Font.TextStyle, weight: CrestDisplayFace.Weight, at textSize: DynamicTypeSize? = nil
+    ) -> Font {
         #if os(iOS)
-            let size = UIFont.preferredFont(forTextStyle: platformStyle(of: style)).pointSize
+            let traits = textSize.map { UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory($0)) }
+            let size = UIFont.preferredFont(forTextStyle: platformStyle(of: style), compatibleWith: traits).pointSize
         #else
             let size = NSFont.preferredFont(forTextStyle: platformStyle(of: style)).pointSize
         #endif
