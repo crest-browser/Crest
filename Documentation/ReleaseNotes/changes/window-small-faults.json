@@ -63,6 +63,11 @@
       "id": "empty-folders-keep-place",
       "category": "fixed",
       "message": "An empty saved folder stays where it is when you put its first tab in it, and making a split from a folder’s only tab no longer moves your empty folders."
+    },
+    {
+      "id": "start-page-tab-at-chosen-end",
+      "category": "fixed",
+      "message": "A page you open from the Start Page stands where you chose for new tabs, at the top or the bottom of the list, however long ago the Start Page opened."
     }
   ]
 }

@@ -6,6 +6,8 @@ namespace CrestCore.Contracts;
 /// Gives a tab that shows a native view or the Start Page the web address
 /// `Input` names, resolved by its Space's address rules as `Navigate` resolves
 /// one and titled by its host, so a page can open for it and load there. A
+/// Start Page among the open tabs goes where the app's preferences put a new
+/// tab at an end of them. A
 /// saved tab that belonged nowhere, as a Start Page opened in a saved folder
 /// does, comes to belong to that address. A
 /// tab that already shows a web page keeps its address until its engine
@@ -44,7 +46,8 @@ public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, str
         tab.ObserveAppearance(url, new WebAddress(url).HostTitle);
         tab.BelongToShownAddressIfNone();
         var tabs = space.Tabs.Select(candidate => candidate.Id == TabId ? tab.State : candidate);
-        return new(turn.Basis.Replacing(space with { Tabs = [.. tabs] }), SyncStaging.PageReport);
+        return new(turn.Basis.Replacing(workspace.PlacingFilledStartPages(turn.Basis, space, space with { Tabs = [.. tabs] }, turn.Now)),
+            SyncStaging.PageReport);
     }
 
     #endregion

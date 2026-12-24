@@ -423,6 +423,8 @@ public sealed class PaletteMatchesTests {
         Assert.False(tab.IsStartPage);
         Assert.Equal("https://destination.example/", tab.Url);
         Assert.Single(binding.Commands, command => command is LoadPage);
+        // New tabs go on top, wherever the Start Page stood.
+        Assert.Equal(start, device.Authority.Current.ViewedSpace(space)!.Tabs[0].Id);
         // The commands follow the page as soon as the tab has it.
         Assert.DoesNotContain(BrowserCommand.DuplicateTab, device.Shown(window).UnavailableCommands);
     }

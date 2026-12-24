@@ -50,6 +50,7 @@ public sealed partial class NativeSessionAuthority {
         try {
             var now = StoredSessionCodec.Stamp(edit.At);
             if (edit.Apply(original, now) is not { } edited) return null;
+            edited.Space = PlacingFilledStartPages(session, original, edited.Space, now);
             events = new SessionTabEvents([], edited.Favicon,
                 SavedImages: edited.SavedImage is { } saved ? [saved] : null);
             var keeper = session.RecordsOwner(original);
