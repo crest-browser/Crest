@@ -273,8 +273,8 @@ button {
     /* The Mac's regular glass over a dark look, as B15's Show more tabs. */
     --sidebar-glass: var(--crest-material-thin-dark);
     --sidebar-glass-hover: color-mix(in srgb, var(--sidebar-glass), white calc(var(--crest-opacity-hover) * 100%));
-    /* A tinted folder title over a dark look: its face lifted toward white
-     (BrandColor.folderTitleColor(onDarkBackground: true)). */
+    /* A tinted folder title over a dark look: its face lifted toward white,
+     as the core's FolderInk works it out. */
     --folder-title-mix: 73%;
     --folder-title-lift: white;
 }
