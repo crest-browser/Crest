@@ -173,7 +173,7 @@ private struct BrowserShortcutRowTitle: View {
 
     /// Whether a second line stands under the title, which otherwise may take
     /// two lines itself.
-    private var hasSecondLine: Bool { detail != nil || row.keepsRoomForAlternates }
+    private var hasSecondLine: Bool { detail != nil || !row.alternates.isEmpty }
 
     private var detail: String? {
         if let word = row.foundBy { return SettingsLabel.foundByWord.text.filled(with: word) }
@@ -194,7 +194,7 @@ private struct BrowserShortcutRowTitle: View {
                         Text(verbatim: detail)
                             .lineLimit(1)
                     }
-                    if row.keepsRoomForAlternates { alternates }
+                    if !row.alternates.isEmpty { alternates }
                 }
                 .font(CrestTypography.metadata)
                 .foregroundStyle(.secondary)
@@ -213,8 +213,6 @@ private struct BrowserShortcutRowTitle: View {
             Color.clear
         }
         .frame(height: CrestKeyCapSize.compact.side)
-        .opacity(row.alternates.isEmpty ? 0 : 1)
-        .accessibilityHidden(row.alternates.isEmpty)
     }
 
     /// `combinations` far enough apart to read as one each.

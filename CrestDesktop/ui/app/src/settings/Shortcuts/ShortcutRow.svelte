@@ -32,7 +32,7 @@
         <div class={["content", question && "asking"]} inert={question !== null}>
             <span class="text">
                 <span class="title" title={row.title}>{row.title}</span>
-                {#if row.detail || row.keepsRoomForAlternates}
+                {#if row.detail || row.alternates.length > 0}
                     <span class="detail">
                         {#if row.detail}<span class="reason">{row.detail}</span>{/if}
                         {#if row.alternates.length > 0}

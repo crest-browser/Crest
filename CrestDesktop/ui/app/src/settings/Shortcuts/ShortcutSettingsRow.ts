@@ -1,6 +1,5 @@
 import {
     type BrowserCommand,
-    DevicePlatform,
     type FixedShortcutBinding,
     type KeyCap,
     type NumberedShortcuts,
@@ -23,7 +22,6 @@ interface ShortcutRowContent {
     readonly caps: readonly KeyCap[];
     readonly defaultCaps: readonly KeyCap[];
     readonly alternates?: readonly (readonly KeyCap[])[];
-    readonly keepsRoomForAlternates?: boolean;
     readonly differs?: boolean;
     readonly isCustomized?: boolean;
     readonly foundBy?: string | null;
@@ -55,8 +53,6 @@ export class ShortcutSettingsRow {
     public readonly defaultCaps: readonly KeyCap[];
     /** The other keys that do the same while the row has its default ones. */
     public readonly alternates: readonly (readonly KeyCap[])[];
-    /** Whether the row ever has such keys, so it keeps their room while it has none. */
-    public readonly keepsRoomForAlternates: boolean;
     /** Whether the numbers have keys that are not one combination with each digit. */
     public readonly differs: boolean;
     public readonly isCustomized: boolean;
@@ -95,7 +91,6 @@ export class ShortcutSettingsRow {
         this.caps = content.caps;
         this.defaultCaps = content.defaultCaps;
         this.alternates = content.alternates ?? [];
-        this.keepsRoomForAlternates = content.keepsRoomForAlternates ?? false;
         this.differs = content.differs ?? false;
         this.isCustomized = content.isCustomized ?? false;
         this.foundBy = content.foundBy ?? null;
@@ -117,9 +112,6 @@ export class ShortcutSettingsRow {
             caps,
             defaultCaps,
             alternates: binding.alternates.map((alternate) => alternate.caps),
-            keepsRoomForAlternates: command.alternateShortcuts.some(
-                (shortcut) => shortcut.platform === DevicePlatform.windows,
-            ),
             isCustomized,
             foundBy,
             subject: new CommandShortcutSubject(command),
