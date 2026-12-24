@@ -1716,8 +1716,8 @@ button.settings-icon-button:hover {
 
 .address-field:has(.address-summary:focus-visible) {
     box-shadow:
-        inset 0 0 0 1.5px rgb(255 255 255 / 0.4),
-        0 0 0 3px rgb(255 255 255 / 0.12);
+        inset 0 0 0 1.5px rgb(var(--primary-rgb) / 0.4),
+        0 0 0 3px rgb(var(--primary-rgb) / 0.12);
 }
 
 /* The engine's progress fills from the leading edge, clipped by the address field. */
