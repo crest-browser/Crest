@@ -6,34 +6,32 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.13.23</title>
-            <pubDate>Thu, 24 Dec 2026 17:16:27 +0000</pubDate>
+            <title>0.13.24</title>
+            <pubDate>Thu, 24 Dec 2026 17:56:49 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1996</sparkle:version>
-            <sparkle:shortVersionString>0.13.23</sparkle:shortVersionString>
+            <sparkle:version>1997</sparkle:version>
+            <sparkle:shortVersionString>0.13.24</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
+### Improved
+
+- When Shuffle puts butter, antique gold or sky at the top of the custom app icon, the two colors below it are the ones a Space’s gradient would run into.
+
 ### Fixed
 
-- A click right after you drop an extension’s tile or a Site Controls action in its new place now goes through.
-- In a right-to-left window, dragging an action or an extension in Site Controls picks up the one under the pointer and keeps it there.
-- Carrying your open tabs to the other side in Customize Layout keeps both sides at their widths until you drop them, so nothing is covered or cut off on the way.
-- In Customize Layout, a wide sidebar’s edge stays under the pointer as you drag it, and the sidebar can be as wide there as in the window.
-- Undo in Customize Layout while you’re dragging something puts it back where it was, instead of refusing it once you drop it.
-- The remove badge stays on a piece’s corner while you size the piece in Customize Layout.
-- The small pictures of the layout presets no longer have their marks cut off at the edge in a narrow window.
+- More Customization names the arrangement of a crest whose emblem stands as Four or Ring, where the menu was blank.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.13.23/) · [View all changes](https://github.com/crest-browser/Crest/compare/9187a29321ad8625e53a9ab4c44534fdc3f6294e...34c5169d5564ef6c07578b2a118b8cd2d9f8c3ac) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.23-2026-12-24-1996-r996.1/Installer-Crest-0.13.23-development-2026-12-24-34c5169.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.13.24/) · [View all changes](https://github.com/crest-browser/Crest/compare/34c5169d5564ef6c07578b2a118b8cd2d9f8c3ac...107768e9d61e9cf095ec3053d3fb75558c8ac961) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.24-2026-12-24-1997-r997.1/Installer-Crest-0.13.24-development-2026-12-24-107768e.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.23-2026-12-24-1996-r996.1/Installer-Crest-0.13.23-development-2026-12-24-34c5169.dmg" length="443409909" type="application/octet-stream" sparkle:edSignature="14qVG6tAek5FsxyFjXAGRu/1G68sAcY2TxTlziKlPM2AFbNuc+YYKO4MtDndbqD37SUNAZgg2puzr3ofq3XDDw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.24-2026-12-24-1997-r997.1/Installer-Crest-0.13.24-development-2026-12-24-107768e.dmg" length="443316726" type="application/octet-stream" sparkle:edSignature="D67sq66APgPWjNgXIOEGK3v+RcC5hVjh9qnA9oeCcyD3dzF6J+13Biv6qXJHsXsa2D0njfDoWltifN6LnaZxDA=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -95,6 +93,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 5sZ/dzuObidEtTQY0sf/QqM0Pt3oGZbYQbcqxnA+eoVfk5TFUP+MVahhpqSExN72lbARjvEd9BX6EH+hhRkIAA==
-length: 7611
+edSignature: 1GY25x3SBoIZ7JPkHUjPml9+fAUaPfAS+cBbxLxnyVvyyVPLK5jTIp9XNqdKaMiSttf4Tx05oUTuQGIk5NXKCg==
+length: 7013
 -->
