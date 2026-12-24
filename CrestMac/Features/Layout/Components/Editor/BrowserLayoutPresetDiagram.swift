@@ -90,16 +90,23 @@ struct BrowserLayoutPresetDiagram: View {
     private func marks(of row: LayoutRow) -> some View {
         HStack(spacing: 2) {
             ForEach(BrowserLayoutPlan.pieces(in: .layoutRow(row)), id: \.id) { piece in
-                rowMark(piece.kind)
+                rowMark(piece)
             }
         }
         .frame(maxWidth: .infinity)
     }
 
     /// A piece across a row, as its component marks it: the field and the
-    /// tabs as long marks, a gap for room, and a button as a dot.
-    private func rowMark(_ kind: LayoutPieceKind) -> some View {
-        BrowserLayoutComponentRegistry(kind, .rowMark)
+    /// tabs as long marks, a gap for room, and a button as a dot. A group has
+    /// a dot for each of its buttons, closer than those of two pieces.
+    @ViewBuilder private func rowMark(_ piece: LayoutPiece) -> some View {
+        if piece.isGroup {
+            HStack(spacing: 1) {
+                ForEach(piece.buttons, id: \.id) { _ in dot }
+            }
+        } else {
+            BrowserLayoutComponentRegistry(piece.kind, .rowMark)
+        }
     }
 
     /// A piece down a side: the field and the title as lines, the pinned
