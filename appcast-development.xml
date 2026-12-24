@@ -6,44 +6,34 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.13.22</title>
-            <pubDate>Thu, 24 Dec 2026 16:27:11 +0000</pubDate>
+            <title>0.13.23</title>
+            <pubDate>Thu, 24 Dec 2026 17:16:27 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1995</sparkle:version>
-            <sparkle:shortVersionString>0.13.22</sparkle:shortVersionString>
+            <sparkle:version>1996</sparkle:version>
+            <sparkle:shortVersionString>0.13.23</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-Showing the 12 most recent highlights from 15 user-facing changes.
-
-### Improved
-
-- Press and hold Back or Forward to see that tab’s history, as a right-click shows it.
-
 ### Fixed
 
-- Reload’s highlight takes in its whole arrow on a local page, and the More button at the end of a narrow row lights up under the pointer.
-- When a Space has more pinned tabs than their size in your layout, you can fill the empty places in the last row, and Customize Layout offers a bigger size only when there is one.
-- Customize Layout fills the window again after you drag a side down to icons, instead of keeping room for its old width.
-- In a button group’s settings, a button you drop in a new place glides there in one piece, where its symbol jumped back first.
-- Searching Settings starts its list at the first result, even when the list was scrolled down.
-- In a narrow Customize Layout, the address field shows its search symbol where its words don’t fit, instead of words cut in the middle.
-- A page that is playing keeps its Now Playing card and speaker mark when a link in it starts a download, or when a load is stopped before it opens.
-- An empty saved folder stays where it is when you put its first tab in it, and making a split from a folder’s only tab no longer moves your empty folders.
-- A page you open from the Start Page stands where you chose for new tabs, at the top or the bottom of the list, however long ago the Start Page opened.
-- The command palette no longer opens on top of the Start Page’s own field and list, which showed through it. They fade out while it’s open.
-- Opening the command palette closes an open popover, such as a folder’s color, which used to stay on top of it.
+- A click right after you drop an extension’s tile or a Site Controls action in its new place now goes through.
+- In a right-to-left window, dragging an action or an extension in Site Controls picks up the one under the pointer and keeps it there.
+- Carrying your open tabs to the other side in Customize Layout keeps both sides at their widths until you drop them, so nothing is covered or cut off on the way.
+- In Customize Layout, a wide sidebar’s edge stays under the pointer as you drag it, and the sidebar can be as wide there as in the window.
+- Undo in Customize Layout while you’re dragging something puts it back where it was, instead of refusing it once you drop it.
+- The remove badge stays on a piece’s corner while you size the piece in Customize Layout.
+- The small pictures of the layout presets no longer have their marks cut off at the edge in a narrow window.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.13.22/) · [View all changes](https://github.com/crest-browser/Crest/compare/025bf702947968fe27d8f8a3fe2329b63ad673e5...9187a29321ad8625e53a9ab4c44534fdc3f6294e) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.22-2026-12-24-1995-r995.1/Installer-Crest-0.13.22-development-2026-12-24-9187a29.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.13.23/) · [View all changes](https://github.com/crest-browser/Crest/compare/9187a29321ad8625e53a9ab4c44534fdc3f6294e...34c5169d5564ef6c07578b2a118b8cd2d9f8c3ac) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.23-2026-12-24-1996-r996.1/Installer-Crest-0.13.23-development-2026-12-24-34c5169.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.22-2026-12-24-1995-r995.1/Installer-Crest-0.13.22-development-2026-12-24-9187a29.dmg" length="442042869" type="application/octet-stream" sparkle:edSignature="pRduENjd6Yp3Xhnd+b5uwcoApmAKRhQ3AMGLHaW+Pr6GHpxOzgWahyEP96sKQ02fw/vRrNLkFKSg/wPUeyuzAQ=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.23-2026-12-24-1996-r996.1/Installer-Crest-0.13.23-development-2026-12-24-34c5169.dmg" length="443409909" type="application/octet-stream" sparkle:edSignature="14qVG6tAek5FsxyFjXAGRu/1G68sAcY2TxTlziKlPM2AFbNuc+YYKO4MtDndbqD37SUNAZgg2puzr3ofq3XDDw=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -105,6 +95,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: jshWFQDuHO8FN59nwh0KQR7JLbcUe9qXOkVQcafLEKs/mdz9MvQjmuYU/sEjqaFKQAMsfQviYpWkWkGJmctSCg==
-length: 8425
+edSignature: 5sZ/dzuObidEtTQY0sf/QqM0Pt3oGZbYQbcqxnA+eoVfk5TFUP+MVahhpqSExN72lbARjvEd9BX6EH+hhRkIAA==
+length: 7611
 -->

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "hold-back-for-history",
+    "development": "layout-answers-from-core",
     "nightly": "windows-vault-popup-close"
   }
 }
