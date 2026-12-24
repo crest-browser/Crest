@@ -40,6 +40,9 @@ final class SpacePickerPresentationView: UIView {
     private var lastSnapshot: SpacePagerPresentation.Snapshot?
     private var scrollSegment: SpacePickerScrollProgress?
     private var lastPosition: CGFloat?
+    /// How wide the Spaces in the lane were when the shown one was last
+    /// centered: the lane widens for a new Space only after it is drawn here.
+    private var lastContentWidth: CGFloat = 0
     private var needsInitialPosition = true
 
     override init(frame: CGRect) {
@@ -181,6 +184,7 @@ final class SpacePickerPresentationView: UIView {
         }
         CATransaction.commit()
         defer { lastPosition = position }
+        if let scrollView, abs(scrollView.contentSize.width - lastContentWidth) > 0.5 { needsInitialPosition = true }
         // Repeated idle updates must leave manual overflow scrolling alone.
         guard needsInitialPosition || lastPosition != position,
             let scrollView, !scrollView.isDragging, !scrollView.isDecelerating,
@@ -188,6 +192,7 @@ final class SpacePickerPresentationView: UIView {
         else { return }
         guard let offset = scrollSegment?.offset(at: position) ?? centeredOffset(at: position) else { return }
         scrollView.setContentOffset(CGPoint(x: offset, y: scrollView.contentOffset.y), animated: false)
+        if scrollSegment == nil { lastContentWidth = scrollView.contentSize.width }
         needsInitialPosition = false
     }
 
@@ -196,6 +201,7 @@ final class SpacePickerPresentationView: UIView {
         presentation = nil
         scrollView = nil
         lastPosition = nil
+        lastContentWidth = 0
         lastSnapshot = nil
         scrollSegment = nil
         needsInitialPosition = true
