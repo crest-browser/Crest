@@ -131,6 +131,18 @@ public sealed partial class SpaceColorTests {
         Report(rooms, drawn);
     }
 
+    /// A folder's text keeps the tone its Space chose, a window that dims Space colors works it out from the
+    /// colors whatever was chosen, and so does a Space that chose none.
+    [Fact]
+    public void AFoldersTextFollowsItsSurfaceUnlessTheSpaceKeepsATone() {
+        StandaloneAnswers answers = new();
+        FolderSurface navy = new(new(0.05, 0.1, 0.3), Behind: null, Intensity: 1, SpaceTextColorMode.Dark, DimsSpaceColors: false,
+            Content: SpaceTextTone.Dark, Material: SpaceTextTone.Dark, ReducesTransparency: false, ShowsFill: true);
+        Assert.Same(SpaceTextTone.Dark, answers.Query(navy).Text);
+        Assert.Same(SpaceTextTone.Light, answers.Query(navy with { DimsSpaceColors = true }).Text);
+        Assert.Same(SpaceTextTone.Light, answers.Query(navy with { TextMode = SpaceTextColorMode.Automatic }).Text);
+    }
+
     /// Every golden look, set on a Space as a person sets it, and asked for through
     /// <see cref="DimmedSpaces"/> with the device dimming Space colors each amount the recipe names: its
     /// wells, slots and crest entries, its primary color and its three tones, against what the

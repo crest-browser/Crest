@@ -16,7 +16,6 @@ struct BrowserLayoutFolderHeadingInk: ViewModifier {
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        content.foregroundStyle(
-            tintsTitle ? color.folderTitleColor(onDarkBackground: colorScheme == .dark).color : .primary)
+        content.foregroundStyle(tintsTitle ? color.folderInk(over: colorScheme).title.color : .primary)
     }
 }

@@ -2,35 +2,13 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var folderPreviewShowsHighlight = false
-    @Entry var folderUsesContrastingForeground = false
     @Entry var folderBackgroundColor: BrandColor? = nil
-}
-
-extension SpaceTextColorMode {
-    /// The scheme a Space's text keeps whatever lies under it, over content
-    /// in `scheme`, or nil when it is worked out from the colors.
-    fileprivate func keptScheme(over scheme: ColorScheme) -> ColorScheme? {
-        switch kind {
-        case .automatic: nil
-        case .light: .dark
-        case .dark: .light
-        case .system: scheme
-        }
-    }
-}
-
-extension SpaceBranding {
-    /// The text color mode a folder in this look draws with now: a dimmed
-    /// look works its text out from its colors. It tracks whether the windows
-    /// dim Space colors, not how far.
-    @MainActor
-    var shownTextColorMode: SpaceTextColorMode {
-        BrowserDeviceAppearanceStore.shared.dimsSpaceColors ? .automatic : textColorMode
-    }
 }
 
 /// Shared by live folder groups and the inline settings preview.
 struct BrowserFolderHighlightSurface: ViewModifier {
+    private static let paints = CoreAnswerTable<FolderSurface>(capacity: 256)
+
     let color: BrandColor
     let intensity: Double
     var textColorMode: SpaceTextColorMode = .automatic
@@ -58,25 +36,16 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     @Environment(\.folderBackgroundColor) private var parentBackgroundColor
     @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
 
-    private var foregroundScheme: ColorScheme {
-        if let kept = textColorMode.keptScheme(over: colorScheme) { return kept }
-        guard showsFill, intensity > 0 else { return colorScheme }
-        return compositedColor.readableTone.colorScheme
-    }
-
-    private var compositedColor: BrandColor {
-        // The tint lies over the material, which reads in its material color.
-        let surfaceScheme = SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
-        let channel = surfaceScheme == .dark ? 0.0 : 1.0
-        return color.composited(
-            opacity: fillOpacity,
-            over: parentBackgroundColor ?? BrandColor(red: channel, green: channel, blue: channel))
-    }
-
-    private var fillOpacity: Double {
-        let strength = intensity.isFinite ? min(max(intensity, 0), 1) : 0
-        let baseline = reduceTransparency ? 0.28 : CrestOpacity.folderWash
-        return baseline + (1 - baseline) * strength
+    /// The surface as the core paints it. The tint lies over the material,
+    /// which reads in its material color. It tracks whether the windows dim
+    /// Space colors, not how far.
+    private var paint: FolderSurfacePaint {
+        Self.paints.answer(
+            to: FolderSurface(
+                color: color, behind: parentBackgroundColor, intensity: intensity, textMode: textColorMode,
+                dimsSpaceColors: BrowserDeviceAppearanceStore.shared.dimsSpaceColors, content: colorScheme.textTone,
+                material: SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme).textTone,
+                reducesTransparency: reduceTransparency, showsFill: showsFill))
     }
 
     private var shape: RoundedRectangle {
@@ -85,10 +54,11 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        let paint = self.paint
         content
             .background {
                 if showsFill {
-                    CrestSurfaceLayer(shape: shape, tint: color.color.opacity(fillOpacity))
+                    CrestSurfaceLayer(shape: shape, tint: color.color.opacity(paint.fillOpacity))
                         .overlay {
                             if emphasisOpacity > 0 { shape.fill(.primary.opacity(emphasisOpacity)) }
                         }
@@ -115,8 +85,21 @@ struct BrowserFolderHighlightSurface: ViewModifier {
                         .allowsHitTesting(false)
                 }
             }
-            .environment(\.colorScheme, foregroundScheme)
-            .environment(\.folderUsesContrastingForeground, textColorMode != .automatic || showsFill)
-            .environment(\.folderBackgroundColor, showsFill ? compositedColor : parentBackgroundColor)
+            .environment(\.colorScheme, paint.text.colorScheme)
+            .environment(\.folderBackgroundColor, paint.composite)
+    }
+}
+
+extension FolderSurface: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(color)
+        hasher.combine(behind)
+        hasher.combine(intensity)
+        hasher.combine(textMode)
+        hasher.combine(dimsSpaceColors)
+        hasher.combine(content)
+        hasher.combine(material)
+        hasher.combine(reducesTransparency)
+        hasher.combine(showsFill)
     }
 }

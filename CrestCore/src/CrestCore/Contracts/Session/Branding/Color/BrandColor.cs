@@ -55,6 +55,18 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
 
     #endregion
 
+    #region Actions - Blending
+
+    /// This color drawn at `opacity` of its own alpha and flattened over an opaque `ground`.
+    internal BrandColor Over(BrandColor ground, double opacity) {
+        ArgumentNullException.ThrowIfNull(ground);
+        double alpha = Alpha * opacity;
+        double Channel(double value, double under) => value * alpha + under * (1 - alpha);
+        return Clamping(Channel(Red, ground.Red), Channel(Green, ground.Green), Channel(Blue, ground.Blue));
+    }
+
+    #endregion
+
     #region Actions - Dimming
 
     /// This color dimmed `amount` of the way, from 0 to 1, toward a charcoal

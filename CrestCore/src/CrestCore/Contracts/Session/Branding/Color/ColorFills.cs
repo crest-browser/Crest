@@ -98,6 +98,16 @@ public sealed record HouseTilePaint(SpaceHouse House, SpacePaint Paint);
 /// A palette's tile in the palette picker: the palette and its drawn Background and Accent fills.
 public sealed record PaletteTilePaint(SpacePalette Palette, DrawnFill Background, DrawnFill Accent);
 
+/// A folder's surface as every platform draws it: how strongly its tint draws, <see cref="FillOpacity"/>; the
+/// opaque color that leaves for a folder inside it to lie over, <see cref="Composite"/>, which is the color
+/// behind it, or none, where it shows no fill; and the tone its <see cref="Text"/> reads in.
+public sealed record FolderSurfacePaint(double FillOpacity, BrandColor? Composite, SpaceTextTone Text);
+
+/// What a folder is inked in: its <see cref="Title"/> where the person tints titles, which an icon-only symbol
+/// follows; the tone of the <see cref="Glyph"/> on its drawn face; and how strongly the white highlight lies
+/// over that face, <see cref="FaceHighlight"/>.
+public sealed record FolderInkPaint(BrandColor Title, SpaceTextTone Glyph, double FaceHighlight);
+
 #endregion
 
 #region Answers

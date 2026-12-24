@@ -8,6 +8,13 @@ extension SpaceTextTone {
     var colorScheme: ColorScheme { readsLight ? .dark : .light }
 }
 
+extension ColorScheme {
+    // MARK: - Variables
+
+    /// The tone the scheme's own text reads in: light in a dark scheme.
+    var textTone: SpaceTextTone { self == .dark ? .light : .dark }
+}
+
 /// A Space's paint as a window draws it, in the window's own appearance and
 /// under the device's accessibility settings.
 extension SpacePaint {

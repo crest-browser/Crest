@@ -298,7 +298,7 @@ private struct BrowserFolderHeaderTitle: View, @MainActor Equatable {
         Text(folder.shownTitle)
             .foregroundStyle(
                 tintsTitle
-                    ? folder.displayColor.folderTitleColor(onDarkBackground: colorScheme == .dark).color
+                    ? folder.displayColor.folderInk(over: colorScheme).title.color
                     : .primary
             )
             .fontWeight(tintsTitle || holdsShownTab ? .semibold : .regular)
