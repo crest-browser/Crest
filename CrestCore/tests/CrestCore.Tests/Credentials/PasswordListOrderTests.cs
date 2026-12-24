@@ -41,11 +41,18 @@ public sealed class PasswordListOrderTests {
     }
 
     [Fact]
+    public void NameFollowsTheNameEachLoginShowsAndWebsiteItsSite() {
+        ListedPassword[] entries = [Listed("b.test", "two"), Listed("zebra.test", "zed", name: "Aardvark club")];
+        Assert.Equal(["zed@zebra.test", "two@b.test"], Shown(entries, sort: PasswordSort.ByName));
+        Assert.Equal(["two@b.test", "zed@zebra.test"], Shown(entries, sort: PasswordSort.BySite));
+    }
+
+    [Fact]
     public void DatedSortsPutTheLatestFirstAndTheUndatedLast() {
         ListedPassword[] entries = [Listed("a.test", "never"), Listed("b.test", "early", updated: 9, used: 2, changed: 3),
             Listed("c.test", "late", updated: 5, used: 4), Listed("d.test", "also never")];
-        Assert.Equal(["late@c.test", "early@b.test", "also never@d.test", "never@a.test"], Shown(entries, sort: PasswordSort.ByLastUse));
-        Assert.Equal(["late@c.test", "early@b.test", "also never@d.test", "never@a.test"], Shown(entries, sort: PasswordSort.ByLastChange));
+        Assert.Equal(["late@c.test", "early@b.test", "never@a.test", "also never@d.test"], Shown(entries, sort: PasswordSort.ByLastUse));
+        Assert.Equal(["late@c.test", "early@b.test", "never@a.test", "also never@d.test"], Shown(entries, sort: PasswordSort.ByLastChange));
     }
 
     #endregion

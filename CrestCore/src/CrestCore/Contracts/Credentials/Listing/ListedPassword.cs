@@ -15,6 +15,10 @@ public sealed record ListedPassword(Guid Id, CredentialOrigin Origin, IReadOnlyL
     double? LastUsedAt, double? PasswordChangedAt) {
     #region Variables
 
+    /// The name the list shows the login by: the one the person gave it, or
+    /// its site's.
+    internal string ShownName => DisplayName is { Length: > 0 } name ? name : Origin.Host;
+
     /// Everything about the login a search looks in.
     private IEnumerable<string?> SearchedText =>
         [Username, Origin.Spelling, .. Sites.Select(site => site.Spelling), DisplayName, Notes, Authentication];
