@@ -31,12 +31,18 @@ internal sealed class StripStanding {
 
     /// The items `rest` one after another along the line of `slots`, each as
     /// long as it rests and as far from the next, with room as long as the
-    /// `lifted` one after the first `opened` of them. One not laid out yet
-    /// takes no room.
+    /// `lifted` one after the first `opened` of them. With the room where the
+    /// lifted one rests, each stands as measured, which may be on its way
+    /// from one place to another. One not laid out yet takes no room.
     internal static StripStanding Along(IReadOnlyList<LayoutFrame> slots, IReadOnlyList<int> rest, int? lifted, int? opened) {
         var standing = new StripStanding();
         List<LayoutFrame> laid = [.. slots.Where(slot => !slot.IsEmpty)];
         if (laid.Count == 0) return standing;
+        if (opened is not null && opened == lifted) {
+            standing.Opened = slots[opened.Value];
+            foreach (int place in rest.Where(place => !slots[place].IsEmpty)) standing.frames[place] = slots[place];
+            return standing;
+        }
         double gap = laid.Count > 1 ? laid[1].X - laid[0].MaxX : 0, start = laid[0].X;
         LayoutFrame Next(LayoutFrame item) {
             var placed = item with { X = start };
