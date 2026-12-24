@@ -159,8 +159,21 @@ export class SidebarLiftScene {
                 const key = { kind: isSplit ? SidebarRowKind.split : SidebarRowKind.tab, id: rowId };
                 rows.push({ ...row, key, frame: SidebarLiftScene.frame(shown, from, gap) });
                 if (!isSplit) continue;
-                // A collapsed split is one row, whichever of its tabs it shows.
+                const members = (shown.dataset.members ?? "").split(" ").filter(Boolean);
                 const isCollapsed = shown.querySelector('.split-header[aria-expanded="false"]') !== null;
+                if (isCollapsed && !members.includes(lifted.id)) {
+                    // A collapsed split is one row, whichever of its tabs it shows, so they share its width.
+                    const card = SidebarLiftScene.frame(shown, from);
+                    const width = card.width / members.length;
+                    for (const [index, memberId] of members.entries())
+                        rows.push({
+                            ...row,
+                            key: { kind: SidebarRowKind.tab, id: memberId },
+                            frame: { ...card, x: card.x + index * width, width },
+                            parent: key,
+                        });
+                    continue;
+                }
                 const between = SidebarLiftScene.gapOf(shown);
                 for (const member of shown.querySelectorAll<HTMLElement>("[data-motion-tab]")) {
                     const memberId = member.dataset.motionTab ?? "";

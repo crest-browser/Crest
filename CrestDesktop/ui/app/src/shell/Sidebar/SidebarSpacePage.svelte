@@ -49,6 +49,7 @@
     import { SidebarItem } from "./SidebarItem";
     import { SidebarPageView } from "./SidebarPageView";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
+    import TabDropParts from "./TabDropParts.svelte";
     import TabRow from "./TabRow.svelte";
 
     /**
@@ -182,10 +183,12 @@
                     {/snippet}
                     {#if row.kind.groupsTabs}
                         {@const branch = outlineId + "-split-" + row.id}
+                        {@const drop = view.dropOn(row.id)}
                         <div
                             class={`split-card${split.splitMarked ? " unit-selected" : ""}${insertsBefore ? " drop-before" : ""}${view.isLifted(row.id) ? " lifted" : ""}`}
                             data-row={row.id}
                             data-before-tab={row.members[0]}
+                            data-members={row.members.join(" ")}
                         >
                             {#if split.groupId}
                                 <!-- Where the window's selection holds a member, the menu is the selection's. -->
@@ -210,6 +213,9 @@
                             <div class="sidebar-outline" role="group" id={branch} data-branch={branch}>
                                 {@render tabRows()}
                             </div>
+                            {#if drop}
+                                <TabDropParts {drop} />
+                            {/if}
                         </div>
                     {:else}
                         {@render tabRows()}
