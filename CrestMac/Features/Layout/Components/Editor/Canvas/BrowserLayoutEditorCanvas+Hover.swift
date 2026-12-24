@@ -285,8 +285,9 @@ extension BrowserLayoutEditorCanvas {
     }
 
     /// Where the selected piece's size chip stands: past the side of the
-    /// piece that faces the page, below a piece in a bar along the window's
-    /// top, above one along its bottom, and beside one down a rail.
+    /// piece that faces the page, or under the piece down a rail and where
+    /// that would cover the editor's own text; below a piece in a bar along
+    /// the window's top, and above one along its bottom.
     var chipRect: CGRect? {
         guard grabbedPlacement != nil, let chip, !chip.isHidden else { return nil }
         return drawn(chip.frame)
@@ -346,21 +347,23 @@ extension BrowserLayoutEditorCanvas {
                 ? max(frame.maxY + gap, (bar?.maxY ?? 0) + clearance)
                 : min(frame.minY - gap, (bar?.minY ?? bounds.maxY) - clearance) - size.height
             origin = CGPoint(x: frame.midX - size.width / 2, y: y)
-        } else if placement.form.isRail {
-            // Under the piece, clear of its grabber, rather than beside the
-            // rail over the editor's own controls; over it where the window
-            // ends first.
-            let clearance = BrowserLayoutEditorGrabber.hoverThickness / 2 + gap
-            let below = frame.maxY + clearance
-            let y = below + size.height <= bounds.maxY - 4 ? below : frame.minY - clearance - size.height
-            origin = CGPoint(x: frame.midX - size.width / 2, y: y)
         } else {
-            // Past the side, clear of its width grip, rather than over the
+            // Past a side, clear of its width grip, rather than over the
             // pieces under a row.
             let reach = placement.reach.insetBy(dx: -BrowserLayoutPlan.sideInset, dy: 0)
             let after = frame.midX < bounds.midX
             origin = CGPoint(
                 x: after ? reach.maxX + 2 * gap : reach.minX - 2 * gap - size.width, y: frame.midY - size.height / 2)
+            let coversTray = measure?.frame.tray.intersects(CGRect(origin: origin, size: size)) == true
+            if placement.form.isRail || coversTray {
+                // Under the piece, clear of its grabber, rather than beside
+                // the side over the editor's own controls; over it where the
+                // window ends first.
+                let clearance = BrowserLayoutEditorGrabber.hoverThickness / 2 + gap
+                let below = frame.maxY + clearance
+                let y = below + size.height <= bounds.maxY - 4 ? below : frame.minY - clearance - size.height
+                origin = CGPoint(x: frame.midX - size.width / 2, y: y)
+            }
         }
         origin.x = min(max(origin.x, 4), bounds.maxX - size.width - 4)
         origin.y = min(max(origin.y, 4), bounds.maxY - size.height - 4)
