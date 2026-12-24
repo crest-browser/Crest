@@ -6,9 +6,10 @@ internal sealed partial class WindowLayoutPass {
     #region Actions - Sizing
 
     /// How each component of `edges`, of the corners' own rows and of the band
-    /// for the window's own buttons sizes where it stands, and each button the address fields among them hold,
-    /// the Site Controls `route` asks from included. The pinned tabs are left
-    /// out: how far they reach is each Space's own.
+    /// for the window's own buttons sizes where it stands, and each button the
+    /// address fields among them hold, the Site Controls `route` asks from
+    /// included. The pinned tabs are left out: how far they reach is each
+    /// Space's own.
     private IReadOnlyList<LayoutComponentSizing> Sizings(
         IReadOnlyList<LayoutEdgePlacement> edges, IReadOnlyList<LayoutCornerPlacement> corners, LayoutPiece? route) {
         List<LayoutComponentSizing> sizings = [];
