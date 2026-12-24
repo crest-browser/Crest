@@ -78,7 +78,7 @@ struct MobileLayoutPieceEditing: ViewModifier {
                 ForEach(steps.indices, id: \.self) { index in
                     Button(steps[index].title) { session.take(steps[index], with: piece.id) }
                 }
-                if !piece.kind.isRequired {
+                if !piece.kind.isRequiredByTouch {
                     Button("Remove") { session.remove(piece.id) }
                 }
             }

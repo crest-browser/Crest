@@ -91,6 +91,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
 
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
     @Environment(\.browserSplitUsesBorderlessFrame) private var borderless
+    @Environment(\.browserBorderlessPageCornerRadius) private var borderlessCornerRadius
     @Environment(\.browserSplitInterCardGap) private var interCardGap
     @Environment(\.browserSplitStacksCards) private var stacksCards
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -233,7 +234,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                         BrowserSplitCardFocusIndicator(
                             isFocused: member.id == focusedTabID,
                             accent: accent,
-                            cornerRadius: borderless ? 0 : appearance.framedPageCornerRadius
+                            cornerRadius: borderless ? borderlessCornerRadius : appearance.framedPageCornerRadius
                         )
                     }
                 }
@@ -262,7 +263,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         return BrowserRootContentSurface(
             // Every card shares the radius of the cards in the window's
             // corners, so the row reads as one set of pages.
-            cornerRadius: borderless ? 0 : appearance.framedPageCornerRadius,
+            cornerRadius: borderless ? borderlessCornerRadius : appearance.framedPageCornerRadius,
             seamWidth: borderless ? 0 : appearance.seamWidth,
             frameInsets: EdgeInsets(),
             usesTransparentInnerSurface: isGap

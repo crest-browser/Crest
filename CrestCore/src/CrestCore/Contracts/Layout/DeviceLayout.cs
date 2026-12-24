@@ -232,7 +232,7 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     /// The kinds every layout keeps where `buttons` say how the platform
     /// stands the window's.
     internal static IEnumerable<LayoutPieceKind> Required(WindowButtonsRule buttons) =>
-        LayoutPieceKind.All.Where(kind => kind.IsRequired && buttons.Offers(kind));
+        LayoutPieceKind.All.Where(buttons.Keeps);
 
     /// Whether a page's prompts have a place to ask from in the window's
     /// chrome.

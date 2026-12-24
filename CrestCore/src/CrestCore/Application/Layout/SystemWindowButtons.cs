@@ -23,6 +23,10 @@ internal sealed class SystemWindowButtons : WindowButtonsRule {
     public override bool Offers(LayoutPieceKind kind) => kind != LayoutPieceKind.WindowButtons && kind != LayoutPieceKind.AppMenu
         && kind != LayoutPieceKind.PinnedExtensions;
 
+    /// The open tabs, but not what plays: a Mac's piece also tells of an
+    /// update, which iPhone and iPad leave to the App Store.
+    public override bool Keeps(LayoutPieceKind kind) => kind != LayoutPieceKind.Widgets && base.Keeps(kind);
+
     /// None: no piece of the layout is the window's buttons.
     public override LayoutProblem? Problem(DeviceLayout layout) => null;
 

@@ -50,7 +50,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     namespace: configuration.isPromotionSource ? configuration.promotionNamespace : nil,
                     usesNativeNavigationTransition:
                         configuration.capabilities.usesNativeNavigationTransition,
-                    isEnabled: configuration.isPromotionSource
+                    isEnabled: configuration.isPromotionSource,
+                    outset: glowOutset
                 )
             )
             .padding(.horizontal, configuration.surfaceHorizontalInset)
@@ -123,6 +124,13 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
             // has the press.
             sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
         }
+    }
+
+    /// The room the row's glow takes past it while it is selected. A card
+    /// draws none.
+    private var glowOutset: CGFloat {
+        configuration.card == nil && BrowserDeviceAppearanceStore.shared.tabs.pinGlow > 0
+            ? BrowserTabSelectionGlow.outset : 0
     }
 
     private var usesMatchedGeometryPromotion: Bool {

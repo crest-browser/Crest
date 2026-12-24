@@ -11,8 +11,9 @@ struct MobileLayoutSpaces: View {
 
     // MARK: - Variables
 
-    /// Whether the piece has a line of a side to itself, which it fills as the
-    /// sidebar's own switcher does.
+    /// Whether the piece has a line of a side to itself, which the Spaces
+    /// start at its leading edge, as in a row, and scroll along once they
+    /// don't fit.
     let isLine: Bool
     let name: MobileLayoutPieceSummary
     let context: MobileLayoutPieceContext
@@ -27,9 +28,20 @@ struct MobileLayoutSpaces: View {
             + 2 * CrestSpaceIconPickerMetrics.trackPadding
     }
 
+    /// The width of a line's Spaces side by side, rather than spread over it.
+    private var lineWidth: CGFloat {
+        let appearance = BrowserDeviceAppearanceStore.shared
+        let style: CrestSpaceIconPickerStyle = appearance.shownSpaceIcons.showsDots ? .touch.dotted() : .touch
+        let scale = appearance.spaceIconSizing.largestScale(chosen: appearance.spaceIconScale)
+        return style.scaled(by: scale).contentWidth(spaceCount: context.browser.availableSpaces.count)
+            + 2 * BrowserSpaceSwitcherLayout.scrollingTrackHorizontalInset
+    }
+
     var body: some View {
         if isLine {
             switcher
+                .frame(maxWidth: lineWidth)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else if fullWidth > MobileLayoutButtonLook.size.width {
             MobileLayoutFoldingPiece(fullWidth: fullWidth) {
                 switcher

@@ -4,7 +4,7 @@ namespace CrestCore.Application;
 
 /// Where a platform's windows stand their own close, minimize and zoom
 /// buttons, and what that asks of a layout: which kinds of piece it may
-/// hold, which of them leads the window's top edge, and where that piece may
+/// hold and which it keeps, which of them leads the window's top edge, and where that piece may
 /// stand. A platform names its rule (`DevicePlatform.WindowButtons`), so
 /// nothing else asks which platform it lays out for.
 internal abstract class WindowButtonsRule {
@@ -51,6 +51,14 @@ internal abstract class WindowButtonsRule {
     /// How the buttons stand in the window `pass` lays out, or null where the
     /// layout's own piece stands for them or the window shows none.
     public abstract WindowButtonsPlacement? Stand(WindowLayoutPass pass);
+
+    #endregion
+
+    #region Virtual Methods
+
+    /// Whether every layout keeps a piece of `kind`, so a person can't take
+    /// it out.
+    public virtual bool Keeps(LayoutPieceKind kind) => kind.IsRequired && Offers(kind);
 
     #endregion
 }

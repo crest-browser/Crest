@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Types
@@ -177,6 +179,9 @@ public sealed class LayoutPieceKind {
 
     /// Whether every layout keeps exactly one, where the platform offers it.
     public bool IsRequired => Missing is not null;
+
+    /// Whether every layout a person arranges by touch keeps one.
+    public bool IsRequiredByTouch => WindowButtonsRule.System.Keeps(this);
 
     /// The rule a layout without the piece breaks, or null for a piece a
     /// layout may leave out.

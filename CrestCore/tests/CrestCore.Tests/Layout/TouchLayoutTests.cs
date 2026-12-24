@@ -11,6 +11,9 @@ namespace CrestCore.Tests;
 /// device keeps, a starting layout and the look it brings are one step, and a
 /// side is never narrower than its buttons nor under the window's own.
 public sealed class TouchLayoutTests {
+    private static readonly LayoutEditFacts Facts = new(ColumnGap: LayoutGrid.DesignedGap,
+        new LayoutPinRows(Requested: 4, MinimumTileWidth: 48, TileSpacing: 8, TileInset: 0));
+
     private static CrestApp App(DevicePlatform platform) => new(new AppConfiguration(null, platform));
 
     /// Where each part of `layout` stands: the pieces that are it.
@@ -52,6 +55,23 @@ public sealed class TouchLayoutTests {
                 }
             }
         }
+    }
+
+    [Fact]
+    public void NowPlayingLeavesATouchLayoutAndStaysGoneWhileTheOpenTabsCannot() {
+        using var app = App(DevicePlatform.Mobile);
+        var shown = Layout(app.Send(new AdoptTouchLayout(HasSystemColumn: true)));
+        var playing = shown.Pieces().Single(piece => piece.Kind == LayoutPieceKind.Widgets);
+        var without = Layout(app.Send(new ChangeDeviceLayout(new RemoveLayoutPiece(playing.Id), Facts, shown.Revision)));
+        Assert.DoesNotContain(without.Pieces(), piece => piece.Kind == LayoutPieceKind.Widgets);
+        Assert.Null(app.Query(new CheckDeviceLayout(without)).Problem);
+        var saved = DeviceLayoutDocument.Write(without, DeviceLayoutItems.None, kept: null, WindowButtonsRule.System);
+        Assert.Equal(without, DeviceLayoutDocument.Read(saved!, WindowButtonsRule.System).Layout);
+
+        Assert.False(LayoutPieceKind.Widgets.IsRequiredByTouch);
+        Assert.True(LayoutPieceKind.OpenTabs.IsRequiredByTouch);
+        // The Mac's Software Update shows among its widgets, so those stay.
+        Assert.Contains(LayoutPieceKind.Widgets, DeviceLayout.Required(DevicePlatform.Desktop.WindowButtons));
     }
 
     [Fact]

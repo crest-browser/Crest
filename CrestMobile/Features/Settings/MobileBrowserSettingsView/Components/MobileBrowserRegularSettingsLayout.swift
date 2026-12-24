@@ -54,6 +54,7 @@ struct MobileBrowserRegularSettingsLayout: View {
                     list
                 }
             }
+            .modifier(MobileSettingsRailMargin())
             .toolbar(removing: .sidebarToggle)
         }
         .navigationSplitViewStyle(.balanced)
@@ -126,5 +127,30 @@ struct MobileBrowserRegularSettingsLayout: View {
         } set: {
             state.show($0)
         }
+    }
+}
+
+/// Keeps a form's cards off the page's edge beside a rail of controls. The form
+/// runs under the rail, and the system ends its cards where the rail's safe
+/// area starts, with no margin of their own.
+private struct MobileSettingsRailMargin: ViewModifier {
+    // MARK: - Variables
+
+    @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @State private var railEdges: Edge.Set = []
+
+    // MARK: - Actions - Drawing
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaPadding(controlPlacement.runsDownSide ? railEdges : [], CrestSpacing.extraLarge)
+            .onGeometryChange(for: Edge.Set.self) { proxy in
+                var edges: Edge.Set = []
+                if proxy.safeAreaInsets.leading > 0 { edges.insert(.leading) }
+                if proxy.safeAreaInsets.trailing > 0 { edges.insert(.trailing) }
+                return edges
+            } action: {
+                railEdges = $0
+            }
     }
 }

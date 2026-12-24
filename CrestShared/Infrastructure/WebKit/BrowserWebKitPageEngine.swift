@@ -67,10 +67,8 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     @ObservationIgnored private var stoppedHistory: StoppedHistory?
     /// WebKit can report a stopped load's failure before its replacement starts.
     @ObservationIgnored private weak var supersededStoppedNavigation: WKNavigation?
-    #if os(macOS)
-        @ObservationIgnored private var closeCompletion: (@MainActor (Bool) -> Void)?
-        @ObservationIgnored private var closeTimeout: Task<Void, Never>?
-    #endif
+    @ObservationIgnored private var closeCompletion: (@MainActor (Bool) -> Void)?
+    @ObservationIgnored private var closeTimeout: Task<Void, Never>?
 
     /// The binding's page this port serves, which stages links through the
     /// core.
@@ -342,34 +340,56 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
         knownMediaActivity = activity
         return true
     }
-    #if os(macOS)
-        // MARK: - Actions - Closing
 
-        /// Asks the page's beforeunload handlers whether it may close. WebKit runs
-        /// them for an embedder close only through `_tryClose`, which answers
-        /// immediately when no document in the process needs the event, and
-        /// otherwise ends in `webViewDidClose` or a beforeunload panel the person
-        /// can decline. Approval leaves the page alive; the caller releases it.
-        func prepareToClose(completion: @escaping @MainActor (Bool) -> Void) {
-            let selector = NSSelectorFromString("_tryClose")
-            guard closeCompletion == nil else {
-                completion(false)
-                return
-            }
-            guard webView.responds(to: selector) else {
-                completion(true)
-                return
-            }
-            typealias TryClose = @convention(c) (AnyObject, Selector) -> Bool
-            let tryClose = unsafeBitCast(webView.method(for: selector), to: TryClose.self)
-            if tryClose(webView, selector) {
-                completion(true)
-                return
-            }
-            closeCompletion = completion
-            scheduleCloseTimeout()
+    // MARK: - Actions - Closing
+
+    /// Asks the page's beforeunload handlers whether it may close. WebKit runs
+    /// them for an embedder close only through `_tryClose`, which answers
+    /// immediately when no document in the process needs the event, and
+    /// otherwise ends in `webViewDidClose` or a beforeunload panel the person
+    /// can decline. Approval leaves the page alive; the caller releases it.
+    func prepareToClose(completion: @escaping @MainActor (Bool) -> Void) {
+        guard closeCompletion == nil else {
+            completion(false)
+            return
         }
+        closeCompletion = completion
+        #if os(iOS)
+            wakeToClose()
+        #else
+            tryClose()
+        #endif
+    }
 
+    #if os(iOS)
+        /// Wakes the page's process, then asks. iOS suspends the process of a
+        /// page out of view, as every page is under the tab list, and WebKit
+        /// takes one that says nothing for a moment to agree to close. A page
+        /// that doesn't wake in a second is asked anyway.
+        private func wakeToClose() {
+            closeTimeout?.cancel()
+            let wake = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                self?.tryClose()
+            }
+            closeTimeout = wake
+            webView.evaluateJavaScript("0") { [weak self] _, _ in
+                guard !wake.isCancelled, self?.closeTimeout == wake else { return }
+                wake.cancel()
+                self?.tryClose()
+            }
+        }
+    #endif
+
+    private func tryClose() {
+        let selector = NSSelectorFromString("_tryClose")
+        guard webView.responds(to: selector) else { return finishClose(true) }
+        typealias TryClose = @convention(c) (AnyObject, Selector) -> Bool
+        let tryClose = unsafeBitCast(webView.method(for: selector), to: TryClose.self)
+        if tryClose(webView, selector) { finishClose(true) } else { scheduleCloseTimeout() }
+    }
+
+    #if os(macOS)
         /// Closes WebKit's page once its owner has let it go, so nothing loads,
         /// commits or plays in it again, whoever still holds the web view. A page
         /// left open keeps running its scripts, and WebKit commits a navigation
@@ -387,42 +407,42 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
                 unsafeBitCast(webView.method(for: selector), to: Close.self)(webView, selector)
             }
         }
-
-        /// The person is deciding; a prompt has no time limit.
-        func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
-
-        /// Staying ends the close here: WebKit sends nothing more. Leaving still
-        /// waits for WebKit's close callback.
-        func beforeUnloadPanelDidFinish(leaving: Bool) {
-            guard closeCompletion != nil else { return }
-            if leaving { scheduleCloseTimeout() } else { finishClose(false) }
-        }
-
-        /// Returns true when the callback answers this port's own close request,
-        /// so it must not be treated as the page calling `window.close()`.
-        func webViewDidClose() -> Bool {
-            guard closeCompletion != nil else { return false }
-            finishClose(true)
-            return true
-        }
-
-        // WebKit already closes after its own short timeout when the web process
-        // does not answer; this only guards against a callback that never comes.
-        private func scheduleCloseTimeout() {
-            closeTimeout?.cancel()
-            closeTimeout = Task { @MainActor [weak self] in
-                do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                self?.finishClose(true)
-            }
-        }
-
-        private func finishClose(_ allowed: Bool) {
-            closeTimeout?.cancel()
-            closeTimeout = nil
-            let completion = closeCompletion
-            closeCompletion = nil
-            completion?(allowed)
-        }
     #endif
+
+    /// The person is deciding; a prompt has no time limit.
+    func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
+
+    /// Staying ends the close here: WebKit sends nothing more. Leaving still
+    /// waits for WebKit's close callback.
+    func beforeUnloadPanelDidFinish(leaving: Bool) {
+        guard closeCompletion != nil else { return }
+        if leaving { scheduleCloseTimeout() } else { finishClose(false) }
+    }
+
+    /// Returns true when the callback answers this port's own close request,
+    /// so it must not be treated as the page calling `window.close()`.
+    func webViewDidClose() -> Bool {
+        guard closeCompletion != nil else { return false }
+        finishClose(true)
+        return true
+    }
+
+    // WebKit already closes after its own short timeout when the web process
+    // does not answer; this only guards against a callback that never comes.
+    private func scheduleCloseTimeout() {
+        closeTimeout?.cancel()
+        closeTimeout = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            self?.finishClose(true)
+        }
+    }
+
+    private func finishClose(_ allowed: Bool) {
+        closeTimeout?.cancel()
+        closeTimeout = nil
+        let completion = closeCompletion
+        closeCompletion = nil
+        completion?(allowed)
+    }
 
 }

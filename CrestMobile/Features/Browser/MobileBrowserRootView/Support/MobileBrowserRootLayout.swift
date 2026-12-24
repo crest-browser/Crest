@@ -60,8 +60,9 @@ enum MobileBrowserRootLayout {
     static let displayEdgeMargin: CGFloat = 20
 
     /// How far chrome that starts in a corner of the display stands from its
-    /// top edge, so a rounded corner as large as iPhone Duo's clears it.
-    static let displayCornerClearance: CGFloat = 40
+    /// top edge. Its own rounded shape, a little in from the side, then clears
+    /// a corner as large as iPhone Duo's.
+    static let displayCornerClearance: CGFloat = 18
 
     static let compactOverlayTopPadding = CrestSpacing.medium
     static let regularOverlayTopPadding: CGFloat = 18

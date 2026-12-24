@@ -19,7 +19,7 @@ struct MobileLayoutRemoveBadge: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        if session.carried == nil, let place = session.picked, !place.piece.kind.isRequired,
+        if session.carried == nil, let place = session.picked, !place.piece.kind.isRequiredByTouch,
             let frame = ground.frame(among: session.pickedFrames, along: place.edge)
         {
             let corner = corner(of: frame)

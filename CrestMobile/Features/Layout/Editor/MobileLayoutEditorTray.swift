@@ -70,7 +70,7 @@ struct MobileLayoutEditorTray: View {
 
     private var header: some View {
         let history = model.history
-        return HStack(spacing: 0) {
+        return HStack(spacing: CrestSpacing.extraSmall) {
             MobileLayoutEditorTitle()
             Spacer(minLength: CrestSpacing.small)
             Button("Undo", systemImage: "arrow.uturn.backward") {
@@ -90,7 +90,8 @@ struct MobileLayoutEditorTray: View {
                 .padding(.leading, CrestSpacing.small)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.crestIcon(diameter: CrestLayout.touchHitTarget))
+        .font(CrestTypography.touchControlGlyph)
+        .buttonStyle(CrestGlassButtonStyle(diameter: CrestLayout.minimumHitTarget, wearsGlass: false))
         .padding(.leading, Self.inset)
         .padding(.trailing, CrestSpacing.medium)
         .frame(height: Self.headerHeight)

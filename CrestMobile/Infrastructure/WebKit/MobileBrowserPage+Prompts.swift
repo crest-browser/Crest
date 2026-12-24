@@ -27,8 +27,7 @@ extension MobileBrowserPage: BrowserPromptPresenting {
     }
 }
 
-/// Each kind of script dialog, shown as an alert over the window. A page
-/// asking before it unloads is a confirmation like any other.
+/// Each kind of script dialog, shown as an alert over the window.
 extension MobileBrowserPage: BrowserScriptDialogPresenting {
     func presentAlert(
         _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
@@ -68,6 +67,8 @@ extension MobileBrowserPage: BrowserScriptDialogPresenting {
         _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
         dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
-        presentConfirm(question, request: request, display: nil, dismissal: dismissal, reply: reply)
+        dialogPresenter.presentBeforeUnload(request: request, display: display, dismissal: dismissal) {
+            reply($0, nil)
+        }
     }
 }

@@ -92,6 +92,33 @@ struct MobileBrowserDialogPresenter {
         present(alert, dismissal: dismissal) { completion(false) }
     }
 
+    /// Asks whether to leave a page that may lose what was typed into it. Stay
+    /// is the cancel, so nothing but Leave loses it.
+    func presentBeforeUnload(
+        request: URLRequest,
+        display: PromptDisplay? = nil,
+        dismissal: BrowserPromptDismissal? = nil,
+        completion: @escaping @MainActor @Sendable (Bool) -> Void
+    ) {
+        let alert = UIAlertController(
+            title: display?.title ?? String(localized: PromptLabel.leavePageQuestion.text),
+            message: display?.paragraphs.first
+                ?? PromptLabel.unsavedChanges.formatted(Self.sourceLabel(for: request)),
+            preferredStyle: .alert
+        )
+        alert.addAction(
+            UIAlertAction(
+                title: display?.actions.first(where: \.answersEscape)?.title
+                    ?? String(localized: PromptLabel.stayOnPage.text), style: .cancel
+            ) { _ in completion(false) })
+        alert.addAction(
+            UIAlertAction(
+                title: display?.actions.first(where: \.isDefault)?.title
+                    ?? String(localized: PromptLabel.leavePage.text), style: .destructive
+            ) { _ in completion(true) })
+        present(alert, dismissal: dismissal) { completion(false) }
+    }
+
     func presentPrompt(
         message: String,
         defaultText: String?,
