@@ -143,12 +143,11 @@ public sealed record DimmedSpacesAnswer(IReadOnlyList<DimmedSpace> Spaces);
 /// one draws, each running along a line the way the Background does.
 public sealed record SetupRoomPaint(DrawnFill OverParchment, DrawnFill OverSlate);
 
-/// The colors a favicon is seen in, as the Mac's `BrowserFaviconPalette` with the site's
-/// theme preferred: <see cref="Ring"/> is the color a pinned tab rings in, the page's theme color
-/// when it is distinctive and otherwise the icon's own primary color, or none when neither is
-/// known; <see cref="Prominent"/> are the icon's colors that each cover at least a tenth of it, the
-/// one covering most first, which a pinned tab's plate reads, or none for an icon with nothing
-/// drawn.
+/// The colors a favicon is seen in: <see cref="Ring"/> is the color a pinned tab rings in, the
+/// page's theme color when it is distinctive and otherwise the icon's own primary color, or none
+/// when neither is known; <see cref="Prominent"/> are the icon's colors that each cover at least a
+/// tenth of it, the one covering most first, which <see cref="PinnedIconPlate"/> reads, or none for
+/// an icon with nothing drawn.
 public sealed record FaviconPalette(TabIconAccent? Ring, IReadOnlyList<TabIconAccent> Prominent);
 
 #endregion

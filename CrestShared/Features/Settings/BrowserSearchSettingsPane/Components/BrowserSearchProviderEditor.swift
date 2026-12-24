@@ -170,10 +170,10 @@ struct BrowserSearchProviderEditor: View {
         guard draft.builtIn == nil, !draft.choseColor, let profileID, !host.isEmpty,
             let page = URL(string: "https://\(host)/"),
             let data = await BrowserFaviconFallbackLoader.shared.data(for: page, profileID: profileID),
-            let palette = BrowserFaviconPaletteExtractor().palette(imageData: data),
+            let main = await BrowserFaviconPaletteLoader.shared.palette(for: data)?.ring,
             !Task.isCancelled, !draft.choseColor
         else { return }
-        draft.color = BrandColor(red: palette.primary.red, green: palette.primary.green, blue: palette.primary.blue)
+        draft.color = BrandColor(red: main.red, green: main.green, blue: main.blue)
     }
 }
 

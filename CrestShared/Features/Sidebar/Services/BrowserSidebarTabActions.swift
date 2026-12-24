@@ -36,7 +36,7 @@ struct BrowserSidebarTabActions {
         @MainActor (
             UUID,
             BrowserSpaceRuntimeAssignment
-        ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+        ) async -> (data: Data, iconAccent: TabIconAccent?)?
 
     init(
         assignment: BrowserSpaceRuntimeAssignment,
@@ -48,7 +48,7 @@ struct BrowserSidebarTabActions {
             @escaping @MainActor (
                 UUID,
                 BrowserSpaceRuntimeAssignment
-            ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+            ) async -> (data: Data, iconAccent: TabIconAccent?)?
     ) {
         self.assignment = assignment
         self.browser = browser

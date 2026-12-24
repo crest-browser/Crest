@@ -39,8 +39,8 @@ struct PinnedTabTile: View {
             isSelected: isSelected,
             isLoaded: loaded,
             siteTheme: tab.iconMode.followsPage
-                ? (grid.siteThemeAccent(runtimeAssignment) ?? tab.iconTint)
-                : tab.iconTint,
+                ? (grid.siteThemeAccent(runtimeAssignment) ?? tab.iconAccent)
+                : tab.iconAccent,
             select: {
                 guard isCurrentAndUnlocked else { return }
                 // The touch-up that ends a lift also reaches this button;

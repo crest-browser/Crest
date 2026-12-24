@@ -108,6 +108,13 @@ internal readonly record struct PerceptualColor {
         return CuspLightnesses[below] + (CuspLightnesses[above] - CuspLightnesses[below]) * (position - Math.Floor(position));
     }
 
+    /// How far apart two colors look: their distance in OKLab.
+    internal static double Distance(BrandColor first, BrandColor second) {
+        var (firstLightness, firstA, firstB) = Oklab(first);
+        var (secondLightness, secondA, secondB) = Oklab(second);
+        return double.Hypot(double.Hypot(firstLightness - secondLightness, firstA - secondA), firstB - secondB);
+    }
+
     /// Whether `degrees` of hue, from 0 up to 360, is one that turns to mud when dark.
     internal static bool IsWarm(double degrees) => degrees is >= FirstWarmDegree and <= LastWarmDegree;
 

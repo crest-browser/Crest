@@ -893,7 +893,7 @@ final class MobileBrowserPage: NSObject {
         await faviconSession.pull()
     }
 
-    var siteThemeIconAccent: BrowserTabIconAccent? {
+    var siteThemeIconAccent: TabIconAccent? {
         guard let themeColor else { return nil }
         var red: CGFloat = 0
         var green: CGFloat = 0
@@ -902,8 +902,8 @@ final class MobileBrowserPage: NSObject {
         guard themeColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha),
             alpha > 0
         else { return nil }
-        return BrowserTabIconAccent(
-            red: Double(red),
+        return TabIconAccent(
+            clampingRed: Double(red),
             green: Double(green),
             blue: Double(blue)
         )

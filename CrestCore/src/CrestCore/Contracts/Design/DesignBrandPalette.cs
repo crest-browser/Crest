@@ -70,7 +70,7 @@ public sealed class DesignBrandPalette {
     public DesignRgb Color { get; }
 
     /// The color as a Space's look and a Settings tile hold one.
-    internal BrandColor Brand => new(Color.Red / 255.0, Color.Green / 255.0, Color.Blue / 255.0);
+    internal BrandColor Brand => Color.Brand;
 
     #endregion
 

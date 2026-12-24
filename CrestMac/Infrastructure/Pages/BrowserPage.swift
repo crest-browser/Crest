@@ -323,12 +323,12 @@ final class BrowserPage: NSObject {
         }
     }
 
-    var siteThemeIconAccent: BrowserTabIconAccent? {
+    var siteThemeIconAccent: TabIconAccent? {
         guard let color = themeColor?.usingColorSpace(.sRGB), color.alphaComponent > 0 else {
             return nil
         }
-        return BrowserTabIconAccent(
-            red: Double(color.redComponent),
+        return TabIconAccent(
+            clampingRed: Double(color.redComponent),
             green: Double(color.greenComponent),
             blue: Double(color.blueComponent)
         )

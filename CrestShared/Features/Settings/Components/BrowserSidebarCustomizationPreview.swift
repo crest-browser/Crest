@@ -89,7 +89,7 @@ private final class BrowserAppearancePreviewState {
         permissionCenter: BrowserSitePermissionCenter())
     /// The color each sample site would hand its pin, keyed the way the shipping
     /// sidebar asks for it.
-    private let siteAccents: [UUID: BrowserTabIconAccent]
+    private let siteAccents: [UUID: TabIconAccent]
 
     init() {
         let folder = FolderState.Seed(title: String(localized: "Example folder"), symbol: "book.closed")
@@ -102,16 +102,16 @@ private final class BrowserAppearancePreviewState {
         let recipes = TabState.Seed(
             title: String(localized: "Recipes"), url: URL(string: "https://preview.invalid/recipes"),
             symbol: "fork.knife", placement: .saved)
-        let pinSources: [(String, String, BrowserTabIconAccent)] = [
-            ("Calendar", "calendar", BrowserTabIconAccent(red: 0.93, green: 0.30, blue: 0.24)),
-            ("Mail", "envelope.fill", BrowserTabIconAccent(red: 0.20, green: 0.52, blue: 0.96)),
-            ("Music", "music.note", BrowserTabIconAccent(red: 0.98, green: 0.28, blue: 0.52)),
-            ("Books", "book.fill", BrowserTabIconAccent(red: 0.96, green: 0.60, blue: 0.14)),
+        let pinSources: [(String, String, TabIconAccent)] = [
+            ("Calendar", "calendar", TabIconAccent(red: 0.93, green: 0.30, blue: 0.24)),
+            ("Mail", "envelope.fill", TabIconAccent(red: 0.20, green: 0.52, blue: 0.96)),
+            ("Music", "music.note", TabIconAccent(red: 0.98, green: 0.28, blue: 0.52)),
+            ("Books", "book.fill", TabIconAccent(red: 0.96, green: 0.60, blue: 0.14)),
         ]
         let pins = pinSources.map { title, symbol, accent in
             TabState.Seed(
                 title: title, url: URL(string: "https://preview.invalid/" + title.lowercased()), symbol: symbol,
-                iconAccent: TabIconAccent(red: accent.red, green: accent.green, blue: accent.blue), placement: .pinned)
+                iconAccent: accent, placement: .pinned)
         }
         let notes = TabState.Seed(
             title: String(localized: "Meeting notes"), url: URL(string: "https://preview.invalid/notes"),
@@ -170,7 +170,7 @@ private final class BrowserAppearancePreviewState {
         }
     }
 
-    var siteThemeAccent: @Sendable (BrowserTabRuntimeAssignment) -> BrowserTabIconAccent? {
+    var siteThemeAccent: @Sendable (BrowserTabRuntimeAssignment) -> TabIconAccent? {
         { [siteAccents] assignment in siteAccents[assignment.tabID] }
     }
 

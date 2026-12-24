@@ -2,8 +2,18 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-extension BrowserFaviconPaletteExtractor {
-    func palette(imageData: Data) -> BrowserFaviconPalette? {
+extension FaviconColors {
+    // MARK: - Types
+
+    private enum DecodingMetrics {
+        static let maximumSampleDimension = 64
+    }
+
+    // MARK: - Initializers
+
+    /// The question about the icon in `imageData` by itself, sampled as small
+    /// as the core reads icons, or nil where ImageIO can't decode it.
+    init?(imageData: Data) {
         guard
             let source = CGImageSourceCreateWithData(
                 imageData as CFData,
@@ -41,15 +51,13 @@ extension BrowserFaviconPaletteExtractor {
         else { return nil }
         context.interpolationQuality = .low
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        unpremultiply(&pixels)
-        return palette(rgbaPixels: pixels, width: width, height: height)
+        Self.unpremultiply(&pixels)
+        self.init(rgbaPixels: Data(pixels), width: width, height: height, siteTheme: nil)
     }
 
-    private enum DecodingMetrics {
-        static let maximumSampleDimension = 64
-    }
+    // MARK: - Actions - Decoding
 
-    private func unpremultiply(_ pixels: inout [UInt8]) {
+    private static func unpremultiply(_ pixels: inout [UInt8]) {
         for offset in stride(from: 0, to: pixels.count, by: 4) {
             let alpha = Int(pixels[offset + 3])
             guard alpha > 0, alpha < 255 else { continue }

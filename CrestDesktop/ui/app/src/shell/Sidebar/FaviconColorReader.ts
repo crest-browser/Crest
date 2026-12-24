@@ -16,7 +16,7 @@ interface DecodedIcon {
 /**
  * Reads each favicon's colors from the core (`FaviconColors`) and caches them
  * by icon and site theme, matching the Mac's `BrowserFaviconPaletteLoader` and
- * `FaviconPaletteExtractor+ImageIO`. Decodes an icon into at most 64x64
+ * `FaviconColors+ImageIO`. Decodes an icon into at most 64x64
  * straight-alpha RGBA pixels, asks the core once per distinct pixel artwork and
  * theme, and never computes a color itself.
  */
@@ -29,7 +29,7 @@ export class FaviconColorReader {
     /** The fallback side when an image has no intrinsic dimensions, such as a viewBox-only SVG. */
     private static readonly defaultDimension = 32;
 
-    /** The longest side an icon is sampled at, matching `FaviconPaletteExtractor+ImageIO`'s `maximumSampleDimension`. */
+    /** The longest side an icon is sampled at, matching `FaviconColors+ImageIO`'s `maximumSampleDimension`. */
     private static readonly maximumDimension = 64;
 
     private static readonly empty: FaviconPalette = { ring: null, prominent: [] };

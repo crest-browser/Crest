@@ -272,7 +272,7 @@ extension BrowserPageOwner {
         host.residentTabIDs.contains(assignment.tabID) && host.page(matching: assignment) != nil
     }
 
-    func siteThemeIconAccent(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabIconAccent? {
+    func siteThemeIconAccent(matching assignment: BrowserTabRuntimeAssignment) -> TabIconAccent? {
         host.page(matching: assignment)?.siteThemeIconAccent
     }
 
@@ -316,7 +316,7 @@ extension BrowserPageOwner {
 
     func pullFavicon(
         for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
-    ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)? {
+    ) async -> (data: Data, iconAccent: TabIconAccent?)? {
         await host.pullFavicon(for: tabID, matching: assignment)
     }
 

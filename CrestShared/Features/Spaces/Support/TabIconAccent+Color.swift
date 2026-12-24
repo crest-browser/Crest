@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension BrowserTabIconAccent {
+extension TabIconAccent {
     var color: Color {
         Color(.sRGB, red: red, green: green, blue: blue)
     }

@@ -42,7 +42,7 @@ struct BrowserTabStatusSource {
     var audioSpectrum: BrowserAudioSpectrumFeed? { context.audioSpectrum(of: tabID) }
 
     /// The color the tab's page declares for itself, when it declares one.
-    var siteTheme: BrowserTabIconAccent? { context.siteThemeAccent(of: tabID) }
+    var siteTheme: TabIconAccent? { context.siteThemeAccent(of: tabID) }
 
     /// The icon the tab wears, whose colors stand in for a page that declares
     /// none.
