@@ -192,18 +192,8 @@ export class SidebarInput {
     public releasePins(pins: readonly string[], remaining: SelectedTabs): void {
         const selection = this.sidebar.selection;
         if (this.liftRevision === null || selection.changedSince(this.liftRevision)) return;
-        const current = selection.current;
-        const release = new Set(pins.map(SidebarItem.tab));
-        const items = new Set([...current.items].filter((item) => !release.has(item)));
         const member = remaining.members[0];
-        const first = member ? SidebarItem.tab(member.id) : null;
-        selection.select({
-            ...current,
-            items,
-            rangeBase: null,
-            anchor: current.anchor && release.has(current.anchor) ? first : current.anchor,
-            focused: current.focused && release.has(current.focused) ? first : current.focused,
-        });
+        selection.letGo(pins.map(SidebarItem.tab), member ? SidebarItem.tab(member.id) : null);
         this.liftRevision = selection.revision;
         this.shaken = new Set(pins);
     }
@@ -305,7 +295,7 @@ export class SidebarInput {
             else selection.selectAll();
             return true;
         }
-        const { focused, anchor } = selection.current;
+        const { focused } = selection.current;
         const rowItem = onRow ? this.selectionItemAt(active) : undefined;
         const commandItem = rowItem ?? focused;
         if (key.control && !key.shift && commandItem) {
@@ -319,21 +309,15 @@ export class SidebarInput {
                         : null;
             if (action && this.batch(commandItem, action)) return true;
         }
-        const units = selection.units;
         const moves: readonly number[] = [keys.left, keys.up, keys.right, keys.down, keys.home, keys.end];
-        if (moves.includes(key.code) && units.length) {
-            const at = Math.max(0, selection.position(rowItem ?? focused ?? anchor));
+        if (moves.includes(key.code) && selection.units.length) {
+            // The keyboard is still on the row before until the last step lands, so go on from the focus it leaves.
+            const from = selection.isStepping ? null : (rowItem ?? null);
             const backwards = key.code === keys.left || key.code === keys.up || key.code === keys.home;
-            const edge = key.control || key.code === keys.home || key.code === keys.end;
-            const index = edge
-                ? backwards
-                    ? 0
-                    : units.length - 1
-                : Math.min(Math.max(at + (backwards ? -1 : 1), 0), units.length - 1);
-            const unit = units[index];
-            if (key.shift) selection.click(unit[0], key.control && !edge, true, rowItem ?? this.active);
-            else selection.selectForKeyboard(unit[0]);
-            this.sidebar.elements.focus(unit);
+            const toEdge = key.control || key.code === keys.home || key.code === keys.end;
+            void selection.step(from, backwards, toEdge, key.shift, this.active).then((unit) => {
+                if (unit) this.sidebar.elements.focus(unit);
+            });
             return true;
         }
         if (onRow || key.code !== keys.enter || !focused) return false;

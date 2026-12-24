@@ -105,20 +105,10 @@ extension BrowserTabSelectionKey.Press {
     @MainActor
     fileprivate func move(backwards: Bool, toEdge: Bool = false) -> Bool {
         guard !units.isEmpty else { return false }
-        let current =
-            units.firstIndex { $0.contains(selection.focusedItem ?? selection.anchorItem ?? units[0][0]) } ?? 0
-        let edge = toEdge || modifiers.contains(.command)
-        let shift = modifiers.contains(.shift)
-        let index =
-            edge ? (backwards ? 0 : units.count - 1) : min(max(current + (backwards ? -1 : 1), 0), units.count - 1)
-        guard shift else {
-            selection.selectForKeyboard(units[index][0], units: units)
-            return true
-        }
-        selection.click(
-            units[index][0], units: units, shift: true,
-            activeItem: assignment.flatMap { browser.selectedTabID(in: $0.spaceID) }.map(BrowserSelectionItemID.tab),
-            byKeys: true)
+        selection.step(
+            backwards: backwards, toEdge: toEdge || modifiers.contains(.command), shift: modifiers.contains(.shift),
+            units: units,
+            activeItem: assignment.flatMap { browser.selectedTabID(in: $0.spaceID) }.map(BrowserSelectionItemID.tab))
         return true
     }
 

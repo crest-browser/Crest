@@ -22,7 +22,7 @@ extension BrowserSidebarListContext {
                 spaceAccess: model.spaceAccess),
             capabilities: BrowserInteractionCapabilities(),
             select: { [model] tabID in
-                browser.tabMultiSelection.click(tabID, units: BrowserSidebarSelection.itemUnits(in: browser))
+                browser.tabMultiSelection.click(.tab(tabID), units: BrowserSidebarSelection.itemUnits(in: browser))
                 browser.selectTab(tabID)
                 model.pages.select()
             },

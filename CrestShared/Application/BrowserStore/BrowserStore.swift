@@ -19,7 +19,7 @@ final class BrowserStore {
     /// A rule refusing an intent is never one.
     var localSyncErrorDescription: String?
     let workspaceKind: WorkspaceKind
-    let tabMultiSelection = BrowserTabMultiSelection()
+    let tabMultiSelection: BrowserTabMultiSelection
     let family: BrowserStoreFamily
     /// What this window's Library lists show.
     @ObservationIgnored let libraryLists: BrowserUtilityListModel
@@ -102,6 +102,7 @@ final class BrowserStore {
         windowID = opening.id
         self.linkPreferences = linkPreferences ?? BrowserLinkPreferenceStore(core: core)
         self.core = core
+        tabMultiSelection = BrowserTabMultiSelection(core: core)
         passwords = BrowserPasswords(
             credentialVault: credentialVault, family: family, isPrivateBrowsing: workspaceKind.isPrivate, core: core)
         self.workspaceKind = workspaceKind

@@ -302,7 +302,7 @@ struct SpaceSidebarBrowsingContent: View {
     private func activate(_ tabID: UUID) {
         guard bringUpSpace() else { return }
         browser.tabMultiSelection.click(
-            tabID,
+            .tab(tabID),
             units: BrowserSidebarSelection.itemUnits(in: browser))
         // Select the tab before presenting its page.
         browser.selectTab(tabID)

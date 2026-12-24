@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 /// Window-local selection, separate from the tab whose page is active. The
-/// core never sees it; it is this window's sidebar state. Each item's
+/// core says what each click and key picks; the picks are this window's own
+/// and it keeps none of them. Each item's
 /// membership is observed on its own, so selecting a row redraws that row and
 /// no list, and a row asks whether the selection is engaged only while it is
 /// selected. Every value is stored before it is announced; see
@@ -12,6 +13,7 @@ import Observation
 final class BrowserTabMultiSelection {
     // MARK: - Variables
 
+    @ObservationIgnored private let core: CrestCore
     /// Which items are selected, each observed on its own.
     @ObservationIgnored private let members = ObservedSet<BrowserSelectionItemID>()
     /// Advances with every change of which items are selected, for the few
@@ -88,6 +90,12 @@ final class BrowserTabMultiSelection {
     /// went with.
     @ObservationIgnored private var released: (items: Set<BrowserSelectionItemID>, revision: Int)?
 
+    // MARK: - Initializers
+
+    init(core: CrestCore) {
+        self.core = core
+    }
+
     // MARK: - Actions - Reading
 
     /// Whether the selection holds the item while it is engaged. Reading it
@@ -101,54 +109,36 @@ final class BrowserTabMultiSelection {
 
     /// A shift click ranges from the anchor, or from `activeItem` when no
     /// anchor is set, such as right after a tab was opened or activated.
-    /// `byKeys` says the arrow keys chose the item as a click would.
     func click(
         _ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]], command: Bool = false, shift: Bool = false,
-        activeItem: BrowserSelectionItemID? = nil, byKeys: Bool = false
+        activeItem: BrowserSelectionItemID? = nil
     ) {
-        guard let target = units.firstIndex(where: { $0.contains(id) }) else { return }
+        guard units.contains(where: { $0.contains(id) }) else { return }
         interactionRevision &+= 1
-        if command || shift { forgetPressAway(from: activeItem, units: units) }
-        focusedItem = units[target].first
-        ownsKeyboardFocus = true
-        isFocusMovedByKeys = byKeys
-        if shift, anchorItem == nil, let activeItem, let active = units.first(where: { $0.contains(activeItem) }) {
-            // A new anchor starts a new range, never one over a base an earlier anchor left.
-            anchorItem = active.first
-            rangeBase = nil
-        }
-        if shift, let anchorItem, let anchor = units.firstIndex(where: { $0.contains(anchorItem) }) {
-            if rangeBase == nil { rangeBase = command ? members.members : [] }
-            let range = Set(units[min(anchor, target)...max(anchor, target)].flatMap { $0 })
-            select((rangeBase ?? []).union(range))
-            isEngaged = true
-            return
-        }
-        rangeBase = nil
-        anchorItem = units[target].first
-        let unit = Set(units[target])
-        if command {
-            select(unit.isSubset(of: members.members) ? members.members.subtracting(unit) : members.members.union(unit))
-        } else {
-            select(unit)
-        }
-        isEngaged = command || shift
-    }
-
-    func selectAll(units: [[BrowserSelectionItemID]]) {
-        interactionRevision &+= 1
-        select(Set(units.flatMap { $0 }))
-        anchorItem = units.first?.first
-        focusedItem = units.last?.first
-        rangeBase = nil
-        isEngaged = true
+        take(.pickRow(PickRow(row: id.row, toggles: command, extends: shift)), over: units, activeItem: activeItem)
         ownsKeyboardFocus = true
         isFocusMovedByKeys = false
     }
 
-    func selectForKeyboard(_ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]]) {
-        click(id, units: units, byKeys: true)
-        isEngaged = true
+    func selectAll(units: [[BrowserSelectionItemID]]) {
+        interactionRevision &+= 1
+        take(.pickEveryRow(PickEveryRow()), over: units)
+        ownsKeyboardFocus = true
+        isFocusMovedByKeys = false
+    }
+
+    /// Moves to the row before or after the one in focus, or to the first or
+    /// last with `toEdge`, taking the rows between with `shift`.
+    func step(
+        backwards: Bool, toEdge: Bool, shift: Bool, units: [[BrowserSelectionItemID]],
+        activeItem: BrowserSelectionItemID?
+    ) {
+        interactionRevision &+= 1
+        take(
+            .stepRow(StepRow(row: nil, backwards: backwards, toEdge: toEdge, extends: shift)), over: units,
+            activeItem: activeItem)
+        ownsKeyboardFocus = true
+        isFocusMovedByKeys = true
     }
 
     // MARK: - Actions - Picking
@@ -181,19 +171,10 @@ final class BrowserTabMultiSelection {
     /// that changed under the selection. Picking in a mode of its own ends
     /// once all it had picked is gone.
     func reconcile(units: [[BrowserSelectionItemID]]) {
-        let available = Set(units.flatMap { $0 })
-        func reconciled(_ items: Set<BrowserSelectionItemID>) -> Set<BrowserSelectionItemID> {
-            Set(units.lazy.filter { items.isSuperset(of: $0) }.joined())
-        }
-        rangeBase = rangeBase.map(reconciled)
-        if let anchorItem, !available.contains(anchorItem) { self.anchorItem = nil }
-        if let focusedItem, !available.contains(focusedItem) { self.focusedItem = nil }
-        let kept = reconciled(members.members)
-        if isPicking, kept.isEmpty, !members.members.isEmpty {
-            clear()
-        } else {
-            select(kept)
-        }
+        guard !members.members.isEmpty || anchorItem != nil || focusedItem != nil || rangeBase != nil else { return }
+        let hadPicks = !members.members.isEmpty
+        take(.keepListedRows(KeepListedRows()), over: units)
+        if isPicking, hadPicks, members.members.isEmpty { clear() }
     }
 
     func clear() {
@@ -221,7 +202,6 @@ final class BrowserTabMultiSelection {
     func add(_ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]]) {
         if let released, released.revision == interactionRevision {
             select(released.items)
-            reconcile(units: units)
         }
         released = nil
         click(id, units: units, command: true)
@@ -234,15 +214,6 @@ final class BrowserTabMultiSelection {
         clear()
     }
 
-    /// Forgets the tab a plain press marked once another one shows, as after a
-    /// move by keys or a menu: the mark was seen only while its tab showed.
-    private func forgetPressAway(from activeItem: BrowserSelectionItemID?, units: [[BrowserSelectionItemID]]) {
-        guard !isEngaged, let anchorItem, anchorItem.tabID != nil, let activeItem,
-            units.first(where: { $0.contains(anchorItem) })?.contains(activeItem) != true
-        else { return }
-        clear()
-    }
-
     /// Shakes the pins `ids`, which have no room for one more.
     func shake(pins ids: [UUID]) {
         rejectedPinnedIDs = Set(ids)
@@ -250,29 +221,36 @@ final class BrowserTabMultiSelection {
     }
 
     /// Lets go of the pins the core left behind, and shakes them.
-    func releasePinnedTabs(_ ids: [UUID], keeping remaining: [UUID]) {
-        let pins = Set(ids)
+    func releasePinnedTabs(_ ids: [UUID], keeping remaining: [UUID], units: [[BrowserSelectionItemID]]) {
         interactionRevision &+= 1
-        rejectedPinnedIDs = pins
-        pinnedRejectionGeneration &+= 1
-        select(members.members.subtracting(pins.map(BrowserSelectionItemID.tab)))
-        rangeBase = nil
-        if let anchorID, pins.contains(anchorID) { anchorItem = remaining.first.map(BrowserSelectionItemID.tab) }
-        if let focusedID, pins.contains(focusedID) { focusedItem = remaining.first.map(BrowserSelectionItemID.tab) }
+        shake(pins: ids)
+        let pins = ids.map { BrowserSelectionItemID.tab($0).row }
+        take(
+            .letRowsGo(LetRowsGo(rows: pins, next: remaining.first.map { BrowserSelectionItemID.tab($0).row })),
+            over: units)
     }
 
-    func click(_ id: UUID, units: [[BrowserSelectionItemID]], command: Bool = false, shift: Bool = false) {
-        click(.tab(id), units: units, command: command, shift: shift)
-    }
+    // MARK: - Actions - Stepping
 
-    func click(_ id: UUID, units: [[UUID]], command: Bool = false, shift: Bool = false) {
-        click(.tab(id), units: units.map { $0.map(BrowserSelectionItemID.tab) }, command: command, shift: shift)
-    }
-
-    func selectAll(units: [[UUID]]) { selectAll(units: units.map { $0.map(BrowserSelectionItemID.tab) }) }
-    func reconcile(units: [[UUID]]) { reconcile(units: units.map { $0.map(BrowserSelectionItemID.tab) }) }
-    func selectForKeyboard(_ id: UUID, units: [[UUID]]) {
-        selectForKeyboard(.tab(id), units: units.map { $0.map(BrowserSelectionItemID.tab) })
+    /// Takes what the core says `step` leaves picked over `units`, the rows
+    /// the sidebar lists, while the window shows `activeItem`.
+    private func take(
+        _ step: SelectionStep, over units: [[BrowserSelectionItemID]], activeItem: BrowserSelectionItemID? = nil
+    ) {
+        let current = SidebarSelection(
+            picked: members.members.map(\.row), anchor: anchorItem?.row, focus: focusedItem?.row,
+            isEngaged: isEngaged, rangeBase: rangeBase?.map(\.row))
+        guard
+            let next = try? core.query(
+                StepSidebarSelection(
+                    rows: units.map { SelectableRow(items: $0.map(\.row)) }, current: current, step: step,
+                    shown: activeItem?.row))
+        else { return }
+        rangeBase = next.rangeBase.map { Set($0.map(BrowserSelectionItemID.init)) }
+        anchorItem = next.anchor.map(BrowserSelectionItemID.init)
+        focusedItem = next.focus.map(BrowserSelectionItemID.init)
+        select(Set(next.picked.map(BrowserSelectionItemID.init)))
+        isEngaged = next.isEngaged
     }
 
     /// Takes a whole new set of selected items, announcing only the items that

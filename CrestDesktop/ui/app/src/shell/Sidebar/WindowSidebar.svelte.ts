@@ -204,7 +204,7 @@ export class WindowSidebar {
         this.reach = reach;
         this.modifiers = modifiers;
         this.visibility = new VisibleSidebar();
-        this.selection = new SidebarMultiSelection();
+        this.selection = new SidebarMultiSelection(session.core);
         this.elements = new SidebarElements();
         this.projection = $state.raw<SidebarProjection | null>(null);
         this.selectionSpace = null;
