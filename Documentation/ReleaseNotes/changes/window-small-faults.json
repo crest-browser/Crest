@@ -35,6 +35,12 @@
       "category": "fixed",
       "message": "Customize Layout fills the window again after you drag a side down to icons, instead of keeping room for its old width.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "group-picture-symbol-moves-with-button",
+      "category": "fixed",
+      "message": "In a button group’s settings, a button you drop in a new place glides there in one piece, where its symbol jumped back first.",
+      "platforms": ["mac"]
     }
   ]
 }

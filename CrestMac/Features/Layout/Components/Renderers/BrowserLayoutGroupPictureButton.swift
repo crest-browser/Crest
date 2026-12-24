@@ -32,6 +32,10 @@ struct BrowserLayoutGroupPictureButton: View {
                         .strokeBorder(.primary, lineWidth: Self.ringWidth)
                 }
             }
+            // The plate is another view once the button is picked, which a
+            // drop does as it moves. The symbol, plate and ring take their
+            // place as one, so none of them travels on its own.
+            .geometryGroup()
     }
 }
 
