@@ -17,7 +17,8 @@ public sealed class LayoutGroupTests {
     private static readonly LayoutEditFacts Facts = new(ColumnGap: LayoutGrid.DesignedGap,
         new LayoutPinRows(Requested: 4, MinimumTileWidth: 48, TileSpacing: 8, TileInset: 0));
 
-    private static readonly BrowserCommand[] Commands = [BrowserCommand.Back, BrowserCommand.Forward, BrowserCommand.ReloadOrStop, BrowserCommand.SharePage];
+    private static readonly BrowserCommand[] Commands = [BrowserCommand.Back, BrowserCommand.Forward, BrowserCommand.ReloadOrStop, BrowserCommand.SharePage,
+        BrowserCommand.PrintPage];
 
     #endregion
 
@@ -217,6 +218,7 @@ public sealed class LayoutGroupTests {
         Stands("cab", "cab");
         Stands("cabd", "cabd");
         Stands("bd ac", "ac bd");
+        Stands("a ce bd", "a bd ce");
         Stands("ad cb", "ad cb");
         Stands("a  bc", "a bc");
         Stands("bc", "a bc", field: "a");

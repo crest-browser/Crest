@@ -118,25 +118,21 @@ public sealed class LayoutPreset {
 
     /// `filled` with each group of buttons `shown` holds where `filled` puts
     /// the first of them it places, the others not placed again. Where that is
-    /// in a group of its own, the buttons left of it stay there: after the
-    /// person's group where that has the first of them, or else before it. A
-    /// group it places none of goes, as a button it doesn't place does.
+    /// in a group of its own, the buttons left of it stay there together, and
+    /// they and the person's groups stand in the order of the first button
+    /// each has of it. A group it places none of goes, as a button it doesn't
+    /// place does.
     private static IReadOnlyList<LayoutRegion> KeepingGroups(IReadOnlyList<LayoutRegion> filled, DeviceLayout shown) {
-        foreach (var group in shown.Pieces().Where(piece => piece.Actions is { IsGroup: true })) {
-            var placed = filled.SelectMany(region => region.Items).SelectMany(item => item.Pieces()).ToList();
-            var home = group.Parts.Select(part => placed.FirstOrDefault(piece => piece.Parts.Contains(part))).OfType<LayoutPiece>().FirstOrDefault();
-            if (home is null) continue;
-            var kept = group with { Breadth = 0 };
-            var parts = group.Parts.ToHashSet();
-            IEnumerable<LayoutPiece?> Standing(LayoutPiece piece) {
-                var left = piece.Without(parts);
-                return piece != home ? [left] : parts.Contains(piece.Parts.First()) ? [kept, left] : [left, kept];
-            }
-            filled = [.. filled.Select(region => region with {
-                Items = [.. region.Items.SelectMany(item => item.Replaced(piece => Standing(piece).OfType<LayoutPiece>()))]
-            })];
+        var placed = filled.SelectMany(region => region.Items).SelectMany(item => item.Pieces()).ToList();
+        var groups = shown.Pieces().Where(piece => piece.Actions is { IsGroup: true }).ToLookup(group =>
+            group.Parts.Select(part => placed.FirstOrDefault(piece => piece.Parts.Contains(part))?.Id).FirstOrDefault(home => home is not null));
+        var kept = groups.SelectMany(group => group).SelectMany(group => group.Parts).ToHashSet();
+        IEnumerable<LayoutPiece> Standing(LayoutPiece piece) {
+            var parts = piece.Parts.ToList();
+            return groups[piece.Id].Select(group => group with { Breadth = 0 }).Append(piece.Without(kept)).OfType<LayoutPiece>()
+                .OrderBy(standing => parts.FindIndex(part => standing.Parts.Contains(part)));
         }
-        return filled;
+        return [.. filled.Select(region => region with { Items = [.. region.Items.SelectMany(item => item.Replaced(Standing))] })];
     }
 
     /// `layout` with its address field holding the buttons `shown`'s does, less
