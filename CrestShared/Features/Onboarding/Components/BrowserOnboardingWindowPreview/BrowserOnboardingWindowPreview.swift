@@ -164,10 +164,8 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
 
     private func spaceRow(_ space: SpaceModel) -> some View {
         HStack(spacing: 10) {
-            BrowserSpaceIdentityIcon(
-                identity: space.identity, size: 22, takesTextColor: !space.settings.paint.iconShows(over: colorScheme)
-            )
-            .frame(width: 22, height: 22)
+            BrowserSpaceIdentityIcon(space: space, size: 22)
+                .frame(width: 22, height: 22)
             if let editableName {
                 BrowserInlineSpaceName(
                     name: editableName, size: 15, titleFont: CrestTypography.sans(15, weight: .semibold))
