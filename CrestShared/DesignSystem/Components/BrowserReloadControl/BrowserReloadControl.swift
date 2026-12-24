@@ -95,7 +95,7 @@ struct BrowserReloadControl: View {
                         )
                         .contentShape(.rect)
                 }
-                .crestMenuActionLabelStyle()
+                .labelStyle(.titleAndIcon)
                 .menuIndicator(.hidden)
                 .menuStyle(.button)
                 .buttonStyle(CrestChromeButtonStyle(controlSize: menuControlSize, pressReach: menuPressReach))

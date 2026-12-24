@@ -57,11 +57,13 @@ extension View {
 
     /// Keeps action menus consistent across Apple platforms. Every Crest-authored
     /// menu action supplies an icon when a meaningful symbol, Crest, or logo is
-    /// available. Apply this to the action builder *inside* each `Menu` or
+    /// available, drawn in the color of its title rather than the accent that
+    /// iOS gives it. Apply this to the action builder *inside* each `Menu` or
     /// `contextMenu`: native menu presentation is a boundary, so styling only the
     /// revealing control does not reliably reach submenu rows on macOS.
     func crestMenuActionLabelStyle() -> some View {
         labelStyle(.titleAndIcon)
+            .tint(.primary)
     }
 
     /// Sizes a sheet: a window frame on the Mac, and on touch a half-height

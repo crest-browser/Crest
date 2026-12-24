@@ -75,7 +75,6 @@ struct MobilePageHistoryControls: View {
                 action: pageActions.goBack(to:),
                 showFullHistory: showHistory
             )
-            .tint(.primary)
         }
     }
 
@@ -96,7 +95,6 @@ struct MobilePageHistoryControls: View {
                 action: pageActions.goForward(to:),
                 showFullHistory: showHistory
             )
-            .tint(.primary)
         }
     }
 
