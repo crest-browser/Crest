@@ -224,19 +224,7 @@ struct MobileBrowserDialogPresenter {
         if let realm = descriptor.realm, !realm.isEmpty {
             paragraphs.append(PromptLabel.realm.formatted(realm))
         }
-        if prompt.allowsSaving {
-            paragraphs.append(
-                String(
-                    localized:
-                        "This sign-in belongs only to the \(spaceName) Space. Crest saves it only after the site accepts it."
-                ))
-        } else {
-            paragraphs.append(
-                String(
-                    localized:
-                        "This sign-in belongs only to the \(spaceName) Space and cannot be saved because the connection is not protected by HTTPS."
-                ))
-        }
+        paragraphs.append((prompt.allowsSaving ? PromptLabel.signInKept : .signInNotKept).formatted(spaceName))
         if descriptor.previousFailureCount > 0 {
             paragraphs.append(String(localized: PromptLabel.credentialsRejected.text))
         }
