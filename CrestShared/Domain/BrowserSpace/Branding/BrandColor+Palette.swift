@@ -50,7 +50,8 @@ extension BrandColor {
 
     /// Whether two colors look the same, allowing for rounding.
     func matches(_ other: BrandColor) -> Bool {
-        abs(red - other.red) < 0.004 && abs(green - other.green) < 0.004 && abs(blue - other.blue) < 0.004
+        abs(red - other.red) < Self.matchTolerance && abs(green - other.green) < Self.matchTolerance
+            && abs(blue - other.blue) < Self.matchTolerance
     }
 
     /// The named tincture this color is, if it is one.
