@@ -59,7 +59,7 @@ final class CrestTooltipPresenter: NSObject {
             NSEvent.pressedMouseButtons == 0, anchor.isUnderPointer
         else { return dismiss() }
         let target = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
-        let bounds = Self.room(around: window)
+        let (bounds, screen) = Self.room(around: window)
         let margin = CrestTooltipBubble.margin
         let tooltip = anchor.shownTooltip
         let measured = CrestTooltipBubble(tooltip: tooltip, growsFrom: .top)
@@ -70,9 +70,9 @@ final class CrestTooltipPresenter: NSObject {
         let opensBeside = crowd != nil && anchor.crowd?.axis == .horizontal
         let place =
             opensBeside
-            ? Self.place(size, beside: target, past: crowd ?? target, in: bounds)
+            ? Self.place(size, beside: target, past: crowd ?? target, in: bounds, orElse: screen)
             : Self.place(
-                size, under: target, past: crowd ?? target, pointer: NSEvent.mouseLocation, in: bounds)
+                size, under: target, past: crowd ?? target, pointer: NSEvent.mouseLocation, in: bounds, orElse: screen)
         let frame = place.frame
         let shown = CrestTooltipBubble(tooltip: tooltip, growsFrom: place.growsFrom)
         let content = NSHostingView(rootView: shown.environment(\.locale, anchor.locale))
@@ -107,34 +107,47 @@ final class CrestTooltipPresenter: NSObject {
     // MARK: - Actions - Placement
 
     /// What a tooltip in `window` may cover: the window, or the one a popover
-    /// or panel belongs to, as far as its screen shows it.
-    private static func room(around window: NSWindow) -> CGRect {
+    /// or panel belongs to, as far as its screen shows it, and the whole of
+    /// that screen, for a tooltip with no room in what shows of the window.
+    private static func room(around window: NSWindow) -> (window: CGRect, screen: CGRect) {
         let outermost = sequence(first: window, next: \.parent).reduce(window) { $1 }
-        let shown = outermost.screen.map { outermost.frame.intersection($0.visibleFrame) } ?? outermost.frame
-        return (shown.isEmpty ? outermost.frame : shown).insetBy(dx: windowInset, dy: windowInset)
+        let screen = outermost.screen?.visibleFrame ?? outermost.frame
+        let shown = outermost.frame.intersection(screen)
+        return (
+            (shown.isEmpty ? outermost.frame : shown).insetBy(dx: windowInset, dy: windowInset),
+            screen.insetBy(dx: windowInset, dy: windowInset)
+        )
     }
 
     /// A tooltip of `size` centered under `target`, or under the pointer for a
     /// control wider than the tooltip, below all of `crowd`, or over it where
-    /// the room ends below, and the edge it grows from.
+    /// the room ends below, and the edge it grows from. It takes `wider` where
+    /// the room holds it on neither side.
     private static func place(
-        _ size: CGSize, under target: CGRect, past crowd: CGRect, pointer: CGPoint, in room: CGRect
+        _ size: CGSize, under target: CGRect, past crowd: CGRect, pointer: CGPoint, in room: CGRect,
+        orElse wider: CGRect? = nil
     ) -> (frame: CGRect, growsFrom: UnitPoint) {
         let center = target.width > size.width ? pointer.x : target.midX
         let below = crowd.minY - gap - size.height
+        if let wider, below < room.minY, crowd.maxY + gap + size.height > room.maxY {
+            return place(size, under: target, past: crowd, pointer: pointer, in: wider)
+        }
         let y = below >= room.minY ? below : min(crowd.maxY + gap, room.maxY - size.height)
         let x = max(room.minX, min(center - size.width / 2, room.maxX - size.width))
         return (CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size), y == below ? .top : .bottom)
     }
 
     /// A tooltip of `size` level with the middle of `target`, past the side of
-    /// `crowd` that has more of the room, or over it where that runs short, and
-    /// the edge it grows from.
+    /// `crowd` that has more of the room, or of `wider` where that runs short,
+    /// and the edge it grows from.
     private static func place(
-        _ size: CGSize, beside target: CGRect, past crowd: CGRect, in room: CGRect
+        _ size: CGSize, beside target: CGRect, past crowd: CGRect, in room: CGRect, orElse wider: CGRect? = nil
     ) -> (frame: CGRect, growsFrom: UnitPoint) {
         let isRight = room.maxX - crowd.maxX >= crowd.minX - room.minX
         let past = isRight ? crowd.maxX + gap : crowd.minX - gap - size.width
+        if let wider, past < room.minX || past + size.width > room.maxX {
+            return place(size, beside: target, past: crowd, in: wider)
+        }
         let x = max(room.minX, min(past, room.maxX - size.width))
         let y = max(room.minY, min(target.midY - size.height / 2, room.maxY - size.height))
         // The screen counts from the left, and what the bubble draws from its

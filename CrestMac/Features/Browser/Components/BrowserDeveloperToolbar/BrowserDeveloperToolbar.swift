@@ -52,7 +52,7 @@ struct BrowserDeveloperToolbar: View {
     private var actionControls: some View {
         HStack(spacing: BrowserDeveloperToolbarMetrics.itemSpacing) {
             BrowserDeveloperToolbarButton(
-                label: "Copy Link",
+                label: "Copy Page Link",
                 systemImage: "link",
                 command: .copyPageLink,
                 action: page.copyDeveloperPageLink
@@ -70,7 +70,7 @@ struct BrowserDeveloperToolbar: View {
     private var overflowMenu: some View {
         Menu {
             Group {
-                Button("Copy Link", systemImage: "link", action: page.copyDeveloperPageLink)
+                Button("Copy Page Link", systemImage: "link", action: page.copyDeveloperPageLink)
                 Menu("Capture Window", systemImage: "rectangle.inset.filled") {
                     Group {
                         Button("Capture in Portrait Mode", systemImage: "rectangle.portrait.on.rectangle.portrait") {

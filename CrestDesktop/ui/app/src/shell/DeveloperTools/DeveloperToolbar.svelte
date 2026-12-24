@@ -57,7 +57,7 @@
         <div class="developer-actions">
             <ChromeButton
                 symbol={SiteControlAction.copyLink.symbol}
-                label={SiteControlAction.copyLink.title}
+                label={BrowserCommand.copyPageLink.title}
                 command={BrowserCommand.copyPageLink}
                 {keysActHere}
                 onClick={() => model.copyLink()}

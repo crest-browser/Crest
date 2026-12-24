@@ -14,7 +14,7 @@ import SwiftUI
 /// takes every press over a piece itself, so a piece answers the pointer as
 /// one, and lets every other press through to the editor beneath it.
 @MainActor
-final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
+final class BrowserLayoutEditorCanvas: NSView {
     // MARK: - Types
 
     typealias PieceCell = BrowserLayoutEditorCell<BrowserLayoutEditorPieceContent>
@@ -95,8 +95,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         static let selected: CGFloat = 1
         /// A group's buttons, over the group's plate and any ring.
         static let member: CGFloat = 2
-        /// The selected button of a group, whose ring reaches over the others.
-        static let selectedMember: CGFloat = 3
         static let landing: CGFloat = 5
         static let carried: CGFloat = 10
         static let carriedMember: CGFloat = 11
@@ -112,6 +110,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let piece: Piece
         let badge: () -> BrowserLayoutEditorRemoveBadge
         let caption: (LocalizedStringResource?) -> BrowserLayoutEditorProblemCaption
+        /// Names a piece, with the keys a button's command has now.
+        let tooltip: @MainActor (LayoutPiece) -> CrestTooltipAnchorView
         /// Whether the canvas draws in a dark scheme.
         let isDark: Bool
         /// The Space's ink, which rings the selected piece.
@@ -238,6 +238,10 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// own, or one button of a group.
     var hovered: UUID?
     var hoveredTile: Tile.ID?
+    /// What names the tile under the pointer in Crest's own tooltip, and that
+    /// tile.
+    var tooltip: CrestTooltipAnchorView?
+    var namedTile: Tile.ID?
     /// The grip that moves a whole group, and whether the pointer is over it.
     var moveGrip: NSHostingView<BrowserLayoutEditorGrabber>?
     var isMoveHovered = false
@@ -318,14 +322,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let redraws = drawnDark != painter.isDark
         drawnDark = painter.isDark
         place(redraws: redraws)
-        // The selected piece names itself in the settings column, and its
-        // chip stands by it, which a tooltip would cover. A group's buttons
-        // name themselves, and the group only while it holds none.
-        removeAllToolTips()
-        for tile in measure?.tiles ?? []
-        where tile.isMember || (!tile.holdsButtons && tile.placement.piece.id != scene.selection) {
-            addToolTip(drawn(tile.frame), owner: self, userData: nil)
-        }
     }
 
     /// Shakes the pieces with `ids` where they show, as a drag meets what
@@ -546,6 +542,9 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let cell = cells[id] ?? makeCell(for: piece, form: form, id: id)
         let isEmptyGroup = piece.isGroup && piece.buttons.isEmpty
         cell.showsContent = !piece.isGroup || isEmptyGroup
+        cell.ringsInside = isMember
+        // The person's corners change while what the piece draws doesn't.
+        cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.outline(isEmptyGroup ? color(painter.ink.opacity(CrestOpacity.border)) : nil)
         let known = drawn[id]
         let draws =
@@ -554,7 +553,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 ?? (!isCarrying || cell.showsContent)
         guard draws else { return cell }
         cell.show(painter.piece(drawing, plan))
-        cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.clipsContent = Self.clipsContent(of: piece)
         drawn[id] = drawing
         return cell
@@ -563,7 +561,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private func makeCell(for piece: LayoutPiece, form: BrowserLayoutPieceForm, id: Tile.ID) -> PieceCell {
         let cell = PieceCell(
             content: nil, plateInset: Self.plateInset, washOutset: piece.isGroup ? Self.groupOutset : 0)
-        cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.clipsContent = Self.clipsContent(of: piece)
         cell.centersContent = piece.actions != nil
         cell.direction = layerDirection
@@ -578,13 +575,24 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         !piece.isGroup && !piece.buttons.contains { $0.part.command?.button?.view.carriesNewFiles == true }
     }
 
-    /// The corners of the plate under `kind` in `form`: round the tiles of
-    /// the pinned tabs, at the plate's edge across a bar and down a rail, and
-    /// down a side as far out as the plate holds them in.
+    /// The corners of the plate under `kind` in `form`: the person's own
+    /// where what it draws reaches the plate's edge in them, so neither shows
+    /// past the other, and the editor's under anything else. The pinned tabs'
+    /// and the open tabs' are their tiles' and chips' across a bar and down a
+    /// rail; down a side the open tabs' are their rows', and the pinned tabs'
+    /// as far out as the plate holds the tiles in. A field's are its own, and
+    /// so are the widgets' card's down a side.
     static func plateRadius(of kind: LayoutPieceKind, in form: BrowserLayoutPieceForm) -> CGFloat {
-        guard kind.role.standsAsPins else { return BrowserLayoutPlan.plateRadius }
-        guard form == .column else { return max(0, BrowserLayoutPlan.chipRadius - plateInset) }
-        return BrowserSidebarMetrics.layerCornerRadius() + BrowserLayoutPlan.tileInset - plateInset
+        let role = kind.role
+        let drawsTabs = role.standsAsPins || role.countsTabRows
+        let drawsField =
+            form == .column
+            ? role.standsAsFieldInColumn || role.standsAsCard
+            : form.isAcross && role.standsAsField && !role.standsAsCard
+        guard drawsTabs || drawsField else { return BrowserLayoutPlan.plateRadius }
+        if drawsTabs, form != .column { return max(0, BrowserLayoutPlan.chipRadius - plateInset) }
+        let held = role.standsAsPins ? BrowserLayoutPlan.tileInset : 0
+        return max(0, BrowserSidebarMetrics.layerCornerRadius() + held - plateInset)
     }
 
     /// The carried piece: over everything, no larger than aiming allows,
@@ -910,6 +918,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         guard resizing == nil else { return }
         setHovered(nil)
         setMoveHovered(false)
+        name(nil)
     }
 
     /// Grow, Default Size and Remove, on a secondary click, and over a button
@@ -919,13 +928,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             let tile = measure?.tile(at: location(of: event))
         else { return nil }
         return BrowserLayoutEditorPieceMenu(tile: tile, session: session)
-    }
-
-    func view(
-        _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
-    ) -> String {
-        guard let tile = measure?.tile(at: read(point)) else { return "" }
-        return String(localized: tile.piece.title)
     }
 
     private func location(of event: NSEvent) -> CGPoint {
@@ -954,7 +956,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// ringed while selected. The widget deck down a side is a card of its
     /// own, with no plate under it, and a group is only an outline round its
     /// buttons, lit while the carried piece would land in it. A button selected
-    /// in a group is ringed in the group's place.
+    /// in a group is ringed in the group's place, within its own plate.
     func tint(_ cell: PieceCell, for tile: Tile, in scene: Scene, animated: Bool) {
         let placement = tile.placement
         let kind = placement.piece.kind
@@ -970,8 +972,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             fill, border: tile.holdsButtons ? CrestLayout.hairline : 0,
             borderColor: color(CrestColor.subtleBorder), animated: animated)
         cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
-        let (resting, selected) = tile.isMember ? (Depth.member, Depth.selectedMember) : (Depth.piece, Depth.selected)
-        cell.layer?.zPosition = isSelected ? selected : resting
+        cell.layer?.zPosition = tile.isMember ? Depth.member : isSelected ? Depth.selected : Depth.piece
     }
 
     /// `color` as the canvas's appearance draws it.

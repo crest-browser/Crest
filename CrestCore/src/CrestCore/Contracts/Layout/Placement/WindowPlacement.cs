@@ -47,12 +47,14 @@ public sealed record LayoutEdgeParts(
 /// `StartInset` and `EndInset` are how far it stops short of the window's
 /// edges along its own length, for what holds the corners there, and
 /// `LeadWidth` how far in from the window's edge the pieces in `Lead` reach.
-/// `Parts` are its items as it draws them. `HeadEndInset` is how much of a
-/// side's first row the window's own buttons stand over, at its end.
+/// `Parts` are its items as it draws them. A side that reaches the window's
+/// top starts its first row `HeadStartInset` in from the window's edge, past
+/// what a top bar holds in the corner for it, and `HeadEndInset` is how much
+/// of that row the window's own buttons stand over, at its end.
 public sealed record LayoutEdgePlacement(
     LayoutEdge Edge, IReadOnlyList<LayoutRow> Rows, IReadOnlyList<LayoutPiece> Lead, IReadOnlyList<LayoutPiece> Lends, bool Hides,
     bool IsConcealed, LayoutFrame Frame, double Reserve, LayoutForm Form, LayoutGridFacts Grid, double StartInset, double EndInset,
-    double LeadWidth, LayoutEdgeParts Parts, double HeadEndInset);
+    double LeadWidth, LayoutEdgeParts Parts, double HeadStartInset, double HeadEndInset);
 
 /// A corner where an open side meets an open bar: who holds it for now, as a
 /// bar that hides gives its corner back to the side, where it stands, as
@@ -202,12 +204,12 @@ public sealed record LayoutGridFacts(int Count, double Gap, double Pitch) {
 /// it stands there, whether in a side, how wide it stands, in how many of a
 /// bar's rows, the columns of the row it stands across or of the wide side it
 /// stands down and the first of those it stands over, the most pins a Space
-/// has here, how far one row of the pinned grid stands from the next and the
-/// room between, the rows of the open tabs, and how the pinned grid fills
-/// its rows.
+/// has here and how many the Space shown has, how far one row of the pinned
+/// grid stands from the next and the room between, the rows of the open tabs,
+/// and how the pinned grid fills its rows.
 public sealed record LayoutResizeFacts(
     LayoutForm Form, bool InSide, double Width, int Lines, LayoutGridFacts? Line, LayoutGridFacts? Across,
-    int FirstColumn, int MostPins, double PinnedPitch, double PinnedGap, double TabRowPitch, LayoutPinRows PinRows);
+    int FirstColumn, int MostPins, int PinCount, double PinnedPitch, double PinnedGap, double TabRowPitch, LayoutPinRows PinRows);
 
 /// How a piece sizes where it stands: the units it may take, or none where
 /// it draws its own length; how far one unit's start stands from the next

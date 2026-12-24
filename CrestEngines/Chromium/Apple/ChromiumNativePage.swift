@@ -196,7 +196,7 @@
         private func embed(_ view: NSView) {
             guard view.superview !== surface else { return }
             view.removeFromSuperview()
-            view.frame = surface.bounds
+            surface.lay(view, over: surface.bounds)
             view.autoresizingMask = [.width, .height]
             surface.addSubview(view)
         }
@@ -513,21 +513,16 @@
                 let pageFrame = layout.page.map({ frame(of: $0) })
             else {
                 view.isHidden = false
-                view.frame = bounds
-                // A navigation can replace Chromium's renderer after this container
-                // was laid out. Propagate the viewport even when its size is unchanged.
-                view.setFrameSize(bounds.size)
+                lay(view, over: bounds)
                 return
             }
-            devToolsView.frame = frontendFrame
-            devToolsView.setFrameSize(frontendFrame.size)
+            lay(devToolsView, over: frontendFrame)
             // An empty page rectangle is the frontend asking to cover the page —
             // its own device-toolbar and drawer layouts do this — so the page is
             // hidden rather than squeezed to nothing.
             view.isHidden = pageFrame.isEmpty
             guard !pageFrame.isEmpty else { return }
-            view.frame = pageFrame
-            view.setFrameSize(pageFrame.size)
+            lay(view, over: pageFrame)
         }
 
         /// An area the binding measured from the card's top left, as AppKit

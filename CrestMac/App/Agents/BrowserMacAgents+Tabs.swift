@@ -68,7 +68,7 @@ extension BrowserMacAgents {
             throw .rejected(error)
         }
         let shown = core.state.agentSessions.first { $0.sessionID == call.sessionID }?.name ?? introduction.name ?? ""
-        let note = introduction.color != nil && color == nil ? " Crest couldn’t read the colour; use #RRGGBB." : ""
+        let note = introduction.color != nil && color == nil ? " Crest couldn’t read the color; use #RRGGBB." : ""
         return .message("Crest shows you to the person as \(shown).\(note)")
     }
 

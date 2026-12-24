@@ -129,6 +129,9 @@ struct BrowserLayoutEditorTray: View {
             .labelsHidden()
             .controlSize(.large)
             .fixedSize()
+            // The system's control keeps the width its first names gave it, so
+            // one is made for each name.
+            .id(String(localized: selectionTitle))
             if showsSettings {
                 scrolling { BrowserLayoutEditorSettingsColumn(model: model, session: session) }
             } else {
@@ -199,11 +202,15 @@ struct BrowserLayoutEditorTray: View {
         .padding(-Self.badgeReach)
     }
 
-    /// What the settings are of, in the switch where they take turns.
+    /// What the settings are of, in the switch where they take turns: a group
+    /// by its kind, as the settings name its buttons, which can run past the
+    /// place's width.
     private var selectionTitle: LocalizedStringResource {
         guard let shown = session.shown else { return "This Layout" }
         switch session.selected {
-        case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.title ?? "This Layout"
+        case .piece(let id):
+            guard let piece = BrowserLayoutEdit.place(of: id, in: shown)?.piece else { return "This Layout" }
+            return piece.isGroup ? piece.kind.title : piece.title
         case .region(let edge): return edge.seen.title
         case .corner(let corner): return corner.seen.title
         case nil: return "This Layout"

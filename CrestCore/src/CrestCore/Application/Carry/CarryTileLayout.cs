@@ -63,8 +63,10 @@ internal sealed class CarryTileLayout {
         }
     }
 
-    /// The most tiles the list holds, or null for no limit.
-    private int? Capacity => tiles.Holds is { } holds && holds > 0 ? (tiles.Run is null ? holds * LineCapacity : holds) : null;
+    /// The most tiles the list holds, no more than a Space may pin, or null
+    /// for no limit.
+    private int? Capacity => tiles.Holds is { } holds && holds > 0
+        ? Math.Min(tiles.Run is null ? holds * LineCapacity : holds, TabPlacement.PinnedCapacity) : null;
 
     /// The places the list shows: its tiles and the slot it opens, every place
     /// it holds when it shows them, or a place more than its tiles when it

@@ -48,8 +48,8 @@ struct BrowserLayoutPinStrip: View {
     // MARK: - Actions - Arrangement
 
     /// How the pins stand in a line in `form`: a cell each, as the line's
-    /// buttons are, `holds` of them over `lines` rows, at their whole size
-    /// while `showsPlaces`.
+    /// buttons are, `holds` of them over `lines` rows and no more than a
+    /// Space may pin, at their whole size while `showsPlaces`.
     static func arrangement(
         form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool, lines: Int = 1
     ) -> BrowserPinnedTabArrangement {
@@ -63,7 +63,8 @@ struct BrowserLayoutPinStrip: View {
             : .init(
                 isAcross: false, tile: CGSize(width: unit, height: unit),
                 spacing: BrowserLayoutPlan.span(2) - 2 * unit, cornerRadius: BrowserLayoutPlan.chipRadius)
-        return BrowserPinnedTabArrangement(run: run, holds: holds, showsPlaces: showsPlaces)
+        return BrowserPinnedTabArrangement(
+            run: run, holds: min(holds, TabPlacement.pinnedCapacity), showsPlaces: showsPlaces)
     }
 
     private var arrangement: BrowserPinnedTabArrangement {
@@ -78,8 +79,9 @@ struct BrowserLayoutPinStrip: View {
         pins: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool,
         isLocked: Bool, carryingTab: Bool, aimingTab: Bool, lines: Int = 1
     ) -> Int {
-        arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
-            .cells(for: isLocked ? holds : pins, carryingTab: carryingTab, aimingTab: aimingTab)
+        let arrangement = arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
+        return arrangement.cells(
+            for: isLocked ? arrangement.holds ?? 0 : pins, carryingTab: carryingTab, aimingTab: aimingTab)
     }
 
     /// How far `space`'s pins reach along the line, as the core measures

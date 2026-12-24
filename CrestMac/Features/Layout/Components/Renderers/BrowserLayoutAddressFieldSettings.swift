@@ -152,7 +152,7 @@ struct BrowserLayoutAddressFieldSettings: View {
             .labelsHidden()
         }
         BrowserLayoutSettingsOption(
-            title: "Accent While Editing", note: "The ring around the field takes the Space’s colour as you type.",
+            title: "Accent While Editing", note: "The ring around the field takes the Space’s color as you type.",
             isOn: Binding(get: { address.usesAccentWhenEditing }, set: { address.usesAccentWhenEditing = $0 }))
         BrowserLayoutSettingsOption(
             title: "Grow Into the Palette",
@@ -176,7 +176,7 @@ struct BrowserLayoutAddressFieldSettings: View {
             }
         }
         BrowserLayoutSettingsOption(
-            title: "Tint the Palette", note: "The palette’s selected row takes the Space’s colour.",
+            title: "Tint the Palette", note: "The palette’s selected row takes the Space’s color.",
             isOn: Binding(
                 get: { address.tintsPaletteWithSpaceAccent }, set: { address.tintsPaletteWithSpaceAccent = $0 }))
     }

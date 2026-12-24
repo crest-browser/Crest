@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Copy Link where the layout puts it in the address field: it copies the
+/// Copy Page Link where the layout puts it in the address field: it copies the
 /// page's cleaned link, and waits while the page has none to copy.
 struct BrowserAddressCopyURLButton: View {
     let page: BrowserPage

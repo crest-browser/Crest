@@ -165,8 +165,8 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
 
     private void Stand(LayoutPiece piece, Place place, LayoutFrame frame, bool isFolded = false) {
         var resizing = piece.Component.Resizing(new(place.Form, place.InSide, frame.Width, place.Lines, place.Form.IsAcross ? place.Grid : null,
-            place.Form == LayoutForm.Column ? place.Grid : null, place.FirstColumn, Math.Max(column.PinCount, editor.MostPins), editor.PinnedPitch,
-            editor.PinnedGap, column.TabRowPitch, editor.PinRows));
+            place.Form == LayoutForm.Column ? place.Grid : null, place.FirstColumn, Math.Max(column.PinCount, editor.MostPins), column.PinCount,
+            editor.PinnedPitch, editor.PinnedGap, column.TabRowPitch, editor.PinRows));
         standing.Add(new(piece.Id, frame, place.Form, Sizing(piece, place), resizing, isFolded));
     }
 

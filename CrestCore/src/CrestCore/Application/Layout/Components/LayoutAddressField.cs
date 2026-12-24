@@ -47,7 +47,7 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     #region Actions - Held Buttons
 
     /// The field holding today's buttons at its end where it names none of
-    /// its own: Copy Link where `showsCopyLink`, then the Site Controls,
+    /// its own: Copy Page Link where `showsCopyLink`, then the Site Controls,
     /// each unless the layout places one of its own.
     public override LayoutPiece Named(IReadOnlySet<LayoutPart> placed, bool showsCopyLink) {
         if (Piece.Holds is not null) return Piece;

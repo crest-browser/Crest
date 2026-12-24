@@ -180,10 +180,11 @@ struct BrowserLayoutTabChip: View {
     }
 
     /// A folder's heading across a bar, on its band, in its colour as it reads
-    /// there: its artwork, a group's as well as a folder's, and its name in
-    /// small capitals. It ends in how many tabs it holds, where the person has
-    /// its kind say so, unless it stands open. A chip with no room for the name
-    /// shows the artwork alone.
+    /// there where the person tints the titles of its kind: its artwork, a
+    /// group's as well as a folder's, and its name in small capitals.
+    /// It ends in how many tabs it holds, where the person has its kind say so,
+    /// unless it stands open. A chip with no room for the name shows the
+    /// artwork alone.
     private var folderHeading: some View {
         HStack(spacing: 6) {
             folderArtwork
@@ -202,7 +203,9 @@ struct BrowserLayoutTabChip: View {
                 }
             }
         }
-        .modifier(BrowserLayoutFolderHeadingInk(color: folder?.displayColor ?? .folderDefault))
+        .modifier(
+            BrowserLayoutFolderHeadingInk(
+                color: folder?.displayColor ?? .folderDefault, tintsTitle: folder.map(Self.tintsTitle(of:)) ?? false))
     }
 
     /// The folder as the sidebar draws it: the emoji or symbol the person
@@ -310,6 +313,12 @@ struct BrowserLayoutTabChip: View {
     /// person has the sidebar's folders, or groups, do.
     private static func showsCount(of folder: FolderStateModel) -> Bool {
         BrowserDeviceAppearanceStore.shared[keyPath: folder.kind.showsTabCounts]
+    }
+
+    /// Whether `folder`'s name wears its colour, as the person has the
+    /// sidebar's folders, or groups, do.
+    private static func tintsTitle(of folder: FolderStateModel) -> Bool {
+        BrowserDeviceAppearanceStore.shared[keyPath: folder.kind.tintsTitle]
     }
 
     /// How wide the heading of `folder` draws across a bar with its name: its

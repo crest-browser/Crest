@@ -16,7 +16,11 @@ internal sealed partial class WindowLayoutPass {
     /// the bar's start, or lent to its row while the sidebar hides. `Lends`
     /// holds those pieces whether or not the bar has them now.
     private sealed record Lending(LayoutRegion? Side, LayoutRegion Top, IReadOnlyList<LayoutPiece> Lead,
-        IReadOnlyList<LayoutPiece> Lends);
+        IReadOnlyList<LayoutPiece> Lends) {
+        /// Whether the side's first row still holds pieces, which stand past
+        /// those the bar holds in the corner.
+        public bool KeepsHead => Lead.Count > 0 && Side?.Items.FirstOrDefault() is LayoutRow row && row.Pieces().Any(piece => !piece.Kind.Role.IsEmptyRoom);
+    }
 
     #endregion
 
@@ -29,6 +33,7 @@ internal sealed partial class WindowLayoutPass {
     private readonly LayoutLength width;
     private readonly WindowSide? primary;
     private readonly IReadOnlyList<LayoutPiece> primaryLends;
+    private readonly bool primaryKeepsHead;
     private readonly WindowSide? secondary;
     private readonly WindowBar? top;
     private readonly WindowBar? bottom;
@@ -68,10 +73,12 @@ internal sealed partial class WindowLayoutPass {
         var secondaryRegion = layout.Regions.FirstOrDefault(region => region.Edge.IsSide && region.IsOpen && region.Edge != primaryRegion?.Edge);
         var lending = Lend(primaryRegion, layout.Region(LayoutEdge.Top));
         // The sidebar stands without what it gives the top bar, and is as
-        // narrow as what it keeps lets it.
-        var regions = layout.Regions.Select(region => region.Edge == lending.Side?.Edge ? lending.Side : region);
+        // narrow as what it keeps lets it, beside what the corner holds.
+        primaryKeepsHead = lending.KeepsHead && !layout.Corner(LayoutCorner.TopLeading).Owner.TakesFromSide;
+        var measured = primaryKeepsHead ? primaryRegion : lending.Side;
+        var regions = layout.Regions.Select(region => region.Edge == measured?.Edge ? measured : region);
         Measuring = new LayoutMeasuring(layout with { Regions = [.. regions] }, facts.ColumnGap, ButtonsWidth);
-        primary = lending.Side is null ? null : PrimarySide(lending.Side);
+        primary = lending.Side is null || measured is null ? null : PrimarySide(measured) with { Region = lending.Side };
         primaryLends = lending.Lends;
         secondary = secondaryRegion is null ? null : SecondarySide(secondaryRegion);
         BarGrid = primary is { IsRail: false } ? LayoutGrid.Across(primary.Width, facts.ColumnGap) : LayoutGrid.Standard(facts.ColumnGap);
@@ -89,7 +96,7 @@ internal sealed partial class WindowLayoutPass {
     public WindowPlacement Run() {
         var bars = new[] { top, bottom }.OfType<WindowBar>().Select(bar => bar.Placed(Window, BarGrid));
         var sides = new[] { primary, secondary }.OfType<WindowSide>().Select(side =>
-            side.Placed(Window, Taken(side, LayoutEdge.Top), Taken(side, LayoutEdge.Bottom), side == primary ? primaryLends : [], HeadEnd(side)));
+            side.Placed(Window, Taken(side, LayoutEdge.Top), Taken(side, LayoutEdge.Bottom), side == primary ? primaryLends : [], HeadStart(side), HeadEnd(side)));
         IReadOnlyList<LayoutEdgePlacement> edges = [.. bars, .. sides];
         IReadOnlyList<LayoutCornerPlacement> corners = [.. LayoutCorner.All.Select(Corner).OfType<LayoutCornerPlacement>()];
         var route = SiteRoute();
@@ -214,6 +221,11 @@ internal sealed partial class WindowLayoutPass {
     /// meets `bar`.
     private bool HoldsButtons(LayoutEdge side, LayoutEdge bar) =>
         ButtonsWidth > 0 && side == LayoutCorner.TopTrailing.Side && bar == LayoutCorner.TopTrailing.Bar;
+
+    /// How far in `side` starts its first row wherever it reaches the
+    /// window's top: past what the top bar holds in the corner they share.
+    private double HeadStart(WindowSide side) =>
+        side == primary && primaryKeepsHead && side.StartsWithRow && top is not null ? top.LeadWidth : 0;
 
     /// How much of its first row `side` gives the window's own buttons: their
     /// width where it reaches the corner they stand in.

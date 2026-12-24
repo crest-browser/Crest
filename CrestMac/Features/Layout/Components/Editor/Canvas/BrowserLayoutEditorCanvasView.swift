@@ -22,6 +22,8 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     /// How each component stands down a sidebar, which a piece carried
     /// there or nowhere shows.
     let samples: BrowserLayoutComponentSamples
+    /// The corners the person chose, which the plates take as they change.
+    let corners: Double
     /// Whether a bar's or a side's edge follows the pointer.
     var followsEdge = false
 
@@ -47,6 +49,18 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
             },
             badge: { BrowserLayoutEditorRemoveBadge() },
             caption: { BrowserLayoutEditorProblemCaption(message: $0, environment: environment) },
+            tooltip: { piece in
+                let command = environment.commandKeysActHere && !piece.isGroup ? piece.part.command : nil
+                let view = CrestTooltipAnchorView(
+                    tooltip: CrestTooltip(
+                        title: String(localized: piece.title), reason: nil,
+                        caps: command.flatMap { environment.browserShortcuts?.keyCaps(for: $0) } ?? []),
+                    locale: environment.locale)
+                if let command, let commands = environment.browserWindowCommands {
+                    view.keysRun = { commands.keysRun(command) }
+                }
+                return view
+            },
             isDark: environment.colorScheme == .dark, ink: environment.spaceChromeForeground ?? .primary)
         canvas.update(scene, painter: painter)
     }

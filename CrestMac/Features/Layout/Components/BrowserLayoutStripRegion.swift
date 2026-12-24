@@ -26,6 +26,7 @@ struct BrowserLayoutStripRegion: ViewModifier {
     /// The edge of the window the bar or side holding the strip stands
     /// along.
     @Environment(\.browserLayoutEdge) private var edge
+    @Environment(\.layoutDirection) private var layoutDirection
 
     // MARK: - Actions - Presentation
 
@@ -55,11 +56,14 @@ struct BrowserLayoutStripRegion: ViewModifier {
                 }
                 geometry.register(scrollRegionFrame: frame, for: id)
             }
-            // The chips scroll under a lift that holds them still.
+            // The chips scroll under a lift that holds them still. The scroll
+            // counts from the strip's leading end, and where the chips stand
+            // from the left.
             .onScrollGeometryChange(for: CGPoint.self) {
-                $0.contentOffset
+                $0.visibleRect.origin
             } action: { old, new in
-                geometry.scrollableContentDidMove(in: id, by: CGSize(width: old.x - new.x, height: old.y - new.y))
+                let ahead = layoutDirection == .rightToLeft ? new.x - old.x : old.x - new.x
+                geometry.scrollableContentDidMove(in: id, by: CGSize(width: ahead, height: old.y - new.y))
             }
             .onDisappear {
                 geometry.removeScrollRegion(for: id)

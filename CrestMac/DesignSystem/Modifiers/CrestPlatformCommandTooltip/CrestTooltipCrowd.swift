@@ -19,6 +19,20 @@ struct CrestTooltipCrowd {
     let axis: Axis
     fileprivate let place: Place
 
+    // MARK: - Initializers
+
+    fileprivate init(axis: Axis, place: Place) {
+        self.axis = axis
+        self.place = place
+    }
+
+    /// The controls AppKit draws over `view`.
+    @MainActor
+    init(axis: Axis, over view: NSView) {
+        self.init(axis: axis, place: Place())
+        place.view = view
+    }
+
     // MARK: - Actions - Measuring
 
     /// Where the controls stand on the screen, or nil for a tooltip in another
