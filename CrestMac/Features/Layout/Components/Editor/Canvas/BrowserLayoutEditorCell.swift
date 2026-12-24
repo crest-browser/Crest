@@ -76,6 +76,17 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// over everything the cell draws, so what the piece shows keeps its
     /// size and nothing in it covers the ring.
     private let ring = NSView()
+    /// Whether the ring runs just inside the plate's edge instead, as a
+    /// button's in a group does, whose neighbours and the group's grip stand
+    /// too close for one outside it.
+    var ringsInside = false {
+        didSet {
+            guard ringsInside != oldValue else { return }
+            roundRing()
+            fitHost()
+        }
+    }
+    private var ringReach: CGFloat { ringsInside ? 0 : Self.ringGap + Self.ringWidth }
     private var host: Host?
     /// Which way the layer's y runs against the canvas's.
     var direction: CGFloat = 1
@@ -197,7 +208,11 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
         outline.path = outlinePath(in: wash.bounds.size)
         plate.layer?.cornerRadius = radius + plateInset
         wash.layer?.cornerRadius = radius + washOutset
-        ring.layer?.cornerRadius = radius + Self.ringGap + Self.ringWidth
+        roundRing()
+    }
+
+    private func roundRing() {
+        ring.layer?.cornerRadius = plateRadius + ringReach
     }
 
     /// Rings the plate in `color`, or takes the ring away for nil.
@@ -433,9 +448,8 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
             wash.frame = washFrame
             outline.path = outlinePath(in: washFrame.size)
         }
-        let reach = Self.ringGap + Self.ringWidth
         let ringFrame = edge.offsetBy(dx: plate.frame.minX, dy: plate.frame.minY)
-            .insetBy(dx: -reach, dy: -reach)
+            .insetBy(dx: -ringReach, dy: -ringReach)
         if ring.frame != ringFrame { ring.frame = ringFrame }
     }
 

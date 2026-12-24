@@ -95,8 +95,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         static let selected: CGFloat = 1
         /// A group's buttons, over the group's plate and any ring.
         static let member: CGFloat = 2
-        /// The selected button of a group, whose ring reaches over the others.
-        static let selectedMember: CGFloat = 3
         static let landing: CGFloat = 5
         static let carried: CGFloat = 10
         static let carriedMember: CGFloat = 11
@@ -546,6 +544,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let cell = cells[id] ?? makeCell(for: piece, form: form, id: id)
         let isEmptyGroup = piece.isGroup && piece.buttons.isEmpty
         cell.showsContent = !piece.isGroup || isEmptyGroup
+        cell.ringsInside = isMember
         cell.outline(isEmptyGroup ? color(painter.ink.opacity(CrestOpacity.border)) : nil)
         let known = drawn[id]
         let draws =
@@ -954,7 +953,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     /// ringed while selected. The widget deck down a side is a card of its
     /// own, with no plate under it, and a group is only an outline round its
     /// buttons, lit while the carried piece would land in it. A button selected
-    /// in a group is ringed in the group's place.
+    /// in a group is ringed in the group's place, within its own plate.
     func tint(_ cell: PieceCell, for tile: Tile, in scene: Scene, animated: Bool) {
         let placement = tile.placement
         let kind = placement.piece.kind
@@ -970,8 +969,7 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
             fill, border: tile.holdsButtons ? CrestLayout.hairline : 0,
             borderColor: color(CrestColor.subtleBorder), animated: animated)
         cell.ring(isSelected ? color(painter?.ink ?? .primary) : nil)
-        let (resting, selected) = tile.isMember ? (Depth.member, Depth.selectedMember) : (Depth.piece, Depth.selected)
-        cell.layer?.zPosition = isSelected ? selected : resting
+        cell.layer?.zPosition = tile.isMember ? Depth.member : isSelected ? Depth.selected : Depth.piece
     }
 
     /// `color` as the canvas's appearance draws it.
