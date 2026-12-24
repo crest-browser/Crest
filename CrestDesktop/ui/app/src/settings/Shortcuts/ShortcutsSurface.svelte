@@ -26,6 +26,8 @@
     );
     const filters = ShortcutFilter.all.map((filter) => ({ label: filter.title, value: filter }));
     const guidance = $derived(model.recording ? SettingsLabel.shortcutWaitGuidance : SettingsLabel.shortcutGuidance);
+    /** The system's own keys can't be changed by pressing them. */
+    const takesKeys = $derived(model.filter !== ShortcutFilter.setBySystem);
 </script>
 
 <div class="shortcuts">
@@ -48,7 +50,7 @@
     {:else}
         <p class="empty"><SymbolIcon name="keyboard" size={28} />{model.emptyTitle}</p>
     {/each}
-    <p class="settings-footer">{guidance.text}</p>
+    {#if takesKeys}<p class="settings-footer">{guidance.text}</p>{/if}
     <div class="visually-hidden" role="status" aria-live="polite">{model.announcement}</div>
 </div>
 

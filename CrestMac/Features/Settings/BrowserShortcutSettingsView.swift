@@ -21,6 +21,10 @@ private struct BrowserShortcutSettingsContent: View {
     @Bindable var model: BrowserShortcutSettingsModel
     @State private var showsResetConfirmation = false
 
+    /// Whether pressing one of the keys listed can change it, which none of
+    /// the system's own can be.
+    private var takesKeys: Bool { model.filter != .setBySystem }
+
     var body: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.medium) {
             BrowserShortcutSettingsControls(model: model, requestReset: { showsResetConfirmation = true })
@@ -35,9 +39,11 @@ private struct BrowserShortcutSettingsContent: View {
 
             BrowserShortcutList(model: model)
 
-            Text((model.recording == nil ? SettingsLabel.shortcutGuidance : .shortcutWaitGuidance).text)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if takesKeys {
+                Text((model.recording == nil ? SettingsLabel.shortcutGuidance : .shortcutWaitGuidance).text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: BrowserSettingsLayout.formColumnWidth, maxHeight: .infinity, alignment: .topLeading)
         .padding(.vertical, CrestSpacing.extraLarge)
