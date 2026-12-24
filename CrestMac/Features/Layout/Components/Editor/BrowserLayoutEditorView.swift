@@ -161,19 +161,20 @@ struct BrowserLayoutEditorView: View {
     }
 
     /// The button carried in a group's picture, where the pointer has it. Let
-    /// go, it goes on the picture's own motion from there to its place. The
-    /// two are one frame over the picture, which itself stands still, so a
+    /// go, it goes from there to its place, and only the motion here moves it.
+    /// The two are one frame over the picture, which itself stands still, so a
     /// place that changes on the way only turns that one motion.
     private func liftedButton(_ lift: BrowserLayoutGroupPictureButton.Lift) -> some View {
         GeometryReader { proxy in
             let picture = proxy[lift.picture]
-            BrowserLayoutGroupPictureButton(button: lift.button, isPicked: lift.isPicked, size: lift.frame.size)
-                .environment(\.layoutDirection, layoutDirection)
-                .offset(x: lift.frame.minX, y: lift.frame.minY)
-                .animation(
-                    lift.isCarried ? nil : CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: lift.frame
-                )
-                .offset(x: picture.minX, y: picture.minY)
+            BrowserLayoutGroupPictureLiftedButton(
+                button: lift.button, isPicked: lift.isPicked, reading: layoutDirection, frame: lift.frame
+            )
+            .animation(
+                lift.isCarried ? nil : CrestMotion.dragReorder.framePaced.unlessReducingMotion(reduceMotion),
+                value: lift.frame
+            )
+            .offset(x: picture.minX, y: picture.minY)
         }
         .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)
