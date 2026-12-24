@@ -75,7 +75,7 @@ export class SidebarInput {
 
     /** Whether the selection stands in front of the tab, so Close closes it first. */
     public get standsInFront(): boolean {
-        return this.closable !== null;
+        return this.sidebar.selection.isPicking ? this.hasKeyboard() : this.closable !== null;
     }
 
     // #endregion
@@ -235,11 +235,11 @@ export class SidebarInput {
                 if (this.sidebar.element?.contains(event.target) && this.sidebar.elements.contains(event.target))
                     return;
             }
-            const current = this.sidebar.selection.current;
-            if (current.items.size || current.engaged) this.sidebar.selection.clear();
+            const { current, isPicking } = this.sidebar.selection;
+            if (current.items.size || current.engaged || isPicking) this.sidebar.selection.clear();
         };
         const focus = (event: FocusEvent): void => {
-            if (event.target instanceof HTMLEmbedElement && this.sidebar.selection.current.engaged)
+            if (event.target instanceof HTMLEmbedElement && this.sidebar.selection.isEngaged)
                 this.sidebar.selection.clear();
         };
         const command = (event: Event): void => {
@@ -260,7 +260,7 @@ export class SidebarInput {
     }
 
     private hasKeyboard(): boolean {
-        if (!this.sidebar.selection.current.engaged || this.menus.presenter.showsMenu) return false;
+        if (!this.sidebar.selection.isEngaged || this.menus.presenter.showsMenu) return false;
         const active = document.activeElement;
         return active === document.body || this.rowHasFocus(active);
     }
@@ -336,14 +336,30 @@ export class SidebarInput {
 
     /** Closes what is selected together, as the selection's own Archive does, while it stands in front. */
     public closeSelection(): void {
-        const picks = this.closable;
-        if (picks) void this.menus.actOnSelection(picks, SelectionMenuAction.archive);
+        this.act(() => this.closable, SelectionMenuAction.archive);
     }
 
     private batch(item: string, action: SelectionMenuAction): boolean {
-        const picks = this.sidebar.selection.pickedWith(item);
-        if (!picks) return false;
-        void this.menus.actOnSelection(picks, action);
+        return this.act(() => this.sidebar.selection.pickedWith(item), action);
+    }
+
+    /**
+     * Does `action` to the picks `read` answers, or answers that there are
+     * none. A step still waiting settles first, so the action takes what the
+     * person picked last, unless they picked again or let go meanwhile.
+     */
+    private act(read: () => string[] | null, action: SelectionMenuAction): boolean {
+        const { selection } = this.sidebar;
+        const perform = (): boolean => {
+            const picks = read();
+            if (picks) void this.menus.actOnSelection(picks, action);
+            return picks !== null;
+        };
+        if (!selection.isPicking) return perform();
+        const expected = selection.revision;
+        void selection.settled.then(() => {
+            if (!selection.changedSince(expected)) perform();
+        });
         return true;
     }
 

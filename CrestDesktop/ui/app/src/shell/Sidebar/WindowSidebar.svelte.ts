@@ -151,7 +151,7 @@ export class WindowSidebar {
 
     /** Whether Close, run by its keys now, closes the tab the window shows, with nothing to close before it. */
     public get closesShownTab(): boolean {
-        return !this.selection.current.engaged && this.pageKeysActOnShownTab;
+        return !this.selection.isEngaged && this.pageKeysActOnShownTab;
     }
 
     /**

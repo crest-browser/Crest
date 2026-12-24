@@ -60,9 +60,13 @@ export class SidebarMultiSelection {
 
     private engaged: boolean;
 
-    /** Settles once every step asked so far has its answer. */
+    /** The steps asked so far, one after another. */
     private asked: Promise<void>;
     private waiting: number;
+
+    /** How many steps a person took still wait, and how many of those pick rows together. */
+    private picking: number;
+    private engaging: number;
 
     /** Advances as the selection is replaced at once, which drops the steps still waiting. */
     private replacements: number;
@@ -87,6 +91,21 @@ export class SidebarMultiSelection {
         return this.waiting > 0;
     }
 
+    /** Whether a step a person took still waits, so the picks are not yet what they asked for. */
+    public get isPicking(): boolean {
+        return this.picking > 0;
+    }
+
+    /** Whether rows are picked together, or a step that picks them so still waits. */
+    public get isEngaged(): boolean {
+        return this.selection.engaged || this.engaging > 0;
+    }
+
+    /** Settles once every step asked so far has its answer. */
+    public get settled(): Promise<void> {
+        return this.asked;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -102,6 +121,8 @@ export class SidebarMultiSelection {
         this.released = null;
         this.asked = Promise.resolve();
         this.waiting = 0;
+        this.picking = 0;
+        this.engaging = 0;
         this.replacements = 0;
     }
 
@@ -128,9 +149,12 @@ export class SidebarMultiSelection {
         return item === null ? -1 : (this.basis?.positions.get(item) ?? -1);
     }
 
-    /** The engaged picks in visible order, when this item belongs to them. */
+    /**
+     * The engaged picks in visible order, when this item belongs to them.
+     * While a step a person took waits, no item belongs to picks about to change.
+     */
     public pickedWith(item: string): string[] | null {
-        if (!this.contains(item) || this.position(item) < 0) return null;
+        if (this.isPicking || !this.contains(item) || this.position(item) < 0) return null;
         return this.units.flat().filter((candidate) => this.selection.items.has(candidate));
     }
 
@@ -146,7 +170,11 @@ export class SidebarMultiSelection {
     /** Selects one unit quietly, toggles it, or extends a range with the supplied modifiers. */
     public click(item: string, command: boolean, shift: boolean, active: string | null): void {
         if (this.position(item) < 0) return;
-        void this.take(PickRow({ row: SidebarItem.row(item), toggles: command, extends: shift }), active);
+        void this.take(
+            PickRow({ row: SidebarItem.row(item), toggles: command, extends: shift }),
+            active,
+            command || shift,
+        );
     }
 
     /** Moves by an arrow key, Home or End from `item`, or the unit in focus, and answers the unit it reached. */
@@ -158,20 +186,20 @@ export class SidebarMultiSelection {
         active: string | null,
     ): Promise<readonly string[] | null> {
         const row = item === null ? null : SidebarItem.row(item);
-        await this.take(StepRow({ row, backwards, toEdge, extends: shift }), active);
+        await this.take(StepRow({ row, backwards, toEdge, extends: shift }), active, shift);
         const at = this.position(this.selection.focused);
         return at < 0 ? null : this.units[at];
     }
 
     /** Selects all displayed units, in outline order. */
     public selectAll(units = this.units): void {
-        void this.take(PickEveryRow(), null, units);
+        void this.take(PickEveryRow(), null, true, units);
     }
 
     /** Lets go of pinned tabs a drag leaves behind, an endpoint on one moving to `next`. */
     public letGo(items: readonly string[], next: string | null): void {
         const rows = items.map(SidebarItem.row);
-        void this.take(LetRowsGo({ rows, next: next === null ? null : SidebarItem.row(next) }), null);
+        void this.take(LetRowsGo({ rows, next: next === null ? null : SidebarItem.row(next) }), null, false);
     }
 
     /** Clears every pick and endpoint if the caller still owns the captured revision. */
@@ -206,13 +234,21 @@ export class SidebarMultiSelection {
 
     // #region Actions - Stepping
 
-    /** Asks for a step a person took, which no action captured before it may replace. */
-    private take(step: SelectionStep, active: string | null, units = this.units): Promise<void> {
+    /**
+     * Asks for a step a person took, which no action captured before it may
+     * replace. `engages` says it picks rows together.
+     */
+    private take(step: SelectionStep, active: string | null, engages: boolean, units = this.units): Promise<void> {
         this.changes++;
-        return this.ask(step, active, units);
+        this.picking++;
+        if (engages) this.engaging++;
+        return this.ask(step, active, units, () => {
+            this.picking--;
+            if (engages) this.engaging--;
+        });
     }
 
-    private ask(step: SelectionStep, active: string | null, units = this.units): Promise<void> {
+    private ask(step: SelectionStep, active: string | null, units = this.units, answered?: () => void): Promise<void> {
         const replacements = this.replacements;
         const rows = units.map((unit) => ({ items: unit.map(SidebarItem.row) }));
         const shown = active === null ? null : SidebarItem.row(active);
@@ -249,6 +285,7 @@ export class SidebarMultiSelection {
                 console.error("The sidebar selection did not step.", error);
             } finally {
                 this.waiting--;
+                answered?.();
             }
         });
         return this.asked;
