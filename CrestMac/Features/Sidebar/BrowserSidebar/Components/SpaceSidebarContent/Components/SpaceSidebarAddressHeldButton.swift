@@ -40,7 +40,7 @@ struct SpaceSidebarAddressHeldButton: View, BrowserLayoutCommandDrawing {
         }
     }
 
-    /// Copy Link copies the link of the page the field shows.
+    /// Copy Page Link copies the link of the page the field shows.
     @ViewBuilder func plain(_ command: BrowserCommand) -> some View {
         if command != .copyPageLink {
             asPiece

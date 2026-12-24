@@ -9,7 +9,7 @@ public sealed partial class BrowserCommand {
         title: "Copy Page Link", symbol: "link", shortcuts: Everywhere(Character("c", Command | Shift)),
         searchTerms: "copy url address clipboard", whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         needs: [CommandNeed.Document],
-        shortTitle: "Copy Link", summary: "Copies the page’s link, cleaned of trackers.",
+        summary: "Copies the page’s link, cleaned of trackers.",
         button: new(CommandButtonView.Plain, ShowsWithSite: true, GivesWayWhenNarrow: true), formerNames: ["copyLink"],
         perform: turn => {
             if (turn.Place.CommandPage?.CopiedLink(turn.App) is { } link) turn.Request(new CopyLinkUrls([link]));
