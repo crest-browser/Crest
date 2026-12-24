@@ -20,10 +20,16 @@ struct BrowserShortcutSettingsView: View {
 private struct BrowserShortcutSettingsContent: View {
     @Bindable var model: BrowserShortcutSettingsModel
     @State private var showsResetConfirmation = false
+    @State private var isNarrow = false
+
+    /// Whether pressing one of the keys listed can change it, which none of
+    /// the system's own can be.
+    private var takesKeys: Bool { model.filter != .setBySystem }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.medium) {
-            BrowserShortcutSettingsControls(model: model, requestReset: { showsResetConfirmation = true })
+            BrowserShortcutSettingsControls(
+                model: model, isNarrow: isNarrow, requestReset: { showsResetConfirmation = true })
 
             CrestFillingSegmentedPicker(
                 title: LocalizedStringKey(SettingsLabel.showShortcuts.text.key), choices: ShortcutFilter.all,
@@ -33,13 +39,20 @@ private struct BrowserShortcutSettingsContent: View {
             }
             .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.filter)
 
-            BrowserShortcutList(model: model)
+            BrowserShortcutList(model: model, isNarrow: isNarrow)
 
-            Text((model.recording == nil ? SettingsLabel.shortcutGuidance : .shortcutWaitGuidance).text)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if takesKeys {
+                Text((model.recording == nil ? SettingsLabel.shortcutGuidance : .shortcutWaitGuidance).text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: BrowserSettingsLayout.formColumnWidth, maxHeight: .infinity, alignment: .topLeading)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < BrowserShortcutSettingsMetrics.narrowPageWidth
+        } action: {
+            isNarrow = $0
+        }
         .padding(.vertical, CrestSpacing.extraLarge)
         .padding(.horizontal, BrowserSettingsLayout.formMinimumInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

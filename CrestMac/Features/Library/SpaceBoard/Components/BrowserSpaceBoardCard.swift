@@ -79,6 +79,9 @@ struct BrowserSpaceBoardCard: View {
         // As the window's sidebar starts its page, so a selected pin's glow
         // has room above it.
         .padding(.top, BrowserTabSelectionGlow.outset)
+        // Its rows end above the strip along the card's foot, as they do
+        // above the Space switcher, whether or not the strip shows.
+        .padding(.bottom, BrowserSpaceBoardMetrics.grabberStripHeight)
         .frame(width: context.cardSize.width, height: context.cardSize.height)
         .overlay {
             if isLocked {

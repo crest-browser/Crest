@@ -7,7 +7,9 @@ import SwiftUI
 ///
 /// Its controls keep their places whatever the row shows, and a question about
 /// the keys is asked over the row, as tall as it. Where the page is narrow the
-/// default keys go first and the title last.
+/// default keys go first, the row gives the arrow that puts them back no room
+/// until it shows, and it grows for a title that takes more lines, so every
+/// title can be read whole.
 struct BrowserShortcutRowView: View, @MainActor Equatable {
     // MARK: - Variables
 
@@ -15,19 +17,22 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     /// What the row waits for keys for, or nil while it does not.
     let recording: BrowserShortcutRecording?
     let question: BrowserShortcutQuestion?
-    /// How wide the row's keys are, which is less on a narrow page.
-    let keysWidth: CGFloat
+    /// Whether the page is too narrow for the row's full width of keys.
+    let isNarrow: Bool
     let model: BrowserShortcutSettingsModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String { String(localized: row.title) }
+    private var keysWidth: CGFloat {
+        isNarrow ? BrowserShortcutSettingsMetrics.narrowKeysWidth : BrowserShortcutSettingsMetrics.keysWidth
+    }
     private var resetTitle: String { SettingsLabel.resetNamedToDefault.text.filled(with: title) }
 
     // MARK: - Actions - Identity
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.question?.id == rhs.question?.id && lhs.keysWidth == rhs.keysWidth
+        lhs.row == rhs.row && lhs.question?.id == rhs.question?.id && lhs.isNarrow == rhs.isNarrow
             && lhs.recording?.subject.title == rhs.recording?.subject.title
     }
 
@@ -52,7 +57,11 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
             .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: question?.id)
         }
         .padding(.horizontal, CrestSpacing.medium)
-        .frame(height: BrowserShortcutSettingsMetrics.rowHeight)
+        .padding(.vertical, isNarrow ? CrestSpacing.extraSmall : 0)
+        .frame(
+            minHeight: BrowserShortcutSettingsMetrics.rowHeight,
+            maxHeight: isNarrow ? nil : BrowserShortcutSettingsMetrics.rowHeight
+        )
         .accessibilityElement(children: .contain)
     }
 
@@ -61,24 +70,26 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
             if row.showsDefault {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: CrestSpacing.small) {
-                        BrowserShortcutRowTitle(row: row)
+                        rowTitle
                         previousKeys
                     }
-                    BrowserShortcutRowTitle(row: row)
+                    rowTitle
                 }
             } else {
-                BrowserShortcutRowTitle(row: row)
+                rowTitle
             }
             if row.subject == nil {
                 kept
             } else {
-                resetButton
+                if !isNarrow || row.isCustomized { resetButton }
                 BrowserShortcutKeyButton(
                     row: row, title: title, width: keysWidth, recording: recording, model: model)
                 moreButton
             }
         }
     }
+
+    private var rowTitle: some View { BrowserShortcutRowTitle(row: row, isNarrow: isNarrow) }
 
     /// The system's keys, where another row has its button, and a lock on
     /// those no command can take.
@@ -122,11 +133,13 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     }
 
     /// The arrow that puts the default keys back, whose room stays while the
-    /// row has nothing to put back.
+    /// row has nothing to put back, unless the page is narrow.
     private var resetButton: some View {
         Color.clear
             .frame(
-                width: BrowserShortcutSettingsMetrics.resetTarget, height: BrowserShortcutSettingsMetrics.resetTarget
+                width: isNarrow
+                    ? BrowserShortcutSettingsMetrics.resetDiameter : BrowserShortcutSettingsMetrics.resetTarget,
+                height: BrowserShortcutSettingsMetrics.resetTarget
             )
             .overlay {
                 if row.isCustomized {
@@ -170,10 +183,14 @@ private struct BrowserShortcutRowTitle: View {
     // MARK: - Variables
 
     let row: BrowserShortcutRow
+    let isNarrow: Bool
 
-    /// Whether a second line stands under the title, which otherwise may take
-    /// two lines itself.
-    private var hasSecondLine: Bool { detail != nil || row.keepsRoomForAlternates }
+    /// How many lines the title may take: as many as it needs in a row that
+    /// grows for them, else two, or one over a second line.
+    private var titleLines: Int? { isNarrow ? nil : hasSecondLine ? 1 : 2 }
+
+    /// Whether a second line stands under the title.
+    private var hasSecondLine: Bool { detail != nil || !row.alternates.isEmpty }
 
     private var detail: String? {
         if let word = row.foundBy { return SettingsLabel.foundByWord.text.filled(with: word) }
@@ -186,7 +203,7 @@ private struct BrowserShortcutRowTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CrestFormRowMetrics.titleSpacing) {
             Text(row.title)
-                .lineLimit(hasSecondLine ? 1 : 2)
+                .lineLimit(titleLines)
                 .help(Text(row.title))
             if hasSecondLine {
                 HStack(spacing: CrestSpacing.small) {
@@ -194,7 +211,7 @@ private struct BrowserShortcutRowTitle: View {
                         Text(verbatim: detail)
                             .lineLimit(1)
                     }
-                    if row.keepsRoomForAlternates { alternates }
+                    if !row.alternates.isEmpty { alternates }
                 }
                 .font(CrestTypography.metadata)
                 .foregroundStyle(.secondary)
@@ -213,8 +230,6 @@ private struct BrowserShortcutRowTitle: View {
             Color.clear
         }
         .frame(height: CrestKeyCapSize.compact.side)
-        .opacity(row.alternates.isEmpty ? 0 : 1)
-        .accessibilityHidden(row.alternates.isEmpty)
     }
 
     /// `combinations` far enough apart to read as one each.

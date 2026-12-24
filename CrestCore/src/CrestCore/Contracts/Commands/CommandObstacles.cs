@@ -29,17 +29,6 @@ public sealed record NoSpaceShown : Rejection {
     #endregion
 }
 
-/// The window shows no tab.
-public sealed record NoTabShown : Rejection {
-    #region Variables
-
-    /// What the person is told.
-    [Localized]
-    public string Message => "Open a tab first.";
-
-    #endregion
-}
-
 /// No page is shown, such as over a Start Page.
 public sealed record NoPageShown : Rejection {
     #region Variables

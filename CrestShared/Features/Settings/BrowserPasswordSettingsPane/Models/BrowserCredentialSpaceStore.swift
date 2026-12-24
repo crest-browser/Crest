@@ -277,7 +277,7 @@ final class BrowserCredentialSpaceStore {
 
     /// Authenticates, builds the CSV, and reports whether the exporter should open.
     /// The Space is re-checked afterwards because authentication can outlive the
-    /// reader's interest in that Space.
+    /// reader's interest in that Space. Declining to authenticate says nothing.
     func prepareExport(
         in spaceID: UUID,
         only ids: Set<UUID>? = nil,
@@ -297,6 +297,8 @@ final class BrowserCredentialSpaceStore {
             exportDocument = BrowserCredentialCSVDocument(data: export.contents)
             exportFilename = export.fileName
             return true
+        } catch BrowserCredentialSensitiveAccessError.authenticationDenied {
+            return false
         } catch {
             errorMessage = String(localized: "Crest couldn’t authenticate and export this Space’s passwords.")
             return false

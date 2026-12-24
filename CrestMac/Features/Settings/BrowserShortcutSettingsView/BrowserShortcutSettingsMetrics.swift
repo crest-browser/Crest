@@ -12,7 +12,7 @@ enum BrowserShortcutSettingsAccessibilityID {
 
 enum BrowserShortcutSettingsMetrics {
     /// Tall enough for a title over a line of small keys, which a row keeps
-    /// whether or not it has both.
+    /// whether or not it has both. A row of a narrow page grows past it.
     static let rowHeight: CGFloat = 44
     static let symbolWidth: CGFloat = 20
     static let dividerInset = CrestSpacing.medium * 2 + symbolWidth
@@ -21,7 +21,8 @@ enum BrowserShortcutSettingsMetrics {
     static let keysWidth: CGFloat = 140
     static let narrowKeysWidth: CGFloat = 96
     static let keysHeight: CGFloat = 28
-    /// The page under which the keys give some of their room to the titles.
+    /// The width of the page under which the keys give some of their room to
+    /// the titles, and the buttons stand under the search field.
     static let narrowPageWidth: CGFloat = 400
     /// How much of a row that waits for keys has to show.
     static let recordingVisibility = 0.2

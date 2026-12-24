@@ -7,9 +7,12 @@ namespace CrestCore.Contracts;
 public sealed class PasswordSort {
     #region Static Variables
 
-    /// By site, as the list opens.
-    public static readonly PasswordSort ByName = new(name: "name", title: "Name", arrange: OrderBySite);
-    public static readonly PasswordSort BySite = new(name: "site", title: "Website", arrange: OrderBySite);
+    /// By the name each login shows, as the list opens.
+    public static readonly PasswordSort ByName = new(name: "name", title: "Name",
+        arrange: passwords => passwords.OrderBy(password => password.ShownName, NumberedTextComparer.Current));
+    /// By site alone, whatever name a login was given.
+    public static readonly PasswordSort BySite = new(name: "site", title: "Website",
+        arrange: passwords => passwords.OrderBy(password => password.Origin.Host, NumberedTextComparer.Current));
     /// The most recently used first, and those never used last.
     public static readonly PasswordSort ByLastUse = new(name: "lastUsed", title: "Last Used",
         arrange: passwords => passwords.OrderByDescending(password => password.LastUsedAt));
@@ -52,13 +55,11 @@ public sealed class PasswordSort {
 
     #region Actions - Ordering
 
-    /// `passwords` in this order, and by username, then identity, where it
-    /// places several alike.
+    /// `passwords` in this order, and by site, then username, then identity,
+    /// where it places several alike.
     internal IEnumerable<ListedPassword> Order(IEnumerable<ListedPassword> passwords) =>
-        arrange(passwords).ThenBy(password => password.Username, NumberedTextComparer.Current).ThenBy(password => password.Id);
-
-    private static IOrderedEnumerable<ListedPassword> OrderBySite(IEnumerable<ListedPassword> passwords) =>
-        passwords.OrderBy(password => password.Origin.Host, NumberedTextComparer.Current);
+        arrange(passwords).ThenBy(password => password.Origin.Host, NumberedTextComparer.Current)
+            .ThenBy(password => password.Username, NumberedTextComparer.Current).ThenBy(password => password.Id);
 
     #endregion
 }

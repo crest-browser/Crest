@@ -9534,9 +9534,6 @@
     "Open a Space first." : {
 
     },
-    "Open a tab first." : {
-
-    },
     "Open a window first." : {
 
     },
@@ -15841,7 +15838,7 @@
     "To" : {
 
     },
-    "To focus by hovering, enable Focus Follows Mouse in Split View in Settings → General. Shortcuts can also be changed in Settings." : {
+    "To focus by hovering, turn on Focus follows pointer under Split View in Settings → Tabs. Shortcuts can also be changed in Settings." : {
 
     },
     "Today" : {

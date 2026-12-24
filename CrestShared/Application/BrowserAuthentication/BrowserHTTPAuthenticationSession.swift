@@ -52,13 +52,22 @@ final class BrowserHTTPAuthenticationSession {
             reset()
             return
         }
-        self.pendingSaveRequest = nil
-        try? await saveCredential(pendingSaveRequest)
+        // Forgotten before the save, so a challenge that comes meanwhile
+        // starts over.
         reset()
+        try? await saveCredential(pendingSaveRequest)
     }
 
     func authenticationFailed() {
         reset()
+    }
+
+    /// The load a sign-in was sent with failed, so that sign-in is never
+    /// saved. An engine that reports a refused sign-in as a failed load asks
+    /// again right after, and the saved login the server refused is still the
+    /// one to suggest and replace.
+    func loadFailed() {
+        pendingSaveRequest = nil
     }
 
     private func passwordResponse(

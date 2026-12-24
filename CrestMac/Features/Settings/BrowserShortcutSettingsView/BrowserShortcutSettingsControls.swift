@@ -1,17 +1,23 @@
 import SwiftUI
 
 /// Looks for a shortcut by words or by pressing its keys, and puts every one
-/// back.
+/// back. On a narrow page the buttons stand under the search field, which
+/// then has the page's width.
 struct BrowserShortcutSettingsControls: View {
     // MARK: - Variables
 
     @Bindable var model: BrowserShortcutSettingsModel
+    let isNarrow: Bool
     let requestReset: () -> Void
 
     // MARK: - Actions - Drawing
 
     var body: some View {
-        HStack(spacing: CrestSpacing.small) {
+        let layout =
+            isNarrow
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CrestSpacing.small))
+            : AnyLayout(HStackLayout(spacing: CrestSpacing.small))
+        layout {
             // One takes the other's place, and both are as tall.
             if let search = model.keySearch {
                 BrowserShortcutKeySearchField(model: model, search: search)
@@ -22,28 +28,30 @@ struct BrowserShortcutSettingsControls: View {
                 .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.search)
             }
 
-            Button(action: model.toggleKeySearch) {
-                Label(SettingsLabel.findByKeys.text, systemImage: "keyboard")
-            }
-            .buttonStyle(
-                CrestChromeButtonStyle(
-                    controlSize: BrowserShortcutSettingsMetrics.findByKeysSize,
-                    showsRestingFill: model.keySearch == nil, isSelected: model.keySearch != nil,
-                    tint: model.keySearch == nil ? nil : CrestBrandTheme.accentText)
-            )
-            .help(Text(SettingsLabel.findByKeysHelp.text))
-            .accessibilityAddTraits(model.keySearch == nil ? [] : .isSelected)
-            .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.findByKeys)
+            HStack(spacing: CrestSpacing.small) {
+                Button(action: model.toggleKeySearch) {
+                    Label(SettingsLabel.findByKeys.text, systemImage: "keyboard")
+                }
+                .buttonStyle(
+                    CrestChromeButtonStyle(
+                        controlSize: BrowserShortcutSettingsMetrics.findByKeysSize,
+                        showsRestingFill: model.keySearch == nil, isSelected: model.keySearch != nil,
+                        tint: model.keySearch == nil ? nil : CrestBrandTheme.accentText)
+                )
+                .help(Text(SettingsLabel.findByKeysHelp.text))
+                .accessibilityAddTraits(model.keySearch == nil ? [] : .isSelected)
+                .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.findByKeys)
 
-            Button(action: requestReset) {
-                Text(SettingsLabel.resetAllEllipsis.text)
-                    .padding(.horizontal, CrestSpacing.medium)
-                    .frame(height: BrowserShortcutSettingsMetrics.findByKeysSize.height)
+                Button(action: requestReset) {
+                    Text(SettingsLabel.resetAllEllipsis.text)
+                        .padding(.horizontal, CrestSpacing.medium)
+                        .frame(height: BrowserShortcutSettingsMetrics.findByKeysSize.height)
+                }
+                .buttonStyle(CrestChromeButtonStyle(controlSize: nil, showsRestingFill: true))
+                .disabled(!model.hasCustomizations)
+                .fixedSize()
+                .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
             }
-            .buttonStyle(CrestChromeButtonStyle(controlSize: nil, showsRestingFill: true))
-            .disabled(!model.hasCustomizations)
-            .fixedSize()
-            .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
         }
     }
 }

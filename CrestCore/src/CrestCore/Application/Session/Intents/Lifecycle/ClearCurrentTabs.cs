@@ -55,9 +55,14 @@ public sealed record ClearCurrentTabs(Guid WorkspaceId, Guid WindowId, Guid Spac
     /// to offer it beside, and clearing them keeping the shown tab takes one
     /// away. A Start Page counts among the tabs it takes, as it does when it
     /// clears, but lists no row of its own.
-    internal static bool ClearsOthers(SpaceState space, Guid shown) =>
-        space.Sidebar.Lists.Any(list => list.FolderId is null && list.Section == TabPlacement.Current && list.TabCount > 0)
-        && Clearing(space.Tabs, shown).Any();
+    internal static bool ClearsOthers(SpaceState space, Guid? shown) => ListsOpenTab(space) && Clearing(space.Tabs, shown).Any();
+
+    /// Whether `space` lists an open tab for Clear All Tabs to take away,
+    /// which a Start Page alone is not.
+    internal static bool ClearsAll(SpaceState space) => ListsOpenTab(space);
+
+    private static bool ListsOpenTab(SpaceState space) =>
+        space.Sidebar.Lists.Any(list => list.FolderId is null && list.Section == TabPlacement.Current && list.TabCount > 0);
 
     /// The open tabs of `tabs` clearing archives, as `Cleared` lists them,
     /// read one at a time so a caller that asks whether there is one stops at

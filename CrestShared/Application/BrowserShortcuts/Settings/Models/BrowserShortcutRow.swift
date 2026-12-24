@@ -12,9 +12,6 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
     let defaultCaps: [KeyCap]
     /// The other keys that do the same while the row has its default ones.
     let alternates: [[KeyCap]]
-    /// Whether the row ever has such keys, so it keeps their room while it
-    /// has none.
-    let keepsRoomForAlternates: Bool
     /// The numbers have keys that are not one combination with each digit.
     let differs: Bool
     let isCustomized: Bool
@@ -40,7 +37,6 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
         caps = binding.caps
         defaultCaps = binding.defaultCaps
         alternates = binding.alternates.map(\.caps)
-        keepsRoomForAlternates = binding.command.alternateShortcuts.contains { $0.platform == .current }
         differs = false
         isCustomized = binding.isCustomized
         self.foundBy = foundBy
@@ -56,7 +52,6 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
         caps = numbers.caps
         defaultCaps = numbers.defaultCaps
         alternates = []
-        keepsRoomForAlternates = false
         differs = numbers.differs
         isCustomized = numbers.isCustomized
         self.foundBy = foundBy
@@ -72,7 +67,6 @@ struct BrowserShortcutRow: Identifiable, Equatable, Sendable {
         caps = fixed.caps
         defaultCaps = fixed.caps
         alternates = []
-        keepsRoomForAlternates = false
         differs = false
         isCustomized = false
         foundBy = nil

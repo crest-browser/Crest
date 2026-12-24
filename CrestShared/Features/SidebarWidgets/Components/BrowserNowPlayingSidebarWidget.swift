@@ -39,6 +39,7 @@ struct BrowserNowPlayingSidebarWidget: View {
             }
         }
         .padding(.top, -CrestSpacing.extraSmall)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Now Playing")
     }
 

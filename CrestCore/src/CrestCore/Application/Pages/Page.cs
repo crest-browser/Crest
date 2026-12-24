@@ -504,6 +504,17 @@ internal sealed class Page {
         shown = shown with { PendingUrl = null };
     }
 
+    /// The page's failure in place of a document from `server` was only that
+    /// `server` wants a sign-in first, so the page shows no failure and heads
+    /// where it was heading.
+    public void ResumeRefusedLoad(Uri server) {
+        ArgumentNullException.ThrowIfNull(server);
+        if (failure is not { ReplacedDocument: true } refused || !Uri.TryCreate(refused.Url, UriKind.Absolute, out var address)
+            || Uri.Compare(address, server, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) != 0) return;
+        failure = null;
+        shown = shown with { PendingUrl = refused.Url };
+    }
+
     /// Invalidates Windows Site Controls when an error replaces its document.
     internal void NoteSiteControlFailure(PageFailure reason) {
         if (!PublishesSiteControlDocument || !reason.ReplacedDocument) return;

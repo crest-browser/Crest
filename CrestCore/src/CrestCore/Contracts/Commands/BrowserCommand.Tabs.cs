@@ -22,7 +22,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand ToggleSelectedTabPinned = new(Kinds.ToggleSelectedTabPinned,
         name: "toggleSelectedTabPinned", CommandSection.Tabs, title: "Pin or Unpin Current Tab", symbol: "pin",
         shortcuts: Everywhere(Character("d", Command)), searchTerms: "favorite bookmark pin unpin",
-        menuTitle: "Pin or Unpin Tab", needs: [CommandNeed.Tab, CommandNeed.PinnedRoom],
+        menuTitle: "Pin or Unpin Tab", needs: [CommandNeed.PageTab, CommandNeed.PinnedRoom],
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         formerNames: ["pinTab"],
         tags: [CommandTag.Organizing],

@@ -243,7 +243,7 @@ struct BrowserTabSelectionMonitor: View {
             let units = BrowserSidebarSelection.itemUnits(in: browser)
             selection.reconcile(units: units)
             if event.type == .rightMouseDown || event.modifierFlags.contains(.control) {
-                if !selection.contains(id) { selection.clear() }
+                if !selection.contains(id) { selection.release() }
                 return event
             }
             let command = event.modifierFlags.contains(.command)

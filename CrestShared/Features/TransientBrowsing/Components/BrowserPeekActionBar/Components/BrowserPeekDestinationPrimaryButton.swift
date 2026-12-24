@@ -67,7 +67,8 @@ struct BrowserPeekDestinationPrimaryButton: View {
                 if let selectedSpace {
                     BrowserSpaceIdentityIcon(
                         identity: selectedSpace,
-                        size: style.iconSize
+                        size: style.iconSize,
+                        takesTextColor: true
                     )
                 } else {
                     Image(systemName: "square.grid.2x2")

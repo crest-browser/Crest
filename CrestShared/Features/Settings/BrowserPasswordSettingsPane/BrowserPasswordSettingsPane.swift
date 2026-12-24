@@ -288,8 +288,8 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                         Text("Saved passwords")
                     } footer: {
                         if totalCount > 0 {
-                            // While the passwords load, none is hidden by a search or filter.
-                            let visibleCount = credentials.isLoading ? totalCount : descriptors.count
+                            // Until the passwords first show, none is hidden by a search or filter.
+                            let visibleCount = isReadingPasswords ? totalCount : descriptors.count
                             Text(passwordCountLabel(visibleCount: visibleCount, totalCount: totalCount))
                                 .crestFormFootnote()
                         }
@@ -525,7 +525,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
 
     @ViewBuilder
     private func savedPasswords(descriptors: [CredentialDescriptor]) -> some View {
-        if credentials.isLoading {
+        if isReadingPasswords {
             ProgressView("Reading this Space’s Keychain…")
                 .frame(maxWidth: .infinity)
         } else if descriptors.isEmpty {
@@ -596,6 +596,11 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
     private var shownDescriptors: [CredentialDescriptor] {
         credentials.listedDescriptors.filter { !showsOnlyCodes || credentials.extras[$0.id]?.hasCode == true }
     }
+
+    /// Whether the Space's passwords are being read before the list has any to
+    /// show. Reading them again leaves the rows up, so the list keeps its
+    /// place.
+    private var isReadingPasswords: Bool { credentials.isLoading && credentials.listedDescriptors.isEmpty }
 
     /// The Spaces a selection can move to: every other one this window may open.
     private var otherSpaces: [SpaceModel] {
