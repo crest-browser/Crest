@@ -102,6 +102,8 @@ private final class MobileSidebarPointerView: UIView, UIGestureRecognizerDelegat
     }
     /// Where the pointer is in the window, or nil while it is not over it.
     private var pointer: CGPoint?
+    /// How far the pointer went in its last move.
+    private var lastStep = CGVector.zero
     private var pendingReveal: Task<Void, Never>?
     private var pendingHide: Task<Void, Never>?
     private lazy var hover: UIHoverGestureRecognizer = {
@@ -133,6 +135,7 @@ private final class MobileSidebarPointerView: UIView, UIGestureRecognizerDelegat
         cancelReveal()
         cancelHide()
         pointer = nil
+        lastStep = .zero
         hover.view?.removeGestureRecognizer(hover)
         window?.addGestureRecognizer(hover)
     }
@@ -148,13 +151,14 @@ private final class MobileSidebarPointerView: UIView, UIGestureRecognizerDelegat
 
     @objc private func pointerMoved(_ hover: UIHoverGestureRecognizer) {
         guard let region else { return }
-        guard hover.state == .began || hover.state == .changed else {
+        if hover.state == .began || hover.state == .changed {
+            follow(to: hover.location(in: window), continuing: hover.state == .changed)
+        } else if !restsAgainstScreenEdge() {
             pointer = nil
             cancelReveal()
             if region.isRevealed { hideUnlessPointerReturns() }
             return
         }
-        pointer = hover.location(in: window)
         cancelHide()
         if region.isRevealed {
             if !isPointer(within: region.sidebarWidth) { hide() }
@@ -165,13 +169,54 @@ private final class MobileSidebarPointerView: UIView, UIGestureRecognizerDelegat
         }
     }
 
+    private func follow(to location: CGPoint, continuing: Bool) {
+        lastStep =
+            if continuing, let pointer {
+                CGVector(dx: location.x - pointer.x, dy: location.y - pointer.y)
+            } else {
+                .zero
+            }
+        pointer = location
+    }
+
+    /// Whether a hover that ended left the pointer pushed against the side of
+    /// the screen the sidebar slides out from, and if so keeps the pointer
+    /// there. The system can take the pointer over at the screen's own edge
+    /// and end the hover, though the pointer has nowhere farther to go. A
+    /// quick push ends short of the edge, so its last step counts too.
+    private func restsAgainstScreenEdge() -> Bool {
+        guard let region, let window, let pointer, meetsScreenEdge else { return false }
+        let next = CGPoint(x: pointer.x + lastStep.dx, y: pointer.y + lastStep.dy)
+        guard min(distanceFromEdge(pointer), distanceFromEdge(next)) < region.revealWidth else { return false }
+        self.pointer = CGPoint(x: region.sidebarOnRight ? window.bounds.maxX : window.bounds.minX, y: pointer.y)
+        lastStep = .zero
+        return true
+    }
+
+    /// Whether the sidebar's side of the window lies along the screen's, with
+    /// no other window for the pointer to go on to.
+    private var meetsScreenEdge: Bool {
+        guard let region, let window, let screen = window.windowScene?.screen else { return false }
+        let frame = window.convert(window.bounds, to: screen.coordinateSpace)
+        // Within a point, as a scaled window's frame need not land on one.
+        return region.sidebarOnRight ? frame.maxX > screen.bounds.maxX - 1 : frame.minX < screen.bounds.minX + 1
+    }
+
     /// Whether the pointer is in the window, no farther than `width` from the
-    /// sidebar's side of it.
+    /// sidebar's side of it. A pointer pushed against the screen's edge can
+    /// lie on the window's very bound, or a little past it.
     private func isPointer(within width: CGFloat) -> Bool {
-        guard let region, let window, window.isKeyWindow, let pointer, window.bounds.contains(pointer) else {
-            return false
-        }
-        return (region.sidebarOnRight ? window.bounds.maxX - pointer.x : pointer.x - window.bounds.minX) < width
+        guard let window, window.isKeyWindow, let pointer,
+            (window.bounds.minY...window.bounds.maxY).contains(pointer.y)
+        else { return false }
+        let distance = distanceFromEdge(pointer)
+        return distance < width && (distance >= 0 || meetsScreenEdge)
+    }
+
+    /// How far `point` is into the window from the sidebar's side of it.
+    private func distanceFromEdge(_ point: CGPoint) -> CGFloat {
+        guard let region, let window else { return .infinity }
+        return region.sidebarOnRight ? window.bounds.maxX - point.x : point.x - window.bounds.minX
     }
 
     // MARK: - Actions - Sidebar
