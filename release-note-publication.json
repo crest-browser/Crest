@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "voiceover-skips-covered-page-touch",
+    "development": "layout-piece-settings-from-core",
     "nightly": "windows-vault-popup-close"
   }
 }

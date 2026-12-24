@@ -6,36 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.13.25</title>
-            <pubDate>Thu, 24 Dec 2026 20:24:03 +0000</pubDate>
+            <title>0.13.27</title>
+            <pubDate>Thu, 24 Dec 2026 22:00:02 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1998</sparkle:version>
-            <sparkle:shortVersionString>0.13.25</sparkle:shortVersionString>
+            <sparkle:version>2000</sparkle:version>
+            <sparkle:shortVersionString>0.13.27</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-### Improved
+### Maintenance
 
-- Open links at in Settings › Tabs now covers every link, also links that open a tab by themselves, links from other apps, pages from History and searches for text you select. Choose After current tab to keep them beside the page you were on.
-- Archiving a group’s tabs or the tabs you selected now shows Undo, which puts them back where they were, in their group and Split View. Edit › Undo on Mac offers it too.
-- The Space menu now has Reopen Closed Tab.
-- The menu of selected folders can now archive them, move them to another Space, and pin, copy the links of or unload every tab inside them. Undo brings archived folders back with their tabs.
-
-### Fixed
-
-- Searching Settings for “translate” now finds the translation settings.
-- A link you open in a new tab from a page’s menu now goes where Open links at says from the start, where it used to open beside the page until you changed the setting.
+- Reliability and internal improvements.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.13.25/) · [View all changes](https://github.com/crest-browser/Crest/compare/107768e9d61e9cf095ec3053d3fb75558c8ac961...4b31c77e1c68cd9ab5d686a527f94af1e7aef7a2) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.25-2026-12-24-1998-r998.1/Installer-Crest-0.13.25-development-2026-12-24-4b31c77.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.13.27/) · [View all changes](https://github.com/crest-browser/Crest/compare/4b31c77e1c68cd9ab5d686a527f94af1e7aef7a2...ec955ad81ef55f479b41a1d0ec729524eaba35fb) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.27-2026-12-24-2000-r1000.1/Installer-Crest-0.13.27-development-2026-12-24-ec955ad.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.25-2026-12-24-1998-r998.1/Installer-Crest-0.13.25-development-2026-12-24-4b31c77.dmg" length="445564406" type="application/octet-stream" sparkle:edSignature="iapHtb4A12/H1ScRvP8MLK4n+tme7wV9jY6clx1t3MLJX1ca5G7/LoYIT32RtkgWJzRdjQ6XteJwSC4p5uZVAw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.27-2026-12-24-2000-r1000.1/Installer-Crest-0.13.27-development-2026-12-24-ec955ad.dmg" length="444338166" type="application/octet-stream" sparkle:edSignature="eVCBBHOXTEg2ZpWS+0MTaX3GRAlkdlBiokVg/o+iDikqrFBfecWQ3w45D61vlFDnyIefwDisPBgpBBNkdL6tAA=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -97,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: m6st15wyhDAT5e5jHqckXRt4fo/5yCfKEbq3XMpdjhTq768o/KouQLrsWXmmcf9vFU+q11z2RICoxMBNTqpfBQ==
-length: 7643
+edSignature: zyA1Gp4sVnpi92e2niT3ytm1KH9raBKzvVo1l4Zd9JRcAWxeyiDb2atoj2kCPRkD4kJjKRQ2qIKsG5gqzC7LDA==
+length: 6773
 -->
