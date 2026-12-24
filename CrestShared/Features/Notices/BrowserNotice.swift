@@ -115,6 +115,12 @@ struct BrowserNotice: Equatable, Hashable {
             systemImage: cleared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
     }
 
+    /// A palette or Start Page field could not run `command`, which the
+    /// person picked.
+    static func commandRefused(_ command: BrowserCommand) -> BrowserNotice {
+        failure(String(localized: "Couldn’t run “\(command.title())”"))
+    }
+
     /// A page kept `shortcut`, and pressing it again runs `command`.
     static func pressAgain(_ shortcut: BrowserShortcut, for command: BrowserCommand) -> BrowserNotice {
         BrowserNotice(
