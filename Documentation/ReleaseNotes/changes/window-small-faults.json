@@ -73,6 +73,12 @@
       "id": "palette-over-start-page",
       "category": "fixed",
       "message": "The command palette no longer opens on top of the Start Page’s own field and list, which showed through it. They fade out while it’s open."
+    },
+    {
+      "id": "popovers-close-for-palette",
+      "category": "fixed",
+      "message": "Opening the command palette closes an open popover, such as a folder’s color, which used to stay on top of it.",
+      "platforms": ["mac", "windows", "linux"]
     }
   ]
 }

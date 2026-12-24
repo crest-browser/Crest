@@ -68,6 +68,7 @@ struct BrowserSiteControlButton: View {
                 .accessibilityIdentifier("browser-site-controls-popover")
             }
         }
+        .environment(\.crestPopoverAwaitsAnswer, configuration.page.sitePermissionRequests.current != nil)
         // This control opens the window's extension list, so it is where an
         // extension popup goes when the keyboard asked for one and the
         // extension has no pinned tile to anchor to.
