@@ -171,11 +171,6 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Outside a Piece
 
-    /// The buttons the field holds, and what it shows and how it looks.
-    static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutAddressFieldSettings {
-        BrowserLayoutAddressFieldSettings(editing: editing)
-    }
-
     /// Opens the palette where the field would.
     static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
         let model = folded.context.model

@@ -26,11 +26,6 @@ extension SpaceIconSizing {
         ).map { CGFloat($0) / 100 }
     }()
 
-    // MARK: - Variables
-
-    /// What the sizing is called where the layout editor offers it.
-    var title: LocalizedStringResource { fitsStrip ? "Fit" : "Fixed Size" }
-
     // MARK: - Actions - Sizing
 
     /// The scale `spaceCount` Spaces in `style` are drawn at across a strip

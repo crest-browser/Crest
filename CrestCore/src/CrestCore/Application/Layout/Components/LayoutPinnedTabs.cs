@@ -137,4 +137,13 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     private static int PerRow(LayoutResizeFacts facts) => facts.PinRows.PerRow(facts.Width + 2 * LayoutPieceKind.SideInsetPoints);
 
     #endregion
+
+    #region Actions - Settings
+
+    /// Down a wide side, how its tiles fill their rows: how many a row holds,
+    /// and whether a short last row stretches across.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) =>
+        piece.StandsInColumn ? [piece.PinsPerRow(), piece.Switch(LayoutPieceSetting.PinsFillRow, AppearanceSwitch.PinsFillRow)] : [];
+
+    #endregion
 }

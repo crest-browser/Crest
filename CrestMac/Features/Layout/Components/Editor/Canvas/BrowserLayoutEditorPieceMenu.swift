@@ -33,7 +33,7 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
                 add(
                     String(localized: "Grow"),
                     symbol: isAcross ? "arrow.left.and.right" : "arrow.up.and.down", isOn: piece.grows
-                ) { session.resize(placement.growing(!piece.grows)) }
+                ) { session.toggleGrowth(of: piece.id) }
             }
             if span.maximum > span.minimum || span.grows {
                 add(

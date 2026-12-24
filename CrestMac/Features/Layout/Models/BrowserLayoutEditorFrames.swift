@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Where the layout editor draws each piece of a layout and each row, in the
+/// Where the layout editor draws each piece of a layout, in the
 /// editor's coordinates, as the core stands them there.
 @MainActor
 struct BrowserLayoutEditorFrames {
@@ -44,9 +44,18 @@ struct BrowserLayoutEditorFrames {
         /// The buttons of a group, each where the group draws it; none for
         /// any other piece.
         var buttons: [(button: LayoutPiece, frame: CGRect)] {
-            piece.buttons.compactMap { button in
-                standing.buttons.first { $0.cellID == button.id }.map { (button, $0.frame.rect) }
-            }
+            piece.buttons.compactMap { button in self.button(button.id).map { (button, $0) } }
+        }
+
+        /// Where the piece draws the button `id`, one of a group or one an
+        /// address field holds, or nil where it draws none.
+        func button(_ id: UUID) -> CGRect? {
+            standing.buttons.first { $0.cellID == id }?.frame.rect
+        }
+
+        /// The buttons an address field draws.
+        var held: [(button: LayoutHeldButton, frame: CGRect)] {
+            (piece.holds ?? []).compactMap { held in button(held.id).map { (held, $0) } }
         }
 
         init(_ piece: LayoutPiece, standing: StandingPiece) {
@@ -77,23 +86,10 @@ struct BrowserLayoutEditorFrames {
             return earliest...latest
         }
 
-        /// How many pins the piece holds at its size, where it holds the
-        /// pinned tabs.
-        var pinsHeld: Int? { resizing.pinsHeld }
-
         /// Whether the piece's edge follows its grabber while it is sized,
         /// each row it crosses showing as far as the edge has reached,
         /// rather than standing at each size it snaps to.
         var followsGrabber: Bool { resizing.followsGrabber }
-
-        /// The piece turned to grow or not. One that stops growing keeps
-        /// the size it stands at, in whole units its kind may take, so
-        /// nothing round it moves.
-        func growing(_ grows: Bool) -> LayoutPiece {
-            guard !grows, piece.grows, let span else { return piece.sized(grows: grows) }
-            let held = Int(units(in: form.isAcross ? frame.width : frame.height).rounded(.down))
-            return piece.sized(units: min(max(held, span.minimum), span.maximum), grows: false)
-        }
 
         /// How long the piece stands along its run at `units`.
         func length(of units: Int) -> CGFloat {
@@ -132,8 +128,6 @@ struct BrowserLayoutEditorFrames {
 
     /// Every piece in sight, in the order the editor draws them.
     let placements: [Placement]
-    let pieces: [UUID: CGRect]
-    let rows: [UUID: CGRect]
     /// Where the piece being carried would land: its own place, or the room
     /// its buttons take in the group they went in with. Nil where nothing is
     /// carried or an address field takes it.
@@ -149,8 +143,6 @@ struct BrowserLayoutEditorFrames {
     /// The frames of an editor that has drawn nothing yet.
     init() {
         placements = []
-        pieces = [:]
-        rows = [:]
         landing = nil
         grips = []
         facts = nil
@@ -165,21 +157,12 @@ struct BrowserLayoutEditorFrames {
         placements = (standing?.pieces ?? []).filter { !$0.isFolded }.compactMap { standing in
             byID[standing.id].map { Placement($0, standing: standing) }
         }
-        pieces = Dictionary(placements.map { ($0.piece.id, $0.frame) }, uniquingKeysWith: { first, _ in first })
-        rows = Dictionary(
-            (standing?.rows ?? []).map { ($0.id, $0.frame.rect) }, uniquingKeysWith: { first, _ in first })
         landing = standing?.landing?.rect
         grips = standing?.grips ?? []
         self.facts = facts
     }
 
     // MARK: - Actions - Reading
-
-    /// The frame of a side's top-level item: its row's or its piece's.
-    func item(_ item: LayoutItem) -> CGRect? {
-        if let row = BrowserLayoutPlan.row(item) { return rows[row.id] }
-        return BrowserLayoutPlan.piece(item).flatMap { pieces[$0.id] }
-    }
 
     /// The piece drawn at `point`, the smallest where two meet.
     func placement(at point: CGPoint) -> Placement? {
@@ -192,28 +175,12 @@ struct BrowserLayoutEditorFrames {
 
     // MARK: - Actions - Held Buttons
 
-    /// The buttons the address field drawn at `field` holds, as `plan`
-    /// names them, each where the field draws it; none where the field is a
-    /// rail's button, or its row leaves it only its symbol.
-    func heldButtons(of field: Placement, in plan: BrowserLayoutPlan) -> [(held: LayoutHeldButton, frame: CGRect)] {
-        guard field.piece.kind.holdsButtons, !field.form.isRail,
-            !field.form.isAcross || field.frame.width >= BrowserLayoutPlan.leastWidth(of: field.piece.kind) - 0.5
-        else { return [] }
-        let held = plan.heldButtons(of: field.piece)
-        let buttons = BrowserAddressHeldButtons(
-            leading: held.filter(\.leads).map { BrowserAddressHeldButtons.Button(held: $0, showsOnHover: false) },
-            trailing: held.filter { !$0.leads }.map { BrowserAddressHeldButtons.Button(held: $0, showsOnHover: false) })
-        let frames = buttons.keptFrames(in: field.frame, metrics: .pointer)
-        return held.compactMap { button in frames[button.id].map { (button, $0) } }
-    }
-
-    /// The button an address field drawn here holds at `point`, as `plan`
-    /// names the field's buttons, and the field.
-    func heldButton(at point: CGPoint, in plan: BrowserLayoutPlan) -> (field: Placement, held: LayoutHeldButton)? {
+    /// The button an address field drawn here holds at `point`, and the field.
+    func heldButton(at point: CGPoint) -> (field: Placement, held: LayoutHeldButton)? {
         guard let field = placement(at: point),
-            let button = heldButtons(of: field, in: plan).first(where: { $0.frame.contains(point) })
+            let button = field.held.first(where: { $0.frame.contains(point) })
         else { return nil }
-        return (field, button.held)
+        return (field, button.button)
     }
 
     // MARK: - Actions - Groups
@@ -235,21 +202,6 @@ struct BrowserLayoutEditorFrames {
         }
     }
 
-    /// Where `carried`, a button or a group of them, goes in with the button
-    /// or the group `stood`, with the pointer at `point`, as the core aims it
-    /// over `frame`, where that draws, having last aimed at `last`. Nil where
-    /// it goes beside them, or either is no button.
-    func groupTarget(
-        for carried: LayoutPiece, in stood: Placement, drawnAt frame: CGRect, at point: CGPoint,
-        after last: LayoutTarget?
-    ) -> LayoutTarget? {
-        facts.flatMap {
-            LayoutTarget.group(
-                with: stood.piece, for: carried, form: stood.form, sharesBar: stood.sharesBar && stood.lines < 2,
-                drawnAt: frame, at: point, after: last, asking: $0.core)
-        }
-    }
-
     /// Where the grip that moves `group` whole draws, where a press takes it,
     /// and the way there, which keeps the grip on show while the pointer
     /// crosses it; nil where the canvas has no room for it.
@@ -257,10 +209,10 @@ struct BrowserLayoutEditorFrames {
         grips.first { $0.pieceID == group.piece.id }.map { ($0.frame.rect, $0.hitFrame.rect, $0.way.rect) }
     }
 
-    /// Where a group drawn here draws the button `id`, or nil where none
-    /// holds it.
+    /// Where a group or an address field drawn here draws the button `id`, or
+    /// nil where none holds it.
     func button(_ id: UUID) -> CGRect? {
-        placements.lazy.flatMap(\.buttons).first { $0.button.id == id }?.frame
+        placements.lazy.compactMap { $0.button(id) }.first
     }
 
     /// The button of `group` drawn next to its button `id` across it where

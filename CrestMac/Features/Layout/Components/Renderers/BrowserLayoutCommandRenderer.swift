@@ -322,11 +322,6 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
 
     // MARK: - Actions - Outside a Piece
 
-    /// Whether the button leaves its row while it can't run.
-    static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutActionSettings {
-        BrowserLayoutActionSettings(editing: editing)
-    }
-
     /// The command, run from the menu as the button runs it.
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> some View {
         if let command = folded.part.command {

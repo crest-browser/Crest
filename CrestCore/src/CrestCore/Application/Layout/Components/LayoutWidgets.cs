@@ -14,4 +14,13 @@ internal sealed class LayoutWidgets(LayoutPiece piece) : LayoutComponent(piece) 
             ? facts.Drawing.WidgetsHeight : base.FixedHeight(facts);
 
     #endregion
+
+    #region Actions - Settings
+
+    /// Down a wide side, whether the widgets show compact or as cards.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) => piece.StandsInColumn
+        ? [DescribedPiece.Choice(LayoutPieceSetting.WidgetLook, WidgetLook.All, piece.WidgetLook,
+            look => new SettingsWidgetLookText(look), look => new ChooseWidgetLook(look))] : [];
+
+    #endregion
 }

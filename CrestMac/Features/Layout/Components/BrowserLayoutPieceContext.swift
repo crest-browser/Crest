@@ -25,8 +25,8 @@ struct BrowserLayoutPieceContext {
     let spaceSelector: BrowserLayoutPlatePresentation
     /// Whether the region's Extensions list stands open.
     let extensionsList: BrowserLayoutPlatePresentation
-    /// The editor the pieces are edited in, or nil outside it.
-    private(set) var editor: BrowserLayoutEditorContext?
+    /// Whether the pieces stand in the layout editor and it takes changes.
+    private(set) var takesChanges = false
     /// Whether the pieces are drawn in the layout editor, where they stand
     /// for the controls rather than act.
     private(set) var isInEditor = false
@@ -36,10 +36,11 @@ struct BrowserLayoutPieceContext {
 
     // MARK: - Actions - Editing
 
-    /// The context with every piece editable in `editor`.
-    func editing(_ editor: BrowserLayoutEditorContext?) -> Self {
+    /// The context with every piece in the editor, which `takesChanges` or
+    /// only shows the layout.
+    func editing(takesChanges: Bool) -> Self {
         var context = self
-        context.editor = editor
+        context.takesChanges = takesChanges
         context.isInEditor = true
         return context
     }
@@ -134,7 +135,7 @@ struct BrowserLayoutPieceContext {
     /// stands in the editor but is not itself editable.
     var lifted: Self {
         var context = self
-        context.editor = nil
+        context.takesChanges = false
         context.isInEditor = true
         return context
     }

@@ -69,4 +69,12 @@ internal sealed class LayoutOpenTabs(LayoutPiece piece) : LayoutComponent(piece)
         new(share, showsTitles, LeastShare, BandInset, [.. entries.SelectMany(entry => entry.Headings(showsTitles))]);
 
     #endregion
+
+    #region Actions - Settings
+
+    /// Whether it stands under the Space's title down a wide side.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) => piece.StandsInColumn
+        ? [piece.Switch(LayoutPieceSetting.HidesTitle, Piece.HidesTitle, new HideLayoutTitle(Piece.Id, !Piece.HidesTitle))] : [];
+
+    #endregion
 }

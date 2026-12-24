@@ -46,9 +46,8 @@ struct BrowserLayoutEditorTray: View {
     let session: BrowserLayoutEditorSession
     /// What the components' pictures draw from.
     let pieces: BrowserLayoutPieceContext
-    /// The editor a component is dragged out into, or nil while the layout
-    /// takes no changes.
-    let editor: BrowserLayoutEditorContext?
+    /// Whether the layout takes a component dragged out onto it.
+    let takesChanges: Bool
     /// The room the controls stand in.
     let room: CGSize
     /// How each component stands down a sidebar, which its tile shows.
@@ -165,7 +164,7 @@ struct BrowserLayoutEditorTray: View {
                 components
             }
             BrowserLayoutEditorActions(
-                session: session, editor: editor,
+                session: session, takesChanges: takesChanges,
                 columns: Self.columns(across: leftWidth, least: Self.actionWidth, most: Self.mostActions),
                 spacing: Self.tileSpacing)
         }
@@ -388,7 +387,7 @@ struct BrowserLayoutEditorTray: View {
                     ForEach(parts[start..<min(start + columns, parts.count)], id: \.self) { part in
                         BrowserLayoutEditorComponentTile(
                             part: part, isPlaced: placed?.places(part) ?? false, session: session,
-                            pieces: pieces, editor: editor, width: width, samples: samples
+                            pieces: pieces, takesChanges: takesChanges, width: width, samples: samples
                         )
                         .equatable()
                     }
@@ -443,7 +442,7 @@ extension BrowserLayoutEditorTray: @MainActor Equatable {
     /// presets and pictures alone, and what the tray reads of the session
     /// redraws it when that changes.
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.session === rhs.session && lhs.model === rhs.model && (lhs.editor == nil) == (rhs.editor == nil)
+        lhs.session === rhs.session && lhs.model === rhs.model && lhs.takesChanges == rhs.takesChanges
             && lhs.pieces.plan.primary?.edge == rhs.pieces.plan.primary?.edge && lhs.room == rhs.room
     }
 }

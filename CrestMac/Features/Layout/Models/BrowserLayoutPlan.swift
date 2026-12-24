@@ -148,9 +148,6 @@ struct BrowserLayoutPlan {
     /// The pieces a row's More menu has a row for once the row folds them
     /// away, as the core names them.
     let offeredInMore: [UUID]
-    /// The pieces that may take both rows of a two-row bar, as the core
-    /// names them.
-    let maySpanRows: [UUID]
     /// The bars that always show, whatever their regions say of hiding, as
     /// the core names them.
     let keptShown: [LayoutEdge]
@@ -211,7 +208,6 @@ struct BrowserLayoutPlan {
         self.layout = layout
         keptInView = description?.keptInView ?? []
         offeredInMore = description?.offeredInMore ?? []
-        maySpanRows = description?.maySpanRows ?? []
         keptShown = description?.keptShown ?? []
         showsSpaceTitle = description?.showsSpaceTitle ?? true
         let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map(Side.init)

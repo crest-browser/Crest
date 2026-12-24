@@ -91,4 +91,35 @@ internal sealed class LayoutCommandButton(LayoutPiece piece) : LayoutComponent(p
     }
 
     #endregion
+
+    #region Actions - Settings
+
+    /// A group's buttons, the one picked among them, how they share their
+    /// room where there is more than one way to, or where its place leaves
+    /// one, and the actions that may join them; and whether a button leaves
+    /// its row while it can't run. A group that holds nothing yet says how to
+    /// fill it.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) {
+        if (Piece.Actions is not { IsGroup: true, Cells.Count: > 0 } group) {
+            yield return new(Piece.HoldsNothing ? LayoutPieceSetting.FillsGroup : LayoutPieceSetting.JoinsAction, new LayoutJoiningControl());
+            if (Cells is [var alone] && Hiding(alone, Piece.Id, piece) is { } hiding) yield return new(LayoutPieceSetting.HidesButton, hiding);
+            yield break;
+        }
+        var picked = Cells.FirstOrDefault(cell => cell.Id == piece.Button);
+        yield return new(LayoutPieceSetting.GroupButtons,
+            new LayoutGroupButtonsControl(picked?.Id, picked is null ? null : Hiding(picked, picked.Id, piece)));
+        var arrangement = piece.SharesBar ? LayoutPieceSetting.ArrangementInBarRow
+            : piece.StandsInRail ? LayoutPieceSetting.ArrangementInRail : LayoutPieceSetting.Arrangement;
+        IReadOnlyList<LayoutSplitOffer> offers = [.. group.SplitOffers()];
+        if (offers.Count > 1 || (Cells.Count > 1 && arrangement != LayoutPieceSetting.Arrangement))
+            yield return new(arrangement, new LayoutArrangementControl(offers.Count > 1 ? offers : []));
+        yield return new(LayoutPieceSetting.JoinsAction, new LayoutJoiningControl());
+    }
+
+    /// The switch that has `cell`, a window's button `id`, leave its row while
+    /// it can't run, for one that may.
+    private static LayoutSwitchControl? Hiding(LayoutActionCell cell, Guid id, DescribedPiece piece) =>
+        cell.Command?.Button?.View.MayHide == true ? piece.Switch(cell.Hides, new HideLayoutAction(id, !cell.Hides)) : null;
+
+    #endregion
 }

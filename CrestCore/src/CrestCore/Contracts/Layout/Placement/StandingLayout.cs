@@ -7,10 +7,12 @@ namespace CrestCore.Contracts;
 /// the window's own buttons stand on, from the window's top, or null where it
 /// shows none; the most pins any Space has, since every Space's pins stand in
 /// their piece; how far one row of the pinned grid stands from the next and
-/// the room between; how the grid fills its rows; and how it draws the grip
-/// that moves a group.
+/// the room between; how the grid fills its rows; how large a button the
+/// address field holds is, and how far in from the field's end the first of
+/// them stands; and how it draws the grip that moves a group.
 public sealed record LayoutEditorFacts(
-    double BlockGap, double? TitleLine, int MostPins, double PinnedPitch, double PinnedGap, LayoutPinRows PinRows, LayoutGripFacts Grip);
+    double BlockGap, double? TitleLine, int MostPins, double PinnedPitch, double PinnedGap, LayoutPinRows PinRows, double HeldButton,
+    double HeldInset, LayoutGripFacts Grip);
 
 /// How a platform draws the grip that moves a group whole in the layout
 /// editor, and what it keeps clear of there: how far past a piece's edge the
@@ -32,7 +34,8 @@ public sealed record LayoutGripFacts(
 /// rows its layout gives it.
 public sealed record LayoutStretch(LayoutEdge Edge, double Reach, double Stop);
 
-/// A button of a group where the layout editor draws it.
+/// A button of a group, or one an address field holds, where the layout editor
+/// draws it.
 public sealed record StandingButton(Guid CellId, LayoutFrame Frame);
 
 /// A piece where the layout editor draws it: how it stands there, whether
@@ -41,8 +44,8 @@ public sealed record StandingButton(Guid CellId, LayoutFrame Frame);
 /// row or its side, and down a wide side the first of them it stands over,
 /// counting from zero, and how many; how many of a bar's rows it stands in,
 /// and whether it `SharesBar`, standing in one of a bar's two; how it sizes
-/// there and how a person may size it; and the buttons of a group, in order.
-/// One that is `IsFolded` has no room in its row, as room that holds nothing
+/// there and how a person may size it; and the buttons of a group, or those an
+/// address field draws, in order. One that is `IsFolded` has no room in its row, as room that holds nothing
 /// gives way first, so it stands nowhere in sight.
 public sealed record StandingPiece(
     Guid Id, LayoutFrame Frame, LayoutFrame Reach, LayoutForm Form, bool InSide, LayoutGrid Grid, int FirstColumn, int Columns, int Lines,
@@ -60,6 +63,10 @@ public sealed record StandingRow(Guid Id, LayoutFrame Frame);
 /// the other where the grip stands past the end of the group's edge.
 public sealed record StandingGrip(Guid PieceId, LayoutFrame Frame, LayoutFrame HitFrame, LayoutFrame Way);
 
+/// Where the grip that opens the window's edge along `Edge` stands while the
+/// edge is closed: in the middle of the band round the editor's controls.
+public sealed record StandingOpening(LayoutEdge Edge, LayoutFrame Frame);
+
 #endregion
 
 /// A layout as its editor shows it. `Window` is how the window's edges,
@@ -74,6 +81,9 @@ public sealed record StandingGrip(Guid PieceId, LayoutFrame Frame, LayoutFrame H
 /// carries stands in it: its own frame, or the room its buttons take in the
 /// group they went in with; null where nothing is carried, or an address
 /// field holds it. `Grips` is where the grip of each group in sight stands.
+/// `Tray` is where the editor's own controls stand in the page's place, where
+/// a piece put down leaves the layout, and `Openings` where each edge of the
+/// window would have the grip that opens it.
 public sealed record StandingLayout(
     WindowPlacement Window, IReadOnlyList<StandingPiece> Pieces, IReadOnlyList<StandingRow> Rows, LayoutFrame? Landing,
-    IReadOnlyList<StandingGrip> Grips);
+    IReadOnlyList<StandingGrip> Grips, LayoutFrame Tray, IReadOnlyList<StandingOpening> Openings);

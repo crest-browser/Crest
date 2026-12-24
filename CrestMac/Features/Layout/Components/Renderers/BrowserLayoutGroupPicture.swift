@@ -170,8 +170,8 @@ struct BrowserLayoutGroupPicture: View {
             // it last aimed.
             target =
                 LayoutTarget.group(
-                    with: piece, for: carried, form: .bar, sharesBar: false, drawnAt: room, at: point,
-                    after: drag.target, asking: session.core) ?? drag.target
+                    with: piece, for: carried, drawnAt: room, at: point, after: drag.target, asking: session.core)
+                ?? drag.target
         }
         if target != drag.target {
             drag.target = target

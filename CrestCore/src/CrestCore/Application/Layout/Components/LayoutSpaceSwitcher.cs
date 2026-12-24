@@ -107,4 +107,22 @@ internal sealed class LayoutSpaceSwitcher(LayoutPiece piece) : LayoutComponent(p
         (2 * facts.TrackPadding) + (perRow * 2 * Math.Round(facts.SegmentWidth * scale / 2, MidpointRounding.AwayFromZero));
 
     #endregion
+
+    #region Actions - Settings
+
+    /// How it shows its Spaces, how large their icons draw, and whether it
+    /// fits them to its well or keeps the size the person sets, which then
+    /// scrolls. A rail draws icons whatever the look.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) {
+        var (icons, sizing) = (piece.Appearance.ShownSpaceIcons, piece.Appearance.SpaceIconSizing);
+        yield return DescribedPiece.Choice(LayoutPieceSetting.SpaceIcons, SpaceIconDisplay.All, icons,
+            display => new SettingsSpaceIconDisplayText(display), display => new ChooseSpaceIconDisplay(display));
+        if (!icons.ShowsDots || piece.StandsInRail) yield return piece.IconSize();
+        if (icons.ShowsDots) yield break;
+        yield return new(LayoutPieceSetting.SpaceSizing, new LayoutChoiceControl(
+            DescribedPiece.Options(SpaceIconSizing.All, sizing, each => new SettingsSpaceIconSizingText(each), each => [new ChooseSpaceIconSizing(each)]),
+            Amount: sizing.FitsStrip ? null : piece.Amount(LayoutPieceSetting.SpaceScale, AppearanceNumber.SpaceIconScale)));
+    }
+
+    #endregion
 }

@@ -48,10 +48,9 @@ struct BrowserLayoutEditorView: View {
                 ) { pieces in
                     let facts = facts(size: proxy.size, extensionPins: pieces.extensionPins)
                     let frame = measure(by: facts)(layout, nil).frame
-                    let editor =
-                        session.takesChanges
-                        ? BrowserLayoutEditorContext(session: session, plan: plan, frame: frame) : nil
-                    stage(plan: plan, frame: frame, facts: facts, pieces: pieces.editing(editor))
+                    stage(
+                        plan: plan, frame: frame, facts: facts,
+                        pieces: pieces.editing(takesChanges: session.takesChanges))
                 }
             }
         }
@@ -124,8 +123,8 @@ struct BrowserLayoutEditorView: View {
                 sideRegion(side, in: frame.rect(of: side.region.edge))
             }
             BrowserLayoutEditorTray(
-                model: model, session: session, pieces: pieces.lifted, editor: pieces.editor, room: frame.tray.size,
-                samples: samples
+                model: model, session: session, pieces: pieces.lifted, takesChanges: pieces.takesChanges,
+                room: frame.tray.size, samples: samples
             )
             // Carrying a piece leaves the tray's pictures alone.
             .equatable()
@@ -133,22 +132,22 @@ struct BrowserLayoutEditorView: View {
             // of the layout.
             .frame(width: frame.tray.width, height: frame.tray.height, alignment: .topLeading)
             .offset(x: frame.tray.minX, y: frame.tray.minY)
-            if let shown = session.shown, pieces.editor != nil {
-                ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { zone in
-                    BrowserLayoutEditorEdgeGrip(session: session, edge: zone.edge)
-                        .frame(width: zone.rect.width, height: zone.rect.height)
-                        .offset(x: zone.rect.minX, y: zone.rect.minY)
+            if let shown = session.shown, pieces.takesChanges {
+                ForEach(frame.closedEdges(of: shown), id: \.edge.tag) { opening in
+                    BrowserLayoutEditorEdgeGrip(session: session, edge: opening.edge)
+                        .frame(width: opening.frame.width, height: opening.frame.height)
+                        .offset(x: opening.frame.x, y: opening.frame.y)
                 }
             }
             BrowserLayoutEditorCanvasView(
                 session: session, pieces: pieces.lifted, layout: session.shown,
                 measure: measure(by: facts), selection: session.selection, button: session.pickedButton,
-                takesChanges: pieces.editor != nil, samples: samples,
+                takesChanges: pieces.takesChanges, samples: samples,
                 corners: BrowserDeviceAppearanceStore.shared.cornerRadius,
                 followsEdge: session.edgeDrag != nil
             )
             .frame(width: frame.size.width, height: frame.size.height)
-            if pieces.editor != nil {
+            if pieces.takesChanges {
                 regionHandles(plan: plan, frame: frame)
                 ForEach(frame.handledCorners, id: \.tag) { corner in
                     cornerHandle(corner, frame: frame)

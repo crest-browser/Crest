@@ -12,21 +12,9 @@ namespace CrestCore.Tests;
 public sealed class StandingLayoutTests {
     #region Actions - Reading
 
-    /// `layout` in the editor of a window 800 tall that shows its page only,
-    /// while `stretch` is dragged, or a piece is carried that was picked up
-    /// with the sidebar along `sidebar`.
+    /// `layout` as `Drawn` stands it.
     private static StandingLayout Standing(CrestApp app, DeviceLayout layout, double width, LayoutStretch? stretch = null,
-        LayoutEdge? sidebar = null) =>
-        app.Query(new StandLayout(layout,
-            new WindowFacts(width, 800, LayoutEdge.StandardSideWidth, SidebarShown: false, SidebarDocked: false, PageOnly: true,
-                LayoutGrid.DesignedGap, Drawing),
-            new LayoutColumnFacts(LayoutGrid.DesignedGap, Drawing.TabRowPitch, PinnedHeight: 48, TileInset: 4, Drawing.WidgetsHeight,
-                PinCount: 3, ExtensionPins: 2, StretchId: null, StretchLength: 0, Drawing.SpaceCount),
-            new LayoutEditorFacts(BlockGap: 8, TitleLine: null, MostPins: 3, PinnedPitch: 56, PinnedGap: 8,
-                new LayoutPinRows(Requested: 4, MinimumTileWidth: 48, TileSpacing: 8, TileInset: 4),
-                new LayoutGripFacts(RingLine: 3, Thickness: 7, Length: 24, Least: 10, Reach: 4, Clearance: 2, PlateInset: 1, GrabberReach: 6,
-                    HandleLength: 64, HandleDepth: 16, CornerHandle: 28, Badge: 18, BadgeReach: 11)),
-            stretch, Carried: null, sidebar));
+        LayoutEdge? sidebar = null) => app.Query(Drawn(layout, width, stretch, sidebar));
 
     /// Whether two pieces stand the same, the buttons of a group among them,
     /// whose list a record tells apart by which list it is.

@@ -132,7 +132,7 @@ private struct BrowserLayoutEditorPieceAccessibility: ViewModifier {
             content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(piece.title))
-            .accessibilityValue(piece.hides ? Text(BrowserLayoutActionSettings.title) : Text(""))
+            .accessibilityValue(piece.hides ? Text(LayoutPieceSetting.hidesButton.title) : Text(""))
             .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { session.pick(piece.id) }
         if isMember {

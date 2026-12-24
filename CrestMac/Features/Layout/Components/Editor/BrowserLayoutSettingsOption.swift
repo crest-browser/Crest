@@ -6,8 +6,23 @@ struct BrowserLayoutSettingsOption: View {
     // MARK: - Variables
 
     let title: LocalizedStringResource
-    let note: LocalizedStringResource
+    let note: LocalizedStringResource?
     let isOn: Binding<Bool>
+
+    // MARK: - Initializers
+
+    init(title: LocalizedStringResource, note: LocalizedStringResource?, isOn: Binding<Bool>) {
+        self.title = title
+        self.note = note
+        self.isOn = isOn
+    }
+
+    /// The switch `control` of `setting`, which `session` turns.
+    init(setting: LayoutPieceSetting, control: LayoutSwitchControl, session: BrowserLayoutEditorSession) {
+        self.init(
+            title: setting.title, note: setting.note,
+            isOn: Binding(get: { control.isOn }, set: { _ in session.make(control.toggle, of: setting) }))
+    }
 
     // MARK: - Actions - Presentation
 
@@ -16,9 +31,11 @@ struct BrowserLayoutSettingsOption: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .fontWeight(.semibold)
-                Text(note)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let note {
+                    Text(note)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

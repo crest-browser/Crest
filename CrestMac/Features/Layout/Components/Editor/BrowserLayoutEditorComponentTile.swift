@@ -24,7 +24,7 @@ struct BrowserLayoutEditorComponentTile: View {
     let isPlaced: Bool
     let session: BrowserLayoutEditorSession
     let pieces: BrowserLayoutPieceContext
-    let editor: BrowserLayoutEditorContext?
+    let takesChanges: Bool
     /// How wide the tile stands.
     let width: CGFloat
     /// How the component stands down a sidebar.
@@ -36,7 +36,7 @@ struct BrowserLayoutEditorComponentTile: View {
     /// changes, any component a layout may hold many of, or one it doesn't
     /// hold yet.
     private var takesMore: Bool {
-        editor != nil && (!part.standsOnce || !isPlaced)
+        takesChanges && (!part.standsOnce || !isPlaced)
     }
 
     /// Whether the layout already holds the one piece of the component it
@@ -78,7 +78,7 @@ struct BrowserLayoutEditorComponentTile: View {
         .contentShape(Rectangle())
         .overlay {
             BrowserLayoutEditorTileGrip(
-                part: part, lifts: takesMore, session: session, editor: editor,
+                part: part, lifts: takesMore, session: session,
                 click: takesMore ? { session.add(part) } : nil, hoverChanged: { isHovering = $0 })
         }
         .animation(CrestMotion.hover, value: isHovering)
@@ -127,6 +127,6 @@ extension BrowserLayoutEditorComponentTile: @MainActor Equatable {
     /// in the same editor: what it draws of the Space it reads itself.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.part == rhs.part && lhs.isPlaced == rhs.isPlaced && lhs.session === rhs.session
-            && (lhs.editor == nil) == (rhs.editor == nil) && lhs.width == rhs.width
+            && lhs.takesChanges == rhs.takesChanges && lhs.width == rhs.width
     }
 }

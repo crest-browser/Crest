@@ -20,16 +20,6 @@ struct BrowserLayoutSpaceSelectorRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Outside a Piece
 
-    /// How large the icon draws where the piece shows it alone.
-    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
-        if let placement = editing.placement,
-            !BrowserLayoutSpaceSelector.showsName(
-                in: placement.form, width: placement.frame.width, core: editing.session.core)
-        {
-            BrowserLayoutIconSizeSetting(editing: editing)
-        }
-    }
-
     /// Every Space, switching to the one chosen.
     static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> BrowserLayoutSpacesMenu {
         BrowserLayoutSpacesMenu(folded: folded)

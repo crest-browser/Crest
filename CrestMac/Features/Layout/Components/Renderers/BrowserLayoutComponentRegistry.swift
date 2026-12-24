@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The renderer each role of piece draws with, and what it draws: a placed
-/// piece, or what the component adds outside one, its settings, its row in
-/// a More menu or its mark in a preset's picture. The core's role names its own through the role's visitor, so a
-/// role the core adds fails to compile until the Mac has a renderer for it,
-/// and a new kind of component is a renderer of its own and its entry here.
+/// piece, or what the component adds outside one, its row in a More menu or
+/// its mark in a preset's picture. The core's role names its own through the
+/// role's visitor, so a role the core adds fails to compile until the Mac has
+/// a renderer for it, and a new kind of component is a renderer of its own and
+/// its entry here.
 struct BrowserLayoutComponentRegistry: View {
     // MARK: - Types
 
@@ -12,8 +13,6 @@ struct BrowserLayoutComponentRegistry: View {
     enum Aspect {
         /// A placed piece, in the slot its host gives it.
         case piece(BrowserLayoutComponentSlot)
-        /// The piece's own settings in the editor's column.
-        case settings(BrowserLayoutPieceSettings)
         /// A row's More menu row for a folded piece.
         case foldedItem(BrowserLayoutFoldedPiece)
         /// Its mark across a row of a preset's picture.
@@ -65,7 +64,6 @@ struct BrowserLayoutComponentRegistry: View {
     {
         switch aspect {
         case .piece(let slot): Renderer(slot: slot)
-        case .settings(let editing): Renderer.settings(editing)
         case .foldedItem(let folded): Renderer.foldedItem(folded)
         case .rowMark: Renderer.rowMark()
         case .columnMark: Renderer.columnMark()

@@ -178,6 +178,9 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
         Regions.SelectMany(region => region.Items.SelectMany(item => item.Pieces()))
             .Concat(Corners.SelectMany(corner => corner.Items.SelectMany(item => item.Pieces())));
 
+    /// The piece `id`, or null where the layout holds none.
+    internal LayoutPiece? Piece(Guid id) => Pieces().FirstOrDefault(piece => piece.Id == id);
+
     /// Every piece that stands in a bar, a wide side or a corner of its own,
     /// so all but a rail's.
     private IEnumerable<LayoutPiece> PiecesOffRails() =>
