@@ -160,19 +160,20 @@ struct BrowserLayoutEditorView: View {
         .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: session.shown)
     }
 
-    /// The button carried in a group's picture, where the pointer has it. Both
-    /// its place and the pointer count from the left, whichever way the window
-    /// reads. Let go, its travel goes on the picture's own motion, apart from
-    /// its place, which the picture moves frame by frame under it: one offset
-    /// for both would end that motion at the place's next frame.
+    /// The button carried in a group's picture, where the pointer has it. Let
+    /// go, it goes on the picture's own motion from there to its place. The
+    /// two are one frame over the picture, which itself stands still, so a
+    /// place that changes on the way only turns that one motion.
     private func liftedButton(_ lift: BrowserLayoutGroupPictureButton.Lift) -> some View {
         GeometryReader { proxy in
-            let place = proxy[lift.place]
-            BrowserLayoutGroupPictureButton(button: lift.button, isPicked: lift.isPicked, size: place.size)
+            let picture = proxy[lift.picture]
+            BrowserLayoutGroupPictureButton(button: lift.button, isPicked: lift.isPicked, size: lift.frame.size)
                 .environment(\.layoutDirection, layoutDirection)
-                .offset(lift.travel)
-                .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: lift.isCarried)
-                .offset(x: place.minX, y: place.minY)
+                .offset(x: lift.frame.minX, y: lift.frame.minY)
+                .animation(
+                    lift.isCarried ? nil : CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: lift.frame
+                )
+                .offset(x: picture.minX, y: picture.minY)
         }
         .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)

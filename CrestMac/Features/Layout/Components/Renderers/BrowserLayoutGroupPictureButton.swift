@@ -50,10 +50,11 @@ extension BrowserLayoutGroupPictureButton {
         let isPicked: Bool
         /// Whether the pointer still holds it.
         let isCarried: Bool
-        /// Its place in the picture.
-        let place: Anchor<CGRect>
-        /// How far the pointer has it from there, counted from the left.
-        let travel: CGSize
+        /// The picture it belongs to.
+        let picture: Anchor<CGRect>
+        /// Where it stands over the picture, or where the pointer has it,
+        /// counted from the picture's left edge whichever way the window reads.
+        let frame: CGRect
     }
 
     struct LiftKey: PreferenceKey {

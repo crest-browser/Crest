@@ -71,6 +71,9 @@ struct BrowserLayoutGroupPicture: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .anchorPreference(key: BrowserLayoutGroupPictureButton.LiftKey.self, value: .bounds) { picture in
+            stood.first { $0.id == lifted }.map { lift($0, in: picture) }
+        }
         // A tooltip opens past them all, as the group's do in the window.
         .modifier(CrestTooltipCrowding(axis: .vertical))
         .coordinateSpace(.named(picture))
@@ -87,12 +90,6 @@ struct BrowserLayoutGroupPicture: View {
         let isLifted = lifted == button.id
         return BrowserLayoutGroupPictureButton(button: button, isPicked: button.id == picked, size: frame.size)
             .animation(nil) { $0.opacity(isLifted ? 0 : 1) }
-            .anchorPreference(key: BrowserLayoutGroupPictureButton.LiftKey.self, value: .bounds) {
-                guard isLifted else { return nil }
-                return BrowserLayoutGroupPictureButton.Lift(
-                    button: button, isPicked: button.id == picked, isCarried: drag != nil, place: $0,
-                    travel: drag?.translation ?? .zero)
-            }
             .contentShape(.rect)
             .commandHelp(button.part.command, titled: String(localized: button.part.title))
             .gesture(carrying(button))
@@ -111,6 +108,16 @@ struct BrowserLayoutGroupPicture: View {
                     Button("Move Later") { session.reorder(button.id, to: spot.index + 1) }
                 }
             }
+    }
+
+    /// The button that stands at `spot` for the editor to draw over the
+    /// settings, off that spot by as far as the pointer has carried it.
+    private func lift(_ spot: Spot, in picture: Anchor<CGRect>) -> BrowserLayoutGroupPictureButton.Lift {
+        let travel = drag?.translation ?? .zero
+        return BrowserLayoutGroupPictureButton.Lift(
+            button: spot.button, isPicked: spot.id == picked, isCarried: drag != nil, picture: picture,
+            frame: spot.frame.mirrored(in: Self.size.width, reading: direction)
+                .offsetBy(dx: travel.width, dy: travel.height))
     }
 
     // MARK: - Actions - Dragging
