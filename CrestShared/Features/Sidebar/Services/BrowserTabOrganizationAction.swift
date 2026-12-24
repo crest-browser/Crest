@@ -21,16 +21,6 @@ struct BrowserTabOrganizationAction {
         return browser.clearTabIcon(for: assignment.tabID, matching: space)
     }
 
-    func linkURL(for assignment: BrowserTabRuntimeAssignment) -> URL? {
-        let spaceAssignment = BrowserSpaceRuntimeAssignment(
-            spaceID: assignment.spaceID, profileID: assignment.profileID)
-        guard
-            let space = browser.presentedUnlockedSpace(matching: spaceAssignment, accessController: spaceAccess),
-            let tab = space.shownTab(assignment.tabID), tab.surface == .webPage
-        else { return nil }
-        return browser.tabLinkProvider?.liveLinkURL(for: assignment) ?? tab.address
-    }
-
     private func liveSpaceAssignment(
         for assignment: BrowserTabRuntimeAssignment,
         expectedPlacement: TabPlacement

@@ -5,13 +5,10 @@ namespace CrestCore.Application;
 /// Who asked for what a command turn runs: a command named outright, as a key
 /// or a button names one, or a row chosen from a menu.
 /// `Entry`: The row the person chose, or null for a command named outright.
-/// `AgreedTabIds`: The tabs whose pages the platform asked, all of which may
-/// go, when the row goes on after that; null while none was asked.
-internal sealed record CommandCaller(ChooseMenuEntry? Entry, IReadOnlySet<Guid>? AgreedTabIds = null) {
+internal sealed record CommandCaller(ChooseMenuEntry? Entry) {
     #region Static Variables
 
-    /// A command named outright. The platform asked the pages it closes, where
-    /// it asks them itself, before it named the command.
+    /// A command named outright.
     internal static readonly CommandCaller Direct = new(Entry: null);
 
     #endregion

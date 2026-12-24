@@ -173,10 +173,10 @@ struct BrowserSidebarListContext {
         unload([tabID])
     }
 
-    /// Unloads the tabs together, so their pages are asked once whether they
-    /// may go.
+    /// Puts the pages of saved or pinned tabs away together, so they are asked
+    /// once whether they may go.
     @MainActor func unload(_ tabIDs: [UUID]) {
-        pageAccess.unloadPages(tabIDs, assignment) {}
+        browser.putAwayTabs(tabIDs, matching: assignment)
     }
 
     @MainActor func pullNewIcon(_ tabID: UUID) {

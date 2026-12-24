@@ -86,8 +86,8 @@ public sealed partial class SelectionMenuAction {
         : null;
 
     /// Runs a shortcut action or an action still offered in the menu.
-    /// A row the core would refuse now says why, as the Mac's
-    /// `BrowserTabBatchActions.perform` shows it in the selection's message.
+    /// A row the core would refuse now says why, which the window shows in the
+    /// selection's message.
     internal void Run(SelectionMenuSubject subject, CommandTurn turn) {
         if (hasShortcut || offers(subject)) perform(subject, turn);
     }
@@ -100,7 +100,7 @@ public sealed partial class SelectionMenuAction {
         Func<SelectionMenuSubject, SessionIntent> intent, bool isDestructive) =>
         new(name, label, symbol, HoldsTabsAlone, subject => subject.Scope.Allows(intent(subject)), (subject, turn) => {
             var followUp = new ClearSidebarSelection(subject.SpaceId, turn.Place.Context.SelectionRevision);
-            turn.Dismiss(intent(subject) with { AfterDismissal = followUp }, announces: true);
+            turn.TryCommit(intent(subject) with { AfterDismissal = followUp }, announces: true);
         }, isDestructive, hasShortcut: true);
 
 

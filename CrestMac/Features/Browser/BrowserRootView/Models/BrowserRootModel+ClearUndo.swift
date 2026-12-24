@@ -7,24 +7,40 @@ import AppKit
 /// registered for it keeps it; the notice only refers to it.
 @MainActor
 private final class BrowserTabsClearUndo {
-    let clearing: BrowserTabsClearing
+    let offer: OfferClearUndo
     var isTakenBack = false
     /// The notice that offers it, which goes once it is taken back.
     var notice: BrowserNotice?
 
-    init(_ clearing: BrowserTabsClearing) {
-        self.clearing = clearing
+    init(_ offer: OfferClearUndo) {
+        self.offer = offer
     }
+}
+
+extension OfferClearUndo {
+    /// The command the clear ran, whose title names it in Undo and Redo.
+    fileprivate var command: BrowserCommand { keepsShownTab ? .clearOtherTabs : .clearAllTabs }
 }
 
 // MARK: - Clear Undo
 
-extension BrowserRootModel: BrowserTabsClearUndoing {
-    /// Offers to take back `clearing` from this window's Edit › Undo, named
-    /// for the command that cleared, and from the notice that reports it.
-    func offerUndo(of clearing: BrowserTabsClearing) {
+extension BrowserRootModel {
+    /// Offers this window's Undo for each clear the core made from it.
+    func followClears() {
+        browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
+            guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID),
+                case .offerClearUndo(let offer) = requested.action
+            else { return }
+            offerUndo(offer)
+        }
+    }
+
+    /// Offers to take back the clear `offer` names from this window's Edit ›
+    /// Undo, named for the command that cleared, and from the notice that
+    /// reports it.
+    private func offerUndo(_ offer: OfferClearUndo) {
         guard let undoManager = pages.presentationWindow?.undoManager else { return }
-        let undo = BrowserTabsClearUndo(clearing)
+        let undo = BrowserTabsClearUndo(offer)
         register(undo, in: undoManager)
         let notice = BrowserNotice.tabsCleared { [weak self, weak undo, weak undoManager] in
             guard let self, let undo, let undoManager, !undo.isTakenBack else { return }
@@ -42,7 +58,7 @@ extension BrowserRootModel: BrowserTabsClearUndoing {
             guard let undoManager else { return }
             self?.takeBack(undo, in: undoManager)
         }
-        undoManager.setActionName(undo.clearing.command.title())
+        undoManager.setActionName(undo.offer.command.title())
         (pages.presentationWindow as? BrowserMacWindow)?.undoLeadsPage = true
     }
 
@@ -54,11 +70,11 @@ extension BrowserRootModel: BrowserTabsClearUndoing {
     private func takeBack(_ undo: BrowserTabsClearUndo, in undoManager: UndoManager) {
         guard !undo.isTakenBack else { return }
         do {
-            try browser.restoreClearedTabs(undo.clearing)
+            try browser.restoreClearedTabs(undo.offer)
         } catch {
             let gone = error.clearedTabsGone != nil
             undo.isTakenBack = gone
-            let reason = error.message ?? ClearedTabsGone(clearID: undo.clearing.id).message
+            let reason = error.message ?? ClearedTabsGone(clearID: undo.offer.clearID).message
             chrome.showNotice(.failure(String(localized: reason)))
             // Registered while undoing, Undo would land on the redo stack.
             if !gone {
@@ -75,19 +91,17 @@ extension BrowserRootModel: BrowserTabsClearUndoing {
         pages.reconcile()
         pages.select()
         guard undoManager.isUndoing else { return }
-        let clearing = undo.clearing
-        undoManager.registerUndo(withTarget: self) { model in model.clearAgain(clearing) }
-        undoManager.setActionName(clearing.command.title())
+        let offer = undo.offer
+        undoManager.registerUndo(withTarget: self) { model in model.clearAgain(offer) }
+        undoManager.setActionName(offer.command.title())
         (pages.presentationWindow as? BrowserMacWindow)?.undoLeadsPage = true
     }
 
-    /// Clears `clearing`'s Space again, as Redo does, which offers its own
-    /// Undo.
-    private func clearAgain(_ clearing: BrowserTabsClearing) {
-        guard browser.clearCurrentTabs(matching: clearing.space, keepingShownTab: clearing.keepsShownTab) else {
-            return
-        }
-        pages.reconcile()
-        pages.select()
+    /// Clears the Space `offer` names again, as Redo does, which offers its
+    /// own Undo.
+    private func clearAgain(_ offer: OfferClearUndo) {
+        guard let space = browser.spaceModel(offer.spaceID) else { return }
+        browser.clearCurrentTabs(
+            matching: BrowserSpaceRuntimeAssignment(space: space), keepingShownTab: offer.keepsShownTab)
     }
 }

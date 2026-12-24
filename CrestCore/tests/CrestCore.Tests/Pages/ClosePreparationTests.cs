@@ -1,5 +1,3 @@
-using System.Reflection;
-
 using CrestCore.Application;
 using CrestCore.Contracts;
 
@@ -76,18 +74,6 @@ public sealed class ClosePreparationTests {
         }
 
         public void Dispose() => App.Dispose();
-    }
-
-    /// A platform that has the core ask a closing tab's pages and keeps those
-    /// pages itself, which no platform does yet.
-    private static DevicePlatform AsksInTheCoreAndKeepsItsPages() {
-        var platform = (DevicePlatform)typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(DevicePlatform.Desktop, null)!;
-        typeof(DevicePlatform).GetField($"<{nameof(DevicePlatform.Tabs)}>k__BackingField",
-            BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(platform, new TabRules(
-                supportsFaviconReturnToSavedUrl: true, supportsSplitFocusFollowingPointer: true, supportsRecentTabSwitcher: true,
-                preparesTabDismissal: true, managesTabPageResidency: false));
-        return platform;
     }
 
     #endregion
@@ -328,7 +314,7 @@ public sealed class ClosePreparationTests {
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
         var cleared = app.Drain();
-        Assert.Contains(new OfferClearUndo(fixture.Space, clear), PlatformActionsIn(cleared));
+        Assert.Contains(new OfferClearUndo(fixture.Space, clear, KeepsShownTab: false), PlatformActionsIn(cleared));
         Assert.Contains(new PageRemoved(page), cleared);
         Assert.Equal(new ClosePage(page, KeepsState: true), binding.Commands[^1]);
         Assert.DoesNotContain(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
@@ -455,7 +441,7 @@ public sealed class ClosePreparationTests {
     /// with the session that closed the tabs, and never before.
     [Fact]
     public void APlatformThatKeepsItsPagesHearsWhichTabsClosedWithTheSession() {
-        using var host = new ClosingHost(AsksInTheCoreAndKeepsItsPages());
+        using var host = new ClosingHost(DevicePlatform.Desktop);
         var tab = host.OpenTab();
         var page = host.OpenPage(tab);
 
@@ -468,6 +454,36 @@ public sealed class ClosePreparationTests {
         Assert.True(closed.ToList().FindIndex(change => change is TabsChanged) < closed.ToList().IndexOf(dismissed));
         Assert.Contains(closed, change => change is TabsChanged);
         Assert.NotNull(host.App.Pages.Hosted(page));
+    }
+
+    /// The recent tabs a window holds learn whether the highlighted tab
+    /// closed: not when its page stays, another close asks, or the window left
+    /// the Space they are held for before the page answered.
+    [Fact]
+    public void ClosingARecentTabAnswersWhetherItClosed() {
+        using var host = new ClosingHost(DevicePlatform.Desktop);
+        var (first, second) = (host.OpenTab(), host.OpenTab());
+        var (firstPage, secondPage) = (host.OpenPage(first), host.OpenPage(second));
+        CloseRecentTab Closing(Guid tab, Guid? held = null) =>
+            new(Guid.NewGuid(), host.Window, held ?? host.Space, host.Space, tab, IsLastHeld: false);
+        static bool Closed(IReadOnlyList<Change> changes) => Assert.Single(changes.OfType<CloseReady>()).Allowed;
+
+        Assert.False(Closed(host.App.Send(Closing(second, held: Guid.NewGuid()))));
+        Assert.Empty(host.App.Send(Closing(second)));
+        Assert.False(Closed(host.App.Send(Closing(first))));
+        Assert.False(Closed(host.Answer(secondPage, leaves: false)));
+        Assert.Contains(second, host.TabIds);
+
+        host.App.Send(Closing(second));
+        Assert.True(Closed(host.Answer(secondPage, leaves: true)));
+        Assert.DoesNotContain(second, host.TabIds);
+
+        host.App.Send(Closing(first));
+        var elsewhere = Guid.NewGuid();
+        host.App.Send(new CreateSpace(host.Workspace, host.Window, elsewhere));
+        host.App.Send(new ShowSpace(host.Window, elsewhere));
+        Assert.False(Closed(host.Answer(firstPage, leaves: true)));
+        Assert.Contains(first, host.TabIds);
     }
 
     /// A clear keeps the tab it was asked to keep, whatever the window shows
@@ -503,7 +519,7 @@ public sealed class ClosePreparationTests {
 
         host.App.Send(new ClearCurrentTabs(host.Workspace, Guid.NewGuid(), host.Space, clear));
         var cleared = host.Answer(page, leaves: true);
-        Assert.Equal(new PlatformActionRequested(host.Window, new OfferClearUndo(host.Space, clear)),
+        Assert.Equal(new PlatformActionRequested(host.Window, new OfferClearUndo(host.Space, clear, KeepsShownTab: false)),
             Assert.Single(cleared.OfType<PlatformActionRequested>()));
         Assert.DoesNotContain(tab, host.TabIds);
     }

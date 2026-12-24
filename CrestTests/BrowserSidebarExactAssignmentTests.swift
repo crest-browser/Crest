@@ -187,7 +187,6 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
             showing: space.id,
             tabs: [space.id: currentTabID]
         )
-        let pages = BrowserPagePool(browser: browser)
         let spaceAccess = BrowserSpaceAccessController()
         let interaction = BrowserSidebarInteractionState.connected(to: browser)
         let liveSpace = try XCTUnwrap(browser.shownSpace)
@@ -195,6 +194,7 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         let capabilities = BrowserInteractionCapabilities()
 
         var unloadedTabIDs: [UUID] = []
+        browser.core.follow(TabPagePutAway.self, owner: browser) { unloadedTabIDs.append($0.tabID) }
         let pageAccess = BrowserSidebarPageAccess(
             containsResidentPage: { id in
                 id == folderTabID || id == collapsedFolderTabID || id == unfiledSavedTabID || id == currentTabID
@@ -207,15 +207,15 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
             residencyRevision: { 1 },
             selectPages: {},
             deactivatePagePresentation: {},
-            unloadPages: { ids, _, _ in unloadedTabIDs.append(contentsOf: ids) },
             downloadCenter: BrowserDownloadCenter()
         )
         let tabActions = BrowserSidebarTabActions(
             assignment: assignment,
             browser: browser,
             reorderState: interaction.sidebarReorderState,
-            pages: pages,
-            spaceAccess: spaceAccess
+            spaceAccess: spaceAccess,
+            syncPagesAfterMutation: {},
+            pullFavicon: { _, _ in nil }
         )
         let windowModel = try XCTUnwrap(browser.windowModel)
         let listContext = BrowserSidebarListContext(

@@ -310,8 +310,7 @@ struct BrowserFolderGroup: View {
         } else if let request = BrowserSidebarSelection.capture(
             configuration.folderTabIDs.map { .tab($0) }, in: context.space, of: context.browser)
         {
-            _ = BrowserTabBatchActions(browser: context.browser, spaceAccess: context.spaceAccess)
-                .perform(context.browser.closing(request), for: request)
+            context.browser.perform(.archive, for: request)
         }
     }
 

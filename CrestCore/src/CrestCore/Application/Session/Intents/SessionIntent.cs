@@ -49,24 +49,25 @@ public abstract record SessionIntent(Guid WorkspaceId) : TurnIntent {
     /// that asks more of the device first or afterwards adds to it.
     internal virtual void Commit(CrestApp app, ChangeFeed changes) => CommitToWorkspace(app);
 
-    /// Commits the intent's `Dismissal` for window `windowId`: once every page
-    /// it takes agrees to go, where the core asks them, or at once where the
-    /// platform asked them before it sent the intent. The commit, the word that
-    /// the pages may go and then `AfterDismissal`, or `afterDismissal` for an
-    /// intent that names none, reach the platform in one batch.
-    internal void CommitDismissing(CrestApp app, ChangeFeed changes, Guid windowId, PlatformAction? afterDismissal = null) {
-        if (!app.Device.Platform.Tabs.PreparesTabDismissal) {
-            CommitToWorkspace(app);
-            if (AfterDismissal is { } action) changes.Publish(new PlatformActionRequested(windowId, action));
-            return;
-        }
+    /// Commits the intent's `Dismissal` for window `windowId` once every page
+    /// it takes agrees to go, which is at once where none is asked. The commit,
+    /// the word that the pages may go and then `AfterDismissal`, or
+    /// `afterDismissal` for an intent that names none, reach the platform in
+    /// one batch.
+    internal void CommitDismissing(CrestApp app, ChangeFeed changes, Guid windowId, PlatformAction? afterDismissal = null) =>
         app.ClosePreparations.DismissTabs(this, windowId, new CoreTurn(app, changes), (answering, dismissal, hearingWindowId) => {
-            var agreed = app.Pages.Affected(WorkspaceId, windowId, dismissal).ToList();
-            CommitToWorkspace(app);
-            app.Pages.LetGo(WorkspaceId, dismissal, agreed, answering);
+            CommitDismissed(dismissal, windowId, answering);
             if ((AfterDismissal ?? afterDismissal) is { } action)
                 answering.Changes.Publish(new PlatformActionRequested(hearingWindowId, action));
         });
+
+    /// Commits `dismissal`, whose pages agreed to go, lets go of them, and
+    /// brings back a page that stopped while hidden and shows in their place.
+    internal void CommitDismissed(TabDismissal dismissal, Guid windowId, CoreTurn turn) {
+        var agreed = turn.App.Pages.Affected(WorkspaceId, windowId, dismissal).ToList();
+        CommitToWorkspace(turn.App);
+        turn.App.Pages.LetGo(WorkspaceId, dismissal, agreed, turn);
+        turn.App.Pages.RecoverShown(turn);
     }
 
     private void CommitToWorkspace(CrestApp app) =>

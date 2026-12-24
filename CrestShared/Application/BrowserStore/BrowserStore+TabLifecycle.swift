@@ -105,19 +105,28 @@ extension BrowserStore {
         return BrowserModifiedLinkRegistration(tab: tab, space: space)
     }
 
-    /// Closes an open tab once its page agrees to go, which the core archives.
-    /// A saved or pinned tab's page is put away by `BrowserDurableTabCloseAction`,
-    /// which retires the page first, so this path leaves it alone.
+    /// Closes a tab the way its section closes one: the core archives an open
+    /// tab and puts a saved or pinned tab's page away. A window that showed it
+    /// returns to the tab it showed before, which the core's device chooses.
+    /// False when a rule refused it. Where the core asks the tab's page first,
+    /// the tab closes once it answered, after this returns.
     @discardableResult
     func closeTab(_ id: UUID, in spaceID: UUID) -> Bool {
-        guard let space = spaceModel(spaceID), let tab = space.shownTab(id), !tab.placement.isDurable
-        else { return false }
-        let assignment = BrowserTabRuntimeAssignment(tabID: id, spaceID: spaceID, profileID: space.profileID)
-        // The core asks the tab's page whether it may go before it closes the tab.
-        return performPageDismissal(of: [assignment]) { [weak self] in
-            guard let self, self.spaceModel(spaceID) != nil else { return false }
-            return self.closeSessionTab(id, in: spaceID)
-        }
+        family.perform(
+            CloseTab(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID, tabID: id, returnTabID: nil),
+            from: self) != nil
+    }
+
+    /// Puts the pages of several saved or pinned tabs of one Space away
+    /// together, so their pages are asked once and a window that showed one of
+    /// them returns to a tab outside them.
+    func putAwayTabs(_ tabIDs: [UUID], matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard spaceModel(matching: assignment) != nil else { return }
+        family.send(
+            PutAwayTabs(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabIDs: tabIDs),
+            from: self)
     }
 
     /// Opens an address another app handed Crest in the Space this window
@@ -146,12 +155,6 @@ extension BrowserStore {
 
 extension BrowserStore {
     @discardableResult
-    func closeTab(_ id: UUID) -> Bool {
-        guard let space = shownSpace, space.shownTab(id)?.placement == .current else { return false }
-        return closeTab(id, in: space.id)
-    }
-
-    @discardableResult
     func closeTab(
         _ id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
@@ -161,38 +164,18 @@ extension BrowserStore {
     }
 
     /// Archives the Space's open tabs, but for the tab this window shows there
-    /// when `keepingShownTab`, and offers this window's Undo for the clear.
+    /// when `keepingShownTab`. The core remembers the clear, which it has the
+    /// window offer to take back. False when a rule refused it.
     @discardableResult
     func clearCurrentTabs(
         matching assignment: BrowserSpaceRuntimeAssignment,
         keepingShownTab: Bool
     ) -> Bool {
         guard spaceModel(matching: assignment) != nil else { return false }
-        // The tab to keep is the one shown now, whatever the window shows by
-        // the time the pages have answered.
-        let kept = keepingShownTab ? selectedTabID(in: assignment.spaceID) : nil
-        let clearing = ClearedTabs(
-            workspaceID: family.workspaceID, spaceID: assignment.spaceID, keptTabID: kept)
-        guard let ids = try? core.query(clearing).tabIDs, !ids.isEmpty else { return false }
-        let tabs = ids.map {
-            BrowserTabRuntimeAssignment(tabID: $0, spaceID: assignment.spaceID, profileID: assignment.profileID)
-        }
-        return performPageDismissal(of: tabs) { [weak self] in
-            // A tab that opened or went while its pages were asked was not
-            // asked itself, so the Space stays as it is.
-            guard let self, self.spaceModel(matching: assignment) != nil,
-                Set((try? self.core.query(clearing).tabIDs) ?? []) == Set(ids)
-            else { return false }
-            // The core remembers the clear, which `restoreClearedTabs` takes back.
-            let clearID = UUID()
-            let clear = ClearCurrentTabs(
-                workspaceID: self.family.workspaceID, windowID: self.windowID, spaceID: assignment.spaceID,
-                clearID: clearID, keptTabID: kept)
-            guard self.family.perform(clear, from: self) != nil else { return false }
-            self.clearUndo?.offerUndo(
-                of: BrowserTabsClearing(id: clearID, space: assignment, keepsShownTab: keepingShownTab))
-            return true
-        }
+        let clear = ClearCurrentTabs(
+            workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, clearID: UUID(),
+            keptTabID: keepingShownTab ? selectedTabID(in: assignment.spaceID) : nil)
+        return family.perform(clear, from: self) != nil
     }
 
     /// Clears the open tabs of the Space this window shows, unless it is
@@ -208,15 +191,10 @@ extension BrowserStore {
         _ id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        let tab = BrowserTabRuntimeAssignment(tabID: id, spaceID: assignment.spaceID, profileID: assignment.profileID)
-        return performPageDismissal(of: [tab]) { [weak self] in
-            guard let self else { return false }
-            return self.family.perform(
-                DeleteTab(
-                    workspaceID: self.family.workspaceID, windowID: self.windowID, spaceID: assignment.spaceID,
-                    tabID: id),
-                from: self) != nil
-        }
+        guard spaceModel(matching: assignment) != nil else { return false }
+        return family.perform(
+            DeleteTab(workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabID: id),
+            from: self) != nil
     }
 
     @discardableResult

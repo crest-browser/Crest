@@ -1,0 +1,79 @@
+import Foundation
+
+/// The menu rows the core runs over this window's sidebar selection, from a
+/// menu or from the selection's keys, and what they leave of the selection.
+extension BrowserStore {
+    // MARK: - Actions - Choosing
+
+    /// Runs the row `choice` on the Space `assignment` names, over the
+    /// selection as it stands, and prepares the pages of the copies it made.
+    /// Answers what the core asked of the platform before this returned; a
+    /// row that closes tabs goes on later once their pages answered.
+    @discardableResult
+    func choose(
+        _ choice: MenuChoice, matching assignment: BrowserSpaceRuntimeAssignment,
+        direction: InterfaceLayoutDirection = .leftToRight, surface: SidebarMenuSurface? = nil
+    ) -> [PlatformAction] {
+        guard let space = spaceModel(matching: assignment) else { return [] }
+        let sources = BrowserTabCopySources(space)
+        let context = CommandContext(
+            windowID: windowID, pageID: nil, layoutDirection: direction, pageFacts: nil,
+            selectionRevision: tabMultiSelection.interactionRevision,
+            folderTitles: NewFolderTitles(folder: Self.newFolderTitle, group: Self.newGroupTitle),
+            fromKeys: false)
+        let entry = ChooseMenuEntry(choice: choice, context: context, surface: surface)
+        guard let changes = family.perform(entry, from: self)?.changes else { return [] }
+        prepareAcceptedCopies(
+            changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }, from: sources)
+        return changes.compactMap(\.platformActionRequested).map(\.action)
+    }
+
+    /// Runs `action` of the selection's menu on `request`, as its key does.
+    func perform(_ action: SelectionMenuAction, for request: BrowserCapturedSelection) {
+        let choice = SelectionMenuChoice(
+            workspaceID: family.workspaceID, spaceID: request.spaceID, selection: request.selection, action: action)
+        for case .copyLinkURLs(let links) in choose(.selectionMenuChoice(choice), matching: request.assignment) {
+            links.copy()
+        }
+    }
+
+    // MARK: - Actions - Following
+
+    /// Follows what the core asks of this window's selection while it is open,
+    /// at once or after the pages a row takes agreed to go. A selection the
+    /// person changed meanwhile stays.
+    func followSelectionActions() {
+        core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
+            guard let self, let windowID = requested.windowID, isOpen(as: windowID) else { return }
+            switch requested.action {
+            case .clearSidebarSelection(let clearing):
+                selection(ifUnchangedSince: clearing.expectedRevision)?.clear()
+            case .reselectSidebarItems(let items):
+                let units =
+                    items.tabIDs.map { [BrowserSelectionItemID.tab($0)] }
+                    + items.folderIDs.map { [BrowserSelectionItemID.folder($0)] }
+                selection(ifUnchangedSince: items.expectedRevision)?.selectAll(units: units)
+            case .showRejectionNotice(let notice): explain(notice.rejection)
+            default: break
+            }
+        }
+    }
+
+    /// The window's selection, unless the person changed it since `revision`.
+    private func selection(ifUnchangedSince revision: Int?) -> BrowserTabMultiSelection? {
+        revision == nil || tabMultiSelection.interactionRevision == revision ? tabMultiSelection : nil
+    }
+
+    /// Says in the selection's message why the core refused a row, and shakes
+    /// pinned tabs that have no room for what it would pin. A save that failed
+    /// once the pages had answered shows as any failed save does, and a link's
+    /// refused route is announced on its own, wherever it came from.
+    private func explain(_ rejection: Rejection) {
+        if let failed = rejection.saveFailed {
+            localSyncErrorDescription = CoreState.description(of: failed.reason)
+        } else if rejection.linkRouteUnavailable == nil {
+            tabMultiSelection.message = rejection.placementExplanation
+            shakePins(refusing: rejection)
+        }
+    }
+}

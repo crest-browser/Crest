@@ -4,60 +4,6 @@ import XCTest
 
 @MainActor
 final class BrowserDurableTabCloseTests: XCTestCase {
-    func testBatchUnloadClearsOnlyTheSelectionThatApproved() throws {
-        let context = try makeContext(placement: .saved)
-        let browser = context.browser
-        let gate = DeferredDismissal()
-        browser.family.pageDismissalAuthorizer = gate
-        let access = BrowserSpaceAccessController()
-        let pages = BrowserSidebarPageAccess(
-            pages: BrowserPagePool(browser: browser), browser: browser, spaceAccess: access)
-        let list = try XCTUnwrap(
-            browser.sidebarListContext(
-                for: XCTUnwrap(browser.shownSpace).id, spaceAccess: access, pageAccess: pages))
-        let menu = BrowserSidebarMenuHost(
-            context: list, assignment: list.assignment,
-            layoutDirection: .leftToRight, allowsMultiSelection: true, sidebarInteraction: nil,
-            editing: BrowserSidebarMenuEditing(rename: {}, changeIcon: {}), confirmDeletion: nil)
-        let selection = browser.tabMultiSelection
-        let units = [[context.tab.id], [context.copy.id]]
-        selection.selectAll(units: units)
-        let unload = try XCTUnwrap(
-            menu.rows(for: .tab(context.tab.id)).compactMap(\.unloadChoice).first)
-        let original = selection.selectedItems
-
-        menu.choose(unload)
-        XCTAssertNotNil(gate.pending)
-        XCTAssertEqual(selection.selectedItems, original)
-        XCTAssertFalse(gate.resolve(false))
-        XCTAssertEqual(selection.selectedItems, original)
-
-        menu.choose(unload)
-        selection.selectForKeyboard(context.copy.id, units: units)
-        XCTAssertTrue(gate.resolve(true))
-        XCTAssertEqual(selection.selectedItems, [.tab(context.copy.id)])
-
-        selection.selectAll(units: units)
-        menu.choose(unload)
-        XCTAssertTrue(gate.resolve(true))
-        XCTAssertTrue(selection.selectedItems.isEmpty)
-    }
-
-    func testDeferredCloseOnlyArchivesAfterApproval() throws {
-        let context = try makeContext(placement: .current)
-        let gate = DeferredDismissal()
-        context.browser.family.pageDismissalAuthorizer = gate
-        let original = context.browser.sessionSeed
-        XCTAssertFalse(context.browser.closeTab(context.tab.id))
-        XCTAssertEqual(context.browser.sessionSeed, original)
-        XCTAssertFalse(gate.resolve(false))
-        XCTAssertEqual(context.browser.sessionSeed, original)
-        XCTAssertFalse(context.browser.closeTab(context.tab.id))
-        XCTAssertTrue(gate.resolve(true))
-        XCTAssertFalse(context.browser.shownSpace!.tabs.contains(context.tab.id))
-        XCTAssertTrue(context.browser.shownSpace!.archive.contains(tabID: context.tab.id))
-    }
-
     /// Close Tab pressed with the palette open puts only the palette away, as
     /// Escape does; picked in the palette, it closes the shown tab.
     func testCloseTabWithPaletteOpenClosesOnlyThePalette() throws {
@@ -104,35 +50,6 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(browser.shownSpace).archive.contains(tabID: context.tab.id))
     }
 
-    private final class DeferredDismissal: BrowserPageDismissalAuthorizing {
-        // MARK: - Variables
-
-        var pending: (@MainActor () -> Bool)?
-        var completion: (@MainActor (Bool) -> Void)?
-
-        // MARK: - Actions - Dismissal
-
-        func performDismissal(
-            of assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment],
-            in browser: BrowserStore,
-            completion: @escaping @MainActor (Bool) -> Void,
-            operation: @escaping @MainActor () -> Bool
-        ) -> Bool {
-            pending = operation
-            self.completion = completion
-            return false
-        }
-        func resolve(_ allowed: Bool) -> Bool {
-            let operation = pending
-            pending = nil
-            let completed = completion
-            completion = nil
-            let closed = allowed && operation?() == true
-            completed?(closed)
-            return closed
-        }
-    }
-
     private func makeContext(placement: TabPlacement) throws -> Context {
         let root = try XCTUnwrap(URL(string: "https://example.com/root"))
         let child = try XCTUnwrap(URL(string: "https://example.com/child"))
@@ -153,15 +70,5 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         let browser: BrowserStore
         let tab: TabState.Seed
         let copy: TabState.Seed
-    }
-}
-
-extension MenuRow {
-    /// The choice of the row that unloads a selection's pages, or nil for any other row.
-    fileprivate var unloadChoice: MenuChoice? {
-        guard case .menuActionRow(let row) = self, case .selectionMenuChoice(let choice) = row.choice,
-            choice.action == .unload
-        else { return nil }
-        return row.choice
     }
 }

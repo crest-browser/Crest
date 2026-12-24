@@ -82,12 +82,7 @@ struct BrowserSidebarTabActions {
     /// and the tab the window shows there when `keepingShownTab`.
     @discardableResult
     func clearCurrentTabs(keepingShownTab: Bool) -> Bool {
-        guard
-            actingSpace != nil,
-            browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
-        else { return false }
-        syncPagesAfterMutation()
-        return true
+        actingSpace != nil && browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
     }
 
     /// Whether Tidy is ready and the Space is the one shown, unlocked, with

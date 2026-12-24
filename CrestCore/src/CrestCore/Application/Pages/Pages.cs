@@ -266,7 +266,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             workspace.Handle(new CloseTab(workspaceId, windowId, spaceId, tab.Id, returningTo), clock.Now, ids, this);
         }
         try {
-            if (tab.Placement.IsDurable && device.Platform.Tabs.PreparesTabDismissal) {
+            if (tab.Placement.IsDurable) {
                 // The engine already closed or asked the opener. Its Peek still has its own answer.
                 turn.Closing.PrepareTabPages(workspace, windowId, () => PeeksPutAway(workspaceId, windowId, spaceId, tab.Id),
                     turn, Close);

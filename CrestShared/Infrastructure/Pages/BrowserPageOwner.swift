@@ -5,7 +5,7 @@ import Foundation
 /// the same way lives here, over the host and the window's read model; each
 /// platform keeps only presentation and what its windowing needs.
 @MainActor
-protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserTabLinkProviding, BrowserSpaceDataDeleting {
+protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeleting {
     /// The window whose read model the owner follows.
     var browser: BrowserStore { get }
     /// The pages the owner's workspace keeps.
@@ -88,9 +88,19 @@ extension BrowserPageOwner {
 extension BrowserPageOwner {
     /// Lets go of each saved or pinned tab's page the core put away as this
     /// window asked while it is open, keeping what brings it back unless the
-    /// tab returned to its saved address, which drops what it kept.
+    /// tab returned to its saved address, which drops what it kept. Then lets
+    /// go of the open tabs' pages the core unloads for the window, whose cards
+    /// stay.
     func followPutAwayPages() {
         browser.core.follow(TabPagePutAway.self, owner: self) { [weak self] in self?.pagePutAway($0) }
+        browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
+            guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID),
+                case .unloadHostTabs(let unloading) = requested.action,
+                let space = browser.spaceModel(unloading.spaceID)
+            else { return }
+            let assignment = BrowserSpaceRuntimeAssignment(space: space)
+            for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
+        }
     }
 
     private func pagePutAway(_ putAway: TabPagePutAway) {
@@ -102,6 +112,7 @@ extension BrowserPageOwner {
             _ = host.closeDurablePage(tab, discardState: !putAway.keepsState)
         }
         releasePeeks(over: tab)
+        select(at: .now)
     }
 
     /// Hosts each page an engine opened by itself that the core adopted for a
@@ -322,10 +333,6 @@ extension BrowserPageOwner {
 
     func prepareTabCopy(from source: TabState, copyID: UUID, in space: BrowserSpaceRuntimeAssignment) {
         host.prepareTabCopy(from: source, copyID: copyID, in: space)
-    }
-
-    func liveLinkURL(for assignment: BrowserTabRuntimeAssignment) -> URL? {
-        host.liveLinkURL(for: assignment)
     }
 }
 

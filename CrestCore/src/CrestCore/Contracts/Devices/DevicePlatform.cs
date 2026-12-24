@@ -105,7 +105,6 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            preparesTabDismissal: false,
             managesTabPageResidency: false),
         peek: new PeekRules(
             supportsDraggingLinks: true,
@@ -227,7 +226,6 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: false,
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
-            preparesTabDismissal: false,
             managesTabPageResidency: false),
         peek: new PeekRules(
             supportsDraggingLinks: false,
@@ -345,7 +343,6 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            preparesTabDismissal: true,
             managesTabPageResidency: true),
         peek: new PeekRules(
             supportsDraggingLinks: true,

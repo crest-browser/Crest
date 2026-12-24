@@ -132,7 +132,9 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// `commit` what they agreed to, and the window that hears what follows:
     /// the one that asked, or one that shows such a tab when none did. An
     /// answer applies only while the intent would dismiss the same tabs.
-    internal void DismissTabs(SessionIntent intent, Guid windowId, CoreTurn turn, Action<CoreTurn, TabDismissal, Guid?> commit) {
+    /// `kept` hears that they stay, for whoever waits to know.
+    internal void DismissTabs(SessionIntent intent, Guid windowId, CoreTurn turn, Action<CoreTurn, TabDismissal, Guid?> commit,
+        Action<CoreTurn>? kept = null) {
         var workspace = device.Workspace(intent.WorkspaceId);
         var dismissal = intent.Dismissal(workspace)!;
         var hearingWindowId = workspace.IssuingWindow(windowId)?.Id ?? dismissal.TabIds
@@ -142,7 +144,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
                 : throw new Rejected(new SelectionChanged()),
             turn, answering => commit(answering, dismissal, hearingWindowId), validate: () => {
                 if (Device.Refusal(workspace, intent, turn.Now, pages) is { } refusal) throw new Rejected(refusal);
-            });
+            }, kept);
     }
 
     /// Asks the live pages `affectedPages` says the operation would discard,
@@ -152,26 +154,34 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// window asked for, as an agent's, waits for its pages alone. While
     /// another close waits for its own answers this one changes nothing and
     /// says nothing, since a question is already in front of the person; an
-    /// operation with no page to ask commits at once all the same.
+    /// operation with no page to ask commits at once all the same. `kept`
+    /// hears that nothing went, then or once the pages answered.
     internal void PrepareTabPages(NativeSessionAuthority workspace, Guid windowId, Func<IEnumerable<Page>> affectedPages,
-        CoreTurn turn, Action<CoreTurn> commit, Action? validate = null) {
+        CoreTurn turn, Action<CoreTurn> commit, Action? validate = null, Action<CoreTurn>? kept = null) {
         IReadOnlyList<Guid> Reached() => [.. affectedPages().Where(Dismissible).Select(page => page.Id).Distinct()];
         if (Reached().Count == 0) {
             commit(turn);
             return;
         }
         validate?.Invoke();
-        if (underway is not null) return;
+        if (underway is not null) {
+            kept?.Invoke(turn);
+            return;
+        }
         var asking = workspace.IssuingWindow(windowId)?.Id;
         underway = new(turn.Ids.Next(), quits: false, () => asking is { } id && workspace.IssuingWindow(id) is null
             ? throw new Rejected(new WindowNotOpen(id)) : Reached(), asksAgain: true, (allowed, answering) => {
-                if (!allowed) return;
+                if (!allowed) {
+                    kept?.Invoke(answering);
+                    return;
+                }
                 try {
                     commit(answering);
-                } catch (Rejected error) when (error.Rejection is SaveFailed) {
-                    answering.Changes.Publish(new PlatformActionRequested(asking, new ShowRejectionNotice(error.Rejection)));
-                } catch (Rejected) {
-                    // The Space or selection no longer permits the dismissal.
+                } catch (Rejected error) {
+                    // A save that failed is told; otherwise the Space or selection no longer permits the dismissal.
+                    if (error.Rejection is SaveFailed)
+                        answering.Changes.Publish(new PlatformActionRequested(asking, new ShowRejectionNotice(error.Rejection)));
+                    kept?.Invoke(answering);
                 }
             });
         Advance(turn);

@@ -374,10 +374,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.pages.stopSharing(action.tabId);
     }
 
-    public prepareTabDismissal(action: Actions.PrepareTabDismissal): void {
-        this.neverOffered(action);
-    }
-
     public returnHostTabToSavedAddress(action: Actions.ReturnHostTabToSavedAddress): void {
         this.neverOffered(action);
     }

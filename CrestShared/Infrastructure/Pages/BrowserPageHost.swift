@@ -294,11 +294,6 @@ final class BrowserPageHost {
         browser.restoreTabHistory(history, in: assignment.spaceID, for: assignment.tabID)
     }
 
-    /// The address the tab's resident page shows.
-    func liveLinkURL(for assignment: BrowserTabRuntimeAssignment) -> URL? {
-        page(matching: assignment)?.live.documentURL
-    }
-
     // MARK: - Actions - Unloading
 
     /// Unloads the tab's page and native content, keeping its engine state

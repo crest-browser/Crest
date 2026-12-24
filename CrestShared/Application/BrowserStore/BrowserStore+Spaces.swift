@@ -311,28 +311,10 @@ extension BrowserStore {
     /// Deletes a folder and everything inside it, its tabs into the archive.
     @discardableResult
     func deleteFolderAndContents(_ folderID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard !isDeleting(assignment.spaceID), let space = spaceModel(matching: assignment),
-            space.folders.contains(folderID)
-        else { return false }
-        // Each page of the tabs the core would delete is asked whether it may
-        // go before the core deletes them.
-        let deleting = FolderDeletionTabs(workspaceID: family.workspaceID, spaceID: space.id, folderID: folderID)
-        guard let tabIDs = try? core.query(deleting).tabIDs else { return false }
-        let tabs = tabIDs.map {
-            BrowserTabRuntimeAssignment(tabID: $0, spaceID: assignment.spaceID, profileID: assignment.profileID)
-        }
-        return performPageDismissal(of: tabs) { [weak self] in
-            // A tab that joined or left the folder while its pages were asked
-            // was not asked itself, so the folder stays as it is.
-            guard let self, self.spaceModel(matching: assignment) != nil,
-                Set((try? self.core.query(deleting).tabIDs) ?? []) == Set(tabIDs)
-            else { return false }
-            return self.family.send(
-                DeleteFolderAndContents(
-                    workspaceID: self.family.workspaceID, windowID: self.windowID, spaceID: assignment.spaceID,
-                    folderID: folderID),
-                from: self)
-        }
+        guard spaceModel(matching: assignment) != nil else { return false }
+        return family.perform(
+            DeleteFolderAndContents(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, folderID: folderID),
+            from: self) != nil
     }
-
 }

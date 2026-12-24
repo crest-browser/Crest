@@ -112,7 +112,7 @@ public sealed partial class TabMenuAction {
     private static TabMenuAction Dismissing(string name, MenuLabel label, string symbol,
         Func<TabMenuSubject, SessionIntent> intent, Func<TabMenuSubject, bool> offers, BrowserCommand? command = null) =>
         new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
-            (subject, turn) => turn.Dismiss(intent(subject), announces: false),
+            (subject, turn) => turn.TryCommit(intent(subject), announces: false),
             isDestructive: true, command);
 
     /// A row that asks the platform for the action `action` makes.

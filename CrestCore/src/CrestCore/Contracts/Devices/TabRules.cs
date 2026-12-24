@@ -15,9 +15,6 @@ internal sealed class TabRules {
     /// switch between.
     internal bool SupportsRecentTabSwitcher { get; }
 
-    /// Whether the core prepares dismissals for a shell that sends them directly.
-    internal bool PreparesTabDismissal { get; }
-
     /// Whether the core releases explicitly unloaded and archived tab pages
     /// and keeps the state the engine returns for them.
     internal bool ManagesTabPageResidency { get; }
@@ -31,12 +28,10 @@ internal sealed class TabRules {
         bool supportsFaviconReturnToSavedUrl,
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
-        bool preparesTabDismissal,
         bool managesTabPageResidency) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
-        PreparesTabDismissal = preparesTabDismissal;
         ManagesTabPageResidency = managesTabPageResidency;
     }
 

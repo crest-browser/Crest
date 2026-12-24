@@ -11,7 +11,6 @@ extension PlatformAction {
         case .beginFolderRename(let action): action.perform(on: turn)
         case .beginSplitGroupRename(let action): action.perform(on: turn)
         case .beginTabRename(let action): action.perform(on: turn)
-        case .clearSidebarSelection(let action): action.perform(on: turn)
         case .confirmDeleteFolder(let action): action.perform(on: turn)
         case .copyLinkURLs(let action): action.perform(on: turn)
         case .pickFolderColor(let action): action.perform(on: turn)
@@ -19,14 +18,13 @@ extension PlatformAction {
         case .pickSplitGroupColor(let action): action.perform(on: turn)
         case .pickSplitGroupIcon(let action): action.perform(on: turn)
         case .pickTabIcon(let action): action.perform(on: turn)
-        case .prepareTabDismissal(let action): action.perform(on: turn)
         case .refreshHostPageIcon(let action): action.perform(on: turn)
-        case .reselectSidebarItems(let action): action.perform(on: turn)
         case .returnHostTabToSavedAddress(let action): action.perform(on: turn)
         case .selectAllSidebarItems(let action): action.perform(on: turn)
-        case .showRejectionNotice(let action): action.perform(on: turn)
         case .stopHostTabSharing(let action): action.perform(on: turn)
-        case .unloadHostTabs(let action): action.perform(on: turn)
+        // The window's store and its pages follow these, which a row whose
+        // pages were asked first asks for later.
+        case .clearSidebarSelection, .reselectSidebarItems, .showRejectionNotice, .unloadHostTabs: break
         default: assertionFailure("No sidebar menu performs \(self).")
         }
     }

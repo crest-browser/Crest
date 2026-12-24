@@ -42,13 +42,9 @@ struct BrowserTabSelectionKey {
             }),
         // Command-W goes on to Close Tab, which closes the selection while it
         // has the keyboard; see `BrowserCommandActions.closeTabOrWindow`.
-        onSelection(.character("c")) { actions, request, _ in actions.copyLinks(request) },
-        onSelection(.character("d")) { actions, request, browser in
-            actions.perform(browser.duplicating(request), for: request)
-        },
-        onSelection(.special(.delete)) { actions, request, browser in
-            actions.perform(browser.deleting(request), for: request)
-        },
+        onSelection(.character("c"), .copyLinks),
+        onSelection(.character("d"), .duplicate),
+        onSelection(.special(.delete), .delete),
         BrowserTabSelectionKey(.special(.upArrow)) { $0.move(backwards: true) },
         BrowserTabSelectionKey(.special(.downArrow)) { $0.move(backwards: false) },
         // Pinned tabs stand side by side, the first one where reading starts.
@@ -77,18 +73,17 @@ struct BrowserTabSelectionKey {
         self.perform = perform
     }
 
-    /// A key that does `action` to what the selection holds, with Command alone.
+    /// A key that runs `action` of the selection's menu, with Command alone.
     private static func onSelection(
-        _ key: BrowserShortcutKey,
-        _ action: @escaping @MainActor (BrowserTabBatchActions, BrowserCapturedSelection, BrowserStore) -> Void
+        _ key: BrowserShortcutKey, _ action: SelectionMenuAction
     ) -> BrowserTabSelectionKey {
         BrowserTabSelectionKey(
             key, takes: { $0 == .command },
             perform: { press in
-                guard let spaceAccess = press.spaceAccess, let id = press.selection.focusedItem,
+                guard press.spaceAccess != nil, let id = press.selection.focusedItem,
                     let request = BrowserSidebarSelection.capture(for: id, in: press.browser)
                 else { return false }
-                action(BrowserTabBatchActions(browser: press.browser, spaceAccess: spaceAccess), request, press.browser)
+                press.browser.perform(action, for: request)
                 return true
             })
     }

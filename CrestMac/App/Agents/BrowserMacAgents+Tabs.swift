@@ -189,10 +189,7 @@ extension BrowserMacAgents {
         guard tab.placement == .current else { throw .pinnedOrSaved }
         let title = (try? listing(tab.id, call))?.title ?? ""
         let browser = frontWindow(over: space)?.browser ?? application.browser
-        if browser.closeTab(tab.id, in: space.id) {
-            note(.closedTab, title, call)
-            return .data(["closed": true])
-        }
+        browser.closeTab(tab.id, in: space.id)
         // A page asked to answer whether it may go answers after this returns.
         let deadline = ContinuousClock.now + .seconds(2)
         while space.tabs.contains(tab.id), ContinuousClock.now < deadline {

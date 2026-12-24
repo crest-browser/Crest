@@ -17,7 +17,7 @@ extension BrowserStore {
         let pageless = BrowserSidebarPageAccess(
             containsResidentPage: { _ in true }, containsResidentPageMatching: { _ in true },
             siteThemeIconAccent: { _ in nil }, residencyRevision: { 0 }, selectPages: {},
-            deactivatePagePresentation: {}, unloadPages: { _, _, _ in },
+            deactivatePagePresentation: {},
             downloadCenter: BrowserDownloadCenter(permissionCenter: BrowserSitePermissionCenter()))
         let tabActions = BrowserSidebarTabActions(
             assignment: assignment, browser: self, reorderState: interaction.sidebarReorderState,

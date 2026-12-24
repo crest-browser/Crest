@@ -19,7 +19,6 @@ struct BrowserPlatformSetupLiveCopy: Identifiable {
     init(store: BrowserStore) {
         self.store = store
         pages = MobileBrowserPageStore(browser: store, usesEphemeralWebsiteDataStores: true)
-        store.tabLinkProvider = pages
         store.tabCopying = pages
     }
 }

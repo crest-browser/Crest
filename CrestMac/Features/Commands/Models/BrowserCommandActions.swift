@@ -328,23 +328,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             closeKeyWindow()
             return
         }
-        // A saved or pinned tab puts its page away, which the page host
-        // follows once the core records it.
-        if selectedTab.placement.isDurable {
-            if BrowserDurableTabCloseAction(browser: browser, spaceAccess: spaceAccess).perform(
-                BrowserTabRuntimeAssignment(
-                    tabID: selectedTab.id, spaceID: space.id, profileID: space.profileID
-                ))
-            {
-                pages.select()
-            }
-        } else if selectedTab.surface == .startPage {
-            browser.closeTab(selectedTab.id)
-            pages.reconcile()
-            pages.select()
-        } else {
-            archiveSelectedTab()
-        }
+        browser.closeTab(selectedTab.id, in: space.id)
     }
 
     /// The tabs selected in the sidebar, while the selection has this window's
@@ -364,8 +348,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Archive does, where Close Tab closes them; answers whether it did.
     private func closeSidebarSelection() -> Bool {
         guard let request = closingSidebarSelection else { return false }
-        BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess).perform(
-            browser.closing(request), for: request)
+        browser.perform(.archive, for: request)
         return true
     }
 
@@ -642,11 +625,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     func clearCurrentTabs(keepingShownTab: Bool) {
-        guard browser.clearShownSpaceTabs(accessController: spaceAccess, keepingShownTab: keepingShownTab) else {
-            return
-        }
-        pages.reconcile()
-        pages.select()
+        _ = browser.clearShownSpaceTabs(accessController: spaceAccess, keepingShownTab: keepingShownTab)
     }
 
     /// Whether the Space this window shows is unlocked and has a folder open.
@@ -663,9 +642,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     func archiveSelectedTab() {
-        guard browser.archiveSelectedTab() != nil else { return }
-        pages.reconcile()
-        pages.select()
+        browser.archiveSelectedTab()
     }
 
     func selectPreviousTab() {

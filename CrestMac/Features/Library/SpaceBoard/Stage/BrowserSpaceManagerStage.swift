@@ -127,7 +127,7 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
         ).actions
         return BrowserSidebarContext(
             sidebarInteraction: drag.rows, browser: browser,
-            pageAccess: BrowserSidebarPageAccess(pages: model.pages, browser: browser, spaceAccess: model.spaceAccess),
+            pageAccess: BrowserSidebarPageAccess(pages: model.pages, spaceAccess: model.spaceAccess),
             spaceAccess: model.spaceAccess, capabilities: capabilities, availableSpaces: spaces,
             utilityPresentation: utilityPresentation,
             utilityActions: utilityActions, utilitySearchText: .constant(""),

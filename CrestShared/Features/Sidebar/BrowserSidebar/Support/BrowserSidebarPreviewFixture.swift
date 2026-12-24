@@ -94,7 +94,6 @@ enum BrowserSidebarPreviewFixture {
             residencyRevision: { 0 },
             selectPages: {},
             deactivatePagePresentation: {},
-            unloadPages: { _, _, _ in },
             downloadCenter: downloadCenter
         )
     }

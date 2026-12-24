@@ -37,8 +37,6 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     private readonly EngineDownloads engineDownloads;
     /// Close and quit preparations, which ask each page whether it may go.
     private readonly ClosePreparations closePreparations;
-    /// The menus' rows that wait for the platform to ask the pages they close.
-    private readonly PendingRuns pendingRuns;
     /// Erasing what every engine keeps for a profile.
     private readonly DataDeletions dataDeletions;
     private readonly Dictionary<Guid, Guid> privateWindowWorkspaces = [];
@@ -72,7 +70,6 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal Extensions Extensions => extensions;
     internal EngineDownloads EngineDownloads => engineDownloads;
     internal ClosePreparations ClosePreparations => closePreparations;
-    internal PendingRuns PendingRuns => pendingRuns;
     internal DataDeletions DataDeletions => dataDeletions;
     internal SiteDataReads SiteDataReads => siteDataReads;
     internal SpaceAccess Access => access;
@@ -123,7 +120,6 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages);
         closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions);
-        pendingRuns = new(closePreparations);
         access = new(device, grants);
         cloudTransport = new(storage, device);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);

@@ -56,25 +56,11 @@ struct MobileBrowserCommandController {
 
     @discardableResult
     func dismissSelectedTab() -> UUID? {
-        guard let selectedTab = browser.shownTab, canDismissSelectedTab else { return nil }
-        // A saved or pinned tab puts its page away, which the page host
-        // follows once the core records it.
-        if selectedTab.placement.isDurable {
-            guard let space = browser.shownSpace,
-                BrowserDurableTabCloseAction(browser: browser, spaceAccess: spaceAccess).perform(
-                    BrowserTabRuntimeAssignment(
-                        tabID: selectedTab.id, spaceID: space.id, profileID: space.profileID
-                    ))
-            else { return nil }
-            synchronizePages()
-            return selectedTab.id
-        }
-        if selectedTab.surface == .startPage {
-            browser.closeTab(selectedTab.id)
-            synchronizePages()
-            return selectedTab.id
-        }
-        return archiveSelectedTab()
+        guard let tab = browser.shownTab, let space = browser.shownSpace, canDismissSelectedTab,
+            browser.closeTab(tab.id, in: space.id)
+        else { return nil }
+        synchronizePages()
+        return tab.id
     }
 
     @discardableResult

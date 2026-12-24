@@ -417,6 +417,7 @@ final class CrestCore {
         tell(batch.take(DownloadStarted.self))
         tell(batch.take(PageUnloaded.self))
         tell(batch.take(TabPagePutAway.self))
+        tell(batch.take(TabPagesDismissed.self))
         // The page's owner hosts it on its new engine before anyone hears it moved.
         if !batch.movedPages.isEmpty { engines.pagesMoved(batch.movedPages) }
         tell(batch.take(PageRehosted.self))

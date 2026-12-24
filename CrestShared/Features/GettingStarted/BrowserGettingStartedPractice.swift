@@ -141,8 +141,7 @@ final class BrowserGettingStartedPractice {
         BrowserSidebarPageAccess(
             containsResidentPage: { _ in true }, containsResidentPageMatching: { _ in true },
             siteThemeIconAccent: { _ in nil }, residencyRevision: { 0 }, selectPages: {},
-            deactivatePagePresentation: {}, unloadPages: { _, _, _ in },
-            downloadCenter: downloads)
+            deactivatePagePresentation: {}, downloadCenter: downloads)
     }
 
     var tabActions: BrowserSidebarTabActions {

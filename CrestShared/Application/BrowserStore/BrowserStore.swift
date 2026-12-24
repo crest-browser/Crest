@@ -29,11 +29,7 @@ final class BrowserStore {
     @ObservationIgnored let passwords: BrowserPasswords
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
-    @ObservationIgnored weak var tabLinkProvider: (any BrowserTabLinkProviding)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
-    /// What offers to take back a clear of a Space's open tabs from this
-    /// window, where the platform has an Undo for it.
-    @ObservationIgnored weak var clearUndo: (any BrowserTabsClearUndoing)?
     /// What this window showed when it last read the core, which it keeps
     /// showing once the core no longer has it open.
     @ObservationIgnored private var lastWindow: WindowState
@@ -132,6 +128,7 @@ final class BrowserStore {
             preconditionFailure("The core refused to open a window over its own workspace: \(error)")
         }
         lastSelectionScope = selectionScope
+        followSelectionActions()
     }
 
     isolated deinit {
@@ -225,10 +222,6 @@ final class BrowserStore {
         // drops it.
         if item.spaceID != space { tabMultiSelection.clear() }
         return true
-    }
-
-    func clearPresentedTabSelection(in spaceID: UUID) {
-        sendWindowIntent(ShowTab(windowID: windowID, spaceID: spaceID, tabID: nil))
     }
 
     /// Shows a tab in this window and records when it was last used, which

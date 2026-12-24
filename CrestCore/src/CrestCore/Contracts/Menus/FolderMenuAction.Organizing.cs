@@ -71,7 +71,7 @@ public sealed partial class FolderMenuAction {
         offers: subject => subject.IsOpen,
         allows: subject => subject.Tabs is { } tabs && subject.Scope.Allows(Archiving(subject, tabs)),
         perform: (subject, turn) => {
-            if (subject.Tabs is { } tabs) turn.Dismiss(Archiving(subject, tabs), announces: true);
+            if (subject.Tabs is { } tabs) turn.TryCommit(Archiving(subject, tabs), announces: true);
         },
         announces: true);
 
@@ -83,7 +83,7 @@ public sealed partial class FolderMenuAction {
         offers: subject => !subject.IsOpen,
         allows: subject => subject.TabsToPutAway is { Count: > 0 } loaded && subject.Scope.Allows(Unloading(subject, loaded)),
         perform: (subject, turn) => {
-            if (subject.TabsToPutAway is { Count: > 0 } loaded) turn.Dismiss(Unloading(subject, loaded), announces: false);
+            if (subject.TabsToPutAway is { Count: > 0 } loaded) turn.TryCommit(Unloading(subject, loaded), announces: false);
         });
 
     /// Asks the person to confirm deleting a folder with what it holds.

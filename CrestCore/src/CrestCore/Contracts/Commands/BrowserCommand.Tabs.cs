@@ -79,7 +79,7 @@ public sealed partial class BrowserCommand {
         tags: [CommandTag.CleanUp],
         perform: turn => {
             if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
-                turn.Dismiss(new CloseTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id), announces: false);
+                turn.TryCommit(new CloseTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id), announces: false);
         });
 
     // Clear keeps the tab the window shows. It is still stored under the name
@@ -210,15 +210,14 @@ public sealed partial class BrowserCommand {
             turn.Request(new CloseHostWindow());
             return;
         }
-        turn.Dismiss(new CloseTab(workspace.WorkspaceId, window.Id, space.Id, tab.Id), announces: false);
+        turn.TryCommit(new CloseTab(workspace.WorkspaceId, window.Id, space.Id, tab.Id), announces: false);
     }
 
     /// Archives the shown Space's open tabs, all but `keptTabId` and its split
     /// when it names one, and offers to bring them back.
     private static void ClearTabs(CommandTurn turn, Guid? keptTabId) {
         if (turn.WindowId is not { } windowId || turn.Place.ShownSpace is not { } space) return;
-        var clear = new ClearCurrentTabs(turn.Place.WorkspaceId, windowId, space.Id, turn.NextId(), keptTabId);
-        turn.Dismiss(clear with { AfterDismissal = new OfferClearUndo(space.Id, clear.ClearId) }, announces: false);
+        turn.TryCommit(new ClearCurrentTabs(turn.Place.WorkspaceId, windowId, space.Id, turn.NextId(), keptTabId), announces: false);
     }
 
     /// Returns a saved or pinned tab that has wandered back to its saved

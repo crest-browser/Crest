@@ -35,8 +35,8 @@ public sealed partial class SelectionMenuAction {
         subject => new DuplicateTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
         SidebarReselection.Copies, offers: HoldsTabsAlone, hasShortcut: true);
 
-    /// Lets each picked tab's page go, which the platform asks of the pages,
-    /// and clears the selection, when the core would let them unload.
+    /// Lets each picked tab's page go once the pages agree, and clears the
+    /// selection, when the core would let them unload.
     public static readonly SelectionMenuAction Unload = new(name: "unload", MenuLabel.UnloadPages, symbol: "minus",
         offers: HoldsTabsAlone, allows: subject => subject.Scope.Allows(Releasing(subject)),
         perform: (subject, turn) => {

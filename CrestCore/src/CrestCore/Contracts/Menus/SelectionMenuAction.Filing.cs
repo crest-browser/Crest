@@ -10,7 +10,7 @@ public sealed partial class SelectionMenuAction {
 
     /// Copies each picked page's address, as Super Copy leaves it, when every
     /// picked tab is a page the core would keep loaded; otherwise it says why
-    /// not, as the Mac's `BrowserTabBatchActions.copyLinks` does.
+    /// not.
     public static readonly SelectionMenuAction CopyLinks = new(name: "copyLinks", MenuLabel.CopyLinkUrls, symbol: "link",
         offers: HoldsTabsAlone, allows: _ => true,
         perform: (subject, turn) => {

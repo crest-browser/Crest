@@ -10,8 +10,8 @@ namespace CrestCore.Contracts;
 /// latest tab it showed before outside them and their splits, so none of
 /// them comes back as the next closes, passing over any whose page is not
 /// loaded, and shows none when no such tab is left: putting pages away never
-/// loads another. A tab that is not saved or pinned, or that the Space no
-/// longer holds, is passed over.
+/// loads another. One tab alone closes as `CloseTab` closes it. A tab that is
+/// not saved or pinned, or that the Space no longer holds, is passed over.
 public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> TabIds) : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
@@ -31,6 +31,7 @@ public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         var space = workspace.Editable(turn.Basis, SpaceId);
         var closing = PuttingAway(space).ToList();
         if (closing.Count == 0) return null;
+        if (closing is [var only]) return new CloseTab(WorkspaceId, WindowId, SpaceId, only.Id).Edit(workspace, turn);
         var edited = BrowserTabCollection.Restore(space);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var shown = followUp.Window?.Tab(space.Id);

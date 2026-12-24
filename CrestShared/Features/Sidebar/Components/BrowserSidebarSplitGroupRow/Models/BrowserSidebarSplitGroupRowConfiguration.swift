@@ -164,14 +164,13 @@ struct BrowserSidebarSplitGroupRowConfiguration {
 
     // MARK: - Actions - Closing
 
-    /// Closes every tab of the split, where it closes at all.
+    /// Closes every tab of the split together, where it closes at all.
     func closeSplit() {
         guard canClose, isCurrentAndUnlocked else { return }
-        // Closing the second-to-last member dissolves the group through the
-        // domain's survivor rule; the final close then takes an ordinary tab.
-        for member in members {
-            browser.closeTab(member.id, matching: assignment)
-        }
+        let choice = SplitGroupMenuChoice(
+            workspaceID: browser.family.workspaceID, spaceID: assignment.spaceID, groupID: groupID,
+            action: .closeSplit)
+        browser.choose(.splitGroupMenuChoice(choice), matching: assignment)
     }
 }
 

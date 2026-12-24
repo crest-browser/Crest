@@ -14,9 +14,9 @@ extension ClosePageAsked {
     @MainActor func apply(to state: CoreState) {}
 }
 
-extension TabPagesDismissed {
+extension TabPagesDismissed: FollowedChange {
     /// Tabs that closed change the session's own records, which come before
-    /// this in the batch. No Apple app has the core ask a closing tab's pages
-    /// yet, so none hears it.
+    /// this in the batch. The Mac windows of their workspace follow it, and
+    /// let their pages go.
     @MainActor func apply(to state: CoreState) {}
 }

@@ -432,17 +432,8 @@ struct BrowserLayoutTabChip: View {
         BrowserTabMiddleClickAction.perform(on: row.id, in: context)
     }
 
-    /// Closes a tab of the strip: an open tab archives, and a saved or pinned
-    /// tab puts its page away, as closing it in the sidebar does.
+    /// Closes a tab of the strip as closing it in the sidebar does.
     static func close(_ tabID: UUID, in space: SpaceModel, of model: BrowserRootModel) {
-        guard let tab = space.shownTab(tabID) else { return }
-        guard tab.placement.isDurable else {
-            _ = model.browser.closeTab(tabID, in: space.id)
-            return
-        }
-        let assignment = BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID)
-        if BrowserDurableTabCloseAction(browser: model.browser, spaceAccess: model.spaceAccess).perform(assignment) {
-            model.pages.select()
-        }
+        model.browser.closeTab(tabID, in: space.id)
     }
 }

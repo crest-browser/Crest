@@ -178,8 +178,7 @@ private final class BrowserAppearancePreviewState {
         BrowserSidebarPageAccess(
             containsResidentPage: { _ in true }, containsResidentPageMatching: { _ in true },
             siteThemeIconAccent: siteThemeAccent, residencyRevision: { 0 }, selectPages: {},
-            deactivatePagePresentation: {},
-            unloadPages: { _, _, _ in }, downloadCenter: downloads)
+            deactivatePagePresentation: {}, downloadCenter: downloads)
     }
 
     var tabActions: BrowserSidebarTabActions {

@@ -154,7 +154,7 @@ final class BrowserRootModel {
         _ = isAddressEditingBinding
         _ = isWindowFocusedBinding
         registerForNotices()
-        browser.clearUndo = self
+        followClears()
         layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
     }
 

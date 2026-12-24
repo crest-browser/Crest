@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class BrowserPeekModelTests: XCTestCase {
-    func testPuttingAwayASharedPinKeepsTheOtherWindowsPageAndTheOtherSpacesPeek() throws {
+    func testPuttingAwayASharedPinKeepsTheOtherWindowsPageAndTheOtherSpacesPeek() async throws {
         let blank = try XCTUnwrap(URL(string: "about:blank"))
         let pin = TabState.Seed(title: "Shared", url: blank, placement: .pinned)
         var seed = SessionState.Seed.subSpaces
@@ -33,8 +33,8 @@ final class BrowserPeekModelTests: XCTestCase {
         let other = try openPeek(in: browser.hostedSpace(child.id))
         let original = try XCTUnwrap(other.page)
         let own = try openPeek(in: browser.hostedSpace(primary.id))
-        XCTAssertTrue(browser.closeSessionTab(pin.id, in: primary.id))
-        XCTAssertNil(own.page)
+        XCTAssertTrue(browser.closeTab(pin.id, in: primary.id))
+        try await waitUntil("the Peek to agree to go") { own.page == nil }
         XCTAssertTrue(mirror.activePage === source)
         XCTAssertTrue(other.page === original)
         XCTAssertEqual(coordinator.peekRequests.map(\.spaceID), [child.id])

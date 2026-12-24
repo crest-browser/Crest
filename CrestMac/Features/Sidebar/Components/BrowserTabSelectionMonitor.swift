@@ -160,7 +160,8 @@ struct BrowserTabSelectionMonitor: View {
                     let point = point(of: event)
                     if let browser, let state = sidebarInteraction?.sidebarReorderState, let spaceAccess,
                         let assignment, assignment == closeSeries, isWithinReach,
-                        browser.presentedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
+                        browser.presentedUnlockedSpace(matching: assignment, accessController: spaceAccess)?
+                            .shownTab(press.tabID)?.placement.isDurable == false,
                         state.geometry.containsSelectionControl(at: press.point, in: assignment),
                         state.geometry.containsSelectionControl(at: point, in: assignment),
                         state.geometry.auxiliaryClickTabID(at: point, in: assignment) == press.tabID

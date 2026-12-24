@@ -281,7 +281,7 @@ struct SpaceSidebarBrowsingContent: View {
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
-        BrowserSidebarPageAccess(pages: pages, browser: browser, spaceAccess: spaceAccess)
+        BrowserSidebarPageAccess(pages: pages, spaceAccess: spaceAccess)
     }
 
     private var tabActions: BrowserSidebarTabActions {

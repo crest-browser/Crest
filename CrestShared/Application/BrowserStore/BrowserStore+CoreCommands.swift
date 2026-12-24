@@ -48,18 +48,6 @@ extension BrowserStore {
         return family.perform(tab, from: self) == nil ? nil : id
     }
 
-    /// Closes a tab the way its section closes one: the core archives an open
-    /// tab and puts a saved or pinned tab's page away. A window that showed it
-    /// returns to the tab it showed before, which the core's device chooses.
-    @discardableResult
-    func closeSessionTab(_ id: UUID, in spaceID: UUID) -> Bool {
-        family.perform(
-            CloseTab(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID,
-                tabID: id, returnTabID: nil),
-            from: self) != nil
-    }
-
     /// Whether closing `id` leaves only its window to close: the core keeps
     /// the Start Page that is its Space's only tab.
     func closingLeavesOnlyTheWindow(_ id: UUID, in spaceID: UUID) -> Bool {
@@ -68,15 +56,14 @@ extension BrowserStore {
         return family.refusal(of: closing, from: self)?.lastStartPage != nil
     }
 
-    /// Takes back `clearing`: the core opens the tabs it archived again where
-    /// they stood, and this window shows its Space on the tab it showed then.
-    /// Throws the rule that refused it, such as `ClearedTabsGone` once nothing
-    /// is left to bring back.
-    func restoreClearedTabs(_ clearing: BrowserTabsClearing) throws(Rejection) {
+    /// Takes back the clear `offer` names: the core opens the tabs it archived
+    /// again where they stood, and this window shows its Space on the tab it
+    /// showed then. Throws the rule that refused it, such as `ClearedTabsGone`
+    /// once nothing is left to bring back.
+    func restoreClearedTabs(_ offer: OfferClearUndo) throws(Rejection) {
         try family.commit(
             RestoreClearedTabs(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: clearing.space.spaceID,
-                clearID: clearing.id),
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: offer.spaceID, clearID: offer.clearID),
             from: self)
     }
 }

@@ -107,7 +107,7 @@ struct MobileBrowserSidebarSurface: View {
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
-        BrowserSidebarPageAccess(pages: pages, browser: browser, spaceAccess: spaceAccess)
+        BrowserSidebarPageAccess(pages: pages)
     }
 
     private var utilityCoordinator: BrowserSidebarUtilityCoordinator {
