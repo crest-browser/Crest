@@ -113,11 +113,25 @@ final class BrowserLayoutEditorSession {
     @ObservationIgnored private(set) var sizing: DeviceLayout?
     /// The edit that makes `sizing`, which its handle's release keeps.
     @ObservationIgnored private var sizingEdit: LayoutEdit?
-    /// The edge of the window being dragged, by its grabber or its grip.
-    private(set) var edgeDrag: BrowserLayoutEdgeDrag?
+    /// The edge of the window being dragged, by its grabber or its grip. It
+    /// and `opening` are stored before they are announced, so the editor never
+    /// keeps drawing an edge that was let go; see
+    /// `BrowserStoreFirstObservable`.
+    private(set) var edgeDrag: BrowserLayoutEdgeDrag? {
+        get { observed(\.edgeDragStorage, as: \.edgeDrag) }
+        set {
+            edgeDragStorage = newValue
+            withMutation(keyPath: \.edgeDrag) {}
+        }
+    }
+    @ObservationIgnored private var edgeDragStorage: BrowserLayoutEdgeDrag?
     /// The layout with that edge at the stop it lays out at, which the editor
     /// draws in full, the page making room for it.
-    private(set) var opening: DeviceLayout?
+    private(set) var opening: DeviceLayout? {
+        get { observed(\.openingStorage, as: \.opening) }
+        set { publish(newValue, into: \.openingStorage, as: \.opening) }
+    }
+    @ObservationIgnored private var openingStorage: DeviceLayout?
     /// The edge whose drag was cancelled while its button is still down, so
     /// moving on doesn't drag it again until it is let go.
     @ObservationIgnored private var cancelledEdge: LayoutEdge?
@@ -1124,3 +1138,5 @@ final class BrowserLayoutEditorSession {
         follow()
     }
 }
+
+extension BrowserLayoutEditorSession: BrowserStoreFirstObservable {}

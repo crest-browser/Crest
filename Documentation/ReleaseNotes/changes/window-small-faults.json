@@ -29,6 +29,12 @@
       "category": "fixed",
       "message": "When a Space has more pinned tabs than their size in your layout, you can fill the empty places in the last row, and Customize Layout offers a bigger size only when there is one.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "layout-editor-follows-dragged-side",
+      "category": "fixed",
+      "message": "Customize Layout fills the window again after you drag a side down to icons, instead of keeping room for its old width.",
+      "platforms": ["mac"]
     }
   ]
 }
