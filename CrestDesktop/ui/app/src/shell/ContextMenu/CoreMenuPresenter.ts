@@ -94,12 +94,12 @@ export class CoreMenuPresenter {
      */
     public async open(
         point: MenuPoint,
-        question: MenuQuestion,
+        question: MenuQuestion | Promise<MenuQuestion>,
         scope?: MenuChoiceScope,
         highlighted = -1,
     ): Promise<void> {
         if (scope && !scope.isCurrent) return;
-        const menu = await this.session.core.query(question);
+        const menu = await this.session.core.query(await question);
         if (scope && !scope.isCurrent) return;
         const lines = scope ? new CoreMenuLines(this, scope) : this.lines;
         await this.layer.present(point, lines.of(menu.rows), highlighted);
@@ -115,7 +115,7 @@ export class CoreMenuPresenter {
     }
 
     /** Shows the menu `question` answers where `event`, a right click, happened, in place of the system's. */
-    public openAt(event: MouseEvent, question: MenuQuestion): void {
+    public openAt(event: MouseEvent, question: MenuQuestion | Promise<MenuQuestion>): void {
         event.preventDefault();
         event.stopPropagation();
         const label = event.currentTarget instanceof Element ? this.anchorLabel(event.currentTarget) : undefined;
@@ -123,7 +123,12 @@ export class CoreMenuPresenter {
     }
 
     /** Shows the menu `question` answers below `anchor`, a button that opens it, `gap` pixels under its edge. */
-    public openBelow(anchor: Element, question: MenuQuestion, gap = 0, scope?: MenuChoiceScope): void {
+    public openBelow(
+        anchor: Element,
+        question: MenuQuestion | Promise<MenuQuestion>,
+        gap = 0,
+        scope?: MenuChoiceScope,
+    ): void {
         const bounds = anchor.getBoundingClientRect();
         void this.open(
             { clientX: bounds.left, clientY: bounds.bottom + gap, label: this.anchorLabel(anchor) },

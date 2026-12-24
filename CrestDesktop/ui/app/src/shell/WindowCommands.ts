@@ -130,6 +130,7 @@ export class WindowCommands {
             this.palette.dismiss();
             return false;
         }
+        await this.context.settled();
         const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
         const pager = SpacePager.shared;

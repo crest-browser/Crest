@@ -13,7 +13,7 @@ import type { Session } from "../../Session";
 import { SpacePager } from "../../spaces/SpacePager";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";
-import { type Landing, SidebarLift } from "./SidebarLift.svelte";
+import { type Landing, type LiftItem, SidebarLift } from "./SidebarLift.svelte";
 import { SidebarLiftReach } from "./SidebarLiftReach";
 import type { SidebarMenus } from "./SidebarMenus";
 import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
@@ -75,7 +75,7 @@ export class SidebarInput {
 
     /** Whether the selection stands in front of the tab, so Close closes it first. */
     public get standsInFront(): boolean {
-        return this.sidebar.selection.isPicking ? this.hasKeyboard() : this.closable !== null;
+        return this.closable !== null;
     }
 
     // #endregion
@@ -138,23 +138,38 @@ export class SidebarInput {
             selection.click(item, event.ctrlKey, event.shiftKey, this.active);
             return;
         }
-        const picks = selection.pickedWith(item);
-        if (!picks) selection.click(item, false, false, this.active);
-        const liftItem = SidebarItem.parts(item);
-        const parts = picks?.map(SidebarItem.parts);
-        const tookPress = this.drag.press(
-            parts
-                ? {
-                      ...liftItem,
-                      carried: {
-                          tabIds: parts.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
-                          folderIds: parts.filter(({ kind }) => kind.opensList).map(({ id }) => id),
-                      },
+        const expected = selection.revision;
+        const settling = selection.isPicking
+            ? selection.settled().then(() => {
+                  if (!selection.changedSince(expected)) {
+                      this.pickAlone(item);
+                      this.liftRevision = selection.revision;
                   }
-                : liftItem,
-            event,
-        );
-        if (tookPress) this.liftRevision = selection.revision;
+                  return this.liftItem(item);
+              })
+            : null;
+        const lifted = settling ? SidebarItem.parts(item) : this.liftItem(item);
+        if (!settling) this.pickAlone(item);
+        if (this.drag.press(lifted, event, settling)) this.liftRevision = selection.revision;
+    }
+
+    /** Quietly picks a pressed row that the picks do not hold. */
+    private pickAlone(item: string): void {
+        const { selection } = this.sidebar;
+        if (!selection.pickedWith(item)) selection.click(item, false, false, this.active);
+    }
+
+    /** The row `item` names as a lift takes it, with the picks it belongs to. */
+    private liftItem(item: string): LiftItem {
+        const parts = this.sidebar.selection.pickedWith(item)?.map(SidebarItem.parts);
+        if (!parts) return SidebarItem.parts(item);
+        return {
+            ...SidebarItem.parts(item),
+            carried: {
+                tabIds: parts.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
+                folderIds: parts.filter(({ kind }) => kind.opensList).map(({ id }) => id),
+            },
+        };
     }
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */
@@ -357,7 +372,7 @@ export class SidebarInput {
         };
         if (!selection.isPicking) return perform();
         const expected = selection.revision;
-        void selection.settled.then(() => {
+        void selection.settled().then(() => {
             if (!selection.changedSince(expected)) perform();
         });
         return true;

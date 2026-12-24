@@ -101,11 +101,6 @@ export class SidebarMultiSelection {
         return this.selection.engaged || this.engaging > 0;
     }
 
-    /** Settles once every step asked so far has its answer. */
-    public get settled(): Promise<void> {
-        return this.asked;
-    }
-
     // #endregion
 
     // #region Constructors
@@ -121,8 +116,8 @@ export class SidebarMultiSelection {
         this.released = null;
         this.asked = Promise.resolve();
         this.waiting = 0;
-        this.picking = 0;
-        this.engaging = 0;
+        this.picking = $state(0);
+        this.engaging = $state(0);
         this.replacements = 0;
     }
 
@@ -161,6 +156,11 @@ export class SidebarMultiSelection {
     /** Whether the selection changed after an action captured it. */
     public changedSince(expected: number | null): boolean {
         return expected !== null && expected !== this.changes;
+    }
+
+    /** Settles once no step a person took waits, one taken meanwhile included. */
+    public async settled(): Promise<void> {
+        while (this.isPicking) await this.asked;
     }
 
     // #endregion
@@ -242,7 +242,9 @@ export class SidebarMultiSelection {
         this.changes++;
         this.picking++;
         if (engages) this.engaging++;
+        const replacements = this.replacements;
         return this.ask(step, active, units, () => {
+            if (replacements !== this.replacements) return;
             this.picking--;
             if (engages) this.engaging--;
         });
@@ -293,6 +295,8 @@ export class SidebarMultiSelection {
 
     private replace(next: SidebarSelectionState): void {
         this.replacements++;
+        this.picking = 0;
+        this.engaging = 0;
         this.keep(next);
     }
 

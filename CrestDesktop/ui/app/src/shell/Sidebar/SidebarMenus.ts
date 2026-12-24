@@ -143,9 +143,12 @@ export class SidebarMenus {
         this.presenter.openAt(event, this.rowQuestion(spaceId, item, own));
     }
 
-    private rowQuestion(spaceId: string, item: string, own: MenuQuestion): MenuQuestion {
-        const picked = this.sidebar.selection.pickedWith(item);
-        if (!picked) this.sidebar.selection.release();
+    private rowQuestion(spaceId: string, item: string, own: MenuQuestion): MenuQuestion | Promise<MenuQuestion> {
+        const { selection } = this.sidebar;
+        // A step still waiting settles first, so the menu offers what the person picked last.
+        if (selection.isPicking) return selection.settled().then(() => this.rowQuestion(spaceId, item, own));
+        const picked = selection.pickedWith(item);
+        if (!picked) selection.release();
         return picked ? this.selectionQuestion(spaceId, picked) : own;
     }
 

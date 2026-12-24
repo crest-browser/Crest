@@ -64,6 +64,11 @@ export class WindowCommandContext {
 
     // #region Actions - Context
 
+    /** Settles once the sidebar holds what the person picked last, which says what stands in front of the tab. */
+    public async settled(): Promise<void> {
+        if (this.sidebar.selection.isPicking) await this.sidebar.selection.settled();
+    }
+
     /** The context of a command run in the window now. */
     public current(): CommandContext {
         // Reader acts on the shown tab, even when a Peek receives other page commands.
