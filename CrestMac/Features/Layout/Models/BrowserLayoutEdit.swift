@@ -17,9 +17,6 @@ enum BrowserLayoutEdit {
         let count: Int
         let isAcross: Bool
         let target: (Int) -> BrowserLayoutEditorSession.Target
-        /// The pieces it stands among: its corner's, its row's, or those
-        /// down its side or across its bar, itself included.
-        let among: [LayoutPiece]
     }
 
     // MARK: - Actions - Reading
@@ -50,7 +47,7 @@ enum BrowserLayoutEdit {
             if let index = pieces.firstIndex(where: { $0.id == id }) {
                 return Place(
                     piece: pieces[index], holder: held.corner.seen.title, index: index, count: pieces.count,
-                    isAcross: true, target: { .corner(held.corner, index: $0) }, among: pieces)
+                    isAcross: true, target: { .corner(held.corner, index: $0) })
             }
         }
         for region in layout.regions {
@@ -58,15 +55,14 @@ enum BrowserLayoutEdit {
                 if let piece = BrowserLayoutPlan.piece(item), piece.id == id {
                     return Place(
                         piece: piece, holder: region.edge.seen.title, index: index, count: region.items.count,
-                        isAcross: !region.edge.isSide, target: { .column(region.edge, index: $0) },
-                        among: region.items.compactMap(BrowserLayoutPlan.piece))
+                        isAcross: !region.edge.isSide, target: { .column(region.edge, index: $0) })
                 }
                 guard let row = BrowserLayoutPlan.row(item) else { continue }
                 let pieces = row.items.compactMap(BrowserLayoutPlan.piece)
                 if let inner = pieces.firstIndex(where: { $0.id == id }) {
                     return Place(
                         piece: pieces[inner], holder: region.edge.seen.title, index: inner, count: pieces.count,
-                        isAcross: true, target: { .row(region.edge, rowID: row.id, index: $0) }, among: pieces)
+                        isAcross: true, target: { .row(region.edge, rowID: row.id, index: $0) })
                 }
             }
         }
@@ -98,28 +94,6 @@ enum BrowserLayoutEdit {
     static func isRail(_ edge: LayoutEdge, in layout: DeviceLayout) -> Bool {
         guard edge.isSide, let region = layout.regions.first(where: { $0.edge == edge }) else { return false }
         return region.extent > 0 && region.extent <= Double(LayoutEdge.railMaximumWidth)
-    }
-
-    /// How many rows the bar holding the piece `id` in one of its rows
-    /// has in `layout`, or nil where no bar's row holds it.
-    static func rowsOfBar(holding id: UUID, in layout: DeviceLayout) -> Int? {
-        bar(holding: id, in: layout).map { $0.items.compactMap(BrowserLayoutPlan.row).count }
-    }
-
-    /// Whether the bar holding the piece `id` in one of its rows starts with
-    /// the window's buttons, which keep that end from a piece that takes both
-    /// rows.
-    static func holdsWindowButtons(inBarHolding id: UUID, in layout: DeviceLayout) -> Bool {
-        bar(holding: id, in: layout).map { BrowserLayoutPlan.startsWithWindowButtons($0.items) } ?? false
-    }
-
-    private static func bar(holding id: UUID, in layout: DeviceLayout) -> LayoutRegion? {
-        layout.regions.first { region in
-            !region.edge.isSide
-                && region.items.compactMap(BrowserLayoutPlan.row).contains {
-                    $0.items.contains { BrowserLayoutPlan.piece($0)?.id == id }
-                }
-        }
     }
 }
 

@@ -15,9 +15,6 @@ struct BrowserLayoutEditorSettingsColumn: View {
     private static let leastTitleScale: CGFloat = 0.8
     /// The room between the column's sections.
     private static let sectionSpacing: CGFloat = 20
-    /// The most rows the size cells show; a larger piece takes more by its
-    /// grabber.
-    private static let mostRowCells = 6
     /// The room a fact's symbol keeps, so what each says lines up.
     private static let factSymbolWidth: CGFloat = 18
 
@@ -48,7 +45,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         switch session.selected {
         case .piece(let id):
             if let place = BrowserLayoutEdit.place(of: id, in: shown) {
-                piece(place, plan: plan)
+                piece(place, described: session.description(of: id))
             } else {
                 layout(shown, plan: plan)
             }
@@ -114,58 +111,18 @@ struct BrowserLayoutEditorSettingsColumn: View {
     // MARK: - Actions - A Piece
 
     @ViewBuilder
-    private func piece(_ place: BrowserLayoutEdit.Place, plan: BrowserLayoutPlan) -> some View {
+    private func piece(_ place: BrowserLayoutEdit.Place, described: LayoutPieceDescription?) -> some View {
         let piece = place.piece
-        let placement = session.frames.placement(of: piece.id)
-        let span = placement?.span
         header(
             // A group's first icon beside its name would pass for that button
             // alone, and for Back where that is the first.
             symbol: piece.isGroup ? piece.kind.symbol : piece.part.symbol, title: piece.title,
             detail: Text(place.holder),
             summary: piece.summary.map { Text($0) })
-        // Pins may hold a size's floor up to the most it takes; the size
-        // still shows, to say so.
-        let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || placement?.holdsPins == true }
-        if let placement, placement.form == .column {
-            columnSize(of: placement, sizes: sizes)
-        } else if let span, sizes(span) {
-            runSize(
-                of: piece, span: span, isAcross: placement?.form.isAcross ?? true,
-                stands: placement.map(Self.shownUnits(of:)) ?? Int(piece.units))
+        ForEach(described?.rows ?? [], id: \.setting) { row in
+            BrowserLayoutPieceSetting(row: row, piece: piece, session: session)
         }
-        if let span, span.grows {
-            option(
-                "Grow", note: "Takes a share of the room the other pieces leave.",
-                isOn: Binding(
-                    get: { piece.grows },
-                    set: { session.resize(placement?.growing($0) ?? piece.sized(grows: $0)) }))
-        }
-        // In a two-row bar, a piece with a card that tall, or a group, may
-        // take both rows, beside the others at the bar's nearer end.
-        if plan.maySpanRows.contains(piece.id), let shown = session.shown,
-            BrowserLayoutEdit.rowsOfBar(holding: piece.id, in: shown) == LayoutEdge.maximumBarRows
-        {
-            option(
-                "Both Rows",
-                note: BrowserLayoutEdit.holdsWindowButtons(inBarHolding: piece.id, in: shown)
-                    ? "Stands beside the bar’s rows, at the end across from the window’s buttons."
-                    : "Stands beside the bar’s rows at its nearer end.",
-                isOn: Binding(
-                    get: { BrowserLayoutPlan.spansRows(piece) },
-                    set: { session.setSpansRows(of: piece.id, $0) }))
-        }
-        if placement?.form == .column, BrowserLayoutPlan.growsDownSide(piece),
-            let other = sharer(of: piece, among: place.among)
-        {
-            share(of: piece, with: other)
-        }
-        // What the component itself offers: its buttons and look, how its
-        // pins fill their rows, and the like.
-        BrowserLayoutComponentRegistry(
-            piece.kind,
-            .settings(BrowserLayoutPieceSettings(piece: piece, placement: placement, plan: plan, session: session)))
-        about(piece, at: placement)
+        about(piece, held: described?.pinsHeld)
         if !piece.kind.isRequired {
             Button(role: .destructive) {
                 session.remove(piece)
@@ -182,16 +139,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
     /// then what the core says of its kind wherever it stands. A piece with
     /// nothing to add shows no list.
     @ViewBuilder
-    private func about(_ piece: LayoutPiece, at placement: BrowserLayoutEditorFrames.Placement?) -> some View {
-        // A piece that grows holds every pin, so it names no count.
-        let held = piece.grows ? nil : placement?.pinsHeld
+    private func about(_ piece: LayoutPiece, held: LayoutPinsHeld?) -> some View {
         let traits = piece.kind.traits
         if held != nil || !traits.isEmpty {
             section("About") {
                 VStack(alignment: .leading, spacing: CrestSpacing.small) {
-                    if let held, let placement {
-                        fact(symbol: piece.kind.symbol, pinsHeldLine(held, at: placement))
-                    }
+                    if let held { fact(symbol: piece.kind.symbol, pinsHeldLine(held)) }
                     ForEach(traits, id: \.tag) { trait in
                         fact(symbol: trait.symbol, Text(trait.title))
                     }
@@ -200,95 +153,14 @@ struct BrowserLayoutEditorSettingsColumn: View {
         }
     }
 
-    /// How many pins the piece holds, and that a larger size than it stands
-    /// at holds more where one does.
-    private func pinsHeldLine(_ held: Int, at placement: BrowserLayoutEditorFrames.Placement) -> Text {
-        guard held < TabPlacement.pinnedCapacity, let span = placement.span,
-            (placement.columns?.upperBound ?? 0) > placement.columnCount
-                || span.maximum > Self.shownUnits(of: placement)
-        else {
-            return Text("Holds ^[\(held) pin](inflect: true).", comment: "How many pinned tabs the piece has room for.")
+    private func pinsHeldLine(_ held: LayoutPinsHeld) -> Text {
+        guard held.holdsMoreLarger else {
+            return Text(
+                "Holds ^[\(held.count) pin](inflect: true).", comment: "How many pinned tabs the piece has room for.")
         }
         return Text(
-            "Holds ^[\(held) pin](inflect: true). Make it bigger to pin more.",
+            "Holds ^[\(held.count) pin](inflect: true). Make it bigger to pin more.",
             comment: "How many pinned tabs the piece has room for, at a size it may grow past.")
-    }
-
-    /// The size of a piece down a wide side: the columns it takes across
-    /// it by the rows it takes down, as cells, where either may change.
-    @ViewBuilder
-    private func columnSize(
-        of placement: BrowserLayoutEditorFrames.Placement, sizes: (LayoutSpan) -> Bool
-    ) -> some View {
-        let piece = placement.piece
-        let stands = Self.shownUnits(of: placement)
-        let rows = placement.span.flatMap { sizes($0) ? Self.rows($0, standing: stands) : nil }
-        if rows != nil || placement.columns != nil {
-            let columns = placement.columns ?? placement.columnCount...placement.columnCount
-            let down = rows.map { $0.lowerBound...min($0.upperBound, Self.mostRowCells) } ?? 1...1
-            section("Size", readout: sizeReadout(of: placement)) {
-                BrowserLayoutEditorSizeCells(
-                    across: columns, down: down,
-                    size: (
-                        placement.columnCount,
-                        piece.grows ? down.upperBound : min(stands, down.upperBound)
-                    )
-                ) { across, down in
-                    // One that reaches the side's far end takes what it is
-                    // left, as the core keeps it.
-                    session.resize(
-                        piece.sized(
-                            units: rows == nil ? nil : down, grows: rows == nil ? nil : false,
-                            breadth: placement.columns == nil ? nil : across))
-                }
-                note(Text(rangeLine(columns: placement.columns, rows: rows)))
-            }
-        }
-    }
-
-    /// The size of a piece along a bar's row or down a rail, as a line of
-    /// cells that narrow to fit however far it may reach.
-    /// `stands` is the units it stands at, which pins past its size raise.
-    private func runSize(of piece: LayoutPiece, span: LayoutSpan, isAcross: Bool, stands: Int) -> some View {
-        let readout =
-            piece.grows
-            ? String(localized: "Grows")
-            : isAcross
-                ? String(AttributedString(localized: "^[\(stands) column](inflect: true)").characters)
-                : String(AttributedString(localized: "^[\(stands) row](inflect: true)").characters)
-        return section("Size", readout: readout) {
-            BrowserLayoutEditorSizeCells(
-                across: span.minimum...span.maximum, down: 1...1,
-                size: (piece.grows ? span.maximum : min(stands, span.maximum), 1)
-            ) { units, _ in
-                session.resize(piece.sized(units: units, grows: false))
-            }
-            note(
-                Text(
-                    isAcross
-                        ? rangeLine(columns: span.minimum...span.maximum, rows: nil)
-                        : rangeLine(columns: nil, rows: Self.rows(span, standing: stands))))
-        }
-    }
-
-    /// How much of what a side has left `piece` takes beside `other`, the
-    /// one other piece that grows there.
-    private func share(of piece: LayoutPiece, with other: LayoutPiece) -> some View {
-        section("Share") {
-            Picker(
-                "Share",
-                selection: Binding(
-                    get: { LayoutShare.of(piece.weight, otherWeight: other.weight) },
-                    set: { session.share(piece, with: other, share: $0) })
-            ) {
-                ForEach(LayoutShare.all, id: \.tag) { share in
-                    Text(verbatim: share.title).tag(share)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            note(Text("Of the room left beside \(Text(other.part.title))."))
-        }
     }
 
     // MARK: - Actions - A Side, a Bar or a Corner
@@ -507,63 +379,6 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 guard let preset else { return }
                 appearance.cornerRadius = preset.radius
             })
-    }
-
-    /// The one other piece that grows down the side with `piece`, which it
-    /// shares what the side has left with: on a line of its own, since
-    /// pieces side by side grow as one.
-    private func sharer(of piece: LayoutPiece, among pieces: [LayoutPiece]) -> LayoutPiece? {
-        let line = session.frames.placement(of: piece.id)?.frame.minY
-        let others = pieces.filter {
-            $0.id != piece.id && BrowserLayoutPlan.growsDownSide($0)
-                && session.frames.placement(of: $0.id)?.frame.minY != line
-        }
-        return others.count == 1 ? others[0] : nil
-    }
-
-    /// What a piece down a wide side takes: its columns, and its rows or
-    /// that it grows.
-    private func sizeReadout(of placement: BrowserLayoutEditorFrames.Placement) -> String {
-        let piece = placement.piece
-        let columns = placement.columnCount
-        guard placement.span.map({ $0.maximum > $0.minimum || placement.holdsPins }) == true else {
-            return String(AttributedString(localized: "^[\(columns) column](inflect: true)").characters)
-        }
-        if piece.grows {
-            return String(AttributedString(localized: "^[\(columns) column](inflect: true), grows").characters)
-        }
-        return String(localized: "\(columns) × \(Self.shownUnits(of: placement))")
-    }
-
-    /// The units the settings name for a placed piece: the size it stands
-    /// at where it holds pins, which pins past its size raise, and its size
-    /// otherwise, a group's its columns.
-    private static func shownUnits(of placement: BrowserLayoutEditorFrames.Placement) -> Int {
-        if let columns = placement.piece.controlColumns { return columns }
-        return placement.holdsPins ? placement.standingUnits : Int(placement.piece.units)
-    }
-
-    /// The rows a piece that stands `stands` tall may take: those of `span`,
-    /// and the size it stands at, which another Space's pins may ask more
-    /// than.
-    private static func rows(_ span: LayoutSpan, standing stands: Int) -> ClosedRange<Int> {
-        min(span.minimum, max(1, stands))...span.maximum
-    }
-
-    /// The sizes a piece takes down a wide side, each way it may change.
-    private func rangeLine(columns: ClosedRange<Int>?, rows: ClosedRange<Int>?) -> String {
-        // A size the pins hold at its most reads as that one size.
-        let across = columns.map {
-            $0.lowerBound == $0.upperBound
-                ? String(AttributedString(localized: "^[\($0.lowerBound) column](inflect: true)").characters)
-                : String(localized: "\($0.lowerBound)–\($0.upperBound) columns")
-        }
-        let down = rows.map {
-            $0.lowerBound == $0.upperBound
-                ? String(AttributedString(localized: "^[\($0.lowerBound) row](inflect: true)").characters)
-                : String(localized: "\($0.lowerBound)–\($0.upperBound) rows")
-        }
-        return [across, down].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func autoHides(of region: LayoutRegion) -> Binding<Bool> {

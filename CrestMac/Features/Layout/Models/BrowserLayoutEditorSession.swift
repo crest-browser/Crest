@@ -690,12 +690,6 @@ final class BrowserLayoutEditorSession {
         keep(depths[index + (back ? -1 : 1)], of: drag)
     }
 
-    /// Has the piece `id` in a two-row bar take both its rows, or its own
-    /// row again, as a change Undo takes back.
-    func setSpansRows(of id: UUID, _ spans: Bool) {
-        change(.spanLayoutBarRows(SpanLayoutBarRows(id: id, spans: spans)))
-    }
-
     // MARK: - Actions - Keyboard
 
     /// Picks the piece after the picked one in reading order, or before it
@@ -926,21 +920,11 @@ final class BrowserLayoutEditorSession {
         change(.hideLayoutAction(HideLayoutAction(id: id, hides: hides)))
     }
 
-    /// Stands the open tabs `piece` without the Space's title when `hides`,
-    /// or under it again.
-    func setHidesTitle(of piece: LayoutPiece, _ hides: Bool) {
-        change(.hideLayoutTitle(HideLayoutTitle(id: piece.id, hides: hides)))
-    }
-
-    /// Keeps `piece` its whole size in every Space when `keeps`, or lets it
-    /// take only the room its pins need.
-    func setKeepsRoom(of piece: LayoutPiece, _ keeps: Bool) {
-        change(.keepLayoutPieceRoom(KeepLayoutPieceRoom(id: piece.id, keeps: keeps)))
-    }
-
-    /// Draws the Space icons in `piece` as large as `size`.
-    func setIconSize(of piece: LayoutPiece, _ size: LayoutIconSize) {
-        change(.sizeLayoutIcons(SizeLayoutIcons(id: piece.id, size: size)))
+    /// Makes `changes`, what a person did by the control of `setting`, in
+    /// order, playing what the setting plays.
+    func make(_ changes: [any Intent], of setting: LayoutPieceSetting) {
+        let make = { for change in changes { self.send(change) } }
+        if let motion = setting.motion { CrestMotion.perform(motion, make) } else { make() }
     }
 
     /// Keeps `piece` at the size it now has.
@@ -957,12 +941,6 @@ final class BrowserLayoutEditorSession {
     func canResetSize(_ piece: LayoutPiece) -> Bool {
         guard let shown else { return false }
         return editing(.resetLayoutPieceSize(ResetLayoutPieceSize(id: piece.id)), in: shown).layout != shown
-    }
-
-    /// Shares what a side has left between `piece` and `other`, the two
-    /// that grow there, as `share` says, in one change.
-    func share(_ piece: LayoutPiece, with other: LayoutPiece, share: LayoutShare) {
-        change(.shareLayoutRoom(ShareLayoutRoom(id: piece.id, otherID: other.id, share: share)))
     }
 
     /// Hides the region along `edge` until the pointer reaches it, or keeps
@@ -1040,6 +1018,18 @@ final class BrowserLayoutEditorSession {
     private func editing(_ edit: LayoutEdit, in layout: DeviceLayout) -> LayoutEdited {
         (try? core.query(EditDeviceLayout(layout: layout, edit: edit, facts: facts)))
             ?? LayoutEdited(layout: layout, problem: nil)
+    }
+
+    /// The settings of the piece `id` in the shown layout, as the core
+    /// describes them where the editor stands it; nil before it has drawn.
+    func description(of id: UUID) -> LayoutPieceDescription? {
+        // How Crest looks is among them, so a change of it asks again.
+        _ = core.state.deviceAppearance
+        guard let shown, let drawn else { return nil }
+        let standing = StandLayout(
+            layout: shown, facts: drawn.facts, column: drawn.column, editor: drawn.editor, stretch: nil, carried: nil,
+            sidebar: nil)
+        return try? core.query(DescribeLayoutPiece(drawn: standing, facts: facts, id: id, button: button))
     }
 
     /// The actions a layout may hold that `search` finds, by section, with

@@ -187,14 +187,13 @@ public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMe
 /// What a layout says of its own pieces whatever window draws it: the side
 /// that is the window's sidebar, or none where no side is open, the pieces
 /// no row folds away, the pieces a row's More menu has a row for once the
-/// row folds them away, the pieces that may take both rows of a two-row bar,
-/// the bars that always show, whatever their regions
+/// row folds them away, the bars that always show, whatever their regions
 /// say of hiding, whether the open tabs stand under the shown Space's title,
 /// which folds its saved tabs away, and `InWindow`, the layout as a window
 /// draws it where that is not all of it, as a group that holds no button shows
 /// only in the editor.
 public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView, IReadOnlyList<Guid> OfferedInMore,
-    IReadOnlyList<Guid> MaySpanRows, IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle, DeviceLayout? InWindow);
+    IReadOnlyList<LayoutEdge> KeptShown, bool ShowsSpaceTitle, DeviceLayout? InWindow);
 
 /// A run of columns or cells: how many there are, the room between two, and
 /// how far one's start stands from the next.

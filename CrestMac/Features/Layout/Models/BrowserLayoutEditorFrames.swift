@@ -86,23 +86,10 @@ struct BrowserLayoutEditorFrames {
             return earliest...latest
         }
 
-        /// How many pins the piece holds at its size, where it holds the
-        /// pinned tabs.
-        var pinsHeld: Int? { resizing.pinsHeld }
-
         /// Whether the piece's edge follows its grabber while it is sized,
         /// each row it crosses showing as far as the edge has reached,
         /// rather than standing at each size it snaps to.
         var followsGrabber: Bool { resizing.followsGrabber }
-
-        /// The piece turned to grow or not. One that stops growing keeps
-        /// the size it stands at, in whole units its kind may take, so
-        /// nothing round it moves.
-        func growing(_ grows: Bool) -> LayoutPiece {
-            guard !grows, piece.grows, let span else { return piece.sized(grows: grows) }
-            let held = Int(units(in: form.isAcross ? frame.width : frame.height).rounded(.down))
-            return piece.sized(units: min(max(held, span.minimum), span.maximum), grows: false)
-        }
 
         /// How long the piece stands along its run at `units`.
         func length(of units: Int) -> CGFloat {

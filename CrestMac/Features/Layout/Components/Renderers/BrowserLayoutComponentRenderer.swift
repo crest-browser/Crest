@@ -75,21 +75,16 @@ struct BrowserLayoutFoldedPiece {
 /// resizes and moves every piece; a renderer draws its content within the
 /// slot its host gives it, in the form it stands in there, does what that
 /// content does when it is used, and says what the component adds outside a
-/// placed piece: its own settings, what a row's More menu does for it and
-/// its mark in a preset's picture. A
-/// component with nothing of one of these leaves it to the defaults.
+/// placed piece: what a row's More menu does for it and its mark in a
+/// preset's picture. A component with nothing of one of these leaves it to the defaults.
 /// ``BrowserLayoutComponentRegistry`` names the renderer of each role.
 protocol BrowserLayoutComponentRenderer: View {
-    associatedtype Settings: View = EmptyView
     associatedtype FoldedItem: View = EmptyView
     associatedtype RowMark: View = BrowserLayoutDiagramDot
     associatedtype ColumnMark: View = BrowserLayoutDiagramLine
 
     /// The renderer of the piece `slot` holds.
     init(slot: BrowserLayoutComponentSlot)
-
-    /// The piece's own settings in the editor's column, under its size.
-    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> Settings
 
     /// What a row's More menu does for a folded piece of the component.
     @ViewBuilder static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> FoldedItem
@@ -99,11 +94,6 @@ protocol BrowserLayoutComponentRenderer: View {
 
     /// The component's mark down a wide side of a preset's picture.
     @ViewBuilder static func columnMark() -> ColumnMark
-}
-
-extension BrowserLayoutComponentRenderer where Settings == EmptyView {
-    /// No settings of its own.
-    static func settings(_ editing: BrowserLayoutPieceSettings) -> EmptyView { EmptyView() }
 }
 
 extension BrowserLayoutComponentRenderer where FoldedItem == EmptyView {

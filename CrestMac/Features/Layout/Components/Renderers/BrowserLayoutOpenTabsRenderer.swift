@@ -22,13 +22,6 @@ struct BrowserLayoutOpenTabsRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Outside a Piece
 
-    /// Whether the tabs stand under the Space's title down a wide side.
-    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
-        if editing.form == .column {
-            BrowserLayoutSpaceTitleSetting(editing: editing)
-        }
-    }
-
     /// Tabs side by side across a row.
     static func rowMark() -> some View {
         HStack(spacing: 1.5) {

@@ -117,4 +117,34 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     }
 
     #endregion
+
+    #region Actions - Settings
+
+    /// The buttons it holds at each end, then what it shows and how it looks.
+    /// Down a rail it is a button, with none of these.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) {
+        if (piece.StandsInRail) yield break;
+        yield return new(LayoutPieceSetting.ButtonsAtStart, HeldAt(leads: true));
+        yield return new(LayoutPieceSetting.ButtonsAtEnd, HeldAt(leads: false));
+        yield return DescribedPiece.Choice(LayoutPieceSetting.AddressDisplay, AddressDisplay.All, piece.Appearance.Address.Display,
+            display => new SettingsAddressDisplayText(display), display => new ChooseAddressDisplay(display));
+        yield return piece.Number(LayoutPieceSetting.AddressFill, AppearanceNumber.AddressFill);
+        yield return piece.Number(LayoutPieceSetting.AddressBorder, AppearanceNumber.AddressBorder);
+        yield return piece.Switch(LayoutPieceSetting.UsesAccentWhenEditing, AppearanceSwitch.UsesAccentWhenEditing);
+        yield return piece.Switch(LayoutPieceSetting.AnimatesIntoCommandPalette, AppearanceSwitch.AnimatesIntoCommandPalette);
+        // Only a field along the window's top or bottom has room for the
+        // palette beside it.
+        if (piece.StandsInBar) {
+            var atField = AppearanceSwitch.OpensNewTabAtField;
+            yield return new(LayoutPieceSetting.NewTabPalette, new LayoutChoiceControl([
+                new(new SettingsLabelText(SettingsLabel.Centered), !atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: false)]),
+                new(new SettingsLabelText(SettingsLabel.AtTheField), atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: true)])
+            ]));
+        }
+        yield return piece.Switch(LayoutPieceSetting.TintsPalette, AppearanceSwitch.TintsPaletteWithSpaceAccent);
+    }
+
+    private LayoutFieldButtonsControl HeldAt(bool leads) => new(leads, [.. Held.Where(held => held.Leads == leads)]);
+
+    #endregion
 }

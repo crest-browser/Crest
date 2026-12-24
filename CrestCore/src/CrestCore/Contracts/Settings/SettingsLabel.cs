@@ -567,6 +567,17 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel AppsAllowed = new(name: "appsAllowed", text: "%lld apps allowed");
     public static readonly SettingsLabel AppsBlocked = new(name: "appsBlocked", text: "%lld apps blocked");
 
+
+    // The layout editor
+
+    /// As many pins to a row as balances the rows.
+    public static readonly SettingsLabel Auto = new(name: "auto", text: "Auto");
+
+    /// Where the palette of a new tab opens: over the window's middle, or at
+    /// the address field.
+    public static readonly SettingsLabel Centered = new(name: "centered", text: "Centered");
+    public static readonly SettingsLabel AtTheField = new(name: "atTheField", text: "At the Field");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -594,7 +605,8 @@ public sealed class SettingsLabel {
         EditEllipsis, EditShortcuts, Automatic, AddProvider, EditProvider, Shortcuts, UseBuiltInShortcuts,
         SeparateShortcutsWithCommas, ProviderKind, ProviderName, SearchUrl, SuggestionsUrl, Optional, ProviderColor,
         SearchWordsPlaceholder, RemoveProvider, UnlockSpacesToExport,
-        ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked
+        ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked,
+        Auto, Centered, AtTheField
     ];
 
     #endregion

@@ -166,33 +166,4 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
             return page.map { $0 === model.pages.activePage } ?? true
         }
     }
-
-    // MARK: - Actions - Outside a Piece
-
-    /// Whether the piece keeps its whole size, then where the extensions
-    /// hold in the room it has to spare: to the middle or to a side.
-    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
-        BrowserLayoutSettingsOption(
-            title: "Fixed Size", note: "Keeps its whole size in a Space that pins fewer.",
-            isOn: Binding(
-                get: { editing.piece.keepsRoom },
-                set: { editing.session.setKeepsRoom(of: editing.piece, $0) }))
-        if let form = editing.form, aligns(editing.piece, in: form) {
-            let appearance = editing.appearance
-            BrowserLayoutSettingsSection(title: "Alignment") {
-                Picker(
-                    "Alignment",
-                    selection: Binding(
-                        get: { appearance.pinnedExtensionAlignment },
-                        set: { appearance.pinnedExtensionAlignment = $0 })
-                ) {
-                    ForEach(PinnedExtensionAlignment.all, id: \.self) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
-        }
-    }
 }

@@ -30,4 +30,12 @@ internal sealed class LayoutSpaceSelector(LayoutPiece piece) : LayoutComponent(p
         !form.IsRail && width >= LayoutPieceKind.Span(NamedColumns);
 
     #endregion
+
+    #region Actions - Settings
+
+    /// How large the crest draws where the field shows it alone.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) =>
+        piece.Room is { } room && !ShowsName(room.Form, room.Width) ? [piece.IconSize()] : [];
+
+    #endregion
 }

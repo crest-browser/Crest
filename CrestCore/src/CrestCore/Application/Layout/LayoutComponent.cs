@@ -386,6 +386,14 @@ internal abstract class LayoutComponent {
 
     #endregion
 
+    #region Actions - Settings
+
+    /// What a person sets of it alone in the layout editor, in order, under
+    /// what is set of any piece.
+    public virtual IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) => [];
+
+    #endregion
+
     #region Actions - Resizing
 
     /// How it sizes where `facts` say it stands: the units its form there

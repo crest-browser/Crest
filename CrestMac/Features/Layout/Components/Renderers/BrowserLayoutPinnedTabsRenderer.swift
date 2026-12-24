@@ -22,15 +22,6 @@ struct BrowserLayoutPinnedTabsRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Outside a Piece
 
-    /// How the pins fill their rows down a wide side: how many a row holds,
-    /// and whether a short last row stretches across. Fewer to a row, the
-    /// piece takes the rows its pins need.
-    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
-        if editing.form == .column {
-            BrowserLayoutPinRowsSettings(editing: editing)
-        }
-    }
-
     /// The shown Space's pins, each showing its page.
     static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> BrowserLayoutPinsMenu {
         BrowserLayoutPinsMenu(folded: folded)

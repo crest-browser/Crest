@@ -75,4 +75,18 @@ internal sealed class LayoutPinnedExtensions(LayoutPiece piece) : LayoutComponen
         facts.Across is { } across ? new(LayoutPieceKind.UnitPoints + across.Gap, across.Gap, 0) : null;
 
     #endregion
+
+    #region Actions - Settings
+
+    /// Whether it keeps its whole size, then where its extensions hold in the
+    /// room it has to spare: down a wide side its last row's, and across a
+    /// bar the room it keeps.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) {
+        yield return piece.Switch(LayoutPieceSetting.KeepsRoom, Piece.KeepsRoom, new KeepLayoutPieceRoom(Piece.Id, !Piece.KeepsRoom));
+        if (piece.StandsInColumn || (piece.StandsAcross && Piece.KeepsRoom))
+            yield return DescribedPiece.Choice(LayoutPieceSetting.Alignment, PinnedExtensionAlignment.All, piece.Appearance.PinnedExtensionAlignment,
+                alignment => new SettingsPinnedExtensionAlignmentText(alignment), alignment => new ChoosePinnedExtensionAlignment(alignment));
+    }
+
+    #endregion
 }
