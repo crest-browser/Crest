@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "appearance-reads-from-core",
+    "development": "tab-closing-in-core",
     "nightly": "windows-vault-popup-close"
   }
 }
