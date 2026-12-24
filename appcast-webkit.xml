@@ -6,6 +6,46 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.13.21</title>
+            <pubDate>Thu, 24 Dec 2026 16:01:52 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>1994</sparkle:version>
+            <sparkle:shortVersionString>0.13.21</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+Showing the 12 most recent highlights from 118 user-facing changes.
+
+### Improved
+
+- Searching Settings for words like theme, profile or icon also lists Spaces, and a search that finds nothing says so.
+- Notes about installing an extension are easier to read in light and dark.
+
+### Fixed
+
+- Settings scrolls sideways in a narrow window instead of being cut off.
+- Settings scrolls its list to the page you're on, so its row is in sight in a short window.
+- In a narrow window, the names of palette sections and the ad blocking levels in Settings are laid out whole.
+- Settings and About show the Chromium version from launch.
+- The Space menu in Settings › Links shows the Space you're in when you haven't chosen one, instead of sometimes naming the one you came from.
+- On macOS 27, every row in Crest's menus shows its icon.
+- Segmented controls in Settings and Crest Studio, and the switches in Customize Layout, use Crest's own blue instead of the system's.
+- Setup's preview of Crest shows the sidebar and its controls.
+- The Getting Started guide says where Focus follows pointer is in Settings, and its trail icon shows in the dark.
+- More of Crest's messages and VoiceOver labels follow your language, and Peek and Quick Window have their Arabic names back.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.13.21/) · [View all changes](https://github.com/crest-browser/Crest/compare/e85ee6bac64db58e0bf55d08da10f7840509b17c...025bf702947968fe27d8f8a3fe2329b63ad673e5) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.13.21-2026-12-24-1994-r994.1/Installer-Crest-0.13.21-nightly-2026-12-24-025bf70.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.13.21-2026-12-24-1994-r994.1/Installer-Crest-0.13.21-nightly-2026-12-24-025bf70.dmg" length="441916909" type="application/octet-stream" sparkle:edSignature="8CCBi3D8zY+YLZYCjxskRsE8bb6lEh9cBOoAahnelz/OaW6uR+oGWRfsGcyLUy19JbhG1uR01CPaenp9i5JMBw=="/>
+        </item>
+        <item>
             <title>0.13.18</title>
             <pubDate>Wed, 23 Dec 2026 16:07:40 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1054,6 +1094,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: V8zlk+gxhuEUEyJSCbDVKWD88cS3ab5jCp7Eqb4IUt7wmw0scCFCUUJYhE7pOnq0+EkpFewI4t0uVS0PjzZ/DA==
-length: 102292
+edSignature: y/fZuvkZ+qjenNvN6AMhe17Ed6CiAjYUw4KBDsEHLiEAv0QvJ5oXWRs0lTuxj7G6Kyqs+RDmgDNTVvyIiGa/Dw==
+length: 105059
 -->
