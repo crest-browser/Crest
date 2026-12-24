@@ -19,9 +19,6 @@ struct BrowserSettingsView: View {
     @Bindable var tabState: BrowserSettingsTabState
     let tabAssignment: BrowserTabRuntimeAssignment?
 
-    /// Whether Settings has less room than its narrowest layout takes.
-    @State private var isCramped = false
-
     init(
         browser: BrowserStore,
         window: BrowserStore,
@@ -50,24 +47,18 @@ struct BrowserSettingsView: View {
     }
 
     var body: some View {
-        Group {
-            if isCramped {
-                ScrollView(.horizontal) {
-                    columns.frame(width: BrowserSettingsLayout.minimumWidth)
-                }
-            } else {
-                columns
+        // The columns stay in the scroll view at every width, so a window made
+        // narrower keeps the page, and what is typed in it.
+        ScrollView(.horizontal) {
+            columns.containerRelativeFrame(.horizontal) { width, _ in
+                max(width, BrowserSettingsLayout.minimumWidth)
             }
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .ignoresSafeArea(.container, edges: .top)
         .background(CrestBrandTheme.canvas)
         .tint(CrestBrandTheme.accent)
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .onGeometryChange(for: Bool.self) {
-            $0.size.width < BrowserSettingsLayout.minimumWidth
-        } action: {
-            isCramped = $0
-        }
         .environment(\.browserSettingsTabState, tabState)
         .environment(\.browserSettingsIsTab, true)
         .environment(\.browserSettingsUsesLiveSidebar, usesLiveSidebar)
