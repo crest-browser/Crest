@@ -89,7 +89,7 @@ struct BrowserNotice: Equatable, Hashable {
     static func passwordsMoved(count: Int, to spaceName: String) -> BrowserNotice {
         BrowserNotice(
             message: String(localized: "Moved \(count) passwords to \(spaceName)"),
-            systemImage: "arrow.right.circle.fill"
+            systemImage: "arrow.forward.circle.fill"
         )
     }
 

@@ -167,7 +167,7 @@ struct BrowserGettingStartedView: View {
     private var nextLesson: some View {
         let next = GuideLesson.named(lesson.nextName)
         let label = next == nil ? GuideLabel.trySplitView : GuideLabel.next
-        return Button(label.text, systemImage: "arrow.right") {
+        return Button(label.text, systemImage: "arrow.forward") {
             if let next {
                 lesson = next
             } else if let chapter = lesson.nextChapter {
@@ -186,7 +186,7 @@ struct BrowserGettingStartedView: View {
             Text(GuideLabel.practiceIsolationNote.text).font(CrestTypography.note).foregroundStyle(.secondary)
             Spacer()
             if let next = GuideChapter.named(chapter.nextName) {
-                Button(GuideLabel.nextChapter.text, systemImage: "arrow.right") { selectChapter(next) }
+                Button(GuideLabel.nextChapter.text, systemImage: "arrow.forward") { selectChapter(next) }
                     .buttonStyle(.plain)
             } else {
                 Text(GuideLabel.staysInSavedTabs.text).font(CrestTypography.note.weight(.semibold))

@@ -60,7 +60,7 @@ struct BrowserTranslationToolbar: View {
             } else {
                 HStack(spacing: CrestSpacing.extraSmall) {
                     languageMenu(isSource: true)
-                    Image(systemName: "arrow.right")
+                    Image(systemName: "arrow.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)

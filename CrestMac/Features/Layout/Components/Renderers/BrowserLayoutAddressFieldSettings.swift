@@ -95,7 +95,7 @@ struct BrowserLayoutAddressFieldSettings: View {
                 Group {
                     Button(
                         held.leads ? "Move to End" : "Move to Start",
-                        systemImage: held.leads ? "arrow.right.to.line" : "arrow.left.to.line"
+                        systemImage: held.leads ? "arrow.forward.to.line" : "arrow.backward.to.line"
                     ) {
                         editing.session.set(held, leads: !held.leads, showsOnHover: held.showsOnHover)
                     }

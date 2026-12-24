@@ -117,7 +117,7 @@ struct BrowserMobileGettingStartedView: View {
                 Spacer()
                 let next = GuideLesson.named(lesson.nextName)
                 let label = next == nil ? GuideLabel.practiceAgain : GuideLabel.next
-                Button(label.text, systemImage: "arrow.right") {
+                Button(label.text, systemImage: "arrow.forward") {
                     if let next {
                         lesson = next
                     } else {
