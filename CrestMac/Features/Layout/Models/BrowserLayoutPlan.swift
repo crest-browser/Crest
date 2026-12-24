@@ -428,8 +428,7 @@ struct BrowserLayoutPlan {
     /// piece of its widest row on its columns, room that holds nothing
     /// aside.
     func dragFloor(of side: Side) -> CGFloat {
-        guard layout.isCustomized else { return leastWideWidth(of: side) }
-        return CGFloat(
+        CGFloat(
             measures?.sides.first(where: { $0.edge == side.region.edge })?.dragFloor ?? Double(leastWideWidth(of: side))
         )
     }

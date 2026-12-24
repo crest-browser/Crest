@@ -25,6 +25,14 @@
       "message": "Back, Forward and Reload stand together in one compact group in the default layout and the presets."
     },
     {
+      "id": "sidebar-keeps-navigation-in-view",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Dragging the sidebar narrower stops while Back, Forward and Reload still fit in the default layout, instead of moving all three into the More menu."
+    },
+    {
       "id": "layout-actions-as-buttons",
       "category": "improved",
       "platforms": [
