@@ -4,10 +4,11 @@ import SwiftUI
 /// bar's by its grabber, or a closed one's by its grip.
 ///
 /// The edge follows the pointer between the least and the most depth the core
-/// gives it, and what stands along it lays out at the last stop the edge has
-/// room for, so each column or row comes in as the edge reaches it. Let go,
-/// it settles at the nearest stop. What the drag goes past either end is set
-/// aside, so turning back moves the edge at once.
+/// gives it, or as far as it stood where that is past them, and what stands
+/// along it lays out at the last stop the edge has room for, so each column or
+/// row comes in as the edge reaches it. Let go, it settles at the nearest
+/// stop. What the drag goes past either end is set aside, so turning back
+/// moves the edge at once.
 ///
 /// Where the edge stands is stored before it is announced, so an edge at rest
 /// under the pointer never draws where it stood a moment before; see
@@ -79,8 +80,8 @@ final class BrowserLayoutEdgeDrag {
     /// Answers whether it came to another stop, and whether it just met its
     /// floor.
     func move(by growth: CGFloat) -> (stop: LayoutEdgeStop?, meetsFloor: Bool) {
-        let least = CGFloat(stops.first?.depth ?? 0)
-        let most = CGFloat(stops.last?.depth ?? 0)
+        let least = min(start, CGFloat(stops.first?.depth ?? 0))
+        let most = max(start, CGFloat(stops.last?.depth ?? 0))
         let wanted = start + growth - slack
         reach = min(most, max(least, wanted))
         slack += wanted - reach
