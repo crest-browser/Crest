@@ -1752,7 +1752,7 @@ button.forge-swatch.selected {
 .color-slider:focus-visible,
 .angle-knob:focus-visible,
 .color-wheel-dot:focus-visible {
-    box-shadow: 0 0 0 3px rgb(var(--crest-accent-dark) / 0.6);
+    box-shadow: 0 0 0 var(--keyboard-focus-width) var(--keyboard-focus);
 }
 
 @media (prefers-reduced-motion: reduce) {

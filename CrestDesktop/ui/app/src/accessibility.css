@@ -87,15 +87,11 @@
         outline: none !important;
     }
 
-    :where(.settings-segmented button.chosen) {
-        --keyboard-focus: var(--crest-paper);
-    }
-
     :where(.settings-switch.on) {
         --keyboard-focus: light-dark(var(--crest-paper), var(--crest-ink));
     }
 
-    /* A flyout wears its own surface, whatever it opened from. */
+    /* A flyout wears its own surface, whatever it opened from, and the color popover's is always dark. */
     :where(
         .crest-popover,
         .tab-preview,
@@ -109,6 +105,10 @@
         --keyboard-focus: var(--crest-accent-text);
     }
 
+    :where(.color-popover) {
+        --keyboard-focus: rgb(var(--crest-accent-text-dark));
+    }
+
     /* The command palette takes the scheme of its Space. */
     :where(.palette-card) {
         --keyboard-focus: var(--pal-accent-text);
@@ -119,7 +119,21 @@
         --keyboard-focus: var(--crest-accent-text);
     }
 
-    :where(.sheet-button.primary:not(.destructive)) {
+    /* A strong fill, or a Space's picture under words, carries the ring in the ink of what it holds. */
+    :where(
+        .sheet-button.primary:not(.destructive),
+        .crest-capsule-button.primary,
+        .setup-button.primary,
+        .recovery-button.prominent,
+        .settings-button.chosen,
+        .settings-nav-row.selected,
+        .settings-segmented button.chosen,
+        .settings-unlock,
+        .library-calendar .end,
+        .library-flyout-header .apply,
+        .forge-stage,
+        .color-link.on
+    ) {
         --keyboard-focus: currentColor;
     }
 
