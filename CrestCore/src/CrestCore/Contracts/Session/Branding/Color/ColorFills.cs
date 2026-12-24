@@ -88,6 +88,10 @@ public sealed record CrestPartGallery(CrestPart Part, IReadOnlyList<CrestPartTil
 /// the look's crest wears it now.
 public sealed record CrestPartTile(string Name, StudioText Title, SpaceLookEdit Edit, PaintedLook Preview, bool IsWorn);
 
+/// A house's crest in the icon picker: the house, the edit that wears its crest as the Space's icon, the look
+/// wearing it as its tile draws it, and whether the look draws those arms now, wherever they started.
+public sealed record StarterCrestTile(SpaceHouse House, SpaceLookEdit Edit, PaintedLook Preview, bool IsWorn);
+
 /// A house's tile in the template gallery: the house and its look's paint.
 public sealed record HouseTilePaint(SpaceHouse House, SpacePaint Paint);
 
@@ -111,6 +115,9 @@ public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? Worn
 
 /// What every house and palette tile draws, in picker order.
 public sealed record LookTilesAnswer(IReadOnlyList<HouseTilePaint> Houses, IReadOnlyList<PaletteTilePaint> Palettes);
+
+/// The crest of every house as a look would wear it, in picker order.
+public sealed record LookStarterCrestsAnswer(IReadOnlyList<StarterCrestTile> Crests);
 
 /// One Space of a workspace as a dark window that dims Space colors draws it: its look with
 /// its colors dimmed and its readability fade eased out as far, and that look's paint.

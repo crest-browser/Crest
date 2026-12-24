@@ -191,6 +191,16 @@ public sealed class SpaceHouse {
             && crest == Look.Crest;
     }
 
+    /// The house's arms as `branding` would wear them for its icon, and whether it draws those arms now,
+    /// wherever they started.
+    internal StarterCrestTile StarterCrest(SpaceBranding branding) {
+        var edit = new HouseCrestEdit(this);
+        var wearing = edit.Apply(branding);
+        bool isWorn = branding.IconStyle == SpaceIconStyle.LayeredCrest
+            && branding.Crest with { StartingPresetId = null } == wearing.Crest with { StartingPresetId = null };
+        return new(this, edit, wearing.Painted(), isWorn);
+    }
+
     /// `branding` starting over from the house as a template, a full
     /// set: its colors and the gradients they run on into, its texture and
     /// sidebar, and its arms as the Space's icon, keeping the Space's own
