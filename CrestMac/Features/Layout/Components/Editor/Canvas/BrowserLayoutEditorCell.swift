@@ -204,6 +204,7 @@ final class BrowserLayoutEditorCell<Content: View>: NSView, BrowserInertCovering
     /// Rounds the plate's corners `radius`, and the cell's, which clips
     /// what it draws, the plate's inset wider.
     func round(_ radius: CGFloat) {
+        guard radius != plateRadius else { return }
         plateRadius = radius
         outline.path = outlinePath(in: wash.bounds.size)
         plate.layer?.cornerRadius = radius + plateInset

@@ -545,6 +545,8 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         let isEmptyGroup = piece.isGroup && piece.buttons.isEmpty
         cell.showsContent = !piece.isGroup || isEmptyGroup
         cell.ringsInside = isMember
+        // The person's corners change while what the piece draws doesn't.
+        cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.outline(isEmptyGroup ? color(painter.ink.opacity(CrestOpacity.border)) : nil)
         let known = drawn[id]
         let draws =
@@ -553,7 +555,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
                 ?? (!isCarrying || cell.showsContent)
         guard draws else { return cell }
         cell.show(painter.piece(drawing, plan))
-        cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.clipsContent = Self.clipsContent(of: piece)
         drawn[id] = drawing
         return cell
@@ -562,7 +563,6 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
     private func makeCell(for piece: LayoutPiece, form: BrowserLayoutPieceForm, id: Tile.ID) -> PieceCell {
         let cell = PieceCell(
             content: nil, plateInset: Self.plateInset, washOutset: piece.isGroup ? Self.groupOutset : 0)
-        cell.round(Self.plateRadius(of: piece.kind, in: form))
         cell.clipsContent = Self.clipsContent(of: piece)
         cell.centersContent = piece.actions != nil
         cell.direction = layerDirection
@@ -577,13 +577,24 @@ final class BrowserLayoutEditorCanvas: NSView, NSViewToolTipOwner {
         !piece.isGroup && !piece.buttons.contains { $0.part.command?.button?.view.carriesNewFiles == true }
     }
 
-    /// The corners of the plate under `kind` in `form`: round the tiles of
-    /// the pinned tabs, at the plate's edge across a bar and down a rail, and
-    /// down a side as far out as the plate holds them in.
+    /// The corners of the plate under `kind` in `form`: the person's own
+    /// where what it draws reaches the plate's edge in them, so neither shows
+    /// past the other, and the editor's under anything else. The pinned tabs'
+    /// and the open tabs' are their tiles' and chips' across a bar and down a
+    /// rail; down a side the open tabs' are their rows', and the pinned tabs'
+    /// as far out as the plate holds the tiles in. A field's are its own, and
+    /// so are the widgets' card's down a side.
     static func plateRadius(of kind: LayoutPieceKind, in form: BrowserLayoutPieceForm) -> CGFloat {
-        guard kind.role.standsAsPins else { return BrowserLayoutPlan.plateRadius }
-        guard form == .column else { return max(0, BrowserLayoutPlan.chipRadius - plateInset) }
-        return BrowserSidebarMetrics.layerCornerRadius() + BrowserLayoutPlan.tileInset - plateInset
+        let role = kind.role
+        let drawsTabs = role.standsAsPins || role.countsTabRows
+        let drawsField =
+            form == .column
+            ? role.standsAsFieldInColumn || role.standsAsCard
+            : form.isAcross && role.standsAsField && !role.standsAsCard
+        guard drawsTabs || drawsField else { return BrowserLayoutPlan.plateRadius }
+        if drawsTabs, form != .column { return max(0, BrowserLayoutPlan.chipRadius - plateInset) }
+        let held = role.standsAsPins ? BrowserLayoutPlan.tileInset : 0
+        return max(0, BrowserSidebarMetrics.layerCornerRadius() + held - plateInset)
     }
 
     /// The carried piece: over everything, no larger than aiming allows,

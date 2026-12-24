@@ -22,6 +22,8 @@ struct BrowserLayoutEditorCanvasView: NSViewRepresentable {
     /// How each component stands down a sidebar, which a piece carried
     /// there or nowhere shows.
     let samples: BrowserLayoutComponentSamples
+    /// The corners the person chose, which the plates take as they change.
+    let corners: Double
     /// Whether a bar's or a side's edge follows the pointer.
     var followsEdge = false
 

@@ -139,7 +139,8 @@ struct BrowserLayoutEditorView: View {
                 session: session, pieces: pieces.lifted, layout: session.shown,
                 measure: measure(size: frame.size, extensionPins: pieces.extensionPins),
                 selection: session.selection, button: session.pickedButton, takesChanges: pieces.editor != nil,
-                samples: samples, followsEdge: session.edgeDrag != nil
+                samples: samples, corners: BrowserDeviceAppearanceStore.shared.cornerRadius,
+                followsEdge: session.edgeDrag != nil
             )
             .frame(width: frame.size.width, height: frame.size.height)
             if pieces.editor != nil {
