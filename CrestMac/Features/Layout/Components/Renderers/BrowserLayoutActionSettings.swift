@@ -12,6 +12,8 @@ struct BrowserLayoutActionSettings: View {
     /// What the setting is called, on a button of its own and one an address
     /// field holds.
     static let title: LocalizedStringResource = "Hide When Unavailable"
+    /// The most arrangements a line of the column shows with their whole names.
+    private static let arrangementsPerLine = 3
 
     // MARK: - Variables
 
@@ -118,13 +120,18 @@ struct BrowserLayoutActionSettings: View {
         }
     }
 
-    /// The ways the buttons may share their room, each as a picture of it,
-    /// where there is more than one, and how they stand where it makes no
-    /// difference.
+    /// The ways the buttons may share their room, each as a picture of it over
+    /// its name, no more to a line than leave the names whole, where there is
+    /// more than one, and how they stand where it makes no difference.
     private func arrangements(_ offers: [LayoutSplitOffer]) -> some View {
         BrowserLayoutSettingsSection(title: "Arrangement") {
             if offers.count > 1 {
-                HStack(spacing: CrestSpacing.small) {
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: CrestSpacing.small),
+                        count: min(offers.count, Self.arrangementsPerLine)),
+                    spacing: CrestSpacing.small
+                ) {
                     ForEach(offers, id: \.split) { offer in
                         BrowserLayoutSplitTile(offer: offer) { session.arrange(piece, as: offer.split) }
                     }
