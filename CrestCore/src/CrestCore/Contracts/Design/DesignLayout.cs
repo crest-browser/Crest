@@ -27,6 +27,9 @@ public sealed class DesignLayout {
     /// How big each of those parts stands, square, floated out of its row.
     public const int SidebarFloatingDropPartSize = 40;
 
+    /// How far a carry's pointer may drift and still count as holding still.
+    public const int CarryRestStillness = 4;
+
     /// Height of the determinate progress line across a page waiting for paint.
     public const int PageLoadingProgressHeight = 2;
 

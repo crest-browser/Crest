@@ -28,6 +28,7 @@ import { Timed } from "../../animation/Timed";
 import { FrameAnswer } from "../../core/FrameAnswer.svelte";
 import { LiftDistance } from "../../core/LiftDistance";
 import { PointerDrag, type PointerDragSource, type PointerPlace } from "../../core/PointerDrag.svelte";
+import { PointerRest } from "../../core/PointerRest";
 import { Portal } from "../../Portal";
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
@@ -132,6 +133,8 @@ export class SidebarLift implements PointerDragSource {
     private readonly pointer: PointerDrag;
     /** Where the core says the lift would land, step by step from where it was pressed. */
     private readonly aims: FrameAnswer<AimCarry>;
+    /** Whether the pointer holds still, which opens the parts of a row too narrow for them. */
+    private readonly rest: PointerRest;
     /** The latest press, whether or not it has lifted its row. */
     private pressed: LiftPress | null = null;
     /** The element around the pressed row whose rows the lift moves and which keeps the pointer. */
@@ -221,7 +224,7 @@ export class SidebarLift implements PointerDragSource {
             },
             ...scene.read(),
             pointer: previous ? current.pointer : start,
-            rests: false,
+            rests: this.rest.rests,
             previous,
         });
     }
@@ -242,6 +245,7 @@ export class SidebarLift implements PointerDragSource {
         this.selection = selection;
         this.reach = reach;
         this.aims = new FrameAnswer(session, () => this.question);
+        this.rest = new PointerRest(() => this.aims.ask());
         this.pointer = new PointerDrag(this, SidebarLift.distance);
 
         $effect(() => {
@@ -264,7 +268,10 @@ export class SidebarLift implements PointerDragSource {
             void sidebar.shownTabId;
             untrack(() => this.measureAgain());
         });
-        $effect(() => () => this.landing?.clear());
+        $effect(() => () => {
+            this.landing?.clear();
+            this.rest.end();
+        });
     }
 
     // #endregion
@@ -458,6 +465,7 @@ export class SidebarLift implements PointerDragSource {
         const { current } = this;
         if (!current) return;
         this.current = { ...current, pointer: place };
+        this.rest.follow(place);
         this.aims.ask();
         this.scrollOn();
     }
@@ -553,6 +561,7 @@ export class SidebarLift implements PointerDragSource {
             return;
         }
         cancelAnimationFrame(this.scrolling);
+        this.rest.settle();
         const stays = PointerHold.sidebarDrop.take();
         // The pages take the pointer again while the core answers.
         this.release();
@@ -718,6 +727,7 @@ export class SidebarLift implements PointerDragSource {
         this.scene = null;
         this.pressed = null;
         this.current = null;
+        this.rest.end();
         this.aims.end();
         this.release();
         const place = (): void => {

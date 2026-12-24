@@ -49,12 +49,9 @@ final class BrowserSidebarReorderState {
     static let stagedLiftExpiration = Duration.seconds(30)
 
     /// How long the pointer holds still before the carry counts it as
-    /// resting, which opens the parts of a tab that wait for it: a bar
-    /// chip's, a card's, and those floated out of any row too short for them,
-    /// and which moves a card out of the way.
-    private static let restDelay: Duration = .milliseconds(500)
-    /// How far the pointer may drift and still count as holding still.
-    private static let restStillness: CGFloat = 4
+    /// resting, and how far it may drift meanwhile.
+    private static let restDelay: Duration = .milliseconds(DesignMotion.carryRestMilliseconds)
+    private static let restStillness = CGFloat(DesignLayout.carryRestStillness)
 
     // MARK: - Variables
 

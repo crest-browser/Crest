@@ -53,6 +53,11 @@ public sealed class DesignMotion {
     /// How long a preview stays after the pointer leaves its row and card.
     public const int PreviewLeaveMilliseconds = 150;
 
+    /// How long a carried tab's pointer holds still before the carry rests,
+    /// which opens what waits for it: the parts of a bar's chip, of a card and
+    /// of a row too short for them, and a card's room.
+    public const int CarryRestMilliseconds = 500;
+
     /// Desktop pointer dwell before opening a submenu.
     public const int SubmenuRestMilliseconds = 180;
 

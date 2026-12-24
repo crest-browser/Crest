@@ -6,6 +6,7 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { LiftPreviewModel } from "./LiftPreviewModel.svelte";
     import type { Lift, SidebarLift } from "./SidebarLift.svelte";
+    import TabDropParts from "./TabDropParts.svelte";
     import TabIcon from "./TabIcon.svelte";
 
     /**
@@ -62,6 +63,18 @@
             <span class="row-title">{tab?.displayTitle ?? folder?.title}</span>
         {/if}
     </div>
+    {#if model.floated?.floating}
+        {@const { frame } = model.floated.floating}
+        <div
+            class="drop-cluster"
+            style:left="{frame.x}px"
+            style:top="{frame.y}px"
+            style:width="{frame.width}px"
+            style:height="{frame.height}px"
+        >
+            <TabDropParts drop={model.floated} />
+        </div>
+    {/if}
     {#if model.note}
         <div
             class="lift-note"

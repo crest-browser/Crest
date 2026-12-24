@@ -38,6 +38,11 @@ export class LiftPreviewModel {
         const { state, refusal } = this.source.lift;
         return refusal ?? state?.tabDrop?.parts[state.tabDrop.lit]?.label.text;
     });
+    /** What it may make with a tab whose row is too narrow to show it, which stands beside that row. */
+    public readonly floated = $derived.by(() => {
+        const { state, refusal } = this.source.lift;
+        return state?.tabDrop?.floating && !refusal ? state.tabDrop : null;
+    });
     private readonly size = $derived.by((): Pick<DOMRectReadOnly, "width" | "height"> => {
         const { lift, drag, tab } = this.source;
         const { sidebarLiftCardWidth, sidebarLiftCardHeight, sidebarLiftFaviconSize, sidebarLiftTileSize } =

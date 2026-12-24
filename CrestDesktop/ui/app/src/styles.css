@@ -2644,6 +2644,21 @@ button.settings-icon-button:hover {
     pointer-events: none;
 }
 
+.drop-parts.stacked {
+    flex-direction: column;
+}
+
+/* The same choices out of a row too narrow for them, beside it, under the lifted tab. */
+.drop-cluster {
+    position: fixed;
+    z-index: 49;
+    border-radius: var(--crest-radius-compact);
+    corner-shape: squircle;
+    background: var(--crest-flyout);
+    box-shadow: var(--crest-elevation-panel);
+    pointer-events: none;
+}
+
 .drop-part {
     flex: 1;
     display: grid;

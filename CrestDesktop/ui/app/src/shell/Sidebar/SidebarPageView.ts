@@ -222,10 +222,13 @@ export class SidebarPageView {
         return this.live && this.host.isLifted(rowId);
     }
 
-    /** What a drag lift over the row `rowId`, a tab or a collapsed split, may make with it, or null while it aims elsewhere. */
+    /**
+     * What a drag lift over the row `rowId`, a tab or a collapsed split, may make with it, drawn across the row, or
+     * null while it aims elsewhere or the row is too narrow, where the lift draws it beside the row.
+     */
     public dropOn(rowId: string): CarryOnTab | null {
         const drop = this.live && !this.lift?.refusal ? this.lift?.state?.tabDrop : null;
-        return drop?.row.id === rowId ? drop : null;
+        return drop?.row.id === rowId && !drop.floating ? drop : null;
     }
 
     /** Whether the drag lift currently aims at the insertion gap described by its coordinates. */
