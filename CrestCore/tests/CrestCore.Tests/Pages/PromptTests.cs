@@ -40,6 +40,22 @@ public sealed class PromptTests {
         Assert.Equal(new SettlePermission(second, Grants: false, Remembers: true), binding.Commands[^1]);
     }
 
+    [Fact]
+    public void ASignInAskedForAfterItsLoadFailedStandsForThatFailure() {
+        var (app, engine, _, page, _, _, _, _) = LivePage();
+        using var disposal = app;
+        const string address = "https://intranet.example/reports";
+        app.Report(engine, new NavigationFailed(page, new(NavigationError.Unknown, address, ReplacedDocument: true, "net", -338)));
+        app.Drain();
+
+        app.Report(engine, new AuthenticationChallenged(Guid.NewGuid(), page,
+            new("https://intranet.example/", "intranet.example", 443, Realm: null, AuthenticationScheme.Basic, IsProxy: false,
+                PreviousFailures: 0)));
+        var live = Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live;
+        Assert.Null(live.Failure);
+        Assert.Equal(address, live.PendingUrl);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -75,6 +75,12 @@ internal sealed class Prompts(Device device, Pages pages) {
         return true;
     }
 
+    /// The page `pageId` names goes on loading what `server`, which now asks
+    /// for a sign-in, refused it.
+    internal void ResumeRefusedLoad(Guid pageId, Uri server, ChangeFeed changes) {
+        if (Asking(pageId) is { } page) pages.Update(page, changes, () => page.ResumeRefusedLoad(server));
+    }
+
     /// The next prompt's place among every prompt asked.
     internal static long NextArrival() => Interlocked.Increment(ref arrivals);
 
