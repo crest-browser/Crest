@@ -7,15 +7,11 @@ public sealed record ShuffleEdit(int Seed) : SpaceLookEdit {
     #region Static Variables
 
     private const double DarkLuminanceCeiling = 0.3;
-    private const double LightLuminanceFloor = 0.42;
     private const double GradientAngleStep = 45;
     private const int GradientAngleSteps = 8;
 
     private static readonly IReadOnlyList<BrandColor> DarkTinctures =
         [.. Tincture.All.Select(tincture => tincture.Color).Where(color => color.EncodedLuminance < DarkLuminanceCeiling)];
-
-    private static readonly IReadOnlyList<BrandColor> LightTinctures =
-        [.. Tincture.All.Select(tincture => tincture.Color).Where(color => color.EncodedLuminance > LightLuminanceFloor)];
 
     private static readonly IReadOnlyList<CrestFieldDivision> OfferedDivisions =
         [.. CrestFieldDivision.Offered.Where(division => division != CrestFieldDivision.Plain)];
@@ -36,7 +32,7 @@ public sealed record ShuffleEdit(int Seed) : SpaceLookEdit {
     internal override SpaceBranding Edited(SpaceBranding look) {
         Random random = new(Seed);
         var dark = Pick(random, DarkTinctures);
-        var light = Pick(random, LightTinctures);
+        var light = Pick(random, Tincture.Light);
         var crest = look.Crest with {
             Backplate = Pick(random, CrestBackplate.Offered),
             FieldDivision = Chance(random, 0.5) ? CrestFieldDivision.Plain : Pick(random, OfferedDivisions),

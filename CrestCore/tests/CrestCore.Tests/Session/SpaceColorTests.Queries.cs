@@ -143,6 +143,18 @@ public sealed partial class SpaceColorTests {
         Assert.Same(SpaceTextTone.Light, answers.Query(navy with { TextMode = SpaceTextColorMode.Automatic }).Text);
     }
 
+    /// A custom app icon keeps its colors as picked, a light banner clear of the cream tile and a dark one
+    /// clear of the near-black tile.
+    [Fact]
+    public void ACustomAppIconsBannersStayClearOfBothTiles() {
+        StandaloneAnswers answers = new();
+        BrandColor[] picked = [new(1, 1, 1), new(0, 0, 0), new(0.98, 0.95, 0.4)];
+        var icon = answers.Query(new CustomAppIcon(picked));
+        Assert.Equal(picked, icon.Picked);
+        Assert.All(icon.Light, banner => Assert.InRange(banner.Perceived.Lightness, 0, 0.8501));
+        Assert.All(icon.Dark, banner => Assert.InRange(banner.Perceived.Lightness, 0.4799, 1));
+    }
+
     /// Every golden look, set on a Space as a person sets it, and asked for through
     /// <see cref="DimmedSpaces"/> with the device dimming Space colors each amount the recipe names: its
     /// wells, slots and crest entries, its primary color and its three tones, against what the

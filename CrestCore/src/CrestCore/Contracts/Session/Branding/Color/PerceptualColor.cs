@@ -1,10 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// A color as the eye measures it, in OKLCH, as the Mac's `CrestPerceptualColor`: its
-/// lightness from 0 for black to 1 for white, its chroma, how far it stands from gray, and its hue
-/// as a turn of the wheel from 0 up to 1. Turning the hue keeps the lightness the eye sees, which
-/// turning an HSL hue does not. Converting back keeps the lightness and hue and gives up chroma
-/// until sRGB holds the color. The conversions are Björn Ottosson's,
+/// A color as the eye measures it, in OKLCH: its lightness from 0 for black to 1 for white, its chroma,
+/// how far it stands from gray, and its hue as a turn of the wheel from 0 up to 1. Turning the hue keeps
+/// the lightness the eye sees, which turning an HSL hue does not. Converting back keeps the lightness and
+/// hue and gives up chroma until sRGB holds the color. The conversions are Björn Ottosson's,
 /// https://bottosson.github.io/posts/oklab/.
 internal readonly record struct PerceptualColor {
     #region Static Variables

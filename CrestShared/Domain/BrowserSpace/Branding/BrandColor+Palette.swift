@@ -58,11 +58,6 @@ extension BrandColor {
         Tincture.all.first { $0.color.matches(self) }
     }
 
-    /// How light the color looks, from 0 for black to 1 for white.
-    var luminance: Double {
-        0.2126 * red + 0.7152 * green + 0.0722 * blue
-    }
-
     // MARK: - Actions - Components
 
     private static func unit(_ value: Double) -> Double {
