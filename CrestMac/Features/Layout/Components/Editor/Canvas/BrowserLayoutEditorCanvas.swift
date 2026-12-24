@@ -783,7 +783,7 @@ final class BrowserLayoutEditorCanvas: NSView {
             return
         }
         if let placement = grabbedPlacement, growRect?.contains(point) == true {
-            session.resize(placement.growing(!placement.piece.grows))
+            session.toggleGrowth(of: placement.piece.id)
             return
         }
         if chipRect?.contains(point) == true { return }

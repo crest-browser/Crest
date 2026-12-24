@@ -927,6 +927,15 @@ final class BrowserLayoutEditorSession {
         if let motion = setting.motion { CrestMotion.perform(motion, make) } else { make() }
     }
 
+    /// Turns the piece `id` to grow or not, as the switch among its settings
+    /// does: the core keeps one that stops growing at the size it stands at.
+    func toggleGrowth(of id: UUID) {
+        guard let row = description(of: id)?.rows.first(where: { $0.setting == .grows }),
+            case .layoutSwitchControl(let control) = row.control
+        else { return }
+        make(control.toggle, of: row.setting)
+    }
+
     /// Keeps `piece` at the size it now has.
     func resize(_ piece: LayoutPiece) {
         change(Self.sizing(piece))

@@ -71,6 +71,24 @@ public sealed class LayoutPieceSettingsTests {
     }
 
     [Fact]
+    public void APieceThatStopsGrowingKeepsTheSizeItStandsAt() {
+        using var app = new CrestApp();
+        var layout = Applied(app, LayoutPreset.TabStrip);
+        var tabs = Piece(layout, LayoutPieceKind.OpenTabs).Id;
+        double Stands(DeviceLayout shown) => app.Query(Drawn(shown, 1280)).Pieces.Single(piece => piece.Id == tabs).Frame.Width;
+        var grows = Control<LayoutSwitchControl>(Described(app, layout, tabs), LayoutPieceSetting.Grows);
+        Assert.True(grows.IsOn);
+        var held = Layout(app.Send(grows.Toggle.Single()));
+        Assert.False(held.Piece(tabs)!.Grows);
+        var pitch = app.Query(Drawn(held, 1280)).Pieces.Single(piece => piece.Id == tabs).Resizing.Pitch;
+        Assert.InRange(Stands(held), Stands(layout) - pitch, Stands(layout));
+
+        // Turned back, it takes the room that is left again.
+        var again = Layout(app.Send(Control<LayoutSwitchControl>(Described(app, held, tabs), LayoutPieceSetting.Grows).Toggle.Single()));
+        Assert.Equal(Stands(layout), Stands(again), 3);
+    }
+
+    [Fact]
     public void AChoiceOfHowCrestLooksShowsWhatTheDeviceKeeps() {
         using var app = new CrestApp();
         var layout = Applied(app, LayoutPreset.Sidebar);
