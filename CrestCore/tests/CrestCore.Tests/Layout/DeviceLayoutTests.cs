@@ -126,9 +126,10 @@ public sealed class DeviceLayoutTests {
                     Assert.All(DeviceLayout.Required(platform.WindowButtons), kind => Assert.Contains(kind, kinds));
                     // A piece the preset places again stays the same piece, so a
                     // window moves it rather than making it again.
-                    var before = shown.Pieces().GroupBy(piece => piece.Parts.Single()).ToDictionary(group => group.Key, group => group.First().Id);
-                    Assert.All(applied.Pieces().Where(piece => before.ContainsKey(piece.Parts.Single())).GroupBy(piece => piece.Parts.Single()),
-                        group => Assert.Equal(before[group.Key], group.First().Id));
+                    static ILookup<LayoutPart, Guid> Placed(DeviceLayout layout) => layout.Pieces()
+                        .SelectMany(piece => piece.Parts.Select(part => (part, piece.Id))).ToLookup(placed => placed.part, placed => placed.Id);
+                    var before = Placed(shown);
+                    Assert.All(Placed(applied).Where(placed => before.Contains(placed.Key)), placed => Assert.Equal(before[placed.Key].First(), placed.First()));
                 }
             }
         }

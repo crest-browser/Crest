@@ -154,12 +154,12 @@ public sealed class LayoutGroupTests {
             Assert.Single(Held(group).Cells);
             shown = Layout(app.Send(new RedoLayoutChange(shown.Revision)));
             // A group made by joining two buttons is a button again once one leaves.
-            var back = shown.Pieces().Single(piece => piece.Parts.SequenceEqual([LayoutPart.Of(BrowserCommand.Back)])).Id;
-            shown = Changed(app, shown, new JoinLayoutAction(back, BrowserCommand.SharePage, Guid.NewGuid()));
-            Assert.False(Held(back).Stays);
+            var library = shown.Pieces().Single(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.ToggleLibrary))).Id;
+            shown = Changed(app, shown, new JoinLayoutAction(library, BrowserCommand.SharePage, Guid.NewGuid()));
+            Assert.False(Held(library).Stays);
             shown = Changed(app, shown, new RemoveLayoutPiece(shown.Button(BrowserCommand.SharePage)!.Value));
-            Assert.False(Held(back).IsGroup);
-            kept = shown = Changed(app, shown, new JoinLayoutAction(back, BrowserCommand.SharePage, Guid.NewGuid()));
+            Assert.False(Held(library).IsGroup);
+            kept = shown = Changed(app, shown, new JoinLayoutAction(library, BrowserCommand.SharePage, Guid.NewGuid()));
         }
         {
             var (relaunched, _, _) = DeviceApp(directory);
@@ -169,6 +169,58 @@ public sealed class LayoutGroupTests {
         // Only the two placed as groups say so in the store, so a group stored
         // before there were any reads as it did.
         Assert.Equal(2, StoredLayout(directory).Split("\"stays\"").Length - 1);
+    }
+
+    [Fact]
+    public void APresetKeepsAPersonsGroupsAndStandsWhatTheyLeaveOfItsOwnBesideThem() {
+        // `made` holds the three a preset groups as a person left them, each
+        // piece in the order it stands, a group with none in it as no name,
+        // and `field` what the address field holds; every preset stands them
+        // as `stand` says.
+        void Stands(string made, string stand, string field = "") {
+            var pieces = made.Split(' ').Select(names => names.Length == 0
+                ? LayoutPiece.New(Guid.NewGuid(), LayoutPieceKind.Actions) : Group(LayoutSplit.Rows, names)).ToList();
+            var today = DeviceLayout.Compatible(DeviceAppearance.Default, 1, WindowButtonsRule.Leading) with { IsCustomized = true };
+            var shown = today with {
+                Regions = [.. today.Regions.Select(region => region with {
+                    Items = [.. region.Items.SelectMany(item => item.Replaced(piece =>
+                        piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back)) ? pieces
+                            : piece.Kind != LayoutPieceKind.AddressField ? [piece]
+                            : [piece with { Holds = [new(Guid.NewGuid(), BrowserCommand.ShowSiteControls, Leads: false, ShowsOnHover: false),
+                                .. field.Select(name => new LayoutHeldButton(Guid.NewGuid(), Commands[name - 'a'], Leads: true, ShowsOnHover: false))] }]))]
+                })]
+            };
+            foreach (var preset in LayoutPreset.All) {
+                DeviceLayout Laid(DeviceLayout over) => preset.Layout(LayoutEdge.Leading, 1, over, WindowButtonsRule.Leading);
+                var laid = Laid(shown);
+                var what = $"{preset.Name}: {made}";
+                Assert.True(laid.Problem(WindowButtonsRule.Leading) is null, what);
+                var standing = laid.Pieces().Where(piece => piece.Parts.Any(part => Commands.Take(3).Any(command => part == LayoutPart.Of(command)))).ToList();
+                Assert.Equal((what, stand), (what, string.Join(' ', standing.Select(piece => Names(piece.Actions!)))));
+                // Each group is the one the person made, and each button that
+                // stood outside the field the same button.
+                Assert.All(pieces.Where(piece => piece.Actions!.Cells.Count > 1), group => Assert.Contains(group, standing));
+                Assert.All(standing.SelectMany(piece => piece.Actions!.Cells), cell =>
+                    Assert.True(field.Contains((char)('a' + Array.IndexOf(Commands, cell.Command))) || pieces.Any(piece => piece.Actions!.Cells.Contains(cell)), what));
+                Assert.DoesNotContain(laid.Pieces(), piece => piece.HoldsNothing);
+                // So the preset is what the layout already is, however often it is chosen.
+                Assert.True(Laid(laid).ArrangesAlike(laid), what);
+            }
+        }
+        Stands("a b c", "abc");
+        Stands("ad b c", "ad bc");
+        Stands("a bd c", "ac bd");
+        Stands("a b cd", "ab cd");
+        Stands("c ab", "ab c");
+        Stands("a cb", "a cb");
+        Stands("b ac", "ac b");
+        Stands("cab", "cab");
+        Stands("cabd", "cabd");
+        Stands("bd ac", "ac bd");
+        Stands("ad cb", "ad cb");
+        Stands("a  bc", "a bc");
+        Stands("bc", "a bc", field: "a");
+        Stands("b c", "abc", field: "a");
     }
 
     #endregion

@@ -158,6 +158,10 @@ public sealed class DeviceLayoutChangeTests {
         LayoutRowTarget Row() => new(LayoutEdge.Leading, shown.Region(LayoutEdge.Leading).Items.OfType<LayoutRow>().Last().Id, 0);
         void TakeOut(BrowserCommand command) => shown = Changed(app, shown, new TakeOutLayoutAction(shown.Button(command)!.Value, Guid.NewGuid(), Row()));
 
+        // The three that start in one group, each on its own.
+        TakeOut(BrowserCommand.Forward);
+        TakeOut(BrowserCommand.ReloadOrStop);
+
         // Back leaves the piece it shared, which Forward then stands as.
         var piece = Standing(BrowserCommand.Back);
         Move(Standing(BrowserCommand.Forward), new LayoutGroupTarget(piece, 1, LayoutSplit.Columns));
@@ -347,10 +351,10 @@ public sealed class DeviceLayoutChangeTests {
             var gone = spots.Where(spot => spot.IsFolded).Select(spot => row.Pieces().Single(piece => piece.Id == spot.ComponentId));
             folded.AddRange(gone.OrderBy(piece => piece.Component.FoldPriority).SelectMany(piece => piece.Parts).Except(folded).ToList());
         }
-        Assert.Equal([LayoutPart.Of(BrowserCommand.ToggleLibrary), LayoutPart.Of(BrowserCommand.ReloadOrStop), new(LayoutPieceKind.SpaceSwitcher),
-            new(LayoutPieceKind.PinnedExtensions), LayoutPart.Of(BrowserCommand.Forward), LayoutPart.Of(BrowserCommand.Back)], folded);
+        Assert.Equal([LayoutPart.Of(BrowserCommand.ToggleLibrary), new(LayoutPieceKind.SpaceSwitcher), new(LayoutPieceKind.PinnedExtensions),
+            LayoutPart.Of(BrowserCommand.Back), LayoutPart.Of(BrowserCommand.Forward), LayoutPart.Of(BrowserCommand.ReloadOrStop)], folded);
         // A wide piece that folds last leaves room for those that went before it.
-        var back = row.Pieces().Single(piece => piece.Parts.SequenceEqual([LayoutPart.Of(BrowserCommand.Back)])).Id;
+        var back = row.Pieces().Single(piece => piece.Parts.Contains(LayoutPart.Of(BrowserCommand.Back))).Id;
         var wide = measures.Select(measure => measure.ComponentId == back ? measure with { Least = 1000, Full = 1000 } : measure).ToList();
         var standing = app.Query(new PlaceRow(row, 40 * (row.Pieces().Count() - 1), 0, Folds: true, 0, kept, wide, KeepsInReach: false)).Spots;
         Assert.Equal([back], standing.Where(spot => spot.IsFolded).Select(spot => spot.ComponentId));

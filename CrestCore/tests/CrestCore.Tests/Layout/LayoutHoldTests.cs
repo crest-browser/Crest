@@ -118,9 +118,9 @@ public sealed class LayoutHoldTests {
             sidebar, SidebarShown: true, SidebarDocked: true, PageOnly: false, LayoutGrid.DesignedGap, Drawing))).Hold;
 
         // The top bar takes a second row just short of the width its row needs.
-        Assert.Equal(520.667, Hold(layout, 1280).LeastWidth, 3);
+        Assert.Equal(473.833, Hold(layout, 1280).LeastWidth, 3);
         Assert.Equal(double.PositiveInfinity, Hold(layout, 1280).MostWidth);
-        Assert.True(Hold(layout, 520).MostWidth <= 520.667);
+        Assert.True(Hold(layout, 473).MostWidth <= 473.834);
         // The sidebar holds six columns from 265.6 to 312.4, and two from 78.3 to 125.1.
         Assert.Equal((265.583, 312.417), Rounded(Hold(layout, 1280)));
         Assert.Equal((78.25, 125.083), Rounded(Hold(layout, 1280, sidebar: 120)));

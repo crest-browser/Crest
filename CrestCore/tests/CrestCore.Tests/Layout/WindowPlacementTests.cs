@@ -65,10 +65,11 @@ public sealed class WindowPlacementTests {
             LayoutPart.Of(BrowserCommand.ShowSpaces)
         ], Parts(side.Parts.Foot));
 
-        // A button takes its column, the open tabs what the side leaves, and
+        // A button takes its column, three across take two, the open tabs what the side leaves, and
         // the field's own button the size a platform draws it at. The pinned
         // tabs reach as far as each Space's, so they have no size here.
-        Assert.Equal(side.Grid.Span(1), Sizing(layout, placed, LayoutPart.Of(BrowserCommand.Back))!.FixedWidth);
+        Assert.Equal(side.Grid.Span(1), Sizing(layout, placed, LayoutPart.Of(BrowserCommand.ToggleSidebar))!.FixedWidth);
+        Assert.Equal(side.Grid.Span(2), Sizing(layout, placed, LayoutPart.Of(BrowserCommand.Back))!.FixedWidth);
         Assert.True(Sizing(layout, placed, new(LayoutPieceKind.OpenTabs))!.GrowsDown);
         Assert.Null(Sizing(layout, placed, new(LayoutPieceKind.PinnedTabs)));
         var held = layout.Pieces().SelectMany(piece => piece.Holds ?? []).First();

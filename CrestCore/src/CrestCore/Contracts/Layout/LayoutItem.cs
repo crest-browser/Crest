@@ -47,6 +47,10 @@ public abstract record LayoutItem(Guid Id) {
     /// those it answers null for, or null when it is itself such a piece.
     internal abstract LayoutItem? Revised(Func<LayoutPiece, LayoutPiece?> revise);
 
+    /// This item with whatever `make` puts in the place of each piece it is
+    /// or holds, in order.
+    internal abstract IEnumerable<LayoutItem> Replaced(Func<LayoutPiece, IEnumerable<LayoutPiece>> make);
+
     /// Every piece this item is or holds, in order.
     internal abstract IEnumerable<LayoutPiece> Pieces();
 
@@ -162,6 +166,12 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     internal static LayoutPiece Running(Guid id, LayoutActionCell cell) =>
         new(id, LayoutPieceKind.Actions, Units: 1, Grows: false, Actions: LayoutActions.Alone(cell));
 
+    /// The buttons that run `commands` in one group, divided as `split` says,
+    /// as a person makes one by putting a button on another: what is left of
+    /// it is a plain button once one is.
+    internal static LayoutPiece Grouping(Guid id, LayoutSplit split, params BrowserCommand[] commands) =>
+        New(id, LayoutPieceKind.Actions).Grouping(new(split, [.. commands.Select(command => new LayoutActionCell(Guid.NewGuid(), command, Hides: false))]));
+
     /// The piece as a button an address field holds, at its start when
     /// `leads`, where it keeps its room; null for one a field can't hold, as
     /// it holds plain buttons only.
@@ -190,6 +200,12 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     /// The piece without its button `id`, or null where nothing of it is left.
     internal LayoutPiece? Without(Guid id) => Actions?.Without(id) is { } kept ? Grouping(kept) : null;
+
+    /// The piece without its buttons that are among `parts`, or null where
+    /// nothing of it is left.
+    internal LayoutPiece? Without(IReadOnlySet<LayoutPart> parts) => (Actions?.Cells ?? [])
+        .Where(cell => cell.Command is { } command && parts.Contains(LayoutPart.Of(command)))
+        .Aggregate((LayoutPiece?)this, (left, cell) => left?.Without(cell.Id));
 
     #endregion
 
@@ -255,6 +271,8 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
 
     internal override LayoutItem? Revised(Func<LayoutPiece, LayoutPiece?> revise) => revise(this);
 
+    internal override IEnumerable<LayoutItem> Replaced(Func<LayoutPiece, IEnumerable<LayoutPiece>> make) => make(this);
+
     internal override IEnumerable<LayoutPiece> Pieces() => [this];
 
     internal override LayoutItem Anonymous() => this with {
@@ -269,8 +287,16 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     /// Whether the piece takes both rows of a two-row bar.
     internal bool SpansBarRows => Component.MaySpanBarRows && Breadth == LayoutEdge.MaximumBarRows;
 
-    internal override LayoutItem Identified(LayoutIdentities identities) =>
-        identities.Piece(this) is { } shown ? this with { Id = shown.Id, Actions = shown.Actions } : this;
+    internal override LayoutItem Identified(LayoutIdentities identities) {
+        if (Actions is not { IsGroup: true }) return identities.Piece(this) is { } shown ? this with { Id = shown.Id, Actions = shown.Actions } : this;
+        // Buttons that stood alone join as they do by hand: each stays the
+        // button it was, in the piece the first of them stood as.
+        var alone = Actions.Cells.Select(cell => cell.Command is { } command ? identities.Piece(LayoutPart.Of(command)) : null).ToList();
+        return this with {
+            Id = alone.OfType<LayoutPiece>().FirstOrDefault()?.Id ?? Id,
+            Actions = Actions with { Cells = [.. Actions.Cells.Zip(alone, (cell, piece) => piece?.Actions?.Cells[0] ?? cell)] }
+        };
+    }
 
     #endregion
 
@@ -315,6 +341,9 @@ public sealed record LayoutRow(Guid Id, IReadOnlyList<LayoutItem> Items) : Layou
     internal override LayoutItem? Pruned() => Items.Count == 0 ? null : this;
 
     internal override LayoutItem Revised(Func<LayoutPiece, LayoutPiece?> revise) => this with { Items = Revised(Items, revise) };
+
+    internal override IEnumerable<LayoutItem> Replaced(Func<LayoutPiece, IEnumerable<LayoutPiece>> make) =>
+        [this with { Items = [.. Items.SelectMany(item => item.Replaced(make))] }];
 
     internal override LayoutItem Anonymous() => this with { Id = Guid.Empty, Items = [.. Items.Select(item => item.Anonymous())] };
 
@@ -363,6 +392,8 @@ public sealed record LayoutKeptItem(Guid Id) : LayoutItem(Id) {
     internal override LayoutItem Pruned() => this;
 
     internal override LayoutItem Revised(Func<LayoutPiece, LayoutPiece?> revise) => this;
+
+    internal override IEnumerable<LayoutItem> Replaced(Func<LayoutPiece, IEnumerable<LayoutPiece>> make) => [this];
 
     internal override IEnumerable<LayoutPiece> Pieces() => [];
 
