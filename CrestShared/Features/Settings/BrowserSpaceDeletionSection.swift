@@ -6,12 +6,14 @@ struct BrowserSpaceDeletionSection: View {
     let dataDeleter: any BrowserSpaceDataDeleting
 
     @State private var isConfirmingDeletion = false
-    @State private var isDeleting = false
-    @State private var errorMessage: String?
+    /// Why deleting each Space failed. The section stays while the person
+    /// picks another Space, which has no part in it.
+    @State private var failures: [UUID: String] = [:]
     @State private var successorID: UUID?
 
     var body: some View {
         let plan = BrowserSpaceDeletionPlan(BrowserSpaceDeletionRequest(spaceID: spaceID), in: browser)
+        let isDeleting = browser.family.isActivelyDeletingSpace(spaceID)
         Section {
             // A primary that leads Sub-Spaces names the one that takes its group over.
             if let plan, !plan.asked.successors.isEmpty {
@@ -33,11 +35,18 @@ struct BrowserSpaceDeletionSection: View {
             .accessibilityIdentifier("delete-selected-space")
 
             if isDeleting {
-                ProgressView("Removing private browser data…")
-                    .accessibilityIdentifier("space-deletion-progress")
+                HStack(spacing: CrestSpacing.small) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityHidden(true)
+                    Text("Removing private browser data…")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("space-deletion-progress")
             }
 
-            if let errorMessage {
+            if let errorMessage = failures[spaceID] {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(CrestColor.danger)
@@ -99,15 +108,14 @@ struct BrowserSpaceDeletionSection: View {
     }
 
     private func deleteSpace(_ plan: BrowserSpaceDeletionPlan) {
-        errorMessage = nil
-        isDeleting = true
+        let spaceID = plan.request.spaceID
+        failures[spaceID] = nil
         let chosen = successor(in: plan).wrappedValue
         Task { @MainActor in
-            defer { isDeleting = false }
             do {
                 try await plan.run(in: browser, successor: chosen, dataDeleter: dataDeleter)
             } catch {
-                errorMessage = String(
+                failures[spaceID] = String(
                     localized: "\(error.localizedDescription) The Space was kept so you can try again.")
             }
         }

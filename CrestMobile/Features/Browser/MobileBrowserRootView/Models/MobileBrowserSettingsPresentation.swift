@@ -92,6 +92,7 @@ final class MobileBrowserSettingsPresentation {
         {
             sheetAssignment = BrowserSpaceRuntimeAssignment(space: space)
         }
+        followWindowFromDeletedSpace()
         guard let sheetAssignment,
             let space = browser.selectedUnlockedSpace(matching: sheetAssignment, accessController: spaceAccess),
             sheetTabID == nil || sheetTabID.flatMap({ space.shownTab($0) })?.nativeTabContent == .settings
@@ -99,6 +100,18 @@ final class MobileBrowserSettingsPresentation {
             dismissSheet()
             return
         }
+    }
+
+    /// Keeps the sheet open where it deleted the Space it opened from: the
+    /// window shows the next Space as the deletion begins, and the sheet goes
+    /// along unless that Space is locked.
+    private func followWindowFromDeletedSpace() {
+        guard let deletedID = sheetAssignment?.spaceID, let next = browser.shownSpace, next.id != deletedID,
+            browser.isDeleting(deletedID) || browser.spaceModel(deletedID) == nil
+        else { return }
+        sheetAssignment = BrowserSpaceRuntimeAssignment(space: next)
+        // A Settings tab that kept the sheet goes with its Space.
+        sheetTabID = nil
     }
 
     func dismissSheet() {
