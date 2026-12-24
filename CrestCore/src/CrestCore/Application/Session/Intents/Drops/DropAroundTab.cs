@@ -22,7 +22,7 @@ public sealed record DropAroundTab(
         var target = lift.Work.Edited.Tab(TabId);
         return FoldsAround(target, tab.Id)
             ? new CreateFolder(WorkspaceId, SpaceId, ids.Next(), target.Placement, ParentId: null, Title,
-                FolderState.DefaultColor, FolderState.DefaultSymbol, [TabId, tab.Id], LeavesSplits: true)
+                FolderState.DefaultColor, FolderState.DefaultSymbol, [TabId, tab.Id], LeavesSplits: true) { InPlaceOf = TabId }
             : throw new Rejected(new InvalidFolderPlacement());
     }
 
