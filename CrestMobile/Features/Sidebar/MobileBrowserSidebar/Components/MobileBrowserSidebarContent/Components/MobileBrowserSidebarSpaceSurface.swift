@@ -14,6 +14,7 @@ struct MobileBrowserSidebarSpaceSurface: View {
             space: space
         )
         .environment(\.colorScheme, spaceColorScheme)
+        .environment(\.spaceIconTakesTextColor, !space.settings.paint.iconShows(over: colorScheme))
         // Blur and redaction are drawing effects; rows still run their tasks.
         // This stops the ones that would otherwise disclose a locked Space's
         // hostnames to the network.

@@ -106,6 +106,15 @@ export class SpacePaints {
         return this.appearance.readsDark ? paint.toneInDarkWindow : paint.toneInLightWindow;
     }
 
+    /**
+     * Whether `space`'s plain icon takes the color of the text on its sidebar in this window, since its
+     * accent can't be told from the colors there.
+     */
+    public iconTakesTextColor(space: SpaceState): boolean {
+        const paint = this.of(space);
+        return !(this.appearance.readsDark ? paint.iconShowsInDarkWindow : paint.iconShowsInLightWindow);
+    }
+
     /** Settles once the window can draw every Space as it should: at once, or once the dimmed paints are in. */
     public whenReady(): Promise<void> {
         return this.ready;

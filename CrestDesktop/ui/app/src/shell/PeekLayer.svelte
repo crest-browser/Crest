@@ -104,6 +104,7 @@
                             branding={space.settings.look}
                             paint={space.settings.paint}
                             size={22}
+                            takesTextColor
                         />
                     {:else}
                         <SymbolIcon name="square.grid.2x2" size={glyphs.toolbar.size} />

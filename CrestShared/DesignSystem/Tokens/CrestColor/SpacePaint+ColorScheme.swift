@@ -23,6 +23,14 @@ extension SpacePaint {
         tone(over: appearance).colorScheme
     }
 
+    // MARK: - Actions - Icon
+
+    /// Whether a plain icon in the Accent can be told from the sidebar over a
+    /// window in `appearance`. One that can't takes the text's color.
+    func iconShows(over appearance: ColorScheme) -> Bool {
+        appearance == .dark ? iconShowsInDarkWindow : iconShowsInLightWindow
+    }
+
     // MARK: - Actions - Banner
 
     /// How strongly the banner's layers draw under the device's settings.

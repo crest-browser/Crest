@@ -29,6 +29,7 @@
             class={["settings-nav-row", selected && "selected"]}
             aria-current={selected || undefined}
             onclick={() => model.navigation.showPage(destination)}
+            {@attach model.revealing(destination)}
         >
             <span class="settings-nav-symbol" style:--nav-tint={model.tint(destination)}>
                 <SymbolIcon name={destination.symbol} size={18} strokeWidth={2.4} />

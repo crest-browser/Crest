@@ -315,6 +315,7 @@
                             branding={space.settings.look}
                             paint={space.settings.paint}
                             size={22}
+                            takesTextColor={session.paints.iconTakesTextColor(space)}
                         />
                     </span>
                     <span class="space-header-chevron">

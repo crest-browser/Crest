@@ -32,6 +32,11 @@ public sealed partial record SpaceBranding {
         return TextColorMode.Forced(window) ?? new ColorPalette(TextGround).TextTone(BannerStrength, ReadabilityFade, window);
     }
 
+    /// Whether a plain icon in <paramref name="icon"/> can be told from the colors the sidebar paints, over a
+    /// window whose own text reads `window`. One that can't takes the text's tone.
+    private bool ShowsIcon(ColorFill icon, SpaceTextTone window) =>
+        new ColorPalette(TextGround).Shows(icon, TextTone(window), BannerStrength, ReadabilityFade, window);
+
     #endregion
 
     #region Actions - Appearance
@@ -53,8 +58,10 @@ public sealed partial record SpaceBranding {
 
     #region Actions - Paint
 
-    /// Everything a drawing of this look needs.
-    internal SpacePaint Paint() => new(
+    /// Everything a drawing of this look needs. A Space's icon stays as chosen however far a window dims its
+    /// colors, so a dimmed look is given the chosen look's Accent as <paramref name="icon"/>; without one the
+    /// icon wears this look's own.
+    internal SpacePaint Paint(ColorFill? icon = null) => new(
         Wells: [.. SpaceWell.All.Select(well => well.Fill(this).Drawn())],
         Slots: [.. Enumerable.Range(0, Math.Max(Colors.Colors.Count, 1)).Select(slot => SlotFill(slot).Drawn())],
         CrestEntries: [.. Enumerable.Range(0, Crest.LayerColorCount(Colors)).Select(entry => CrestEntryFill(entry).Drawn())],
@@ -63,11 +70,13 @@ public sealed partial record SpaceBranding {
         ToneOverPrimary: PrimaryColor.TextTone,
         ToneInLightWindow: TextTone(SpaceTextTone.Dark),
         ToneInDarkWindow: TextTone(SpaceTextTone.Light),
+        IconShowsInLightWindow: ShowsIcon(icon ?? AccentFill, SpaceTextTone.Dark),
+        IconShowsInDarkWindow: ShowsIcon(icon ?? AccentFill, SpaceTextTone.Light),
         Charge: Crest.ResolvedCharge,
         Banner: [.. BannerSetting.All.Select(setting => setting.Over(this))]);
 
-    /// This look with its paint.
-    internal PaintedLook Painted() => new(this, Paint());
+    /// This look with its paint, its icon in <paramref name="icon"/> where that is not its own.
+    internal PaintedLook Painted(ColorFill? icon = null) => new(this, Paint(icon));
 
     #endregion
 }
