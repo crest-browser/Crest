@@ -15090,7 +15090,7 @@
     "The palette forgets which results you chose for what you typed." : {
 
     },
-    "The palette’s selected row takes the Space’s colour." : {
+    "The palette’s selected row takes the Space’s color." : {
 
     },
     "The password could not be saved. Try again." : {
@@ -15123,7 +15123,7 @@
     "The report has counts only: no URLs, titles or passwords." : {
 
     },
-    "The ring around the field takes the Space’s colour as you type." : {
+    "The ring around the field takes the Space’s color as you type." : {
 
     },
     "The row does not match the detected columns." : {
