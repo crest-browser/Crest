@@ -2243,7 +2243,7 @@ button.settings-icon-button:hover {
 }
 
 .current-tabs-clear {
-    display: none;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
     height: 20px;
@@ -2258,10 +2258,12 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
-/* Shown under the pointer, and while the keyboard is in the Space's page, so Tab can reach it. */
-.space-page:hover .current-tabs-clear,
-.space-page:has(:focus-visible) .current-tabs-clear {
-    display: inline-flex;
+/* Shown under the pointer, and while the keyboard is in the Space's page. It keeps out of the line's way until
+   then, still there for Tab, which moves the keyboard to it before the page counts as holding it again. */
+.space-page:not(:hover, :has(:focus-visible)) .current-tabs-clear {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
 }
 
 /* An open folder, group or split is the Mac's container: 4 of padding over
