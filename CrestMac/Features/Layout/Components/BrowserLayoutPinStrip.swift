@@ -245,7 +245,7 @@ private struct BrowserLayoutPinSurfaces: View {
     /// tile lies where it `places` it.
     private func surface(
         of tile: BrowserSidebarTileUnderlay.Tile, in proxy: GeometryProxy, isSelected: Bool,
-        appearance: BrowserTabAppearance, places: Bool = true
+        appearance: TabAppearanceModel, places: Bool = true
     ) -> some View {
         let rect = proxy[tile.bounds].mirrored(in: proxy.size.width, reading: layoutDirection)
         return Color.clear

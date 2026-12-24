@@ -125,7 +125,9 @@ struct BrowserLayoutAddressFieldSettings: View {
         let address = appearance.address
         let display = Binding(
             get: { address.display },
-            set: { display in CrestMotion.perform(.styleChange) { address.display = display } })
+            set: { display in
+                CrestMotion.perform(.styleChange) { appearance.send(ChooseAddressDisplay(display: display)) }
+            })
         BrowserLayoutSettingsSection(title: "Address") {
             Picker("Address", selection: display) {
                 ForEach(AddressDisplay.all, id: \.self) { choice in
@@ -138,7 +140,10 @@ struct BrowserLayoutAddressFieldSettings: View {
         BrowserLayoutSettingsSection(
             title: "Fill", readout: address.fill.formatted(.percent.precision(.fractionLength(0)))
         ) {
-            Slider(value: Binding(get: { address.fill }, set: { address.fill = $0 }), in: 0...1) {
+            Slider(
+                value: appearance.binding(address.fill) { SetAppearanceNumber(number: .addressFill, value: $0) },
+                in: 0...1
+            ) {
                 Text("Fill")
             }
             .labelsHidden()
@@ -146,27 +151,34 @@ struct BrowserLayoutAddressFieldSettings: View {
         BrowserLayoutSettingsSection(
             title: "Border", readout: address.border.formatted(.percent.precision(.fractionLength(0)))
         ) {
-            Slider(value: Binding(get: { address.border }, set: { address.border = $0 }), in: 0...1) {
+            Slider(
+                value: appearance.binding(address.border) { SetAppearanceNumber(number: .addressBorder, value: $0) },
+                in: 0...1
+            ) {
                 Text("Border")
             }
             .labelsHidden()
         }
         BrowserLayoutSettingsOption(
             title: "Accent While Editing", note: "The ring around the field takes the Space’s color as you type.",
-            isOn: Binding(get: { address.usesAccentWhenEditing }, set: { address.usesAccentWhenEditing = $0 }))
+            isOn: appearance.binding(address.usesAccentWhenEditing) {
+                SetAppearanceSwitch(choice: .usesAccentWhenEditing, isOn: $0)
+            })
         BrowserLayoutSettingsOption(
             title: "Grow Into the Palette",
             note: "The field grows into the command palette, rather than it opening in place.",
-            isOn: Binding(
-                get: { address.animatesIntoCommandPalette }, set: { address.animatesIntoCommandPalette = $0 }))
+            isOn: appearance.binding(address.animatesIntoCommandPalette) {
+                SetAppearanceSwitch(choice: .animatesIntoCommandPalette, isOn: $0)
+            })
         if editing.form?.standsInBar == true {
             // Only a field along the window's top or bottom has room for the
             // palette beside it.
             BrowserLayoutSettingsSection(title: "New Tab Palette") {
                 Picker(
                     "New Tab Palette",
-                    selection: Binding(
-                        get: { address.opensNewTabAtField }, set: { address.opensNewTabAtField = $0 })
+                    selection: appearance.binding(address.opensNewTabAtField) {
+                        SetAppearanceSwitch(choice: .opensNewTabAtField, isOn: $0)
+                    }
                 ) {
                     Text("Centered").tag(false)
                     Text("At the Field").tag(true)
@@ -177,7 +189,8 @@ struct BrowserLayoutAddressFieldSettings: View {
         }
         BrowserLayoutSettingsOption(
             title: "Tint the Palette", note: "The palette’s selected row takes the Space’s color.",
-            isOn: Binding(
-                get: { address.tintsPaletteWithSpaceAccent }, set: { address.tintsPaletteWithSpaceAccent = $0 }))
+            isOn: appearance.binding(address.tintsPaletteWithSpaceAccent) {
+                SetAppearanceSwitch(choice: .tintsPaletteWithSpaceAccent, isOn: $0)
+            })
     }
 }

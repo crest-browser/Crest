@@ -115,7 +115,7 @@ struct BrowserCommandPalettePresentation: Equatable, Sendable {
     @MainActor var cornerRadius: CGFloat {
         guard growsFromField else { return BrowserCommandPaletteMetrics.cardCornerRadius }
         #if os(macOS)
-            return BrowserDeviceAppearanceStore.shared.sidebarCornerRadius
+            return BrowserDeviceAppearanceStore.shared.cornerRadius
         #else
             return input.minimumHeight / 2
         #endif

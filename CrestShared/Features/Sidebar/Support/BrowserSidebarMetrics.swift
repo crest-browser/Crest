@@ -76,8 +76,8 @@ enum BrowserSidebarMetrics {
     @MainActor
     static func layerCornerRadius(depth: Int = 0) -> CGFloat {
         layerCornerRadius(
-            depth: depth, userRadius: BrowserDeviceAppearanceStore.shared.sidebarCornerRadius,
-            capsuleRadius: capsuleRadius(tabScale: BrowserDeviceAppearanceStore.shared.tabScale))
+            depth: depth, userRadius: BrowserDeviceAppearanceStore.shared.cornerRadius,
+            capsuleRadius: capsuleRadius(tabScale: BrowserDeviceAppearanceStore.shared.tabSize))
     }
 
     /// The corner radius of a layer drawn inside `depth` containers.

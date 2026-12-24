@@ -44,7 +44,7 @@ struct BrowserSidebarSplitGroupDisclosure: View {
 struct BrowserSidebarSplitGroupIcon: View {
     let configuration: BrowserSidebarSplitGroupRowConfiguration
 
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     /// How large each card of the stack draws: a member favicon's size, at
     /// the sidebar's density.

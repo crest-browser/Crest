@@ -6,7 +6,7 @@ struct BrowserSpaceSidebarTabRow: View {
     let profileID: UUID
     let isSelected: Bool
 
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     var body: some View {
         BrowserSpaceSidebarTabRowContent(

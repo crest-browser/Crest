@@ -7,11 +7,12 @@ import SwiftUI
 struct BrowserPlatformAddressBarSettingsSection: View {
     // MARK: - Variables
 
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
 
     var body: some View {
         let placement = CrestSettingValue(
-            $appearance.addressBarPlacement, default: DeviceAppearance.default.addressBarPlacement)
+            appearance.binding(appearance.addressBarPlacement) { ChooseAddressBarPlacement(placement: $0) },
+            default: DeviceAppearance.default.addressBarPlacement)
         let resettable = CrestResettableSetting(title: "Address bar", isDefault: placement.isDefault) {
             choose(DeviceAppearance.default.addressBarPlacement)
         }
@@ -22,7 +23,7 @@ struct BrowserPlatformAddressBarSettingsSection: View {
                         title: Text(candidate.title), isSelected: candidate == appearance.addressBarPlacement,
                         previewSize: BrowserAppearancePreviewMetrics.previewSize,
                         snapshotKey: AnyHashable([
-                            "address-bar", candidate.name, appearance.spaceIcons.name,
+                            "address-bar", candidate.name, appearance.shownSpaceIcons.name,
                         ])
                     ) {
                         choose(candidate)
@@ -30,7 +31,7 @@ struct BrowserPlatformAddressBarSettingsSection: View {
                         BrowserOnboardingWindowPreview(
                             branding: look.previewBranding, symbol: look.previewSymbol,
                             name: String(localized: "Personal"),
-                            spaceIcons: appearance.spaceIcons,
+                            spaceIcons: appearance.shownSpaceIcons,
                             companionLook: look,
                             addressBarPlacement: candidate
                         ) {
@@ -51,6 +52,6 @@ struct BrowserPlatformAddressBarSettingsSection: View {
     // MARK: - Actions - Choice
 
     private func choose(_ placement: AddressBarPlacement) {
-        appearance.addressBarPlacement = placement
+        appearance.send(ChooseAddressBarPlacement(placement: placement))
     }
 }

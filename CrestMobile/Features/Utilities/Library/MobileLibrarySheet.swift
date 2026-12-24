@@ -19,7 +19,7 @@ struct MobileLibrarySheet: View {
     let openSettings: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
     @State private var surface: BrowserUtilitySurface
     @State private var searches: [BrowserUtilitySurface: String] = [:]
     /// Whether the sheet opens Settings as it goes.

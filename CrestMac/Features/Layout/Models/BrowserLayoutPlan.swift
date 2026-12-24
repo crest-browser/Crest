@@ -59,7 +59,7 @@ struct BrowserLayoutPlan {
     /// an open folder's band around them: the person's corner setting, as a
     /// tab in a sidebar folder wears it, up to a capsule.
     static var chipRadius: CGFloat {
-        min(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius), BrowserLayoutGrid.plateHeight / 2)
+        min(CGFloat(BrowserDeviceAppearanceStore.shared.cornerRadius), BrowserLayoutGrid.plateHeight / 2)
     }
     /// How far the layout editor's plate under the pinned tabs holds their
     /// tiles in from its edge, as a container holds what it contains.

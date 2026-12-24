@@ -18,7 +18,7 @@ struct BrowserSpaceSwitcherScrollingSegments: View {
     var body: some View {
         GeometryReader { geometry in
             let base: CrestSpaceIconPickerStyle =
-                BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots ? .touch.dotted() : .touch
+                BrowserDeviceAppearanceStore.shared.shownSpaceIcons.showsDots ? .touch.dotted() : .touch
             let scale = iconSizing.scale(
                 chosen: chosenIconScale, spaceCount: spaces.count, style: base, width: geometry.size.width)
             let style = base.scaled(by: scale)

@@ -21,12 +21,12 @@ struct BrowserSpaceIconsAppearanceGroup: View {
         HStack(spacing: BrowserAppearancePreviewMetrics.spacing) {
             ForEach(SpaceIconDisplay.all, id: \.self) { display in
                 CrestPreviewButton(
-                    title: Text(display.title), isSelected: display == appearance.spaceIcons,
+                    title: Text(display.title), isSelected: display == appearance.shownSpaceIcons,
                     previewSize: BrowserSpaceIconsAppearanceMetrics.previewSize, faceSize: faceSize,
                     snapshotKey: AnyHashable(["space-icons", display.name])
                 ) {
                     withAnimation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion)) {
-                        appearance.chosenSpaceIcons = display
+                        appearance.send(ChooseSpaceIconDisplay(display: display))
                     }
                 } preview: {
                     Color.clear.overlay(alignment: .bottomLeading) {
@@ -59,8 +59,8 @@ struct BrowserSpaceIconsAppearanceGroup: View {
     }
 
     private var display: CrestResettableSetting {
-        CrestResettableSetting(title: "Space icons", isDefault: appearance.chosenSpaceIcons == nil) {
-            appearance.chosenSpaceIcons = nil
+        CrestResettableSetting(title: "Space icons", isDefault: appearance.spaceIcons == nil) {
+            appearance.send(RestoreSpaceIconDisplay())
         }
     }
 }

@@ -5,7 +5,7 @@ struct BrowserNewTabRow: View {
     let capabilities: BrowserInteractionCapabilities
     let action: () -> Void
 
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     var body: some View {
         BrowserNewTabRowContent(

@@ -113,7 +113,7 @@ struct BrowserFolderPreviewCard: View {
     /// "…", which opens the folder's menu beside the search.
     private func moreMenu(_ menu: BrowserSidebarMenu) -> some View {
         let side = capabilities.tabRowHeight(
-            tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize)
+            tabScale: BrowserDeviceAppearanceStore.shared.tabSize, dynamicTypeSize: dynamicTypeSize)
         return Menu {
             menu
         } label: {

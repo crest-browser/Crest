@@ -16,7 +16,7 @@ struct BrowserSidebarSplitGroupLine: View {
     @Environment(\.sidebarRowContentIndent) private var folderIndent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsChevron = false
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     var body: some View {
         BrowserSidebarSplitGroupSections(leadingIndent: folderIndent) {

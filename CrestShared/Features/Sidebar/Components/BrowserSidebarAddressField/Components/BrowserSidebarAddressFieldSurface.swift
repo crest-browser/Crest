@@ -31,7 +31,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
     @Environment(\.spaceChromeAccent) private var spaceAccent
     @Environment(\.browserAddressFieldDrawsSurface) private var drawsSurface
 
-    private var appearance: BrowserAddressAppearance { BrowserDeviceAppearanceStore.shared.address }
+    private var appearance: AddressAppearanceModel { BrowserDeviceAppearanceStore.shared.address }
     private var accent: Color {
         appearance.color?.color ?? spaceAccent ?? (ownAccent ?? SpaceBranding.fallbackColor).color
     }

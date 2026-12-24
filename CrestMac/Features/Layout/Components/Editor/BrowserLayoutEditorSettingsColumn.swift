@@ -491,7 +491,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     // MARK: - Actions - Reading
 
     private var spacing: Binding<SidebarSpacing> {
-        Binding(get: { appearance.sidebarSpacing }, set: { appearance.sidebarSpacing = $0 })
+        appearance.binding(appearance.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
     }
 
     /// The corner preset the radius reads as, or none while it is one of
@@ -505,7 +505,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
             },
             set: { preset in
                 guard let preset else { return }
-                appearance.cornerRadius = preset.radius
+                appearance.send(ChooseCornerRadius(preset: preset))
             })
     }
 

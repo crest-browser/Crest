@@ -19,7 +19,7 @@ extension EnvironmentValues {
 struct BrowserTabAppearanceSurface: ViewModifier {
     // MARK: - Variables
 
-    let appearance: BrowserTabAppearance
+    let appearance: TabAppearanceModel
     let accent: Color
     let isPinned: Bool
     let isSelected: Bool
@@ -211,7 +211,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     /// for. On the material it is a hairline, brighter over dark glass, where
     /// the standard one disappears into a dark sidebar.
     static func selectedRowEdge(
-        appearance: BrowserTabAppearance, style: SelectedTabStyle, accent: Color, showsBorder: Bool,
+        appearance: TabAppearanceModel, style: SelectedTabStyle, accent: Color, showsBorder: Bool,
         materialScheme: ColorScheme, contrast: ColorSchemeContrast
     ) -> Color {
         if appearance.outlinesSelectedTabs { return accent }

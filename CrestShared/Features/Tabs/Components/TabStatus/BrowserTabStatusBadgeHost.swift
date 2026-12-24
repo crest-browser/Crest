@@ -45,7 +45,7 @@ struct BrowserTabStatusBadgeHost: ViewModifier {
     /// not evaluate `BrowserTabStatus.marks(of:)` twice per body pass.
     var precomputedMarks: [BrowserTabStatusMark]? = nil
 
-    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     func body(content: Content) -> some View {
         let mark =

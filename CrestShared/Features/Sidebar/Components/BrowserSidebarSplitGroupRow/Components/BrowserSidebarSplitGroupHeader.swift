@@ -16,7 +16,7 @@ struct BrowserSidebarSplitGroupHeader: View {
 
     @Environment(\.sidebarRowContentIndent) private var folderIndent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     var body: some View {
         HStack(spacing: BrowserFolderLayout.headerSpacing) {
@@ -171,8 +171,8 @@ private struct BrowserSidebarSplitGroupTitle: View {
     let configuration: BrowserSidebarSplitGroupRowConfiguration
 
     @Environment(\.colorScheme) private var colorScheme
-    private var tintsTitle: Bool { BrowserDeviceAppearanceStore.shared.foldersTintTitle }
-    private var alwaysVisible: Bool { BrowserDeviceAppearanceStore.shared.foldersAlwaysVisible }
+    private var tintsTitle: Bool { BrowserDeviceAppearanceStore.shared.folders.tintsTitle }
+    private var alwaysVisible: Bool { BrowserDeviceAppearanceStore.shared.folders.alwaysVisible }
 
     var body: some View {
         Text(configuration.shownTitle)

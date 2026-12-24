@@ -93,7 +93,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
         guard context.capabilities.tabRowMetrics.fillsRowHeight else { return nil }
         let appearance = BrowserDeviceAppearanceStore.shared
         let rowHeight = context.capabilities.tabRowHeight(
-            tabScale: appearance.tabScale,
+            tabScale: appearance.tabSize,
             dynamicTypeSize: dynamicTypeSize
         )
         let separation = BrowserSidebarDensity.current.rowSeparation(

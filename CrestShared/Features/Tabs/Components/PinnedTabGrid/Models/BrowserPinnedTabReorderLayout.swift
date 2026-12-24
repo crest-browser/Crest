@@ -151,9 +151,9 @@ struct BrowserPinnedTabReorderLayout: Equatable {
         var value = self
         value.availableWidth = width.isFinite ? max(0, width) : BrowserChromeLayout.sidebarIdealWidth
         let appearance = BrowserDeviceAppearanceStore.shared
-        value.preferredColumns = min(max(appearance.pinColumns, 0), 6)
+        value.preferredColumns = appearance.pinLayout.preferredColumns
         value.fillsLastRow = appearance.pinsFillRow
-        let scale = appearance.tabScale
+        let scale = appearance.tabSize
         value.tabScale = scale
         value.tileHeight = BrowserSidebarDensity(scale).pinHeight(touch: touch)
         value.tileSpacing = BrowserSidebarDensity(scale, spacing: appearance.sidebarSpacing).pinSpacing

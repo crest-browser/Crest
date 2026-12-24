@@ -33,7 +33,7 @@ struct BrowserSpaceGroupCrestRow: View {
 
     /// The row's style with corners as round as the tabs' and pins'.
     private var shapedStyle: CrestSpaceIconPickerStyle {
-        style.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius))
+        style.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.cornerRadius))
     }
 
     var body: some View {

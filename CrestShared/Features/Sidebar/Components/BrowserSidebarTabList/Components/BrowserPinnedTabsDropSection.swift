@@ -14,7 +14,7 @@ struct BrowserPinnedTabsDropSection: View {
         ZStack {
             if showsDropZone {
                 BrowserPinnedTabsDropZone(
-                    tileHeight: BrowserSidebarDensity(BrowserDeviceAppearanceStore.shared.tabScale)
+                    tileHeight: BrowserSidebarDensity(BrowserDeviceAppearanceStore.shared.tabSize)
                         .pinHeight(touch: false)
                 )
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))

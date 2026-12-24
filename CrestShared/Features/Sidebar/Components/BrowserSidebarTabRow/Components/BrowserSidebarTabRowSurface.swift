@@ -142,7 +142,7 @@ struct BrowserSidebarTabRowBand: ViewModifier {
 
     private var minHeight: CGFloat {
         configuration.capabilities.tabRowHeight(
-            tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize)
+            tabScale: BrowserDeviceAppearanceStore.shared.tabSize, dynamicTypeSize: dynamicTypeSize)
     }
 
     func body(content: Content) -> some View {

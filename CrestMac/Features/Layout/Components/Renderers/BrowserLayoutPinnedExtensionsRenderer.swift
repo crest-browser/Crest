@@ -182,9 +182,9 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
             BrowserLayoutSettingsSection(title: "Alignment") {
                 Picker(
                     "Alignment",
-                    selection: Binding(
-                        get: { appearance.pinnedExtensionAlignment },
-                        set: { appearance.pinnedExtensionAlignment = $0 })
+                    selection: appearance.binding(appearance.pinnedExtensionAlignment) {
+                        ChoosePinnedExtensionAlignment(alignment: $0)
+                    }
                 ) {
                     ForEach(PinnedExtensionAlignment.all, id: \.self) { choice in
                         Text(choice.title).tag(choice)

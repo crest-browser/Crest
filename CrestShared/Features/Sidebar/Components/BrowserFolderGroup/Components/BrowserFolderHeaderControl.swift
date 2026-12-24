@@ -24,7 +24,7 @@ struct BrowserFolderHeaderControl: View {
     private var showsTabCounts: Bool { appearance[keyPath: folder.kind.showsTabCounts] }
     private var alwaysVisible: Bool { appearance[keyPath: folder.kind.showsHighlights] }
     private var tintsTitle: Bool { appearance[keyPath: folder.kind.tintsTitle] }
-    private var textScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var textScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     private var isEditing: Bool {
         interaction.editingFolderRequest.wrappedValue

@@ -9,8 +9,7 @@ struct PinnedTabGridContent: View {
     @State private var renamingAssignment: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
     @State private var draftTitle = ""
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
-    private var pinColumns: Int { BrowserDeviceAppearanceStore.shared.pinColumns }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     private var tabs: [TabStateModel] { grid.tabs }
     private var assignment: BrowserSpaceRuntimeAssignment { grid.assignment }
@@ -132,7 +131,7 @@ struct PinnedTabGridContent: View {
         var value =
             (reorderContext?.state.pinnedLayout(ids: ids, in: assignment) ?? BrowserPinnedTabReorderLayout(ids: ids))
             .applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: capabilities.supportsTouch)
-        value.preferredColumns = min(max(pinColumns, 0), 6)
+        value.preferredColumns = BrowserDeviceAppearanceStore.shared.pinLayout.preferredColumns
         value.fillsLastRow = BrowserDeviceAppearanceStore.shared.pinsFillRow
         value.tabScale = tabScale
         value.tileHeight = BrowserSidebarDensity(tabScale).pinHeight(touch: capabilities.supportsTouch)

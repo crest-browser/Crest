@@ -31,7 +31,7 @@ struct BrowserLayoutSpaceWell: View {
     /// The well's style before it fits its Spaces: dots packed together, and
     /// either way keeping its height as its Spaces narrow.
     private var baseStyle: CrestSpaceIconPickerStyle {
-        (appearance.spaceIcons.showsDots ? CrestSpaceIconPickerStyle.compact.dotted() : .compact).keepingHeight()
+        (appearance.shownSpaceIcons.showsDots ? CrestSpaceIconPickerStyle.compact.dotted() : .compact).keepingHeight()
     }
 
     /// What the core fits the Spaces by: the style's segment and padding, and
@@ -69,7 +69,7 @@ struct BrowserLayoutSpaceWell: View {
         }
         .frame(height: height)
         // Icons and dots cross-fade, and the Spaces ease to their new size.
-        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.spaceIcons)
+        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.shownSpaceIcons)
         .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.spaceIconSizing)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Spaces")

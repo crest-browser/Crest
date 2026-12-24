@@ -100,7 +100,7 @@ struct BrowserSpaceHeader: View {
     /// a tab's icon and title, where the header lines up with the tab rows.
     private var contentScale: CGFloat {
         guard metrics.linesUpWithTabRows else { return 1 }
-        return BrowserSidebarDensity(BrowserDeviceAppearanceStore.shared.tabScale).contentScale
+        return BrowserSidebarDensity(BrowserDeviceAppearanceStore.shared.tabSize).contentScale
     }
 
     private var iconSize: CGFloat {
@@ -145,7 +145,7 @@ struct BrowserSpaceHeader: View {
 
     private var rowHeight: CGFloat {
         capabilities.tabRowHeight(
-            tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize)
+            tabScale: BrowserDeviceAppearanceStore.shared.tabSize, dynamicTypeSize: dynamicTypeSize)
     }
 
     private var metrics: BrowserSpaceHeaderMetrics {

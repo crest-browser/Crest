@@ -33,7 +33,7 @@ final class BrowserMacDockTile {
 
     /// Where the icon choice is kept. A composition whose Dock plug-in reads
     /// another domain names it before the tile starts.
-    var defaults = BrowserFolderAppearancePreference.defaults
+    var defaults = BrowserChromeAppearancePreference.defaults
     private let view = BrowserMacDockTileView()
     /// The read model whose downloads the tile shows.
     private weak var state: CoreState?

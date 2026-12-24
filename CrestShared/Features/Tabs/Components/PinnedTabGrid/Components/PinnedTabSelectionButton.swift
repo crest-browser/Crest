@@ -25,7 +25,7 @@ struct PinnedTabSelectionButton: View {
     @State private var isHovering = false
     /// The colors the pin's favicon is seen in, once read from its image.
     @State private var palette: FaviconPalette?
-    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
     private var favicon: FaviconAssets.Image? { tab.iconMode.showsFavicon ? favicons.icon(of: tab.id) : nil }
 
     /// What the tile draws of the selection: what the list that moves it

@@ -9,7 +9,7 @@ struct BrowserSpaceSidebarTabRowContent: View {
     @Environment(\.sidebarSpacePresentation) private var presentation
 
     let tabScale: Double
-    let appearance: BrowserTabAppearance
+    let appearance: TabAppearanceModel
 
     var body: some View {
         HStack(spacing: CrestSpacing.small) {
@@ -52,10 +52,10 @@ struct BrowserSpaceSidebarTabRowContent: View {
         VStack(spacing: 12) {
             BrowserSpaceSidebarTabRowContent(
                 tab: tab, favicons: favicons, profileID: profileID, isSelected: true, tabScale: 1,
-                appearance: BrowserTabAppearance())
+                appearance: BrowserDeviceAppearanceStore.shared.tabs)
             BrowserSpaceSidebarTabRowContent(
                 tab: tab, favicons: favicons, profileID: profileID, isSelected: false, tabScale: 1,
-                appearance: BrowserTabAppearance())
+                appearance: BrowserDeviceAppearanceStore.shared.tabs)
         }.padding().frame(width: 320)
     }
 #endif

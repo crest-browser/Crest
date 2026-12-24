@@ -18,7 +18,7 @@ struct BrowserLibraryPageTiles: View {
     /// The Space picker's track for this shell, with corners as round as
     /// the tabs'.
     private var style: CrestSpaceIconPickerStyle {
-        capabilities.libraryControlTrack.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius))
+        capabilities.libraryControlTrack.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.cornerRadius))
     }
 
     var body: some View {

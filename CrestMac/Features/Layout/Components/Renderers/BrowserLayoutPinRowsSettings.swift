@@ -9,12 +9,6 @@ struct BrowserLayoutPinRowsSettings: View {
 
     private var appearance: BrowserDeviceAppearanceStore { editing.appearance }
 
-    private var pinLayout: Binding<PinLayout> {
-        Binding(
-            get: { PinLayout.all.first { $0.preferredColumns == appearance.pinColumns } ?? .balanced },
-            set: { appearance.pinColumns = $0.preferredColumns })
-    }
-
     // MARK: - Actions - Presentation
 
     /// How the pinned tabs fill their rows: how many a row holds, and
@@ -22,12 +16,12 @@ struct BrowserLayoutPinRowsSettings: View {
     /// piece takes the rows its pins need.
     var body: some View {
         let pinLayout = Binding(
-            get: { self.pinLayout.wrappedValue },
+            get: { appearance.pinLayout },
             set: { layout in
-                self.pinLayout.wrappedValue = layout
+                appearance.send(ChoosePinLayout(layout: layout))
                 editing.holdPins()
             })
-        BrowserLayoutSettingsSection(title: "Pins per Row", readout: String(localized: pinLayout.wrappedValue.title)) {
+        BrowserLayoutSettingsSection(title: "Pins per Row", readout: String(localized: appearance.pinLayout.title)) {
             Picker("Pins per Row", selection: pinLayout) {
                 ForEach(PinLayout.all, id: \.self) { layout in
                     if layout.preferredColumns == 0 {
@@ -44,6 +38,6 @@ struct BrowserLayoutPinRowsSettings: View {
         }
         BrowserLayoutSettingsOption(
             title: "Fill the Row", note: "A short last row stretches across the piece.",
-            isOn: Binding(get: { appearance.pinsFillRow }, set: { appearance.pinsFillRow = $0 }))
+            isOn: appearance.binding(appearance.pinsFillRow) { SetAppearanceSwitch(choice: .pinsFillRow, isOn: $0) })
     }
 }

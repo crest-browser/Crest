@@ -30,7 +30,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
 
     /// The picker's style with corners as round as the tabs' and pins'.
     private var shapedStyle: CrestSpaceIconPickerStyle {
-        style.rounded(CGFloat(appearance.sidebarCornerRadius))
+        style.rounded(CGFloat(appearance.cornerRadius))
     }
 
     // MARK: - Actions - Drawing
@@ -63,7 +63,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
 
     private var track: some View {
         let style = shapedStyle
-        let showsDots = appearance.spaceIcons.showsDots
+        let showsDots = appearance.shownSpaceIcons.showsDots
         let dots =
             showsDots
             ? BrowserSpaceDot.Field(

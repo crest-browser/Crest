@@ -137,7 +137,7 @@ struct BrowserSidebarWidgetHost: View {
     /// motion.
     private func choose(_ choice: WidgetLook) {
         withAnimation(deckAnimation) {
-            BrowserDeviceAppearanceStore.shared.widgetLook = choice
+            BrowserDeviceAppearanceStore.shared.send(ChooseWidgetLook(look: choice))
         }
     }
 

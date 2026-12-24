@@ -19,8 +19,8 @@ struct BrowserFolderKind {
         removeTitle: "Remove from Folder", renameTitle: "Rename Folder", colorMenuTitle: "Folder Color…",
         convertTitle: "Convert to Group", convertSymbol: "rectangle.stack", saveTitle: "Move to Saved Tabs",
         deleteTitle: "Delete Folder", deleteSymbol: "trash", deleteRole: .destructive,
-        showsTabCounts: \.foldersShowTabCounts, showsHighlights: \.foldersAlwaysVisible,
-        showsBorders: \.foldersShowBorders, tintsTitle: \.foldersTintTitle)
+        showsTabCounts: \.folders.showsTabCounts, showsHighlights: \.folders.alwaysVisible,
+        showsBorders: \.folders.showsBorders, tintsTitle: \.folders.tintsTitle)
 
     /// A group: its name alone, open tabs only, closing to its header and the
     /// tab the window shows, and gone at once when ungrouped, since its tabs
@@ -32,8 +32,8 @@ struct BrowserFolderKind {
         removeTitle: "Remove from Group", renameTitle: "Rename Group", colorMenuTitle: "Group Color…",
         convertTitle: "Convert to Folder", convertSymbol: "folder", saveTitle: "Move to Saved Tabs as Folder",
         deleteTitle: "Ungroup", deleteSymbol: "rectangle.stack.badge.minus", deleteRole: nil,
-        showsTabCounts: \.groupsShowTabCounts, showsHighlights: \.groupsAlwaysVisible,
-        showsBorders: \.groupsShowBorders, tintsTitle: \.groupsTintTitle)
+        showsTabCounts: \.groups.showsTabCounts, showsHighlights: \.groups.alwaysVisible,
+        showsBorders: \.groups.showsBorders, tintsTitle: \.groups.tintsTitle)
 
     // MARK: - Variables
 
@@ -69,10 +69,10 @@ struct BrowserFolderKind {
     let deleteSymbol: String
     let deleteRole: ButtonRole?
     /// The appearance choices that draw it, on this device.
-    let showsTabCounts: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
-    let showsHighlights: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
-    let showsBorders: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
-    let tintsTitle: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
+    let showsTabCounts: KeyPath<BrowserDeviceAppearanceStore, Bool>
+    let showsHighlights: KeyPath<BrowserDeviceAppearanceStore, Bool>
+    let showsBorders: KeyPath<BrowserDeviceAppearanceStore, Bool>
+    let tintsTitle: KeyPath<BrowserDeviceAppearanceStore, Bool>
 
     // MARK: - Actions - Presentation
 

@@ -98,9 +98,9 @@ extension BrandColor: Hashable {
     }
 }
 
-/// A color as the device's appearance settings store it: its components,
+/// A color as an older release kept it in the device's appearance settings: its components,
 /// opaque unless it says.
-extension BrandColor: Codable {
+extension BrandColor: Decodable {
     private enum CodingKeys: String, CodingKey {
         case red
         case green
@@ -115,13 +115,5 @@ extension BrandColor: Codable {
             green: try container.decode(Double.self, forKey: .green),
             blue: try container.decode(Double.self, forKey: .blue),
             alpha: try container.decodeIfPresent(Double.self, forKey: .alpha) ?? 1)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(red, forKey: .red)
-        try container.encode(green, forKey: .green)
-        try container.encode(blue, forKey: .blue)
-        try container.encode(alpha, forKey: .alpha)
     }
 }

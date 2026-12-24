@@ -89,5 +89,5 @@ struct PinnedTabInteractionSurface: ViewModifier {
         (appearance.color ?? presentation?.accent ?? ownAccent ?? SpaceBranding.fallbackColor).color
     }
 
-    private var appearance: BrowserTabAppearance { BrowserDeviceAppearanceStore.shared.tabs }
+    private var appearance: TabAppearanceModel { BrowserDeviceAppearanceStore.shared.tabs }
 }

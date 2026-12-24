@@ -4,7 +4,7 @@ import Foundation
 /// length the person chose in Settings.
 ///
 /// The length is that of the spring a card grows on, in milliseconds,
-/// ``BrowserDeviceAppearanceStore/peekOpenDuration``; a card comes to rest,
+/// ``BrowserDeviceAppearanceStore/peekOpenLength``; a card comes to rest,
 /// and one going back into its link fades, in step with it. A length of
 /// zero puts the card in place at once, as Reduce Motion does.
 struct BrowserPeekPace: Equatable, Sendable {
@@ -19,7 +19,7 @@ struct BrowserPeekPace: Equatable, Sendable {
 
     /// The pace the person chose.
     @MainActor static var chosen: BrowserPeekPace {
-        BrowserPeekPace(milliseconds: BrowserDeviceAppearanceStore.shared.peekOpenDuration)
+        BrowserPeekPace(milliseconds: BrowserDeviceAppearanceStore.shared.peekOpenLength)
     }
 
     // MARK: - Variables

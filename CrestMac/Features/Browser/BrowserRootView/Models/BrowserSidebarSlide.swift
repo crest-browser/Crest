@@ -7,7 +7,7 @@ import SwiftUI
 /// slide — retreating, hiding, docking — stretches or shortens by the same
 /// factor. A length of zero puts the sidebar in place at once, as Reduce
 /// Motion does. The length itself, in milliseconds, is
-/// ``BrowserDeviceAppearanceStore/sidebarSlideDuration``.
+/// ``BrowserDeviceAppearanceStore/sidebarSlideLength``.
 struct BrowserSidebarSlide: Equatable, Sendable {
     // MARK: - Static Variables
 
@@ -18,7 +18,7 @@ struct BrowserSidebarSlide: Equatable, Sendable {
 
     /// The slide the person chose.
     @MainActor static var chosen: BrowserSidebarSlide {
-        BrowserSidebarSlide(milliseconds: BrowserDeviceAppearanceStore.shared.sidebarSlideDuration)
+        BrowserSidebarSlide(milliseconds: BrowserDeviceAppearanceStore.shared.sidebarSlideLength)
     }
 
     // MARK: - Variables

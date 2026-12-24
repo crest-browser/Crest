@@ -15,8 +15,10 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
     /// sets, which then scrolls.
     var body: some View {
         let display = Binding(
-            get: { appearance.spaceIcons },
-            set: { display in CrestMotion.perform(.styleChange) { appearance.chosenSpaceIcons = display } })
+            get: { appearance.shownSpaceIcons },
+            set: { display in
+                CrestMotion.perform(.styleChange) { appearance.send(ChooseSpaceIconDisplay(display: display)) }
+            })
         BrowserLayoutSettingsSection(title: "Look") {
             Picker("Look", selection: display) {
                 ForEach(SpaceIconDisplay.all, id: \.self) { choice in
@@ -26,13 +28,15 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
             .pickerStyle(.segmented)
             .labelsHidden()
         }
-        if !appearance.spaceIcons.showsDots || editing.form?.isRail == true {
+        if !appearance.shownSpaceIcons.showsDots || editing.form?.isRail == true {
             BrowserLayoutIconSizeSetting(editing: editing)
         }
-        if !appearance.spaceIcons.showsDots {
+        if !appearance.shownSpaceIcons.showsDots {
             let sizing = Binding(
                 get: { appearance.spaceIconSizing },
-                set: { sizing in CrestMotion.perform(.styleChange) { appearance.spaceIconSizing = sizing } })
+                set: { sizing in
+                    CrestMotion.perform(.styleChange) { appearance.send(ChooseSpaceIconSizing(sizing: sizing)) }
+                })
             let fixed = !appearance.spaceIconSizing.fitsStrip
             BrowserLayoutSettingsSection(
                 title: "Spaces",
@@ -55,7 +59,7 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
     /// The fixed size, over the core's range for it in its steps.
     @ViewBuilder private var scaleSlider: some View {
         let number = AppearanceNumber.spaceIconScale
-        let value = Binding(get: { appearance.spaceIconScale }, set: { appearance.spaceIconScale = $0 })
+        let value = appearance.binding(appearance.spaceIconScale) { SetAppearanceNumber(number: number, value: $0) }
         if let step = number.step {
             Slider(value: value, in: number.minimum...number.maximum, step: step) { Text("Space Size") }
                 .labelsHidden()
