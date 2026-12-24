@@ -168,7 +168,7 @@ struct BrowserGettingStartedPracticeWindow: View {
             keysNote([.focusPreviousSplitCard, .focusNextSplitCard])
             Divider()
             Text(
-                "To focus by hovering, enable Focus Follows Mouse in Split View in Settings → General. Shortcuts can also be changed in Settings."
+                "To focus by hovering, turn on Focus follows pointer under Split View in Settings → Tabs. Shortcuts can also be changed in Settings."
             )
             .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
