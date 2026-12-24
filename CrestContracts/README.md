@@ -198,8 +198,8 @@ alone. A link routed to a locked Space opens in a Quick Window on an unlocked
 one with `SubstitutesForLockedSpace`, or nowhere when every Space is locked.
 `RouteLocalDocument` answers the same for a document, which opens in the Space
 on screen. `LinkNavigation` answers what following a
-link from a page does. `PresentPage` and `NormalizeBranding` answer page
-surfaces and branding range rules.
+link from a page does. `PresentPage` answers page surfaces, and
+`EditedLook` a look with an edit made to it, within the branding range rules.
 
 Window state is device-local and never enters the session. The
 `OpenWindow`, `CloseWindow`, `ShowSpace`, `ShowTab`, `DismissShownTab`,

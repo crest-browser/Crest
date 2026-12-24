@@ -178,7 +178,7 @@ public sealed class SpaceHouse {
 
     #region Actions - Starting
 
-    /// Whether `branding` still wears this house's look unchanged, as the Mac's `SpaceHouse.isWorn(by:)`.
+    /// Whether `branding` still wears this house's look unchanged.
     internal bool IsWorn(SpaceBranding branding) {
         ArgumentNullException.ThrowIfNull(branding);
         var crest = branding.Crest with { StartingPresetId = null };

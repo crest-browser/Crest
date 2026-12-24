@@ -64,7 +64,7 @@ with its domain and application, which keep folders and namespaces of their own
 
 - **Intents** change state (`OpenTab`, `ChooseSiteEngine`).
 - **Queries** answer without changing it (`PaletteMatches`, `SiteDecision`).
-  A query that needs no session, such as `LaunchIsolation` or `NormalizeBranding`,
+  A query that needs no session, such as `LaunchIsolation` or `EditedLook`,
   is a `StandaloneQuery`, which `crest_core_answer` answers without an app.
 - **Changes** carry the state an intent or the core's own work produced
   (`TabsChanged`, `EnginesChanged`), or name an event the UI reacts to
