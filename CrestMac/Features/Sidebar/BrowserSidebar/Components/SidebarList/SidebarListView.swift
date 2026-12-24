@@ -538,7 +538,7 @@ final class SidebarListView: NSView {
             let staying = Set(snapshot.entries.map(\.id))
             for entry in entries where entry.isCarried(by: carrying) && !staying.contains(entry.id) {
                 guard let cell = cells.removeValue(forKey: entry.id) else { continue }
-                recycle(cell)
+                release(cell)
             }
         }
         // The rows a lift carried that landed glide on from the slot they
@@ -925,6 +925,17 @@ final class SidebarListView: NSView {
         spare[kind, default: []].append(cell)
     }
 
+    /// Lets go of `cell`, whose entry left the list. A folder or a split goes
+    /// for good rather than to the pool: put away, it would still draw the
+    /// rows inside it, whose places would go on taking the presses and drops
+    /// meant for the rows now there.
+    private func release(_ cell: SidebarListCell<SidebarListRow>) {
+        switch cell.reuseKind {
+        case .folder, .split: cell.removeFromSuperview()
+        case .tab, .other: recycle(cell)
+        }
+    }
+
     /// Fades `cell` out where it lies when `animated`, shown only down to the
     /// top of the row `below` it as that glides, or else lets go of it.
     private func depart(
@@ -932,7 +943,7 @@ final class SidebarListView: NSView {
         along spring: Spring, step: TimeInterval
     ) {
         guard animated else {
-            recycle(cell)
+            release(cell)
             return
         }
         departing.append(cell)
@@ -948,7 +959,7 @@ final class SidebarListView: NSView {
             try? await Task.sleep(for: .seconds(duration))
             guard let self, let cell, let index = departing.firstIndex(where: { $0 === cell }) else { return }
             departing.remove(at: index)
-            recycle(cell)
+            release(cell)
         }
     }
 
