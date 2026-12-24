@@ -41,9 +41,12 @@ struct BrowserSettingsSidebar: View {
                 .browserNativeScrollState(tabState.sidebarScroll)
                 // A page may be picked from elsewhere, such as the command
                 // palette, and a search gives the picked row back as it ends.
+                // While one is typed, the list stays on its first results.
                 .onAppear { revealSelection(reader) }
                 .onChange(of: navigation.selection.row) { revealSelection(reader) }
-                .onChange(of: navigation.query) { revealSelection(reader) }
+                .onChange(of: navigation.query.isEmpty) { _, hasEnded in
+                    if hasEnded { revealSelection(reader) }
+                }
             }
         }
         .background(CrestBrandTheme.canvas)
