@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "space-switcher-arrows-after-new-space",
+      "category": "fixed",
+      "message": "The Space switcher’s arrows point to the Spaces past each end again after you make a new Space, and the new Space shows whole.",
+      "platforms": ["mac"]
+    }
+  ]
+}

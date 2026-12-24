@@ -21,7 +21,8 @@ struct PlatformSpacePickerPresentation: NSViewRepresentable {
     func updateNSView(_ view: SpacePickerPresentationView, context: Context) {
         view.update(
             presentation: presentation, style: style, spaces: spaces,
-            selectedSpaceID: selectedSpaceID, frames: frames, drawsHighlight: drawsHighlight)
+            selectedSpaceID: selectedSpaceID, frames: frames, drawsHighlight: drawsHighlight,
+            lane: context.environment.spacePickerLane, layoutDirection: context.environment.layoutDirection)
     }
 
     static func dismantleNSView(_ view: SpacePickerPresentationView, coordinator: ()) {
@@ -30,7 +31,7 @@ struct PlatformSpacePickerPresentation: NSViewRepresentable {
 }
 
 @MainActor
-final class SpacePickerPresentationView: NSView {
+final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
 
     /// The soft highlight across the group of the selected Space, under the
     /// selector.
@@ -40,6 +41,13 @@ final class SpacePickerPresentationView: NSView {
     private var presentation: SpacePagerPresentation?
     private var style = CrestSpaceIconPickerStyle.compact
     private weak var clipView: NSClipView?
+    /// Hears which Spaces the lane hides at each end, and the direction its
+    /// Spaces run in.
+    private weak var lane: SpacePickerLane?
+    private var layoutDirection = LayoutDirection.leftToRight
+    private var laneSettlingScheduled = false
+    /// Whether the lane took another width since it last settled.
+    private var centersOnceSettled = false
     private var spaceIDs: [UUID] = []
     private var frames: [UUID: CGRect] = [:]
     /// The selector's color over each Space's sidebar, and the group
@@ -91,6 +99,59 @@ final class SpacePickerPresentationView: NSView {
         keepSelectionInView()
     }
 
+    @objc private func laneDidScroll(_ notification: Notification) {
+        settleLaneSoon()
+    }
+
+    /// Reads the lane once whatever moves it is done, so the reading is of
+    /// where the lane came to rest and never of a step on the way there. As
+    /// it widens what the lane scrolls, SwiftUI may set where the lane stands
+    /// after the shown Space was centered, so that is done again here.
+    private func settleLaneSoon() {
+        guard !laneSettlingScheduled else { return }
+        laneSettlingScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            laneSettlingScheduled = false
+            if centersOnceSettled {
+                centersOnceSettled = false
+                centerSelection()
+            }
+            readLane()
+        }
+    }
+
+    /// Tells the picker's arrows which Spaces the lane hides at each end.
+    private func readLane() {
+        guard let lane, let clipView, let document = clipView.documentView,
+            let segment = spaceIDs.first.flatMap({ frames[$0] }), segment.width > 0
+        else { return }
+        // The native lane counts from its left, and the Spaces from its
+        // leading end.
+        var visible = clipView.bounds.offsetBy(dx: -document.bounds.minX, dy: 0)
+        if layoutDirection == .rightToLeft { visible.origin.x = document.bounds.width - visible.maxX }
+        lane.read(
+            BrowserSpacePickerOverflow(
+                visibleRect: visible, contentWidth: document.bounds.width, spaceCount: spaceIDs.count,
+                segmentWidth: segment.width, style: style))
+    }
+
+    /// Scrolls the lane until the Space at `index` stands at its `edge`.
+    func bring(_ index: Int, to edge: HorizontalEdge, animation: Animation?) {
+        guard let clipView, let document = clipView.documentView, spaceIDs.indices.contains(index),
+            let frame = frames[spaceIDs[index]]
+        else { return }
+        let segment = document.convert(frame, from: self)
+        let atLeft = (edge == .leading) == (layoutDirection == .leftToRight)
+        let minimum = document.bounds.minX
+        let maximum = max(minimum, document.bounds.maxX - clipView.bounds.width)
+        let offset = min(maximum, max(minimum, atLeft ? segment.minX : segment.maxX - clipView.bounds.width))
+        guard let animation else { return scroll(to: offset) }
+        NSAnimationContext.animate(animation) {
+            clipView.animator().setBoundsOrigin(CGPoint(x: offset, y: clipView.bounds.minY))
+        }
+    }
+
     /// Centers the shown Space again once the lane, or what it scrolls, has
     /// another width.
     private func keepSelectionInView() {
@@ -99,6 +160,12 @@ final class SpacePickerPresentationView: NSView {
         guard lastViewportWidth != clipView.bounds.width || lastContentWidth != contentWidth else { return }
         lastViewportWidth = clipView.bounds.width
         lastContentWidth = contentWidth
+        centersOnceSettled = true
+        centerSelection()
+        settleLaneSoon()
+    }
+
+    private func centerSelection() {
         needsInitialPosition = true
         if let snapshot = lastSnapshot, snapshot.phase == .idle {
             receive(snapshot)
@@ -107,7 +174,9 @@ final class SpacePickerPresentationView: NSView {
 
     private func follow(_ clipView: NSClipView?) {
         guard self.clipView !== clipView else { return }
-        NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
+        for name in [NSView.frameDidChangeNotification, NSView.boundsDidChangeNotification] {
+            NotificationCenter.default.removeObserver(self, name: name, object: nil)
+        }
         self.clipView = clipView
         guard let clipView else { return }
         for view in [clipView, clipView.documentView].compactMap(\.self) {
@@ -115,17 +184,24 @@ final class SpacePickerPresentationView: NSView {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(laneDidResize), name: NSView.frameDidChangeNotification, object: view)
         }
+        clipView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(laneDidScroll), name: NSView.boundsDidChangeNotification, object: clipView)
     }
 
     func update(
         presentation: SpacePagerPresentation, style: CrestSpaceIconPickerStyle, spaces: [BrowserSpaceIdentity],
-        selectedSpaceID: UUID?, frames: [UUID: CGRect], drawsHighlight: Bool
+        selectedSpaceID: UUID?, frames: [UUID: CGRect], drawsHighlight: Bool, lane: SpacePickerLane?,
+        layoutDirection: LayoutDirection
     ) {
         if self.presentation !== presentation {
             disconnect()
             self.presentation = presentation
         }
         self.style = style
+        self.lane = lane
+        lane?.mover = self
+        self.layoutDirection = layoutDirection
         // The layers keep their places as the pager moves; only whether
         // they show changes.
         layer?.opacity = drawsHighlight ? 1 : 0
@@ -155,6 +231,7 @@ final class SpacePickerPresentationView: NSView {
             drawHighlight(at: CGFloat(index))
         }
         connectSoon()
+        settleLaneSoon()
     }
 
     private func connectSoon() {
