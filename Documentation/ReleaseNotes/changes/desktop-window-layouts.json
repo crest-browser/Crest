@@ -9,7 +9,7 @@
     {
       "id": "desktop-layout-editor",
       "category": "new",
-      "message": "Arrange the window yourself with Edit Layout: drag buttons, tabs, the address field and Spaces to any edge, resize them, and undo what you don't like.",
+      "message": "Arrange the window yourself with Customize Layout: drag buttons, tabs, the address field and Spaces to any edge, resize them, and undo what you don't like.",
       "platforms": ["windows", "linux"]
     },
     {

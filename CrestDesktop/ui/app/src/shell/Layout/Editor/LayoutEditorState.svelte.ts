@@ -1,9 +1,17 @@
 import { SpecialKey } from "../../../core/SpecialKey";
+import { SurfaceFocus } from "../../SurfaceFocus";
 import { LayoutEditorKeys } from "./LayoutEditorKeys";
 import type { LayoutEditorSession } from "./LayoutEditorSession.svelte";
 
 /** Whether a window's layout editor stands over it, which Customize Layout opens and Done closes. */
 export class LayoutEditorState {
+    // #region Static Variables
+
+    /** The editor's own surface, which a flyout of its settings floats over. */
+    private static readonly surface = ".layout-editor";
+
+    // #endregion
+
     // #region Variables
 
     private presented = $state(false);
@@ -48,6 +56,7 @@ export class LayoutEditorState {
     public captureKey(event: KeyboardEvent, isCovered: boolean): void {
         const { keys } = this;
         if (!this.presented || !keys || isCovered || event.defaultPrevented) return;
+        if (SurfaceFocus.isOver(LayoutEditorState.surface)) return;
         if (LayoutEditorState.typesInto(event) && !SpecialKey.escape.matches(event)) return;
         if (!keys.take(event)) return;
         event.preventDefault();

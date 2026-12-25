@@ -55,8 +55,9 @@
 }
 
 /* The window's own chrome waits out of sight; the caption buttons stay. */
-.browser-window.layout-editing > :not(.layout-editor, .space-banner, .title-bar, .fullscreen-disclosure),
-.browser-window.layout-editing > .title-bar > :not(.window-controls) {
+.browser-window.layout-editing
+    > :not(.layout-editor, .space-banner, .title-bar, .fullscreen-disclosure, :has(> .crest-popover)),
+.browser-window.layout-editing > .title-bar > :not(.title-bar-controls) {
     opacity: 0 !important;
     pointer-events: none !important;
 }
@@ -1023,11 +1024,11 @@
 
 .layout-action-list h4 {
     padding: 6px 8px 2px;
-    color: var(--crest-secondary-ink);
+    color: var(--prompt-ink-secondary);
     font: var(--crest-type-note);
 }
 
-.layout-editor .layout-action-list button {
+.layout-action-list button {
     display: flex;
     flex: none;
     align-items: center;
@@ -1037,6 +1038,6 @@
     border-radius: 6px;
 }
 
-.layout-editor .layout-action-list button:hover {
-    background: rgb(var(--primary-rgb) / var(--crest-opacity-hover));
+.layout-action-list button:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--prompt-ink) calc(var(--crest-opacity-hover) * 100%), transparent);
 }
