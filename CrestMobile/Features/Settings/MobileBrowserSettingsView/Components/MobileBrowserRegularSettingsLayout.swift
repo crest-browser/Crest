@@ -22,6 +22,7 @@ struct MobileBrowserRegularSettingsLayout: View {
     let showsListBesidePage: Bool
     let dismiss: (() -> Void)?
 
+    @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     /// The columns the system last chose for itself, as it does when the
     /// device turns, until the room Settings has takes the choice back.
     @State private var systemColumns: NavigationSplitViewVisibility?
@@ -76,18 +77,48 @@ struct MobileBrowserRegularSettingsLayout: View {
                 if showsListBesidePage, state.path.isEmpty { state.show(destination) }
             }
         )
+        // The window's controls across its top cover all of this page's own bar.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !showsListBesidePage, controlPlacement.carriesControlsInTopBar {
+                titleBack(from: destination)
+                    .padding(.horizontal, CrestSpacing.extraLarge)
+                    .background(.bar)
+            }
+        }
         .navigationTitle(Text(destination.title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !showsListBesidePage {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Back", systemImage: "chevron.backward") {
-                        CrestMotion.perform(.navigation) { state.showList() }
+                // Down a side toolbar the item would lie under the window's own
+                // controls, so there the page's title leads back.
+                if controlPlacement.runsDownSide {
+                    ToolbarItem(placement: .principal) { titleBack(from: destination) }
+                } else {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Back", systemImage: "chevron.backward", action: showList)
                     }
                 }
             }
             MobileBrowserSettingsToolbar(dismiss: dismiss)
         }
+    }
+
+    /// The page's title, which leads back to the list.
+    private func titleBack(from destination: BrowserSettingsDestination) -> some View {
+        Button(action: showList) {
+            Label(destination.title, systemImage: "chevron.backward")
+                .labelStyle(.titleAndIcon)
+                .font(.headline)
+                .frame(minHeight: CrestLayout.minimumHitTarget)
+                .contentShape(.rect)
+        }
+        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel(Text("Back"))
+    }
+
+    private func showList() {
+        CrestMotion.perform(.navigation) { state.showList() }
     }
 
     private var list: some View {
