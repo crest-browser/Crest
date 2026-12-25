@@ -6,6 +6,12 @@ import SwiftUI
 /// A docked sidebar wears none of it but keeps the same clip at no radius, so
 /// the native Space pager under it is never rebuilt as the sidebar changes
 /// between docked and floating.
+///
+/// Everything the card wears is part of it for as long as it is a card, so
+/// it moves with the card in every slide: the shadow comes and goes by its
+/// strength, `lift`, rather than by being added and taken away. A view added
+/// or taken away while the card slides would stand at the card's resting
+/// place, fading, while the card moved past it.
 struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
     // MARK: - Variables
 
@@ -15,11 +21,13 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
     /// by side on a Space's colour, as the Space manager lays them, stand
     /// without it, where a light rim would ring a dark card.
     let showsBorder: Bool
+    /// How much of its shadow the card casts, from none to all of it.
+    let lift: Double
+    let cornerRadius: CGFloat
     let backdrop: Backdrop
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(
-            cornerRadius: isFloating ? BrowserSidebarPresentation.floatingCardCornerRadius : 0, style: .continuous)
+        RoundedRectangle(cornerRadius: isFloating ? cornerRadius : 0, style: .continuous)
     }
 
     /// How far inside the card's edge the shape casting its shadow stops, so
@@ -38,11 +46,15 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
     // MARK: - Initializers
 
     init(
-        isFloating: Bool = true, showsShadow: Bool, showsBorder: Bool = true, @ViewBuilder backdrop: () -> Backdrop
+        isFloating: Bool = true, showsShadow: Bool, showsBorder: Bool = true, lift: Double = 1,
+        cornerRadius: CGFloat = BrowserSidebarPresentation.floatingCardCornerRadius,
+        @ViewBuilder backdrop: () -> Backdrop
     ) {
         self.isFloating = isFloating
         self.showsShadow = showsShadow
         self.showsBorder = showsBorder
+        self.lift = lift
+        self.cornerRadius = cornerRadius
         self.backdrop = backdrop()
     }
 
@@ -51,7 +63,17 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                if isFloating { backdrop }
+                if isFloating {
+                    // On at once when a docked sidebar lifts into a card, so
+                    // the page sliding in under it never shows through; once
+                    // docked, it fades into the window's own backdrop. It
+                    // fades as one layer: faded layer by layer, the window's
+                    // colour at its base would show through the Space's
+                    // colours over it halfway through the fade.
+                    backdrop
+                        .compositingGroup()
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(settleAnimation)))
+                }
             }
             // A docked sidebar's list runs on under the bottom safe area, into
             // the display's corner, as the page beside it does; a floating
@@ -70,7 +92,7 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
                     shape
                         .inset(by: Self.shadowBackingInset)
                         .fill(Self.shadowBackingColor)
-                        .crestElevation(.floatingSidebar, scale: 1)
+                        .crestElevation(.floatingSidebar, scale: lift)
                         .allowsHitTesting(false)
                 }
             }
@@ -85,5 +107,12 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
                 }
             }
             .contentShape(.interaction, shape)
+    }
+
+    /// How the backdrop gives way to the window's own once the card has
+    /// docked: the window's backdrop wears the same colours, so a short fade
+    /// is all that changes.
+    private var settleAnimation: Animation {
+        CrestMotion.sidebarDockAttachment
     }
 }

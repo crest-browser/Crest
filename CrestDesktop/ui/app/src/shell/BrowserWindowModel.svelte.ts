@@ -18,6 +18,7 @@ import type { TabPictures } from "../switcher/TabPictures";
 import { ReleasePages } from "../updates/ReleasePages";
 import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { WindowClipboard } from "../WindowClipboard";
+import { WindowNotices } from "../WindowNotices";
 import { ClearUndo } from "./ClearUndo";
 import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
@@ -207,6 +208,17 @@ export class BrowserWindowModel implements CardHost {
         return this.palette.isOpen;
     }
 
+    /** Whether anything but a Peek, which previews its own links, stands over the pages. */
+    public get overlaid(): boolean {
+        return Boolean(
+            this.palette.isOpen ||
+            this.recentTabs.held ||
+            this.windowSidebar.dialog ||
+            this.menus.showsMenu ||
+            this.windowQuestions.current,
+        );
+    }
+
     /** Whether the workspace is private. */
     public get isPrivate(): boolean {
         return this.projection.isPrivate;
@@ -225,18 +237,6 @@ export class BrowserWindowModel implements CardHost {
     /** The workspace’s Spaces in pager order. */
     public get spaces(): CardHost["spaces"] {
         return this.projection.spaces;
-    }
-
-    /** The visible profile whose completed files can be named in a notice. */
-    public get downloadNoticeProfileId(): string | null {
-        const shown = this.projection.space;
-        if (!shown || this.isPrivate) return null;
-        const spaces = [...this.session.state.workspaces.values()]
-            .filter((workspace) => !workspace.kind.isPrivate)
-            .flatMap((workspace) => [...workspace.spaces.values()]);
-        return spaces.some((space) => space.profileId === shown.profileId && this.projection.isLocked(space))
-            ? null
-            : shown.profileId;
     }
 
     /** Downloads from the core read model, which drive the flights. */
@@ -273,6 +273,7 @@ export class BrowserWindowModel implements CardHost {
             };
         });
         const windowPeek = new WindowPeek(opened, contents);
+        windowSidebar.tabCover = windowPeek;
         const recentTabs = new RecentTabHold(opened);
         const pageFinds = new WindowFindPages(opened);
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
@@ -280,6 +281,17 @@ export class BrowserWindowModel implements CardHost {
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         this.pagePlacement = new WindowPagePlacement(projection);
         new WindowPictureInPicture(projection);
+        // What says a file finished goes once the window leaves the file's Space, or that Space locks.
+        const namedProfileId = $derived.by(() => {
+            const profileId = projection.space?.profileId;
+            return profileId && !downloads.isLocked(profileId) ? profileId : null;
+        });
+        $effect(() => {
+            const profileId = namedProfileId;
+            return () => {
+                if (profileId) WindowNotices.shared.dismiss(profileId);
+            };
+        });
         const pageZoom = new PageZoom(opened, {
             get livePageIds() {
                 const pageId = windowPeek.commandPageId;
@@ -383,6 +395,7 @@ export class BrowserWindowModel implements CardHost {
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
+        const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {
                 return projection.space?.id ?? null;
@@ -391,13 +404,7 @@ export class BrowserWindowModel implements CardHost {
                 return projection.shownTabId;
             },
             get overlayActive() {
-                return Boolean(
-                    palette.isOpen ||
-                    recentTabs.held ||
-                    windowSidebar.dialog ||
-                    windowMenus.showsMenu ||
-                    windowQuestions.current,
-                );
+                return model.overlaid;
             },
         });
         new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [

@@ -75,6 +75,12 @@ internal sealed class SettingsPageContext {
     /// for a Space on its own.
     internal SpaceState? SharingPrimary => Session.GroupOf(Space.Id) is { Members.Count: > 1 } group ? group.Primary : null;
 
+    /// Whether each Space has a page of its own in Settings, which holds its
+    /// lock, the way into Autofill and where its downloads go. Where Spaces
+    /// have none, as on iPhone and iPad, the platform lays those out beside
+    /// what the core describes.
+    internal bool SpacesHavePages => Platform.ListsSpacesInSettings;
+
     /// The choices the shown Space keeps for sites, its group's.
     internal IReadOnlyList<SitePermissionRecordState> SpacePermissions => spacePermissions;
 

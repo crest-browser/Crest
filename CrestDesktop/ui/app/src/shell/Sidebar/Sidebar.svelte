@@ -44,7 +44,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { SidebarChromeLabel } from "@crest/contracts";
+    import { BrowserCommand, SidebarChromeLabel } from "@crest/contracts";
 
     import { Presence } from "../../animation/Presence";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
@@ -172,7 +172,13 @@
     {#if !practice && showsNavigation}
         <div class="sidebar-toolbar" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
             <span class="window-drag"></span>
-            <NavigationButtons {browsing} menus={model.menus.presenter} windowId={session.windowId} {page} />
+            <NavigationButtons
+                {browsing}
+                menus={model.menus.presenter}
+                windowId={session.windowId}
+                {page}
+                keysActHere={model.owner.pageKeysActOnShownTab}
+            />
         </div>
     {/if}
     {#if !practice && addressInSidebar}
@@ -184,7 +190,7 @@
              keep their place while they slide, as the Mac's sidebar chrome swaps them. -->
             {#if model.utilities?.surface}
                 <div class="address-layer" transition:Presence.transition={model.addressSwap}>
-                    <LibrarySearch {session} presentation={model.utilities} menus={model.menus.presenter} {space} />
+                    <LibrarySearch presentation={model.utilities} {space} />
                 </div>
             {:else}
                 <div class="address-layer" transition:Presence.transition={model.addressSwap}>
@@ -196,6 +202,7 @@
                         worn={model.wornSpace}
                         {page}
                         tab={model.shownTab}
+                        pageKeysActHere={model.owner.pageKeysActOnShownTab}
                     />
                 </div>
             {/if}
@@ -221,7 +228,12 @@
             <LibraryButton presentation={utilities} menus={model.menus.presenter} {corner} />
         {/snippet}
         {#snippet dockButton()}
-            <ChromeButton symbol={model.dockButtonSymbol} label={model.dockButtonLabel} onClick={onToggleDock} />
+            <ChromeButton
+                symbol={model.dockButtonSymbol}
+                label={model.dockButtonLabel}
+                command={BrowserCommand.toggleSidebar}
+                onClick={onToggleDock}
+            />
         {/snippet}
         <SpaceSwitcher
             {spaces}
@@ -318,13 +330,13 @@
                 inSplit={false}
                 selected={tab.id === shownTabId}
                 renaming={false}
-                row={null}
+                rowId={null}
                 marked={false}
                 held={false}
                 announcedSelected={tab.id === shownTabId}
                 lifted={false}
                 insertsBefore={false}
-                aimedAround={false}
+                drop={null}
                 onPress={(event) => model.pressPreviewRow(tab.id, event)}
                 canActivate={(event) => model.activatesRow(event)}
                 onSelect={(event) => model.activatePreviewRow(tab.id, event)}

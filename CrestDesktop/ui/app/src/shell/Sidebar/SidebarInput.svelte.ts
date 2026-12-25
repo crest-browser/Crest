@@ -1,11 +1,11 @@
 import { untrack } from "svelte";
 
 import {
+    BrowserCommand,
     CollapseFolder,
     type FolderState,
     type SelectedTabs,
     SelectionMenuAction,
-    ShortcutCommand,
     ShowTab,
 } from "@crest/contracts";
 
@@ -17,6 +17,7 @@ import { type Landing, SidebarLift } from "./SidebarLift.svelte";
 import { SidebarLiftReach } from "./SidebarLiftReach";
 import type { SidebarMenus } from "./SidebarMenus";
 import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
+import { SidebarSelectionMotion } from "./SidebarSelectionMotion";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
 /** The mounted sidebar's input, as in the Mac's BrowserTabSelectionMonitor. */
@@ -63,6 +64,20 @@ export class SidebarInput {
         return shown ? SidebarItem.tab(shown) : null;
     }
 
+    /** What Close closes while the selection has the keyboard and holds more than the shown tab, or null. */
+    private get closable(): string[] | null {
+        if (!this.hasKeyboard()) return null;
+        const selection = this.sidebar.selection;
+        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
+        const picks = item ? selection.pickedWith(item) : null;
+        return picks?.length === 1 && picks[0] === this.active ? null : picks;
+    }
+
+    /** Whether the selection stands in front of the tab, so Close closes it first. */
+    public get standsInFront(): boolean {
+        return this.closable !== null;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -85,11 +100,16 @@ export class SidebarInput {
         this.liftRevision = null;
         this.shaken = $state.raw<ReadonlySet<string>>(new Set());
         this.drag = new SidebarLift(session, sidebar, this, reach);
-        this.motion = new SidebarRowMotion(session, sidebar, this.drag);
+        this.motion = new SidebarRowMotion(
+            session,
+            sidebar,
+            this.drag,
+            reach.selects ? new SidebarSelectionMotion() : null,
+        );
         if (reach.selects) {
             $effect(() => this.listen());
             $effect(() => {
-                const lifting = this.drag.lift !== null;
+                const lifting = this.drag.current !== null;
                 untrack(() => SpacePager.shared.setLocked(lifting));
             });
         }
@@ -139,7 +159,7 @@ export class SidebarInput {
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */
     public activates(event: MouseEvent | KeyboardEvent): boolean {
-        return !event.ctrlKey && !event.shiftKey && !this.drag.suppressesActivation;
+        return !event.ctrlKey && !event.shiftKey && this.drag.activates(event);
     }
 
     /** Shows a tab and quietly selects the corresponding visible unit. */
@@ -208,6 +228,7 @@ export class SidebarInput {
     // #region Actions - Keys
 
     private listen(): () => void {
+        this.sidebar.input = this;
         const keydown = (event: KeyboardEvent): void => {
             if (event.defaultPrevented) return;
             if (
@@ -233,16 +254,14 @@ export class SidebarInput {
         };
         const command = (event: Event): void => {
             if (!(event instanceof SidebarCommand) || event.defaultPrevented) return;
-            const taken =
-                (event.command === ShortcutCommand.closeTabOrWindow && this.takeClose()) ||
-                (event.keys !== null && this.takeKey(event.keys));
-            if (taken) event.preventDefault();
+            if (event.keys !== null && this.takeKey(event.keys)) event.preventDefault();
         };
         window.addEventListener("keydown", keydown, true);
         window.addEventListener("pointerdown", pointer, true);
         window.addEventListener(SidebarCommand.eventName, command);
         document.addEventListener("focusin", focus);
         return () => {
+            if (this.sidebar.input === this) this.sidebar.input = null;
             window.removeEventListener("keydown", keydown, true);
             window.removeEventListener("pointerdown", pointer, true);
             window.removeEventListener(SidebarCommand.eventName, command);
@@ -270,7 +289,7 @@ export class SidebarInput {
         if (key.alt) return false;
         const keys = SidebarInput.keys;
         const selection = this.sidebar.selection;
-        if (key.code === keys.escape && this.drag.lift) {
+        if (key.code === keys.escape && this.drag.current) {
             selection.clear();
             return false;
         }
@@ -331,15 +350,10 @@ export class SidebarInput {
         return item !== undefined && this.sidebar.selection.position(item) >= 0 ? item : undefined;
     }
 
-    private takeClose(): boolean {
-        if (!this.hasKeyboard()) return false;
-        const selection = this.sidebar.selection;
-        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
-        if (!item) return false;
-        const picks = selection.pickedWith(item);
-        if (!picks || (picks.length === 1 && picks[0] === this.active)) return false;
-        void this.menus.actOnSelection(picks, SelectionMenuAction.archive);
-        return true;
+    /** Closes what is selected together, as the selection's own Archive does, while it stands in front. */
+    public closeSelection(): void {
+        const picks = this.closable;
+        if (picks) void this.menus.actOnSelection(picks, SelectionMenuAction.archive);
     }
 
     private batch(item: string, action: SelectionMenuAction): boolean {

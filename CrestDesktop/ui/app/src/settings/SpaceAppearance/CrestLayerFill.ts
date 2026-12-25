@@ -11,8 +11,8 @@ import { EditedFill } from "./EditedFill";
 import type { LookEditor } from "./LookEditor.svelte";
 
 /**
- * One of a crest's color layers, as the Mac's `BrowserCrestForgeColors`
- * swatch edits it: the layer as the core shows it for the look
+ * One of a crest's color layers, as the Mac's `BrowserCrestForgeStage`
+ * edits it: the layer as the core shows it for the look
  * (`LookChoices`' crest layers, with its caption, whether the crest draws it
  * and the step that adds it), and a popover step handed on as a
  * `CrestLayerFillEdit`.
@@ -75,7 +75,7 @@ export class CrestLayerFill extends EditedFill {
     // #region Actions - Editing
 
     public commit(fill: ColorFill): void {
-        this.editor.editDragging(CrestLayerFillEdit({ layer: this.layer, fill }));
+        this.editor.editDragging(CrestLayerFillEdit({ layer: this.layer, fill }), this.layer);
     }
 
     public changeTexture(): void {

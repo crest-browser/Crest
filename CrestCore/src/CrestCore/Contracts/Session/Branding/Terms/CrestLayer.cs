@@ -1,9 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// A part of a crest that wears a color of its own, as the Mac's `BrowserCrestForgeLayer`. Each
-/// layer knows its entry in a layered crest palette, its role when the crest follows the Space's colors,
-/// how to read and write its index on a crest, whether the crest draws it, and the step and hint that
-/// enable it.
+/// A part of a crest that wears a color of its own. Each layer knows its entry in a layered crest
+/// palette, its role when the crest follows the Space's colors, how to read and write its index on a
+/// crest, whether the crest draws it, and the step and hint that enable it.
 public sealed class CrestLayer {
     #region Static Variables
 
@@ -133,8 +132,7 @@ public sealed class CrestLayer {
             : new StudioLabelText(StudioLabel.ChooseCrest);
     }
 
-    /// The fill this layer wears in `look`: a plain icon's figure wears the Accent, as the Mac's
-    /// `SpaceBranding.forgeFill(of:)`.
+    /// The fill this layer wears in `look`: a plain icon's figure wears the Accent.
     internal ColorFill Fill(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
         return look.IconStyle == SpaceIconStyle.SimpleSymbol && IsIconFigure
@@ -142,7 +140,7 @@ public sealed class CrestLayer {
             : look.CrestEntryFill(index(look.Crest));
     }
 
-    /// `look` with this layer painted `fill`, as the Mac's `SpaceBranding.setForgeFill(_:of:)`.
+    /// `look` with this layer painted `fill`.
     internal SpaceBranding Setting(SpaceBranding look, ColorFill fill) {
         ArgumentNullException.ThrowIfNull(look);
         ArgumentNullException.ThrowIfNull(fill);

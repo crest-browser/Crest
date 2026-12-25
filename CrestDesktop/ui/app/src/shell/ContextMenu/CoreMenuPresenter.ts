@@ -7,6 +7,7 @@ import {
     type MenuChoice,
     type MenuRow,
     type Query,
+    type Rejection,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
@@ -27,7 +28,8 @@ export type MenuQuestion = {
 /** Whether a captured context may still send a choice. */
 export interface MenuChoiceScope {
     readonly isCurrent: boolean;
-    didChoose?(choice: MenuChoice): void;
+    /** The row's choice was sent, and `refusal` answers why the core turned it down, or null once it took it. */
+    didChoose?(choice: MenuChoice, refusal: Promise<Rejection | null>): void;
 }
 
 /** What a choice is sent with: the window's context as the command runs (`WindowCommandContext`). */
@@ -61,9 +63,14 @@ export class CoreMenuPresenter {
         return this.layer.isOpen;
     }
 
+    /** The window and page a command would act on now, which a menu that lists commands asks with. */
+    public get commandContext(): CommandContext {
+        return this.context.current();
+    }
+
     /** Which way the window reads, which a menu that steps left and right asks with. */
     public get layoutDirection(): InterfaceLayoutDirection {
-        return this.context.current().layoutDirection;
+        return this.commandContext.layoutDirection;
     }
 
     // #endregion
@@ -160,11 +167,18 @@ export class CoreMenuPresenter {
      * reaches here means the row had nothing to do.
      */
     public choose(choice: MenuChoice): void {
-        void this.session.core
-            .send(ChooseMenuEntry({ choice, context: this.context.current() }))
-            .catch((error: unknown) => {
-                if (!(error instanceof CoreRejection)) throw error;
-            });
+        void this.send(choice);
+    }
+
+    /** Sends `choice` as `choose` does, and answers why the core refused it, or null, for a surface that asks about it. */
+    public async send(choice: MenuChoice): Promise<Rejection | null> {
+        try {
+            await this.session.core.send(ChooseMenuEntry({ choice, context: this.context.current(), surface: null }));
+            return null;
+        } catch (error) {
+            if (!(error instanceof CoreRejection)) throw error;
+            return error.rejection;
+        }
     }
 
     // #endregion

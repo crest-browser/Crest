@@ -2,6 +2,7 @@
     import type { PageState, SpaceState } from "@crest/contracts";
 
     import type { Downloads } from "../../Downloads.svelte";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import type { SidebarPageOwner } from "./SidebarPageOwner";
 
@@ -26,7 +27,7 @@
 </script>
 
 <script lang="ts">
-    import { MenuLabel, type SidebarList, TabPlacement } from "@crest/contracts";
+    import { BrowserCommand, MenuLabel, type SidebarList, TabPlacement } from "@crest/contracts";
 
     import { BrandColorStyle } from "../../appearance/BrandColorStyle";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
@@ -48,6 +49,7 @@
     import { SidebarItem } from "./SidebarItem";
     import { SidebarPageView } from "./SidebarPageView";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
+    import TabDropParts from "./TabDropParts.svelte";
     import TabRow from "./TabRow.svelte";
 
     /**
@@ -59,11 +61,19 @@
         $props();
 
     const view = $derived(host.pageView(space, live));
+    /** Whether the window's keys act on this Space, and not on another it shows. */
+    const keysActHere = $derived(
+        host.owner.keysActHere && session.state.windows.get(session.windowId)?.shownSpaceId === space.id,
+    );
 </script>
 
 {#snippet newTabRow()}
     {#if host.opensNewTabs}
-        <button class="sidebar-row new-tab-row" onclick={() => host.openNewTab()}>
+        <button
+            class="sidebar-row new-tab-row"
+            onclick={() => host.openNewTab()}
+            {@attach CommandTooltip.of(() => ({ command: BrowserCommand.newTab, showsKeys: keysActHere }))}
+        >
             <span class="row-glyph"><SymbolIcon name="plus" /></span>
             <span class="row-title">{host.newTabLabel}</span>
         </button>
@@ -76,12 +86,13 @@
         canClearOthers={view.canClearOthers}
         sidebar={host.owner}
         spaceId={space.id}
+        {keysActHere}
     />
 {/snippet}
 {#snippet renderList(list: SidebarList, branch?: string)}
     {@const current = SidebarPageView.isCurrentTop(list)}
     <section
-        class={`tab-section${SidebarPageView.isCurrentTop(list) ? " current-tabs" : ""}${list.folderId && view.liftedFolders.has(list.folderId) ? " lifted" : ""}${view.gapAt(list.section, list.folderId, null) ? " drop-at-end" : ""}`}
+        class={`tab-section${SidebarPageView.isCurrentTop(list) ? " current-tabs" : ""}${view.gapAt(list.section, list.folderId, null) ? " drop-at-end" : ""}`}
         data-list-section={list.section.name}
         data-list-folder={list.folderId ?? ""}
     >
@@ -107,7 +118,7 @@
                         {@const inside = view.rows.insides.get(folder.id)}
                         {@const branch = inside && outlineId + "-folder-" + folder.id}
                         <div
-                            class={["folder-section", folder.isGroup && "group"]}
+                            class={["folder-section", folder.isGroup && "group", view.isLifted(folder.id) && "lifted"]}
                             style={SidebarRowMotion.sectionPlacement(row.depth)}
                             style:--folder-tint={BrandColorStyle.css(folder.displayColor)}
                         >
@@ -122,9 +133,8 @@
                                 renaming={renamesFolder}
                                 marked={view.marked(SidebarItem.folder(folder.id))}
                                 held={view.held(SidebarItem.folder(folder.id))}
-                                lifted={view.liftedFolders.has(folder.id)}
                                 {insertsBefore}
-                                aimedInto={view.lift?.aim?.folderId === folder.id}
+                                aimedInto={view.lift?.state?.targetedFolderId === folder.id}
                                 onPress={(event) => host.pressFolder(folder.id, renamesFolder, event)}
                                 onToggle={(event) => host.toggleFolder(folder, event)}
                                 onCloseTabs={() => host.closeFolderTabs(view, folder)}
@@ -152,12 +162,7 @@
                                 inSplit={row.kind.groupsTabs}
                                 selected={tab.id === view.shownTabId}
                                 renaming={renamesTab}
-                                row={row.kind.groupsTabs
-                                    ? null
-                                    : {
-                                          id: row.id,
-                                          aroundTab: list.section === TabPlacement.current && list.folderId === null,
-                                      }}
+                                rowId={row.kind.groupsTabs ? null : row.id}
                                 marked={!row.kind.groupsTabs && view.marked(SidebarItem.tab(tab.id))}
                                 held={view.held(SidebarItem.tab(tab.id))}
                                 announcedSelected={view.announcedSelected(
@@ -167,7 +172,7 @@
                                 lifted={view.isLifted(tab.id)}
                                 elements={host.owner.elements}
                                 insertsBefore={insertsBefore && !row.kind.groupsTabs}
-                                aimedAround={view.lift?.aim?.tabId === tab.id}
+                                drop={view.dropOn(tab.id)}
                                 canActivate={(event) => host.activatesRow(event)}
                                 onPress={(event) => host.pressTab(tab.id, renamesTab, event)}
                                 onSelect={(event) => host.activateTab(tab.id, event)}
@@ -178,10 +183,12 @@
                     {/snippet}
                     {#if row.kind.groupsTabs}
                         {@const branch = outlineId + "-split-" + row.id}
+                        {@const drop = view.dropOn(row.id)}
                         <div
-                            class={`split-card${split.splitMarked ? " unit-selected" : ""}${insertsBefore ? " drop-before" : ""}`}
+                            class={`split-card${split.splitMarked ? " unit-selected" : ""}${insertsBefore ? " drop-before" : ""}${view.isLifted(row.id) ? " lifted" : ""}`}
                             data-row={row.id}
                             data-before-tab={row.members[0]}
+                            data-members={row.members.join(" ")}
                         >
                             {#if split.groupId}
                                 <!-- Where the window's selection holds a member, the menu is the selection's. -->
@@ -206,6 +213,9 @@
                             <div class="sidebar-outline" role="group" id={branch} data-branch={branch}>
                                 {@render tabRows()}
                             </div>
+                            {#if drop}
+                                <TabDropParts {drop} />
+                            {/if}
                         </div>
                     {:else}
                         {@render tabRows()}
@@ -266,7 +276,9 @@
                         onauxclick={(event) => host.pinnedAuxClick(tab, event)}
                         oncontextmenu={(event) => host.tabContextMenu(tab.id, event)}
                         {...PreviewState.shared.rowEvents(tab.id)}
-                        title={view.showsLocked ? undefined : host.tileTitle(tab)}
+                        {@attach CommandTooltip.of(() => ({
+                            title: view.showsLocked ? undefined : host.tileTitle(tab),
+                        }))}
                     >
                         <PinnedTileFace {session} {tab} {pageId} />
                     </div>
@@ -303,6 +315,7 @@
                             branding={space.settings.look}
                             paint={space.settings.paint}
                             size={22}
+                            takesTextColor={session.paints.iconTakesTextColor(space)}
                         />
                     </span>
                     <span class="space-header-chevron">
@@ -348,6 +361,14 @@
             <SidebarScrollAffordance dragging={!!view.lift} />
         {/if}
     </div>
+
+    {#if live}
+        <!-- The selection on its way between the rows and tiles above, over their surfaces and under what they show. -->
+        <div class="sidebar-selector" hidden aria-hidden="true">
+            <span class="row-selection"></span>
+            <span class="pin-ring"></span>
+        </div>
+    {/if}
 {/snippet}
 {#if view.showsLocked}
     <!-- A locked Space's page shows blurred and redacted, and takes nothing, as the Mac's. -->

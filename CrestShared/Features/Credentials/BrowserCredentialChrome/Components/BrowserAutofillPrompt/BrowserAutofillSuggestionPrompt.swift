@@ -48,11 +48,9 @@ struct BrowserAutofillSuggestionPrompt: View {
                         if let errorMessage {
                             BrowserCredentialPromptError(verbatim: errorMessage)
                         }
-                        if let openPasswords = port.openPasswords {
-                            BrowserCredentialPopupFooter(
-                                title: offer.takesCard ? "Payment Cards…" : "Addresses…", metrics: metrics,
-                                open: openPasswords)
-                        }
+                        BrowserCredentialPopupFooter(
+                            title: offer.takesCard ? "Payment Cards…" : "Addresses…", metrics: metrics,
+                            open: port.openPasswords, dismiss: port.dismiss)
                     }
                 }
             }
@@ -110,7 +108,7 @@ struct BrowserAutofillSuggestionPrompt: View {
         suggestions = nil
         var found: [BrowserAutofillSuggestion] = []
         if offer.takesCard {
-            for card in (try? await browser.savedCards()) ?? [] {
+            for card in (try? await browser.passwords.savedCards()) ?? [] {
                 found.append(
                     BrowserAutofillSuggestion(
                         id: card.id, title: card.title,
@@ -118,7 +116,7 @@ struct BrowserAutofillSuggestionPrompt: View {
                         systemImage: "creditcard.fill"))
             }
         } else {
-            let saved = (try? await browser.savedAddresses()) ?? []
+            let saved = (try? await browser.passwords.savedAddresses()) ?? []
             addresses = Dictionary(uniqueKeysWithValues: saved.map { ($0.id, $0) })
             for address in saved {
                 found.append(
@@ -131,7 +129,7 @@ struct BrowserAutofillSuggestionPrompt: View {
         suggestions = found
         selectedID = found.first?.id
         if found.isEmpty {
-            port.dismiss()
+            port.withdraw()
         } else {
             port.holdKeys(true, request.id)
         }
@@ -165,12 +163,12 @@ struct BrowserAutofillSuggestionPrompt: View {
                         try await BrowserCredentialSensitiveAccess(browser: browser).authenticate(
                             reason: String(localized: "Authenticate to fill \(suggestion.title)."))
                     else { return }
-                    values = try await browser.card(id: suggestion.id).flatMap {
-                        browser.cardValues($0, into: offer.fields, focused: offer.focused)
+                    values = try await browser.passwords.card(id: suggestion.id).flatMap {
+                        browser.passwords.cardValues($0, into: offer.fields, focused: offer.focused)
                     }
                 } else {
                     values = addresses[suggestion.id].flatMap {
-                        browser.addressValues($0, into: offer.fields, focused: offer.focused)
+                        browser.passwords.addressValues($0, into: offer.fields, focused: offer.focused)
                     }
                 }
                 guard let values, !values.isEmpty else {
@@ -179,7 +177,7 @@ struct BrowserAutofillSuggestionPrompt: View {
                 }
                 try await port.fillValues(values, request.id)
             } catch {
-                errorMessage = String(localized: "The form changed before Crest could fill it.")
+                errorMessage = String(localized: BrowserCredentialFillError.message(for: error))
             }
         }
     }

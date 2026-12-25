@@ -6,6 +6,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Link preferences are device state: the device store keeps them beside the
@@ -13,7 +18,7 @@ namespace CrestCore.Tests;
 /// another app hands a window never opens a locked Space, whatever preference
 /// names it, and a link followed from a page goes where its tab, its Peek and
 /// the preferences send it.
-public sealed partial class BrowserContractsTests {
+public sealed class LinkPreferenceTests {
     private static LinkPreferences Links(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<LinkPreferencesChanged>()).Preferences;
 
@@ -266,7 +271,7 @@ public sealed partial class BrowserContractsTests {
 
             // What only the maintained list names stays until a copy of it arrives.
             Assert.Equal(story, Copied(story));
-            app.Send(new FilterDownloadFetched(FilterLibrary.LinkTrackingId, list, null, null));
+            app.Send(new FilterDownloadFetched(FilterCopies.LinkTrackingId, list, null, null));
             Assert.Equal(cleanedStory, Copied(story));
             Assert.Equal("https://shop.example/item?id=1", Copied("https://shop.example/item?id=1&src=feed"));
             Assert.Equal("https://keeps.example/?utm_source=news", Copied("https://keeps.example/?utm_source=news&fbclid=IwAR0"));

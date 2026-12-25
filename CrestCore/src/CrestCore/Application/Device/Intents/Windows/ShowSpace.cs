@@ -8,11 +8,16 @@ namespace CrestCore.Contracts;
 public sealed record ShowSpace(Guid WindowId, Guid SpaceId) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
-        var session = device.Workspace(window.WorkspaceId).Current;
+        var workspace = device.Workspace(window.WorkspaceId);
+        var session = workspace.Current;
         if (Device.Available(session, SpaceId) is not { } space || window.ShownSpaceId == space.Id) return;
-        lock (device.Gate) Device.Publish(device.Changing([window], shown => shown.ShowSpace(space), session), turn.Changes);
+        // A locked Space opens no Start Page, so its tab stays free to load once it's unlocked.
+        var ready = device.Platform.Tabs.ManagesTabPageResidency && !workspace.IsLocked(space)
+            ? space.ShownWithoutLoading(turn.Pages.LoadedTabs(window.WorkspaceId))
+            : null;
+        lock (device.Gate) Device.Publish(device.Changing([window], shown => shown.ShowSpace(device.Drawn(space), ready), session), turn.Changes);
     }
 
     #endregion

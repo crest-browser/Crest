@@ -2,31 +2,27 @@ import { tick, untrack } from "svelte";
 
 import {
     AcknowledgeDownload,
+    DesignSpacing,
     type DownloadBadgeState,
     DownloadDestination,
+    type DownloadRowPresentation,
     type DownloadState,
-    type DownloadUtilityRow,
-    UtilityFilter,
-    type UtilityList,
     UtilitySurface,
 } from "@crest/contracts";
-import { motion as tokens, spacing } from "@crest/design";
+import { motion as tokens } from "@crest/design";
 
 import type { Timing } from "../../animation/MotionTypes";
 import { Timed } from "../../animation/Timed";
-import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Downloads } from "../../Downloads.svelte";
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import { DownloadRowMenus } from "../../shell/DownloadsPanel/DownloadRowMenus";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
-import { UtilityListModel } from "../UtilityListModel.svelte";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 import { BadgeAppearance } from "./BadgeAppearance";
 import { DownloadFilesOnDisk } from "./DownloadFilesOnDisk.svelte";
 import type { DownloadHand } from "./DownloadPickUp.svelte";
 import { DownloadThumbnailStyle } from "./DownloadThumbnailStyle";
-import { LibraryCornerRows } from "./LibraryCornerRows";
 import { LibraryFlyoutPresentation } from "./LibraryFlyoutPresentation.svelte";
 
 // #region Types
@@ -67,9 +63,8 @@ interface PileMoment {
  * seen (`AcknowledgeDownload`), so the next new file comes to the top of the
  * pile. Each piled file is one picture wherever it goes: it rises out of the
  * pile into its row as the list opens, growing and straightening, and
- * settles back as the list closes. The rows' words are the core's, from the
- * Space's Downloads list (`UtilityList`), asked while there is a pile or the
- * pointer comes to the button.
+ * settles back as the list closes. Each file and row is drawn from the row
+ * its download's latest change carried.
  */
 export class LibraryCornerState {
     // #region Static Variables
@@ -89,13 +84,13 @@ export class LibraryCornerState {
     ];
 
     /** The room between the list and the button it stands above. */
-    private static readonly gap = spacing.extraSmall;
+    private static readonly gap = DesignSpacing.extraSmall.points;
 
     /** The room between the list's edge and its rows, as a sidebar layer holds its rows. */
-    private static readonly inset = spacing.extraSmall;
+    private static readonly inset = DesignSpacing.extraSmall.points;
 
     /** How far the list's edges lie in from the sidebar's, as its other layers do. */
-    private static readonly margin = spacing.small;
+    private static readonly margin = DesignSpacing.small.points;
 
     /** The badge's return once the files have settled back onto the pile. */
     private static readonly badgeReturn = {
@@ -111,7 +106,6 @@ export class LibraryCornerState {
     private readonly presentation: UtilityPresentation;
     private readonly menus: CoreMenuPresenter;
     private readonly source: LibraryCornerSource;
-    private readonly rowsAnswer: CoreAnswer<UtilityList>;
     private readonly filesOnDisk: DownloadFilesOnDisk;
     private readonly placeElements = new Map<string, HTMLElement>();
     private readonly pictureElements = new Map<string, HTMLElement>();
@@ -126,8 +120,6 @@ export class LibraryCornerState {
 
     /** Whether the list of recent downloads shows, and what the hand is doing with the corner's files. */
     public readonly flyout = new LibraryFlyoutPresentation();
-
-    private readonly spaceId = $derived.by(() => this.presentation.space?.id ?? null);
 
     private readonly isLocked = $derived.by(() => {
         const space = this.presentation.space;
@@ -152,22 +144,11 @@ export class LibraryCornerState {
     /** Whether the button has downloads to list when the pointer rests on it. */
     public readonly listsDownloads = $derived(this.listedIds.length > 0);
 
-    private readonly wantsRows = $derived(
-        this.hasPile || (this.listsDownloads && (this.flyout.isOnButton || this.flyout.isShown)),
-    );
-
-    /** The core's row for each download of the shown Space, by id. */
-    private readonly rowsById = $derived.by(() =>
-        LibraryCornerRows.of(
-            this.rowsAnswer.answeredQuestion?.spaceId === this.spaceId ? this.rowsAnswer.current : null,
-        ),
-    );
-
-    /** The piled files whose rows the core has given, newest first. */
-    public readonly stacked: readonly DownloadUtilityRow[] = $derived(this.rowsFor(this.stackedIds));
+    /** The piled files, newest first. */
+    public readonly stacked: readonly DownloadRowPresentation[] = $derived(this.rowsFor(this.stackedIds));
 
     /** The rows of the list from the top, so the file nearest the button stands lowest. */
-    public readonly rows: readonly DownloadUtilityRow[] = $derived(this.rowsFor(this.listedIds).reverse());
+    public readonly rows: readonly DownloadRowPresentation[] = $derived(this.rowsFor(this.listedIds).reverse());
 
     /** What the rows' words are laid out by, in the shown Space. */
     public readonly rowMenus: DownloadRowMenus | null = $derived.by(() => {
@@ -300,7 +281,6 @@ export class LibraryCornerState {
         this.presentation = presentation;
         this.menus = menus;
         this.source = source;
-        this.rowsAnswer = new CoreAnswer(session, () => this.rowsQuestion());
         const unseen = (): readonly string[] => this.unseenIds;
         const flyout = this.flyout;
         this.filesOnDisk = new DownloadFilesOnDisk({
@@ -379,24 +359,18 @@ export class LibraryCornerState {
     }
 
     /** Whether `row`'s file lies on the pile, which draws its picture over its row. */
-    public isPiled(row: DownloadUtilityRow): boolean {
-        return this.stackedIds.includes(row.id);
+    public isPiled(row: DownloadRowPresentation): boolean {
+        return this.stackedIds.includes(row.download.id);
     }
 
     private download(downloadId: string | undefined): DownloadState | null {
         if (downloadId === undefined) return null;
-        this.session.coreVersion;
-        return this.session.core.state.downloads.find((download) => download.id === downloadId) ?? null;
+        return this.session.state.downloadRows.get(downloadId)?.download ?? null;
     }
 
-    private rowsFor(ids: readonly string[]): DownloadUtilityRow[] {
-        return ids.flatMap((id) => this.rowsById.get(id) ?? []);
-    }
-
-    private rowsQuestion(): UtilityList | null {
-        const spaceId = this.spaceId;
-        if (spaceId === null || !this.wantsRows) return null;
-        return UtilityListModel.question(this.session, spaceId, UtilitySurface.downloads, UtilityFilter.everything, "");
+    private rowsFor(ids: readonly string[]): DownloadRowPresentation[] {
+        const rows = this.session.state.downloadRows;
+        return ids.flatMap((id) => rows.get(id) ?? []);
     }
 
     // #endregion

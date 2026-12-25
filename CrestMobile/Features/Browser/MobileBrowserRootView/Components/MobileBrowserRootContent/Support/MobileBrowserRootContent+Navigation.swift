@@ -2,7 +2,9 @@ import SwiftUI
 
 extension MobileBrowserRootContent {
     func selectTab(_ id: UUID) {
+        openingKeyboard?.personTakesOver()
         dismissAddressFocus()
+        closeSideTabs()
         let dismissesFloatingPhoneSidebar =
             presentation.dismissesSidebarOnTabSelection(
                 sidebarPresentation: navigation.regularSidebarPresentation
@@ -13,20 +15,49 @@ extension MobileBrowserRootContent {
         }
     }
 
+    /// Reopens a tab the shown Space closed and shows its page, as the
+    /// Archive does.
+    func reopenClosedTab(_ tabID: UUID, in space: BrowserSpaceRuntimeAssignment) {
+        BrowserSidebarUtilityCoordinator(
+            browser: browser, pages: pages, spaceAccess: spaceAccess, selectTab: selectTab, openURL: openURL
+        )
+        .actions.restoreArchivedTab(tabID, space)
+    }
+
     func submitAddress() {
         guard model.submitAddress() else { return }
         isAddressEditing = false
     }
 
     func openURL(_ url: URL) {
+        closeSideTabs()
         model.openURL(url)
     }
 
+    /// Opens a new tab's palette, which takes the keyboard. A palette that
+    /// appears holds what the person types from now on until its field takes
+    /// the keyboard.
     func beginNewTab() {
+        openingKeyboard?.personTakesOver()
+        openNewTabPalette()
+    }
+
+    /// Opens the new tab a launch starts on, which takes the keyboard as a
+    /// new tab does, unless a link from another app opened Crest.
+    func openLaunchNewTab() {
+        openingKeyboard?.launchOpensNewTab()
+        openNewTabPalette()
+    }
+
+    private func openNewTabPalette() {
+        closeSideTabs()
+        if commandPaletteMode != .newTab, let windowAnchor { BrowserCommandPaletteTypeahead.hold(in: windowAnchor) }
         presentation.beginNewTab(in: self)
     }
 
     func openLocation() {
+        openingKeyboard?.personTakesOver()
+        closeSideTabs()
         presentation.openLocation(in: self)
     }
 
@@ -39,6 +70,24 @@ extension MobileBrowserRootContent {
     func showTabViewer() {
         dismissAddressFocus()
         model.showTabViewer()
+    }
+
+    /// Opens the tabs beside the page of a phone on its side, or closes them.
+    func toggleSideTabs() {
+        dismissAddressFocus()
+        dismissCommandPalette()
+        navigation.sideTabsAreOpen.toggle()
+    }
+
+    /// Closes the tabs open beside the page of a phone on its side.
+    func closeSideTabs() {
+        guard navigation.sideTabsAreOpen else { return }
+        navigation.sideTabsAreOpen = false
+    }
+
+    /// Whether a page is on show with its bar in a column beside it.
+    private var pageHasSideColumn: Bool {
+        presentation.presentsPageOverTabViewer && navigation.compactShowsPage && barStandsBesidePage
     }
 
     func finishCompactTransition(_ predictedEndTranslation: CGSize) {
@@ -72,6 +121,11 @@ extension MobileBrowserRootContent {
     }
 
     func toggleSidebarFromCommand() {
+        guard !pageHasSideColumn else { return toggleSideTabs() }
+        // A layout with no sidebar has none to hide, now or once it has one.
+        if !presentation.presentsPageOverTabViewer, let layout = model.windowLayout.current, layout.sidebar == nil {
+            return
+        }
         if presentation.presentsPageOverTabViewer, navigation.compactShowsPage {
             dismissAddressFocus()
         }
@@ -87,6 +141,13 @@ extension MobileBrowserRootContent {
 
     func showRegularSidebar() {
         model.showRegularSidebar(reduceMotion: reduceMotion)
+    }
+
+    /// Floats the sidebar over the page for a command that works in it, unless
+    /// it is docked beside the page already, where it stays.
+    func showHiddenRegularSidebar() {
+        guard !navigation.regularSidebarStandsDocked else { return }
+        showRegularSidebar()
     }
 
     func toggleRegularSidebar() {

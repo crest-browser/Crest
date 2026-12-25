@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type PageState, type SpaceState } from "@crest/contracts";
+    import { BrowserCommand, type PageState, type SpaceState } from "@crest/contracts";
 
     import SpaceBoard from "../library/SpaceBoard/SpaceBoard.svelte";
     import { CommandPalette } from "../palette/CommandPalette";
@@ -13,10 +13,12 @@
     import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
     import { ChromeBarTransition } from "./ChromeBarTransition";
     import ChromeButton from "./ChromeButton.svelte";
+    import DeveloperToolbar from "./DeveloperTools/DeveloperToolbar.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
     import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import NavigationButtons from "./NavigationButtons.svelte";
     import Notices from "./Notices.svelte";
+    import { NoticesModel } from "./NoticesModel.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
     import PeekLayer from "./PeekLayer.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
@@ -33,6 +35,15 @@
 
     const props: BrowserWindowSource = $props();
     const model = untrack(() => new BrowserWindowModel(props));
+    // The page overlay and the Space manager take turns drawing this window's notices.
+    const notices = new NoticesModel({
+        get shell() {
+            return model.session.shell;
+        },
+        get core() {
+            return model.session.core;
+        },
+    });
     const {
         projection,
         layout,
@@ -63,16 +74,29 @@
 )}
     {@const session = model.session}
     {@const browsing = model.browsing}
+    {@const developerPage = layers.developerPage(barPage)}
     {#if layout.showsDockButton(leading)}
         <ChromeButton
             symbol={layout.dockSymbol}
             label={layout.dockLabel}
+            command={BrowserCommand.toggleSidebar}
             className="page-bar-dock"
             onClick={() => layout.toggleDock()}
         />
     {/if}
-    <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
-    <div class="page-address-host address-area">
+    <NavigationButtons
+        {browsing}
+        menus={windowMenus}
+        windowId={session.windowId}
+        page={barPage}
+        keysActHere={focused}
+    />
+    {#if developerPage}
+        {#key developerPage}
+            <DeveloperToolbar model={developerPage} inAddressBar keysActHere={focused} />
+        {/key}
+    {/if}
+    <div class="page-address-host address-area" class:accessories-only={!!developerPage}>
         <PageAddress
             {session}
             menus={windowMenus}
@@ -80,6 +104,7 @@
             space={barSpace}
             page={barPage}
             {focused}
+            showsAddress={!developerPage}
             tab={projection.tabIn(barSpace, barTab)}
             activate={barTab ? () => void focus.editLocation(barTab) : undefined}
         />
@@ -155,18 +180,10 @@
             <SidebarSlot
                 appearance={session.appearance}
                 paints={session.paints}
-                presentation={layout.sidebar}
-                onPresentation={(next) => layout.showSidebar(next)}
-                reservesPage={layout.sidebarReserved}
-                onReservation={(reserves) => layout.reserveSidebar(reserves)}
-                morph={layout.sidebarMorph}
-                width={layout.sidebarWidth}
-                onResize={(width) => layout.resizeSidebar(width)}
-                onResizeEnded={(width) => layout.commitSidebarWidth(width)}
+                {layout}
                 spaceId={space.id}
                 spaces={projection.spaces}
                 {shell}
-                edgeHost={layout.edgeHost}
                 menuLayer={props.menuLayer}
             >
                 <Sidebar
@@ -218,8 +235,10 @@
                             <!-- While the Space manager stands over the window, its questions, credits and notices show over it. -->
                             {#if !model.spaceBoard.isPresented}
                                 <ArtworkCreditsSheet questions={spaceQuestions} />
-                                <QuestionSheets questions={windowQuestions} />
-                                <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
+                                {#if !windowPeek.peek}
+                                    <QuestionSheets questions={windowQuestions} />
+                                {/if}
+                                <Notices model={notices} />
                             {/if}
                         </div>
                     {/if}
@@ -242,17 +261,11 @@
                         focusedTabId={projection.tabIdIn(candidate, live)}
                         accent={candidate.settings.paint.primary}
                         interactive={live}
+                        aimedSlot={windowSidebar.input?.drag.splitIndex ?? null}
                         extensionPanels={model.extensionPanels}
                         reorder={{
                             spaceId: candidate.id,
-                            enabled:
-                                !layout.fullscreen.active &&
-                                !palette.isOpen &&
-                                !recentTabs.held &&
-                                !windowSidebar.dialog &&
-                                !windowMenus.showsMenu &&
-                                !windowQuestions.current &&
-                                !windowPeek.peek,
+                            enabled: !layout.fullscreen.active && !model.overlaid && !windowPeek.peek,
                         }}
                         onFocus={(tabId, byPointer) => focus.focusCard(tabId, byPointer)}
                     >
@@ -280,6 +293,7 @@
                                 {tabId}
                                 pages={projection.pages}
                                 passive={!live}
+                                developerToolbarInAddressBar={layout.topAddress}
                                 {card}
                             />
                         {/snippet}
@@ -295,6 +309,7 @@
                     peek={shownPeek}
                     spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
+                    blocked={!!windowQuestions.current}
                     guestCommitted={windowPeek.hasCommitted(shownPeek.pageId)}
                     painted={windowPeek.hasPainted(shownPeek.pageId)}
                     onClose={() => windowPeek.closeFromPointer()}
@@ -303,6 +318,12 @@
                     exit={windowPeek}
                 />
             {/each}
+            {#if windowPeek.peek && !model.spaceBoard.isPresented}
+                <!-- A window question must take input over the live Peek. -->
+                <div class="page-row-overlay">
+                    <QuestionSheets questions={windowQuestions} />
+                </div>
+            {/if}
             {#if model.shareSources.offer}
                 {#key model.shareSources.offer.shareId}
                     <ShareSourcePicker
@@ -326,8 +347,6 @@
             profileId={space.profileId}
             shows={layers.showsDownloadFlights}
             {utilities}
-            completionProfileId={model.downloadNoticeProfileId}
-            files={downloads}
         />
         {#if recentTabs.held}
             {#key recentTabs.held.key}
@@ -370,6 +389,7 @@
                             menus={windowMenus}
                             windowId={session.windowId}
                             page={projection.page}
+                            keysActHere={windowSidebar.pageKeysActOnShownTab}
                         />
                     </div>
                 {/if}
@@ -378,7 +398,7 @@
         <!-- The Space manager comes after the title bar, so its bar's buttons keep their presses where
          Chromium lays each box's drag area over those before it; the caption buttons stay above it. -->
         {#if model.spaceBoard.keepsBoard}
-            <SpaceBoard {host} />
+            <SpaceBoard {host} {notices} />
         {/if}
         <FullscreenDisclosure fullscreen={layout.fullscreen} />
     </div>

@@ -1,5 +1,6 @@
-import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } from "@crest/contracts";
+import { type CommandContext, CommandFront, type CommandPageFacts } from "@crest/contracts";
 
+import { ReadingDirection } from "../core/ReadingDirection";
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
@@ -17,7 +18,8 @@ import { WindowRegionFocus } from "./WindowRegionFocus";
  * menu choice it runs there (`CommandContext`): the window; the page the
  * command acts on, a Peek's while one shows over the tab, as the Mac's
  * `commandPage`; the facts about that page only the window knows; which way
- * the window reads; and the revision of its sidebar selection.
+ * the window reads; the revision of its sidebar selection; and what stands in
+ * front of its tab.
  */
 export class WindowCommandContext {
     // #region Variables
@@ -31,13 +33,6 @@ export class WindowCommandContext {
     private readonly zoom: PageZoom;
     private readonly reader: WindowReaderMode;
     private readonly extensionPopups: WindowExtensionPopups;
-
-    /** Which way the window reads, as its document's direction says. */
-    private get layoutDirection(): InterfaceLayoutDirection {
-        return document.documentElement.matches(":dir(rtl)")
-            ? InterfaceLayoutDirection.rightToLeft
-            : InterfaceLayoutDirection.leftToRight;
-    }
 
     // #endregion
 
@@ -86,13 +81,23 @@ export class WindowCommandContext {
         this.zoom.step(pageId, zoomIn, () => this.forPage(pageId));
     }
 
+    /** The context of a command run while the palette is open, from anywhere but the palette. */
+    public behindPalette(): CommandContext {
+        const context = this.current();
+        return { ...context, inFront: [CommandFront.palette, ...(context.inFront ?? [])] };
+    }
+
     private contextFor(pageId: string | null, readerPageId: string | null): CommandContext {
         return {
             windowId: this.session.windowId,
             pageId,
-            layoutDirection: this.layoutDirection,
+            layoutDirection: ReadingDirection.current,
             pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
+            folderTitles: null,
+            spaceId: null,
+            inFront: this.standing(),
+            fromKeys: false,
         };
     }
 
@@ -101,9 +106,13 @@ export class WindowCommandContext {
         void WindowRegionFocus.move(this.sidebar, backwards);
     }
 
-    /** Shows the new Space in an undocked sidebar after a keyboard switch. */
-    public revealSidebarForSpaceShortcut(): void {
-        this.sidebar.revealForSpaceShortcut();
+    /** What stands in front of the tab, but for the palette, which its owner adds. */
+    private standing(): CommandFront[] {
+        const standing: CommandFront[] = [];
+        if (this.utilities.hasSearch) standing.push(CommandFront.librarySearch);
+        if (this.peek.isShown) standing.push(CommandFront.peek);
+        if (this.sidebar.input?.standsInFront) standing.push(CommandFront.sidebarSelection);
+        return standing;
     }
 
     /** What only the window knows of the page `pageId` and of itself. */
@@ -117,7 +126,6 @@ export class WindowCommandContext {
             canToggleReaderMode: reader.canToggle,
             isReaderModeActive: reader.isActive,
             canFindAgain: pageId !== null && this.finds.canFindAgain(pageId),
-            canSearchUtility: this.utilities.hasSearch,
             ...DeveloperTools.of(this.session).facts(pageId),
             canOpenNextExtension: this.extensionPopups.canOpen(pageId),
             canAddToHomeScreen: false,

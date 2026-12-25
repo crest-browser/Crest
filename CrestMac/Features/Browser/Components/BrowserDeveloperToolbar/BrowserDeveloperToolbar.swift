@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct BrowserDeveloperToolbar: View {
+    // MARK: - Variables
+
     let page: BrowserPage
     let browser: BrowserStore
     let pages: BrowserPagePool
@@ -14,13 +16,19 @@ struct BrowserDeveloperToolbar: View {
         BrowserSitePermissionDisclosure.defaultIsExpanded
 
     var body: some View {
+        toolbar
+            .onAppear(perform: synchronizeAddress)
+            .onChange(of: page.live.displayURL) { _, _ in synchronizeAddress() }
+    }
+
+    // MARK: - Actions - Drawing
+
+    private var toolbar: some View {
         BrowserPageToolbarSurface(label: "Developer Toolbar", identifier: "developer-toolbar") {
             controls
         } background: {
             BrowserDeveloperToolbarBackground(isOpaque: reduceTransparency)
         }
-        .onAppear(perform: synchronizeAddress)
-        .onChange(of: page.live.displayURL) { _, _ in synchronizeAddress() }
     }
 
     private var controls: some View {
@@ -33,10 +41,7 @@ struct BrowserDeveloperToolbar: View {
                 isPresented: $showsSiteSettings,
                 permissionsExpansion: $isSiteSettingsPermissionsExpanded
             )
-            BrowserDeveloperAddressField(
-                address: $address,
-                navigate: navigate
-            )
+            BrowserDeveloperAddressField(address: $address, navigate: navigate)
             ViewThatFits(in: .horizontal) {
                 actionControls.fixedSize(horizontal: true, vertical: false)
                 overflowMenu
@@ -47,8 +52,9 @@ struct BrowserDeveloperToolbar: View {
     private var actionControls: some View {
         HStack(spacing: BrowserDeveloperToolbarMetrics.itemSpacing) {
             BrowserDeveloperToolbarButton(
-                label: "Copy Link",
+                label: "Copy Page Link",
                 systemImage: "link",
+                command: .copyPageLink,
                 action: page.copyDeveloperPageLink
             )
             BrowserDeveloperToolbarDivider()
@@ -64,7 +70,7 @@ struct BrowserDeveloperToolbar: View {
     private var overflowMenu: some View {
         Menu {
             Group {
-                Button("Copy Link", systemImage: "link", action: page.copyDeveloperPageLink)
+                Button("Copy Page Link", systemImage: "link", action: page.copyDeveloperPageLink)
                 Menu("Capture Window", systemImage: "rectangle.inset.filled") {
                     Group {
                         Button("Capture in Portrait Mode", systemImage: "rectangle.portrait.on.rectangle.portrait") {
@@ -97,6 +103,8 @@ struct BrowserDeveloperToolbar: View {
         .accessibilityIdentifier("developer-tools-overflow")
         .help("Developer Tools")
     }
+
+    // MARK: - Actions - Address
 
     private func synchronizeAddress() {
         address = page.live.displayURL?.absoluteString ?? ""

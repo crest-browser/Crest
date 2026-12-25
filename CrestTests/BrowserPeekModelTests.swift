@@ -5,6 +5,41 @@ import XCTest
 
 @MainActor
 final class BrowserPeekModelTests: XCTestCase {
+    func testPuttingAwayASharedPinKeepsTheOtherWindowsPageAndTheOtherSpacesPeek() async throws {
+        let blank = try XCTUnwrap(URL(string: "about:blank"))
+        let pin = TabState.Seed(title: "Shared", url: blank, placement: .pinned)
+        var seed = SessionState.Seed.subSpaces
+        let primary = try XCTUnwrap(seed.spaces.first)
+        let child = try XCTUnwrap(seed.spaces.first { $0.membership?.primaryID == primary.id })
+        seed.spaces[0].tabs.append(pin)
+        let browser = BrowserStore.hostingPages(seed, showing: primary.id, tabs: [primary.id: pin.id])
+        let coordinator = BrowserTransientBrowsingCoordinator()
+        let pages = BrowserPagePool(browser: browser, transientBrowsing: coordinator)
+        let mirror = BrowserPagePool(browser: browser.makeWindowStore(), runtimeStore: pages.runtimeStore)
+        pages.select()
+        mirror.select()
+        let source = try XCTUnwrap(mirror.activePage)
+        XCTAssertTrue(pages.activePage === source)
+
+        func openPeek(in space: SpaceModel) throws -> BrowserTransientPageLease {
+            XCTAssertNotNil(space.shownTab(pin.id))
+            let request = BrowserPeekRequest(
+                url: blank, sourceTabID: pin.id, sourceTitle: pin.title,
+                spaceAssignment: BrowserSpaceRuntimeAssignment(space: space))
+            coordinator.presentPeek(request)
+            return try XCTUnwrap(pages.makePeekPageLease(request: request, in: space, onDownloadOnlyNavigation: {}))
+        }
+
+        let other = try openPeek(in: browser.hostedSpace(child.id))
+        let original = try XCTUnwrap(other.page)
+        let own = try openPeek(in: browser.hostedSpace(primary.id))
+        XCTAssertTrue(browser.closeTab(pin.id, in: primary.id))
+        try await waitUntil("the Peek to agree to go") { own.page == nil }
+        XCTAssertTrue(mirror.activePage === source)
+        XCTAssertTrue(other.page === original)
+        XCTAssertEqual(coordinator.peekRequests.map(\.spaceID), [child.id])
+    }
+
     func testCrossSpacePromotionRebuildsUnderTheDestinationProfile() throws {
         let context = try makeContext()
         context.model.preparePage(isActive: true)
@@ -80,8 +115,7 @@ final class BrowserPeekModelTests: XCTestCase {
             url: try XCTUnwrap(URL(string: "about:blank")),
             sourceTabID: sourceTabID,
             sourceTitle: source.settings.name,
-            spaceAssignment: BrowserSpaceRuntimeAssignment(space: source),
-            trigger: .modifierClick
+            spaceAssignment: BrowserSpaceRuntimeAssignment(space: source)
         )
         let coordinator = BrowserTransientBrowsingCoordinator()
         coordinator.presentPeek(request)

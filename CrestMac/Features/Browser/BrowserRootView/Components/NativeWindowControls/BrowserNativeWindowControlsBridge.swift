@@ -2,14 +2,19 @@ import SwiftUI
 
 struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
     let isVisible: Bool
-    var sidebarOnRight = false
-    var sidebarWidth: CGFloat = BrowserChromeLayout.sidebarIdealWidth
+    /// The sidebar card, which carries the window's buttons while
+    /// `carriesControls` says so: they keep their place on it however it
+    /// moves. Nil where no sidebar card stands in the window.
+    var anchor: BrowserWindowControlsAnchor?
+    var carriesControls = false
+    /// Hears when the window starts to leave full screen, and when it has left
+    /// with its toolbar showing again.
+    var leavingFullScreenChanged: (Bool) -> Void = { _ in }
 
     func makeNSView(context: Context) -> BrowserNativeWindowControlsHostView {
         let view = BrowserNativeWindowControlsHostView()
-        view.sidebarOnRight = sidebarOnRight
-        view.sidebarWidth = sidebarWidth
-        view.isVisible = isVisible
+        view.leavingFullScreenChanged = leavingFullScreenChanged
+        view.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
         return view
     }
 
@@ -17,19 +22,9 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
         _ nsView: BrowserNativeWindowControlsHostView,
         context: Context
     ) {
-        nsView.sidebarWidth = sidebarWidth
-        nsView.isVisible = isVisible
-        guard nsView.sidebarOnRight != sidebarOnRight else {
-            nsView.applyBrowserChrome()
-            return
-        }
-        // The sidebar crosses the window in this update's animation, and the
-        // controls go with it on the same curve.
-        context.animate {
-            nsView.moveWindowControls(sidebarOnRight: sidebarOnRight)
-        } completion: {
-            nsView.finishMovingWindowControls()
-        }
+        nsView.leavingFullScreenChanged = leavingFullScreenChanged
+        nsView.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
+        nsView.applyBrowserChrome()
     }
 
     static func dismantleNSView(

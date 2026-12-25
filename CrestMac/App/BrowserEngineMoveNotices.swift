@@ -12,7 +12,7 @@ final class BrowserEngineMoveNotices {
 
     init(core: CrestCore) {
         self.core = core
-        core.followRehostedPages(self) { [weak self] in self?.rehosted($0) }
+        core.follow(PageRehosted.self, owner: self) { [weak self] in self?.rehosted($0) }
     }
 
     // MARK: - Actions - Moves

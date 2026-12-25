@@ -107,8 +107,10 @@ for `EnginePage` lists every direct engine call.
    receiver, and the receiver's whole dispatcher is `intent.Apply(this, turn)`.
    A case without its logic does not compile. A fact that only tells cases
    apart, such as the page an event names, is a property of the family.
-   Intents route themselves to the area that owns their family
-   (`Intent.Route`), engine events likewise, and queries and engine questions
+   Most intents run in one of the app's turns and hand themselves to the area
+   that owns their family (`TurnIntent.Run`), and engine events do the same
+   (`EngineEvent.Run`). The filter lists' and iCloud's intents work outside a
+   turn and route themselves (`Intent.Route`). Queries and engine questions
    answer themselves (`Answer`). Swift receives each union as an enum whose
    one method forwards, with an exhaustive switch, to its payload's own
    method (`change.apply(to: state)`, `command.perform(on: binding)`). A
@@ -293,7 +295,7 @@ it uses the platform's WebKit.
 
 ```csharp
 public sealed record ProtectedMediaUnavailable(Guid PageId, KeySystem KeySystem) : PageEvent(PageId) {
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (page.Phase != PagePhase.Live || pages.Shown(page) is not { } space || page.MovedFor(RehostReason.ProtectedMedia)
             || pages.Engines.PlayingProtectedMedia(page.Engine) is not { } fallback
             || page.DocumentAddress is not { } address || new WebAddress(address).Origin is not { } origin

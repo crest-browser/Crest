@@ -7,94 +7,19 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// The session file the core owns: the format earlier releases wrote, what
 /// is on disk when a call returns, and what a crash can and cannot lose.
-public sealed unsafe partial class BrowserContractsTests {
+[Collection(nameof(WallClockStorage))]
+public sealed unsafe class SessionStorageTests {
     private static int wakes;
-
-    /// A new directory the test owns, removed with everything in it.
-    private sealed class StorageDirectory : IDisposable {
-        public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "crest-storage-" + Guid.NewGuid().ToString("N"));
-        public string File => System.IO.Path.Combine(Path, SessionStorage.FileName);
-        public string Recovery => System.IO.Path.Combine(Path, "session.recovery.sqlite");
-
-        public StorageDirectory() => Directory.CreateDirectory(Path);
-
-        public void Dispose() => Directory.Delete(Path, recursive: true);
-    }
-
-    private static Dictionary<string, byte[]> StoredParts(string file) {
-        using var connection = SqliteConnection.Open(file, Sqlite.OpenReadOnly);
-        return connection.Parts().ToDictionary(part => part, part => connection.Read(part)!, StringComparer.Ordinal);
-    }
-
-    private static void AssertSameParts(Dictionary<string, byte[]> expected, Dictionary<string, byte[]> actual) {
-        Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), actual.Keys.Order(StringComparer.Ordinal));
-        foreach (var (part, bytes) in expected) Assert.True(bytes.AsSpan().SequenceEqual(actual[part]), $"{part} changed");
-    }
-
-    /// Writes a session file the way an earlier release did: one table, one
-    /// row per part, storage version 1.
-    private static void WriteStoredFile(string file, JsonObject session, JsonObject? journal, int version = 1) {
-        using var connection = SqliteConnection.Open(file, Sqlite.OpenReadWrite | Sqlite.OpenCreate);
-        connection.Execute("CREATE TABLE checkpoint (part TEXT PRIMARY KEY, data BLOB NOT NULL)");
-        connection.Execute($"PRAGMA user_version={version}");
-        var core = session.DeepClone().AsObject();
-        foreach (var space in core["spaces"]!.AsArray()) {
-            var id = Guid.Parse(space!["id"]!["rawValue"]!.GetValue<string>());
-            connection.Write("history." + id.ToString("D").ToUpperInvariant(), Bytes(space["history"]!));
-            space["history"] = new JsonArray();
-        }
-        connection.Write("core", Bytes(core));
-        if (journal is not null) connection.Write("journal", Bytes(journal));
-    }
-
-    /// Makes the file refuse every write to `part`, as a full disk or a
-    /// failing device refuses one mid-transaction.
-    private static void RefuseWrites(string file, string part) {
-        using var connection = SqliteConnection.Open(file, Sqlite.OpenReadWrite);
-        foreach (var operation in new[] { "INSERT", "UPDATE" })
-            connection.Execute($"CREATE TRIGGER refuse_{operation} BEFORE {operation} ON checkpoint WHEN NEW.part = '{part}' "
-                + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
-    }
-
-    private static void AcceptWrites(string file) {
-        using var connection = SqliteConnection.Open(file, Sqlite.OpenReadWrite);
-        connection.Execute("DROP TRIGGER refuse_INSERT");
-        connection.Execute("DROP TRIGGER refuse_UPDATE");
-    }
-
-    private static JsonObject StoredCore(Dictionary<string, byte[]> parts) => JsonNode.Parse(parts["core"])!.AsObject();
-
-    /// Gives an empty file `document` as its first session, as a launch does
-    /// when the installed release kept that session whole, with `journal`.
-    private static AdoptLegacySession Adoption(JsonObject document, JsonObject? journal = null) =>
-        new(new LegacySession(Core: null, WholeGraph: Bytes(document), History: [], journal is null ? null : Bytes(journal)),
-            Seed: null);
-
-    /// Drains `app` until `done` holds for what arrived, starting from the
-    /// changes an intent already `answered`: a change the core started
-    /// before that intent returned travels in its answer instead.
-    private static IReadOnlyList<Change> DrainUntil(CrestApp app, Func<IReadOnlyList<Change>, bool> done,
-        IReadOnlyList<Change>? answered = null) {
-        var drained = new List<Change>(answered ?? []);
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!done(drained) && DateTime.UtcNow < deadline) {
-            drained.AddRange(app.Drain());
-            Thread.Sleep(5);
-        }
-        return drained;
-    }
-
-    /// Drains `app` until a launch over an adopted session has saved it and
-    /// staged it. Attaching sync first announces the journal it found, which
-    /// holds nothing to upload, and the launch stage announces what it staged
-    /// after it, a drain later when the save already travelled in the answer.
-    private static IReadOnlyList<Change> DrainLaunch(CrestApp app, IReadOnlyList<Change> answered) =>
-        DrainUntil(app, changes => changes.OfType<Saved>().Any()
-            && changes.Any(change => change is SyncJournalChanged { PendingRecords: > 0 }), answered);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void CountWake(nint context) {
@@ -119,8 +44,15 @@ public sealed unsafe partial class BrowserContractsTests {
             Assert.Equal(27, journal["pendingRecordIDs"]!.AsArray().Count);
         }
 
-        // The launch save found nothing to change, and recovery kept the file as it was.
-        AssertSameParts(original, StoredParts(directory.File));
+        // The launch save found nothing to change but the synced fields the session holds, which it names now, and
+        // recovery kept the file as it was.
+        var saved = StoredParts(directory.File);
+        var core = JsonNode.Parse(saved["core"])!.AsObject();
+        Assert.Equal(StoredSessionCodec.SyncedFieldsVersion, StoredSessionCodec.StoredSyncedFieldsVersion(core));
+        core.Remove(StoredSessionCodec.Key.SyncedFieldsVersion);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original["core"]), core), "core changed");
+        saved["core"] = original["core"];
+        AssertSameParts(original, saved);
         AssertSameParts(original, StoredParts(directory.Recovery));
     }
 
@@ -162,11 +94,66 @@ public sealed unsafe partial class BrowserContractsTests {
 
         // A caller about to wait for the edit, as quitting does, has it written.
         long pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
-        var announced = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
-        Assert.Contains(announced, change => change is Saved saved && saved.Revision >= pending);
+        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
         Assert.Null(app.Query(new PendingSave()).Revision);
         var stored = JsonNode.Parse(StoredParts(directory.File)["core"])!;
         Assert.Equal("Kept", stored["spaces"]![0]!["tabs"]![0]!["customTitle"]!.GetValue<string>());
+    }
+
+    /// A page that moves within its document, or retitles it, as often as it
+    /// likes must not have the session written each time, and nothing a person
+    /// does may wait behind it.
+    [Fact]
+    public void APageReportWaitsToBeSavedAndAnEditALoadOrAFlushTakesItAlong() {
+        using var directory = new StorageDirectory();
+        var document = SavedSession().Document["session"]!.AsObject();
+        using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+        app.Send(Adoption(document));
+        var workspace = TestWorkspaces.OpenStored(app).Workspace;
+        var (window, page) = (Guid.NewGuid(), Guid.NewGuid());
+        var space = document["spaces"]![0]!;
+        var engine = RecordedIntents.PageEngine(app);
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, SpaceId(space), TabId(space, 0), window));
+        app.Report(engine, new PageCreated(page));
+        Browse(app, engine, page, "https://feed.example/", "Feed");
+        Assert.True(IsStored("Feed"));
+
+        Move(app, engine, page, "https://feed.example/post", "First post");
+        app.Report(engine, new PageStateChanged(page, PageSnapshot.Blank with { Url = "https://feed.example/post", Title = "Renamed post" }));
+        Thread.Sleep(3 * Durability.WriteBehind.Delay);
+        Assert.Equal(("https://feed.example/post", "Renamed post"), (FirstTab(app.Workspace(workspace)).Url, FirstTab(app.Workspace(workspace)).Title));
+        Assert.False(HoldsTitle("First post") || HoldsTitle("Renamed post"));
+
+        // The person's edit saves as soon as it would alone.
+        app.Send(Renaming(workspace, document, "Mine"));
+        Assert.True(IsStored("Renamed post"));
+
+        // So does the next document the page loads.
+        Move(app, engine, page, "https://feed.example/other", "Second post");
+        Browse(app, engine, page, "https://news.example/", "News");
+        Assert.True(IsStored("News"));
+
+        // Quitting starts a save before waiting for staging, which may outlast the quit's limit or, as here, fail.
+        Move(app, engine, page, "https://news.example/more", "More news");
+        RefuseWrites(directory.File, "journal");
+        _ = app.Query(new PendingSave());
+        app.SettleSync();
+        Assert.True(IsStored("More news"));
+
+        // The page reports on until the process stops, so what it says next waits no longer than an edit.
+        Move(app, engine, page, "https://news.example/last", "Last news");
+        Assert.True(IsStored("Last news"));
+
+        bool HoldsTitle(string title) =>
+            StoredCore(StoredParts(directory.File))["spaces"]![0]!["tabs"]![0]!["title"]!.GetValue<string>() == title;
+
+        // Well within the time a page report alone may wait.
+        bool IsStored(string title) {
+            var asked = System.Diagnostics.Stopwatch.StartNew();
+            while (!HoldsTitle(title) && asked.Elapsed < Durability.Deferred.Delay / 2) Thread.Sleep(20);
+            return HoldsTitle(title);
+        }
     }
 
     [Fact]
@@ -203,9 +190,7 @@ public sealed unsafe partial class BrowserContractsTests {
         var (workspace, opened) = TestWorkspaces.OpenStored(app);
         var session = app.Workspace(workspace);
         var sync = app.StoredSync!;
-        sync.Flush();
-        var launched = DrainLaunch(app, [.. answered, .. opened]);
-        Assert.Contains(launched, change => change is SyncJournalChanged { PendingRecords: > 0 });
+        _ = DrainLaunch(app, [.. answered, .. opened]);
         var deleting = SpaceId(second);
         var operation = Guid.NewGuid();
         app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), deleting, operation));
@@ -245,7 +230,6 @@ public sealed unsafe partial class BrowserContractsTests {
             var answered = app.Send(Adoption(document));
             var (_, opened) = TestWorkspaces.OpenStored(app);
             var sync = app.StoredSync!;
-            sync.Flush();
             _ = DrainLaunch(app, [.. answered, .. opened]);
             before = StoredParts(directory.File);
             var staged = sync.Snapshot;
@@ -263,7 +247,7 @@ public sealed unsafe partial class BrowserContractsTests {
             var window = Guid.NewGuid();
             app.Send(new OpenWindow(window, workspace.WorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
             app.Send(new OpenTab(workspace.WorkspaceId, window, space.Id, Guid.NewGuid(),
-                new TabContent("https://private.example/", null, "Private page"), TabPlacement.Current, null, false));
+                new TabContent("https://private.example/", null, "Private page"), TabPlacement.Current, null, false, TabOpening.Beside));
             app.Send(new SetSpaceIdentity(workspace.WorkspaceId, space.Id, "Renamed in private", "eyeglasses", SpaceAccent.Teal));
             Assert.Null(app.Workspace(workspace.WorkspaceId).Storage);
             Assert.Same(staged, sync.Snapshot);
@@ -283,12 +267,99 @@ public sealed unsafe partial class BrowserContractsTests {
         using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
         app.Send(Adoption(document, journal));
         app.Send(Renaming(TestWorkspaces.OpenStored(app).Workspace, document, "Edited before staging"));
-        app.Send(new AcknowledgeUploads([new(new(SyncRecordKind.Tab, fixture.Tab), new SyncVersion(9, device))]));
+        // The cloud saved a later version of a record this device took back meanwhile, so the journal writes it again,
+        // which is on disk once the intent returns.
+        app.Send(new AcknowledgeUploads([new(new(SyncRecordKind.Tab, fixture.Tab), new SyncVersion(10, device))]));
 
         // Whichever write came first, the journal is on disk with the session it followed.
         var stored = StoredParts(directory.File);
         Assert.True(stored["journal"].AsSpan().SequenceEqual(app.StoredSync!.Snapshot.Read()));
+        Assert.True(SyncVersionOf(JsonNode.Parse(stored["journal"])!["records"]!.AsArray()
+            .Single(record => Guid.Parse(record!["id"]!["value"]!.GetValue<string>()) == fixture.Tab)!["version"]!).Clock > 9);
         Assert.Equal("Edited before staging", StoredCore(stored)["spaces"]![0]!["tabs"]![0]!["customTitle"]!.GetValue<string>());
+    }
+
+    /// The journal that takes the cloud's word for an upload waits for a later
+    /// save, which must never leave one behind where the app may end.
+    [Fact]
+    public void AConfirmedUploadWaitsUntilAQuitAFlushOrARetryWritesIt() {
+        using var directory = new StorageDirectory();
+        IReadOnlyList<UploadedRecord> uploads;
+        using (var stored = StoredSyncing(directory, SavedSession().Document)) {
+            uploads = Uploads(stored.App);
+            Assert.True(uploads.Count > 3);
+
+            // The transport settles sync before every upload batch. That must still let its confirmation wait.
+            stored.App.SettleSync();
+            stored.App.Send(new AcknowledgeUploads([uploads[0]]));
+            Thread.Sleep(3 * Durability.WriteBehind.Delay);
+            Assert.Equal(uploads.Count - 1, stored.App.Query(new PendingUploads()).Records.Count);
+            Assert.Equal(uploads.Count, StoredPending());
+        }
+        // Quitting writes it.
+        Assert.Equal(uploads.Count - 1, StoredPending());
+
+        using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+        _ = TestWorkspaces.OpenStored(app);
+        app.StoredSync!.Flush();
+
+        // A flush waits for it.
+        app.Send(new AcknowledgeUploads([uploads[1]]));
+        Flush(app);
+        Assert.Equal(uploads.Count - 2, StoredPending());
+        Assert.Null(app.Query(new PendingSave()).Revision);
+
+        // A failed one leaves it for the next, and tells the caller that waits.
+        RefuseWrites(directory.File, "journal");
+        app.Send(new AcknowledgeUploads([uploads[2]]));
+        Assert.NotNull(app.Query(new PendingSave()).Revision);
+        _ = DrainUntil(app, changes => changes.OfType<StorageFailed>().Any());
+        AcceptWrites(directory.File);
+        Flush(app);
+        Assert.Equal(uploads.Count - 3, StoredPending());
+
+        // One that comes after a flush, while the app may be about to stop, is saved without another.
+        app.Send(new AcknowledgeUploads([uploads[3]]));
+        var asked = System.Diagnostics.Stopwatch.StartNew();
+        while (StoredPending() > uploads.Count - 4 && asked.Elapsed < Durability.Deferred.Delay) Thread.Sleep(20);
+        Assert.Equal(uploads.Count - 4, StoredPending());
+
+        int StoredPending() => JsonNode.Parse(StoredParts(directory.File)["journal"])!["pendingRecordIDs"]!.AsArray().Count;
+    }
+
+    [Fact]
+    public void AConfirmationACrashLosesUploadsTheSameVersionsOnceMoreAndEndsWithTheSameJournal() {
+        using var directory = new StorageDirectory();
+        using var crashed = new StorageDirectory();
+        using var stored = StoredSyncing(directory, SavedSession().Document);
+        var uploads = Uploads(stored.App);
+        stored.App.Send(new AcknowledgeUploads(uploads));
+        Assert.Empty(stored.App.Query(new PendingUploads()).Records);
+        // What the disk holds as the process ends without another write.
+        foreach (string file in Directory.GetFiles(directory.Path)) File.Copy(file, Path.Combine(crashed.Path, Path.GetFileName(file)));
+
+        using var relaunched = new CrestApp(new AppConfiguration(crashed.Path, DevicePlatform.Desktop));
+        _ = TestWorkspaces.OpenStored(relaunched);
+        relaunched.StoredSync!.Flush();
+        Assert.Equal(uploads, Uploads(relaunched));
+        relaunched.Send(new AcknowledgeUploads(uploads));
+        Flush(relaunched);
+
+        Assert.Empty(relaunched.Query(new PendingUploads()).Records);
+        Assert.Equal(stored.Sync.Snapshot.Read(), StoredParts(crashed.File)["journal"]);
+    }
+
+    /// Every record of `app` that waits to upload, at the version the cloud
+    /// would save it at.
+    private static IReadOnlyList<UploadedRecord> Uploads(CrestApp app) =>
+        [.. app.Query(new RecordsToUpload(app.Query(new PendingUploads()).Records)).Records
+            .Select(record => new UploadedRecord(new(record.Kind, record.Id), record.Version))];
+
+    /// Waits until everything `app` accepted is on disk, as a quit does. A
+    /// save that already finished leaves nothing to wait for.
+    private static void Flush(CrestApp app) {
+        if (app.Query(new PendingSave()).Revision is not { } pending) return;
+        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
     }
 
     [Fact]

@@ -45,11 +45,26 @@ final class BrowserTabMultiSelection {
         set { publish(newValue, into: \.isEngagedStorage, as: \.isEngaged) }
     }
     @ObservationIgnored private var isEngagedStorage = false
+    /// Whether the window picks in a mode of its own, where a tap picks a row
+    /// rather than opening it. The mode holds on while nothing is picked, and
+    /// ends as the selection is cleared.
+    private(set) var isPicking: Bool {
+        get { observed(\.isPickingStorage, as: \.isPicking) }
+        set { publish(newValue, into: \.isPickingStorage, as: \.isPicking) }
+    }
+    @ObservationIgnored private var isPickingStorage = false
     var ownsKeyboardFocus: Bool {
         get { observed(\.ownsKeyboardFocusStorage, as: \.ownsKeyboardFocus) }
         set { publish(newValue, into: \.ownsKeyboardFocusStorage, as: \.ownsKeyboardFocus) }
     }
     @ObservationIgnored private var ownsKeyboardFocusStorage = false
+    /// Whether the arrow keys brought the focus where it is, rather than a
+    /// click, an accessibility action or a command that selected the item.
+    private(set) var isFocusMovedByKeys: Bool {
+        get { observed(\.isFocusMovedByKeysStorage, as: \.isFocusMovedByKeys) }
+        set { publish(newValue, into: \.isFocusMovedByKeysStorage, as: \.isFocusMovedByKeys) }
+    }
+    @ObservationIgnored private var isFocusMovedByKeysStorage = false
     /// What the person is told of an action on the selection the core refused.
     var message: String? {
         get { observed(\.messageStorage, as: \.message) }
@@ -69,6 +84,9 @@ final class BrowserTabMultiSelection {
     /// User transitions invalidate actions captured by an earlier press.
     @ObservationIgnored private(set) var interactionRevision = 0
     @ObservationIgnored private var rangeBase: Set<BrowserSelectionItemID>?
+    /// The items a row's menu let go as it opened, and the interaction they
+    /// went with.
+    @ObservationIgnored private var released: (items: Set<BrowserSelectionItemID>, revision: Int)?
 
     // MARK: - Actions - Reading
 
@@ -83,14 +101,17 @@ final class BrowserTabMultiSelection {
 
     /// A shift click ranges from the anchor, or from `activeItem` when no
     /// anchor is set, such as right after a tab was opened or activated.
+    /// `byKeys` says the arrow keys chose the item as a click would.
     func click(
         _ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]], command: Bool = false, shift: Bool = false,
-        activeItem: BrowserSelectionItemID? = nil
+        activeItem: BrowserSelectionItemID? = nil, byKeys: Bool = false
     ) {
         guard let target = units.firstIndex(where: { $0.contains(id) }) else { return }
         interactionRevision &+= 1
+        if command || shift { forgetPressAway(from: activeItem, units: units) }
         focusedItem = units[target].first
         ownsKeyboardFocus = true
+        isFocusMovedByKeys = byKeys
         if shift, anchorItem == nil, let activeItem, let active = units.first(where: { $0.contains(activeItem) }) {
             // A new anchor starts a new range, never one over a base an earlier anchor left.
             anchorItem = active.first
@@ -122,15 +143,43 @@ final class BrowserTabMultiSelection {
         rangeBase = nil
         isEngaged = true
         ownsKeyboardFocus = true
+        isFocusMovedByKeys = false
     }
 
     func selectForKeyboard(_ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]]) {
-        click(id, units: units)
+        click(id, units: units, byKeys: true)
         isEngaged = true
     }
 
+    // MARK: - Actions - Picking
+
+    /// Starts picking in a mode of its own, with nothing picked but what the
+    /// person had selected already.
+    func beginPicking() {
+        guard !isPicking else { return }
+        interactionRevision &+= 1
+        rangeBase = nil
+        if !isEngaged { select([]) }
+        isEngaged = true
+        isPicking = true
+    }
+
+    /// Takes `items` as all the mode has picked, `item` being the one the
+    /// person picked last, which a range begins at.
+    func pick(_ items: Set<BrowserSelectionItemID>, at item: BrowserSelectionItemID? = nil) {
+        guard isPicking else { return }
+        if let item { anchorItem = item }
+        guard items != members.members else { return }
+        interactionRevision &+= 1
+        rangeBase = nil
+        select(items)
+    }
+
+    // MARK: - Actions - Following
+
     /// Keeps only the items the sidebar still shows, and never part of a unit
-    /// that changed under the selection.
+    /// that changed under the selection. Picking in a mode of its own ends
+    /// once all it had picked is gone.
     func reconcile(units: [[BrowserSelectionItemID]]) {
         let available = Set(units.flatMap { $0 })
         func reconciled(_ items: Set<BrowserSelectionItemID>) -> Set<BrowserSelectionItemID> {
@@ -139,7 +188,12 @@ final class BrowserTabMultiSelection {
         rangeBase = rangeBase.map(reconciled)
         if let anchorItem, !available.contains(anchorItem) { self.anchorItem = nil }
         if let focusedItem, !available.contains(focusedItem) { self.focusedItem = nil }
-        select(reconciled(members.members))
+        let kept = reconciled(members.members)
+        if isPicking, kept.isEmpty, !members.members.isEmpty {
+            clear()
+        } else {
+            select(kept)
+        }
     }
 
     func clear() {
@@ -149,7 +203,50 @@ final class BrowserTabMultiSelection {
         focusedItem = nil
         rangeBase = nil
         isEngaged = false
+        isPicking = false
         ownsKeyboardFocus = false
+        isFocusMovedByKeys = false
+    }
+
+    /// Lets the selection go as the menu of a row outside it opens, whose Add
+    /// to Selection has it back.
+    func release() {
+        let items = isEngaged ? members.members : []
+        clear()
+        released = items.isEmpty ? nil : (items, interactionRevision)
+    }
+
+    /// Adds the item whose menu this was chosen in, as a Command click does,
+    /// to the selection that menu let go.
+    func add(_ id: BrowserSelectionItemID, units: [[BrowserSelectionItemID]]) {
+        if let released, released.revision == interactionRevision {
+            select(released.items)
+            reconcile(units: units)
+        }
+        released = nil
+        click(id, units: units, command: true)
+    }
+
+    /// Forgets the row a plain press marked for a later Command or Shift click,
+    /// once the press turned out to carry it: nothing shows that row picked.
+    func forgetPress() {
+        guard !isEngaged else { return }
+        clear()
+    }
+
+    /// Forgets the tab a plain press marked once another one shows, as after a
+    /// move by keys or a menu: the mark was seen only while its tab showed.
+    private func forgetPressAway(from activeItem: BrowserSelectionItemID?, units: [[BrowserSelectionItemID]]) {
+        guard !isEngaged, let anchorItem, anchorItem.tabID != nil, let activeItem,
+            units.first(where: { $0.contains(anchorItem) })?.contains(activeItem) != true
+        else { return }
+        clear()
+    }
+
+    /// Shakes the pins `ids`, which have no room for one more.
+    func shake(pins ids: [UUID]) {
+        rejectedPinnedIDs = Set(ids)
+        pinnedRejectionGeneration &+= 1
     }
 
     /// Lets go of the pins the core left behind, and shakes them.

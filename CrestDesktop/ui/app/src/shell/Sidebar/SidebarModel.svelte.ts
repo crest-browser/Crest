@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import {
     type BrandColor,
+    BrowserCommand,
     ChooseTabIcon,
     ExpandSavedTabs,
     FolderMenuChoice,
@@ -13,7 +14,6 @@ import {
     SetFolderColor,
     SetFolderSymbol,
     SetupLabel,
-    ShortcutCommand,
     SidebarChromeLabel,
     type SpaceState,
     TabIconMode,
@@ -122,7 +122,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /**
      * The Space the sidebar's chrome wears over the active one, as the Mac's
-     * SidebarChrome: the one the Space pager is on its way to.
+     * SpacePagerHeading: the one the Space pager is on its way to.
      */
     public readonly wornSpace = $derived.by(() => SpacePagerHeading.shared.worn(this.source.space, this.source.spaces));
 
@@ -154,27 +154,8 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** The active drag lift state, or null while idle. */
     public get lift(): Lift | null {
-        return this.input.drag.lift;
+        return this.input.drag.current;
     }
-
-    /** The folders and nested descendant folders carried by the active drag lift. */
-    public readonly liftedFolders = $derived.by(() => {
-        const lift = this.lift;
-        const carried = lift?.item.carried;
-        const found = new Set<string>(carried ? carried.folderIds : lift?.item.kind.opensList ? [lift.item.id] : []);
-        if (found.size > 0) {
-            for (let grew = true; grew;) {
-                grew = false;
-                for (const folder of this.source.space.folders) {
-                    if (folder.parentId && found.has(folder.parentId) && !found.has(folder.id)) {
-                        found.add(folder.id);
-                        grew = true;
-                    }
-                }
-            }
-        }
-        return found;
-    });
 
     /** The folder whose color or icon picker is currently open, or null. */
     public readonly lookedFolder = $derived.by(() =>
@@ -219,7 +200,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** The label for the New Tab row. */
     public get newTabLabel(): string {
-        return ShortcutCommand.newTab.title;
+        return BrowserCommand.newTab.title;
     }
 
     /** The heading over saved tabs in the practice sidebar. */
@@ -370,7 +351,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             isLive ? this.owner.renamedTab : null,
             isLive ? this.owner.renamedFolder : null,
             this.input.shaken,
-            this.liftedFolders,
             savedTabsExpanded,
             canClearAll,
             canClearOthers,
@@ -412,16 +392,14 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         return this.owner.selection.announcesSelected(item, isShown);
     }
 
-    /** Whether `tabId` is carried by the active drag lift. */
-    public isLifted(tabId: string): boolean {
-        const lift = this.lift;
-        const carried = lift?.item.carried;
-        return carried ? carried.tabIds.includes(tabId) : !!lift && !lift.item.kind.opensList && lift.item.id === tabId;
+    /** Whether the active drag lift takes the row out of its list. */
+    public isLifted(rowId: string): boolean {
+        return this.input.drag.hides(rowId);
     }
 
     /** Whether the active drag lift aims at the given insertion gap. */
     public isGapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean {
-        const gap = this.lift?.aim?.gap;
+        const gap = this.lift?.gap;
         return gap?.section === section && gap.folderId === folderId && gap.beforeRowId === beforeRow;
     }
 
@@ -499,13 +477,15 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     }
 
     /**
-     * Closes what `folder` holds to close, then closes the folder, as the Mac's
+     * Closes what `folder` holds to close, as the Mac's
      * `BrowserFolderGroup.closeAllTabs`: the core's folder action unloads a
-     * saved folder's loaded tabs or archives a group's or open folder's tabs.
+     * saved folder's loaded tabs, and the folder folds away, or archives a
+     * group's or open folder's tabs, which takes the folder along. That one
+     * stays unfolded, so Undo brings it back as it stood.
      */
     public closeFolderTabs(view: SidebarPageView, folder: FolderState): void {
         if (!this.folderHasTabsToClose(view, folder)) return;
-        if (view.rows.expanded.has(folder.id)) this.input.toggleFolder(folder);
+        if (folder.location.isDurable && view.rows.expanded.has(folder.id)) this.input.toggleFolder(folder);
         this.menus.presenter.choose(
             FolderMenuChoice({
                 workspaceId: this.session.workspaceId,

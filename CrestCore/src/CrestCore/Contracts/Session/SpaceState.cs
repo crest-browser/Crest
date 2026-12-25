@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 using CrestCore.Application;
 using CrestCore.Domain;
 
@@ -28,6 +30,10 @@ public sealed record SpaceState(
             ReferenceEquals(tabs, currentTabs) && ReferenceEquals(folders, currentFolders) ? outline : null;
     }
 
+    /// An immutable array-backed list owned by `SpaceState`, so copying a Space
+    /// or deriving a history list keeps the same identity without re-copying.
+    private sealed class OwnedList<T>(T[] items) : ReadOnlyCollection<T>(items);
+
     #endregion
 
     #region Variables
@@ -35,28 +41,28 @@ public sealed record SpaceState(
     /// Collections are owned when constructed or replaced on a copy.
     public IReadOnlyList<FolderState> Folders {
         get;
-        init => field = [.. value];
-    } = [.. Folders];
+        init => field = Own(value);
+    } = Own(Folders);
 
     public IReadOnlyList<TabState> Tabs {
         get;
-        init => field = [.. value];
-    } = [.. Tabs];
+        init => field = Own(value);
+    } = Own(Tabs);
 
     public IReadOnlyList<SplitGroupState> SplitGroups {
         get;
-        init => field = [.. value];
-    } = [.. SplitGroups];
+        init => field = Own(value);
+    } = Own(SplitGroups);
 
     public IReadOnlyList<ArchivedTabState> ArchivedTabs {
         get;
-        init => field = [.. value];
-    } = [.. ArchivedTabs];
+        init => field = Own(value);
+    } = Own(ArchivedTabs);
 
     public IReadOnlyList<HistoryEntryState> History {
         get;
-        init => field = [.. value];
-    } = [.. History];
+        init => field = Own(value);
+    } = Own(History);
 
     /// The profile the Space browses with: the session it shares as a
     /// Sub-Space, or took over as a primary, otherwise its own.
@@ -78,6 +84,10 @@ public sealed record SpaceState(
     /// `SessionState.Viewed`.
     internal Guid? ViewsPinsOf { get; init; }
 
+    /// The archived tabs, the one that arrived last first, which is the order
+    /// a person reopens them in.
+    internal IEnumerable<ArchivedTabState> RecentlyClosed => ArchivedTabs.OrderByDescending(archived => archived.ArchivedAt);
+
     /// When a tab of the Space was last shown, or the earliest time when it
     /// holds none.
     internal DateTimeOffset LastShownAt => Tabs.Count == 0 ? DateTimeOffset.MinValue : Tabs.Max(tab => tab.LastActivatedAt);
@@ -97,12 +107,29 @@ public sealed record SpaceState(
 
     private ResolvedSidebar? sidebar;
 
+    /// How the Space's folders hold one another.
+    internal FolderTree FolderTree => new(Folders);
+
     /// The complete sidebar and tabs a Sub-Space shows when it shares its
     /// primary's pins. Sent with read-model snapshots, never stored.
     [Resolved]
     public SharedPinSidebar? SharedPins => PublishedSharedPins;
 
     internal SharedPinSidebar? PublishedSharedPins { get; init; }
+
+    /// Whether this process may not show the Space: it, or another Space of
+    /// its group, asks for authentication and holds no grant here. A Space no
+    /// workspace published is locked while it asks for authentication. Sent
+    /// with read-model snapshots, never stored.
+    [Resolved]
+    public bool IsLocked => PublishedAvailability?.IsLocked ?? Settings.RequiresAuthentication;
+
+    /// Whether this device is deleting the Space. Sent with read-model
+    /// snapshots, never stored.
+    [Resolved]
+    public bool IsDeleting => PublishedAvailability?.IsDeleting == true;
+
+    internal SpaceAvailability? PublishedAvailability { get; init; }
 
     #endregion
 
@@ -115,26 +142,25 @@ public sealed record SpaceState(
         return !section.IsCollapsible || Settings.IsSavedTabsExpanded;
     }
 
+    /// The Space as `layout` draws its sidebar: with its saved tabs open where
+    /// no title there folds them away. It is read to choose what a window
+    /// shows, and never stored.
+    internal SpaceState Drawn(DeviceLayout layout) => Settings.IsSavedTabsExpanded || layout.ShowsSpaceTitle
+        ? this : this with { Settings = Settings with { IsSavedTabsExpanded = true } };
+
     /// The rows a person steps through in the Space's sidebar, in order; see
     /// <see cref="SidebarOutline.Stops"/>.
-    public IReadOnlyList<SidebarRow> Stops() => Sidebar.Stops(Folders, Shows);
+    internal SidebarStops Stops() => Sidebar.Stops(Folders, Shows);
 
     /// The tab the Space shows when its selection is gone or no window chose one:
     /// the first open tab, else the first pinned one, else the first saved one, among those
     /// its sidebar shows and its Start Pages; see <see cref="SidebarOutline.FallbackTab"/>.
     public Guid? FallbackTab() => Sidebar.FallbackTab(Tabs, Folders, Shows);
 
-    /// The tab one step in <paramref name="direction"/> from the shown tab shows,
-    /// or null; see <see cref="SidebarOutline.Step"/>.
-    public Guid? Step(Guid shownTabId, AdjacentDirection direction) => Sidebar.Step(shownTabId, direction, Folders, Shows);
-
-    /// The tab beside <paramref name="tabId"/> that <paramref name="available"/> holds,
-    /// or null; see <see cref="SidebarOutline.Neighbor"/>.
-    public Guid? Neighbor(Guid tabId, IReadOnlySet<Guid> available) => Sidebar.Neighbor(tabId, available, Folders, Shows);
-
-    /// The tab a swipe in <paramref name="direction"/> from the shown tab reaches,
-    /// or null at either end; see <see cref="SidebarOutline.Swipe"/>.
-    public Guid? Swipe(Guid shownTabId, AdjacentDirection direction) => Sidebar.Swipe(shownTabId, direction, Folders, Shows);
+    /// Whether each tab shows the kind of content it shows in `other`, this
+    /// Space before or after an edit: a page, a native view or a Start Page.
+    internal bool HoldsPagesOf(SpaceState other) => ReferenceEquals(Tabs, other.Tabs)
+        || Tabs.Select(tab => (tab.Id, tab.Surface)).SequenceEqual(other.Tabs.Select(tab => (tab.Id, tab.Surface)));
 
     /// The Space as a menu row draws it: its crest, from its symbol and look.
     internal MenuIcon MenuIcon => new SpaceCrestMenuIcon(Settings.Symbol, Settings.Look);
@@ -169,30 +195,9 @@ public sealed record SpaceState(
     /// with its place among the folders around it, "Parent › Child", as the
     /// Mac's `SpaceModel.folderChoices(in:)` names them.
     internal IReadOnlyList<(FolderState Folder, string PathTitle)> FolderChoices(params TabPlacement[] sections) {
-        var byId = Folders.DistinctBy(folder => folder.Id).ToDictionary(folder => folder.Id);
-        var choices = new List<(FolderState, string)>();
-        void Walk(IReadOnlyList<SidebarRow> rows, string? path) {
-            foreach (var row in rows) {
-                if (!row.Kind.OpensList || !byId.TryGetValue(row.Id, out var folder)) continue;
-                var title = path is null ? folder.Title : $"{path} › {folder.Title}";
-                choices.Add((folder, title));
-                Walk(Inside(folder.Id), title);
-            }
-        }
-        foreach (var section in sections) Walk(Top(section), path: null);
-        return choices;
-    }
-
-    /// `folderId` and every folder inside it, however deep.
-    internal IReadOnlySet<Guid> FolderAndDescendants(Guid folderId) {
-        var found = new HashSet<Guid> { folderId };
-        for (bool grew = true; grew;) {
-            grew = false;
-            foreach (var folder in Folders) {
-                if (folder.ParentId is { } parent && found.Contains(parent) && found.Add(folder.Id)) grew = true;
-            }
-        }
-        return found;
+        var tree = FolderTree;
+        return [.. sections.SelectMany(Sidebar.EveryRow).Where(row => row.Kind.OpensList)
+            .Select(row => (tree.Folder(row.Id), tree.PathTitle(row.Id)))];
     }
 
     /// Where a tab taken out of `folderId` goes at the top level of the open
@@ -200,43 +205,20 @@ public sealed record SpaceState(
     /// follows that folder, as the Mac's `SidebarListModel.placement(after:)`
     /// places it.
     internal (Guid? BeforeTabId, Guid? BeforeFolderId) SlotAfterOutermostFolder(Guid folderId) {
-        var byId = Folders.DistinctBy(folder => folder.Id).ToDictionary(folder => folder.Id);
-        var outer = folderId;
-        var seen = new HashSet<Guid> { folderId };
-        while (byId.TryGetValue(outer, out var folder) && folder.ParentId is { } parent && seen.Add(parent)) outer = parent;
-        var rows = Top(TabPlacement.Current);
-        int index = -1;
-        for (int candidate = 0; candidate < rows.Count && index < 0; candidate++) {
-            if (rows[candidate].Id == outer) index = candidate;
-        }
-        if (index < 0 || index + 1 >= rows.Count) return (null, null);
-        var next = rows[index + 1];
-        return next.Kind.OpensList ? (null, next.Id) : (next.Members.Count > 0 ? next.Members[0] : next.Id, null);
+        var outermost = FolderTree.Outermost(folderId);
+        var next = Sidebar.EveryRow(TabPlacement.Current).Where(row => row.ParentFolderId is null)
+            .SkipWhile(row => row.Id != outermost.Id).Skip(1).FirstOrDefault();
+        return next is null ? (null, null) : next.Kind.OpensList ? (null, next.Id) : (next.Members[0], null);
     }
 
     /// Every tab `folderId` holds, however deep, in the order the sidebar
     /// lists them.
     internal IReadOnlyList<Guid> TabIdsInFolder(Guid folderId) {
-        var tabs = new List<Guid>();
-        var visited = new HashSet<Guid>();
-        void Walk(Guid id) {
-            if (!visited.Add(id)) return;
-            foreach (var row in Inside(id)) {
-                if (row.Kind.OpensList) Walk(row.Id);
-                else tabs.AddRange(row.Members);
-            }
-        }
-        Walk(folderId);
-        return tabs;
+        var tree = FolderTree;
+        var inside = tree.Subtree(folderId);
+        return [.. Sidebar.EveryRow(tree.Folder(folderId).Location)
+            .Where(row => row.ParentFolderId is { } parent && inside.Contains(parent)).SelectMany(row => row.Members)];
     }
-
-    /// The rows at the top level of `section`.
-    private IReadOnlyList<SidebarRow> Top(TabPlacement section) =>
-        Sidebar.Lists.FirstOrDefault(list => list.FolderId is null && list.Section == section)?.Rows ?? [];
-
-    /// The rows inside the folder `folderId`.
-    private IReadOnlyList<SidebarRow> Inside(Guid folderId) =>
-        Sidebar.Lists.FirstOrDefault(list => list.FolderId == folderId)?.Rows ?? [];
 
     #endregion
 
@@ -343,18 +325,120 @@ public sealed record SpaceState(
 
     #endregion
 
+    #region Actions - Rebasing
+
+    /// This Space, or `held` when the two are equal; otherwise this Space
+    /// with each list, and each item, that equals the one `held` holds
+    /// replaced by it, so what stayed the same stays the same object.
+    internal SpaceState Reusing(SpaceState held) {
+        if (Equals(held)) return held;
+        return this with {
+            Settings = Settings == held.Settings ? held.Settings : Settings,
+            Folders = Reused(Folders, held.Folders, folder => folder.Id),
+            Tabs = Reused(Tabs, held.Tabs, tab => tab.Id),
+            SplitGroups = Reused(SplitGroups, held.SplitGroups, split => split.Id),
+            ArchivedTabs = Reused(ArchivedTabs, held.ArchivedTabs, archived => archived.Tab.Id),
+            History = Reused(History, held.History, entry => entry.Id)
+        };
+    }
+
+    /// `items`, or `held` when the two are equal; otherwise `items` with each
+    /// item that equals the one of its identity `held` holds replaced by it.
+    private static IReadOnlyList<T> Reused<T>(IReadOnlyList<T> items, IReadOnlyList<T> held, Func<T, Guid> identity) where T : notnull {
+        if (ReferenceEquals(items, held) || items.SequenceEqual(held)) return held;
+        var before = new Dictionary<Guid, T>(held.Count);
+        foreach (var item in held) before.TryAdd(identity(item), item);
+        return [.. items.Select(item => before.TryGetValue(identity(item), out var old) && EqualityComparer<T>.Default.Equals(item, old) ? old : item)];
+    }
+
+    /// This Space, which a merge made from `basis`, with the edits that turned
+    /// `basis` into `edited` while the merge computed; see `SyncRebase` and
+    /// `SyncListRebase`. Null when they cannot be carried.
+    internal SpaceState? Rebased(SpaceState basis, SpaceState edited) {
+        if (Equals(basis)) return edited;
+        if (Id != edited.Id
+            || !new SyncRebase<Guid>(OwnProfileId, basis.OwnProfileId, edited.OwnProfileId).TryCarry(out var ownProfile)
+            || !new SyncRebase<SpaceMembership?>(Membership, basis.Membership, edited.Membership).TryCarry(out var membership)
+            || !new SyncRebase<SpaceSettings>(Settings, basis.Settings, edited.Settings).TryCarry(out var settings)
+            || new SyncListRebase<FolderState>(Folders, basis.Folders, edited.Folders, folder => folder.Id).Carried() is not { } folders
+            || new SyncListRebase<TabState>(Tabs, basis.Tabs, edited.Tabs, tab => tab.Id).Carried() is not { } tabs
+            || new SyncListRebase<SplitGroupState>(SplitGroups, basis.SplitGroups, edited.SplitGroups, split => split.Id).Carried() is not { } splits
+            || new SyncListRebase<ArchivedTabState>(ArchivedTabs, basis.ArchivedTabs, edited.ArchivedTabs, archived => archived.Tab.Id)
+                .Carried() is not { } archived
+            || new SyncListRebase<HistoryEntryState>(History, basis.History, edited.History, entry => entry.Id).Carried() is not { } history)
+            return null;
+        return this with {
+            OwnProfileId = ownProfile,
+            Membership = membership,
+            Settings = settings,
+            Folders = folders,
+            Tabs = tabs,
+            SplitGroups = splits,
+            ArchivedTabs = archived,
+            History = NewestFirst(history)
+        };
+    }
+
+    /// The identities of the items this Space holds in a list where `basis`
+    /// did not hold them: the tabs, live or archived, folders, splits and
+    /// visits an edit added there or moved there from another list.
+    internal IEnumerable<Guid> PlacedSince(SpaceState basis) =>
+        Placed(Tabs, basis.Tabs, tab => tab.Id)
+            .Concat(Placed(ArchivedTabs, basis.ArchivedTabs, archived => archived.Tab.Id))
+            .Concat(Placed(Folders, basis.Folders, folder => folder.Id))
+            .Concat(Placed(SplitGroups, basis.SplitGroups, split => split.Id))
+            .Concat(Placed(History, basis.History, entry => entry.Id));
+
+    /// The identities of every item this Space holds: its tabs, live or
+    /// archived, folders, splits and visits.
+    internal IEnumerable<Guid> ItemIds() =>
+        Tabs.Select(tab => tab.Id)
+            .Concat(ArchivedTabs.Select(archived => archived.Tab.Id))
+            .Concat(Folders.Select(folder => folder.Id))
+            .Concat(SplitGroups.Select(split => split.Id))
+            .Concat(History.Select(entry => entry.Id));
+
+    /// The identities of the items of `items` that `held` does not hold.
+    private static IEnumerable<Guid> Placed<T>(IReadOnlyList<T> items, IReadOnlyList<T> held, Func<T, Guid> identity) {
+        if (ReferenceEquals(items, held)) return [];
+        var before = held.Select(identity).ToHashSet();
+        return items.Select(identity).Where(id => !before.Contains(id));
+    }
+
+    /// `history`, newest first, as a merge leaves it: a visit the edits
+    /// carried keeps its entry where the merge held it, which may be below an
+    /// entry the merge brought that is older than the visit.
+    private static IReadOnlyList<HistoryEntryState> NewestFirst(IReadOnlyList<HistoryEntryState> history) {
+        for (int index = 1; index < history.Count; index++) {
+            if (history[index].LastVisitedAt > history[index - 1].LastVisitedAt)
+                return [.. history.OrderByDescending(entry => entry.LastVisitedAt)];
+        }
+        return history;
+    }
+
+    #endregion
+
     #region Actions - Equality
+
+    /// Returns `value` as an immutable list owned by `SpaceState`, reusing it
+    /// directly when it is already owned.
+    internal static IReadOnlyList<T> Own<T>(IReadOnlyList<T> value) =>
+        value is OwnedList<T> owned ? owned : new OwnedList<T>([.. value]);
+
+    /// Adopts a freshly allocated array that nothing else holds into an
+    /// immutable list owned by `SpaceState`.
+    internal static IReadOnlyList<T> Adopt<T>(T[] ownedItems) => new OwnedList<T>(ownedItems);
 
     public bool Equals(SpaceState? other) => ReferenceEquals(this, other) || other is not null
         && Id == other.Id
         && OwnProfileId == other.OwnProfileId
         && Membership == other.Membership
         && Settings == other.Settings
-        && Folders.SequenceEqual(other.Folders)
-        && Tabs.SequenceEqual(other.Tabs)
-        && SplitGroups.SequenceEqual(other.SplitGroups)
-        && ArchivedTabs.SequenceEqual(other.ArchivedTabs)
-        && History.SequenceEqual(other.History);
+        && (ReferenceEquals(Folders, other.Folders) || Folders.SequenceEqual(other.Folders))
+        && (ReferenceEquals(Tabs, other.Tabs) || Tabs.SequenceEqual(other.Tabs))
+        && (ReferenceEquals(SplitGroups, other.SplitGroups) || SplitGroups.SequenceEqual(other.SplitGroups))
+        && (ReferenceEquals(ArchivedTabs, other.ArchivedTabs) || ArchivedTabs.SequenceEqual(other.ArchivedTabs))
+        && (ReferenceEquals(History, other.History) || History.SequenceEqual(other.History));
 
     public override int GetHashCode() => HashCode.Combine(Id, OwnProfileId, Settings.Name, Tabs.Count, Settings.AccessPolicy);
 

@@ -4,6 +4,21 @@ import Observation
 @Observable
 @MainActor
 final class MobileBrowserWindowSceneModel {
+    // MARK: - Static Variables
+
+    /// A link from another app opened on another Space because the one it
+    /// routes to is locked.
+    private static let linkOpenedBesideLockedSpace = BrowserNotice(
+        message: String(localized: "This link’s Space is locked, so it opened here"),
+        systemImage: "lock.fill"
+    )
+
+    /// A link from another app opened nowhere because every Space is locked.
+    private static let linkRefusedByLockedSpaces = BrowserNotice(
+        message: String(localized: "Couldn’t open this link because every Space is locked"),
+        systemImage: "lock.fill"
+    )
+
     // MARK: - Types
 
     /// A window's private browsing: a private workspace of its own and what
@@ -28,8 +43,17 @@ final class MobileBrowserWindowSceneModel {
     let pageStoreRegistry: MobileBrowserPageStoreRegistry
     let spaceAccess: BrowserSpaceAccessController
     let startupBehavior: StartupBehavior
+    /// The window this scene is shown in, which its pages' dialogs show over.
+    let windowAnchor: MobileWindowAnchor
+    /// Whether the window's palettes leave the keyboard down while Crest
+    /// opens.
+    let openingKeyboard: MobileOpeningKeyboard
 
     @ObservationIgnored private let privateDownloads: MobileBrowserDownloads?
+    @ObservationIgnored private let cloudSyncLifecycle: MobileCloudSyncLifecycle
+    /// The pictures of tabs kept as files, which this window's private
+    /// browsing never has.
+    @ObservationIgnored private let tabPictureArchive: MobileTabPictureArchive?
     /// Whether the window closed, taking its private workspace with it.
     @ObservationIgnored private var isClosed = false
 
@@ -37,6 +61,11 @@ final class MobileBrowserWindowSceneModel {
     var privatePages: MobileBrowserPageStore { privateRuntime.pages }
     var privateNavigation: MobileBrowserNavigationState { privateRuntime.navigation }
     var privateTransientBrowsing: BrowserTransientBrowsingCoordinator { privateRuntime.transientBrowsing }
+
+    /// Whether Crest starts on a new tab, as the person has it set now.
+    private var startsOnNewTab: Bool {
+        (browser.workspaceModel?.appPreferences?.startup ?? startupBehavior).opensNewTab
+    }
 
     // MARK: - Initializers
 
@@ -46,7 +75,9 @@ final class MobileBrowserWindowSceneModel {
         permissionCenter: BrowserSitePermissionCenter,
         pageStoreRegistry: MobileBrowserPageStoreRegistry,
         spaceAccess: BrowserSpaceAccessController,
+        cloudSyncLifecycle: MobileCloudSyncLifecycle,
         tabStateArchive: (any BrowserTabStateArchiving)?,
+        tabPictureArchive: MobileTabPictureArchive? = nil,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
         usesEphemeralWebsiteDataStores: Bool = false,
@@ -64,24 +95,29 @@ final class MobileBrowserWindowSceneModel {
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
+        let windowAnchor = MobileWindowAnchor()
         let pages = MobileBrowserPageStore(
             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter,
             mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
-            spaceAccess: spaceAccess, transientBrowsing: transientBrowsing)
-        browser.tabLinkProvider = pages
+            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing,
+            windowAnchor: windowAnchor)
         browser.tabCopying = pages
         self.browser = browser
         self.navigation = navigation
         self.pages = pages
         self.transientBrowsing = transientBrowsing
+        self.windowAnchor = windowAnchor
+        openingKeyboard = MobileOpeningKeyboard(anchor: windowAnchor)
         privateRuntime = Self.openPrivateBrowsing(
             core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented, spaceAccess: spaceAccess,
-            downloads: privateDownloads)
+            downloads: privateDownloads, windowAnchor: windowAnchor)
         self.privateDownloads = privateDownloads
         self.windowState = windowState
         self.pageStoreRegistry = pageStoreRegistry
         self.spaceAccess = spaceAccess
+        self.cloudSyncLifecycle = cloudSyncLifecycle
+        self.tabPictureArchive = tabPictureArchive
         self.startupBehavior = startupBehavior
     }
 
@@ -122,8 +158,11 @@ final class MobileBrowserWindowSceneModel {
     }
 
     func prepareForBackgroundScene() {
+        openingKeyboard.sceneEntersBackground(startsOnNewTab: startsOnNewTab)
         spaceAccess.lockAll()
-        flushPendingPersistence()
+        flushPendingPersistence(sendingPendingChanges: true)
+        // A page built ahead would only hold a process in the background.
+        pages.dropReadyPage()
     }
 
     /// The window closed. Other windows still present the standard
@@ -175,25 +214,38 @@ final class MobileBrowserWindowSceneModel {
     }
 
     /// Opens a link another app handed this window where the core routes it,
-    /// which is never a locked Space.
+    /// which is never a locked Space. The window's notice says so when a
+    /// locked Space sent the link elsewhere or kept it from opening at all;
+    /// no Space is unlocked for it. The link never brings the keyboard up,
+    /// nor leaves it up over what it opens.
     @discardableResult
     func routeExternalURL(_ url: URL) async -> Bool {
         guard ExternalWebLink.accepts(url),
             let placement = try? browser.core.query(
-                RouteExternalLink(windowIDs: [browser.windowID], url: url.absoluteString)),
-            let spaceID = placement.spaceID,
-            let space = browser.spaceModel(spaceID),
-            await spaceAccess.unlock(space)
+                RouteExternalLink(windowIDs: [browser.windowID], url: url.absoluteString))
         else { return false }
+        openingKeyboard.linkArrives()
+        defer { openingKeyboard.linkOpened() }
+        guard let spaceID = placement.spaceID else {
+            if browser.spaceModels.contains(where: { spaceAccess.isLocked($0) }) {
+                pages.notices.show(Self.linkRefusedByLockedSpaces)
+            }
+            return false
+        }
+        guard let space = browser.spaceModel(spaceID), await spaceAccess.unlock(space) else { return false }
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         guard browser.spaceModel(matching: assignment) != nil else { return false }
         if placement.opensQuickWindow {
             transientBrowsing.presentQuickWindow(BrowserQuickWindowRequest(url: url, spaceAssignment: assignment))
-            return true
+        } else {
+            guard browser.openLink(url, matching: assignment) != nil else { return false }
+            pages.selectAndNavigate(to: url.absoluteString)
+            navigation.selectTab()
         }
-        guard browser.openNewTab(url: url, matching: assignment) != nil else { return false }
-        pages.selectAndNavigate(to: url.absoluteString)
-        navigation.selectTab()
+        navigation.showOutsideLink()
+        if placement.substitutesForLockedSpace {
+            pages.notices.show(Self.linkOpenedBesideLockedSpace)
+        }
         return true
     }
 
@@ -202,7 +254,7 @@ final class MobileBrowserWindowSceneModel {
     /// A new private workspace in `core` and what shows it in this window.
     private static func openPrivateBrowsing(
         core: CrestCore, sidebarIsPresented: Bool, spaceAccess: BrowserSpaceAccessController,
-        downloads: MobileBrowserDownloads?
+        downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
     ) -> PrivateBrowsingRuntime {
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
         let privateNavigation = MobileBrowserNavigationState(
@@ -219,21 +271,10 @@ final class MobileBrowserWindowSceneModel {
             openModifiedLink: { url, spaceID, selecting in
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { request in
-                privateTransientBrowsing.presentPeek(request)
-            },
-            stagePeek: { request in
-                privateTransientBrowsing.stagePeek(request)
-            },
-            commitPeek: { request in
-                privateTransientBrowsing.commitPeek(request)
-            },
-            cancelStagedPeek: { id in
-                privateTransientBrowsing.cancelStagedPeek(id: id)
-            }
+            transientBrowsing: privateTransientBrowsing,
+            windowAnchor: windowAnchor
         )
 
-        privateBrowser.tabLinkProvider = privatePages
         privateBrowser.tabCopying = privatePages
         return PrivateBrowsingRuntime(
             browser: privateBrowser, pages: privatePages, navigation: privateNavigation,
@@ -258,7 +299,7 @@ final class MobileBrowserWindowSceneModel {
         isClosed = false
         privateRuntime = Self.openPrivateBrowsing(
             core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true, spaceAccess: spaceAccess,
-            downloads: privateDownloads)
+            downloads: privateDownloads, windowAnchor: windowAnchor)
     }
 
     /// Private downloads share one confirmation across windows; this window
@@ -268,18 +309,23 @@ final class MobileBrowserWindowSceneModel {
             profileIDs: Set(privateBrowser.spaceModels.map(\.profileID)))
     }
 
-    private func flushPendingPersistence() {
+    /// Saves and stages this window's pending edits, and with
+    /// `sendingPendingChanges` then sends what is left to upload to iCloud.
+    private func flushPendingPersistence(sendingPendingChanges: Bool = false) {
         // Reading resident WebKit session state must happen while pages remain
         // resident, before the asynchronous persistence flush begins.
         pages.archiveResidentTabStates()
         // iOS may suspend the app once the scene leaves the foreground and end
-        // it while suspended, so the flush keeps it running until it is done.
+        // it while suspended, so the flush, and the send after it, keep it
+        // running until they are done.
         let backgroundTask = MobileBackgroundTask(named: "Save pending edits")
-        Task { [browser, pages] in
+        Task { [browser, pages, cloudSyncLifecycle, tabPictureArchive] in
             await BrowserPersistenceFlush().run {
                 await browser.flushPendingSyncPersistenceUntilSettled()
                 await pages.flushPendingTabStateWrites()
+                await tabPictureArchive?.settle()
             }
+            if sendingPendingChanges { await cloudSyncLifecycle.sendPendingChanges() }
             backgroundTask.end()
         }
     }

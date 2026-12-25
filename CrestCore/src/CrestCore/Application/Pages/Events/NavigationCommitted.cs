@@ -8,8 +8,8 @@ namespace CrestCore.Contracts;
 public sealed record NavigationCommitted(Guid PageId, string Url, bool SameDocument) : PageEvent(PageId) {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, Page page, PageTurn turn) =>
-        pages.Update(page, turn.Changes, () => page.Commit(Url, SameDocument));
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) =>
+        pages.Update(page, turn.Changes, () => page.Commit(Url, SameDocument, turn.Ids));
 
     #endregion
 }

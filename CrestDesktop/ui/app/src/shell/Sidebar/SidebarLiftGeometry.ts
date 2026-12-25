@@ -1,41 +1,13 @@
-import {
-    type DropTargetList,
-    SidebarListGap,
-    SidebarSpaceTile,
-    SidebarSplitSlot,
-    SidebarTabCentre,
-    TabPlacement,
-} from "@crest/contracts";
+import type { LayoutFrame } from "@crest/contracts";
 import { motion } from "@crest/design";
 
 import { SpringAnimation } from "../../animation/SpringAnimation";
-import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
-import { SplitDropZone } from "../SplitDropZone";
-import { SidebarElements } from "./SidebarElements";
-import type { LiftItem } from "./SidebarLift.svelte";
-import { SidebarLiftAim } from "./SidebarLiftAim";
-import { SidebarLiftReach } from "./SidebarLiftReach";
 
-// #region Types
-
-/** The sidebar and practice surface whose DOM a lift may aim at. */
-export interface SidebarLiftScope {
-    readonly sidebar: HTMLElement | null;
-    readonly practice: HTMLElement | null;
-    /** Where the lift reaches: the window's sidebar, or the Space manager's board of every presented Space. */
-    readonly reach: SidebarLiftReach;
-    /** The Space the lift was pressed in, whose own lists need no Space named. */
-    readonly spaceId: string | null;
-}
-
-// #endregion
-
-/** Measures the drawn rows, drop zones and room in the sidebar. */
+/** Measures the drawn rows of the sidebar, and moves them aside for a lift. */
 export class SidebarLiftGeometry {
     // #region Static Variables
 
     private static readonly movingRows = ".sidebar-row, .split-card, .current-tabs-divider, .practice-saved-caption";
-    private static readonly overshoot = 160;
     private static readonly gaps = new WeakMap<HTMLElement, SpringAnimation>();
     private static readonly listRows =
         ":scope > [data-row], :scope > .sidebar-outline > [data-row], :scope > .sidebar-outline > .folder-section > [data-row]";
@@ -70,20 +42,6 @@ export class SidebarLiftGeometry {
         return drawn;
     }
 
-    /** Measures a folder or Space button before the core can change which Space is shown. */
-    public static joinFrame(aim: SidebarLiftAim, scope: SidebarLiftScope): DOMRect | null {
-        if (aim.spaceId)
-            return scope.sidebar?.querySelector(`[data-space="${aim.spaceId}"]`)?.getBoundingClientRect() ?? null;
-        if (aim.folderId && scope.sidebar) {
-            const page = scope.reach.spansSpaces
-                ? scope.sidebar
-                : (scope.sidebar.querySelector(".space-page:not([aria-hidden])") ?? scope.sidebar);
-            const folder = SidebarLiftGeometry.landedRow(page, aim.folderId);
-            if (folder) return SidebarLiftGeometry.resting(folder);
-        }
-        return null;
-    }
-
     /** The drawn row, including a pinned tile or an unwrapped member of a split. */
     public static landedRow(page: Element | null, rowId: string): HTMLElement | null {
         const row = page?.querySelector<HTMLElement>(`[data-motion-tab="${rowId}"], [data-folder="${rowId}"]`);
@@ -106,42 +64,17 @@ export class SidebarLiftGeometry {
         return 0;
     }
 
+    /** Where `element` stands in the window, as the core reads a frame. */
+    public static frameOf(element: Element): LayoutFrame {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+    }
+
     /** Where `element` rests, the room a lift made taken back out. */
     public static resting(element: Element): DOMRect {
         const box = element.getBoundingClientRect();
         const shift = SidebarLiftGeometry.shiftOf(element);
         return shift ? new DOMRect(box.x, box.y - shift, box.width, box.height) : box;
-    }
-
-    /**
-     * The room a lift makes: the lifted row's slot, or, for a lifted selection,
-     * every carried row's slot together, each a row and the list's 2px gap, as
-     * the Mac's batch height adds its rows up. A carried folder brings its
-     * contents' height with it.
-     */
-    public static roomFor(
-        item: LiftItem,
-        page: Element | null | undefined,
-        height: number,
-        appearance: WindowAppearance,
-    ): number {
-        if (!page) return height + 2;
-        const folderSlot = (id: string): number => {
-            const row = page.querySelector<HTMLElement>(`[data-folder="${id}"]`);
-            if (!row || row.offsetParent === null) return 0;
-            const contents = page.querySelector<HTMLElement>(`[data-list-folder="${id}"]`);
-            return row.offsetHeight + 2 + (contents && contents.offsetHeight > 0 ? contents.offsetHeight + 2 : 0);
-        };
-        const carried = item.carried;
-        if (!carried) return item.kind.opensList ? folderSlot(item.id) || height + 2 : height + 2;
-        let room = 0;
-        for (const id of carried.tabIds) {
-            const row = page.querySelector<HTMLElement>(`[data-row="${id}"], [data-before-tab="${id}"]`);
-            if (row && row.offsetParent !== null && !row.closest(".pinned-grid"))
-                room += row.offsetHeight + 2 * appearance.current.sidebarSpacing.factor;
-        }
-        for (const id of carried.folderIds) room += folderSlot(id);
-        return room || height + 2;
     }
 
     /** Shifts `element` down by `room`, or back, on the drag-source spring. */
@@ -172,149 +105,6 @@ export class SidebarLiftGeometry {
         return [...list.querySelectorAll<HTMLElement>(SidebarLiftGeometry.listRows)].filter(
             (row) => row.offsetParent !== null,
         );
-    }
-
-    /** Resolves the innermost eligible target at the pointer's resting position. */
-    public static aimUnder(
-        x: number,
-        y: number,
-        item: LiftItem,
-        targets: DropTargetList | null,
-        shownTabId: string | null,
-        scope: SidebarLiftScope,
-    ): SidebarLiftAim | null {
-        // Over the page area, the lift joins the shown cards as a split, at the
-        // slot the pointer has passed, where the core offers it.
-        const slot = scope.reach.joinsCards ? SplitDropZone.insertionIndex(x, y, scope.practice) : null;
-        if (slot !== null) {
-            const targetTabId = targets ? targets.split?.tabId : shownTabId;
-            if (!targetTabId) return null;
-            const split = SidebarSplitSlot({ targetTabId, index: slot });
-            return new SidebarLiftAim(split, null, null, null, split, null);
-        }
-        // Only the lift's own sidebar takes it: the guide's practice sidebar and the window's are apart.
-        // Rows moved aside to make room are read where they rest, so the room
-        // never moves what the pointer aims at.
-        const under = document
-            .elementsFromPoint(x, y)
-            .filter(
-                (element) =>
-                    (!scope.sidebar || scope.sidebar.contains(element)) &&
-                    !SidebarElements.inOtherSpace(element) &&
-                    !SidebarLiftGeometry.shiftOf(element),
-            );
-        const find = (selector: string): HTMLElement | null =>
-            under.map((element) => element.closest<HTMLElement>(selector)).find((element) => element) ?? null;
-        const restingAt = (selector: string): HTMLElement | null =>
-            [...(scope.sidebar ?? document).querySelectorAll<HTMLElement>(selector)].find((element) => {
-                if (element.offsetParent === null || SidebarElements.inOtherSpace(element)) return false;
-                const bounds = SidebarLiftGeometry.resting(element);
-                return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
-            }) ?? null;
-        const middle = (element: HTMLElement): boolean => {
-            const bounds = SidebarLiftGeometry.resting(element);
-            return y >= bounds.top + bounds.height / 4 && y <= bounds.bottom - bounds.height / 4;
-        };
-        // What the lift carries is no place to drop it.
-        const carriesFolder = (id: string): boolean =>
-            item.carried ? item.carried.folderIds.includes(id) : item.kind.opensList && item.id === id;
-        const carriesTab = (id: string): boolean =>
-            item.carried ? item.carried.tabIds.includes(id) : !item.kind.opensList && item.id === id;
-        // A list on another Space's card of the Space manager names its Space, as BrowserSpaceBoardDrag's rows do.
-        const otherSpace = (element: Element): string | null => {
-            const id = SidebarLiftReach.spaceOf(element);
-            return id !== null && id !== scope.spaceId ? id : null;
-        };
-        const presents = (spaceId: string | null): boolean =>
-            spaceId === null || !targets || targets.lists.some((target) => target.spaceId === spaceId);
-
-        const space = find("[data-space]");
-        const spaceId = space?.dataset.space;
-        if (spaceId && (!targets || targets.spaceIds.includes(spaceId)))
-            return new SidebarLiftAim(SidebarSpaceTile({ spaceId }), null, null, null, null, spaceId);
-
-        const folder = restingAt("[data-folder]");
-        const folderId = folder?.dataset.folder;
-        const folderSection = TabPlacement.named(folder?.dataset.location);
-        const folderSpace = folder ? otherSpace(folder) : null;
-        if (
-            folder &&
-            folderId &&
-            folderSection &&
-            folder.matches('[data-collapsed="true"]') &&
-            middle(folder) &&
-            !carriesFolder(folderId) &&
-            presents(folderSpace)
-        ) {
-            const destination = SidebarListGap({
-                section: folderSection,
-                folderId,
-                beforeRowId: null,
-                spaceId: folderSpace,
-            });
-            return new SidebarLiftAim(destination, null, folderId, null, null, null);
-        }
-
-        const tab = restingAt("[data-around-tab]");
-        const tabId = tab?.dataset.aroundTab;
-        if (
-            tab &&
-            tabId &&
-            !otherSpace(tab) &&
-            middle(tab) &&
-            (!targets || targets.folderAroundTabIds.includes(tabId)) &&
-            !carriesTab(tabId)
-        )
-            return new SidebarLiftAim(SidebarTabCentre({ tabId }), null, null, tabId, null, null);
-
-        let list = find("[data-list-section]");
-        if (!list) {
-            // A pointer that strays past a list's top or bottom still reaches it.
-            const lists = [...(scope.sidebar ?? document).querySelectorAll<HTMLElement>("[data-list-section]")].filter(
-                (element) => !SidebarElements.inOtherSpace(element),
-            );
-            let nearest: { element: HTMLElement; distance: number } | null = null;
-            for (const candidate of lists) {
-                const bounds = candidate.getBoundingClientRect();
-                if (x < bounds.left - 24 || x > bounds.right + 24) continue;
-                const distance = y < bounds.top ? bounds.top - y : y > bounds.bottom ? y - bounds.bottom : 0;
-                if (distance <= SidebarLiftGeometry.overshoot && (!nearest || distance < nearest.distance))
-                    nearest = { element: candidate, distance };
-            }
-            list = nearest?.element ?? null;
-        }
-        if (!list) return null;
-        const section = TabPlacement.named(list.dataset.listSection);
-        const listFolderId = list.dataset.listFolder || null;
-        const listSpace = otherSpace(list);
-        if (!section) return null;
-        if (
-            targets &&
-            !targets.lists.some(
-                (target) =>
-                    target.section === section &&
-                    target.folderId === listFolderId &&
-                    target.spaceId === (listSpace ?? scope.spaceId ?? target.spaceId),
-            )
-        )
-            return null;
-
-        const rows = SidebarLiftGeometry.rowsOf(list);
-        const grid = list.classList.contains("pinned-grid");
-        const before =
-            rows.find((row) => {
-                const bounds = SidebarLiftGeometry.resting(row);
-                if (!grid) return y < bounds.top + bounds.height / 2;
-                // The grid reads by lines: an earlier line, or this line left of the tile's middle.
-                return y < bounds.top || (y <= bounds.bottom && x < bounds.left + bounds.width / 2);
-            }) ?? null;
-        const gap = SidebarListGap({
-            section,
-            folderId: listFolderId,
-            beforeRowId: before?.dataset.row ?? null,
-            spaceId: listSpace,
-        });
-        return new SidebarLiftAim(gap, gap, null, null, null, null);
     }
 
     // #endregion

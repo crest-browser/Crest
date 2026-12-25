@@ -18,6 +18,8 @@
         page,
         tab,
         focused = true,
+        pageKeysActHere = true,
+        showsAddress = true,
         activate,
     }: {
         session: Session;
@@ -30,6 +32,9 @@
         page: PageState | null;
         tab: TabState | undefined;
         focused?: boolean;
+        /** Whether the keys of a page's command act on `page` while it is focused, rather than on a Peek over it. */
+        pageKeysActHere?: boolean;
+        showsAddress?: boolean;
         activate?: () => void;
     } = $props();
 
@@ -60,7 +65,10 @@
 
 <AddressField
     space={space.id}
+    {showsAddress}
     activate={() => model.activateAddress()}
+    keysActHere={focused}
+    pageKeysActHere={focused && pageKeysActHere}
     displayAddress={model.displayAddress}
     route={model.displayRoute}
     oneLine={model.inlinesRoute}
@@ -86,5 +94,6 @@
         page={model.siteControlPage}
         reader={model.reader}
         notice={model.popupNotice}
+        {pageKeysActHere}
     />
 {/if}

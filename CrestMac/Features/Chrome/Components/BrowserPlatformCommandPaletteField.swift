@@ -146,7 +146,8 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                     event.window?.firstResponder === editor
                 else { return event }
                 model.updateHeldModifiers(EventModifiers(event.modifierFlags))
-                guard event.type == .keyDown, Self.returnKeys.contains(event.keyCode),
+                guard event.type == .keyDown,
+                    BrowserShortcutHardwareKeyCode(rawValue: event.keyCode).map(Self.returnKeys.contains) == true,
                     !event.modifierFlags.intersection([.command, .shift, .option]).isEmpty,
                     (editor as? NSTextView)?.hasMarkedText() != true
                 else { return event }
@@ -156,7 +157,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         }
 
         /// Return and the keypad's Enter.
-        private static let returnKeys: Set<UInt16> = [36, 76]
+        private static let returnKeys: Set<BrowserShortcutHardwareKeyCode> = [.returnKey, .keypadEnter]
 
         private func stopWatchingKeys() {
             if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }

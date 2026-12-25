@@ -7,6 +7,8 @@ status; release milestones hold the actionable issue descriptions.
 
 ## Published releases
 
+- [Crest 0.13.0](https://github.com/crest-browser/Crest/releases/tag/v0.13.0) — [release scope and completed work](https://github.com/crest-browser/Crest/milestone/9?closed=1).
+- [Crest 0.12.0](https://github.com/crest-browser/Crest/releases/tag/v0.12.0) — [release scope and completed work](https://github.com/crest-browser/Crest/milestone/8?closed=1).
 - [Crest 0.11.0](https://github.com/crest-browser/Crest/releases/tag/v0.11.0) — [release scope and completed work](https://github.com/crest-browser/Crest/milestone/7?closed=1).
 - [Crest 0.10.24](https://github.com/crest-browser/Crest/releases/tag/v0.10.24) — [release scope and completed work](https://github.com/crest-browser/Crest/milestone/6?closed=1).
 - [Crest 0.9.1](https://github.com/crest-browser/Crest/releases/tag/v0.9.1) — [release scope and completed work](https://github.com/crest-browser/Crest/milestone/5?closed=1).
@@ -21,7 +23,7 @@ status; release milestones hold the actionable issue descriptions.
 Release milestones are shown from earliest to latest. The project board holds
 the live status for each issue.
 
-### [0.13](https://github.com/crest-browser/Crest/milestone/9)
+### [0.14](https://github.com/crest-browser/Crest/milestone/10)
 
 #### Planned and in progress
 
@@ -37,28 +39,16 @@ the live status for each issue.
 - [ ] [feature: Show a peek indicator on the originating tab when a Peek is open](https://github.com/crest-browser/Crest/issues/389)
 - [ ] [feature: Let agents run several page steps in one call](https://github.com/crest-browser/Crest/issues/403)
 - [ ] [feature: Connect an agent from Settings without a terminal](https://github.com/crest-browser/Crest/issues/404)
-- [ ] [bug: Command palette treats custom URL schemes as web search queries instead of opening them](https://github.com/crest-browser/Crest/issues/408)
 - [ ] [Tab switches Spaces instead of moving between form fields on iPad](https://github.com/crest-browser/Crest/issues/425)
 - [ ] [bug: Preserve sidebar state and page state when moving a tab to another window/display](https://github.com/crest-browser/Crest/issues/477)
 - [ ] [feature: Support multiple Private Browsing windows](https://github.com/crest-browser/Crest/issues/481)
 - [ ] [feature: Share one extension install across chosen Spaces](https://github.com/crest-browser/Crest/issues/527)
-- [ ] [Keep a Quick Window from another app clear of a new tab's keyboard on iPhone](https://github.com/crest-browser/Crest/issues/563)
-- [ ] [Say so when a link from another app needs a locked Space](https://github.com/crest-browser/Crest/issues/564)
-
-#### Completed
-
-- [x] [feature: Reorder Spaces in the drawer and rearrange the extension bar below the address bar](https://github.com/crest-browser/Crest/issues/339)
 
 <!-- crest-roadmap-sync:end -->
 
 These describe intended user outcomes rather than fixed implementation
 promises. Scope may change when WebKit capability, accessibility, or physical
 device evidence shows a better boundary.
-
-## Approval-gated capabilities
-
-- Obtain Apple's managed default-browser entitlement for `com.pauldavis.crest`, then enable and validate default-browser registration on physical devices.
-- Complete the browser passkey entitlement request and physical-device passkey validation before advertising passkey-provider support.
 
 ## Release gates
 
@@ -76,3 +66,4 @@ Repeat these checks for each release candidate.
 - [Image-conversion compatibility](https://github.com/crest-browser/Crest/issues/163) is delivered. Slack Huddles remain deferred and are not claimed fixed or validated.
 
 - Extension work is active in the Chromium Mac product. Preserve per-Space isolation, keep extensions out of private windows, and report what Crest's host does not support instead of presenting partially initialized extension UI as working.
+- Validate default-browser registration and passkeys on physical devices before advertising passkey-provider support.

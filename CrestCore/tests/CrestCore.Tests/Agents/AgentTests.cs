@@ -5,6 +5,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Agent preferences are device state: off until the person turns them on,
@@ -12,8 +15,8 @@ namespace CrestCore.Tests;
 /// memory only. An agent reaches only the Spaces the person allowed of their
 /// own session, never a private window's, one being deleted, a locked Space's
 /// tabs or Crest's own views, and lets go of any tab it may no longer use.
-public sealed partial class BrowserContractsTests {
-    private static readonly AgentIdentity Claude = new("Q6L2SF6YDW", "com.anthropic.claude-code", null, null);
+public sealed class AgentTests {
+    internal static readonly AgentIdentity Claude = new("Q6L2SF6YDW", "com.anthropic.claude-code", null, null);
 
     private static AgentPreferences AgentPreferencesIn(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<AgentPreferencesChanged>()).Preferences;
@@ -99,16 +102,16 @@ public sealed partial class BrowserContractsTests {
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var (page, blank, settings) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, first, page, new TabContent("https://example.com/", null, "Example"),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         app.Send(new OpenTab(workspace, window, first, blank, new TabContent("about:blank", null, null),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         app.Send(new OpenTab(workspace, window, first, settings, new TabContent(null, NativeView.Settings, null),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         var internals = new[] { "chrome://settings/", "chrome-extension://abcdefghijklmnop/options.html", "file:///etc/hosts" }
             .Select(address => {
                 var tab = Guid.NewGuid();
                 app.Send(new OpenTab(workspace, window, first, tab, new TabContent(address, null, null), TabPlacement.Current,
-                    null, Shows: false));
+                    null, Shows: false, TabOpening.Beside));
                 return tab;
             }).ToArray();
         var reached = Assert.Single(app.Query(new AgentReach(agent)).Spaces);
