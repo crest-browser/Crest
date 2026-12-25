@@ -1,0 +1,276 @@
+/* The window's chrome as its layout gives it (WindowLayout): a side beside the
+   page, and bars along the page's top and bottom, with the window's own
+   buttons in the corner. The core says how much room each takes; the page
+   stands in what is left. */
+.browser-window.main-chrome {
+    grid-template-rows: var(--title-bar-height) minmax(0, 1fr);
+    padding-bottom: calc(var(--window-inset) + var(--bottom-bar-height));
+    --sidebar-card-top: max(var(--sidebar-card-inset), var(--title-bar-height));
+}
+
+.browser-window.main-chrome.has-no-side {
+    grid-template-columns: 0 minmax(0, 1fr);
+    column-gap: 0;
+    padding-left: var(--window-inset);
+}
+
+/* Docked, the side reaches the window's top and bottom wherever the corner
+   there is its own. */
+.main-chrome > .sidebar-slot.docked {
+    margin-top: calc(var(--side-top) - var(--title-bar-height));
+    margin-bottom: calc(var(--side-bottom) - var(--bottom-bar-height));
+    padding-top: 0;
+}
+
+.main-chrome > .sidebar-slot:is(.floating, .collapsed) {
+    padding-top: 0;
+}
+
+.main-chrome > .sidebar-card-shadow.docked {
+    top: var(--side-top);
+}
+
+.main-chrome > .title-bar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+    z-index: 2;
+}
+
+.main-chrome > .title-bar .window-controls {
+    order: 2;
+}
+
+.main-chrome > .title-bar > .title-bar-leading {
+    flex: 1;
+}
+
+/* A bar: one row or two, the first as tall as the title bar. */
+.layout-bar {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding-inline: var(--crest-space-small);
+    color: var(--fg);
+    -webkit-app-region: drag;
+}
+
+.bottom-bar {
+    position: absolute;
+    bottom: 0;
+    z-index: 2;
+}
+
+/* The first row stands in the band the window's own buttons stand in, the
+   next a field and the room between rows below it. */
+.layout-bar > .layout-row {
+    flex: none;
+    height: 52px;
+}
+
+.layout-bar > .layout-row + .layout-row {
+    height: 36px;
+    margin-top: -6px;
+}
+
+.layout-row {
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-small);
+    min-width: 0;
+}
+
+.sidebar > .layout-row,
+.sidebar-title-row > .layout-row {
+    flex: none;
+    height: 48px;
+}
+
+.sidebar-title-row {
+    order: -1;
+    flex: none;
+    margin-top: calc(-1 * var(--crest-space-small));
+}
+
+/* What stands in a row takes the pointer; the room between moves the window. */
+.layout-piece {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-width: 0;
+}
+
+.layout-piece > * {
+    -webkit-app-region: no-drag;
+}
+
+.layout-piece.grows {
+    flex: 1 1 0;
+}
+
+.layout-piece.column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.layout-piece.row > * {
+    flex: 1;
+    min-width: 0;
+}
+
+.layout-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.layout-actions .chrome-button {
+    width: var(--crest-layout-sidebar-navigation-target);
+    height: var(--crest-layout-sidebar-navigation-target);
+}
+
+.layout-row .space-strip {
+    height: 36px;
+    margin: 0;
+}
+
+.layout-piece[data-layout-piece="pinnedTabs"] {
+    display: none;
+}
+
+.layout-piece .app-menu-button {
+    gap: 3px;
+    padding: 0;
+    justify-content: center;
+}
+
+/* The Space's tabs across a bar: the sidebar's list, its rows side by side. */
+.sidebar.across {
+    height: 30px;
+    padding: 0;
+    --tab-chip-width: 200px;
+}
+
+.sidebar.across > .space-pages {
+    margin: 0;
+}
+
+.sidebar.across .space-page {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--crest-space-small);
+    padding: 0;
+}
+
+.sidebar.across :is(.space-header, .sidebar-more-tabs, .current-tabs-clear) {
+    display: none;
+}
+
+.sidebar.across :is(.tab-list-scroll, .tab-list) {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+}
+
+.sidebar.across .tab-list {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--crest-space-extraSmall);
+    padding: 0;
+    overflow: auto hidden;
+}
+
+.sidebar.across :is(.tab-section, .sidebar-outline, .folder-section, .split-card) {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: var(--crest-space-extraExtraSmall);
+}
+
+.sidebar.across .tab-list > .tab-section.current-tabs,
+.sidebar.across .tab-list > .tab-section.current-tabs:first-child {
+    margin: 0;
+}
+
+.sidebar.across .tab-list > .tab-section > .current-tabs-divider {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 var(--crest-space-extraSmall);
+    padding: 0;
+    background: var(--surface-border);
+}
+
+.sidebar.across .current-tabs-line {
+    display: none;
+}
+
+.sidebar.across .sidebar-row {
+    flex: 0 1 var(--tab-chip-width);
+    width: var(--tab-chip-width);
+    min-width: 32px;
+    height: 30px;
+    min-height: 30px;
+    margin: 0;
+}
+
+.sidebar.across .new-tab-row {
+    order: 1;
+    flex: none;
+    width: 30px;
+}
+
+.sidebar.across .new-tab-row .row-title {
+    display: none;
+}
+
+.sidebar.across .pinned-grid {
+    display: flex;
+    gap: var(--crest-space-extraExtraSmall);
+}
+
+.sidebar.across .pinned-tile {
+    width: 32px;
+    height: 30px;
+}
+
+/* Down a rail each row is its icon alone. */
+.sidebar.rail .space-header {
+    display: none;
+}
+
+.sidebar.rail .sidebar-row {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.sidebar.rail .sidebar-row > :is(.row-title, .row-close, .saved-location-indicator) {
+    display: none;
+}
+
+.sidebar.across :is(.library-slide, .library-slide-track, .library-slide-lane) {
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar.across .library-slide-lane {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--crest-space-small);
+}
+
+.sidebar.across .sidebar-pinned-band {
+    flex: none;
+    margin: 0;
+    padding: 0;
+}

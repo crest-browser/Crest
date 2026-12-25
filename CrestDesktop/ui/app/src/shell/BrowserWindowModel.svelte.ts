@@ -30,6 +30,10 @@ import { HeldModifiers } from "./HeldModifiers.svelte";
 import { HostPages } from "./HostPages";
 import { HostWindow } from "./HostWindow";
 import { WindowInfoBars } from "./InfoBars/WindowInfoBars.svelte";
+import { LayoutPieces } from "./Layout/LayoutPieces.svelte";
+import { PageBarGlide } from "./Layout/PageBarGlide.svelte";
+import { WindowLayout } from "./Layout/WindowLayout.svelte";
+import { WindowLayoutFacts } from "./Layout/WindowLayoutFacts.svelte";
 import { PageDocuments } from "./PageDocuments";
 import { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
 import { PageZoom } from "./PageZoom.svelte";
@@ -163,6 +167,12 @@ export class BrowserWindowModel implements CardHost {
 
     /** The window frame, sidebar placement and page geometry. */
     public readonly layout: WindowChromeLayout;
+
+    /** The window's chrome as the core places this device's layout in it. */
+    public readonly windowLayout: WindowLayout;
+
+    /** What the pieces of the window's layout read and act through. */
+    public readonly pieces: LayoutPieces;
 
     /** The layer this window supplied to its cards and menu presenters at opening. */
     public readonly menuLayer: MenuLayer;
@@ -395,6 +405,7 @@ export class BrowserWindowModel implements CardHost {
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
+        const windowLayout = new WindowLayout(opened, new WindowLayoutFacts(opened, projection, layout));
         const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {
@@ -432,6 +443,7 @@ export class BrowserWindowModel implements CardHost {
         this.projection = projection;
         this.pictures = pictures;
         this.layout = layout;
+        this.windowLayout = windowLayout;
         this.menuLayer = untrack(() => source.menuLayer);
         this.finds = pageFinds;
         this.linkHover = linkHover;
@@ -446,9 +458,31 @@ export class BrowserWindowModel implements CardHost {
             windowQuestions,
             palette,
             recentTabs,
-            windowPeek,
             pictures,
         );
+        this.pieces = new LayoutPieces({
+            session: opened,
+            browsing: untrack(() => this.browsing),
+            projection,
+            layout: windowLayout,
+            chrome: layout,
+            commands,
+            appMenu,
+            menus: windowMenus,
+            utilities,
+            sidebar: windowSidebar,
+            sidebarMenus,
+            layers: this.layers,
+            downloads,
+        });
+        new PageBarGlide({
+            get root() {
+                return layout.windowRoot;
+            },
+            get top() {
+                return windowLayout.titleBarHeight;
+            },
+        });
     }
 
     // #endregion

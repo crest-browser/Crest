@@ -7,13 +7,12 @@ import {
     ExpandSavedTabs,
     FolderMenuChoice,
     type FolderState,
-    messageOfRejection,
+    type LayoutEdgePlacement,
+    LayoutPieceRole,
     PagePhase,
     type PageState,
-    ReorderSpaces,
     SetFolderColor,
     SetFolderSymbol,
-    SetupLabel,
     SidebarChromeLabel,
     type SpaceState,
     TabIconMode,
@@ -23,22 +22,16 @@ import {
     type TabState,
     TextFormat,
 } from "@crest/contracts";
-import { CoreRejection } from "@crest/core-client";
 import { motion } from "@crest/design";
 
-import type { PresenceOptions } from "../../animation/MotionTypes";
 import { EmojiIcon } from "../../appearance/EmojiIcon";
 import { SpecialKey } from "../../core/SpecialKey";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
-import { PageStills } from "../../spaces/PageStills";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
-import { SpaceNavigation } from "../../spaces/SpaceNavigation";
-import { SpacePager } from "../../spaces/SpacePager";
-import { SpacePagerHeading } from "../../spaces/SpacePagerHeading.svelte";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
-import { WindowNotices } from "../../WindowNotices";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
+import { LayoutItems } from "../Layout/LayoutItems";
 import { PreviewState } from "../PreviewState.svelte";
 import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
 import { WindowCommands } from "../WindowCommands";
@@ -60,8 +53,9 @@ export interface SidebarSource {
     readonly shownTabs: ReadonlyMap<string, string>;
     readonly page: PageState | null;
     readonly pagesByTab: ReadonlyMap<string, string>;
-    readonly docked: boolean;
     readonly practice: PracticeSidebar | undefined;
+    /** The pieces the sidebar's side of the window's layout holds, or null in the practice and across a bar. */
+    readonly side: LayoutEdgePlacement | null;
     readonly previewsEnabled: boolean;
 }
 
@@ -76,7 +70,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     private readonly session: Session;
     private readonly source: SidebarSource;
     private readonly text: TextFormat;
-    private readonly spaceNavigation: SpaceNavigation;
 
     /** The window sidebar owner holding elements, selection, rename, and look state. */
     public readonly owner: WindowSidebar;
@@ -93,15 +86,13 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     /** The window's Library, or null in the practice sidebar. */
     public readonly utilities: UtilityPresentation | null;
 
-    /** How the Library's search and the address field fade into each other's place, on the Space pager's motion. */
-    public readonly addressSwap: PresenceOptions = { pose: { opacity: 0 }, timing: motion.spaceSwipe };
-
     /** The window's sidebar and the practice's both offer a new tab. */
     public readonly opensNewTabs = true;
 
-    /** Whether the page shows the pinned extensions: the window's does, the practice's doesn't. */
+    /** Whether the page shows the pinned extensions: where the window's layout stands them in the sidebar. */
     public get showsExtensions(): boolean {
-        return !this.source.practice;
+        const { side } = this.source;
+        return side !== null && LayoutItems.fill(side.parts.body, LayoutPieceRole.pinnedCells);
     }
 
     /** Whether the page names its saved tabs under a caption, as the practice does. */
@@ -119,12 +110,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     public readonly folders = $derived.by(
         () => new Map(this.source.space.folders.map((folder) => [folder.id, folder])),
     );
-
-    /**
-     * The Space the sidebar's chrome wears over the active one, as the Mac's
-     * SpacePagerHeading: the one the Space pager is on its way to.
-     */
-    public readonly wornSpace = $derived.by(() => SpacePagerHeading.shared.worn(this.source.space, this.source.spaces));
 
     /** Whether the active Space is currently locked. */
     public readonly shownLocked = $derived.by(() => {
@@ -186,16 +171,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     /** The page key handed to `PinnedExtensionStrip` to react to URL or title changes. */
     public get extensionPageKey(): string {
         return `${this.source.page?.live.url ?? ""}|${this.source.page?.live.title ?? ""}`;
-    }
-
-    /** The symbol for the sidebar dock/hide toggle button. */
-    public get dockButtonSymbol(): string {
-        return this.session.appearance.current.sidebarOnRight ? "sidebar.right" : "sidebar.left";
-    }
-
-    /** The label for the sidebar dock/hide toggle button. */
-    public get dockButtonLabel(): string {
-        return this.source.docked ? SidebarChromeLabel.hideSidebar.text : SidebarChromeLabel.dockSidebar.text;
     }
 
     /** The label for the New Tab row. */
@@ -292,7 +267,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         this.menus = menus;
         this.source = source;
         this.text = TextFormat.shared;
-        this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
         this.input = new SidebarInput(session, owner, menus);
         this.tabControls = new SidebarTabControlsModel(session, source, menus.presenter);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
@@ -443,11 +417,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         WindowCommands.of(this.session)?.palette.openNewTab();
     }
 
-    /** Switches the window to `spaceId`. */
-    public selectSpace(spaceId: string): void {
-        void this.spaceNavigation.show(spaceId).catch(() => undefined);
-    }
-
     /** Handles pointer down on a folder row when not currently renaming it. */
     public pressFolder(
         folderId: string,
@@ -494,25 +463,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
                 action: FolderClosing.of(folder).action,
             }),
         );
-    }
-
-    /** Commits a reordered Space list through `ReorderSpaces`, keeping any deleting Spaces at the end. */
-    public reorderSpaces(spaceIds: readonly string[]): void {
-        const workspaceOrder = this.session.state.workspaces.get(this.session.workspaceId)?.order ?? [];
-        const included = new Set(spaceIds);
-        const fullOrder = [...spaceIds, ...workspaceOrder.filter((id) => !included.has(id))];
-        void this.session.core
-            .send(ReorderSpaces({ workspaceId: this.session.workspaceId, spaceIds: fullOrder }))
-            .catch((error: unknown) => {
-                const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
-                WindowNotices.shared.postFailure(message ?? SetupLabel.unexplained.text);
-            });
-    }
-
-    /** Opens the Move Left / Move Right menu for a Space crest in the switcher. */
-    public spaceCrestContextMenu(spaceId: string, event: MouseEvent): void {
-        if (this.source.spaces.length < 2) return;
-        this.menus.spacePickerCrest(event, spaceId);
     }
 
     /** Handles pointer down on a tab row when not currently renaming it. */

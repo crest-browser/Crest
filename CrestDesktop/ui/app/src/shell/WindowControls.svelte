@@ -11,13 +11,23 @@
         shell,
         onClose,
         disablesClose = false,
-    }: { shell: ShellTransport; onClose?: () => void; disablesClose?: boolean } = $props();
+        height,
+    }: {
+        shell: ShellTransport;
+        onClose?: () => void;
+        disablesClose?: boolean;
+        /** How tall the buttons stand, or as tall as their bar where nothing says. */
+        height?: number;
+    } = $props();
 
     const controls = new WindowFrameState(() => shell);
 </script>
 
 {#if !controls.frame.fullscreen}
-    <div class={`window-controls${controls.frame.active ? "" : " inactive"}`}>
+    <div
+        class={`window-controls${controls.frame.active ? "" : " inactive"}`}
+        style:height={height ? `${height}px` : null}
+    >
         <button
             class="window-control"
             aria-label={controls.minimizeLabel}

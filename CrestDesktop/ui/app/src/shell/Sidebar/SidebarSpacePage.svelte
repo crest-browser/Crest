@@ -298,7 +298,7 @@
     {#if host.captionsSavedTabs}
         <p class="practice-saved-caption">{host.savedCaption}</p>
     {:else}
-        <div class={`space-header${view.showsPins ? "" : " without-pins"}`}>
+        <div class={["space-header", !view.showsPins && "without-pins"]}>
             <button
                 class="space-header-title"
                 onclick={() => host.toggleSavedTabs(space)}

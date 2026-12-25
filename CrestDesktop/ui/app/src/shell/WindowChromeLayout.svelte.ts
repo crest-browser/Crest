@@ -36,11 +36,6 @@ interface ChromeLayoutSource {
     readonly spaces: readonly SpaceState[];
 }
 
-interface PageGlide {
-    readonly animation: Animation;
-    readonly curve: SpringCurve;
-}
-
 // #endregion
 
 /** The desktop window's page and sidebar geometry, as the Mac's BrowserWindowState keeps it. */
@@ -62,8 +57,6 @@ export class WindowChromeLayout {
 
     /** Whether the sidebar was docked when its presentation was last saved. */
     private presentedBefore: boolean;
-
-    private readonly pageGlides = new Map<HTMLElement, PageGlide>();
 
     /** The Space the window's pager is on its way to, whose look the window's chrome takes as a slide sets off. */
     private readonly heading = SpacePagerHeading.shared;
@@ -123,27 +116,9 @@ export class WindowChromeLayout {
     /** The page card's corner follows the window's. */
     public readonly pageCorner: number;
 
-    /** Whether the address bar sits on the page cards. */
-    public readonly topAddress: boolean;
-
     /** The border and seam together, in pixels. */
     public get windowInset(): number {
         return this.appearance.windowBorderWidth + this.pageSeam;
-    }
-
-    /** The symbol on the leading card's sidebar toggle. */
-    public get dockSymbol(): string {
-        return this.appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left";
-    }
-
-    /** The leading card's sidebar toggle label. */
-    public get dockLabel(): string {
-        return SidebarChromeLabel.dockSidebar.text;
-    }
-
-    /** The common address bar's accessibility label. */
-    public get addressBarLabel(): string | undefined {
-        return SettingsSection.addressBar.title ?? undefined;
     }
 
     /** The chosen accent, where the window's accent overrides its Space's color. */
@@ -176,7 +151,6 @@ export class WindowChromeLayout {
         );
         // BrowserChromeAppearance uses Crest's radius when the host has no window-corner measurement.
         this.pageCorner = $derived(this.appearance.isBorderless ? 0 : 13);
-        this.topAddress = $derived(this.appearance.addressBarPlacement.showsBarInPageCards);
         this.sidebarMorph = windowSidebar.morph;
         const layout = this;
         new ChromeLook(
@@ -210,15 +184,6 @@ export class WindowChromeLayout {
         $effect(() => {
             if (!this.fullscreen.active) this.fullscreenSidebar = SidebarPresentation.collapsed;
         });
-        $effect.pre(() => {
-            const topAddress = this.topAddress;
-            const root = this.windowRoot;
-            if (root) untrack(() => this.slidePageForBarChange(root, topAddress));
-        });
-        $effect(() => () => {
-            for (const { animation } of this.pageGlides.values()) animation.cancel();
-            this.pageGlides.clear();
-        });
     }
 
     // #endregion
@@ -230,8 +195,8 @@ export class WindowChromeLayout {
      * the one the core shows, and the current frame and sidebar placement.
      */
     public windowClass(space: SpaceState): string {
-        const { shell, paints } = this.source.session;
-        return `browser-window main-chrome ${shell ? "with-title-bar" : ""} ${paints.toneOf(this.worn(space)).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
+        const { paints } = this.source.session;
+        return `browser-window main-chrome with-title-bar ${paints.toneOf(this.worn(space)).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
     }
 
     /** Takes the device's chosen accent, or, with no override, that of the Space the chrome wears over `space`. */
@@ -256,53 +221,6 @@ export class WindowChromeLayout {
      */
     private worn(space: SpaceState): SpaceState {
         return this.heading.worn(space, this.source.spaces);
-    }
-
-    /** Shows the dock toggle only on the leading card while the sidebar is away from its dock. */
-    public showsDockButton(leading: boolean): boolean {
-        return leading && !this.sidebar.isDocked;
-    }
-
-    /** Speaks the name of the split card whose address bar this is. */
-    public splitAddressLabel(tab: TabState | undefined): string {
-        return WindowChromeLayout.text.format(WindowChromeLabel.splitPageBar.text, [
-            tab?.displayTitle ?? PeekLabel.unnamedSource.text,
-        ]);
-    }
-
-    private slidePageForBarChange(root: HTMLElement, topAddress: boolean): void {
-        // BrowserRootDetailSurface lays the page out once, then makes up the difference with a layer offset.
-        const pages = [...root.querySelectorAll<HTMLElement>(".space-content-page > .page-columns")];
-        if (!pages.length) return;
-        const start = pages.map((page) => page.getBoundingClientRect().top);
-        const release = CardSnapHold.shared.take();
-        void tick().then(() => {
-            release();
-            if (this.topAddress !== topAddress || !root.isConnected) return;
-            pages.forEach((page, index) => {
-                const previous = this.pageGlides.get(page);
-                const elapsed = Number(previous?.animation.currentTime ?? 0);
-                const velocity =
-                    previous && elapsed < previous.curve.duration ? previous.curve.velocity(elapsed / 1000) : 0;
-                previous?.animation.cancel();
-                if (!page.isConnected || Timed.reducesMotion()) return;
-                const top = page.getBoundingClientRect().top;
-                const offset = (start[index] ?? top) - top;
-                if (Math.abs(offset) < 0.5 && !velocity) return;
-                const curve = SpringMotion.travel(tokens.chrome, -offset, velocity);
-                const frames = Array.from({ length: 41 }, (_, sample) => {
-                    const y = sample === 40 ? 0 : offset + curve.position((sample * curve.duration) / 40000);
-                    return { translate: `0px ${y}px` };
-                });
-                const animation = page.animate(frames, { duration: curve.duration });
-                const glide = { animation, curve };
-                this.pageGlides.set(page, glide);
-                const forget = (): void => {
-                    if (this.pageGlides.get(page) === glide) this.pageGlides.delete(page);
-                };
-                void animation.finished.then(forget, forget);
-            });
-        });
     }
 
     // #endregion
