@@ -6,14 +6,14 @@
     <description>Crest for Windows updates</description>
     <language>en</language>
     <item>
-      <title>0.13.36</title>
-      <pubDate>Fri, 25 Dec 2026 04:53:42 GMT</pubDate>
-      <sparkle:version>2009</sparkle:version>
-      <sparkle:shortVersionString>0.13.36</sparkle:shortVersionString>
+      <title>0.13.37</title>
+      <pubDate>Fri, 25 Dec 2026 05:45:10 GMT</pubDate>
+      <sparkle:version>2010</sparkle:version>
+      <sparkle:shortVersionString>0.13.37</sparkle:shortVersionString>
       <sparkle:channel>development</sparkle:channel>
       <sparkle:minimumSystemVersion>10.0.19041</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.13.36-2026-12-25-2009-r1009.1</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.13.36-2026-12-25-2009-r1009.1/Installer-Crest-0.13.36-development-2026-12-25-142b3b7-windows-x64.exe" length="157648977" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="RKmFn2msTktQsFsozqvmxs0ycIKfRa+SU4BjgYAE599wYpowWzeY40MZK+ZB/WjoULHnip6y6eK8zuHBAGY7BQ==" />
+      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.13.37-2026-12-25-2010-r1010.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.13.37-2026-12-25-2010-r1010.1/Installer-Crest-0.13.37-development-2026-12-25-5db514f-windows-x64.exe" length="157649475" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="XMg1EkZAq0d2b2zPE45uNOQiUP7QLHnXO6MfMfrgQic1fRoHWE9Q1y5UiHrxXeaLlZI2RukefcLtxVBznzM0AA==" />
     </item>
   </channel>
 </rss>
