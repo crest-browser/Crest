@@ -115,11 +115,13 @@ ideas, user questions, and compatibility experiences before they become
 actionable engineering work. Use GitHub Issues for reproducible bugs and
 concrete outcomes. The public
 [Crest Roadmap project](https://github.com/orgs/crest-browser/projects/1) and
-release milestones summarize planned work. Only the maintainer adds items to
-them: opening an issue or a pull request doesn't put it on the roadmap or
-commit to building it. [The roadmap](Documentation/ROADMAP.md)
-is generated from public GitHub issues with `mise run roadmap --write`.
-The renderer updates only its marked section, preserving the platform notes.
+release milestones summarize planned work. Every open issue appears on the
+project, and new ones start under **Not reviewed**. That section is not a plan:
+only the maintainer moves an issue into a planned section or a release, so
+opening an issue or a pull request doesn't commit to building it.
+[The roadmap](Documentation/ROADMAP.md) is generated from public GitHub issues
+with `mise run roadmap --write`. The renderer updates only its marked section,
+preserving the platform notes.
 
 See [SUPPORT.md](SUPPORT.md) for reporting routes and
 [GOVERNANCE.md](GOVERNANCE.md) for the current ownership and decision model.
