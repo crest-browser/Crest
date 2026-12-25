@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "appearance-preview-freeze",
+    "development": "agent-tools-standard-headers-only",
     "nightly": "protected-video-offers-webkit"
   }
 }
