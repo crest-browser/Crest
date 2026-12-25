@@ -89,7 +89,7 @@ public sealed partial record DeviceLayout {
     /// The layout with the new `piece` where it first fits.
     private DeviceLayout Placing(LayoutPiece piece, WindowButtonsRule buttons) {
         var problem = Problem(buttons);
-        return Places(piece).Select(target => Moving(piece, target, LayoutEditFacts.Designed))
+        return Places(piece).Select(target => Moving(piece, target, LayoutEditRoom.Designed(LayoutSizes.Pointer)))
             .FirstOrDefault(candidate => candidate != this && candidate.Problem(buttons) != problem) ?? this;
     }
 

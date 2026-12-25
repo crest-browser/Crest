@@ -25,6 +25,9 @@ export type MenuQuestion = {
         : never;
 }[Query["$kind"]];
 
+/** A question ready to ask, or one that waits for what it asks about, null when it no longer applies. */
+export type PendingMenuQuestion = MenuQuestion | Promise<MenuQuestion | null>;
+
 /** Whether a captured context may still send a choice. */
 export interface MenuChoiceScope {
     readonly isCurrent: boolean;
@@ -94,12 +97,14 @@ export class CoreMenuPresenter {
      */
     public async open(
         point: MenuPoint,
-        question: MenuQuestion,
+        question: PendingMenuQuestion,
         scope?: MenuChoiceScope,
         highlighted = -1,
     ): Promise<void> {
         if (scope && !scope.isCurrent) return;
-        const menu = await this.session.core.query(question);
+        const asked = await question;
+        if (!asked) return;
+        const menu = await this.session.core.query(asked);
         if (scope && !scope.isCurrent) return;
         const lines = scope ? new CoreMenuLines(this, scope) : this.lines;
         await this.layer.present(point, lines.of(menu.rows), highlighted);
@@ -115,7 +120,7 @@ export class CoreMenuPresenter {
     }
 
     /** Shows the menu `question` answers where `event`, a right click, happened, in place of the system's. */
-    public openAt(event: MouseEvent, question: MenuQuestion): void {
+    public openAt(event: MouseEvent, question: PendingMenuQuestion): void {
         event.preventDefault();
         event.stopPropagation();
         const label = event.currentTarget instanceof Element ? this.anchorLabel(event.currentTarget) : undefined;
@@ -123,7 +128,7 @@ export class CoreMenuPresenter {
     }
 
     /** Shows the menu `question` answers below `anchor`, a button that opens it, `gap` pixels under its edge. */
-    public openBelow(anchor: Element, question: MenuQuestion, gap = 0, scope?: MenuChoiceScope): void {
+    public openBelow(anchor: Element, question: PendingMenuQuestion, gap = 0, scope?: MenuChoiceScope): void {
         const bounds = anchor.getBoundingClientRect();
         void this.open(
             { clientX: bounds.left, clientY: bounds.bottom + gap, label: this.anchorLabel(anchor) },

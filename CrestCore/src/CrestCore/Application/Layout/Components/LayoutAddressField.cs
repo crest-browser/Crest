@@ -13,6 +13,10 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// The most buttons a field holds.
     public const int MostHeld = 6;
 
+    /// The fewest cells it takes across a bar where a person sizes it by touch,
+    /// each a button wide.
+    private const int LeastTouchCells = 3;
+
     #endregion
 
     #region Variables
@@ -30,15 +34,18 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
 
     private bool HoldsSiteControls => Held.Any(held => held.Command.Button?.View.AsksForSite == true);
 
+    /// By touch its cells are wider, so it goes down to fewer.
+    public override LayoutSpan? AcrossSpan => Piece.IsSized && Kind.Bar is { } bar ? bar with { Minimum = LeastTouchCells } : Kind.Bar;
+
     /// The least width, widened for each button it holds in view beyond the
     /// first, in whole designed columns.
     public override double LeastWidth {
         get {
             var kept = Held.Count(held => !held.ShowsOnHover);
             if (kept <= 1) return Kind.MinimumWidth;
-            var gap = LayoutGrid.DesignedGap;
-            var columns = LayoutGrid.Columns(reaching: Kind.MinimumWidth + (kept - 1) * HeldButtonReach, gap);
-            return columns * LayoutGrid.DesignedColumn + (columns - 1) * gap;
+            var grid = LayoutColumns.Designed;
+            var columns = grid.Reaching(Kind.MinimumWidth + (kept - 1) * HeldButtonReach);
+            return columns * grid.Sizes.DesignedColumn + (columns - 1) * grid.Gap;
         }
     }
 

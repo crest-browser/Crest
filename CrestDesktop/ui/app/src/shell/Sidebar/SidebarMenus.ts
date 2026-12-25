@@ -15,7 +15,7 @@ import {
 
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
-import type { CoreMenuPresenter, MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
+import type { CoreMenuPresenter, MenuQuestion, PendingMenuQuestion } from "../ContextMenu/CoreMenuPresenter";
 import { PageTabSharing } from "../TabStatus/PageTabSharing.svelte";
 import { SidebarItem } from "./SidebarItem";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
@@ -143,9 +143,17 @@ export class SidebarMenus {
         this.presenter.openAt(event, this.rowQuestion(spaceId, item, own));
     }
 
-    private rowQuestion(spaceId: string, item: string, own: MenuQuestion): MenuQuestion {
-        const picked = this.sidebar.selection.pickedWith(item);
-        if (!picked) this.sidebar.selection.release();
+    private rowQuestion(spaceId: string, item: string, own: MenuQuestion): PendingMenuQuestion {
+        const { selection } = this.sidebar;
+        if (selection.isPicking) {
+            // The menu offers what the person picked last, and none opens over picks made after it was asked for.
+            const expected = selection.revision;
+            return selection
+                .settled()
+                .then(() => (selection.changedSince(expected) ? null : this.rowQuestion(spaceId, item, own)));
+        }
+        const picked = selection.pickedWith(item);
+        if (!picked) selection.release();
         return picked ? this.selectionQuestion(spaceId, picked) : own;
     }
 

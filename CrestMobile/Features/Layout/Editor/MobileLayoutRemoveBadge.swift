@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The button at the picked piece's corner that takes it out of the layout.
+/// The button at the picked piece's leading corner that takes it out of the layout.
 /// Nothing shows it on a piece every layout keeps.
 struct MobileLayoutRemoveBadge: View {
     // MARK: - Static Variables
@@ -32,19 +32,21 @@ struct MobileLayoutRemoveBadge: View {
 
     private func badge(of piece: LayoutPiece) -> some View {
         let accent = spaceAccent ?? CrestBrandTheme.accent
-        return Button {
-            session.remove(piece.id)
-        } label: {
-            Image(systemName: "minus")
-                .font(CrestTypography.compactControlGlyph)
-                .foregroundStyle(accent.perceptualForeground(in: colorScheme))
-                .frame(width: Self.diameter, height: Self.diameter)
-                .background(accent, in: .circle)
-                .frame(width: CrestLayout.touchHitTarget, height: CrestLayout.touchHitTarget)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Remove \(String(localized: MobileLayoutPieceSummary(piece).title))"))
+        // A tap rather than a button, which would still act once a finger that
+        // came down beside it had dragged the piece's grabber away.
+        return Image(systemName: "minus")
+            .font(CrestTypography.compactControlGlyph)
+            .foregroundStyle(accent.perceptualForeground(in: colorScheme))
+            .frame(width: Self.diameter, height: Self.diameter)
+            .background(accent, in: .circle)
+            .frame(width: CrestLayout.touchHitTarget, height: CrestLayout.touchHitTarget)
+            .contentShape(.circle)
+            .onTapGesture { session.remove(piece.id) }
+            .allowsHitTesting(session.hold == nil)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { session.remove(piece.id) }
+            .accessibilityLabel(Text("Remove \(String(localized: MobileLayoutPieceSummary(piece).title))"))
     }
 
     // MARK: - Actions - Placing
@@ -62,15 +64,17 @@ struct MobileLayoutRemoveBadge: View {
         session.carried == nil ? session.picked.flatMap { $0.piece.kind.isRequiredByTouch ? nil : $0 } : nil
     }
 
-    /// The piece's top trailing corner, kept where all a finger can press
-    /// shows: the system takes a touch at the very edge of the display.
+    /// The piece's leading corner, away from the edges that size it: the top
+    /// one, or the bottom one of a piece so close to the top of the display
+    /// that the system would take the touch.
     private static func corner(in session: MobileLayoutEditorSession, on ground: MobileLayoutGround) -> CGPoint? {
         guard let place = place(in: session),
             let frame = ground.frame(among: session.pickedFrames, along: place.edge)
         else { return nil }
-        let (radius, reach) = (diameter / 2, CrestLayout.touchHitTarget / 2)
+        let (inset, reach) = (diameter / 4, CrestLayout.touchHitTarget / 2)
+        let top = frame.minY + inset
         return CGPoint(
-            x: min(max(frame.maxX - radius / 2, reach), ground.size.width - reach),
-            y: min(max(frame.minY + radius / 2, reach), ground.size.height - reach))
+            x: max(frame.minX + inset, reach),
+            y: top >= reach ? top : min(frame.maxY - inset, ground.size.height - reach))
     }
 }

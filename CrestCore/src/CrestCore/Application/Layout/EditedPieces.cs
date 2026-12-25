@@ -4,9 +4,9 @@ namespace CrestCore.Application;
 
 /// Stands the pieces of a layout where its editor draws them, once the
 /// window's edges and corners stand: down each side as its column shares it,
-/// and along each row as it fits, every piece kept in reach. `drawing`,
+/// and along each row as it fits, every piece kept in reach, at `sizes`. `drawing`,
 /// `column` and `editor` say what the platform knows of how it draws them.
-internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts column, LayoutEditorFacts editor) {
+internal sealed class EditedPieces(LayoutSizes sizes, LayoutDrawingFacts drawing, LayoutColumnFacts column, LayoutEditorFacts editor) {
     #region Types
 
     /// How a piece stands where an edge or a corner puts it: its form,
@@ -51,7 +51,7 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
         var room = LayoutSideColumn.Room([.. blocks.Select(block => block.IsBand)], inRail, reachesTop, items.FirstOrDefault() is LayoutRow, editor.BlockGap);
         var share = new LayoutColumnShare([.. blocks.Select(block => new LayoutBlockMeasure(block.Height, block.Least, block.Grows, block.Weight))])
             .Share(frame.Height - room.Top - room.Bottom - room.Gaps.Sum());
-        var inset = inRail ? 0 : LayoutGrid.Inset;
+        var inset = inRail ? 0 : sizes.Inset;
         var side = new Place(form, InSide: true, grid, Reach: frame.Inset(room.Top, inset, room.Bottom, inset));
         var y = frame.Y + room.Top;
         for (var index = 0; index < blocks.Count; index++) {
@@ -79,7 +79,7 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
         if (side.Form.IsRail) {
             StandCells(held[0].Item, band, side);
         } else if (row is not null) {
-            var cells = band.Inset(leading: LayoutGrid.Inset, trailing: LayoutGrid.Inset + endInset) with {
+            var cells = band.Inset(leading: sizes.Inset, trailing: sizes.Inset + endInset) with {
                 Y = band.Y + (LayoutPieceKind.RowPoints - LayoutPieceKind.FieldPoints) / 2 + shift,
                 Height = LayoutPieceKind.FieldPoints
             };
@@ -88,7 +88,7 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
             foreach (var (place, item) in held)
                 if (item is LayoutPiece piece)
                     Stand(piece, side with { FirstColumn = place.First, Columns = place.Columns }, new(
-                        band.X + LayoutGrid.Inset + place.First * side.Grid.Pitch, band.Y, side.Grid.Span(place.Columns),
+                        band.X + sizes.Inset + place.First * side.Grid.Pitch, band.Y, side.Grid.Span(place.Columns),
                         place.Grows ? band.Height : Math.Min(band.Height, place.Height)));
         }
     }
@@ -116,7 +116,7 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
     /// another, between the pieces that take both of them at its start and its
     /// end.
     public void StandBar(LayoutEdgePlacement bar, LayoutGrid grid) {
-        var inner = bar.Frame.Inset(leading: LayoutGrid.Inset, trailing: LayoutGrid.Inset) with {
+        var inner = bar.Frame.Inset(leading: sizes.Inset, trailing: sizes.Inset) with {
             Y = bar.Frame.Y + BarRowInset + (bar.Edge == LayoutEdge.Top ? TitleShift(LayoutEdge.UnitDepth) : 0),
             Height = drawing.SpanningHeight
         };
@@ -147,7 +147,7 @@ internal sealed class EditedPieces(LayoutDrawingFacts drawing, LayoutColumnFacts
         var y = corner.Corner.Bar == LayoutEdge.Top
             ? corner.Frame.Y + BarRowInset + TitleShift(LayoutEdge.UnitDepth)
             : corner.Frame.MaxY - BarRowInset - LayoutPieceKind.FieldPoints;
-        var cells = corner.Frame.Inset(leading: LayoutGrid.Inset, trailing: LayoutGrid.Inset + corner.EndInset) with {
+        var cells = corner.Frame.Inset(leading: sizes.Inset, trailing: sizes.Inset + corner.EndInset) with {
             Y = y,
             Height = LayoutPieceKind.FieldPoints
         };

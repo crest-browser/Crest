@@ -19,8 +19,8 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     protected override bool CountsCells => true;
 
     /// Down a wide side, the tiles a row of the person's grid holds.
-    protected override int CellsPerRow(int breadth, double sideWidth, LayoutEditFacts facts) =>
-        facts.PinRows.PerRow(facts.Reach(breadth, sideWidth));
+    protected override int CellsPerRow(int breadth, double sideWidth, LayoutEditRoom room) =>
+        room.PinRows.PerRow(room.Reach(breadth, sideWidth));
 
     #endregion
 

@@ -73,7 +73,7 @@ public sealed class StandingLayoutTests {
     public void ASideKeepsItsWidthWhileTheOpenTabsAreCarriedAcross() {
         using var app = new CrestApp();
         const double across = 336;
-        DeviceLayout Edited(DeviceLayout layout, LayoutEdit edit) => app.Query(new EditDeviceLayout(layout, edit, LayoutEditFacts.Designed)).Layout;
+        DeviceLayout Edited(DeviceLayout layout, LayoutEdit edit) => app.Query(new EditDeviceLayout(layout, edit, EditFacts)).Layout;
         static Dictionary<LayoutEdge, double> Widths(StandingLayout standing) => standing.Window.Edges.ToDictionary(edge => edge.Edge, edge => edge.Frame.Width);
         var layout = Edited(Layout(app.Send(new AdoptDeviceLayout())), new OpenLayoutEdge(LayoutEdge.Trailing, across));
         var tabs = layout.Pieces().Single(piece => piece.Kind == LayoutPieceKind.OpenTabs);

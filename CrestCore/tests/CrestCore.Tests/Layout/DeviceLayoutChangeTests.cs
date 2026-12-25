@@ -90,7 +90,7 @@ public sealed class DeviceLayoutChangeTests {
     /// column and the columns of each of its pieces.
     private static List<List<(Guid Id, int First, int Columns)>> Lines(DeviceLayout layout) {
         var side = layout.Region(LayoutEdge.Leading);
-        return [.. new CrestCore.Application.LayoutSideColumn(side.Items, LayoutFacts.Columns(side.Extent), inRail: false).Lines().Lines
+        return [.. new CrestCore.Application.LayoutSideColumn(side.Items, LayoutFacts.In(CrestCore.Application.LayoutSizes.Pointer).ColumnCount(side.Extent), inRail: false).Lines().Lines
             .Select(line => line.Places.Select(place => (place.ItemId, place.First, place.Columns)).ToList())];
     }
 

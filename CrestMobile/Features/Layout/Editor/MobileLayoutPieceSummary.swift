@@ -14,7 +14,11 @@ struct MobileLayoutPieceSummary {
 
     init(_ piece: LayoutPiece) {
         let button = piece.actions?.cells.first
-        if let offered = TouchLayoutPiece.offered(as: piece) {
+        if piece.isGroup {
+            title = piece.title
+            symbol = piece.kind.symbol
+            about = piece.summary
+        } else if let offered = TouchLayoutPiece.offered(as: piece) {
             title = offered.title
             symbol = offered.symbol
             about = offered.about
@@ -52,7 +56,7 @@ extension TouchLayoutPiece {
             actions: command.map {
                 LayoutActions(
                     split: .columns, cells: [LayoutActionCell(id: UUID(), command: $0, hides: false)], stays: false)
-            })
+            }, isSized: false)
     }
 
     /// The edit that adds one, identified `id`, wherever the core first finds

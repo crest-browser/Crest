@@ -920,8 +920,16 @@ final class SidebarListView: NSView {
     /// update under way `handsOver` a tab's cell and hides it if no tab takes
     /// it. A cell that holds the keyboard's focus always hides, which gives
     /// the focus up and so ends a rename in it.
+    ///
+    /// A folder's or split's cell goes for good instead: put away, it would
+    /// still draw the rows inside it, whose places would go on taking the
+    /// presses meant for whatever row lies there next.
     private func recycle(_ cell: SidebarListCell<SidebarListRow>, handsOver: Bool = false) {
         let kind = cell.entryID.flatMap { entryIndex[$0] }.map { entries[$0].reuseKind } ?? cell.reuseKind
+        guard kind != .folder, kind != .split else {
+            cell.removeFromSuperview()
+            return
+        }
         let staysShown =
             handsOver && kind == .tab && (window?.firstResponder as? NSView)?.isDescendant(of: cell) != true
         cell.stow(hides: !staysShown)

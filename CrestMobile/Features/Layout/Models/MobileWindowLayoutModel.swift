@@ -69,6 +69,7 @@ final class MobileWindowLayoutModel {
     /// the person's own column beside it, whatever they laid out, and nil where
     /// the cards stand below the page, under a row of controls of their own.
     func placement(_ facts: TouchWindowFacts, cardsHalf: MobileCardsHalf? = nil) -> TouchWindowPlacement? {
+        editing.window = facts
         guard let layout else { return nil }
         if let standing, standing.layout == layout, standing.facts == facts, standing.cardsHalf == cardsHalf {
             return standing.placement
@@ -88,7 +89,8 @@ final class MobileWindowLayoutModel {
         else { return own }
         return TouchWindowPlacement(
             sidebar: cards.sidebar, otherSide: nil, top: nil, bottom: nil, column: own.column,
-            showsAddress: cards.showsAddress, libraryStandsAlone: cards.libraryStandsAlone)
+            showsAddress: cards.showsAddress, libraryStandsAlone: cards.libraryStandsAlone,
+            sizings: cards.sizings)
     }
 
     // MARK: - Actions - Editing

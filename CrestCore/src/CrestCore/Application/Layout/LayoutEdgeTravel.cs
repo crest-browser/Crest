@@ -7,7 +7,7 @@ namespace CrestCore.Application;
 /// has a form for one, and closed where it holds nothing; a bar through its
 /// rows, down to those its pieces keep. `check` finds the first rule a
 /// layout breaks.
-internal sealed class LayoutEdgeTravel(DeviceLayout layout, LayoutEdge edge, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) {
+internal sealed class LayoutEdgeTravel(DeviceLayout layout, LayoutEdge edge, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) {
     #region Variables
 
     private readonly LayoutRegion region = layout.Region(edge);
@@ -20,17 +20,17 @@ internal sealed class LayoutEdgeTravel(DeviceLayout layout, LayoutEdge edge, Lay
     internal LayoutEdgeStops Stops(double least, double most) => edge.IsSide ? SideStops(least, most) : BarStops();
 
     private LayoutEdgeStops SideStops(double least, double most) {
-        const double rail = LayoutEdge.RailMinimumWidth;
+        var rail = room.Columns.Sizes.Rail;
         List<LayoutEdgeStop> stops = [];
         if (region.Items.Count == 0) stops.Add(new(0, 0, 0));
         // A closed side opens once the drag is half a rail in.
-        var standsAsRail = region.IsRail || region.Items.Count == 0 || check(layout.SettingWidth(edge, rail, facts)) is null;
+        var standsAsRail = region.IsRail || region.Items.Count == 0 || check(layout.SettingWidth(edge, rail, room)) is null;
         if (standsAsRail) stops.Add(new(rail, rail, region.Items.Count == 0 ? rail / 2 : rail));
-        stops.AddRange(LayoutGrid.SideWidths(facts.ColumnGap).Where(width => width > LayoutEdge.RailMaximumWidth && width >= least && width <= most)
+        stops.AddRange(room.Columns.SideWidths.Where(width => width > LayoutEdge.RailMaximumWidth && width >= least && width <= most)
             .Select(width => new LayoutEdgeStop(width, width, width)));
         // Each window keeps its sidebar's own width, so where the last whole
         // column would take it past `most`, it goes that far with the column.
-        if (layout.Sidebar?.Edge == edge && LayoutGrid.Width(LayoutGrid.Across(most, facts.ColumnGap).Count, facts.ColumnGap) > most)
+        if (layout.Sidebar?.Edge == edge && room.Columns.Width(room.Columns.Across(most).Count) > most)
             stops.Add(new(most, most, most));
         return new(stops, standsAsRail ? null : rail,
             standsAsRail ? [] : [.. region.Items.SelectMany(item => item.Pieces()).Where(piece => !piece.Kind.HasRailForm).Select(piece => piece.Id)]);

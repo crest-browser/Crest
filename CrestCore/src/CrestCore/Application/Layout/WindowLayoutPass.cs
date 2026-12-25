@@ -29,6 +29,7 @@ internal sealed partial class WindowLayoutPass {
     private readonly DeviceLayout layout;
     private readonly WindowFacts facts;
     private readonly WindowButtonsRule buttons;
+    private readonly LayoutColumns columns;
     private readonly LayoutHolding holding;
     private readonly LayoutLength width;
     private readonly WindowSide? primary;
@@ -60,11 +61,12 @@ internal sealed partial class WindowLayoutPass {
 
     #region Constructors
 
-    public WindowLayoutPass(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons) {
+    public WindowLayoutPass(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutSizes sizes) {
         layout = layout.InWindow();
         this.layout = layout;
         this.facts = facts;
         this.buttons = buttons;
+        columns = sizes.Columns(facts.ColumnGap);
         ButtonsWidth = facts.IsFullScreen ? 0 : buttons.CornerWidth;
         holding = new LayoutHolding(facts.Width, facts.SidebarWidth);
         width = new LayoutLength(facts.Width, ByWindow: 1);
@@ -77,11 +79,11 @@ internal sealed partial class WindowLayoutPass {
         primaryKeepsHead = lending.KeepsHead && !layout.Corner(LayoutCorner.TopLeading).Owner.TakesFromSide;
         var measured = primaryKeepsHead ? primaryRegion : lending.Side;
         var regions = layout.Regions.Select(region => region.Edge == measured?.Edge ? measured : region);
-        Measuring = new LayoutMeasuring(layout with { Regions = [.. regions] }, facts.ColumnGap, ButtonsWidth);
+        Measuring = new LayoutMeasuring(layout with { Regions = [.. regions] }, columns, ButtonsWidth);
         primary = lending.Side is null || measured is null ? null : PrimarySide(measured) with { Region = lending.Side };
         primaryLends = lending.Lends;
         secondary = secondaryRegion is null ? null : SecondarySide(secondaryRegion);
-        BarGrid = primary is { IsRail: false } ? LayoutGrid.Across(primary.Width, facts.ColumnGap) : LayoutGrid.Standard(facts.ColumnGap);
+        BarGrid = primary is { IsRail: false } ? columns.Across(primary.Width) : columns.Standard;
         top = BarAlong(lending.Top, lending.Lead);
         bottom = BarAlong(layout.Region(LayoutEdge.Bottom), []);
         Band = top is null && ButtonsWidth > 0 ? BandAlong(lending.Lead) : null;
@@ -195,9 +197,9 @@ internal sealed partial class WindowLayoutPass {
             holding.Turns(width - side.DrawnWidth);
             if (!side.IsRail) holding.Turns(side.RoomForRows);
             // The columns it holds, which a bar carries across the page too.
-            var count = LayoutGrid.Across(side.DrawnWidth, facts.ColumnGap).Count;
-            holding.Turns(side.DrawnWidth - LayoutGrid.Reach(count + 0.5, facts.ColumnGap));
-            if (count > 1) holding.Turns(side.DrawnWidth - LayoutGrid.Reach(count - 0.5, facts.ColumnGap));
+            var count = columns.Across(side.DrawnWidth).Count;
+            holding.Turns(side.DrawnWidth - columns.Reach(count + 0.5));
+            if (count > 1) holding.Turns(side.DrawnWidth - columns.Reach(count - 0.5));
         }
         return holding.Hold;
     }
@@ -288,7 +290,7 @@ internal sealed partial class WindowLayoutPass {
         var least = Measuring.LeastWideWidth(region);
         var wide = region.IsRail ? new LayoutLength(region.Extent) : holding.Longer(new(facts.SidebarWidth, BySidebar: 1), least);
         var shows = facts.SidebarShown && !facts.PageOnly;
-        return new(region, wide, wide, least, facts.ColumnGap, Docks: facts.SidebarShown && facts.SidebarDocked, Hides: !shows,
+        return new(region, wide, wide, least, columns, Docks: facts.SidebarShown && facts.SidebarDocked, Hides: !shows,
             IsConcealed: !shows);
     }
 
@@ -300,9 +302,9 @@ internal sealed partial class WindowLayoutPass {
         var room = width - (primary?.Reserve ?? 0) - Measuring.PageFloor;
         var hides = Conceals(region) || region.AutoHides;
         // One no wider than a rail has nothing to give.
-        var drawn = given <= LayoutEdge.RailMinimumWidth ? new LayoutLength(given)
-            : holding.Shorter(given, holding.Longer(LayoutEdge.RailMinimumWidth, room));
-        return new(region, given, drawn, least, facts.ColumnGap, Docks: !hides, hides, Conceals(region));
+        var drawn = given <= columns.Sizes.Rail ? new LayoutLength(given)
+            : holding.Shorter(given, holding.Longer(columns.Sizes.Rail, room));
+        return new(region, given, drawn, least, columns, Docks: !hides, hides, Conceals(region));
     }
 
     /// Whether the edge `region` stands along is out of the way for now:
@@ -328,7 +330,7 @@ internal sealed partial class WindowLayoutPass {
         if (rows.Count == 0) return null;
         var hides = BarHides(region);
         var leadWidth = LeadWidth(lead);
-        var start = holding.Longer(BarEnd(region.Edge, LayoutEdge.Leading, hides), leadWidth - LayoutGrid.Inset);
+        var start = holding.Longer(BarEnd(region.Edge, LayoutEdge.Leading, hides), leadWidth - columns.Sizes.Inset);
         var end = holding.Longer(BarEnd(region.Edge, LayoutEdge.Trailing, hides), HoldsButtons(LayoutEdge.Trailing, region.Edge) ? ButtonsWidth : 0);
         var room = holding.Longer(width - start - end, 0);
         var lines = rows.Count == 1 ? Wrapped(rows[0], room) : rows;
@@ -394,25 +396,25 @@ internal sealed partial class WindowLayoutPass {
     /// with the room before them and a gap after each: nothing where it
     /// holds none.
     private LayoutLength LeadWidth(IReadOnlyList<LayoutPiece> lead) =>
-        lead.Count == 0 ? 0 : LayoutGrid.Inset + lead.Aggregate(new LayoutLength(0),
-            (reach, piece) => reach + Span(piece.Component.FullColumns(BarGrid.Gap))) + lead.Count * BarGrid.Gap;
+        lead.Count == 0 ? 0 : columns.Sizes.Inset + lead.Aggregate(new LayoutLength(0),
+            (reach, piece) => reach + Span(piece.Component.FullColumns(columns))) + lead.Count * BarGrid.Gap;
 
-    /// How wide `columns` of the bars' columns stand, which widen with a wide
+    /// How wide `count` of the bars' columns stand, which widen with a wide
     /// sidebar's.
-    private LayoutLength Span(int columns) => new(BarGrid.Span(columns), BySidebar: columns * (primary?.Width.BySidebar ?? 0) / BarGrid.Count);
+    private LayoutLength Span(int count) => new(BarGrid.Span(count), BySidebar: count * (primary?.Width.BySidebar ?? 0) / BarGrid.Count);
 
     /// The rows `row` wraps onto when its least columns outgrow the `room` its
     /// bar has: what fits in order on the first, the rest on the second.
     private IReadOnlyList<LayoutRow> Wrapped(LayoutRow row, LayoutLength room) {
-        // How far the room reaches past `columns` of the bars' columns.
-        LayoutLength Spare(int columns) => room - 2 * LayoutGrid.Inset - Span(columns);
+        // How far the room reaches past `count` of the bars' columns.
+        LayoutLength Spare(int count) => room - 2 * columns.Sizes.Inset - Span(count);
         // A bar holds a column however narrow it is, and its first item.
-        bool Fits(int columns) => columns <= 1 || Spare(columns).Value >= 0;
+        bool Fits(int count) => count <= 1 || Spare(count).Value >= 0;
         var first = new List<LayoutItem>();
         var rest = new List<LayoutItem>();
         var used = 0;
         foreach (var item in row.Items) {
-            var needs = item.Pieces().Sum(piece => LayoutComponent.Of(piece).LeastColumns(facts.ColumnGap));
+            var needs = item.Pieces().Sum(piece => LayoutComponent.Of(piece).LeastColumns(columns));
             if (rest.Count == 0 && (first.Count == 0 || Fits(used + needs))) {
                 first.Add(item);
                 used += needs;

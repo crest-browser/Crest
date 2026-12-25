@@ -72,6 +72,7 @@ internal static class DeviceLayoutDocument {
     private const string HidesTitleKey = "hidesTitle";
     private const string KeepsRoomKey = "keepsRoom";
     private const string LimitsPinsKey = "limitsPins";
+    private const string SizedKey = "sized";
     private const string IconSizeKey = "iconSize";
     private const string WeightKey = "weight";
     private const string RowKey = "row";
@@ -224,6 +225,7 @@ internal static class DeviceLayoutDocument {
         var startsLine = item[StartsLineKey] is null ? false : Boolean(item[StartsLineKey]) ?? throw new DamagedLayoutException();
         var hidesTitle = item[HidesTitleKey] is null ? false : Boolean(item[HidesTitleKey]) ?? throw new DamagedLayoutException();
         var keepsRoom = item[KeepsRoomKey] is null ? false : Boolean(item[KeepsRoomKey]) ?? throw new DamagedLayoutException();
+        var isSized = item[SizedKey] is null ? false : Boolean(item[SizedKey]) ?? throw new DamagedLayoutException();
         var limitsPins = item[LimitsPinsKey] is null ? false : Boolean(item[LimitsPinsKey]) ?? throw new DamagedLayoutException();
         var iconSize = LayoutIconSize.Named(Text(item[IconSizeKey]));
         var weight = item[WeightKey] is null ? 1 : Integer(item[WeightKey]) ?? throw new DamagedLayoutException();
@@ -232,7 +234,7 @@ internal static class DeviceLayoutDocument {
         records[id] = item.ToJsonString();
         VisitCells(item, (cellId, cell) => records.TryAdd(cellId, cell.ToJsonString()));
         return new LayoutPiece(id, kind, (int)units, grows, (int)breadth, (int)weight, holds, (int)lead, startsLine, hidesTitle, keepsRoom,
-            limitsPins, iconSize, actions);
+            limitsPins, iconSize, actions, isSized);
     }
 
     /// The buttons the stored piece `id` of actions runs, or an earlier
@@ -407,6 +409,8 @@ internal static class DeviceLayoutDocument {
         else node.Remove(KeepsRoomKey);
         if (piece.LimitsPins) node[LimitsPinsKey] = true;
         else node.Remove(LimitsPinsKey);
+        if (piece.IsSized) node[SizedKey] = true;
+        else node.Remove(SizedKey);
         if (piece.IconSize is { } iconSize) node[IconSizeKey] = iconSize.Name;
         else node.Remove(IconSizeKey);
         node[WeightKey] = piece.Weight;

@@ -98,11 +98,13 @@ public abstract record LayoutItem(Guid Id) {
 /// only as large as the Space's pins, and those that `LimitsPins`, since the
 /// person sized them, show no more than their size holds. `IconSize` is how
 /// large a way between Spaces draws their icons, or null for its own size.
-/// `Actions` is what a piece of actions runs, and null for any other.
+/// `Actions` is what a piece of actions runs, and null for any other. One a
+/// person sized by touch `IsSized`: any other stands as large as what it holds
+/// there, whatever its `Units`.
 public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool Grows, int Breadth = 0, int Weight = 1,
     IReadOnlyList<LayoutHeldButton>? Holds = null, int Lead = 0, bool StartsLine = false,
     bool HidesTitle = false, bool KeepsRoom = false, bool LimitsPins = false,
-    LayoutIconSize? IconSize = null, LayoutActions? Actions = null) : LayoutItem(Id) {
+    LayoutIconSize? IconSize = null, LayoutActions? Actions = null, bool IsSized = false) : LayoutItem(Id) {
     #region Static Variables
 
     /// The most units any piece is held to, whatever its kind.
@@ -227,7 +229,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
         if (IconSize is not null && !Component.DrawsSpaceIcons) return LayoutProblem.NoForm;
         if (place.InRail && !Kind.HasRailForm) return LayoutProblem.NoForm;
         if (Kind.IsControl) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : Grows ? LayoutProblem.SizeOutOfRange : null;
-        var span = !place.InSideColumn ? Kind.Bar : place.InRail ? Kind.Rail : Kind.Side;
+        var span = !place.InSideColumn ? Component.AcrossSpan : place.InRail ? Kind.Rail : Kind.Side;
         if (span is null) return place.InSideColumn ? LayoutProblem.ControlOutsideRow : LayoutProblem.NoForm;
         return (Grows ? span.Grows : span.Holds(Units)) ? null : LayoutProblem.SizeOutOfRange;
     }
@@ -250,7 +252,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     /// The piece at the nearest size it may stand at `place`, without what
     /// it may not keep there.
     internal LayoutPiece Fitted(LayoutPlace place) {
-        var span = !place.InSideColumn ? Kind.Bar : place.InRail ? Kind.Rail : Kind.Side;
+        var span = !place.InSideColumn ? Component.AcrossSpan : place.InRail ? Kind.Rail : Kind.Side;
         var fitted = this with {
             Units = Kind.IsControl || span is null ? Component.FixedUnits : Math.Clamp(Units, span.Minimum, span.Maximum),
             Grows = Grows && !Kind.IsControl && span?.Grows == true,
@@ -305,7 +307,7 @@ public sealed record LayoutPiece(Guid Id, LayoutPieceKind Kind, int Units, bool 
     public bool Equals(LayoutPiece? other) =>
         other is not null && Id == other.Id && Kind == other.Kind && Units == other.Units && Grows == other.Grows
         && Breadth == other.Breadth && Lead == other.Lead && StartsLine == other.StartsLine && Weight == other.Weight
-        && HidesTitle == other.HidesTitle && KeepsRoom == other.KeepsRoom && LimitsPins == other.LimitsPins && IconSize == other.IconSize
+        && HidesTitle == other.HidesTitle && KeepsRoom == other.KeepsRoom && LimitsPins == other.LimitsPins && IconSize == other.IconSize && IsSized == other.IsSized
         && Actions == other.Actions
         && (Holds is null) == (other.Holds is null)
         && (Holds is null || Holds.SequenceEqual(other.Holds!));

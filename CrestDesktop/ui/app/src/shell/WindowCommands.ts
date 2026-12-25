@@ -1,4 +1,4 @@
-import { type BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
+import { BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -130,6 +130,8 @@ export class WindowCommands {
             this.palette.dismiss();
             return false;
         }
+        // Close takes the picks in front of the tab first, so it waits to know them.
+        if (command === BrowserCommand.closeTabOrWindow && !(await this.context.settled())) return false;
         const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
         const pager = SpacePager.shared;

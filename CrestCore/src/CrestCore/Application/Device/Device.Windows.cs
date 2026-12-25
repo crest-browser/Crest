@@ -144,7 +144,7 @@ internal sealed partial class Device {
 
     /// What `window` over `workspace` shows in the Space `spaceId`, or in the
     /// one it shows, as the commands judge what they can do, with `pages`
-    /// saying which recent tabs are loaded. Called without the device lock,
+    /// saying which tabs are loaded. Called without the device lock,
     /// as `RecentItems` is.
     internal WindowCommandFacts CommandFacts(Window window, NativeSessionAuthority workspace, Pages pages, Guid? spaceId = null) {
         var session = workspace.Current;
@@ -152,14 +152,18 @@ internal sealed partial class Device {
         lock (gate) shown = spaceId ?? window.ShownSpaceId;
         bool hasRecentTab = Available(session, shown) is { } space && RecentItems(window, space, pages).Count > 1;
         var drawn = Drawn(session);
-        lock (gate) return window.CommandFacts(drawn, workspace.IsPrivateBrowsing, held => new(held, PinCapacity(window, held)), shown, hasRecentTab);
+        var loaded = pages.LoadedTabs(window.WorkspaceId, window.Id);
+        lock (gate) {
+            return window.CommandFacts(drawn, workspace.IsPrivateBrowsing, held => new(held, PinCapacity(window, held)), shown, hasRecentTab,
+                loaded);
+        }
     }
 
     /// How many pinned tabs the layout has places for in `window`, at the
     /// sizes it last reported, in a Space that has `held`. The caller holds the
     /// device lock.
     private int PinCapacity(Window window, int held) =>
-        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes, held) : TabPlacement.PinnedCapacity;
+        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes.In(Platform.LayoutSizes), held) : TabPlacement.PinnedCapacity;
 
     /// Whether this is the only full browsing window. The Getting Started
     /// guide uses a window in its practice workspace for the in-tab exercise.

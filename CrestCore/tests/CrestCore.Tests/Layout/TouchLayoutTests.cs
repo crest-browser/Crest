@@ -4,6 +4,7 @@ using CrestCore.Contracts;
 using Xunit;
 
 using static CrestCore.Tests.LayoutFixtures;
+using static CrestCore.Tests.StorageFixtures;
 
 namespace CrestCore.Tests;
 
@@ -150,6 +151,38 @@ public sealed class TouchLayoutTests {
         var back = Layout(app.Send(new UndoLayoutChange(turned.Revision)));
         Assert.Contains(back.Region(LayoutEdge.Trailing).Items.SelectMany(item => item.Pieces()), piece => piece.Id == tabs.Id);
         Assert.True(OnRight());
+    }
+
+    /// A size a person gives a piece is still there after a relaunch, and
+    /// resetting it leaves the piece as one nobody sized, which is also how a
+    /// layout stored before sizes were kept reads.
+    [Fact]
+    public void AGivenSizeOutlivesARelaunchAndResettingTakesItBack() {
+        using var directory = new StorageDirectory();
+        LayoutPiece untouched, sized;
+        {
+            using var app = DeviceApp(directory, platform: DevicePlatform.Mobile).App;
+            var shown = Layout(app.Send(new AdoptTouchLayout(HasSystemColumn: false)));
+            untouched = Pins(shown);
+            Assert.False(untouched.IsSized);
+            shown = Layout(app.Send(new ChangeDeviceLayout(new SizeLayoutPiece(untouched.Id, Units: 3, Grows: false, Breadth: 0, Lead: 0), Facts, shown.Revision)));
+            sized = Pins(shown);
+            Assert.True(sized.IsSized);
+            AwaitStored(app, directory, stored => stored?.Contains("\"sized\"", StringComparison.Ordinal) == true);
+        }
+        {
+            using var app = DeviceApp(directory, platform: DevicePlatform.Mobile).App;
+            var kept = Layout(app.Send(new AdoptTouchLayout(HasSystemColumn: false)));
+            Assert.Equal(sized, Pins(kept));
+            Assert.Equal(untouched, Pins(Layout(app.Send(new ChangeDeviceLayout(new ResetLayoutPieceSize(sized.Id), Facts, kept.Revision)))));
+            AwaitStored(app, directory, stored => stored?.Contains("\"sized\"", StringComparison.Ordinal) == false);
+        }
+        {
+            using var app = DeviceApp(directory, platform: DevicePlatform.Mobile).App;
+            Assert.Equal(untouched, Pins(Layout(app.Send(new AdoptTouchLayout(HasSystemColumn: false)))));
+        }
+
+        static LayoutPiece Pins(DeviceLayout layout) => layout.Pieces().Single(piece => piece.Kind == LayoutPieceKind.PinnedTabs);
     }
 
     [Fact]

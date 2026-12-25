@@ -25,6 +25,7 @@ extension MobileBrowserRootContent {
             restoreSidebar: restoreRegularSidebar,
             commitSidebarWidth: commitRegularSidebarWidth,
             sidebarTakesTyping: sidebarInteraction.takesTyping,
+            pageStaysForKeyboard: pageStaysForKeyboard,
             sidebar: MobileBrowserSidebarSurface(
                 browser: browser,
                 pages: pages,
@@ -168,6 +169,21 @@ extension MobileBrowserRootContent {
     }
 
     // MARK: - Actions - Layout
+
+    /// Whether the keyboard covers the foot of the page rather than shortening
+    /// it. On an iPad a web page keeps its height, so nothing in it moves as a
+    /// field is typed into, and WebKit scrolls to a field the keyboard would
+    /// cover. Anything else, such as the Start Page, stands clear of the
+    /// keyboard, and so does a split that shows Settings or another tab Crest
+    /// draws itself, which can't scroll out from under it.
+    private var pageStaysForKeyboard: Bool {
+        guard !Self.isPhone, !transientBrowsing.coversShownPage(in: browser) else { return false }
+        let cards = browser.shownCards
+        guard cards.count > 1 else {
+            return PagePresentation.of(browser.shownTab?.surface, page: model.selectedPage) == .livePage
+        }
+        return !cards.contains { PagePresentation.of($0.surface, page: nil) == .nativeContent }
+    }
 
     /// Closes what lies over the page or its sidebar as the window's editor
     /// opens, and ends picking there. A Quick Window stays under it, since it

@@ -61,7 +61,8 @@ struct BrowserSidebarReorderContext {
         guard let prepared = prepare(item, carrying: picks) else { return nil }
         if !prepared.releasedPinIDs.isEmpty {
             browser.tabMultiSelection.releasePinnedTabs(
-                prepared.releasedPinIDs, keeping: prepared.picks.members.map(\.id))
+                prepared.releasedPinIDs, keeping: prepared.picks.members.map(\.id),
+                units: BrowserSidebarSelection.itemUnits(in: browser))
             if prepared.releasedPinIDs.contains(item.id.rowID) { return nil }
         }
         guard picks != nil, let firstID else {

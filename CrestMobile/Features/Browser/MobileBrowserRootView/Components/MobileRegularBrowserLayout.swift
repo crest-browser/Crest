@@ -34,6 +34,9 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
     /// Whether the keyboard types into a field down in the sidebar, which has
     /// to stay in view over it.
     var sidebarTakesTyping = false
+    /// Whether the keyboard covers the foot of the page, which keeps its
+    /// height under it.
+    var pageStaysForKeyboard = false
     let sidebar: Sidebar
     let detail: Detail
 
@@ -50,7 +53,7 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
         ) {
             detail
                 // Extend only the page; sidebar controls keep their safe-area placement.
-                .ignoresSafeArea(.container, edges: pageRunsToBottomEdge ? .bottom : [])
+                .ignoresSafeArea(pageBottomRegions, edges: .bottom)
                 // It keeps its place and its size under tabs that come up over it.
                 .opacity(typingHeight == nil ? 1 : 0)
                 .animation(chromeAnimation(CrestMotion.sidebarMorph), value: typingHeight)
@@ -158,6 +161,15 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
         return placement.keepsInView(.toggleSidebar)
             || [placement.column?.upper, placement.column?.lower].compactMap(\.self).joined()
                 .contains { $0.command == .toggleSidebar }
+    }
+
+    /// What the page runs under at its foot. One rule takes both: apart, the
+    /// display's margin comes back while the keyboard is up.
+    private var pageBottomRegions: SafeAreaRegions {
+        var regions: SafeAreaRegions = []
+        if pageRunsToBottomEdge { regions.insert(.container) }
+        if pageStaysForKeyboard { regions.insert(.keyboard) }
+        return regions
     }
 
     /// Whether the page runs under the display's bottom edge, which a page over

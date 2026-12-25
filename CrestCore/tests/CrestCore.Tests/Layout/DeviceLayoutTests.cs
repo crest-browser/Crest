@@ -317,17 +317,6 @@ public sealed class DeviceLayoutTests {
         }
     }
 
-    /// Waits until the layout document the store holds meets `saved`, having
-    /// the app save what it has not yet.
-    private static void AwaitStored(CrestApp app, StorageDirectory directory, Func<string, bool> saved) {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        app.Storage!.Expedite();
-        while (!saved(StoredLayout(directory))) {
-            Assert.True(DateTime.UtcNow < deadline, "The store never saved the layout.");
-            Thread.Sleep(20);
-        }
-    }
-
     /// `layout` with `edit` made to its leading side.
     private static DeviceLayout WithLeading(DeviceLayout layout, Func<LayoutRegion, LayoutRegion> edit) => layout with {
         Regions = [.. layout.Regions.Select(region => region.Edge == LayoutEdge.Leading ? edit(region) : region)]
@@ -447,7 +436,7 @@ public sealed class DeviceLayoutTests {
             Assert.Equal([(string)split["id"]!, (string)valued["id"]!], placed.OfType<LayoutKeptItem>().Select(item => item.Id.ToString()));
             // Taken out of its group, it is still what the store held.
             var beside = new LayoutRowTarget(LayoutEdge.Top, shown.Region(LayoutEdge.Top).Items[^1].Id, placed.Count);
-            app.Send(new ChangeDeviceLayout(new TakeOutLayoutAction(cell.Id, Guid.NewGuid(), beside), LayoutEditFacts.Designed, shown.Revision));
+            app.Send(new ChangeDeviceLayout(new TakeOutLayoutAction(cell.Id, Guid.NewGuid(), beside), EditFacts, shown.Revision));
         }
         var saved = JsonNode.Parse(StoredLayout(directory))!["regions"]!.AsArray();
         var kept = saved.First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray()[^1]!["row"]!.AsArray();

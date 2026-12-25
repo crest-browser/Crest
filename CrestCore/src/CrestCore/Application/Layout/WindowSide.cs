@@ -5,10 +5,10 @@ namespace CrestCore.Application;
 /// A side of a window as the pass resolves it: its region, the width its
 /// layout and window give it, the width it draws at, which the side across
 /// from the sidebar gives up some of so the page keeps its room, the
-/// narrowest it draws its rows whole at, how far its columns stand apart,
+/// narrowest it draws its rows whole at, the columns it stands on,
 /// whether it stands beside the page and takes its room, and whether it
 /// hides.
-internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, LayoutLength DrawnWidth, double LeastWidth, double Gap, bool Docks,
+internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, LayoutLength DrawnWidth, double LeastWidth, LayoutColumns Columns, bool Docks,
     bool Hides, bool IsConcealed) {
     #region Static Variables
 
@@ -53,23 +53,7 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
     /// Its items in the parts it draws them in. What stands beside one of
     /// the Space's own pieces on its line pages with it, on the columns the
     /// layout gives the side.
-    private LayoutEdgeParts Parts {
-        get {
-            var items = Region.Items.ToList();
-            var (first, last) = (items.FindIndex(IsSpacePiece), items.FindLastIndex(IsSpacePiece));
-            if (first < 0) return new([], items, [], [], []);
-            if (!IsRail) {
-                var start = 0;
-                foreach (var line in new LayoutSideColumn(items, LayoutGrid.Across(Region.Extent, Gap).Count, inRail: false).Placed()) {
-                    var end = start + line.Count - 1;
-                    if (first >= start && first <= end) first = start;
-                    if (last >= start && last <= end) last = end;
-                    start = end + 1;
-                }
-            }
-            return new([], items[..first], items[first..(last + 1)], items[(last + 1)..], []);
-        }
-    }
+    private LayoutEdgeParts Parts => new LayoutSideColumn(Region.Items, Columns.Across(Region.Extent).Count, IsRail).Parts(IsSpacePiece);
 
     #endregion
 
@@ -84,7 +68,7 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
         double headEnd) =>
         new(Region.Edge, [.. Region.Items.OfType<LayoutRow>()], Lead: [], lends, Hides, IsConcealed,
             Region.Edge.Strip(window.Inset(top: start, bottom: end), Reach ?? DrawnWidth), Width, Reserve, Form,
-            LayoutGrid.Across(DrawnWidth, Gap).Facts, start, end, LeadWidth: 0, Parts, headStart, headEnd);
+            Columns.Across(DrawnWidth).Facts, start, end, LeadWidth: 0, Parts, headStart, headEnd);
 
     private static bool IsSpacePiece(LayoutItem item) => item is LayoutPiece { Kind.IsPerSpace: true };
 

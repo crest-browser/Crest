@@ -16,13 +16,18 @@ public sealed class CommandNeedTests {
     [Fact]
     public void SteppingAndNumbersNeedATabToReach() {
         using var host = new Host(SavedSession().Document["session"]!);
-        BrowserCommand[] steps = [BrowserCommand.NextTab, BrowserCommand.PreviousTab, BrowserCommand.SelectTab1, BrowserCommand.SelectTab2];
-        // The saved tab waits in a closed folder, so the open one is all the sidebar shows.
+        BrowserCommand[] steps = [BrowserCommand.NextTab, BrowserCommand.PreviousTab];
+        BrowserCommand[] numbers = [BrowserCommand.SelectTab1, BrowserCommand.SelectTab2];
+        Assert.True(host.Lacks([.. steps, .. numbers]));
+
+        // The saved tab waits in a closed folder. A step reaches it while its page is loaded, which a window's state
+        // doesn't follow, and a number never does.
         host.Device.Send(new ShowTab(host.Window, host.Space, host.OpenTab()));
-        Assert.True(host.Lacks(steps));
+        Assert.True(host.Has(steps));
+        Assert.True(host.Lacks(numbers));
 
         host.OpenTab();
-        Assert.True(host.Has(steps));
+        Assert.True(host.Has([.. steps, .. numbers]));
         Assert.True(host.Lacks(BrowserCommand.SelectTab3));
     }
 

@@ -1,6 +1,8 @@
 using CrestCore.Application;
 using CrestCore.Contracts;
 
+using Xunit;
+
 namespace CrestCore.Tests;
 
 /// The device's window layout as its core announces it and its store keeps it.
@@ -10,6 +12,10 @@ internal static class LayoutFixtures {
     /// How a Mac draws pieces at the standard sizes, with two Spaces.
     internal static readonly LayoutDrawingFacts Drawing =
         new(HeldWidth: 26, HeldHeight: 26, SpanningHeight: 74, WidgetsHeight: 64, TabRowPitch: 38, SpaceCount: 2);
+
+    /// What an edit knows of a device whose person changed no sizes.
+    internal static readonly LayoutEditFacts EditFacts = new(LayoutGrid.DesignedGap,
+        new(Requested: 4, MinimumTileWidth: 48, TileSpacing: LayoutGrid.DesignedGap, TileInset: 0));
 
     #endregion
 
@@ -51,6 +57,17 @@ internal static class LayoutFixtures {
     internal static void StoreLayout(StorageDirectory directory, string document) {
         using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
         store.Execute($"INSERT OR REPLACE INTO device_layout(id, document) VALUES(0, '{document.Replace("'", "''", StringComparison.Ordinal)}')");
+    }
+
+    /// Waits until the layout document the store holds meets `saved`, having
+    /// the app save what it has not yet.
+    internal static void AwaitStored(CrestApp app, StorageDirectory directory, Func<string, bool> saved) {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        app.Storage!.Expedite();
+        while (!saved(StoredLayout(directory))) {
+            Assert.True(DateTime.UtcNow < deadline, "The store never saved the layout.");
+            Thread.Sleep(20);
+        }
     }
 
     #endregion

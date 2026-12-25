@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Types
@@ -23,29 +25,10 @@ public sealed record LayoutPinRows(int Requested, double MinimumTileWidth, doubl
 /// person's columns stand apart, their pinned tiles' rows, and how wide the
 /// window draws a wide sidebar, which each window keeps for itself.
 public sealed record LayoutEditFacts(double ColumnGap, LayoutPinRows PinRows, double? SidebarWidth = null) {
-    #region Static Variables
+    #region Actions - Making
 
-    /// What stands for a person's own sizes where none are known, as a kept
-    /// layout is repaired before any window opens.
-    internal static LayoutEditFacts Designed { get; } = new(LayoutGrid.DesignedGap, new(Requested: 4, MinimumTileWidth: 48,
-        TileSpacing: LayoutGrid.DesignedGap, TileInset: 0));
-
-    #endregion
-
-    #region Actions - Counting
-
-    /// How many columns a side `width` wide holds: one down a rail.
-    public int Columns(double width) => LayoutEdge.IsRailWidth(width) ? 1 : LayoutGrid.Across(width, ColumnGap).Count;
-
-    /// How wide a side of its own as wide as `breadth` columns of one
-    /// `sideWidth` wide would stand, or `sideWidth` where none are named.
-    internal double Reach(int breadth, double sideWidth) =>
-        breadth > 0 ? Math.Min(sideWidth, LayoutGrid.Across(sideWidth, ColumnGap).Span(breadth) + 2 * LayoutGrid.Inset) : sideWidth;
-
-    /// How wide `region`, a side of `layout`, stands in the window: a wide
-    /// sidebar as the window keeps it, and any other as the layout says.
-    internal double Width(LayoutRegion region, DeviceLayout layout) =>
-        SidebarWidth is { } width && !region.IsRail && region.Edge == layout.Sidebar?.Edge ? width : region.Extent;
+    /// What an edit measures by, on a device whose layouts stand on `sizes`.
+    internal LayoutEditRoom In(LayoutSizes sizes) => new(sizes.Columns(ColumnGap), PinRows, SidebarWidth);
 
     #endregion
 }
@@ -74,9 +57,9 @@ public sealed record LayoutEdited(DeviceLayout Layout, LayoutProblem? Problem);
 public abstract record LayoutEdit {
     #region Abstract Methods
 
-    /// `layout` with this edit made, where `facts` say what the device
-    /// knows and `check` finds the first rule a candidate breaks.
-    internal abstract DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check);
+    /// `layout` with this edit made, where `room` says what it measures
+    /// by and `check` finds the first rule a candidate breaks.
+    internal abstract DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check);
 
     #endregion
 }
@@ -84,8 +67,8 @@ public abstract record LayoutEdit {
 /// `Piece` taken from wherever it stands and put at `Target`, sized as it
 /// starts there.
 public sealed record MoveLayoutPiece(LayoutPiece Piece, LayoutTarget Target) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Moving(Piece, Target, facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Moving(Piece, Target, room);
 }
 
 /// A new piece of `Kind`, identified `Id`, where it first fits: the end of
@@ -93,23 +76,23 @@ public sealed record MoveLayoutPiece(LayoutPiece Piece, LayoutTarget Target) : L
 /// other edge. The layout stays as it was where it fits nowhere. A piece of
 /// actions is a group that holds nothing yet, which stays until it is removed.
 public sealed record AddLayoutPiece(LayoutPieceKind Kind, Guid Id) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Adding(LayoutPiece.New(Id, Kind), facts, check);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Adding(LayoutPiece.New(Id, Kind), room, check);
 }
 
 /// A new button that runs `Command`, identified `Id`, where it first fits, as
 /// `AddLayoutPiece` finds it.
 public sealed record AddLayoutAction(BrowserCommand Command, Guid Id) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Adding(LayoutPiece.Running(Id, Command), facts, check);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Adding(LayoutPiece.Running(Id, Command), room, check);
 }
 
 /// A new button that runs `Command`, identified `Id`, in a group with the
 /// button or buttons of the piece `PieceId`, after them, divided as they are;
 /// beside the piece where it holds as many as a group does.
 public sealed record JoinLayoutAction(Guid PieceId, BrowserCommand Command, Guid Id) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Joining(LayoutPiece.Running(Id, Command), PieceId, facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Joining(LayoutPiece.Running(Id, Command), PieceId, room);
 }
 
 /// The button `CellId` taken out of its group and put at `Target`, or beside
@@ -118,28 +101,28 @@ public sealed record JoinLayoutAction(Guid PieceId, BrowserCommand Command, Guid
 /// take its room, and one left alone is a plain button, but in a group placed
 /// as one, which stays with none.
 public sealed record TakeOutLayoutAction(Guid CellId, Guid Id, LayoutTarget? Target) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.TakingOut(CellId, Id, Target, facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.TakingOut(CellId, Id, Target, room);
 }
 
 /// The button `CellId` moved to `Index` among the others of its group, which
 /// is how any of them takes the largest cell.
 public sealed record ReorderLayoutAction(Guid CellId, int Index) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Reordering(CellId, Index);
 }
 
 /// The buttons of the piece `Id` dividing it as `Split` says.
 public sealed record SplitLayoutActions(Guid Id, LayoutSplit Split) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Splitting(Id, Split);
 }
 
 /// The piece `Id`, or the button `Id` of a group, taken out of the layout; one
 /// the address field holds comes out of the field.
 public sealed record RemoveLayoutPiece(Guid Id) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Without(Id, facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Without(Id, room);
 }
 
 /// The piece `Id` sized where it stands: `Units` along its run, growing
@@ -150,21 +133,21 @@ public sealed record RemoveLayoutPiece(Guid Id) : LayoutEdit {
 /// Null `Units` size only how wide it stands. The pinned extensions show
 /// every pin until they are given units, and no more than those hold after.
 public sealed record SizeLayoutPiece(Guid Id, int? Units, bool Grows, int Breadth, int Lead) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Sizing(Id, Units, Grows, Breadth, Lead, facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Sizing(Id, Units, Grows, Breadth, Lead, room);
 }
 
 /// The piece `Id` at the size it starts with where it stands, taking the
 /// width it is left and an even share of the room.
 public sealed record ResetLayoutPieceSize(Guid Id) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.ResettingSize(Id, facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.ResettingSize(Id, room);
 }
 
 /// The pieces `Id` and `OtherId`, which grow side by side, splitting the
 /// room they grow into as `Share` says, `Id` taking the first part.
 public sealed record ShareLayoutRoom(Guid Id, Guid OtherId, LayoutShare Share) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Weighing(Id, Share.Weight).Weighing(OtherId, Share.OtherWeight);
 }
 
@@ -172,8 +155,8 @@ public sealed record ShareLayoutRoom(Guid Id, Guid OtherId, LayoutShare Share) :
 /// field `FieldId` at its start when `Leads`, or else at its end, nearest the
 /// address, where it keeps its room.
 public sealed record HoldLayoutButton(Guid FieldId, BrowserCommand Command, Guid Id, bool Leads) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Moving(LayoutPiece.Running(Id, Command), new LayoutFieldTarget(FieldId, Leads, Leads ? int.MaxValue : 0), facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Moving(LayoutPiece.Running(Id, Command), new LayoutFieldTarget(FieldId, Leads, Leads ? int.MaxValue : 0), room);
 }
 
 /// The button `Id` an address field holds standing at the field's start
@@ -181,7 +164,7 @@ public sealed record HoldLayoutButton(Guid FieldId, BrowserCommand Command, Guid
 /// the pointer is over the field when `ShowsOnHover`, or else keeping its
 /// room. One moved to the field's other end goes nearest the address.
 public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.SettingHeld(Id, Leads, ShowsOnHover);
 }
 
@@ -190,14 +173,14 @@ public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover)
 /// given a group's own identity, each of its buttons. The Site
 /// Controls always show, since a page's prompts ask from them.
 public sealed record HideLayoutAction(Guid Id, bool Hides) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.HidingAction(Id, Hides);
 }
 
 /// The open tabs `Id` standing without the shown Space's title over them
 /// when `Hides`, or under it again.
 public sealed record HideLayoutTitle(Guid Id, bool Hides) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.HidingTitle(Id, Hides);
 }
 
@@ -205,13 +188,13 @@ public sealed record HideLayoutTitle(Guid Id, bool Hides) : LayoutEdit {
 /// Space that pins any when `Keeps`, or taking only the room the shown
 /// Space's pins need.
 public sealed record KeepLayoutPieceRoom(Guid Id, bool Keeps) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.KeepingRoom(Id, Keeps);
 }
 
 /// The way between Spaces `Id` drawing their icons at `Size`.
 public sealed record SizeLayoutIcons(Guid Id, LayoutIconSize Size) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.SizingIcons(Id, Size);
 }
 
@@ -219,8 +202,8 @@ public sealed record SizeLayoutIcons(Guid Id, LayoutIconSize Size) : LayoutEdit 
 /// it settles nearest `Extent`, or a bar one row tall, holding nothing yet,
 /// as room to drop pieces in.
 public sealed record OpenLayoutEdge(LayoutEdge Edge, double Extent) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.Opening(Edge, LayoutGrid.SettledSideWidth(Extent, facts.ColumnGap));
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.Opening(Edge, room.Columns.Settled(Extent));
 }
 
 /// The side along `Edge` as wide as it settles nearest `Extent`: a rail,
@@ -228,40 +211,40 @@ public sealed record OpenLayoutEdge(LayoutEdge Edge, double Extent) : LayoutEdit
 /// closed, where it holds nothing. Turned from a wide side to a rail or
 /// back, its pieces keep what they hold.
 public sealed record SetLayoutSideWidth(LayoutEdge Edge, double Extent) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
-        layout.SettingWidth(Edge, LayoutGrid.SettledSideWidth(Extent, facts.ColumnGap), facts);
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.SettingWidth(Edge, room.Columns.Settled(Extent), room);
 }
 
 /// The bar along `Edge` `Rows` rows tall, or closed at none: each new last
 /// row holding nothing yet, and only rows of nothing or Flexible Spaces
 /// going, the last first.
 public sealed record SetLayoutBarRows(LayoutEdge Edge, int Rows) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.SettingRows(Edge, Rows);
 }
 
 /// The piece `Id` in a two-row bar taking both its rows when `Spans`, or
 /// its own row again. A group of buttons may, and a plain button may not.
 public sealed record SpanLayoutBarRows(Guid Id, bool Spans) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.SpanningRows(Id, Spans);
 }
 
 /// The edge along `Edge` hiding until the pointer reaches it, or shown.
 public sealed record SetLayoutEdgeAutoHides(LayoutEdge Edge, bool AutoHides) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Revising(Edge, region => region with { AutoHides = AutoHides });
 }
 
 /// The edge along `Edge` hiding with the sidebar, or staying when it hides.
 public sealed record SetLayoutEdgeHidesWithSidebar(LayoutEdge Edge, bool HidesWithSidebar) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Revising(Edge, region => region with { HidesWithSidebar = HidesWithSidebar });
 }
 
 /// The corner `Corner` given to `Owner`; what a corner of its own held goes
 /// to whichever of its side and its bar now holds the corner.
 public sealed record GiveLayoutCorner(LayoutCorner Corner, LayoutCornerOwner Owner) : LayoutEdit {
-    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditRoom room, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Giving(Corner, Owner);
 }

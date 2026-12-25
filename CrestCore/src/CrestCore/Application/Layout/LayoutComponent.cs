@@ -79,6 +79,10 @@ internal abstract class LayoutComponent {
     /// sizes in units of its own.
     public virtual int? ControlColumns => Kind.ControlUnits;
 
+    /// The units it may take across a bar or a row, or null where it has no
+    /// form there.
+    public virtual LayoutSpan? AcrossSpan => Kind.Bar;
+
     /// The units its piece keeps where its place gives it none to choose: one
     /// for a control its kind sizes.
     public virtual int FixedUnits => 1;
@@ -86,25 +90,25 @@ internal abstract class LayoutComponent {
     /// How many cells it takes down a rail among a row's pieces.
     public virtual int RailCells => 1;
 
-    /// The fewest columns it takes across a row on columns `gap` apart.
-    public int LeastColumns(double gap) {
+    /// The fewest of `grid`'s columns it takes across a row.
+    public int LeastColumns(LayoutColumns grid) {
         if (ControlColumns is { } columns) return columns;
-        var least = Kind.MinimumWidth > 0 ? LayoutGrid.Columns(reaching: LeastWidth, gap) : 0;
+        var least = Kind.MinimumWidth > 0 ? grid.Reaching(LeastWidth) : 0;
         if (Piece.Grows || Kind.Role.IsEmptyRoom) return least;
         return Math.Min(least, Math.Max(1, Piece.Units));
     }
 
-    /// How many columns `gap` apart it takes across a row when the row has
+    /// How many of `grid`'s columns it takes across a row when the row has
     /// room: its units, or its least columns where it grows.
-    public int FullColumns(double gap) => ControlColumns ?? Math.Max(LeastColumns(gap), Piece.Units);
+    public int FullColumns(LayoutColumns grid) => ControlColumns ?? Math.Max(LeastColumns(grid), Piece.Units);
 
     /// The piece sized as it starts at `landing`: the size it has kept
     /// where that place allows it, so moving a piece never undoes the size
     /// the person gave it, else the place's standard size. Only down a
     /// side's column does a piece take part of the width, and wherever it
     /// lands it stands where it is dropped, leaving no columns before it.
-    public LayoutPiece Landing(LayoutLanding landing, LayoutEditFacts facts) =>
-        Sized(landing, facts) with { Lead = 0, StartsLine = false };
+    public LayoutPiece Landing(LayoutLanding landing, LayoutEditRoom room) =>
+        Sized(landing, room) with { Lead = 0, StartsLine = false };
 
     /// Whether it stands one row tall down a wide side, so a button beside
     /// it makes the two a row.
@@ -115,7 +119,7 @@ internal abstract class LayoutComponent {
     /// stood over: as wide there where it may be, and growing where it took
     /// the width its line left it.
     public LayoutPiece AcrossRow(int columns) {
-        if (Kind.Bar is not { } span) return Piece;
+        if (AcrossSpan is not { } span) return Piece;
         return Piece with {
             Units = Math.Clamp(columns, span.Minimum, span.Maximum),
             Grows = span.Grows && (Piece.Breadth <= 0 || !span.Holds(columns)),
@@ -126,21 +130,21 @@ internal abstract class LayoutComponent {
         };
     }
 
-    private LayoutPiece Sized(LayoutLanding landing, LayoutEditFacts facts) {
+    private LayoutPiece Sized(LayoutLanding landing, LayoutEditRoom room) {
         var breadth = landing.StoodInColumn && landing.InSideColumn && Kind.SideColumns > 0 && Piece.Breadth >= Kind.SideColumns
             ? Piece.Breadth : 0;
         var along = landing.InRail ? Kind.Rail : Kind.Side;
-        if (((landing.InSideColumn ? along : Kind.Bar) ?? Kind.Bar ?? Kind.Side) is not { } span)
+        if (((landing.InSideColumn ? along : AcrossSpan) ?? AcrossSpan ?? Kind.Side) is not { } span)
             return Piece with { Units = FixedUnits, Grows = false, Breadth = 0 };
         if (Piece.Grows && span.Grows) return Piece with { Breadth = breadth };
         if (landing.Cells is { } cells && !StartsGrowing(span)) {
             var perRow = landing.InSideColumn && !landing.InRail
-                ? CellsPerRow(breadth, landing.SideWidth ?? LayoutEdge.StandardSideWidth, facts) : 1;
+                ? CellsPerRow(breadth, landing.SideWidth ?? room.Columns.Sizes.StandardSide, room) : 1;
             var units = (cells + perRow - 1) / perRow;
             return Piece with { Units = Math.Clamp(units, span.Minimum, span.Maximum), Grows = false, Breadth = breadth };
         }
         if (!Piece.Grows && span.Holds(Piece.Units)) return Piece with { Breadth = breadth };
-        return Piece with { Units = span.Standard, Grows = StartsGrowing(span), Breadth = breadth };
+        return Piece with { Units = span.Standard, Grows = StartsGrowing(span), Breadth = breadth, IsSized = false };
     }
 
     /// Whether it starts out growing where `span` lets it grow: wherever it
@@ -153,28 +157,28 @@ internal abstract class LayoutComponent {
 
     /// How many cells it holds where it stands, down a side `sideWidth` wide
     /// or in `lines` of a bar's rows; null for one sized otherwise.
-    public int? CellsHeld(bool inSideColumn, double sideWidth, LayoutEditFacts facts) {
+    public int? CellsHeld(bool inSideColumn, double sideWidth, LayoutEditRoom room) {
         if (!CountsCells) return null;
         if (!inSideColumn) return Piece.Units * (Piece.SpansBarRows ? LayoutEdge.MaximumBarRows : 1);
-        return LayoutEdge.IsRailWidth(sideWidth) ? Piece.Units : Piece.Units * CellsPerRow(Piece.Breadth, sideWidth, facts);
+        return LayoutEdge.IsRailWidth(sideWidth) ? Piece.Units : Piece.Units * CellsPerRow(Piece.Breadth, sideWidth, room);
     }
 
     /// The piece down a side turned from `oldWidth` wide to `newWidth`,
     /// holding what it held: only one whose size counts cells changes, where
     /// the side turns from a wide side to a rail or back. A rail never
     /// grows, so one that did stops.
-    public LayoutPiece Refitted(double oldWidth, double newWidth, LayoutEditFacts facts) {
+    public LayoutPiece Refitted(double oldWidth, double newWidth, LayoutEditRoom room) {
         var isRail = LayoutEdge.IsRailWidth(newWidth);
         if (oldWidth <= 0 || newWidth <= 0 || LayoutEdge.IsRailWidth(oldWidth) == isRail) return Piece;
-        if (CellsHeld(inSideColumn: true, oldWidth, facts) is not { } cells) return Piece;
-        return Sized(new(InSideColumn: true, isRail, cells, newWidth, StoodInColumn: true), facts);
+        if (CellsHeld(inSideColumn: true, oldWidth, room) is not { } cells) return Piece;
+        return Sized(new(InSideColumn: true, isRail, cells, newWidth, StoodInColumn: true), room);
     }
 
     /// How many cells a row holds down a side `sideWidth` wide: one for each
     /// column a piece `breadth` columns wide takes, or each of the side's
     /// when it takes them all.
-    protected virtual int CellsPerRow(int breadth, double sideWidth, LayoutEditFacts facts) =>
-        Math.Max(1, breadth > 0 ? breadth : facts.Columns(sideWidth));
+    protected virtual int CellsPerRow(int breadth, double sideWidth, LayoutEditRoom room) =>
+        Math.Max(1, breadth > 0 ? breadth : room.ColumnCount(sideWidth));
 
     #endregion
 
@@ -273,7 +277,7 @@ internal abstract class LayoutComponent {
         get {
             var least = Kind.SideColumns;
             if (least <= 0 || LeastWidth <= Kind.MinimumWidth) return least;
-            return Math.Max(least, LayoutGrid.Columns(reaching: LeastWidth, LayoutGrid.DesignedGap));
+            return Math.Max(least, LayoutColumns.Designed.Reaching(LeastWidth));
         }
     }
 
@@ -433,7 +437,7 @@ internal abstract class LayoutComponent {
     /// bar's.
     protected virtual LayoutSpan? FormSpan(LayoutResizeFacts facts) =>
         facts.Form == LayoutForm.Column ? Kind.Side is { Grows: true } || Kind.Role.HoldsPins ? Kind.Side : null
-        : facts.Form.IsAcross ? Kind.Bar ?? Kind.Side
+        : facts.Form.IsAcross ? AcrossSpan ?? Kind.Side
         : Kind.Rail ?? Kind.Bar;
 
     /// `span` held to the pins a Space has here, where it holds the pinned

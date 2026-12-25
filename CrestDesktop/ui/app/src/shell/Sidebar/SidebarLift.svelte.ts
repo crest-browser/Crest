@@ -86,7 +86,8 @@ type RowPositions = ReturnType<typeof SidebarLiftGeometry.layoutOf>;
 /** A press on a row, and where the core holds and the window draws that row. */
 interface LiftPress {
     readonly profileId: string;
-    readonly item: LiftItem;
+    /** Takes its picks late when the press came upon a pick still waiting. */
+    item: LiftItem;
     readonly row: CarryRow;
     /** Changes once the core moves the row. */
     readonly position: string;
@@ -283,8 +284,15 @@ export class SidebarLift implements PointerDragSource {
         return this.pointer.activates(event);
     }
 
-    /** Prepares the pressed row's lift and reports whether it took the press. */
-    public press(item: LiftItem, event: PointerEvent & { currentTarget: HTMLElement }): boolean {
+    /**
+     * Prepares the pressed row's lift and reports whether it took the press.
+     * `settling` answers the row with its picks, once a pick still waiting has its answer.
+     */
+    public press(
+        item: LiftItem,
+        event: PointerEvent & { currentTarget: HTMLElement },
+        settling: Promise<LiftItem> | null = null,
+    ): boolean {
         const { currentTarget: element } = event;
         const space = this.reach.spansSpaces ? this.presented(SidebarLiftReach.spaceOf(element)) : this.sidebar.space;
         if (!PointerDrag.takes(event) || !space) return false;
@@ -307,8 +315,17 @@ export class SidebarLift implements PointerDragSource {
             start: { x: event.clientX, y: event.clientY },
         };
         this.pointer.begin(event);
-        this.prepared = this.prepare(this.pressed);
+        this.prepared = settling ? this.settle(this.pressed, settling) : this.prepare(this.pressed);
         return true;
+    }
+
+    /** Gives `press` the picks its row belongs to once they are known, and then prepares it. */
+    private async settle(press: LiftPress, settling: Promise<LiftItem>): Promise<void> {
+        const item = await settling;
+        if (this.pressed !== press) return;
+        press.item = item;
+        if (this.current) this.current = { ...this.current, item };
+        await this.prepare(press);
     }
 
     /** Asks the core for the typed selection and where it can go. */

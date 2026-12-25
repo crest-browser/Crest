@@ -46,6 +46,9 @@ internal sealed class Window {
     /// tabs. Kept in memory only.
     private readonly Dictionary<(Guid SpaceId, Guid TabId), long> used;
     private long uses;
+    /// The tabs each closed group keeps in the window's sidebar: those the
+    /// window showed since it closed. Kept in memory only.
+    private readonly Dictionary<Guid, HashSet<Guid>> keptInGroups = [];
 
     public Guid Id { get; }
     public Guid WorkspaceId { get; }
@@ -145,19 +148,22 @@ internal sealed class Window {
     /// the one it shows. `hasRecentTab` says whether it has another recent tab
     /// to go to, which follows which pages are loaded. Without it the window
     /// has one while another tab could have a page, so what it publishes stays
-    /// true as pages load.
+    /// true as pages load. `loaded` holds the tabs whose pages are loaded, for
+    /// what a closed folder keeps, and without it every tab counts as loaded
+    /// for the same reason.
     public WindowCommandFacts CommandFacts(SessionState session, bool isPrivate, Func<int, PinRoom> pinRoom, Guid? spaceId = null,
-        bool? hasRecentTab = null) {
+        bool? hasRecentTab = null, IReadOnlySet<Guid>? loaded = null) {
         ArgumentNullException.ThrowIfNull(session);
         var spaces = Showable(session).ToArray();
         var space = spaces.FirstOrDefault(candidate => candidate.Id == (spaceId ?? ShownSpaceId));
         var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
         var stops = space?.Stops();
+        var reached = space is null ? null : StepStops(space, loaded ?? space.Tabs.Select(tab => tab.Id).ToHashSet());
         IReadOnlyList<Guid> cards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds : [];
         var pins = pinRoom(space?.Tabs.Count(tab => tab.IsPinned) ?? 0);
         return new(space?.Id, isPrivate, shown, space?.ArchivedTabs.Count > 0,
             TabCount: stops?.Rows.Count ?? 0,
-            StepsToTab: shown is not null && stops?.Step(shown.Id, AdjacentDirection.Next) is not null,
+            StepsToTab: shown is not null && reached?.Step(shown.Id, AdjacentDirection.Next) is not null,
             NumbersReachTab: ShowsSpaceManager || stops?.Tabs.Any(tab => tab != shown?.Id) == true,
             SpaceCount: spaces.Length,
             HasRecentTab: hasRecentTab ?? (space is not null && shown is not null && HoldsOtherPage(session, space, cards)),
@@ -361,6 +367,7 @@ internal sealed class Window {
         openers.Clear();
         unvisited.Clear();
         used.Clear();
+        keptInGroups.Clear();
     }
 
     /// Shows `tabId` in its Space, moving the window there when `moves`, or
@@ -480,9 +487,38 @@ internal sealed class Window {
     /// the other sides of the split it shows as well as the tab it focuses,
     /// which stay shown if they later leave the split.
     public void SeeOnScreen(SessionState session) {
+        KeepInGroups(session);
         bool returns = false;
         foreach (var tabId in OnScreen(session)) returns |= Visit((ShownSpaceId, tabId));
         if (returns && Tab(ShownSpaceId) is { } shown) used[(ShownSpaceId, shown)] = ++uses;
+    }
+
+    /// Keeps what the window shows in the closed group that holds it, and
+    /// forgets what a group kept once it opens or goes.
+    private void KeepInGroups(SessionState session) {
+        var closed = session.Spaces.SelectMany(space => space.Folders).Where(folder => folder.IsGroup && folder.IsCollapsed)
+            .Select(folder => folder.Id).ToHashSet();
+        foreach (var opened in keptInGroups.Keys.Where(group => !closed.Contains(group)).ToArray()) keptInGroups.Remove(opened);
+        if (closed.Count == 0 || session.ViewedSpace(ShownSpaceId) is not { } shown) return;
+        var seen = OnScreen(session).ToHashSet();
+        foreach (var tab in shown.Tabs) {
+            if (tab.FolderId is not { } group || !closed.Contains(group) || !seen.Contains(tab.Id)) continue;
+            if (!keptInGroups.TryGetValue(group, out var kept)) keptInGroups[group] = kept = [];
+            kept.Add(tab.Id);
+        }
+    }
+
+    /// The rows of `space` that Next and Previous Tab stop on in the window:
+    /// its sidebar's stops, and what its closed folders keep under their rows.
+    public SidebarStops StepStops(SpaceState space, IReadOnlySet<Guid> loaded) => space.Stops(folder => KeptUnder(folder, space, loaded));
+
+    /// The tabs of `space` that `folder` keeps in the window's sidebar under
+    /// its row while it is closed: a folder every `loaded` one, a group the
+    /// loaded ones the window showed since it closed, and either the tab the
+    /// window shows.
+    private HashSet<Guid> KeptUnder(FolderState folder, SpaceState space, IReadOnlySet<Guid> loaded) {
+        IEnumerable<Guid> kept = folder.IsGroup ? (keptInGroups.GetValueOrDefault(folder.Id) ?? []).Where(loaded.Contains) : loaded;
+        return Tab(space.Id) is { } shown ? kept.Append(shown).ToHashSet() : kept.ToHashSet();
     }
 
     /// Counts `tab` as shown. When it awaited a visit, what comes after it

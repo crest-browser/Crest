@@ -26,7 +26,7 @@ public sealed record AimLayoutPiece(StandLayout Drawn, LayoutPiece Carried, doub
 
     internal override LayoutAim Answer(CrestApp app) {
         var previous = Previous?.Target as LayoutGroupTarget;
-        var carried = new CarriedPiece(Drawn.Layout, Drawn.Facts, Drawn.Answer(app), Carried, Grab, Pointer, previous);
+        var carried = new CarriedPiece(Drawn.Layout, Drawn.Facts, app.Device.Platform.LayoutSizes.Columns(Drawn.Facts.ColumnGap), Drawn.Answer(app), Carried, Grab, Pointer, previous);
         var target = carried.Target();
         var lead = Previous is not null && previous is not null && Spot is not null ? Previous.Following(Spot) : new(0, 0);
         if (previous is not null && target != previous && Opened is not null && carried.IsOver(Opened)
