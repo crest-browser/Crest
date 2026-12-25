@@ -174,11 +174,15 @@ extension MobileBrowserRootContent {
     /// it. On an iPad a web page keeps its height, so nothing in it moves as a
     /// field is typed into, and WebKit scrolls to a field the keyboard would
     /// cover. Anything else, such as the Start Page, stands clear of the
-    /// keyboard.
+    /// keyboard, and so does a split that shows Settings or another tab Crest
+    /// draws itself, which can't scroll out from under it.
     private var pageStaysForKeyboard: Bool {
         guard !Self.isPhone, !transientBrowsing.coversShownPage(in: browser) else { return false }
-        return browser.shownCards.count > 1
-            || PagePresentation.of(browser.shownTab?.surface, page: model.selectedPage) == .livePage
+        let cards = browser.shownCards
+        guard cards.count > 1 else {
+            return PagePresentation.of(browser.shownTab?.surface, page: model.selectedPage) == .livePage
+        }
+        return !cards.contains { PagePresentation.of($0.surface, page: nil) == .nativeContent }
     }
 
     /// Closes what lies over the page or its sidebar as the window's editor
