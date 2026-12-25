@@ -110,8 +110,18 @@
     -webkit-app-region: no-drag;
 }
 
+/* One that may stand narrower than its units gives way as its row runs short. */
+.layout-piece.row.gives-way {
+    flex-shrink: 1;
+}
+
 .layout-piece.grows {
     flex: 1 1 0;
+}
+
+/* A piece with nothing to show, such as the widgets while nothing plays, takes no room. */
+.layout-piece.row:empty:not(.grows) {
+    display: none;
 }
 
 .layout-piece.column {
@@ -370,4 +380,20 @@
     z-index: 2;
     inset: 0;
     -webkit-app-region: initial;
+}
+
+.layout-row-more {
+    flex: none;
+    -webkit-app-region: no-drag;
+}
+
+/* What it holds draws in the panel's ink rather than the Space's. */
+.layout-row-folded {
+    --fg: var(--prompt-ink);
+    --fg-secondary: var(--prompt-ink-secondary);
+    --surface: var(--site-tile-hover);
+}
+
+.layout-row-folded .layout-row {
+    padding: var(--crest-space-small);
 }

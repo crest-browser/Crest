@@ -414,10 +414,6 @@ button {
     pointer-events: none;
 }
 
-.browser-window:not(.with-title-bar) > .space-content {
-    margin-top: calc(-1 * var(--window-inset));
-}
-
 .space-content.moving {
     overflow: hidden;
 }
@@ -430,10 +426,6 @@ button {
     /* An invisible prepared Space can overlap the live card. Keep its wrapper
        out of the native drag region, even before it has a page card. */
     -webkit-app-region: initial;
-}
-
-.browser-window:not(.with-title-bar) .space-content-page {
-    padding-top: var(--window-inset);
 }
 
 .page-address-host {
@@ -821,10 +813,6 @@ button {
     --overlay-frame: calc(var(--window-inset) - var(--page-seam));
     padding: 0 var(--overlay-frame) var(--overlay-frame);
     pointer-events: none;
-}
-
-.browser-window:not(.with-title-bar) .space-content-overlay {
-    padding-top: var(--overlay-frame);
 }
 
 /* A Peek, as the Mac's pointer arrangement draws it: the page area dimmed,

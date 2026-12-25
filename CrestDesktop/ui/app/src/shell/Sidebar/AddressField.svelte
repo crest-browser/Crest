@@ -24,7 +24,6 @@
      */
     let {
         space,
-        showsAddress = true,
         address,
         displayAddress,
         route,
@@ -46,7 +45,6 @@
         /** The Space the field shows, whose change swaps its parts. */
         space: string;
         /** Whether this field supplies the address alongside its page controls. */
-        showsAddress?: boolean;
         address: string;
         displayAddress: AddressLines | null;
         /** The address's path as the device's address display shows it, or null. */
@@ -81,7 +79,7 @@
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
 <div
     role="group"
-    class={["address-field", { "one-line": oneLine, "accessories-only": !showsAddress }]}
+    class={["address-field", { "one-line": oneLine }]}
     data-address-space={space}
     style:--field-accent={accent}
     bind:clientWidth={copy.width}
@@ -94,7 +92,7 @@
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>
         {#if site?.connection}
             <AddressSecurityButton connection={site.connection} onReview={site.reviewCertificate} />
-        {:else if showsAddress}
+        {:else}
             <span class="address-glyph" aria-hidden="true">
                 {#key secure}
                     <span transition:GlyphReplacement.show>
@@ -104,27 +102,25 @@
             </span>
         {/if}
     </AddressSwap>
-    {#if showsAddress}
-        <button
-            type="button"
-            class="address-summary"
-            aria-label={SidebarChromeLabel.addressAndSearch.text}
-            {...{ "aria-description": address ?? undefined }}
-            aria-haspopup="dialog"
-            aria-busy={loading || undefined}
-            onclick={activate}
-            {@attach CommandTooltip.of(() => ({ command: BrowserCommand.openLocation, showsKeys: keysActHere }))}
-        >
-            <AddressSwap {swap} shows>
-                <span class={`address-domain${address ? "" : " placeholder"}`}>
-                    {displayAddress?.domain ?? SidebarLabel.addressPrompt.text}
-                </span>
-                {#if route}
-                    <span class="address-route">{route}</span>
-                {/if}
-            </AddressSwap>
-        </button>
-    {/if}
+    <button
+        type="button"
+        class="address-summary"
+        aria-label={SidebarChromeLabel.addressAndSearch.text}
+        {...{ "aria-description": address ?? undefined }}
+        aria-haspopup="dialog"
+        aria-busy={loading || undefined}
+        onclick={activate}
+        {@attach CommandTooltip.of(() => ({ command: BrowserCommand.openLocation, showsKeys: keysActHere }))}
+    >
+        <AddressSwap {swap} shows>
+            <span class={`address-domain${address ? "" : " placeholder"}`}>
+                {displayAddress?.domain ?? SidebarLabel.addressPrompt.text}
+            </span>
+            {#if route}
+                <span class="address-route">{route}</span>
+            {/if}
+        </AddressSwap>
+    </button>
     <AddressSwap {swap} shows={readerState?.canToggle ?? false}>
         {#if reader && readerState}
             <button
@@ -175,11 +171,3 @@
         {/if}
     </AddressSwap>
 </div>
-
-<style>
-    .address-field.accessories-only {
-        padding-inline: 0;
-        background: none;
-        box-shadow: none;
-    }
-</style>
