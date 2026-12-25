@@ -527,11 +527,16 @@ final class BrowserMacWindows {
     func promoteQuickWindow(_ id: UUID, to assignment: BrowserSpaceRuntimeAssignment) -> Bool {
         guard let quick = quickWindows[id] else { return false }
         let source = quick.model.browser
-        let target = application.stackedWindowIDs.lazy.compactMap {
-            self.application.windowCoordinator.existingModel(for: $0)
-        }.first {
-            !$0.isTemporary && $0.browser.family === source.family
-                && $0.browser.shownSpace.map(BrowserSpaceRuntimeAssignment.init(space:)) == assignment
+        let query = FrontWindowShowing(spaceID: assignment.spaceID, windowIDs: application.stackedWindowIDs)
+        let windowID: UUID?
+        do {
+            windowID = try source.core.query(query).windowID
+        } catch {
+            DiagnosticLog.popups.error("Could not resolve the Quick Window destination: \(error)")
+            return false
+        }
+        let target = windowID.flatMap { application.windowCoordinator.existingModel(for: $0) }.flatMap {
+            $0.browser.family === source.family && $0.browser.spaceModel(matching: assignment) != nil ? $0 : nil
         }
         let destination = target.map {
             BrowserQuickWindowBrowsingContext(browser: $0.browser, pages: $0.pages, supportsLivePagePromotion: true)
