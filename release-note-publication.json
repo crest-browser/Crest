@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "mac-jis-input-switching",
+    "development": "pip-resize-video-drift",
     "nightly": "protected-video-offers-webkit"
   }
 }

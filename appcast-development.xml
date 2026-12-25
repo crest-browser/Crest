@@ -6,28 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.13.53</title>
-            <pubDate>Fri, 25 Dec 2026 22:27:49 +0000</pubDate>
+            <title>0.13.54</title>
+            <pubDate>Fri, 25 Dec 2026 22:46:54 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>2027</sparkle:version>
-            <sparkle:shortVersionString>0.13.53</sparkle:shortVersionString>
+            <sparkle:version>2028</sparkle:version>
+            <sparkle:shortVersionString>0.13.54</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
 ### Fixed
 
-- JIS Eisu and Kana keys switch input sources in the command palette and other Mac text fields without inserting stray characters. Thanks to Hyunwoo Han (@westegg7).
+- Picture in Picture video no longer drifts upward or clips when resizing the window.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.13.53/) · [View all changes](https://github.com/crest-browser/Crest/compare/18212e9c49bf95112c7cfb2f2c32bf93b42ab619...36eec7eeefdad4ef1d0f4aeef445d180efbdadc4) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.53-2026-12-25-2027-r1027.1/Installer-Crest-0.13.53-development-2026-12-25-36eec7e.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.13.54/) · [View all changes](https://github.com/crest-browser/Crest/compare/36eec7eeefdad4ef1d0f4aeef445d180efbdadc4...9673884e96b0c76dbdea287b26f5272bafc566c4) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.13.54-2026-12-25-2028-r1028.1/Installer-Crest-0.13.54-development-2026-12-25-9673884.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.53-2026-12-25-2027-r1027.1/Installer-Crest-0.13.53-development-2026-12-25-36eec7e.dmg" length="444528629" type="application/octet-stream" sparkle:edSignature="LsaIcJnbmPmSN/LJvHrTdlRQJ2WssZFdTQo6gv22mUOs0EPtjvta9ORpBsZuexIS/hSRA6EFt3oSsI58RFzoCA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.13.54-2026-12-25-2028-r1028.1/Installer-Crest-0.13.54-development-2026-12-25-9673884.dmg" length="444456437" type="application/octet-stream" sparkle:edSignature="2HZCVzKEPBJJCl3QWTtKrhfJY86qF+eTIUtcr08jBWwBu61VQjFVMehPZIFgFqYnfMy+1pym0itWftXCFkIgAg=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: +eXPGezm1Xb65yNZKz9fo8SfEpkUIEpZp6pHAA/oP+h8UCxr806S64Ya9d2L5quLqbNKpKbubUQtpilbl8YKCg==
-length: 6892
+edSignature: vy4UpdVCA30DntaB51uH9AK8jYfu35ScEaupEoykZY8q+ZzajGlRZVOEVIvX8MXuGcDwD0SEwxn6FFIJbDJ0Bw==
+length: 6812
 -->
