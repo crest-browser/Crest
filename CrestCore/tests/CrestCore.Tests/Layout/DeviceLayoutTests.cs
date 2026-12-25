@@ -317,17 +317,6 @@ public sealed class DeviceLayoutTests {
         }
     }
 
-    /// Waits until the layout document the store holds meets `saved`, having
-    /// the app save what it has not yet.
-    private static void AwaitStored(CrestApp app, StorageDirectory directory, Func<string, bool> saved) {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        app.Storage!.Expedite();
-        while (!saved(StoredLayout(directory))) {
-            Assert.True(DateTime.UtcNow < deadline, "The store never saved the layout.");
-            Thread.Sleep(20);
-        }
-    }
-
     /// `layout` with `edit` made to its leading side.
     private static DeviceLayout WithLeading(DeviceLayout layout, Func<LayoutRegion, LayoutRegion> edit) => layout with {
         Regions = [.. layout.Regions.Select(region => region.Edge == LayoutEdge.Leading ? edit(region) : region)]
