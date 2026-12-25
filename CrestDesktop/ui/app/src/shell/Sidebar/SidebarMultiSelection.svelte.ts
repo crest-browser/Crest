@@ -64,9 +64,9 @@ export class SidebarMultiSelection {
     private asked: Promise<void>;
     private waiting: number;
 
-    /** How many steps a person took still wait, and how many of those pick rows together. */
+    /** How many steps a person took still wait, and whether the last of them leaves rows picked together. */
     private picking: number;
-    private engaging: number;
+    private engages: boolean;
 
     /** Advances as the selection is replaced at once, which drops the steps still waiting. */
     private replacements: number;
@@ -96,9 +96,9 @@ export class SidebarMultiSelection {
         return this.picking > 0;
     }
 
-    /** Whether rows are picked together, or a step that picks them so still waits. */
+    /** Whether rows are picked together, or will be once the steps still waiting have their answers. */
     public get isEngaged(): boolean {
-        return this.selection.engaged || this.engaging > 0;
+        return this.isPicking ? this.engages : this.selection.engaged;
     }
 
     // #endregion
@@ -117,7 +117,7 @@ export class SidebarMultiSelection {
         this.asked = Promise.resolve();
         this.waiting = 0;
         this.picking = $state(0);
-        this.engaging = $state(0);
+        this.engages = $state(false);
         this.replacements = 0;
     }
 
@@ -199,7 +199,7 @@ export class SidebarMultiSelection {
     /** Lets go of pinned tabs a drag leaves behind, an endpoint on one moving to `next`. */
     public letGo(items: readonly string[], next: string | null): void {
         const rows = items.map(SidebarItem.row);
-        void this.take(LetRowsGo({ rows, next: next === null ? null : SidebarItem.row(next) }), null, false);
+        void this.take(LetRowsGo({ rows, next: next === null ? null : SidebarItem.row(next) }), null, this.isEngaged);
     }
 
     /** Clears every pick and endpoint if the caller still owns the captured revision. */
@@ -236,17 +236,16 @@ export class SidebarMultiSelection {
 
     /**
      * Asks for a step a person took, which no action captured before it may
-     * replace. `engages` says it picks rows together.
+     * replace. `engages` says it leaves rows picked together.
      */
     private take(step: SelectionStep, active: string | null, engages: boolean, units = this.units): Promise<void> {
         this.changes++;
         this.picking++;
-        if (engages) this.engaging++;
+        this.engages = engages;
         const replacements = this.replacements;
         return this.ask(step, active, units, () => {
             if (replacements !== this.replacements) return;
             this.picking--;
-            if (engages) this.engaging--;
         });
     }
 
@@ -296,7 +295,6 @@ export class SidebarMultiSelection {
     private replace(next: SidebarSelectionState): void {
         this.replacements++;
         this.picking = 0;
-        this.engaging = 0;
         this.keep(next);
     }
 

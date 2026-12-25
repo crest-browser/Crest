@@ -64,9 +64,17 @@ export class WindowCommandContext {
 
     // #region Actions - Context
 
-    /** Settles once the sidebar holds what the person picked last, which says what stands in front of the tab. */
-    public async settled(): Promise<void> {
-        if (this.sidebar.selection.isPicking) await this.sidebar.selection.settled();
+    /**
+     * Settles once the sidebar holds the rows the person picked together last,
+     * which stand in front of the tab. Answers whether the picks and the shown
+     * tab are still the ones they were, so a command meant for them may run.
+     */
+    public async settled(): Promise<boolean> {
+        const { selection, shownTabId } = this.sidebar;
+        if (!selection.isPicking || !selection.isEngaged) return true;
+        const expected = selection.revision;
+        await selection.settled();
+        return !selection.changedSince(expected) && this.sidebar.shownTabId === shownTabId;
     }
 
     /** The context of a command run in the window now. */
