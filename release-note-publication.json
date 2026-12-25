@@ -3,6 +3,6 @@
   "channels": {
     "stable": "external-app-links-follow-site-controls",
     "development": "protected-video-offers-webkit",
-    "nightly": "windows-vault-popup-close"
+    "nightly": "protected-video-offers-webkit"
   }
 }

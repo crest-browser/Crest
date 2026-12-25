@@ -6,6 +6,46 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.13.43</title>
+            <pubDate>Fri, 25 Dec 2026 16:06:54 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>2017</sparkle:version>
+            <sparkle:shortVersionString>0.13.43</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+Showing the 12 most recent highlights from 35 user-facing changes.
+
+### Improved
+
+- When Shuffle puts butter, antique gold or sky at the top of the custom app icon, the two colors below it are the ones a Space’s gradient would run into.
+- Open links at in Settings › Tabs now covers every link, also links that open a tab by themselves, links from other apps, pages from History and searches for text you select. Choose After current tab to keep them beside the page you were on.
+- Archiving a group’s tabs or the tabs you selected now shows Undo, which puts them back where they were, in their group and Split View. Edit › Undo on Mac offers it too.
+- The Space menu now has Reopen Closed Tab.
+- The menu of selected folders can now archive them, move them to another Space, and pin, copy the links of or unload every tab inside them. Undo brings archived folders back with their tabs.
+
+### Fixed
+
+- Searching Settings for “translate” now finds the translation settings.
+- A link you open in a new tab from a page’s menu now goes where Open links at says from the start, where it used to open beside the page until you changed the setting.
+- An open folder that Undo brings back after its tabs were archived shows all of its tabs again in the Mac's sidebar, instead of a cut-off list.
+- After a split comes apart or a folder leaves the Mac's sidebar, a Command-click on the row now in its place picks that row, instead of a tab that used to be there.
+- Next Tab and Previous Tab stop on the open tabs a closed folder or group still shows under its name.
+- Returning to the tab of a floating video in a WebKit Space no longer quits Crest on older versions of macOS and iOS.
+- Websites that ask about protected video no longer jump to WebKit and lose your sign-in. The page stays in Chromium, and Crest offers to open it in WebKit. If a website still opens in WebKit from before, remove its rule in Settings, under Engines.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.13.43/) · [View all changes](https://github.com/crest-browser/Crest/compare/025bf702947968fe27d8f8a3fe2329b63ad673e5...7559f6b756207687cb0d6d9602da5b48de26889e) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.13.43-2026-12-25-2017-r1017.1/Installer-Crest-0.13.43-nightly-2026-12-25-7559f6b.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.13.43-2026-12-25-2017-r1017.1/Installer-Crest-0.13.43-nightly-2026-12-25-7559f6b.dmg" length="444464622" type="application/octet-stream" sparkle:edSignature="/Se8lxp/JphZgH3OTCP4RdsAwbAdEi3vhHe2pZeGOUoYr0U+8wIyNg1pYlS3xXU2hdo/H+UdmPKjuJX2cHKFBg=="/>
+        </item>
+        <item>
             <title>0.13.21</title>
             <pubDate>Thu, 24 Dec 2026 16:01:41 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1094,6 +1134,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: YntksEaL2C2RRklaBvxzb9OFJBaAt/w8f9pLoKwRrMXn3NX1cP4cxMiOHjyJl1mhH4m6Qe2QN/I9FCSi/kcnDQ==
-length: 105059
+edSignature: UHUQ+cfG4cdcCGqPEdFeHrp5TfJ2dlCeotpCiIl+kgIHjD0zw4lU5ZIOzlxtlx0NXUciAyinczK48XrszSVnCA==
+length: 108496
 -->
