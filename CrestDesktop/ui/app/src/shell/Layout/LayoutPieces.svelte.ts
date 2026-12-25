@@ -156,6 +156,11 @@ export class LayoutPieces {
         return side !== null && LayoutItems.run([...side.parts.head, ...side.parts.foot], BrowserCommand.toggleLibrary);
     });
 
+    /** Whether the Library opens as a sidebar of its own, where no wide side holds the Space's tabs for it to cover. */
+    public get libraryStandsAlone(): boolean {
+        return this.layout.placement?.stage.libraryStandsAlone ?? false;
+    }
+
     // #endregion
 
     // #region Constructors

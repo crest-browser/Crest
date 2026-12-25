@@ -121,6 +121,11 @@
     min-width: 0;
 }
 
+.layout-piece.rail {
+    align-self: center;
+    justify-content: center;
+}
+
 .layout-actions {
     display: flex;
     align-items: center;
@@ -273,4 +278,27 @@
     flex: none;
     margin: 0;
     padding: 0;
+}
+
+/* The Library's own sidebar, where no side holds the Space's tabs for it to cover. */
+.library-panel {
+    position: absolute;
+    z-index: 4;
+    top: calc(var(--title-bar-height) + var(--sidebar-card-inset));
+    bottom: calc(var(--bottom-bar-height) + var(--sidebar-card-inset));
+    left: var(--sidebar-card-inset);
+    display: flex;
+    flex-direction: column;
+    padding: var(--crest-space-small);
+    box-sizing: border-box;
+    border-radius: var(--sidebar-card-radius);
+    box-shadow: 8px 8px 56px rgb(0 0 0 / 0.3);
+    overflow: hidden;
+    isolation: isolate;
+    -webkit-app-region: no-drag;
+}
+
+.library-panel.trails {
+    left: auto;
+    right: var(--sidebar-card-inset);
 }

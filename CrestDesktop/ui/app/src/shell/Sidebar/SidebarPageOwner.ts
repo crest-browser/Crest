@@ -22,6 +22,8 @@ export interface SidebarPageOwner {
     readonly input: SidebarInput;
     /** The utility lists an open one of which takes the page, or null where none opens. */
     readonly utilities: UtilityPresentation | null;
+    /** Whether the Library heads its list with its search, where the page has no address field above it. */
+    readonly libraryHeadsWithSearch: boolean;
     /** Whether the page offers a new tab, which a card of the Space manager leaves out (Mac `opensNewTabs`). */
     readonly opensNewTabs: boolean;
     /** Whether the page shows the pinned extensions, which act on the page the window shows. */

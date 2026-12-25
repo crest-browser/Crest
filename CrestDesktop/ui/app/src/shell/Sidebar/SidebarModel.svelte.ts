@@ -56,6 +56,10 @@ export interface SidebarSource {
     readonly practice: PracticeSidebar | undefined;
     /** The pieces the sidebar's side of the window's layout holds, or null in the practice and across a bar. */
     readonly side: LayoutEdgePlacement | null;
+    /** Whether the Library opens as a sidebar of its own, leaving these tabs in view. */
+    readonly libraryStandsAlone: boolean;
+    /** Whether the Library's search heads its list, rather than taking the address field's place. */
+    readonly libraryHeadsWithSearch: boolean;
     readonly previewsEnabled: boolean;
 }
 
@@ -93,6 +97,15 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     public get showsExtensions(): boolean {
         const { side } = this.source;
         return side !== null && LayoutItems.fill(side.parts.body, LayoutPieceRole.pinnedCells);
+    }
+
+    public get libraryHeadsWithSearch(): boolean {
+        return this.source.libraryHeadsWithSearch;
+    }
+
+    /** Whether the Library is open in place of the tabs. */
+    private get libraryCoversTabs(): boolean {
+        return Boolean(this.utilities?.surface) && !this.source.libraryStandsAlone;
     }
 
     /** Whether the page names its saved tabs under a caption, as the practice does. */
@@ -164,7 +177,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             !this.shownLocked &&
             !this.lift &&
             !this.owner.isRenaming &&
-            !this.utilities?.surface
+            !this.libraryCoversTabs
         );
     }
 
@@ -274,7 +287,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         $effect.pre(() => {
             const id = this.spaceId;
             const visible = this.projection;
-            const selectable = !this.shownLocked && !this.utilities?.surface;
+            const selectable = !this.shownLocked && !this.libraryCoversTabs;
             untrack(() => this.owner.present(id, visible, selectable));
         });
 
@@ -328,7 +341,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             savedTabsExpanded,
             canClearAll,
             canClearOthers,
-            Boolean(this.utilities?.surface),
+            this.libraryCoversTabs,
             locked,
         );
     }

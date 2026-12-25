@@ -391,6 +391,7 @@
                     {downloads}
                     menus={host.menus.presenter}
                     {live}
+                    showsSearch={host.libraryHeadsWithSearch}
                 />
             {/if}
         {/snippet}

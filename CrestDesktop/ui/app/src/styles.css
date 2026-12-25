@@ -2164,7 +2164,7 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
-:is(.sidebar, .look-preview-window) {
+:is(.sidebar, .library-panel, .look-preview-window) {
     --sidebar-row-height: max(
         var(--crest-sidebar-row-minimum),
         calc(var(--crest-layout-sidebar-row-height) * var(--tab-scale, 1))

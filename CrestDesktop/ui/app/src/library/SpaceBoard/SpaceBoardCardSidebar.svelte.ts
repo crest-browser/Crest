@@ -63,6 +63,7 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
     private readonly text = TextFormat.shared;
 
     public readonly utilities = null;
+    public readonly libraryHeadsWithSearch = false;
 
     /** A new tab would take the person out of the Space manager (Mac `capabilities.opensNewTabs = false`). */
     public readonly opensNewTabs = false;

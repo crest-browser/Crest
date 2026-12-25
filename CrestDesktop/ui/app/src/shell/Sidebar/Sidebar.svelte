@@ -106,6 +106,12 @@
             get side() {
                 return side;
             },
+            get libraryStandsAlone() {
+                return pieces?.libraryStandsAlone ?? false;
+            },
+            get libraryHeadsWithSearch() {
+                return (pieces?.layout.placement?.librarySearch ?? null) === null;
+            },
             get practice() {
                 return practice;
             },

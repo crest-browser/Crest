@@ -14,6 +14,7 @@
     import DownloadFlights from "./DownloadFlights.svelte";
     import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import BottomBar from "./Layout/BottomBar.svelte";
+    import LibraryPanel from "./Layout/LibraryPanel.svelte";
     import TopBar from "./Layout/TopBar.svelte";
     import Notices from "./Notices.svelte";
     import { NoticesModel } from "./NoticesModel.svelte";
@@ -291,6 +292,7 @@
          those before it and doesn't clip them to scrolling, so a page or
          list scrolled up beneath the title bar would otherwise take back
          the stretch that moves the window. -->
+        <LibraryPanel pieces={model.pieces} />
         <BottomBar pieces={model.pieces} />
         <TopBar {shell} pieces={model.pieces} />
         {#if !model.pieces.sidebarHoldsLibrary}<LibraryCornerLayer corner={model.pieces.corner} />{/if}
