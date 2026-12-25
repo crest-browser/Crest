@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "pip-resize-video-drift",
+    "development": "links-open-in-their-space-window",
     "nightly": "protected-video-offers-webkit"
   }
 }
