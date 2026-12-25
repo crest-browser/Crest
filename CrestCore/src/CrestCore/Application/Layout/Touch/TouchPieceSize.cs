@@ -23,8 +23,10 @@ internal sealed record TouchPieceSize(LayoutPiece Piece) {
     /// Whether the layout says how large it stands. A lone button is always one.
     private bool IsSized => IsGroup || (Piece.IsSized && !Piece.Kind.IsControl);
 
-    /// How many cells it takes along a row.
-    private int Cells => Piece.Component.ControlColumns ?? Math.Max(1, Piece.Units);
+    /// How many cells it takes along a row. A group takes one for each button,
+    /// as it does down a rail, whatever its split: buttons over one another
+    /// would be too small for a finger.
+    private int Cells => IsGroup ? Piece.Component.RailCells : Piece.Component.ControlColumns ?? Math.Max(1, Piece.Units);
 
     /// The least it takes in a row down a side, or zero for room that counts
     /// for nothing there.
@@ -65,7 +67,7 @@ internal sealed record TouchPieceSize(LayoutPiece Piece) {
     private TouchPieceSizing? Down(double gap, bool inRail) {
         if (!IsSized) return null;
         if (Piece.Component.GrowsDown(inRail)) return Sizing() with { GrowsDown = true };
-        var rows = IsGroup ? Piece.Component.RailCells : Math.Max(1, Piece.Units);
+        var rows = Cells;
         return Piece.Kind.Role.StandsAsPins ? Sizing() with { TileRows = rows } : Sizing() with { Height = Reach(rows, gap) };
     }
 

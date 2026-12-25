@@ -185,6 +185,28 @@ public sealed class TouchLayoutTests {
         static LayoutPiece Pins(DeviceLayout layout) => layout.Pieces().Single(piece => piece.Kind == LayoutPieceKind.PinnedTabs);
     }
 
+    /// A group takes a cell for each of its buttons, whatever its split, so
+    /// none stands over another in a row too low for two.
+    [Fact]
+    public void AGroupStandsAsWideAsItsButtonsInOneLineWhateverItsSplit() {
+        using var app = App(DevicePlatform.Mobile);
+        var shown = Layout(app.Send(new AdoptTouchLayout(HasSystemColumn: false)));
+        BrowserCommand[] commands = [BrowserCommand.Back, BrowserCommand.Forward, BrowserCommand.NewTab, BrowserCommand.ShowDownloads];
+        foreach (var split in LayoutSplit.All) {
+            var group = new LayoutPiece(Guid.NewGuid(), LayoutPieceKind.Actions, Units: 1, Grows: false) {
+                Actions = new(split, [.. commands.Select(command => new LayoutActionCell(Guid.NewGuid(), command, Hides: false))])
+            };
+            var bar = shown with {
+                Regions = [.. shown.Regions.Select(region => region.Edge == LayoutEdge.Bottom
+                    ? region with { Extent = 1, Items = [new LayoutRow(Guid.NewGuid(), [group])] } : region)]
+            };
+            var placed = app.Query(new PlaceTouchWindow(bar, new TouchWindowFacts(Width: 1210, SidebarWidth: 289, SidebarShown: true,
+                LayoutEdge.Leading, HasSystemColumn: false, WindowButtons: null, LayoutEdge.Leading, PlaysMedia: false, PinnedTabs: 0, Spaces: 2,
+                IsArranging: false)));
+            Assert.Equal(194, placed.Sizings.Single(sizing => sizing.PieceId == group.Id).Width);
+        }
+    }
+
     [Fact]
     public void ASideFitsItsWidestRowOfButtonsAndStartsBesideOrUnderTheWindowsOwn() {
         using var app = App(DevicePlatform.Mobile);
