@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "tab-closing-in-core",
+    "development": "mac-tab-commands-in-core",
     "nightly": "windows-vault-popup-close"
   }
 }
