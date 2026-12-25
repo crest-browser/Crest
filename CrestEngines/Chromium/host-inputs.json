@@ -642,5 +642,17 @@
   "third_party/blink/renderer/modules/document_picture_in_picture/picture_in_picture_controller_test.cc": {
     "before": "d78639d11c3feadf27e6542c08dfc3ca3b54bcc253605f00e206aa85ec1ca0a4",
     "after": "5e99dc6fa8afc6fd564300795d78fb0db85cfc469c1d0d21b297bb091552d9ce"
+  },
+  "components/web_modal/modal_dialog_host.h": {
+    "before": "e7b474ebd8e660ba129502c45a403c5c4ed6cba7d645fa348f5632a88b77fbd2",
+    "after": "941fbff2752a165047e9b4a955195443b160b81cb40e1bd7c710d041d97a43db"
+  },
+  "components/constrained_window/native_web_contents_modal_dialog_manager_views.cc": {
+    "before": "8450f8d1e77ce204343c4660c1934a58685b42eb5369d67fc30772aa64785fe5",
+    "after": "201eefd1951138f927959fb7d1caeb166364565894a0f4ded695e1624d2a6ceb"
+  },
+  "chrome/browser/ui/chrome_web_modal_dialog_manager_delegate.cc": {
+    "before": "74be0b98c48668054d27e7d03599953d6449cdc034921c9201f758b8cc69f7f7",
+    "after": "cd53bdc168ff56d14ed7a462d60df2a78f985dffcefe700a8f8e1b00d75740b6"
   }
 }
