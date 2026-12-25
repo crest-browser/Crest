@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using CrestCore.Contracts;
 
 using Xunit;
@@ -71,6 +73,24 @@ public sealed class TabSteppingTests {
             device.Send(new ShowAdjacentTab(window, direction));
             return device.Tab(window, f.Space);
         }
+    }
+
+    /// Next Tab is available when the only other stop is a tab a closed folder
+    /// keeps, and not while that tab has no page.
+    [Fact]
+    public void NextTabReachesATabOnlyAClosedFolderKeeps() {
+        var f = new OrderSpace();
+        var space = f.Session["spaces"]![0]!;
+        space["tabs"] = new JsonArray([.. space["tabs"]!.AsArray().TakeLast(2).Select(tab => tab!.DeepClone())]);
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C5));
+        var next = new PerformCommand(BrowserCommand.NextTab, ContextFor(window));
+
+        device.Send(next);
+        Assert.Equal(f.C5, device.Tab(window, f.Space));
+        device.ShowPage(window, f.Space, f.C4, PageSnapshot.Blank with { Url = "https://order.example/kept" });
+        device.Send(next);
+        Assert.Equal(f.C4, device.Tab(window, f.Space));
     }
 
     /// A tab a person chose away from its row brings the row into view, but

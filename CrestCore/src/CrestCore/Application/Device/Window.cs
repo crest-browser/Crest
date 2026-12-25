@@ -148,19 +148,22 @@ internal sealed class Window {
     /// the one it shows. `hasRecentTab` says whether it has another recent tab
     /// to go to, which follows which pages are loaded. Without it the window
     /// has one while another tab could have a page, so what it publishes stays
-    /// true as pages load.
+    /// true as pages load. `loaded` holds the tabs whose pages are loaded, for
+    /// what a closed folder keeps, and without it every tab counts as loaded
+    /// for the same reason.
     public WindowCommandFacts CommandFacts(SessionState session, bool isPrivate, Func<int, PinRoom> pinRoom, Guid? spaceId = null,
-        bool? hasRecentTab = null) {
+        bool? hasRecentTab = null, IReadOnlySet<Guid>? loaded = null) {
         ArgumentNullException.ThrowIfNull(session);
         var spaces = Showable(session).ToArray();
         var space = spaces.FirstOrDefault(candidate => candidate.Id == (spaceId ?? ShownSpaceId));
         var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
         var stops = space?.Stops();
+        var reached = space is null ? null : StepStops(space, loaded ?? space.Tabs.Select(tab => tab.Id).ToHashSet());
         IReadOnlyList<Guid> cards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds : [];
         var pins = pinRoom(space?.Tabs.Count(tab => tab.IsPinned) ?? 0);
         return new(space?.Id, isPrivate, shown, space?.ArchivedTabs.Count > 0,
             TabCount: stops?.Rows.Count ?? 0,
-            StepsToTab: shown is not null && stops?.Step(shown.Id, AdjacentDirection.Next) is not null,
+            StepsToTab: shown is not null && reached?.Step(shown.Id, AdjacentDirection.Next) is not null,
             NumbersReachTab: ShowsSpaceManager || stops?.Tabs.Any(tab => tab != shown?.Id) == true,
             SpaceCount: spaces.Length,
             HasRecentTab: hasRecentTab ?? (space is not null && shown is not null && HoldsOtherPage(session, space, cards)),
@@ -505,11 +508,15 @@ internal sealed class Window {
         }
     }
 
+    /// The rows of `space` that Next and Previous Tab stop on in the window:
+    /// its sidebar's stops, and what its closed folders keep under their rows.
+    public SidebarStops StepStops(SpaceState space, IReadOnlySet<Guid> loaded) => space.Stops(folder => KeptUnder(folder, space, loaded));
+
     /// The tabs of `space` that `folder` keeps in the window's sidebar under
     /// its row while it is closed: a folder every `loaded` one, a group the
     /// loaded ones the window showed since it closed, and either the tab the
     /// window shows.
-    public IReadOnlySet<Guid> KeptUnder(FolderState folder, SpaceState space, IReadOnlySet<Guid> loaded) {
+    private HashSet<Guid> KeptUnder(FolderState folder, SpaceState space, IReadOnlySet<Guid> loaded) {
         IEnumerable<Guid> kept = folder.IsGroup ? (keptInGroups.GetValueOrDefault(folder.Id) ?? []).Where(loaded.Contains) : loaded;
         return Tab(space.Id) is { } shown ? kept.Append(shown).ToHashSet() : kept.ToHashSet();
     }
