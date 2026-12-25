@@ -37,6 +37,7 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/client_view.h"
 #include "ui/views/window/frame_view.h"
+#include "ui/views/window/non_client_view.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -181,10 +182,14 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
       ::ReleaseCapture();
       if (activates)
         ::PostMessage(GetHWND(), WM_SYSCOMMAND, GetWidget()->IsMaximized() ? SC_RESTORE : SC_MAXIMIZE, 0);
+      FollowCaptionAfterPress();
       *result = 0;
       return true;
     }
-    if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE) maximize_pressed_ = false;
+    if ((message == WM_CAPTURECHANGED || message == WM_CANCELMODE) && maximize_pressed_) {
+      maximize_pressed_ = false;
+      FollowCaptionAfterPress();
+    }
     return DesktopWindowTreeHostWin::PreHandleMSG(message, w_param, l_param, result);
   }
 
@@ -394,6 +399,16 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     if (!caption_hovered() || caption_leave_tracked_) return;
     TRACKMOUSEEVENT tracking = {sizeof(tracking), TME_LEAVE | TME_NONCLIENT, GetHWND(), 0};
     caption_leave_tracked_ = ::TrackMouseEvent(&tracking);
+  }
+
+  // A press on maximize ends the system's watch for the pointer leaving the
+  // caption. Watch again once it is over: the window can then change size
+  // under the pointer, and the interface's own window takes the next moves.
+  void FollowCaptionAfterPress() {
+    caption_leave_tracked_ = false;
+    caption_leave_retried_ = false;
+    RefreshCaptionHover();
+    TrackCaptionLeave();
   }
 
   void SetInMoveSizeLoop(bool moving) {
@@ -989,12 +1004,16 @@ std::unique_ptr<views::FrameView> DesktopFrame::CreateFrameView(views::Widget* w
 // which leaves it to the system to move, snap or maximize the window. Sent
 // into the interface's native view, the press would be taken there and the
 // window would never move; BrowserView keeps a web app's draggable region
-// from its contents the same way.
+// from its contents the same way. The band that sizes the window from the top
+// stays with the frame too, where the interface draws no title bar under it.
 bool DesktopFrame::ShouldDescendIntoChildForEventHandling(gfx::NativeView child, const gfx::Point& location) {
   if (!client_view_) return true;
   gfx::Point point = location;
   views::View::ConvertPointToTarget(widget_->GetRootView(), client_view_, &point);
-  return !client_view_->IsDraggable(point);
+  if (client_view_->IsDraggable(point)) return false;
+  // The client view fills the frame, so the point is the frame's as well.
+  const int hit = widget_->non_client_view()->frame_view()->NonClientHitTest(point);
+  return hit != HTTOP && hit != HTTOPLEFT && hit != HTTOPRIGHT;
 }
 
 // Only a close that skips the request, such as the system ending the
