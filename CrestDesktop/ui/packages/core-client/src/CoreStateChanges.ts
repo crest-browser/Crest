@@ -55,6 +55,7 @@ import {
     type SpaceSettingsChanged,
     type SplitGroupsChanged,
     type SplitGroupState,
+    type TabFaviconAssigned,
     type TabsChanged,
     type TabState,
     type TransientPageClosed,
@@ -336,9 +337,17 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         if (change.page.tabId !== null) this.state.adoptedWindows.delete(change.page.id);
     }
 
+    /** Marks the current artwork for a page whose tab adopted its icon. */
+    public tabFaviconAssigned(change: TabFaviconAssigned): void {
+        if (change.adopts && change.pageId !== null) {
+            this.state.pageIconRevisions.set(change.pageId, this.state.version + 1);
+        }
+    }
+
     /** Removes a closed page from the read model. */
     public pageRemoved(change: PageRemoved): void {
         this.state.pages.delete(change.pageId);
+        this.state.pageIconRevisions.delete(change.pageId);
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
         this.state.promotedTransientPages.delete(change.pageId);
@@ -591,7 +600,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public syncRecordsSkipped(): void {}
     public syncStagingFailed(): void {}
     public tabCopied(): void {}
-    public tabFaviconAssigned(): void {}
     public tabPagePutAway(): void {}
     /** Windows never hears it: its core releases closed tabs' pages itself. */
     public tabPagesDismissed(): void {}
