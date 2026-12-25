@@ -32,6 +32,7 @@ import { HostWindow } from "./HostWindow";
 import { WindowInfoBars } from "./InfoBars/WindowInfoBars.svelte";
 import { LayoutPieces } from "./Layout/LayoutPieces.svelte";
 import { PageBarGlide } from "./Layout/PageBarGlide.svelte";
+import { WindowEdges } from "./Layout/WindowEdges.svelte";
 import { WindowLayout } from "./Layout/WindowLayout.svelte";
 import { WindowLayoutFacts } from "./Layout/WindowLayoutFacts.svelte";
 import { PageDocuments } from "./PageDocuments";
@@ -173,6 +174,9 @@ export class BrowserWindowModel implements CardHost {
 
     /** What the pieces of the window's layout read and act through. */
     public readonly pieces: LayoutPieces;
+
+    /** The bars along the window\'s top and bottom, which may hide off their edges. */
+    public readonly edges: WindowEdges;
 
     /** The layer this window supplied to its cards and menu presenters at opening. */
     public readonly menuLayer: MenuLayer;
@@ -475,6 +479,16 @@ export class BrowserWindowModel implements CardHost {
             layers: this.layers,
             downloads,
         });
+        this.edges = new WindowEdges({
+            session: opened,
+            layout: windowLayout,
+            projection,
+            palette,
+            appMenu,
+            menuLayer: this.menuLayer,
+        });
+        commands.topEdge = this.edges.top;
+        appMenu.bringOut = (button) => this.edges.top.bringOut(button);
         new PageBarGlide({
             get root() {
                 return layout.windowRoot;

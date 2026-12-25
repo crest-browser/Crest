@@ -293,8 +293,8 @@
          list scrolled up beneath the title bar would otherwise take back
          the stretch that moves the window. -->
         <LibraryPanel pieces={model.pieces} />
-        <BottomBar pieces={model.pieces} />
-        <TopBar {shell} pieces={model.pieces} />
+        <BottomBar pieces={model.pieces} reveal={model.edges.bottom} />
+        <TopBar {shell} pieces={model.pieces} reveal={model.edges.top} />
         {#if !model.pieces.sidebarHoldsLibrary}<LibraryCornerLayer corner={model.pieces.corner} />{/if}
         <!-- The Space manager comes after the title bar, so its bar's buttons keep their presses where
          Chromium lays each box's drag area over those before it; the caption buttons stay above it. -->

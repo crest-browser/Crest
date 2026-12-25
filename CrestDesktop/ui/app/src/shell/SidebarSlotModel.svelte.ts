@@ -60,7 +60,8 @@ interface SidebarMorph {
 export class SidebarSlotModel {
     // #region Static Variables
 
-    private static readonly edgeSlack = 24;
+    /** How far past the ends of an edge a pointer that left the window through it still counts as at it. */
+    public static readonly edgeSlack = 24;
     private static readonly still: SidebarPose = { x: 0, y: 0, dressing: 0, shadow: 0 };
 
     /** How far the floating card is inset from the window's edge. */
@@ -226,8 +227,12 @@ export class SidebarSlotModel {
                 document.addEventListener("pointerup", released, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
+                let isMoving = transport?.frame.inMoveSizeLoop ?? false;
                 const lostFocus = (): void => {
-                    if (this.isActive()) return;
+                    const wasMoving = isMoving;
+                    isMoving = transport?.frame.inMoveSizeLoop ?? false;
+                    // The window's move keeps the pointer from the card, so its end asks again.
+                    if (this.isActive() && !(wasMoving && !isMoving)) return;
                     this.outside = false;
                     this.retreat();
                 };

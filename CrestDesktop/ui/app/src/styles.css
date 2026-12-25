@@ -1388,7 +1388,8 @@ button {
         color 100ms ease-in-out;
 }
 
-.window-control:hover {
+:where(.window-controls:not(.maximize-hovered)) > .window-control:hover,
+.window-controls.maximize-hovered > .window-control.maximize {
     background: var(--surface);
 }
 
@@ -1396,7 +1397,7 @@ button {
     background: var(--surface-selected);
 }
 
-.window-control.close:hover {
+:where(.window-controls:not(.maximize-hovered)) > .window-control.close:hover {
     background: rgb(196 43 28);
     color: rgb(255 255 255);
 }

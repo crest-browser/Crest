@@ -5,6 +5,7 @@
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import type { SidebarPageOwner } from "./SidebarPageOwner";
+    import type { SidebarWindowDrag } from "./SidebarWindowDrag";
 
     interface SidebarSpacePageProps {
         readonly session: Session;
@@ -23,6 +24,8 @@
         readonly scrollPositions: Map<string, number>;
         /** The prefix of the outline's branch ids, unique to the sidebar or card. */
         readonly outlineId: string;
+        /** Moves the window from the list's empty room; the Space manager's cards have none. */
+        readonly windowDrag?: SidebarWindowDrag;
     }
 </script>
 
@@ -57,8 +60,18 @@
      * its pins, its header and its tabs, for the window's sidebar or for a
      * card of the Space manager, which draws the same page for its Space.
      */
-    let { session, host, space, live, pagesByTab, page, downloads, scrollPositions, outlineId }: SidebarSpacePageProps =
-        $props();
+    let {
+        session,
+        host,
+        space,
+        live,
+        pagesByTab,
+        page,
+        downloads,
+        scrollPositions,
+        outlineId,
+        windowDrag,
+    }: SidebarSpacePageProps = $props();
 
     const view = $derived(host.pageView(space, live));
     /** Whether the window's keys act on this Space, and not on another it shows. */
@@ -348,6 +361,11 @@
             {@attach SidebarScrollAffordanceModel.remember(scrollPositions, space.id)}
             oncontextmenu={(event) => host.backgroundContextMenu(event)}
             ondblclick={(event) => host.doubleClickBackground(event)}
+            onpointerdown={(event) => windowDrag?.begin(event, live)}
+            onpointermove={(event) => windowDrag?.move(event)}
+            onpointerup={(event) => windowDrag?.end(event)}
+            onpointercancel={(event) => windowDrag?.end(event)}
+            onlostpointercapture={(event) => windowDrag?.end(event)}
         >
             <!-- The current tabs always stand under the divider, the New Tab row at their top, as on the Mac. -->
             {#each view.visibleRootLists as list (`${list.section.name}-${list.folderId ?? "root"}`)}

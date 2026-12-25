@@ -1,0 +1,85 @@
+import { LayoutEdge } from "@crest/contracts";
+
+import type { WindowPalette } from "../../palette/WindowPalette.svelte";
+import type { Session } from "../../Session";
+import type { MenuLayer } from "../ContextMenu/MenuLayer.svelte";
+import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
+import type { WindowAppMenu } from "../WindowAppMenu.svelte";
+import type { WindowSpaceState } from "../WindowSpaceState.svelte";
+import { EdgeReveal } from "./EdgeReveal.svelte";
+import { LayoutItems } from "./LayoutItems";
+import type { WindowLayout } from "./WindowLayout.svelte";
+
+// #region Types
+
+/** The parts of the window that hold its bars out. */
+interface WindowEdgesSource {
+    readonly session: Session;
+    readonly layout: WindowLayout;
+    readonly projection: WindowSpaceState;
+    readonly palette: WindowPalette;
+    readonly appMenu: WindowAppMenu;
+    readonly menuLayer: MenuLayer;
+}
+
+// #endregion
+
+/** The bars along a window's top and bottom as they hide and come out. */
+export class WindowEdges {
+    // #region Variables
+
+    private readonly source: WindowEdgesSource;
+
+    /** The strip along the window's top, with its minimize, maximize and close buttons. */
+    public readonly top: EdgeReveal;
+
+    /** The bar along the window's bottom. */
+    public readonly bottom: EdgeReveal;
+
+    // #endregion
+
+    // #region Constructors
+
+    public constructor(source: WindowEdgesSource) {
+        this.source = source;
+        const { layout } = source;
+        this.top = this.revealAt(LayoutEdge.top, () => layout.titleBarHides);
+        this.bottom = this.revealAt(LayoutEdge.bottom, () => layout.bottom?.hides ?? false);
+    }
+
+    // #endregion
+
+    // #region Actions - Revealing
+
+    private revealAt(edge: LayoutEdge, hides: () => boolean): EdgeReveal {
+        const { session, appMenu, menuLayer } = this.source;
+        const isNeeded = (): boolean => this.isNeeded(edge);
+        return new EdgeReveal({
+            shell: session.shell,
+            appearance: session.appearance,
+            edge,
+            get hides() {
+                return hides();
+            },
+            get isNeeded() {
+                return isNeeded();
+            },
+            get showsMenu() {
+                return menuLayer.isOpen || appMenu.isOpen;
+            },
+        });
+    }
+
+    /** Whether `edge` holds the address field while the palette stands at it or the page's request waits under it. */
+    private isNeeded(edge: LayoutEdge): boolean {
+        const { session, layout, projection, palette } = this.source;
+        const route = layout.placement?.siteRoute;
+        const holdsAddress = LayoutItems.pieces(layout.at(edge)?.rows ?? []).some((piece) => piece.id === route);
+        if (!holdsAddress) return false;
+        const pageId = projection.page?.id;
+        const waits = pageId !== undefined && WindowPrompts.of(session)?.permissionOn(pageId);
+        return palette.isOpen || Boolean(waits);
+    }
+
+    // #endregion
+}

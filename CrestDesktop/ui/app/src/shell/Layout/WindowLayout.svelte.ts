@@ -105,6 +105,14 @@ export class WindowLayout {
     /** How far the page stands below the window's top: the top bar, or the band the window's buttons keep clear. */
     public readonly titleBarHeight: number = $derived.by(() => this.top?.reserve ?? this.buttons?.band?.reserve ?? 0);
 
+    /** How deep the strip along the window's top is, wherever it stands: over the page while it hides. */
+    public readonly titleBarDepth: number = $derived.by(
+        () => this.top?.frame.height ?? this.buttons?.band?.frame.height ?? 0,
+    );
+
+    /** Whether the strip along the window's top hides, its buttons with it. */
+    public readonly titleBarHides: boolean = $derived.by(() => this.top?.hides ?? this.buttons?.hides ?? false);
+
     /** How far in from the window's left the strip along its top starts, past a sidebar that reaches the top. */
     public readonly titleBarStart: number = $derived.by(() => this.top?.frame.x ?? this.buttons?.band?.frame.x ?? 0);
 

@@ -81,11 +81,25 @@ export class WindowChromeLayout {
 
     private sidebarPlacement: SidebarPresentation;
     private hasSidebarReservation: boolean;
-    private fullscreenSidebar = $state(SidebarPresentation.collapsed);
+    /** Where the sidebar stands while it is tucked away: off its edge, or out over the page. */
+    private tuckedSidebar = $state(SidebarPresentation.collapsed);
 
-    /** The sidebar floats over the fullscreen page without changing its saved placement. */
+    /** Whether the layout hides the sidebar's side until the pointer reaches its edge. */
+    private readonly hidesSide = $derived.by(
+        () =>
+            this.source.session.state.deviceLayout?.regions.some(
+                (region) => region.edge.isSide && region.autoHides && region.extent > 0,
+            ) ?? false,
+    );
+
+    /** Whether the sidebar only comes out over the page: a page has the full screen, or the layout hides its side. */
+    private get tucksSidebar(): boolean {
+        return this.fullscreen.active || this.hidesSide;
+    }
+
+    /** The sidebar floats over the page while it is tucked away, without changing its saved placement. */
     public get sidebar(): SidebarPresentation {
-        return this.fullscreen.active ? this.fullscreenSidebar : this.sidebarPlacement;
+        return this.tucksSidebar ? this.tuckedSidebar : this.sidebarPlacement;
     }
 
     /** Whether the ordinary sidebar is available, including its fullscreen hover edge. */
@@ -95,7 +109,7 @@ export class WindowChromeLayout {
 
     /** Whether the page leaves room for the sidebar during the current phase. */
     public get sidebarReserved(): boolean {
-        return !this.fullscreen.active && this.hasSidebarReservation;
+        return !this.tucksSidebar && this.hasSidebarReservation;
     }
 
     /** The current sidebar width in pixels, including while resizing. */
@@ -182,7 +196,7 @@ export class WindowChromeLayout {
             untrack(() => this.commitSidebarPresentation(presented));
         });
         $effect(() => {
-            if (!this.fullscreen.active) this.fullscreenSidebar = SidebarPresentation.collapsed;
+            if (!this.tucksSidebar) this.tuckedSidebar = SidebarPresentation.collapsed;
         });
     }
 
@@ -234,8 +248,8 @@ export class WindowChromeLayout {
 
     /** Gives the sidebar the placement reached by its animation. */
     public showSidebar(next: SidebarPresentation): void {
-        if (this.fullscreen.active) {
-            this.fullscreenSidebar = next.isDocked ? SidebarPresentation.floating : next;
+        if (this.tucksSidebar) {
+            this.tuckedSidebar = next.isDocked ? SidebarPresentation.floating : next;
             return;
         }
         this.sidebarPlacement = next;
@@ -243,7 +257,7 @@ export class WindowChromeLayout {
 
     /** Gives the page its final viewport at the sidebar's handoff. */
     public reserveSidebar(reserves: boolean): void {
-        if (!this.fullscreen.active) this.hasSidebarReservation = reserves;
+        if (!this.tucksSidebar) this.hasSidebarReservation = reserves;
     }
 
     /** Updates the width while the resize handle moves. */

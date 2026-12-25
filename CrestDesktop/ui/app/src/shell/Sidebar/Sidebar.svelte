@@ -51,6 +51,7 @@
     import LiftPreview from "./LiftPreview.svelte";
     import { SidebarModel } from "./SidebarModel.svelte";
     import SidebarSpacePage from "./SidebarSpacePage.svelte";
+    import { SidebarWindowDrag } from "./SidebarWindowDrag";
     import TabRow from "./TabRow.svelte";
 
     /**
@@ -78,6 +79,12 @@
 
     const side = $derived(isAcross ? null : (pieces?.layout.side ?? null));
     const outlineId = $props.id();
+    /** Moves the window from the tabs' empty room while the title bar, which usually does, hides. */
+    const windowDrag = new SidebarWindowDrag({
+        get shell() {
+            return !isAcross && pieces?.layout.titleBarHides ? session.shell : null;
+        },
+    });
     const scrollPositions = new Map<string, number>();
     const model = new SidebarModel(
         untrack(() => session),
@@ -136,6 +143,7 @@
         {downloads}
         {scrollPositions}
         {outlineId}
+        {windowDrag}
     />
 {/snippet}
 

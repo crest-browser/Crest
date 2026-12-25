@@ -32,6 +32,8 @@
 
 .main-chrome > .title-bar {
     position: absolute;
+    /* Its place is the window's, not the grid's. */
+    grid-area: auto;
     top: 0;
     right: 0;
     margin: 0;
@@ -301,4 +303,69 @@
 .library-panel.trails {
     left: auto;
     right: var(--sidebar-card-inset);
+}
+
+/* A bar that hides off its edge lies over the page, on the window's own ground. */
+.main-chrome > .hiding-bar {
+    z-index: 12;
+    isolation: isolate;
+    box-shadow: var(--crest-elevation-panel);
+}
+
+.main-chrome > .hiding-bar[inert] {
+    box-shadow: none;
+    -webkit-app-region: initial;
+}
+
+.bar-ground,
+.bar-ground-window {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    /* Chromium keeps an element's drag area past what clips it. */
+    -webkit-app-region: initial;
+}
+
+.bar-ground {
+    z-index: -1;
+    overflow: hidden;
+    background: var(--crest-canvas);
+}
+
+.bar-ground-window {
+    bottom: auto;
+    height: 100vh;
+}
+
+.bottom-bar > .bar-ground > .bar-ground-window {
+    top: auto;
+    bottom: 0;
+}
+
+.edge-reach {
+    position: absolute;
+    z-index: 12;
+    right: 0;
+    left: 0;
+    -webkit-app-region: no-drag;
+}
+
+.edge-reach.top {
+    top: 0;
+}
+
+.edge-reach.bottom {
+    bottom: 0;
+}
+
+/* A page gets the pointer's moves in its own renderer, so the interface takes them until the pointer leaves the bar. */
+.main-chrome:has(> .hiding-bar.tracking-retreat)
+    > .space-content:not(.moving)
+    > .space-content-page:not([aria-hidden])
+    > .page-columns:has(.page-card:not(.still) embed.page-frame)::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    -webkit-app-region: initial;
 }

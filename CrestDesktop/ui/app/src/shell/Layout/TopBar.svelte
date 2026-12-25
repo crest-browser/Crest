@@ -1,8 +1,11 @@
 <script lang="ts">
-    import { LayoutForm } from "@crest/contracts";
+    import { LayoutEdge, LayoutForm } from "@crest/contracts";
     import type { ShellTransport } from "@crest/core-client";
 
     import WindowControls from "../WindowControls.svelte";
+    import BarGround from "./BarGround.svelte";
+    import EdgeReach from "./EdgeReach.svelte";
+    import type { EdgeReveal } from "./EdgeReveal.svelte";
     import type { LayoutPieces } from "./LayoutPieces.svelte";
     import LayoutPieceView from "./LayoutPieceView.svelte";
     import LayoutRowView from "./LayoutRowView.svelte";
@@ -12,14 +15,31 @@
      * layout's top bar, or without one the band that keeps the window's own
      * buttons clear of the page and leads with what the sidebar put away lends
      * it. It moves the window and ends in the window's buttons, flush with the
-     * corner as every Windows window's are.
+     * corner as every Windows window's are. One that hides takes the buttons
+     * with it, and slides in over the page.
      */
-    let { shell, pieces }: { shell: ShellTransport | null; pieces: LayoutPieces } = $props();
+    let { shell, pieces, reveal }: { shell: ShellTransport | null; pieces: LayoutPieces; reveal: EdgeReveal } =
+        $props();
 
     const { layout } = $derived(pieces);
 </script>
 
-<header class="title-bar" style:left="{layout.titleBarStart}px" style:height="{layout.titleBarHeight}px">
+<EdgeReach edge={LayoutEdge.top} {reveal} />
+<header
+    bind:this={reveal.element}
+    class={["title-bar", reveal.hides && "hiding-bar", reveal.tracksRetreat && "tracking-retreat"]}
+    role="group"
+    aria-label={LayoutEdge.top.title}
+    style:left="{layout.titleBarStart}px"
+    style:height="{layout.titleBarDepth}px"
+    style:translate={reveal.hides ? reveal.translate : null}
+    style:transition={reveal.hides ? reveal.transition : null}
+    inert={reveal.isConcealed}
+    onfocusin={() => reveal.focusMoved()}
+    onfocusout={() => reveal.focusMoved()}
+    onkeydown={(event) => reveal.keyDown(event)}
+>
+    {#if reveal.hides}<BarGround {pieces} />{/if}
     {#if layout.top}
         <div class="layout-bar" style:margin-inline-end="{layout.top.endInset}px">
             {#each layout.top.rows as row (row.id)}
@@ -33,5 +53,7 @@
             {/each}
         </div>
     {/if}
-    {#if shell}<WindowControls {shell} height={layout.buttons?.frame.height ?? 0} />{/if}
+    {#if shell}
+        <WindowControls {shell} height={layout.buttons?.frame.height ?? 0} concealed={reveal.isConcealed} />
+    {/if}
 </header>
