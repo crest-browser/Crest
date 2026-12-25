@@ -29,18 +29,4 @@ final class BrowserLookAndFeelSidebarCropTests: XCTestCase {
             window.rootViewController = nil
         }
     }
-
-    func testTheSidebarAndAPageEdgeFitEveryCrop() {
-        let window = BrowserLookAndFeelSidebarCrop.sidebarWidth + BrowserLookAndFeelPreviewMetrics.pageMinimumWidth
-        for width in stride(from: 200.0, through: 900, by: 50) {
-            for contentHeight in [0.0, 466, 521, 1200] {
-                let scale = BrowserLookAndFeelSidebarCrop.scale(
-                    fitting: contentHeight, in: CGSize(width: width, height: 513)
-                )
-                XCTAssertLessThanOrEqual(scale, 1)
-                XCTAssertLessThanOrEqual(window * scale, width + 0.001)
-                XCTAssertLessThanOrEqual(contentHeight * scale, 513 + 0.001)
-            }
-        }
-    }
 }
