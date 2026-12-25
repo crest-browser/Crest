@@ -265,6 +265,8 @@ class DesktopFrame : public views::WidgetDelegate,
   raw_ptr<DesktopClientView> client_view_ = nullptr;
   raw_ptr<views::WebView> web_view_ = nullptr;
   std::string reported_state_;
+  // Whether the window was the one in use when ReportState() last reported.
+  bool reported_active_ = false;
   raw_ptr<const Browser> fullscreen_browser_ = nullptr;
   base::WeakPtr<content::WebContents> fullscreen_contents_;
   std::string fullscreen_page_;

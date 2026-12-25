@@ -367,10 +367,16 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     SetCaptionHover(hit, MAKELPARAM(screen.x, screen.y));
   }
 
+  // Whether `hit` is part of the caption, or of the band over it that sizes
+  // the window from the top, which the interface draws its title bar under.
+  static bool IsCaption(WPARAM hit) {
+    return hit == HTCAPTION || hit == HTTOP || hit == HTTOPLEFT || hit == HTTOPRIGHT;
+  }
+
   // Maximize always counts, since Snap Layouts take its hover from the
   // interface. The rest of the caption counts only while it is tracked.
   void SetCaptionHover(WPARAM hit, LPARAM position = 0) {
-    if (hit != HTMAXBUTTON && (hit != HTCAPTION || !track_caption_pointer_)) hit = HTNOWHERE;
+    if (hit != HTMAXBUTTON && (!IsCaption(hit) || !track_caption_pointer_)) hit = HTNOWHERE;
     std::optional<double> fraction_y;
     if (track_caption_pointer_ && hit != HTNOWHERE) {
       POINT point = {static_cast<short>(LOWORD(position)), static_cast<short>(HIWORD(position))};
@@ -1031,12 +1037,18 @@ void DesktopFrame::ReportState() {
   std::string serialized = base::WriteJson(state).value_or(std::string());
   if (serialized == reported_state_) return;
   reported_state_ = std::move(serialized);
+  reported_active_ = active_;
   DesktopHost::Get().FrameStateChanged(this, state);
 }
 
 void DesktopFrame::ReportFrameInput() {
   // Native messages still arrive while the window closes.
   if (finishing_) return;
+  // A window that gained or lost use has more to do than tell the interface.
+  if (active_ != reported_active_) {
+    ReportState();
+    return;
+  }
   const base::DictValue state = State();
   reported_state_ = base::WriteJson(state).value_or(std::string());
   DesktopHost::Get().FrameInputChanged(this, state);
