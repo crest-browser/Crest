@@ -1158,17 +1158,24 @@ final class BrowserPage: NSObject {
             return operation
         }
         guard live.url != nil else { throw BrowserPageExportError.pageUnavailable }
-        let shownPDF = try await shownPDFDocument()
-        let data = if let shownPDF { shownPDF } else { try await enginePage.export(.pdf) }
-        let scaling: PDFPrintScalingMode = shownPDF == nil ? .pageScaleToFit : .pageScaleNone
-        guard let document = PDFDocument(data: data),
-            let operation = document.printOperation(for: info, scalingMode: scaling, autoRotate: true)
-        else {
-            throw BrowserPageExportError.printUnprepared
+        guard let shownPDF = try await shownPDFDocument() else {
+            return try Self.printOperation(
+                over: PDFDocument(data: try await enginePage.export(.pdf)), with: info, scaling: .pageScaleToFit)
         }
-        if shownPDF != nil {
-            // The print panel controls paper and scaling for PDFs with their own page sizes.
-            operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
+        // A document prints at its own size, as its viewer's print button does, unless the paper would cut it off.
+        let document = PDFDocument(data: shownPDF)
+        let operation = try Self.printOperation(
+            over: document, with: info,
+            scaling: document?.fits(info.paperSize) == true ? .pageScaleNone : .pageScaleDownToFit)
+        operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
+        return operation
+    }
+
+    private static func printOperation(
+        over document: PDFDocument?, with info: NSPrintInfo, scaling: PDFPrintScalingMode
+    ) throws -> NSPrintOperation {
+        guard let operation = document?.printOperation(for: info, scalingMode: scaling, autoRotate: true) else {
+            throw BrowserPageExportError.printUnprepared
         }
         return operation
     }
