@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "touch-layout-editor-settings",
+    "development": "crest-studio-edge-color",
     "nightly": "protected-video-offers-webkit"
   }
 }
