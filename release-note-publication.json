@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "selection-forgets-closed-tab",
+    "development": "webkit-video-returns-to-tab",
     "nightly": "windows-vault-popup-close"
   }
 }
