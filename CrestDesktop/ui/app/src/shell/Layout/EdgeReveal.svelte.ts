@@ -237,17 +237,27 @@ export class EdgeReveal {
     /** Whether the pointer is on the bar, within the sidebar's retreat margin of it, or on a panel it opened. */
     private isUnderPointer(): boolean {
         const { element, pointer } = this;
-        const depth = pointer ? this.depthOf(pointer) : this.captionPointer();
+        const depth = this.pointerDepth();
         if (!element || depth === null) return false;
         const reach = this.source.edge.isSide ? element.offsetWidth : element.offsetHeight;
         if (depth <= reach + SidebarSlotModel.retreatMargin) return true;
-        const panel = pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest(EdgeReveal.panel);
+        const isOnPage = pointer !== null && this.captionPointer() === null;
+        const panel = isOnPage && document.elementFromPoint(pointer.x, pointer.y)?.closest(EdgeReveal.panel);
         return Boolean(panel && element.contains(panel));
     }
 
-    /** Whether the interface last saw the pointer where it brings the bar out. */
-    private isPointerAtEdge(): boolean {
-        return this.pointer !== null && this.depthOf(this.pointer) <= this.reachDepth;
+    /** Whether the pointer is where it brings the bar out. */
+    private isAtEdge(): boolean {
+        const depth = this.pointerDepth();
+        return depth !== null && depth <= this.reachDepth;
+    }
+
+    /**
+     * How far in from the bar's edge the pointer is, or null where nothing knows. The caption's report is the
+     * newer while it lasts: the page's last moves can still be on their way when Windows takes the pointer.
+     */
+    private pointerDepth(): number | null {
+        return this.captionPointer() ?? (this.pointer && this.depthOf(this.pointer));
     }
 
     /** How far down the pointer is over the window's caption, or null where Windows doesn't have it or the bar isn't there. */
@@ -269,6 +279,10 @@ export class EdgeReveal {
     private isAlong(point: Point): boolean {
         const [at, length] = this.source.edge.isSide ? [point.y, innerHeight] : [point.x, innerWidth];
         return at >= -SidebarSlotModel.edgeSlack && at <= length + SidebarSlotModel.edgeSlack;
+    }
+
+    private static isInWindow({ x, y }: Point): boolean {
+        return x >= 0 && x < innerWidth && y >= 0 && y < innerHeight;
     }
 
     /** How far `at` is into `length`, counted from the end `inward` leads away from. */
@@ -319,17 +333,17 @@ export class EdgeReveal {
 
     /** The caption's reports start the reveal too: Windows keeps the pointer to itself over the rows that size the window from its top. */
     private followCaption(): void {
-        const depth = this.captionPointer();
-        const isAtEdge = depth !== null && depth <= this.reachDepth;
-        if (isAtEdge) this.reach();
-        if (this.reachesByCaption && !isAtEdge && !this.isPointerAtEdge()) this.forgetReach();
-        this.reachesByCaption = isAtEdge && this.reaching !== undefined;
+        const isAtEdge = this.isAtEdge();
+        const isCaption = this.captionPointer() !== null;
+        if (isCaption && isAtEdge) this.reach();
+        if (this.reachesByCaption && !isAtEdge) this.forgetReach();
+        this.reachesByCaption = isCaption && isAtEdge && this.reaching !== undefined;
     }
 
     private moved(event: PointerEvent): void {
         this.pointer = { x: event.clientX, y: event.clientY };
         this.isPast = false;
-        if (!this.isPointerAtEdge()) this.forgetReach();
+        if (!this.isAtEdge()) this.forgetReach();
         this.retreatSoon();
     }
 
@@ -343,10 +357,12 @@ export class EdgeReveal {
     private leftWindow(event: MouseEvent): void {
         const point = { x: event.clientX, y: event.clientY };
         const depth = this.depthOf(point);
-        const isAlong = this.isAlong(point);
-        // Windows takes the pointer over the caption, which the interface hears as leaving the window.
-        this.pointer = depth >= 0 && isAlong ? point : null;
-        this.isPast = depth < 0 && isAlong;
+        // Windows takes the pointer over the caption, which the interface hears as leaving the window from inside
+        // it. Once a report of the caption came, a leave with no move since is old, and nothing would end it.
+        const isTaken = this.pointer !== null && this.captionPointer() === null && EdgeReveal.isInWindow(point);
+        this.pointer = isTaken ? point : null;
+        this.isPast = depth < 0 && this.isAlong(point);
+        if (!this.isAtEdge()) this.forgetReach();
         if (this.isPast && this.isActive()) this.show();
         else this.retreatSoon();
     }
