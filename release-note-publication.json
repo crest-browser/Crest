@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "layout-sizes-by-device",
+    "development": "step-to-tabs-under-closed-folders",
     "nightly": "windows-vault-popup-close"
   }
 }
