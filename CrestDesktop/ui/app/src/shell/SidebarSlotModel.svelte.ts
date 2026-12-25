@@ -134,6 +134,11 @@ export class SidebarSlotModel {
         return this.props.layout.sidebar.isFloating;
     }
 
+    /** Whether the sidebar is docked, or on its way there. */
+    public get docks(): boolean {
+        return this.running?.step.docks ?? this.props.layout.sidebar.isDocked;
+    }
+
     private get gestureHoldsSidebar(): boolean {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
@@ -499,8 +504,7 @@ export class SidebarSlotModel {
         clearTimeout(this.spaceHold);
         this.reveal = undefined;
         this.spaceHold = undefined;
-        const docks = this.running?.step.docks ?? this.props.layout.sidebar.isDocked;
-        if (docks) this.hide();
+        if (this.docks) this.hide();
         else this.dock();
     }
 

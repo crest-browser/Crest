@@ -29,6 +29,7 @@ export interface WindowLayoutSource {
     readonly sidebarWidth: number;
     readonly sidebarShown: boolean;
     readonly sidebarDocked: boolean;
+    readonly pageOnly: boolean;
     readonly isFullScreen: boolean;
     readonly widgetsHeight: number;
     readonly tabRowPitch: number;
@@ -229,6 +230,7 @@ export class WindowLayout {
             facts.height === kept.height &&
             facts.sidebarShown === kept.sidebarShown &&
             facts.sidebarDocked === kept.sidebarDocked &&
+            facts.pageOnly === kept.pageOnly &&
             facts.isFullScreen === kept.isFullScreen &&
             facts.drawing.widgetsHeight === kept.drawing.widgetsHeight &&
             facts.drawing.tabRowPitch === kept.drawing.tabRowPitch &&
@@ -248,7 +250,7 @@ export class WindowLayout {
                 sidebarWidth: source.sidebarWidth,
                 sidebarShown: source.sidebarShown,
                 sidebarDocked: source.sidebarDocked,
-                pageOnly: false,
+                pageOnly: source.pageOnly,
                 columnGap: WindowLayout.columnGap,
                 drawing: this.drawing(),
                 isFullScreen: source.isFullScreen,

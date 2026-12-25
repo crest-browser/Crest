@@ -84,6 +84,19 @@ export class WindowChromeLayout {
     /** Where the sidebar stands while it is tucked away: off its edge, or out over the page. */
     private tuckedSidebar = $state(SidebarPresentation.collapsed);
 
+    private isPageOnly = $state(false);
+
+    /** Whether the sidebar was docked when the window began showing its page only, so it docks again when it ends. */
+    private pageOnlyDocksSidebar = false;
+
+    /**
+     * Whether the window shows its page only: the sidebar and every side and
+     * bar of the layout hide until the pointer reaches them.
+     */
+    public get showsPageOnly(): boolean {
+        return this.isPageOnly;
+    }
+
     /** Whether the layout hides the sidebar's side until the pointer reaches its edge. */
     private readonly hidesSide = $derived.by(
         () =>
@@ -95,6 +108,12 @@ export class WindowChromeLayout {
     /** Whether the sidebar only comes out over the page: a page has the full screen, or the layout hides its side. */
     private get tucksSidebar(): boolean {
         return this.fullscreen.active || this.hidesSide;
+    }
+
+    /** Whether the sidebar is docked or on its way there, or would be were it not tucked away. */
+    private get docksSidebar(): boolean {
+        const { current } = this.sidebarMorph;
+        return this.tucksSidebar || !current ? this.sidebarPlacement.isDocked : current.docks;
     }
 
     /** The sidebar floats over the page while it is tucked away, without changing its saved placement. */
@@ -244,6 +263,34 @@ export class WindowChromeLayout {
     /** Floats a docked sidebar, or docks a floating one. */
     public toggleDock(): void {
         this.sidebarMorph.current?.toggle();
+    }
+
+    /**
+     * Shows the page only, hiding the sidebar and every side and bar until
+     * the pointer reaches it, or brings them back as they were, as the Mac's
+     * `BrowserChromeState.togglePageOnly` does.
+     */
+    public togglePageOnly(): void {
+        if (this.isPageOnly) {
+            this.isPageOnly = false;
+            if (this.pageOnlyDocksSidebar) this.dockSidebar(true);
+            this.pageOnlyDocksSidebar = false;
+            return;
+        }
+        this.pageOnlyDocksSidebar = this.docksSidebar;
+        this.isPageOnly = true;
+        this.dockSidebar(false);
+    }
+
+    /** Docks the sidebar or puts it away: with its motion, or at once while it is tucked away and nothing shows of it. */
+    private dockSidebar(docks: boolean): void {
+        if (docks === this.docksSidebar) return;
+        if (this.tucksSidebar || !this.sidebarMorph.current) {
+            this.sidebarPlacement = docks ? SidebarPresentation.docked : SidebarPresentation.collapsed;
+            this.hasSidebarReservation = docks;
+            return;
+        }
+        this.toggleDock();
     }
 
     /** Gives the sidebar the placement reached by its animation. */

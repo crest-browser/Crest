@@ -47,6 +47,10 @@ export class WindowLayoutFacts implements WindowLayoutSource {
         return this.chrome.sidebarReserved;
     }
 
+    public get pageOnly(): boolean {
+        return this.chrome.showsPageOnly;
+    }
+
     public get isFullScreen(): boolean {
         const { shell } = this.session;
         return shell !== null && WindowFrameState.frameOf(shell).fullscreen;

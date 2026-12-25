@@ -36,6 +36,7 @@ import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
 import type { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
 import { StandardMenuWork } from "./StandardMenuWork";
+import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowEditing } from "./WindowEditing";
 import type { WindowGuide } from "./WindowGuide";
@@ -70,6 +71,7 @@ export interface WindowParts {
     readonly editing: WindowEditing;
     readonly guide: WindowGuide;
     readonly layoutEditor: LayoutEditorState;
+    readonly layout: WindowChromeLayout;
 }
 
 // #endregion
@@ -155,13 +157,13 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.togglePresentation();
     }
 
-    /** The layout editor is the Mac's; the core offers it nowhere else. */
     public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {
         this.parts.layoutEditor.toggle();
     }
 
-    /** Page Only hides the Mac layout's sides and bars; the core offers it nowhere else. */
-    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {
+        this.parts.layout.togglePageOnly();
+    }
 
     public toggleLibrary(_action: Actions.ToggleLibrary): void {
         this.parts.utilities.toggleLibrary();

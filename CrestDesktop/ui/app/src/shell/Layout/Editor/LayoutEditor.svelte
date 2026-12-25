@@ -16,6 +16,7 @@
     import LayoutOpeningGrip from "./LayoutOpeningGrip.svelte";
     import { LayoutPlace } from "./LayoutPlace";
     import LayoutRegionHandle from "./LayoutRegionHandle.svelte";
+    import LayoutShareHandle from "./LayoutShareHandle.svelte";
     import LayoutTray from "./LayoutTray.svelte";
     import "../../../settings/settings.css";
     import "./layout-editor.css";
@@ -80,6 +81,7 @@
                 <LayoutCanvasPiece {editor} piece={place.piece} {stood} />
             {/if}
         {/each}
+        {#if editor.shareLine}<LayoutShareHandle {editor} line={editor.shareLine} />{/if}
         {#each editor.regions as region (region.edge.name)}
             <LayoutRegionHandle {editor} {region} />
         {/each}

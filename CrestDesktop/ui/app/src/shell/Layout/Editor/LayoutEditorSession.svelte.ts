@@ -48,6 +48,8 @@ import { LayoutPieceGrabber } from "./LayoutPieceGrabber.svelte";
 import { LayoutPlace } from "./LayoutPlace";
 import { LayoutRefusal } from "./LayoutRefusal";
 import { LayoutSelection } from "./LayoutSelection";
+import { LayoutShareDrag } from "./LayoutShareDrag.svelte";
+import { LayoutShareLine } from "./LayoutShareLine";
 
 /**
  * One window's layout editing while its editor shows, as the Mac's
@@ -76,6 +78,9 @@ export class LayoutEditorSession {
 
     /** Sizes the picked piece by its grabbers. */
     public readonly grabber: LayoutPieceGrabber;
+
+    /** Splits the room the picked piece shares with the one it grows beside. */
+    public readonly sharing: LayoutShareDrag;
 
     /** Drags the window's edges, and opens the closed ones. */
     public readonly edges: LayoutEdgeDrag;
@@ -165,6 +170,14 @@ export class LayoutEditorSession {
         return pickedButton && selected?.includes(pickedButton) ? pickedButton : null;
     });
 
+    /** The line between the picked piece and the one it grows beside, or null while there is none or something else is held. */
+    public readonly shareLine: LayoutShareLine | null = $derived.by(() => {
+        const { carry, edges, grabber, rendered, selected, standing } = this;
+        if (!selected || !rendered || !standing || !this.takesChanges) return null;
+        if (carry.isLifted || grabber.isHeld || edges.isHeld) return null;
+        return LayoutShareLine.beside(selected.piece.id, standing.pieces, LayoutPlace.all(rendered));
+    });
+
     /** What the core last refused, in words, until the next change. */
     public get message(): string | null {
         return this.refusal;
@@ -172,7 +185,7 @@ export class LayoutEditorSession {
 
     /** Whether the pointer holds something. */
     public get isHolding(): boolean {
-        return this.carry.isLifted || this.grabber.isHeld || this.edges.isHeld;
+        return this.carry.isLifted || this.grabber.isHeld || this.sharing.isHeld || this.edges.isHeld;
     }
 
     // #endregion
@@ -192,6 +205,7 @@ export class LayoutEditorSession {
         this.answer = new FrameAnswer(session, () => this.asked);
         this.carry = new LayoutPieceCarry(this);
         this.grabber = new LayoutPieceGrabber(this);
+        this.sharing = new LayoutShareDrag(this);
         this.edges = new LayoutEdgeDrag(this);
         $effect(() => {
             const question = this.question();
@@ -454,6 +468,7 @@ export class LayoutEditorSession {
     private release(): void {
         this.carry.cancel();
         this.grabber.cancel();
+        this.sharing.cancel();
         this.edges.cancel();
     }
 

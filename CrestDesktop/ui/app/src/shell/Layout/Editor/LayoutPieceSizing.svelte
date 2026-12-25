@@ -33,7 +33,7 @@
                 onpointerdown={(event) => editor.grabber.press(event, side)}
             ></span>
         {/each}
-        {#if readout || resizing.span?.grows}
+        {#if (readout || resizing.span?.grows) && !editor.sharing.isHeld}
             <span class={["layout-editor-chip", isLow && "above"]}>
                 {#if readout}<span>{readout}</span>{/if}
                 {#if resizing.span?.grows && !editor.grabber.isHeld}

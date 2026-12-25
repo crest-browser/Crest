@@ -226,6 +226,55 @@
     cursor: nwse-resize;
 }
 
+/* The line between two pieces that share the room they grow into, thicker under the pointer. */
+.layout-editor-share {
+    position: absolute;
+    z-index: 3;
+}
+
+.layout-editor-share.across {
+    cursor: ew-resize;
+}
+
+.layout-editor-share.down {
+    cursor: ns-resize;
+}
+
+.layout-editor-share::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 3px;
+    background: var(--crest-action);
+    translate: -50% -50%;
+}
+
+.layout-editor-share.across::before {
+    width: 3px;
+    height: 50%;
+}
+
+.layout-editor-share.down::before {
+    width: 50%;
+    height: 3px;
+}
+
+.layout-editor-share.across:is(:hover, .held)::before {
+    width: 5px;
+}
+
+.layout-editor-share.down:is(:hover, .held)::before {
+    height: 5px;
+}
+
+.layout-editor-share .layout-editor-chip {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+}
+
 .layout-editor-chip {
     display: inline-flex;
     align-items: center;

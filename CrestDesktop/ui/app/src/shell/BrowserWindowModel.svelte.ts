@@ -384,6 +384,7 @@ export class BrowserWindowModel implements CardHost {
         const cosmetics = new PageCosmetics(opened, projection);
         const pages = new HostPages(opened, pageFinds);
         $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
+        const layout = new WindowChromeLayout(opened, projection, windowSidebar);
         new WindowActionPerformer(opened, {
             window: new HostWindow(opened),
             contents,
@@ -410,12 +411,12 @@ export class BrowserWindowModel implements CardHost {
             editing,
             guide: new WindowGuide(opened, contents),
             layoutEditor: this.layoutEditor,
+            layout,
         });
         if (opened.shell && opened.role.savesWindow) void new ReleasePages(opened).showDue();
         const { pictures } = new WindowPagePictures(projection);
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
-        const layout = new WindowChromeLayout(opened, projection, windowSidebar);
         const windowLayout = new WindowLayout(opened, new WindowLayoutFacts(opened, projection, layout));
         const model = this;
         const linkHover = new WindowLinkHover({
