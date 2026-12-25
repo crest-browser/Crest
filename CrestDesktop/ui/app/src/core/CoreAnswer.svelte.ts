@@ -32,6 +32,8 @@ export class CoreAnswer<Q extends Query> {
     private readonly buildQuestion: () => Q | null;
     private readonly refreshScope: ChangeResponder<Q, boolean> | null;
     private readonly refreshCheck: AnswerRefreshCheck;
+    private readonly retryDelay: number | null;
+    private retryTimer: ReturnType<typeof setTimeout> | undefined;
     private latest = $state.raw<AnswerOfQuery<Q> | null>(null);
     private answered = $state.raw<Q | null>(null);
     private pending = $state(false);
@@ -53,7 +55,7 @@ export class CoreAnswer<Q extends Query> {
         return this.answered;
     }
 
-    /** Whether a query is currently in flight. */
+    /** Whether a query is currently in flight or waiting for a retry. */
     public get isPending(): boolean {
         return this.pending;
     }
@@ -67,16 +69,19 @@ export class CoreAnswer<Q extends Query> {
 
     // #region Constructors
 
+    /** A supplied retry delay in milliseconds allows one retry per refresh after a failed request. */
     public constructor(
         session: CoreConnection,
         buildQuestion: () => Q | null,
         prepared: PreparedAnswer<Q> | null = null,
         refreshScope: ChangeResponder<Q, boolean> | null = null,
+        retryDelay: number | null = null,
     ) {
         this.session = session;
         this.buildQuestion = buildQuestion;
         this.refreshScope = refreshScope;
         this.refreshCheck = new AnswerRefreshCheck(session.core, session.shell === null);
+        this.retryDelay = retryDelay;
         if (prepared) this.hold(prepared);
         $effect(() => this.observe());
         $effect(() => this.sync());
@@ -116,6 +121,7 @@ export class CoreAnswer<Q extends Query> {
         return () => {
             unsubscribe();
             this.generation += 1;
+            clearTimeout(this.retryTimer);
             this.refreshCheck.invalidate();
         };
     }
@@ -153,7 +159,9 @@ export class CoreAnswer<Q extends Query> {
         this.refreshCheck.verify(question, this.latest, this.refused, changes);
     }
 
-    private ask(question: Q | null): void {
+    private ask(question: Q | null, mayRetry = true): void {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = undefined;
         const requestId = ++this.generation;
         this.answerRevision = null;
         if (question === null) {
@@ -166,7 +174,7 @@ export class CoreAnswer<Q extends Query> {
         this.pending = true;
         void this.session.core.query(question).then(
             (answer) => this.accept(requestId, question, answer),
-            (error: unknown) => this.reject(requestId, error),
+            (error: unknown) => this.reject(requestId, question, error, mayRetry),
         );
     }
 
@@ -179,8 +187,12 @@ export class CoreAnswer<Q extends Query> {
         this.answerRevision = this.askedRevision;
     }
 
-    private reject(requestId: number, error: unknown): void {
+    private reject(requestId: number, question: Q, error: unknown, mayRetry: boolean): void {
         if (requestId !== this.generation) return;
+        if (mayRetry && this.retryDelay !== null) {
+            this.retryTimer = setTimeout(() => this.ask(question, false), this.retryDelay);
+            return;
+        }
         this.pending = false;
         if (error instanceof CoreRejection) {
             this.refused = error.rejection;
