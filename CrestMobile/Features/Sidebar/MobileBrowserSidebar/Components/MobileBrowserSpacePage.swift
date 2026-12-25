@@ -199,6 +199,7 @@ struct MobileBrowserSpacePage: View {
             context: listContext,
             follower: follower,
             listIsOnScreen: listIsOnScreen,
+            endsWithSection: isArranging,
             openNewTab: openNewTab,
             runsUnderHead: $listRunsUnderHead
         ) {
