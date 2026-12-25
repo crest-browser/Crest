@@ -56,6 +56,10 @@ internal abstract class WindowButtonsRule {
 
     #region Virtual Methods
 
+    /// Whether the buttons stand in a title bar across the window's top,
+    /// which a person hides or keeps whatever layout they pick.
+    public virtual bool HasTitleBar => false;
+
     /// Whether every layout keeps a piece of `kind`, so a person can't take
     /// it out.
     public virtual bool Keeps(LayoutPieceKind kind) => kind.IsRequired && Offers(kind);

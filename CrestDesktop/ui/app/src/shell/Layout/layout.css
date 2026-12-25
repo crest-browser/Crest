@@ -3,7 +3,9 @@
    buttons in the corner. The core says how much room each takes; the page
    stands in what is left. */
 .browser-window.main-chrome {
-    grid-template-rows: var(--title-bar-height) minmax(0, 1fr);
+    /* With nothing over it, the page keeps the window's border. */
+    --page-top: max(var(--title-bar-height), var(--window-inset));
+    grid-template-rows: var(--page-top) minmax(0, 1fr);
     padding-bottom: calc(var(--window-inset) + var(--bottom-bar-height));
     --sidebar-card-top: max(var(--sidebar-card-inset), var(--title-bar-height));
 }
@@ -17,7 +19,7 @@
 /* Docked, the side reaches the window's top and bottom wherever the corner
    there is its own. */
 .main-chrome > .sidebar-slot.docked {
-    margin-top: calc(var(--side-top) - var(--title-bar-height));
+    margin-top: calc(var(--side-top) - var(--page-top));
     margin-bottom: calc(var(--side-bottom) - var(--bottom-bar-height));
     padding-top: 0;
 }

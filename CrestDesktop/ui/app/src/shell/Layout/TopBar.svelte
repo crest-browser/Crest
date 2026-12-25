@@ -25,10 +25,11 @@
 </script>
 
 <EdgeReach edge={LayoutEdge.top} {reveal} />
-<header
+<div
     bind:this={reveal.element}
     class={["title-bar", reveal.hides && "hiding-bar", reveal.tracksRetreat && "tracking-retreat"]}
-    role="group"
+    role="toolbar"
+    tabindex="-1"
     aria-label={LayoutEdge.top.title}
     style:left="{layout.titleBarStart}px"
     style:height="{layout.titleBarDepth}px"
@@ -56,4 +57,4 @@
     {#if shell}
         <WindowControls {shell} height={layout.buttons?.frame.height ?? 0} concealed={reveal.isConcealed} />
     {/if}
-</header>
+</div>

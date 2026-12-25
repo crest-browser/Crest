@@ -24,6 +24,8 @@ internal sealed class CaptionWindowButtons : WindowButtonsRule {
 
     public override double CornerWidth => ButtonCount * ButtonWidth;
 
+    public override bool HasTitleBar => true;
+
     #endregion
 
     #region Actions - Checking

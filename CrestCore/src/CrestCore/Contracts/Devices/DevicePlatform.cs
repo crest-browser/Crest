@@ -282,7 +282,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
         supportsLayoutEditor: false,
-        drawsWindowLayout: false,
+        drawsWindowLayout: true,
         arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Caption,
         supportsShortcutCustomization: true,
@@ -475,6 +475,14 @@ public sealed class DevicePlatform {
 
     /// Whether a person arranges this platform's bar and window by touch.
     internal bool ArrangesByTouch { get; }
+
+    /// Whether a person picks the window's layout in Settings, among the
+    /// presets, on a platform that draws layouts and has no editor for them.
+    internal bool ChoosesLayoutInSettings => DrawsWindowLayout && !SupportsLayoutEditor;
+
+    /// Whether the person's own layout turns round as Settings puts the
+    /// sidebar on the window's other side, where Settings offers that.
+    internal bool TurnsLayoutWithSettings => ArrangesByTouch || ChoosesLayoutInSettings;
 
     /// Where the platform's windows stand their own buttons, and what that
     /// asks of the device layout.

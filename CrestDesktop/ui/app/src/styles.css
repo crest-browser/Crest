@@ -252,6 +252,7 @@ button {
 .space-page.reads-light,
 .space-content-page.reads-light,
 .look-preview-window.reads-light,
+.layout-picture.reads-light,
 .space-board-card.reads-light {
     /* The Mac's primary colour over the Space's look: white text, or black. */
     --primary-rgb: 255 255 255;
@@ -277,6 +278,7 @@ button {
 .space-page.reads-dark,
 .space-content-page.reads-dark,
 .look-preview-window.reads-dark,
+.layout-picture.reads-dark,
 .space-board-card.reads-dark {
     --primary-rgb: 0 0 0;
     --fg: rgb(var(--crest-text-display-light) / 0.94);
