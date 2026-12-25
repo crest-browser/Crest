@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-start-page-draft-on-new-window",
+      "category": "fixed",
+      "message": "Opening another window keeps unfinished text in the original window’s Start Page.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
