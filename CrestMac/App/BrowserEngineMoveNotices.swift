@@ -4,11 +4,19 @@ import Foundation
 /// play. The page stays, with its sign-in, until the person takes the offer.
 @MainActor
 final class BrowserEngineMoveNotices {
+    // MARK: - Types
+
+    /// An offer's notice, and the window's notices it shows in.
+    private struct Posted {
+        let notice: BrowserNotice
+        weak var notices: BrowserNotices?
+    }
+
     // MARK: - Variables
 
     private weak var core: CrestCore?
-    /// The latest offer and the window's notices it shows in.
-    private var shown: (notice: BrowserNotice, notices: BrowserNotices)?
+    /// The latest offer made for each window.
+    private var shown: [UUID: Posted] = [:]
 
     // MARK: - Initializers
 
@@ -27,13 +35,13 @@ final class BrowserEngineMoveNotices {
             self?.take(offer)
         }
         let notice = BrowserNotice(message: message, systemImage: "play.rectangle", action: action)
-        shown = BrowserNoticeCenter.shared.post(notice, for: offer.windowID).map { (notice, $0) }
+        let notices = BrowserNoticeCenter.shared.post(notice, for: offer.windowID)
+        shown[offer.windowID] = Posted(notice: notice, notices: notices)
     }
 
     /// Moves the page, and puts the offer away with it.
     private func take(_ offer: ProtectedMediaOffered) {
-        if let shown { shown.notices.dismiss(shown.notice) }
-        shown = nil
+        if let posted = shown.removeValue(forKey: offer.windowID) { posted.notices?.dismiss(posted.notice) }
         core?.open(offer.origin, in: offer.spaceID, on: offer.engine, moving: offer.pageID)
     }
 }
