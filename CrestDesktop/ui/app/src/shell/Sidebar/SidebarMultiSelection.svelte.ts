@@ -186,7 +186,7 @@ export class SidebarMultiSelection {
         active: string | null,
     ): Promise<readonly string[] | null> {
         const row = item === null ? null : SidebarItem.row(item);
-        await this.take(StepRow({ row, backwards, toEdge, extends: shift }), active, shift);
+        await this.take(StepRow({ row, backwards, toEdge, extends: shift }), active, true);
         const at = this.position(this.selection.focused);
         return at < 0 ? null : this.units[at];
     }
