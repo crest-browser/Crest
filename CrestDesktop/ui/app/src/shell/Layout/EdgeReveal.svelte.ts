@@ -59,6 +59,8 @@ export class EdgeReveal {
     private isHeld = $state(false);
     /** Whether the pointer left the window through the bar's edge, where the bar still counts as under it. */
     private isPast = false;
+    /** Whether the shell last said the pointer left the caption over the window's top. */
+    private wasAbove = false;
     private pointer: Point | null = null;
     private reaching: ReturnType<typeof setTimeout> | undefined;
     /** Whether the caption's reports are what the bar is on its way out for. */
@@ -231,7 +233,14 @@ export class EdgeReveal {
         if (isNeeded || showsMenu) return true;
         if (!this.isActive()) return false;
         const isSizing = shell?.frame.inMoveSizeLoop || shell?.frame.maximizeHovered;
-        return this.isHeld || this.isPast || this.focusInside || Boolean(isSizing) || this.isUnderPointer();
+        return (
+            this.isHeld ||
+            this.isPast ||
+            this.isAbove() ||
+            this.focusInside ||
+            Boolean(isSizing) ||
+            this.isUnderPointer()
+        );
     }
 
     /** Whether the pointer is on the bar, within the sidebar's retreat margin of it, or on a panel it opened. */
@@ -268,6 +277,11 @@ export class EdgeReveal {
         return fraction >= 0 ? fraction * innerHeight : null;
     }
 
+    /** Whether the shell says the pointer left the caption over the window's top, which the page's events can't tell. */
+    private isAbove(): boolean {
+        return this.tracksCaption && this.source.shell?.frame.captionLeftAbove === true;
+    }
+
     /** How far in from the bar's edge `point` is, below zero past it. */
     private depthOf(point: Point): number {
         return this.source.edge.isSide
@@ -298,6 +312,7 @@ export class EdgeReveal {
         const { shell } = this.source;
         const { tracksCaption } = this;
         const listening = new AbortController();
+        this.wasAbove = this.isAbove();
         const options = { signal: listening.signal, capture: true };
         if (tracksCaption) void shell?.trackCaptionPointer(true).catch(() => undefined);
         const stopFrame = shell?.subscribeFrame(() => this.frameChanged());
@@ -328,6 +343,7 @@ export class EdgeReveal {
             this.isPast = false;
         }
         this.followCaption();
+        this.followAbove();
         this.retreatSoon();
     }
 
@@ -338,6 +354,13 @@ export class EdgeReveal {
         if (isCaption && isAtEdge) this.reach();
         if (this.reachesByCaption && !isAtEdge) this.forgetReach();
         this.reachesByCaption = isCaption && isAtEdge && this.reaching !== undefined;
+    }
+
+    /** A pointer that leaves over the window's top brings the bar out as one the interface sees leave does, once. */
+    private followAbove(): void {
+        const isAbove = this.isAbove();
+        if (isAbove && !this.wasAbove && this.isActive()) this.show();
+        this.wasAbove = isAbove;
     }
 
     private moved(event: PointerEvent): void {

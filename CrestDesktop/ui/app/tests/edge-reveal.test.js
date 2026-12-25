@@ -74,6 +74,10 @@ const captionEnds = () => {
     shell.frame = { active: true, captionHovered: false };
     shell.report();
 };
+const leavesAbove = () => {
+    shell.frame = { active: true, captionHovered: false, captionLeftAbove: true };
+    shell.report();
+};
 const wait = (context, time) => {
     passFrame();
     context.mock.timers.tick(time);
@@ -148,6 +152,51 @@ test("a pointer that leaves through a side beside the top edge doesn't bring the
     move(3, 10);
     reveal.reach();
     leave(-6, 10);
+    wait(context, 200);
+    assert.equal(reveal.isConcealed, true);
+});
+
+test("the title bar stays out for a pointer that leaves over the top, until it is back on the page", (context) => {
+    const exits = {
+        "in one step": () => [leavesAbove(), leave(500, 30)],
+        "in one step, the page hearing it first": () => [leave(500, 30), leavesAbove()],
+        "in several steps": () => [
+            caption(20),
+            move(500, 30),
+            caption(3),
+            leavesAbove(),
+            move(500, 30),
+            leave(500, 30),
+        ],
+        slowly: () => {
+            for (const depth of [20, 10, 2]) {
+                caption(depth);
+                wait(context, 50);
+            }
+            captionEnds();
+            leavesAbove();
+        },
+    };
+    for (const [name, exit] of Object.entries(exits)) {
+        bringOut(context);
+        move(500, 30);
+        captionEnds();
+        exit();
+        wait(context, 500);
+        assert.equal(reveal.isConcealed, false, name);
+        move(500, 400);
+        captionEnds();
+        wait(context, 0);
+        assert.equal(reveal.isConcealed, true, `${name}, then back on the page`);
+    }
+});
+
+test("a title bar dismissed while the pointer is over the window's top stays away", (context) => {
+    bringOut(context);
+    leavesAbove();
+    wait(context, 0);
+    reveal.dismiss(false);
+    shell.report();
     wait(context, 200);
     assert.equal(reveal.isConcealed, true);
 });
