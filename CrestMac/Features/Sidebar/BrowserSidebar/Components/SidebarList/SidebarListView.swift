@@ -538,7 +538,7 @@ final class SidebarListView: NSView {
             let staying = Set(snapshot.entries.map(\.id))
             for entry in entries where entry.isCarried(by: carrying) && !staying.contains(entry.id) {
                 guard let cell = cells.removeValue(forKey: entry.id) else { continue }
-                release(cell)
+                recycle(cell)
             }
         }
         // The rows a lift carried that landed glide on from the slot they
@@ -916,24 +916,21 @@ final class SidebarListView: NSView {
     /// update under way `handsOver` a tab's cell and hides it if no tab takes
     /// it. A cell that holds the keyboard's focus always hides, which gives
     /// the focus up and so ends a rename in it.
+    ///
+    /// A folder's or split's cell goes for good instead: put away, it would
+    /// still draw the rows inside it, whose places would go on taking the
+    /// presses meant for whatever row lies there next.
     private func recycle(_ cell: SidebarListCell<SidebarListRow>, handsOver: Bool = false) {
         let kind = cell.entryID.flatMap { entryIndex[$0] }.map { entries[$0].reuseKind } ?? cell.reuseKind
+        guard kind != .folder, kind != .split else {
+            cell.removeFromSuperview()
+            return
+        }
         let staysShown =
             handsOver && kind == .tab && (window?.firstResponder as? NSView)?.isDescendant(of: cell) != true
         cell.stow(hides: !staysShown)
         cell.reuseKind = kind
         spare[kind, default: []].append(cell)
-    }
-
-    /// Lets go of `cell`, whose entry left the list. A folder or a split goes
-    /// for good rather than to the pool: put away, it would still draw the
-    /// rows inside it, whose places would go on taking the presses and drops
-    /// meant for the rows now there.
-    private func release(_ cell: SidebarListCell<SidebarListRow>) {
-        switch cell.reuseKind {
-        case .folder, .split: cell.removeFromSuperview()
-        case .tab, .other: recycle(cell)
-        }
     }
 
     /// Fades `cell` out where it lies when `animated`, shown only down to the
@@ -943,7 +940,7 @@ final class SidebarListView: NSView {
         along spring: Spring, step: TimeInterval
     ) {
         guard animated else {
-            release(cell)
+            recycle(cell)
             return
         }
         departing.append(cell)
@@ -959,7 +956,7 @@ final class SidebarListView: NSView {
             try? await Task.sleep(for: .seconds(duration))
             guard let self, let cell, let index = departing.firstIndex(where: { $0 === cell }) else { return }
             departing.remove(at: index)
-            release(cell)
+            recycle(cell)
         }
     }
 
