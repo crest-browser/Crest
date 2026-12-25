@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "protected-video-offers-webkit",
+    "development": "touch-layout-editor-settings",
     "nightly": "protected-video-offers-webkit"
   }
 }
