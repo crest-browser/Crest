@@ -20,6 +20,8 @@ struct MobileLayoutPieceEditing: ViewModifier {
     /// The Space whose page the piece turns with, which marks it in its own
     /// colour; nil where the chrome round it says which that is.
     var space: SpaceModel?
+    /// How round its well and its ring are.
+    var cornerRadius = Self.cornerRadius
 
     @Environment(\.layoutDirection) private var direction
     @Environment(\.spaceChromeAccent) private var spaceAccent
@@ -47,7 +49,7 @@ struct MobileLayoutPieceEditing: ViewModifier {
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 
     @ViewBuilder private var well: some View {

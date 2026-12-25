@@ -100,7 +100,12 @@ struct MobileLayoutEditorLayer: View {
             .mask { Rectangle().frame(width: cover.width, height: cover.height).position(cover.middle) }
             .accessibilityHidden(true)
             .transition(.opacity)
-        surface(ground)
+        if let column = placement.column, !ground.columnRunsAcross {
+            MobileLayoutEditorColumn(column: column, ground: ground, context: context)
+                .transition(.opacity)
+        }
+        MobileLayoutTouches(session: session, ground: ground)
+            .onChange(of: ground, initial: true) { _, ground in session.ground = ground }
         MobileLayoutEditorTray(
             model: model, ground: ground, appearance: browser.core.state.deviceAppearance, space: space
         )
@@ -122,20 +127,6 @@ struct MobileLayoutEditorLayer: View {
             MobileLayoutCarriedPiece(carried: carried, session: session, space: space)
                 .transition(.opacity)
         }
-    }
-
-    /// Takes every touch the tray and the grips don't, so nothing under it
-    /// acts while its window is being arranged.
-    private func surface(_ ground: MobileLayoutGround) -> some View {
-        Color.clear
-            .contentShape(.rect)
-            .onTapGesture(coordinateSpace: .global) { session.pick(at: ground.reading($0), on: ground) }
-            .gesture(
-                MobileLayoutCarry(
-                    lift: { session.lift(at: ground.reading($0), on: ground) },
-                    move: { session.carry(to: ground.reading($0)) }, drop: session.drop, cancel: session.cancel)
-            )
-            .accessibilityHidden(true)
     }
 }
 

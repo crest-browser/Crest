@@ -20,9 +20,12 @@ struct MobileLayoutColumnItems: ToolbarContent {
     let placement: ToolbarItemPlacement
     let context: MobileLayoutPieceContext
 
-    /// The pieces that are buttons there, the Spaces as one of them.
+    @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+
+    /// The pieces that are buttons there. Down the window's side the editor
+    /// draws them itself while it is open.
     private var buttons: [LayoutPiece] {
-        pieces.filter { $0.command != nil || $0.kind == .spaceSelector || $0.kind == .spaceSwitcher }
+        context.isArranging && controlPlacement.runsDownSide ? [] : pieces.filter(\.isColumnButton)
     }
 
     // MARK: - Actions - Drawing
@@ -50,4 +53,12 @@ private struct MobileLayoutColumnButton: View {
             MobileLayoutPieceView(piece: piece, form: .column, context: context)
         }
     }
+}
+
+extension LayoutPiece {
+    // MARK: - Actions - Reading
+
+    /// Whether the system's column shows the piece, as a button: a command,
+    /// or the Spaces.
+    var isColumnButton: Bool { command != nil || kind == .spaceSelector || kind == .spaceSwitcher }
 }
