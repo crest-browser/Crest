@@ -16,7 +16,9 @@ final class BrowserQuickWindowModelTests: XCTestCase {
         XCTAssertEqual(context.model.windowTitle(for: context.requestBinding.request), "Quick page")
         let selected = try XCTUnwrap(context.browser.shownTab)
         XCTAssertTrue(
-            context.browser.setTabCustomTitle("Unrelated selected tab", for: selected.id, in: context.source.id))
+            context.browser.setTabCustomTitle(
+                "Unrelated selected tab", for: selected.id,
+                matching: BrowserSpaceRuntimeAssignment(space: context.source)))
         XCTAssertEqual(context.model.windowTitle(for: context.requestBinding.request), "Quick page")
         let changed = expectation(description: "Quick Window observes document title")
         withObservationTracking {

@@ -1,7 +1,7 @@
 import type { BrandColor } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import { type PageMediaSession, PageMediaSessions, type SpectrumListener } from "./PageMediaSessions.svelte";
+import { type PageAudio, PageMediaSessions, type SpectrumListener } from "./PageMediaSessions.svelte";
 import { PageTabSharing } from "./PageTabSharing.svelte";
 
 /**
@@ -16,9 +16,9 @@ export class TabStatusSource {
     private readonly core: CrestCore;
     private readonly pageId: string;
 
-    /** The media session the tab's page publishes. */
-    public get mediaSession(): PageMediaSession | null {
-        return PageMediaSessions.shared.session(this.pageId);
+    /** Whether and how the tab's page is playing sound. */
+    public get audio(): PageAudio | null {
+        return PageMediaSessions.shared.audio(this.pageId);
     }
 
     /** Whether another page shares the tab's page. */

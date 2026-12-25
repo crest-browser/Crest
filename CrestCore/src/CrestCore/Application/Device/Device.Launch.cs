@@ -116,17 +116,27 @@ internal sealed partial class Device {
     /// store reopens, or with none of them, the one a window opened with none
     /// open shows.
     internal IReadOnlyList<Guid> LaunchWindows(IIdSource ids) {
+        var windows = SavedWindowsForLaunch();
+        return windows.Count > 0 ? windows : [ids.Next()];
+    }
+
+    /// The complete set of saved windows the native host could restore on
+    /// launch, including the fallback record when no windows are reopening.
+    internal IReadOnlyList<Guid> SavedWindowsForLaunch() {
         lock (gate) {
             var windows = reopening.Where(saved.ContainsKey).ToList();
-            return windows.Count > 0 ? windows : [WindowToOpen(ids)];
+            if (windows.Count > 0) return windows;
+            return LastWindowToOpen() is { } last ? [last] : [];
         }
     }
 
     /// The window a window the person asks for shows when none over the
     /// persistent session is open: the saved window used last that is not
     /// open, or a new one. The caller holds the device lock.
-    internal Guid WindowToOpen(IIdSource ids) =>
-        saved.Values.Where(record => !open.ContainsKey(record.Id)).MaxBy(record => record.Used)?.Id ?? ids.Next();
+    internal Guid WindowToOpen(IIdSource ids) => LastWindowToOpen() ?? ids.Next();
+
+    private Guid? LastWindowToOpen() =>
+        saved.Values.Where(record => !open.ContainsKey(record.Id)).MaxBy(record => record.Used)?.Id;
 
     /// The frontmost of `stacked`, the windows as the platform stacks them,
     /// frontmost first, that the device has open over the persistent session,
@@ -137,6 +147,16 @@ internal sealed partial class Device {
         // The persistent workspace is read before the device lock is taken for the windows.
         if (Persistent() is not (var workspaceId, _)) return null;
         lock (gate) return Frontmost(workspaceId, stacked) is { } window ? (window.Id, window.ShownSpaceId) : null;
+    }
+
+    /// The frontmost of `stacked` that the device has open over the
+    /// persistent session and that shows `spaceId`, or null when none does.
+    internal Guid? FrontWindowShowing(Guid spaceId, IReadOnlyList<Guid> stacked) {
+        ArgumentNullException.ThrowIfNull(stacked);
+        if (Persistent() is not (var workspaceId, _)) return null;
+        lock (gate)
+            return stacked.Select(id => open.GetValueOrDefault(id)).OfType<Window>()
+                .FirstOrDefault(window => window.WorkspaceId == workspaceId && window.ShownSpaceId == spaceId)?.Id;
     }
 
     /// The frontmost of `stacked` that the device has open over `workspaceId`,

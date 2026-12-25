@@ -2,8 +2,9 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// One ordered rule that sends matching external links to a Space.
-public sealed record LinkRoute(Guid Id, bool IsEnabled, LinkRouteMatch Match, string Pattern, Guid DestinationSpaceId) {
+/// One ordered rule that sends matching links to a Space.
+public sealed record LinkRoute(Guid Id, bool IsEnabled, LinkRouteMatch Match, string Pattern, Guid DestinationSpaceId,
+    bool IncludesInternalLinks = false) {
     #region Actions - Routing
 
     /// Whether the route's pattern matches `url`; an empty pattern never

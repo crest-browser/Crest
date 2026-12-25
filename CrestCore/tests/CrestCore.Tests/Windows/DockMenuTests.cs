@@ -1,6 +1,10 @@
+using CrestCore.Application;
 using CrestCore.Contracts;
 
 using Xunit;
+
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
@@ -9,7 +13,21 @@ namespace CrestCore.Tests;
 /// and where a chosen Space goes, and a private window never takes one. An
 /// engine's own browser window goes to the window the person uses the same
 /// way.
-public sealed partial class BrowserContractsTests {
+public sealed class DockMenuTests {
+    [Fact]
+    public void TaskbarListsOnlyWindowCommandsWhilePrivateBrowsingIsOpen() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var privateWorkspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Private, Seed: null)));
+        var privateSpace = app.Workspace(privateWorkspace).Current.Spaces.Single();
+        var privateWindow = Guid.NewGuid();
+        app.Send(new OpenWindow(privateWindow, privateWorkspace, Saved: false, null, privateSpace.Id, [], RestoresTabs: true));
+        app.Send(new OpenTab(privateWorkspace, privateWindow, privateSpace.Id, Guid.NewGuid(),
+            new TabContent("https://private.example/", null, "Private page"), TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+
+        Assert.Equal([BrowserCommand.NewWindow, BrowserCommand.NewQuickWindow, BrowserCommand.NewPrivateWindow],
+            app.Query(new TaskbarCommands()).Select(choice => choice.Command));
+    }
+
     [Fact]
     public void AnEngineWindowJoinsTheFrontWindowOfItsProfilesOnlyShowableSpace() {
         var session = GuardedSession(withOpenSecondSpace: true);

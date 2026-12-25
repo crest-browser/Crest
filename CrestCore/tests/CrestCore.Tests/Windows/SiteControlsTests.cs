@@ -5,10 +5,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Site Controls reads and acts for the document its window shows.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteControlsTests {
     #region Actions - Access
 
     /// Refuses every previously offered mutation after a same-site reload or a cross-site navigation.
@@ -80,14 +83,36 @@ public sealed partial class BrowserContractsTests {
             Permission: SitePermission.ScreenSharing, Detail: null)).Decision.Grants);
     }
 
-    /// Windows lists screen sharing and omits automatic Picture in Picture, which has no Windows surface.
+    /// Only a departing, allowed page can use the automatic player.
     [Fact]
-    public void WindowsListsScreenSharingAndNotAutomaticPictureInPicture() {
-        using var host = new SiteControlsHost();
-        var listed = host.Read().Permissions.Select(row => row.Permission).ToArray();
+    public void WindowsFloatsDepartingTabsOnlyWithSiteAndAppPermission() {
+        using var host = new SiteControlsHost(hostsTab: true);
+        var panel = host.Read();
+        var permission = Assert.Single(panel.Permissions, row => row.Permission == SitePermission.AutomaticPictureInPicture);
+        var choices = host.App.Query(permission.Menu).Rows.OfType<MenuActionRow>().Select(row => row.Choice)
+            .OfType<SiteControlPermissionChoice>().ToArray();
+        Assert.DoesNotContain(choices, row => row.Choice.Action == SitePermissionMenuAction.Allow);
+        var block = choices.Single(row => row.Choice.Action == SitePermissionMenuAction.Block);
+        var departure = new PictureInPictureOnTabDeparture(host.Window, [host.Page]);
+        var tab = host.App.Pages.Hosted(host.Page)!.TabId;
 
-        Assert.Contains(SitePermission.ScreenSharing, listed);
-        Assert.DoesNotContain(SitePermission.AutomaticPictureInPicture, listed);
+        Assert.Contains(panel.Permissions, row => row.Permission == SitePermission.ScreenSharing);
+        Assert.Empty(host.App.Query(departure).PageIds);
+
+        host.App.Send(new ShowTab(host.Window, host.Space, null));
+        Assert.Equal(host.Page, Assert.Single(host.App.Query(departure).PageIds));
+        Assert.False(host.App.Query(departure).IncludesMuted);
+
+        host.App.Send(new SetAppPreferences(host.Workspace, AppPreferences.Default with { FloatsMutedVideo = true }));
+        Assert.True(host.App.Query(departure).IncludesMuted);
+        host.App.Send(new SetAppPreferences(host.Workspace, AppPreferences.Default with { AutomaticallyEntersPictureInPicture = false }));
+        Assert.Empty(host.App.Query(departure).PageIds);
+
+        host.App.Send(new SetAppPreferences(host.Workspace, AppPreferences.Default));
+        host.App.Send(new ShowTab(host.Window, host.Space, tab));
+        host.App.Send(new ChooseMenuEntry(Choice: block, Context: host.Context));
+        host.App.Send(new ShowTab(host.Window, host.Space, null));
+        Assert.Empty(host.App.Query(departure).PageIds);
     }
 
     /// Shares the cleaned address of the page identified by the panel in its owning window.
@@ -238,6 +263,26 @@ public sealed partial class BrowserContractsTests {
         Refreshes<SitePermissionsChanged>(grant);
         Assert.Equal(new SiteControlDecisionTitle(Decision: SitePermissionDecision.GrantPersistently),
             host.Read().Permissions.Single(row => row.Permission == SitePermission.Camera).Selection);
+        // Beside the site's own choice, the row names the apps whose own
+        // Allow or Block decides.
+        SettingsText Apps() => host.Read().Permissions.Single(row => row.Permission == SitePermission.ExternalApplications).Selection;
+        void Choose(string? scheme, SitePermissionDecision decision) => host.App.Send(new DecideSitePermission(SpaceId: host.Space,
+            Origin: origin, Permission: SitePermission.ExternalApplications, Detail: scheme, Decision: decision));
+        Choose("zoommtg", SitePermissionDecision.GrantPersistently);
+        Assert.Equal([new SiteControlPermissionAsk(Permission: SitePermission.ExternalApplications),
+            new SiteControlNamedText(Label: SiteControlLabel.Allowed, Argument: "zoommtg")], Assert.IsType<SettingsJoinedText>(Apps()).Parts);
+        Choose("mailto", SitePermissionDecision.GrantForSession);
+        Choose("tel", SitePermissionDecision.DenyPersistently);
+        Assert.Equal([new SiteControlPermissionAsk(Permission: SitePermission.ExternalApplications),
+            new SettingsCountText(SettingsLabel.AppsAllowed, 2), new SiteControlNamedText(Label: SiteControlLabel.Blocked, Argument: "tel")],
+            Assert.IsType<SettingsJoinedText>(Apps()).Parts);
+        Choose(null, SitePermissionDecision.GrantPersistently);
+        Choose("tel", SitePermissionDecision.DenyPersistently);
+        Assert.Equal([new SiteControlDecisionTitle(Decision: SitePermissionDecision.GrantPersistently),
+            new SiteControlNamedText(Label: SiteControlLabel.Blocked, Argument: "tel")], Assert.IsType<SettingsJoinedText>(Apps()).Parts);
+        Assert.Equal("2 allowed", host.Read().Navigation.RootPages.Single(link => link.Title == SiteControlLabel.Permissions).Value);
+        Choose(null, SitePermissionDecision.DenyPersistently);
+        Assert.Equal(new SiteControlDecisionTitle(Decision: SitePermissionDecision.DenyPersistently), Apps());
 
         var allows = host.App.Send(new AllowPagePopups(Target: target));
         Refreshes<SitePermissionsChanged>(allows);
@@ -539,7 +584,7 @@ public sealed partial class BrowserContractsTests {
             if (hostsTab) {
                 tab = Guid.NewGuid();
                 App.Send(new OpenTab(Workspace, Window, Space, tab.Value, new TabContent(Address: "https://news.example/", View: null, Title: null),
-                    TabPlacement.Current, AfterTabId: null, Shows: true));
+                    TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
             }
             App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: tab, WindowId: Window));
             App.Report(Engine, new PageCreated(PageId: Page));

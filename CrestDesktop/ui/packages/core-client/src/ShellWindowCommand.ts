@@ -23,9 +23,19 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly close = new ShellWindowCommand("close");
     public static readonly adopt = new ShellWindowCommand("adopt");
     public static readonly reopen = new ShellWindowCommand("open");
+    public static readonly browserStack = new ShellWindowCommand("browserStack");
+    public static readonly deferredLaunch = new ShellWindowCommand("deferredLaunch");
+    public static readonly finishDeferredLaunch = new ShellWindowCommand("finishDeferredLaunch");
+    public static readonly showDeferredBrowser = new ShellWindowCommand("showDeferredBrowser");
+    public static readonly browserReady = new ShellWindowCommand("browserReady");
     public static readonly focus = new ShellWindowCommand("focus");
     /** Opens a blank window over a disposable workspace that borrows a Space and its profile. */
     public static readonly openBlank = new ShellWindowCommand("blank");
+    public static readonly material = new ShellWindowCommand("windowMaterial");
+    public static readonly linkPullPreference = new ShellWindowCommand("linkPullPreference");
+    public static readonly locateTabDrop = new ShellWindowCommand("locateTabDrop");
+    public static readonly openTabDrop = new ShellWindowCommand("openTabDrop");
+    public static readonly discardTabDrop = new ShellWindowCommand("discardTabDrop");
     /** Brings the one private window forward, or opens it, with an address to open when given one. */
     public static readonly openPrivate = new ShellWindowCommand("private");
     /** Opens a Quick Window for the interface's description of what it shows. */
@@ -36,6 +46,8 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly cancelClose = new ShellWindowCommand("cancelClose");
     /** Enters or leaves full screen, answering which. */
     public static readonly fullscreen = new ShellWindowCommand("fullscreen");
+    /** Ends the page's exclusive fullscreen in this window. */
+    public static readonly exitPageFullscreen = new ShellWindowCommand("exitPageFullscreen");
     /** Brings every Crest window in front of other apps' windows, this one on top. */
     public static readonly bringAllToFront = new ShellWindowCommand("bringAllToFront");
 
@@ -46,6 +58,7 @@ export class ShellWindowCommand<Name extends string = string> {
         ShellWindowCommand.openNew,
         ShellWindowCommand.requestClose,
         ShellWindowCommand.close,
+        ShellWindowCommand.exitPageFullscreen,
     ] as const;
 
     /** Every window command the shell bridge understands. */
@@ -53,8 +66,18 @@ export class ShellWindowCommand<Name extends string = string> {
         ...ShellWindowCommand.actions,
         ShellWindowCommand.adopt,
         ShellWindowCommand.reopen,
+        ShellWindowCommand.browserStack,
+        ShellWindowCommand.deferredLaunch,
+        ShellWindowCommand.finishDeferredLaunch,
+        ShellWindowCommand.showDeferredBrowser,
+        ShellWindowCommand.browserReady,
         ShellWindowCommand.focus,
         ShellWindowCommand.openBlank,
+        ShellWindowCommand.material,
+        ShellWindowCommand.linkPullPreference,
+        ShellWindowCommand.locateTabDrop,
+        ShellWindowCommand.openTabDrop,
+        ShellWindowCommand.discardTabDrop,
         ShellWindowCommand.openPrivate,
         ShellWindowCommand.openQuick,
         ShellWindowCommand.holdClose,

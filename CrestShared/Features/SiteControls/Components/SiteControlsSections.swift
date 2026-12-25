@@ -1,161 +1,29 @@
 import SwiftUI
 
-/// The page's extensions, from an engine that has them: a caps label with
-/// Manage, which opens the Extensions page, over the engine's own tiles.
-struct SiteControlsExtensionsSection<Tiles: View>: View {
-    let model: SiteControlsModel
-    @ViewBuilder let tiles: () -> Tiles
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SiteControlsSectionHeader(title: "Extensions") {
-                Button("Manage") { model.open(.extensions) }
-                    .buttonStyle(SiteControlsTextButtonStyle())
-                    .accessibilityLabel("Manage Extensions")
-            }
-            tiles()
-        }
-    }
-}
-
-/// Blocking on the page's site, in its Space, as a card: whether the site
-/// blocks and at which level, and the kinds of things the lists that are on
-/// keep off the page, with the Space's switch for the site, which reloads the
-/// page. The card opens Ads and Trackers, as the chevron on its trailing edge
-/// says.
+/// Blocking on the page's site, in its Space, as a toggle tile as wide as
+/// Site Controls, like the page's other toggles: its shield fills Crest blue
+/// while the site blocks, the line under its title names the level, and the
+/// tile switches blocking for the site, which reloads the page. Its chevron
+/// opens Ads and Trackers.
 struct SiteControlsBlockingTile: View {
     let model: SiteControlsModel
-
-    @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
         let blocking = model.contentBlocking
         let blocks = blocking?.blocks == true
-        let kinds = blocking == nil ? [] : model.blockedKinds
-        let hidesElements = blocking != nil && model.blockedElements.exist
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Button {
-                    model.open(.blocking)
-                } label: {
-                    HStack(spacing: CrestSpacing.small) {
-                        Image(systemName: blocks ? "checkmark.shield" : "shield.slash")
-                            .font(.system(size: metrics.glyphSize * 0.75, weight: .semibold))
-                            .foregroundStyle(blocks ? Color.white : .primary)
-                            .frame(width: metrics.toggleSymbolSize, height: metrics.toggleSymbolSize)
-                            .background(blocks ? CrestBrandTheme.accent : CrestColor.chromeSurface, in: .circle)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Ads and trackers")
-                                .font(metrics.rowFont.weight(.semibold))
-                            Text(detail(blocking))
-                                .font(metrics.detailFont)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.leading, CrestSpacing.small)
-                    .frame(maxWidth: .infinity, minHeight: metrics.blockingHeight)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Ads and trackers")
-                .accessibilityValue(Text(accessibilityValue(blocking, kinds: kinds)))
-                .accessibilityHint("Shows ads and trackers on this site")
-                .accessibilityIdentifier("site-control-blocking")
-                if let blocking {
-                    SiteControlsSwitch(
-                        title: Text(blocking.title),
-                        isOn: Binding(
-                            get: { blocking.blocks }, set: { _ in model.platform.run(.toggleContentBlocking) })
-                    )
-                    .padding(.horizontal, CrestSpacing.small)
-                    .disabled(!model.platform.canRun(.toggleContentBlocking))
-                    .accessibilityIdentifier("site-content-blocking-switch")
-                }
-                Divider()
-                    .frame(height: metrics.blockingHeight * 0.55)
-                Button {
-                    model.open(.blocking)
-                } label: {
-                    CrestFormDisclosureChevron()
-                        .frame(width: 26, height: metrics.blockingHeight)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: CrestRadius.compact))
-                .accessibilityLabel("Ads and Trackers Options")
-                .accessibilityIdentifier("site-control-blocking-options")
-            }
-            if let blocking {
-                Button {
-                    model.open(.blocking)
-                } label: {
-                    CrestFlowLayout(gap: 4) {
-                        SiteControlsBlockChip(
-                            title: model.blockingLevelTitle, symbol: "shield.lefthalf.filled", isActive: false)
-                        ForEach(kinds, id: \.self) { kind in
-                            SiteControlsBlockChip(title: kind.title, symbol: kind.symbol, isActive: blocking.blocks)
-                        }
-                        if hidesElements {
-                            SiteControlsBlockChip(
-                                title: "Hidden by you", symbol: "rectangle.dashed", isActive: blocking.blocks)
-                        }
-                    }
-                    .padding(.horizontal, CrestSpacing.small)
-                    .padding(.bottom, CrestSpacing.small)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHidden(true)
-            }
-        }
-        .crestHoverSurface(cornerRadius: CrestRadius.compact, showsRestingSurface: true)
-        .accessibilityElement(children: .contain)
+        SiteControlsToggleTile(
+            title: "Ads and trackers", symbol: blocks ? "checkmark.shield" : "shield.slash", isOn: blocks,
+            state: state(blocking),
+            isEnabled: blocking != nil && model.platform.canRun(.toggleContentBlocking),
+            identifier: "site-control-blocking", command: .toggleContentBlocking, isWide: true,
+            more: { model.open(.blocking) },
+            toggle: { model.platform.run(.toggleContentBlocking) })
     }
 
-    /// Whether the site blocks, naming it by its host.
-    private func detail(_ blocking: SiteContentBlockingSwitch?) -> LocalizedStringResource {
-        guard let blocking else { return "This Space blocks nothing" }
-        return blocking.blocks ? "Blocked on \(blocking.origin.host)" : "Allowed on \(blocking.origin.host)"
-    }
-
-    /// The card's state for VoiceOver: what it says, the level, and the kinds
-    /// it blocks.
-    private func accessibilityValue(_ blocking: SiteContentBlockingSwitch?, kinds: [ContentBlockKind]) -> String {
-        let detail = String(localized: detail(blocking))
-        guard blocking?.blocks == true, !kinds.isEmpty else { return detail }
-        let level = String(localized: model.blockingLevelTitle)
-        let names = kinds.map { String(localized: $0.title) }.formatted(.list(type: .and))
-        return String(localized: "\(detail), \(level). Blocks \(names)")
-    }
-}
-
-/// One kind of thing blocking keeps off the page, as a small chip: Crest blue
-/// while the site blocks it, muted while the site allows it.
-private struct SiteControlsBlockChip: View {
-    let title: LocalizedStringResource
-    let symbol: String
-    let isActive: Bool
-
-    @Environment(\.siteControlsMetrics) private var metrics
-
-    var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: symbol)
-                .imageScale(.small)
-            Text(title)
-                .lineLimit(1)
-        }
-        .font(metrics.tileFont)
-        .foregroundStyle(isActive ? CrestBrandTheme.accentText : .secondary)
-        .padding(.horizontal, 7)
-        .frame(height: metrics.chipHeight - 4)
-        .background(
-            isActive ? CrestBrandTheme.accent.opacity(CrestOpacity.statusFill) : CrestColor.chromeSurface, in: .capsule
-        )
-        .fixedSize()
+    /// The level the site blocks at, or why it blocks nothing.
+    private func state(_ blocking: SiteContentBlockingSwitch?) -> LocalizedStringResource {
+        guard let blocking else { return "Off in this Space" }
+        return blocking.blocks ? model.blockingLevelTitle : "Off for this site"
     }
 }
 
@@ -171,12 +39,14 @@ struct SiteControlsPageToggles: View {
         let translation = model.page.translation
         let readerIsOn = model.page.readerModeState.isActive
         LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: metrics.toggleColumns), spacing: 6
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: metrics.tileSpacing), count: metrics.toggleColumns),
+            spacing: metrics.tileSpacing
         ) {
             SiteControlsToggleTile(
                 title: "Reader", symbol: "doc.plaintext", isOn: readerIsOn,
                 state: readerIsOn ? "On" : "Off", isEnabled: model.platform.canRun(.toggleReaderMode),
-                identifier: "site-control-reader"
+                identifier: "site-control-reader", command: .toggleReaderMode
             ) { model.platform.run(.toggleReaderMode) }
             SiteControlsToggleTile(
                 title: "Translate", symbol: "translate", isOn: translation.isTranslated,
@@ -200,6 +70,8 @@ struct SiteControlsPageToggles: View {
 
 /// A toggle tile: its symbol in a circle that fills Crest blue while it is
 /// on, its title over its state, and an optional chevron into its options.
+/// Pressing the tile toggles it; one that cannot toggle now dims, and its
+/// chevron still opens its options.
 private struct SiteControlsToggleTile: View {
     let title: LocalizedStringResource
     let symbol: String
@@ -207,6 +79,11 @@ private struct SiteControlsToggleTile: View {
     let state: LocalizedStringResource
     let isEnabled: Bool
     let identifier: String
+    /// The command that toggles the same, whose keys the tooltip shows.
+    var command: BrowserCommand?
+    /// Whether the tile is as wide as Site Controls, which stands its symbol
+    /// beside its title even where tiles stack.
+    var isWide = false
     var more: (() -> Void)?
     let toggle: () -> Void
 
@@ -214,55 +91,48 @@ private struct SiteControlsToggleTile: View {
 
     var body: some View {
         Group {
-            if metrics.stacksToggleTiles {
+            if metrics.stacksToggleTiles && !isWide {
                 // A finger's tile: the symbol over the title and state, as
                 // the Control Center's are, with the options chevron in its
                 // corner.
                 ZStack(alignment: .topTrailing) {
                     toggleButton {
                         VStack(alignment: .leading, spacing: 2) {
-                            symbolCircle
+                            SiteControlsSymbolCircle(symbol: symbol, isOn: isOn)
                             Spacer(minLength: CrestSpacing.small)
                             titles
                         }
-                        .padding(CrestSpacing.small + 2)
+                        .padding(metrics.cardPadding - CrestSpacing.extraSmall)
                         .frame(maxWidth: .infinity, minHeight: metrics.toggleHeight, alignment: .leading)
                     }
                     if let more {
                         moreButton(more)
                             .frame(width: 40, height: 40)
+                            .padding(metrics.cardInset)
                     }
                 }
             } else {
+                let height = isWide ? metrics.wideToggleHeight : metrics.toggleHeight
                 HStack(spacing: 0) {
                     toggleButton {
-                        HStack(spacing: CrestSpacing.small) {
-                            symbolCircle
+                        HStack(spacing: CrestSpacing.small + 2) {
+                            SiteControlsSymbolCircle(symbol: symbol, isOn: isOn)
                             titles
                         }
-                        .padding(.horizontal, CrestSpacing.small)
-                        .frame(maxWidth: .infinity, minHeight: metrics.toggleHeight)
+                        .padding(.leading, metrics.cardPadding - CrestSpacing.extraSmall)
+                        .padding(.trailing, more == nil ? metrics.cardPadding - CrestSpacing.extraSmall : 0)
+                        .frame(maxWidth: .infinity, minHeight: height)
                     }
                     if let more {
-                        Divider()
-                            .frame(height: metrics.toggleHeight * 0.55)
-                        moreButton(more)
-                            .frame(width: 26, height: metrics.toggleHeight)
+                        SiteControlsOptionsButton(
+                            height: height, label: Text("\(String(localized: title)) Options"),
+                            identifier: "\(identifier)-options", action: more)
                     }
                 }
             }
         }
-        .opacity(isEnabled ? 1 : CrestOpacity.disabledControl + 0.13)
-        .crestHoverSurface(
-            isSelected: isOn, cornerRadius: CrestRadius.compact, showsRestingSurface: true)
-    }
-
-    private var symbolCircle: some View {
-        Image(systemName: symbol)
-            .font(.system(size: metrics.glyphSize * 0.75, weight: .semibold))
-            .foregroundStyle(isOn ? Color.white : .primary)
-            .frame(width: metrics.toggleSymbolSize, height: metrics.toggleSymbolSize)
-            .background(isOn ? CrestBrandTheme.accent : CrestColor.chromeSurface, in: .circle)
+        .crestHoverSurface(cornerRadius: metrics.cardRadius)
+        .siteControlsCard()
     }
 
     private var titles: some View {
@@ -270,7 +140,7 @@ private struct SiteControlsToggleTile: View {
             Text(title)
                 .font(metrics.rowFont.weight(.semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
             Text(state)
                 .font(metrics.tileFont)
                 .foregroundStyle(isOn ? CrestBrandTheme.accentText : .secondary)
@@ -279,13 +149,22 @@ private struct SiteControlsToggleTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func toggleButton(@ViewBuilder label: () -> some View) -> some View {
+    @ViewBuilder private func toggleButton(@ViewBuilder label: () -> some View) -> some View {
+        if let command {
+            plainToggleButton(label: label).commandHelp(command, titled: String(localized: title))
+        } else {
+            plainToggleButton(label: label)
+        }
+    }
+
+    private func plainToggleButton(@ViewBuilder label: () -> some View) -> some View {
         Button(action: toggle) {
             label()
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : CrestOpacity.disabledControl + 0.13)
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(state))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -298,9 +177,54 @@ private struct SiteControlsToggleTile: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
         }
-        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: CrestRadius.compact))
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: metrics.rowRadius))
         .accessibilityLabel(Text("\(String(localized: title)) Options"))
         .accessibilityIdentifier("\(identifier)-options")
+    }
+}
+
+/// A card's symbol in a circle, which fills Crest blue while what it stands
+/// for is on or waits on the person.
+struct SiteControlsSymbolCircle: View {
+    let symbol: String
+    let isOn: Bool
+
+    @Environment(\.siteControlsMetrics) private var metrics
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: metrics.toggleSymbolSize * 0.46, weight: .semibold))
+            .foregroundStyle(isOn ? Color.white : .primary)
+            .frame(width: metrics.toggleSymbolSize, height: metrics.toggleSymbolSize)
+            .background(isOn ? CrestBrandTheme.accent : CrestColor.chromeSurface, in: .circle)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The chevron at a card's trailing edge that opens the card's page, past a
+/// hairline, its hover surface just inside the card's corners.
+private struct SiteControlsOptionsButton: View {
+    let height: CGFloat
+    let label: Text
+    let identifier: String
+    let action: () -> Void
+
+    @Environment(\.siteControlsMetrics) private var metrics
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Divider()
+                .frame(height: height * 0.5)
+            Button(action: action) {
+                CrestFormDisclosureChevron()
+                    .frame(width: 28, height: height - metrics.cardInset * 2)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: metrics.rowRadius))
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier)
+            .padding(metrics.cardInset)
+        }
     }
 }
 
@@ -325,7 +249,7 @@ struct SiteControlsZoomRow: View {
                         .contentShape(.capsule)
                 }
                 .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: (metrics.chipHeight - 2) / 2))
-                .help("Actual Size")
+                .commandHelp(.actualSize)
                 .accessibilityLabel(Text("Page zoom \(model.zoomLabel)"))
                 .accessibilityHint("Returns the page to its actual size")
                 stepperButton("plus", label: "Zoom In", command: .zoomIn)
@@ -336,12 +260,10 @@ struct SiteControlsZoomRow: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Page Zoom")
         }
-        .padding(.leading, CrestFormRowButtonStyle.reach)
         .accessibilityIdentifier("site-control-zoom")
     }
 
-    private func stepperButton(_ symbol: String, label: LocalizedStringResource, command: ShortcutCommand) -> some View
-    {
+    private func stepperButton(_ symbol: String, label: LocalizedStringResource, command: BrowserCommand) -> some View {
         Button {
             model.platform.run(command)
         } label: {
@@ -352,13 +274,14 @@ struct SiteControlsZoomRow: View {
         }
         .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: (metrics.chipHeight - 2) / 2))
         .disabled(!model.platform.canRun(command))
+        .commandHelp(command, titled: String(localized: label))
         .accessibilityLabel(Text(label))
     }
 }
 
 /// The rows that show their value and open the rest: Permissions, Opens in
-/// where there is more than one engine, Site Data, Downloads and More
-/// Actions.
+/// where there is more than one engine, Site Data, Downloads, Extensions
+/// where the page's engine has them, and More Actions.
 struct SiteControlsValueRows: View {
     let model: SiteControlsModel
 
@@ -388,13 +311,16 @@ struct SiteControlsValueRows: View {
                 model.openDownloads()
             }
             .accessibilityIdentifier(downloadsIdentifier)
+            if model.platform.offersExtensions {
+                SiteControlsRow("Extensions", symbol: "puzzlepiece.extension") { model.open(.extensions) }
+                    .accessibilityIdentifier("site-control-extensions")
+            }
             SiteControlsRow("More Actions", symbol: "ellipsis.circle", value: "\(model.moreActions.count)") {
                 model.isEditingActions = false
                 model.open(.actions)
             }
             .accessibilityIdentifier("site-control-more-actions")
         }
-        .padding(.horizontal, CrestFormRowButtonStyle.reach)
     }
 
     /// The Downloads row's identifier, the one iPhone and iPad gave the
@@ -470,7 +396,7 @@ private struct SiteControlsEngineRow: View {
             .menuIndicator(.hidden)
             .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: 6))
             .fixedSize()
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             .accessibilityLabel(Text("Opens in \(choice.current.title)"))
             .accessibilityIdentifier("site-engine-picker")
         }

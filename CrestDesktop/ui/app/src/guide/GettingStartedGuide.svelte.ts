@@ -6,6 +6,7 @@ import {
     OpenTab,
     PracticeAction,
     ShowTab,
+    TabOpening,
     TabPlacement,
     TabSurface,
 } from "@crest/contracts";
@@ -43,6 +44,7 @@ export class GettingStartedGuide {
     private opening = 0;
     private pending = Promise.resolve();
     private closed = false;
+    private stopWatchingTab: (() => void) | null = null;
 
     /** The live practice session, or null before the first one finishes opening. */
     public practice = $state.raw<PracticeSession | null>(null);
@@ -75,7 +77,7 @@ export class GettingStartedGuide {
     public readonly nextChapterTitle: string = GuideLabel.nextChapter.text;
 
     /** Footer note explaining that practice edits stay in the example Space. */
-    public readonly footerNote: string;
+    public readonly footerNote: string = GuideLabel.practiceIsolationNote.text;
 
     /** Footer note on the final chapter explaining where the guide stays. */
     public readonly staysInSavedTabsNote: string = GuideLabel.staysInSavedTabs.text;
@@ -90,31 +92,14 @@ export class GettingStartedGuide {
         return GuideLesson.named(this.lesson.nextName) ?? null;
     }
 
-    /** Title of the current lesson for this platform. */
-    public get lessonTitle(): string {
-        return this.base.platform.usesTouchGuide ? this.lesson.touchTitle : this.lesson.title;
-    }
-
-    /** Description of the current lesson for this platform. */
+    /** Description of the current lesson, naming Alt where it names a modifier key. */
     public get lessonDetail(): string {
-        if (this.base.platform.usesTouchGuide) return this.lesson.touchDetail;
-        if (this.base.platform.usesOptionKey) return this.lesson.detail;
         return this.lesson.altKeyDetail ?? this.lesson.detail;
-    }
-
-    /** Action buttons for the current lesson on this platform. */
-    public get lessonActions(): readonly PracticeAction[] {
-        return this.base.platform.usesTouchGuide ? this.lesson.touchActions : this.lesson.actions;
     }
 
     /** Whether the current lesson's action buttons group side-by-side inside one container. */
     public get groupsLessonActions(): boolean {
-        return this.lessonActions.length > 1;
-    }
-
-    /** Hint shown instead of action buttons on this platform, or null. */
-    public get lessonHint(): string | null {
-        return this.base.platform.usesTouchGuide ? null : this.lesson.pointerHint;
+        return this.lesson.actions.length > 1;
     }
 
     /** Button label for advancing past the current lesson. */
@@ -128,9 +113,6 @@ export class GettingStartedGuide {
 
     public constructor(base: Session) {
         this.base = base;
-        this.footerNote = base.platform.usesTouchGuide
-            ? GuideLabel.touchPracticeIsolationNote.text
-            : GuideLabel.practiceIsolationNote.text;
         void this.openPractice();
     }
 
@@ -145,17 +127,23 @@ export class GettingStartedGuide {
         const guide = new GettingStartedGuide(session);
         GettingStartedGuide.guides.set(tabId, guide);
         residentNativeTabs.add(tabId);
-        const stop = session.core.state.subscribe(() => {
+        guide.stopWatchingTab = session.core.state.subscribe(() => {
             const workspace = session.core.state.workspaces.get(session.workspaceId);
             const holds =
                 workspace && [...workspace.spaces.values()].some((space) => space.tabs.some((tab) => tab.id === tabId));
-            if (holds) return;
-            stop();
-            GettingStartedGuide.guides.delete(tabId);
-            residentNativeTabs.delete(tabId);
-            guide.close();
+            if (!holds) GettingStartedGuide.release(tabId);
         });
         return guide;
+    }
+
+    /** Releases the guide and its practice session when the tab is put away or removed. */
+    public static release(tabId: string): void {
+        const guide = GettingStartedGuide.guides.get(tabId);
+        if (!guide) return;
+        guide.stopWatchingTab?.();
+        GettingStartedGuide.guides.delete(tabId);
+        residentNativeTabs.delete(tabId);
+        guide.close();
     }
 
     /**
@@ -183,8 +171,7 @@ export class GettingStartedGuide {
                           placement: TabPlacement.saved,
                           afterTabId: null,
                           shows: true,
-                          placesAsNewTab: false,
-                          savesInSavedFolder: false,
+                          opening: TabOpening.beside,
                       }),
             )
             .catch(() => undefined);
@@ -202,16 +189,6 @@ export class GettingStartedGuide {
     /** Two-digit chapter number label for `option`. */
     public chapterNumberText(option: GuideChapter): string {
         return String(option.number).padStart(2, "0");
-    }
-
-    /** Platform-appropriate title for `action`. */
-    public actionTitle(action: PracticeAction): string {
-        return this.base.platform.usesTouchGuide ? action.touchTitle : action.title;
-    }
-
-    /** Platform-appropriate SF Symbol for `action`. */
-    public actionSymbol(action: PracticeAction): string {
-        return this.base.platform.usesTouchGuide ? action.touchSymbol : action.symbol;
     }
 
     /** Stable test identifier for `action`. */

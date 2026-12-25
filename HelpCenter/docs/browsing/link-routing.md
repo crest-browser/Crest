@@ -1,11 +1,15 @@
 ---
 title: Route links to the right Space
-description: Build URL rules that send external links to a chosen Crest Space.
+description: Build URL rules that send matching links to a chosen Crest Space.
 slug: /link-routing
 keywords: [link routing, URL rules, external links, Space]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Route links to the right Space
+
+<HelpVideo id="yJtLZ0Fpbgs" title="Walkthrough: Route links to the right Space" />
 
 Link Routing sends matching links opened from other apps to a specific Space before the normal external-link destination is considered.
 
@@ -16,6 +20,7 @@ Link Routing sends matching links opened from other apps to a specific Space bef
 3. Enter a URL pattern.
 4. Choose **Contains** or **Is Exactly**.
 5. Choose the destination Space.
+6. Turn on **Include internal links** to also route links opened from the command palette and links clicked in Chromium pages.
 
 Routes are evaluated from top to bottom. Reorder them when a narrow rule should win before a broad one.
 
@@ -30,5 +35,5 @@ Start with the smallest meaningful domain or URL fragment, test a link from anot
 
 Routing runs before the default **Links from other apps** choice. If no rule matches, Crest uses Quick Window, Most Recent Space, or the Chosen Space according to that default.
 
-A route targeting a protected Private Space is hidden until that Space is unlocked. This prevents its URL patterns and destination identity from leaking through Settings.
+A route targeting a locked Space is hidden until that Space is unlocked. This prevents its URL patterns and destination identity from leaking through Settings.
 

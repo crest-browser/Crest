@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A compact window's command palette, grown out of its address bar at the
-/// bottom of the screen: the address stays the input line and the results
-/// rise above the bar, the best match nearest it.
+/// A compact window's command palette, grown out of its address bar: the
+/// address stays the input line, and the results rise above a bar at the
+/// page's bottom or fall below one at its top, the best match nearest it.
 struct MobileCompactCommandPaletteLayer: View {
     // MARK: - Types
 
@@ -19,11 +19,12 @@ struct MobileCompactCommandPaletteLayer: View {
 
     @Binding var mode: BrowserCommandPaletteMode?
     let browser: BrowserStore
-    let pageID: UUID?
     let didCommit: () -> Void
     let commands: BrowserCommandPaletteCommandRegistry?
     let isSourceAvailable: (BrowserTabRuntimeAssignment) -> Bool
     let fieldFrame: CGRect?
+    /// The edge of the page the address bar stands at.
+    let edge: BarEdge
     /// The namespace in which the palette grows out of the address bar.
     let morphNamespace: Namespace.ID
 
@@ -37,11 +38,10 @@ struct MobileCompactCommandPaletteLayer: View {
                 initialQuery: mode.initialQuery,
                 commands: commands,
                 surface: .compact,
-                pageID: pageID,
                 didCommit: didCommit,
                 isSourceAvailable: isSourceAvailable,
                 dismiss: { self.mode = nil },
-                presentation: .rising,
+                presentation: edge == .top ? .droppingAcross : .rising,
                 morphNamespace: morphNamespace,
                 fieldFrame: fieldFrame
             )

@@ -1,15 +1,19 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DesignGlyph, PeekLabel, ShortcutCommand } from "@crest/contracts";
+    import { BrowserCommand, DesignGlyph, PeekLabel } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { CommandPalette } from "../palette/CommandPalette";
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+    import DeveloperPage from "../shell/DeveloperTools/DeveloperPage.svelte";
     import EmbeddedPage from "../shell/EmbeddedPage.svelte";
+    import FullscreenDisclosure from "../shell/FullscreenDisclosure.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
-    import PageFailureView from "../shell/PageFailure/PageFailureView.svelte";
+    import { NoticesModel } from "../shell/NoticesModel.svelte";
+    import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
@@ -30,14 +34,25 @@
         untrack(() => session),
         untrack(() => menuLayer),
     );
+    const notices = new NoticesModel({
+        get shell() {
+            return model.shell;
+        },
+        get core() {
+            return session.core;
+        },
+    });
     const space = $derived(model.space);
     const palette = $derived(model.palette.model);
 </script>
 
+<svelte:window onkeydowncapture={(event) => model.fullscreen.exitOnEscape(event)} />
+
 <div
     class="quick-window"
+    class:page-fullscreen={model.fullscreen.active}
     role="dialog"
-    aria-label={ShortcutCommand.newQuickWindow.title}
+    aria-label={BrowserCommand.newQuickWindow.title}
     tabindex="-1"
     {@attach SurfaceFocus.hold(false)}
     class:reads-light={model.readsLight}
@@ -45,7 +60,6 @@
     class:borderless={model.borderless}
     style:--chrome-accent={model.accent}
     style:--quick-page-inset={model.pageInset}
-    style:--quick-page-seam={model.pageSeam}
     onpointerdown={() => model.recordActivity()}
     onkeydown={() => model.recordActivity()}
 >
@@ -81,11 +95,9 @@
         >
             <button
                 class="peek-open-in"
-                aria-label={model.destinationHelp}
-                {...{ "aria-description": model.destination }}
-                title={model.destinationHelp}
                 disabled={!model.canKeep}
                 onclick={() => model.keepHere()}
+                {@attach CommandTooltip.of(() => ({ title: model.destinationHelp }))}
             >
                 {#if space}
                     <SpaceIdentityIcon
@@ -93,11 +105,12 @@
                         branding={space.settings.look}
                         paint={space.settings.paint}
                         size={DesignGlyph.paletteIntent.size}
+                        takesTextColor
                     />
                 {:else}
-                    <SymbolIcon name="eyeglasses" size={DesignGlyph.paletteResult.size} />
+                    <SymbolIcon name="square.grid.2x2" size={DesignGlyph.paletteIntent.size} />
                 {/if}
-                <span class="quick-destination-title">{model.destinationHelp}</span>
+                <span class="quick-destination-title">{model.destinationTitle}</span>
             </button>
             {#if space}
                 <span class="peek-destination-separator" aria-hidden="true"></span>
@@ -106,9 +119,9 @@
                     aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
-                    title={PeekLabel.openInAnotherSpace.text}
                     disabled={!model.canKeep}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
+                    {@attach CommandTooltip.of(() => ({ title: PeekLabel.openInAnotherSpace.text }))}
                 >
                     <SymbolIcon name="chevron.down" size={DesignGlyph.menuAccessory.size} />
                 </button>
@@ -117,14 +130,26 @@
         <WindowControls shell={model.shell} />
     </header>
     <div class="quick-page" bind:this={model.pageHost}>
-        {#if !model.failureReplacesPage}
-            <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+        {#if model.pageId}
+            {#key model.pageId}
+                <DeveloperPage
+                    {session}
+                    pageId={model.pageId}
+                    active={true}
+                    failure={model.failure}
+                    commands={model}
+                    menus={model.menus}
+                >
+                    {#snippet surface(fixedViewport)}
+                        {#if !model.failureReplacesPage}
+                            <EmbeddedPage {session} pageId={model.pageId} passive={false} {fixedViewport} />
+                        {/if}
+                    {/snippet}
+                </DeveloperPage>
+            {/key}
         {/if}
         {#if model.still.image}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />
-        {/if}
-        {#if model.failure}
-            <PageFailureView subject={model.failure} passive={false} />
         {/if}
         {#if model.shareSources.offer}
             {#key model.shareSources.offer.shareId}
@@ -137,8 +162,9 @@
             {/key}
         {/if}
     </div>
+    <QuestionSheets questions={model.questions} />
     <div class="quick-overlay">
-        <Notices shell={model.shell} core={session.core} />
+        <Notices model={notices} />
     </div>
     {#if palette}
         <CommandPalette
@@ -148,6 +174,7 @@
             tabs={space?.tabs ?? []}
         />
     {/if}
+    <FullscreenDisclosure fullscreen={model.fullscreen} />
 </div>
 
 <style>
@@ -223,12 +250,36 @@
         margin: var(--crest-space-small) var(--quick-page-inset) var(--quick-page-inset);
         overflow: hidden;
         border-radius: var(--page-corner);
-        box-shadow: 0 0 0 var(--quick-page-seam) var(--crest-divider);
+        box-shadow: var(--crest-elevation-page);
         -webkit-app-region: no-drag;
     }
 
     .borderless .quick-page {
         border-radius: 0;
+        box-shadow: none;
+    }
+
+    @media (forced-colors: active) {
+        .quick-window:not(.borderless) .quick-page {
+            outline: 1px solid CanvasText;
+        }
+
+        .quick-window :global(.palette-layer .palette-card) {
+            outline: none !important;
+        }
+
+        .quick-window :global(.palette-glass) {
+            visibility: visible;
+            background: Canvas;
+            outline: 1px solid CanvasText;
+            outline-offset: -1px;
+            backdrop-filter: none;
+        }
+
+        .quick-window :global(.palette-card:has(.palette-input input:focus) .palette-glass) {
+            outline: var(--keyboard-focus-width) solid Highlight;
+            outline-offset: calc(-1 * var(--keyboard-focus-width));
+        }
     }
 
     .quick-still {

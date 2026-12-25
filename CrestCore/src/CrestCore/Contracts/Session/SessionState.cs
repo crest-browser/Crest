@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+
 using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
@@ -18,6 +21,11 @@ public sealed record SessionState(
     /// The most Spaces a session holds.
     internal const int MaximumSpaces = 64;
 
+    /// Caches merged group histories per immutable session snapshot so repeated
+    /// command palette queries over a grouped Space reuse the same list and its
+    /// `AddressIndex` cache.
+    private static readonly ConditionalWeakTable<SessionState, ConcurrentDictionary<Guid, IReadOnlyList<HistoryEntryState>>> MergedGroupHistories = new();
+
     #endregion
 
     #region Variables
@@ -32,6 +40,19 @@ public sealed record SessionState(
         get;
         init => field = [.. value];
     } = [.. SpaceDeletions];
+
+    /// The groups the Spaces form, in order.
+    [Resolved]
+    public IReadOnlyList<SpaceGroupState> SpaceGroups => [.. Groups.Select(group => group.Published(IsPrivate))];
+
+    /// Whether the session is a private workspace's, whose Spaces never share.
+    /// The workspace says so as it opens, and nothing stores it.
+    internal bool IsPrivate { get; init; }
+
+    /// The Spaces this process may not show, which the workspace says as it
+    /// publishes the session, and nothing stores; null for a session no
+    /// workspace publishes.
+    internal IReadOnlySet<Guid>? LockedSpaceIds { get; init; }
 
     #endregion
 
@@ -51,6 +72,10 @@ public sealed record SessionState(
     internal SpaceDeletionState? PendingDeletion(Guid spaceId) =>
         SpaceDeletions.FirstOrDefault(deletion => deletion.SpaceId == spaceId);
 
+    /// Spaces whose predecessors must finish handing over their records before they can be erased.
+    internal HashSet<Guid> PendingHandoverDestinations() =>
+        SpaceDeletions.Select(deletion => deletion.SuccessorId).OfType<Guid>().ToHashSet();
+
     /// The deletion of `space` under `operationId`: it erases the Space's own
     /// profile and the one it browses with, but none that a Space staying
     /// after it and the Spaces `alsoLeaving` names browses with.
@@ -64,8 +89,8 @@ public sealed record SessionState(
     /// The Spaces this device is deleting, which every rule leaves as they are.
     internal HashSet<Guid> DeletingSpaceIds => [.. SpaceDeletions.Select(deletion => deletion.SpaceId)];
 
-    /// The groups of the Spaces, in order; see `SpaceGroup`.
-    internal IReadOnlyList<SpaceGroup> Groups => SpaceGroup.Of(Spaces, DeletingSpaceIds);
+    /// The groups of the Spaces, in order; see `SpaceGroups`.
+    internal IReadOnlyList<SpaceGroup> Groups => new SpaceGroups(Spaces, DeletingSpaceIds).All;
 
     /// The session with `edited` in place of its Space, and `setting` copied
     /// from it to every other Space of its group; see `GroupSetting`.
@@ -89,34 +114,31 @@ public sealed record SessionState(
     internal SessionState HandingOver(SpaceGroup group, SpaceState successor, DateTimeOffset now) {
         var handed = Replacing([.. group.HandedTo(successor, now)]);
         HashSet<Guid> pending = [.. DeletingSpaceIds, group.Primary.Id];
-        return handed with { Spaces = SpaceGroup.Regrouped(handed.Spaces, pending) };
+        return handed with { Spaces = new SpaceGroups(handed.Spaces, pending).Regrouped() };
     }
 
     /// The group that holds the Space `spaceId` names, or null when none does.
     internal SpaceGroup? GroupOf(Guid spaceId) => Groups.FirstOrDefault(group => group.Members.Any(member => member.Id == spaceId));
 
-    /// The order of every Space with `spaceId` moved one place by `step`,
-    /// back for -1 and on for +1, or null when it cannot move that way, as the
-    /// Mac's `BrowserSpaceOrderActions` moves it: a primary moves its whole
-    /// group past the next group, a Sub-Space moves among its group's other
-    /// Sub-Spaces, and a Space being deleted moves nowhere and keeps its place
-    /// at the end.
-    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, int step) {
+    /// The order of every Space with `spaceId` moved one place in `direction`,
+    /// or null when it cannot move that way: a primary moves its whole group
+    /// past the next group, a Sub-Space moves among its group's other
+    /// Sub-Spaces, and a Space being deleted moves nowhere, at the end unless
+    /// it still leads its group.
+    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, AdjacentDirection direction) {
         if (PendingDeletion(spaceId) is not null) return null;
         var groups = Groups.Select(group => group.Members.Select(member => member.Id).ToList()).ToList();
         int groupIndex = groups.FindIndex(group => group.Contains(spaceId));
         if (groupIndex < 0) return null;
         int member = groups[groupIndex].IndexOf(spaceId);
         if (member > 0) {
-            int target = member + step;
-            if (target <= 0 || target >= groups[groupIndex].Count) return null;
+            if (direction.Within(member, groups[groupIndex].Count) is not (> 0 and var target)) return null;
             (groups[groupIndex][member], groups[groupIndex][target]) = (groups[groupIndex][target], groups[groupIndex][member]);
         } else {
-            int target = groupIndex + step;
-            if (target < 0 || target >= groups.Count) return null;
+            if (direction.Within(groupIndex, groups.Count) is not { } target) return null;
             (groups[groupIndex], groups[target]) = (groups[target], groups[groupIndex]);
         }
-        return [.. groups.SelectMany(group => group), .. Spaces.Select(space => space.Id).Where(id => PendingDeletion(id) is not null)];
+        return [.. groups.SelectMany(group => group).Union(Spaces.Select(space => space.Id))];
     }
 
     /// `spaces` in runs of consecutive Spaces that share a group, in the order
@@ -175,6 +197,28 @@ public sealed record SessionState(
     /// when the session holds none.
     internal SpaceState? ViewedSpace(Guid id) => Space(id) is { } space ? Viewed(space) : null;
 
+    /// The shared-pin view the read model shows, with local records still
+    /// owned by their original Space.
+    internal SharedPinSidebar? SharedPinsOf(SpaceState space) {
+        var view = Viewed(space);
+        return view.ViewsPinsOf is null ? null : new(view.Tabs, view.Sidebar);
+    }
+
+    /// Whether this process may not show `space`, and whether this device is
+    /// deleting it. Until a workspace says which Spaces are locked, one that
+    /// asks for authentication is.
+    internal SpaceAvailability Availability(SpaceState space) =>
+        new(LockedSpaceIds?.Contains(space.Id) ?? space.Settings.RequiresAuthentication, PendingDeletion(space.Id) is not null);
+
+    /// A Space's stored records, whether it may be shown and, when it shares
+    /// pins, its sidebar view.
+    internal SpaceState Presenting(SpaceState space) =>
+        space with { PublishedAvailability = Availability(space), PublishedSharedPins = SharedPinsOf(space) };
+
+    /// The workspace snapshot a reader opens, with each Space's availability
+    /// and shared sidebar ready to display.
+    internal SessionState Presented() => this with { Spaces = [.. Spaces.Select(Presenting)] };
+
     /// The Space that keeps what `space` records, such as the visits its pages
     /// make: the primary of its group, which owns the group's records, or the
     /// Space itself.
@@ -186,13 +230,19 @@ public sealed record SessionState(
     /// joined. A Space on its own holds its own.
     internal IReadOnlyList<HistoryEntryState> GroupHistory(SpaceState space) {
         if (GroupOf(space.Id) is not { SubSpaces.Count: > 0 } group) return space.History;
-        return [.. group.Members.Where(member => PendingDeletion(member.Id) is null).SelectMany(member => member.History)
-            .OrderByDescending(entry => entry.LastVisitedAt)];
+        var cache = MergedGroupHistories.GetOrCreateValue(this);
+        return cache.GetOrAdd(group.Primary.Id, _ => SpaceState.Adopt(
+            [.. group.Members.Where(member => PendingDeletion(member.Id) is null).SelectMany(member => member.History)
+                .OrderByDescending(entry => entry.LastVisitedAt)]));
     }
 
     /// `space` as a search over it reads it: as its sidebar shows it, with the
     /// history of its whole group. Never stored.
-    internal SpaceState Searched(SpaceState space) => Viewed(space) with { History = GroupHistory(space) };
+    internal SpaceState Searched(SpaceState space) {
+        var viewed = Viewed(space);
+        var history = GroupHistory(space);
+        return ReferenceEquals(viewed.History, history) ? viewed : viewed with { History = history };
+    }
 
     /// The Spaces an import may join: none over a first launch's disposable
     /// Spaces, and never one going away.
@@ -254,6 +304,67 @@ public sealed record SessionState(
         if (gone.Count == 0) return [];
         var kept = Spaces.SelectMany(space => space.Folders).Select(folder => folder.Id).ToHashSet();
         return [.. gone.Where(id => !kept.Contains(id))];
+    }
+
+    #endregion
+
+    #region Actions - Rebasing
+
+    /// This session with each Space reusing what it shares with the Space of
+    /// its identity `held` holds, and `held`'s preferences when they are
+    /// equal, so what a merge left as it was stays the same object and costs
+    /// nothing to stage, publish or save; see `SpaceState.Reusing`.
+    internal SessionState Reusing(SessionState held) {
+        var before = new Dictionary<Guid, SpaceState>(held.Spaces.Count);
+        foreach (var space in held.Spaces) before.TryAdd(space.Id, space);
+        return this with {
+            Spaces = [.. Spaces.Select(space => before.TryGetValue(space.Id, out var old) ? space.Reusing(old) : space)],
+            AppPreferences = AppPreferences == held.AppPreferences ? held.AppPreferences : AppPreferences
+        };
+    }
+
+    /// This session, which a merge made from `basis`, with the edits that
+    /// turned `basis` into `edited` while the merge computed, so the merge
+    /// need not compute again; see `SpaceState.Rebased`. Null when they
+    /// cannot be carried, as when they add, remove or move a Space, change
+    /// something the merge changed too, or would bring back an item the merge
+    /// removed, as a tab another device deleted that was archived, or moved to
+    /// another Space, meanwhile.
+    internal SessionState? Rebased(SessionState basis, SessionState edited) {
+        if (ReferenceEquals(basis, edited)) return this;
+        if (!new SyncRebase<Guid?>(DefaultSpaceId, basis.DefaultSpaceId, edited.DefaultSpaceId).TryCarry(out var defaultSpace)
+            || !new SyncRebase<Guid?>(DisposableSeedMarker, basis.DisposableSeedMarker, edited.DisposableSeedMarker).TryCarry(out var seed)
+            || !new SyncRebase<AppPreferences?>(AppPreferences, basis.AppPreferences, edited.AppPreferences).TryCarry(out var preferences)
+            || new SyncListRebase<SpaceDeletionState>(SpaceDeletions, basis.SpaceDeletions, edited.SpaceDeletions, deletion => deletion.Id)
+                .Carried() is not { } deletions
+            || !basis.Spaces.Select(space => space.Id).SequenceEqual(edited.Spaces.Select(space => space.Id)))
+            return null;
+        var spaces = Spaces.ToList();
+        var placed = new HashSet<Guid>();
+        for (int index = 0; index < basis.Spaces.Count; index++) {
+            var (before, after) = (basis.Spaces[index], edited.Spaces[index]);
+            if (ReferenceEquals(before, after)) continue;
+            int position = spaces.FindIndex(space => space.Id == after.Id);
+            if (position < 0 || spaces[position].Rebased(before, after) is not { } space) return null;
+            spaces[position] = space;
+            placed.UnionWith(after.PlacedSince(before));
+        }
+        if (defaultSpace is { } launch && spaces.All(space => space.Id != launch)) return null;
+        if (placed.Count > 0) {
+            // Only a Space the merge changed can have lost an item to it; a merge keeps the others as they were.
+            var kept = basis.Spaces.ToHashSet(ReferenceEqualityComparer.Instance);
+            var made = Spaces.ToHashSet(ReferenceEqualityComparer.Instance);
+            var held = Spaces.Where(space => !kept.Contains(space)).SelectMany(space => space.ItemIds()).ToHashSet();
+            if (basis.Spaces.Where(space => !made.Contains(space)).SelectMany(space => space.ItemIds()).Any(id => placed.Contains(id) && !held.Contains(id)))
+                return null;
+        }
+        return this with {
+            Spaces = spaces,
+            DefaultSpaceId = defaultSpace,
+            DisposableSeedMarker = seed,
+            SpaceDeletions = deletions,
+            AppPreferences = preferences
+        };
     }
 
     #endregion

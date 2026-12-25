@@ -2,7 +2,15 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// Coordinates lift lifecycle, landing, and layout projection for one sidebar.
+/// Runs each lift from its start to its drop for one sidebar surface: a
+/// window's sidebar, or the Space manager, which lays out every Space's
+/// sidebar page beside the others as a column. The core aims the lift from
+/// what the registry measured, at the column the pointer is over, so a lift
+/// reorders within its own Space's page and carries across to another's the
+/// same way. The picture holds what the core answered, and the landing what
+/// happens after the drop. Nothing redraws the sidebar once a lift is over, so
+/// every value is stored before it is announced; see
+/// `BrowserStoreFirstObservable`.
 @Observable
 @MainActor
 final class BrowserSidebarReorderState {
@@ -15,109 +23,152 @@ final class BrowserSidebarReorderState {
         let grabOffset: CGSize
         var previewRows: [BrowserSidebarReorderRow] = []
         /// What the lift carries and where the core would let it land, asked
-        /// once as it began; nil for a lift whose plan is asked at its drop.
+        /// once as it began; nil for a lift the core could not plan, which
+        /// aims nowhere and drops nothing.
         var plan: BrowserSidebarLiftPlan? = nil
         /// The rows the lift carries, worked out once as it began, since
         /// every row asks whether it is one of them each time it renders.
         var rowIDs: Set<BrowserSidebarReorderItemID> = []
+        /// The lift as the core carries it, or nil for a lift with no plan.
+        var carried: CarryLift? = nil
+    }
+
+    /// A lift touch input readied, which begins as the pointer moves.
+    private struct StagedLift: Equatable {
+        let item: BrowserSidebarReorderItem
+        let section: BrowserSidebarReorderSection
+        let plan: BrowserSidebarLiftPlan?
     }
 
     // MARK: - Static Variables
 
     /// How long a row ignores its own activation after being dropped.
-    static let activationSuppression: Duration = .milliseconds(250)
+    static let activationSuppression: Duration = .milliseconds(100)
 
     /// Backstop for a provider query that never starts or completes a native drag.
-    static let stagedLiftExpiration = BrowserTabDragState.sessionExpiration
+    static let stagedLiftExpiration = Duration.seconds(30)
 
-    /// Backstop for a landing whose animation or display callback is lost.
-    private static let landingExpiration: Duration = .seconds(1)
-
-    /// Taller blocks use their moving edge when crossing another row.
-    static let movingEdgeProbeMinimumHeight = CrestLayout.sidebarRowHeight * 1.5
-
-    /// A small buffer beyond the visible sidebar before a tab offers a split.
-    static let sidebarExitBuffer: CGFloat = 24
+    /// How long the pointer holds still before the carry counts it as
+    /// resting, and how far it may drift meanwhile.
+    private static let restDelay: Duration = .milliseconds(DesignMotion.carryRestMilliseconds)
+    private static let restStillness = CGFloat(DesignLayout.carryRestStillness)
 
     // MARK: - Variables
 
-    private(set) var lift: Lift?
-    private(set) var pointer: CGPoint = .zero
-    private(set) var resolvedTarget: BrowserSidebarReorderTarget?
-    /// What the person is told of the target the lift is over when the core
-    /// refuses it there, whatever the lift carries; releasing there commits
-    /// nothing.
-    private(set) var constraintMessage: String?
-    var selectionRowsRevision: Int { geometry.selectionRowsRevision }
-    private(set) var layout = BrowserSidebarReorderLayout()
-    private var lastPreviewShape: BrowserTabDragPreviewShape?
-    private(set) var landingPreview: BrowserSidebarFloatingLift?
-    @ObservationIgnored weak var landingPresenter: (any BrowserSidebarLandingPresenter)?
-    @ObservationIgnored private var landingExpirationTask: Task<Void, Never>?
-    @ObservationIgnored private var landingDestination: BrowserSidebarDropReceipt?
-    @ObservationIgnored private var landingRowHeights: [BrowserSidebarReorderItemID: CGFloat] = [:]
-    /// The section order a lift's insertion reads, worked out once per target
-    /// and row registration rather than by every row as it renders.
-    @ObservationIgnored private var insertionOrder: InsertionOrder?
+    /// The window's measured rows and zones, which its views register with.
+    let geometry = BrowserSidebarReorderGeometry()
+    /// What the core last answered for the lift, which the views around it
+    /// draw.
+    let picture = BrowserSidebarCarryPicture()
+    /// The lift last let go, on its way to its slot.
+    let landing: BrowserSidebarLandingFlight
 
-    func landingRevealID(for item: BrowserSidebarReorderItem) -> UUID? {
-        guard let landing = landingPreview?.landing, landing.isRevealing,
-            receivesLanding(item)
-        else { return nil }
-        return landing.id
+    private(set) var lift: Lift? {
+        get { observed(\.liftStorage, as: \.lift) }
+        set { publish(newValue, into: \.liftStorage, as: \.lift) }
     }
-
-    func landingHeight(for item: BrowserSidebarReorderItem) -> CGFloat? {
-        guard landingPreview != nil, receivesLanding(item) else { return nil }
-        return landingRowHeights[item.id]
-    }
-
-    func holdsLandingHeight(for folder: BrowserFolderRuntimeAssignment) -> Bool {
-        landingPreview != nil && landingDestination?.assignment.spaceID == folder.spaceID
-            && landingDestination?.assignment.profileID == folder.profileID
-            && landingRowHeights[.folder(folder.folderID)] != nil
-    }
-
-    func revealLanding(_ id: UUID) {
-        guard landingPreview?.landing?.id == id else { return }
-        landingPreview?.landing?.isRevealing = true
-    }
-
-    func landingRowIsReady(_ id: UUID) {
-        guard landingPreview?.landing?.id == id else { return }
-        landingPresenter?.landingRowIsReady(id)
-    }
-
-    func hidesSource(_ item: BrowserSidebarReorderItem) -> Bool {
-        isLifted(item.id) || (landingPreview?.landing?.isRevealing == false && receivesLanding(item))
-    }
-
-    private func receivesLanding(_ item: BrowserSidebarReorderItem) -> Bool {
-        landingPreview?.landing?.joinsSurface == false && landingDestination?.assignment == item.spaceAssignment
-            && landingDestination?.rows.contains(item.id) == true
-    }
-
-    func finishLanding(_ id: UUID) {
-        guard landingPreview?.landing?.id == id else { return }
-        landingExpirationTask?.cancel()
-        landingExpirationTask = nil
-        landingPreview = nil
-        landingDestination = nil
-        landingRowHeights = [:]
-        landingPresenter?.removeLanding(id)
-    }
-
-    @ObservationIgnored private var verticalDirection: CGFloat = 0
-
-    private let geometry = BrowserSidebarReorderGeometry()
-
+    @ObservationIgnored private var liftStorage: Lift?
     // Staging holds the pager still before native input confirms a moving lift.
-    private var stagedLift:
-        (item: BrowserSidebarReorderItem, section: BrowserSidebarReorderSection, plan: BrowserSidebarLiftPlan?)?
+    private var stagedLift: StagedLift? {
+        get { observed(\.stagedLiftStorage, as: \.stagedLift) }
+        set { publish(newValue, into: \.stagedLiftStorage, as: \.stagedLift) }
+    }
+    @ObservationIgnored private var stagedLiftStorage: StagedLift?
     @ObservationIgnored private var stagedLiftExpirationTask: Task<Void, Never>?
     @ObservationIgnored private let stagedLiftExpiration: Duration
+    @ObservationIgnored private var sessionGeneration: UInt64 = 0
+
+    /// Updated at 120 Hz during a drag without invalidating SwiftUI views; the
+    /// floating preview window and edge autoscroll observe pointer moves
+    /// directly via `addPointerObserver`.
+    @ObservationIgnored private(set) var pointer: CGPoint = .zero
+    @ObservationIgnored private var pointerObservers: [UUID: @MainActor (CGPoint) -> Void] = [:]
+    @ObservationIgnored private var restObservers: [UUID: @MainActor (CGPoint) -> Void] = [:]
+    @ObservationIgnored private var pointerContinuation:
+        (
+            session: BrowserDragSessionToken, update: (CGPoint, Bool) -> Void
+        )?
+    @ObservationIgnored private var lastPointerEvent: (timestamp: TimeInterval, released: Bool)?
+    /// Where the pointer began holding still, whether it has rested there,
+    /// and the wait until it does.
+    @ObservationIgnored private var restAnchor: CGPoint?
+    @ObservationIgnored private var rests = false
+    @ObservationIgnored private var restTask: Task<Void, Never>?
+
+    private(set) var isSuppressingActivation: Bool {
+        get { observed(\.isSuppressingActivationStorage, as: \.isSuppressingActivation) }
+        set { publish(newValue, into: \.isSuppressingActivationStorage, as: \.isSuppressingActivation) }
+    }
+    @ObservationIgnored private var isSuppressingActivationStorage = false
+    @ObservationIgnored private var activationSuppressionTask: Task<Void, Never>?
     /// The clock the drag's recovery deadlines wait on.
     @ObservationIgnored private let clock: any Clock<Duration>
+
+    var isDragging: Bool { lift != nil }
+    var hasLiftInFlight: Bool { lift != nil || stagedLift != nil }
+
+    var suppressesActivation: Bool {
+        isDragging || isSuppressingActivation
+    }
+
+    var sessionToken: BrowserDragSessionToken? {
+        hasLiftInFlight ? BrowserDragSessionToken(generation: sessionGeneration) : nil
+    }
+
+    /// The Space the lift is aimed at: the one whose column the pointer was
+    /// last over, or the lift's own.
+    private var targetSpace: BrowserSpaceRuntimeAssignment? {
+        picture.carry?.aimedSpaceID.flatMap(geometry.space) ?? lift?.item.spaceAssignment
+    }
+
+    /// The lift as something other than the sidebar draws it, still carried
+    /// or on its way to its slot.
+    var liftPreview: BrowserSidebarFloatingLift? {
+        if let flying = landing.preview { return flying }
+        guard let lift else { return nil }
+        let shape = picture.previewShape ?? .row
+        let pinned =
+            shape == .pinnedTile || lift.section.usesGridOrdering
+            ? targetSpace.flatMap(pinnedGeometry(in:)) : nil
+        var previewGrid = pinned?.layout
+        if shape == .pinnedTile, previewGrid?.insertionIndex == nil { previewGrid?.insertionIndex = 0 }
+        let pinnedSize =
+            pinned.flatMap { previewGrid?.frame(for: .gap, in: $0.frame)?.size }
+            ?? BrowserTabDragPreviewLayout.pinnedSize
+        return BrowserSidebarFloatingLift(
+            item: lift.item,
+            shape: shape,
+            progress: shape == .row ? 0 : 1,
+            pointer: pointer,
+            grabOffset: lift.grabOffset,
+            rowWidth: lift.section.usesGridOrdering
+                ? pinned?.frame.width ?? BrowserTabDragPreviewLayout.defaultRowWidth
+                : max(lift.rowSize.width, 1),
+            sourceSize: lift.rowSize,
+            previewRows: lift.previewRows,
+            pinnedTileSize: pinnedSize,
+            sidebarBounds: pinned?.frame,
+            contentIndent: geometry.contentIndent(of: lift.section, in: lift.item.spaceAssignment),
+            constraintMessage: picture.constraintMessage,
+            dropPart: picture.constraintMessage == nil ? picture.tabDropHighlight?.litPart : nil,
+            floatingParts: picture.constraintMessage == nil ? picture.floatingTabDrop : nil
+        )
+    }
+
+    /// Where a lift let go now settles: where the core lands it, or else
+    /// the surface it lands on, such as a Space's segment; a lift with no
+    /// plan settles back where it stood.
+    private var landingFrame: CGRect? {
+        guard let lift else { return nil }
+        guard let carry = picture.carry else {
+            return geometry.frame(ofRow: lift.item.id, in: lift.item.spaceAssignment)
+        }
+        if let landing = carry.landing { return landing.rect }
+        guard let surface = picture.resolvedTarget?.surfaceZone else { return nil }
+        return geometry.frame(of: surface, at: pointer)
+    }
+
+    // MARK: - Initializers
 
     init(
         stagedLiftExpiration: Duration = BrowserSidebarReorderState.stagedLiftExpiration,
@@ -125,29 +176,11 @@ final class BrowserSidebarReorderState {
     ) {
         self.stagedLiftExpiration = stagedLiftExpiration
         self.clock = clock
-    }
-    private(set) var isSuppressingActivation = false
-    // Latch the content host for the drag so its WebView does not change parents repeatedly.
-    private(set) var hasEnteredSplitContent = false
-    var suppressesActivation: Bool {
-        isDragging || isSuppressingActivation
-    }
-    @ObservationIgnored private var activationSuppressionTask: Task<Void, Never>?
-
-    var isDragging: Bool { lift != nil }
-    var hasLiftInFlight: Bool { lift != nil || stagedLift != nil }
-
-    @ObservationIgnored private var sessionGeneration: UInt64 = 0
-
-    var sessionToken: BrowserDragSessionToken? {
-        hasLiftInFlight ? BrowserDragSessionToken(generation: sessionGeneration) : nil
+        landing = BrowserSidebarLandingFlight(clock: clock)
+        geometry.didMoveUnderLift = { [weak self] contentMoved in self?.didMoveUnderLift(contentMoved: contentMoved) }
     }
 
-    @ObservationIgnored private var pointerContinuation:
-        (
-            session: BrowserDragSessionToken, update: (CGPoint, Bool) -> Void
-        )?
-    @ObservationIgnored private var lastPointerEvent: (timestamp: TimeInterval, released: Bool)?
+    // MARK: - Actions - Following the pointer
 
     func retainPointerContinuation(
         session: BrowserDragSessionToken, update: @escaping (CGPoint, Bool) -> Void
@@ -166,288 +199,99 @@ final class BrowserSidebarReorderState {
         continuation.update(point, released)
     }
 
+    func addPointerObserver(_ observer: @escaping @MainActor (CGPoint) -> Void) -> UUID {
+        let id = UUID()
+        pointerObservers[id] = observer
+        return id
+    }
+
+    func removePointerObserver(_ id: UUID) {
+        pointerObservers[id] = nil
+    }
+
+    /// Has `observer` told where the pointer is each time it comes to rest
+    /// with the lift, once the lift has aimed for it.
+    func addRestObserver(_ observer: @escaping @MainActor (CGPoint) -> Void) -> UUID {
+        let id = UUID()
+        restObservers[id] = observer
+        return id
+    }
+
+    func removeRestObserver(_ id: UUID) {
+        restObservers[id] = nil
+    }
+
+    private func notifyPointerObservers() {
+        let current = pointer
+        for observer in pointerObservers.values {
+            observer(current)
+        }
+    }
+
+    // MARK: - Actions - Drawing the rows
+
+    func hidesSource(_ item: BrowserSidebarReorderItem) -> Bool {
+        hidesRow(item.id, in: item.spaceAssignment)
+    }
+
+    /// Whether the row `id` of `space` is out of sight: carried, or waiting
+    /// for the lift landing on it.
+    func hidesRow(_ id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> Bool {
+        isLifted(id) || landing.hides(id, in: space)
+    }
+
     func isLifted(_ id: BrowserSidebarReorderItemID) -> Bool {
         lift?.rowIDs.contains(id) == true
     }
 
-    // MARK: - Geometry registration
-
-    @discardableResult
-    func register(
-        row: BrowserSidebarReorderRow,
-        owner: UUID,
-        scrollRegionID: UUID? = nil,
-        isContentRelative: Bool = false
-    ) -> BrowserSidebarReorderRow {
-        let globalRow = geometry.globalRow(
-            row, scrollRegionID: scrollRegionID, isContentRelative: isContentRelative)
-        // Freeze transformed rows during a lift; accept newly revealed lazy rows.
-        // What a frozen row measures is kept for when the lift ends.
-        guard !isDragging || geometry.row(row.id, in: row.space) == nil else {
-            geometry.hold(
-                row: row, owner: owner, scrollRegionID: scrollRegionID,
-                isContentRelative: isContentRelative)
-            return globalRow
-        }
-        geometry.register(
-            row: row, owner: owner, scrollRegionID: scrollRegionID,
-            isContentRelative: isContentRelative)
-        return globalRow
+    /// The insertion line beside the row `id`, unless it is the one lifted.
+    func indicator(
+        for id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment
+    ) -> BrowserSidebarReorderIndicator? {
+        lift?.item.id == id ? nil : picture.indicator(for: id, in: space)
     }
 
-    func removeRow(_ id: BrowserSidebarReorderItemID, owner: UUID) {
-        geometry.removeRow(id, owner: owner)
-    }
-
-    func register(virtualRun run: BrowserSidebarReorderGeometry.VirtualRowRun) {
-        guard !isDragging || !geometry.hasVirtualRun(for: run.id, in: run.space) else {
-            geometry.hold(virtualRun: run)
-            return
-        }
-        geometry.register(virtualRun: run)
-
-    }
-
-    func updateVirtualRunVisibleIndices(
-        _ visibleIndices: Range<Int>,
-        for id: UUID,
-        in space: BrowserSpaceRuntimeAssignment
-    ) {
-        geometry.updateVirtualRunVisibleIndices(visibleIndices, for: id, in: space)
-    }
-
-    func removeVirtualRun(for id: UUID, in space: BrowserSpaceRuntimeAssignment) {
-        geometry.removeVirtualRun(for: id, in: space)
-    }
-
-    private func registeredRows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderRow] {
-        geometry.registeredRows(in: space)
-    }
-
-    func selectionRows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderRow] {
-        geometry.selectionRows(in: space)
-    }
-
-    func register(
-        zone: BrowserSidebarReorderZone,
-        for id: UUID,
-        sidebarViewportID: UUID? = nil,
-        scrollRegionID: UUID? = nil,
-        isContentRelative: Bool = false
-    ) {
-        guard !isDragging || geometry.zones[id] == nil else {
-            geometry.hold(
-                zone: zone, for: id, sidebarViewportID: sidebarViewportID, scrollRegionID: scrollRegionID,
-                isContentRelative: isContentRelative)
-            return
-        }
-        geometry.register(
-            zone: zone, for: id, sidebarViewportID: sidebarViewportID, scrollRegionID: scrollRegionID,
-            isContentRelative: isContentRelative)
-    }
-
-    func register(scrollContentOrigin origin: CGPoint, for id: UUID) {
-        geometry.register(scrollContentOrigin: origin, for: id)
-    }
-
-    /// Where the scroll viewport `id` names shows its rows, the part of them
-    /// a click can reach.
-    func scrollRegionFrame(for id: UUID) -> CGRect? { geometry.scrollRegions[id] }
-
-    /// Where the row of `item` in `space` is now, in the sidebar's global
-    /// space, while it scrolls in the region `scrollRegionID` names; nil while
-    /// no row of it is laid out there.
-    func registeredFrame(
-        of item: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment, scrollRegionID: UUID
-    ) -> CGRect? {
-        guard let registered = geometry.row(item, in: space), registered.scrollRegionID == scrollRegionID else {
-            return nil
-        }
-        return registered.row.frame
-    }
-
-    func register(
-        selectionTarget itemID: BrowserSelectionItemID,
-        in space: BrowserSpaceRuntimeAssignment,
-        frame: CGRect,
-        for id: UUID,
-        sidebarViewportID: UUID? = nil,
-        scrollRegionID: UUID? = nil,
-        isContentRelative: Bool = false
-    ) {
-        geometry.register(
-            selectionTarget: itemID,
-            in: space,
-            frame: frame,
-            for: id,
-            sidebarViewportID: sidebarViewportID,
-            scrollRegionID: scrollRegionID,
-            isContentRelative: isContentRelative
-        )
-    }
-
-    func removeSelectionTarget(for id: UUID) {
-        geometry.removeSelectionTarget(for: id)
-    }
-
-    func selectionItem(
-        at globalPoint: CGPoint,
-        in space: BrowserSpaceRuntimeAssignment
-    ) -> BrowserSelectionItemID? {
-        geometry.selectionItem(at: globalPoint, in: space)
-    }
-
-    func setRowSelectionDisabled(
-        _ disabled: Bool,
-        for itemID: BrowserSidebarReorderItemID,
-        in space: BrowserSpaceRuntimeAssignment,
-        owner: UUID
-    ) {
-        geometry.setRowSelectionDisabled(disabled, for: itemID, in: space, owner: owner)
-    }
-
-    func auxiliaryClickTabID(
-        at globalPoint: CGPoint,
-        in space: BrowserSpaceRuntimeAssignment
-    ) -> UUID? {
-        geometry.auxiliaryClickTabID(at: globalPoint, in: space)
-    }
-
-    func register(sidebarViewport frame: CGRect, for id: UUID) {
-        geometry.register(sidebarViewport: frame, for: id)
-    }
-
-    func removeSidebarViewport(for id: UUID) { geometry.removeSidebarViewport(for: id) }
-
-    func removeZone(for id: UUID) { geometry.removeZone(for: id) }
-    func register(scrollRegionFrame frame: CGRect, for id: UUID) {
-        geometry.register(scrollRegionFrame: frame, for: id)
-        if isDragging { resolveTarget() }
-    }
-
-    func removeScrollRegion(for id: UUID) {
-        geometry.removeScrollRegion(for: id)
-        if isDragging { resolveTarget() }
-    }
-
-    func scrollableContentDidMove(in id: UUID, by offsetY: CGFloat) {
-        guard isDragging, offsetY != 0 else { return }
-        geometry.scrollableContentDidMove(in: id, by: offsetY)
-        refreshLayout()
-        resolveTarget()
-    }
-
-    private var visibleZones: [BrowserSidebarReorderZone] {
-        let pinned = pinnedGeometry
-        var result = geometry.resolvedZones.compactMap { registration -> BrowserSidebarReorderZone? in
-            let projected: CGRect?
-            if let section = registration.zone.target.section, section.usesGridOrdering,
-                let pinned, registration.zone.frame.intersects(pinned.frame)
-            {
-                projected = CGRect(
-                    origin: pinned.frame.origin,
-                    size: CGSize(
-                        width: pinned.frame.width, height: max(pinned.layout.height, pinned.emptyHeight)))
-            } else {
-                projected = layout.frame(for: registration.zone)
-            }
-            guard var frame = projected else { return nil }
-            if let regionID = registration.scrollRegionID {
-                guard let viewport = geometry.scrollRegions[regionID] else { return nil }
-                frame = frame.intersection(viewport)
-            }
-            if let viewportID = registration.sidebarViewportID {
-                guard let viewport = geometry.sidebarViewports[viewportID] else { return nil }
-                frame = frame.intersection(viewport)
-                guard !frame.isNull, !frame.isEmpty else { return nil }
-                if registration.zone.target.section != nil {
-                    frame.size.width =
-                        viewport.maxX + Self.sidebarExitBuffer - frame.minX
-                }
-            }
-            guard !frame.isNull, !frame.isEmpty else { return nil }
-            var zone = registration.zone
-            zone.frame = frame
-            return zone
-        }
-        // Synthesize current-tab nesting zones directly from already-measured
-        // current tab rows so rows do not need a second geometry observer.
-        if let lift {
-            for registration in geometry.rows(in: lift.item.spaceAssignment).values {
-                let row = registration.row
-                guard row.parentItemID == nil,
-                    case .tab(let tabID) = row.id,
-                    row.section == .tabs(placement: .current, folderID: nil),
-                    let projected = layout.frame(for: row)
-                else { continue }
-                var frame = BrowserSidebarReorderZone.nestingFrame(for: projected)
-                if let regionID = registration.scrollRegionID {
-                    guard let viewport = geometry.scrollRegions[regionID] else { continue }
-                    frame = frame.intersection(viewport)
-                }
-                guard !frame.isNull, !frame.isEmpty else { continue }
-                result.append(
-                    BrowserSidebarReorderZone(
-                        target: .currentTab(tabID),
-                        frame: frame,
-                        minimumHeight: 0,
-                        supportsTouch: false
-                    )
-                )
-            }
-        }
-        return result
-    }
-
+    /// How `space`'s pinned grid lays out the tiles `ids` while a lift is in
+    /// flight: without the lifted tiles in the Space they leave, and with a
+    /// slot open where a tile is aimed into it, as the core lays them out.
     func pinnedLayout(ids: [BrowserSidebarReorderItemID], in space: BrowserSpaceRuntimeAssignment)
         -> BrowserPinnedTabReorderLayout
     {
-        guard let lift, lift.item.spaceAssignment == space, case .tab = lift.item else {
-            return BrowserPinnedTabReorderLayout(ids: ids)
-        }
-        var result = BrowserPinnedTabReorderLayout(ids: ids, liftedID: lift.item.id)
-        result.liftedIDs = lift.rowIDs
-        if let insertion = resolvedTarget?.kind.insertion, insertion.section.usesGridOrdering,
-            constraintMessage == nil
-        {
-            result.insertionIndex = insertion.index
-        }
+        var result = BrowserPinnedTabReorderLayout(ids: ids)
+        guard let slots = picture.pinSlots[space.spaceID] else { return result }
+        result.liftedIDs = Set(slots.liftedIDs.map(BrowserSidebarReorderItemID.init))
+        if let id = lift?.item.id, result.liftedIDs.contains(id) { result.liftedID = id }
+        result.insertionIndex = slots.insertionIndex
         return result
     }
 
-    private var pinnedGeometry: (layout: BrowserPinnedTabReorderLayout, frame: CGRect, emptyHeight: CGFloat)? {
+    /// `space`'s pinned grid as the lift lays it out, and where it stands,
+    /// which the floating lift takes its tile's size and its bounds from.
+    private func pinnedGeometry(in space: BrowserSpaceRuntimeAssignment)
+        -> (layout: BrowserPinnedTabReorderLayout, frame: CGRect)?
+    {
         guard let lift else { return nil }
-        // The dragged row can leave a recycled run before the grid takes it.
-        let source = frame(ofRow: lift.item.id, in: lift.item.spaceAssignment) ?? layout.sourceFrame
-        guard !source.isEmpty else { return nil }
+        let source = picture.layout?.sourceFrame.rect ?? .zero
+        // The dragged row can leave its list's run of rows before the grid
+        // takes it.
+        let column =
+            space == lift.item.spaceAssignment
+            ? geometry.frame(ofRow: lift.item.id, in: space) ?? source : geometry.column(of: space) ?? source
+        guard !column.isEmpty else { return nil }
         let section = BrowserSidebarReorderSection.tabs(placement: .pinned, folderID: nil)
-        guard let zone = restingZone(for: section, inColumn: source) else { return nil }
-        let ordered = section.rows(from: registeredRows(in: lift.item.spaceAssignment))
-        let emptyHeight = max(zone.minimumHeight, ordered.isEmpty ? zone.frame.height : 0)
+        guard let zone = geometry.restingZone(for: section, in: space, inColumn: column) else { return nil }
+        // The tiles in reading order: along each line, then line by line.
+        let pinned = geometry.registeredRows(in: space).filter { $0.section == section }
+            .sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }.map(\.id)
         return (
-            pinnedLayout(ids: ordered.map(\.id), in: lift.item.spaceAssignment).applyingPreferences(
-                width: zone.frame.width, touch: zone.supportsTouch), zone.frame, emptyHeight
+            zone.pinnedArrangement.arranging(
+                pinnedLayout(ids: pinned, in: space).applyingPreferences(
+                    width: zone.frame.width, touch: zone.supportsTouch)), zone.frame
         )
     }
 
-    func register(
-        splitCardFrame frame: CGRect,
-        for tabID: UUID,
-        in space: BrowserSpaceRuntimeAssignment,
-        owner: UUID
-    ) {
-        geometry.register(splitCardFrame: frame, for: tabID, in: space, owner: owner)
-    }
+    // MARK: - Actions - Lifting
 
-    func removeSplitCardFrame(for tabID: UUID, owner: UUID) {
-        geometry.removeSplitCardFrame(for: tabID, owner: owner)
-    }
-
-    func frame(ofRow id: BrowserSidebarReorderItemID, in space: BrowserSpaceRuntimeAssignment) -> CGRect? {
-        geometry.row(id, in: space)?.row.frame
-    }
-
-    // MARK: - Drag lifecycle
     func stage(
         item: BrowserSidebarReorderItem,
         section: BrowserSidebarReorderSection,
@@ -455,7 +299,7 @@ final class BrowserSidebarReorderState {
     ) {
         cancel()
         sessionGeneration &+= 1
-        stagedLift = (item, section, plan)
+        stagedLift = StagedLift(item: item, section: section, plan: plan)
         armStagedLiftExpiration()
     }
 
@@ -488,9 +332,10 @@ final class BrowserSidebarReorderState {
         if stagedLift?.item.id != item.id || stagedLift?.section != section {
             sessionGeneration &+= 1
         }
-        if let id = landingPreview?.landing?.id { finishLanding(id) }
-        geometry.freezeScrollOrigins()
-        let frame = frame(ofRow: item.id, in: item.spaceAssignment)
+        landing.finish()
+        geometry.hold()
+        let registered = geometry.row(item.id, in: item.spaceAssignment)?.row
+        let frame = registered?.frame
         let rowIDs = item.selectionRowIDs
         lift = Lift(
             item: item,
@@ -501,54 +346,19 @@ final class BrowserSidebarReorderState {
                 height: pointer.y - (frame?.minY ?? pointer.y)
             ),
             previewRows: item.selection == nil
-                ? folderPreviewRows(for: item)
-                : selectionRows(in: item.spaceAssignment).filter { rowIDs.contains($0.id) },
+                ? geometry.folderPreviewRows(for: item)
+                : geometry.selectionRows(in: item.spaceAssignment).filter { rowIDs.contains($0.id) },
             plan: plan,
-            rowIDs: rowIDs
+            rowIDs: rowIDs,
+            carried: plan?.lift(
+                of: item, from: section, holder: registered?.holder, arrangement: registered?.arrangement)
         )
         stagedLift = nil
         cancelStagedLiftExpiration()
-        hasEnteredSplitContent = false
-        verticalDirection = 0
-        lastPreviewShape = nil
+        picture.show(nil)
         self.pointer = pointer
-        if let frame {
-            layout = BrowserSidebarReorderLayout(
-                sourceID: item.id, sourceFrame: frame,
-                hiddenIDs: Set(lift?.previewRows.map(\.id) ?? []).union(item.selectionHiddenRowIDs),
-                sourceIsGrid: section.usesGridOrdering)
-            if item.selection != nil {
-                let selectedRows = lift?.previewRows ?? []
-                layout.removedFrames = selectedRows.filter { !$0.usesGridOrdering }.map(\.frame)
-                layout.batchHeight = selectedRows.reduce(CGFloat.zero) {
-                    $0 + ($1.usesGridOrdering ? BrowserTabDragPreviewLayout.rowSize.height : $1.frame.height)
-                }
-            }
-            let ordered = section.rows(from: registeredRows(in: item.spaceAssignment))
-            let candidates = ordered.filter { !layout.hiddenIDs.contains($0.id) }
-            let index = ordered.prefix { $0.id != item.id }.filter { !layout.hiddenIDs.contains($0.id) }
-                .count
-            resolvedTarget = BrowserSidebarReorderTarget(
-                kind: .insert(
-                    section: section, beforeID: candidates.dropFirst(index).first?.id, index: index))
-            refreshLayout()
-            lastPreviewShape = liftTargetShape
-        } else {
-            resolveTarget()
-        }
-        validateTarget()
-    }
-
-    func folderPreviewRows(for item: BrowserSidebarReorderItem) -> [BrowserSidebarReorderRow] {
-        guard case .folder = item, let frame = frame(ofRow: item.id, in: item.spaceAssignment) else { return [] }
-        return registeredRows(in: item.spaceAssignment)
-            .filter { $0.id != item.id && frame.contains($0.frame) && $0.frame.minY > frame.minY }
-            .sorted { $0.frame.minY < $1.frame.minY }
-            .map { row in
-                BrowserSidebarReorderRow(
-                    id: row.id, space: row.space, section: row.section,
-                    frame: row.frame.offsetBy(dx: -frame.minX, dy: -frame.minY))
-            }
+        aim()
+        notifyPointerObservers()
     }
 
     func update(pointer: CGPoint) {
@@ -556,73 +366,67 @@ final class BrowserSidebarReorderState {
             begin(item: staged.item, section: staged.section, at: pointer, plan: staged.plan)
         }
         guard lift != nil else { return }
-        let delta = pointer.y - self.pointer.y
-        if abs(delta) > 0.5 { verticalDirection = delta > 0 ? 1 : -1 }
         self.pointer = pointer
-        resolveTarget()
+        awaitRest()
+        aim()
+        notifyPointerObservers()
     }
 
-    /// Captures the projected slot and keeps the art while the core places the lift.
-    func prepareLanding() -> BrowserSidebarFloatingLift? {
-        guard constraintMessage == nil, var preview = liftPreview else { return nil }
-        let zone = resolvedTarget?.kind.landingZone
-        let frame =
-            landingFrame
-            ?? zone.flatMap { target in
-                visibleZones.first { $0.target == target && $0.frame.contains(pointer) }?.frame
-            }
-        guard let frame, !frame.isEmpty else { return nil }
-        let landing = BrowserSidebarReorderLanding(frame: frame, joinsSurface: zone != nil)
-        guard landingPresenter?.retainPreview(for: landing, of: preview.item) == true else { return nil }
-        preview.landing = landing
-        return preview
-    }
-
-    /// The row stays hidden during the flight, in the Space where the core
-    /// placed it. A folder or Space button has its own visible surface.
-    func land(_ preview: BrowserSidebarFloatingLift, receipt: BrowserSidebarDropReceipt?) {
-        guard let landing = preview.landing else { return }
-        guard let receipt, landingPresenter?.animateLanding(landing) == true else {
-            landingPresenter?.removeLanding(landing.id)
-            return
-        }
-        landingDestination = receipt
-        if !landing.joinsSurface {
-            for row in preview.previewRows where row.id.folderID != nil && receipt.rows.contains(row.id) {
-                landingRowHeights[row.id] = row.frame.height
-            }
-            if preview.item.id.folderID != nil, receipt.rows.contains(preview.item.id) {
-                landingRowHeights[preview.item.id] = preview.sourceSize.height
-            }
-        }
-        landingPreview = preview
+    /// Starts waiting for the pointer to rest wherever it moved past the
+    /// stillness it is allowed, and aims again once it has.
+    private func awaitRest() {
+        if let restAnchor, hypot(pointer.x - restAnchor.x, pointer.y - restAnchor.y) <= Self.restStillness { return }
+        restAnchor = pointer
+        rests = false
+        restTask?.cancel()
         let clock = clock
-        let id = landing.id
-        landingExpirationTask = Task { [weak self] in
-            try? await clock.sleep(for: Self.landingExpiration)
-            guard !Task.isCancelled else { return }
-            self?.finishLanding(id)
+        restTask = Task { @MainActor [weak self] in
+            try? await clock.sleep(for: Self.restDelay)
+            guard !Task.isCancelled, let self, lift != nil else { return }
+            rests = true
+            aim()
+            for observer in restObservers.values { observer(pointer) }
         }
+    }
+
+    /// Aims again as what the lift is over moves, with its content when
+    /// `contentMoved`. A list that waits for the pointer to rest waits anew
+    /// for what its content brings under it, so nothing opens or gives way
+    /// while it scrolls.
+    private func didMoveUnderLift(contentMoved: Bool) {
+        if contentMoved, lift != nil, geometry.movesOnRest {
+            restAnchor = nil
+            awaitRest()
+        }
+        aim(contentMoved: contentMoved)
+    }
+
+    /// Stops waiting for the pointer to rest.
+    private func stopAwaitingRest() {
+        restTask?.cancel()
+        restTask = nil
+        restAnchor = nil
+        rests = false
+    }
+
+    /// Asks the core where the lift aims with the pointer where it is, after
+    /// the content under it scrolled when `contentMoved`, over what the
+    /// sidebar measured, and shows its answer. A lift with no plan aims
+    /// nowhere.
+    private func aim(contentMoved: Bool = false) {
+        guard let lift, let plan = lift.plan, let carried = lift.carried,
+            let next = plan.aim(
+                carried, over: geometry.scene(), at: pointer, contentMoved: contentMoved,
+                rests: rests, from: picture.carry)
+        else { return }
+        picture.show(next)
     }
 
     func end(suppressReleaseActivation: Bool = true) -> BrowserSidebarReorderDrop? {
-        defer {
-            pointerContinuation = nil
-            lastPointerEvent = nil
-            if lift != nil, suppressReleaseActivation { suppressActivation() }
-            lift = nil
-            geometry.unfreezeScrollOrigins()
-            geometry.registerHeld()
-            stagedLift = nil
-            cancelStagedLiftExpiration()
-            resolvedTarget = nil
-            layout = BrowserSidebarReorderLayout()
-            lastPreviewShape = nil
-            hasEnteredSplitContent = false
-            constraintMessage = nil
-        }
-        guard constraintMessage == nil, let lift, let target = resolvedTarget else { return nil }
-        return BrowserSidebarReorderDrop(item: lift.item, target: target, plan: lift.plan)
+        defer { reset(suppressesActivation: suppressReleaseActivation) }
+        guard picture.constraintMessage == nil, let lift, let plan = lift.plan, let place = picture.carry?.place
+        else { return nil }
+        return BrowserSidebarReorderDrop(item: lift.item, place: place, plan: plan)
     }
 
     func cancel(session: BrowserDragSessionToken) {
@@ -631,20 +435,22 @@ final class BrowserSidebarReorderState {
     }
 
     func cancel() {
+        landing.finish()
+        reset(suppressesActivation: true)
+    }
+
+    /// Clears everything one lift held, staged or moving, and keeps its row
+    /// from taking the release as a press when `suppressesActivation`.
+    private func reset(suppressesActivation: Bool) {
         pointerContinuation = nil
         lastPointerEvent = nil
-        if let id = landingPreview?.landing?.id { finishLanding(id) }
-        if lift != nil { suppressActivation() }
+        if lift != nil, suppressesActivation { suppressActivation() }
         lift = nil
-        geometry.unfreezeScrollOrigins()
-        geometry.registerHeld()
+        geometry.letGo()
         stagedLift = nil
         cancelStagedLiftExpiration()
-        resolvedTarget = nil
-        layout = BrowserSidebarReorderLayout()
-        lastPreviewShape = nil
-        hasEnteredSplitContent = false
-        constraintMessage = nil
+        stopAwaitingRest()
+        picture.show(nil)
     }
 
     func yieldToCompetingInteraction() {
@@ -663,307 +469,28 @@ final class BrowserSidebarReorderState {
         }
     }
 
-    // MARK: - Displacement
-    func displacement(for id: BrowserSidebarReorderItemID) -> CGSize {
-        let row = lift.flatMap { geometry.row(id, in: $0.item.spaceAssignment)?.row }
-        if let row, row.usesGridOrdering,
-            let pinned = pinnedGeometry, let frame = pinned.layout.frame(for: .tab(id), in: pinned.frame)
-        {
-            return CGSize(width: frame.minX - row.frame.minX, height: frame.minY - row.frame.minY)
-        }
-        if layout.isActive, let row, !row.usesGridOrdering, let frame = layout.frame(for: row) {
-            return CGSize(width: frame.minX - row.frame.minX, height: frame.minY - row.frame.minY)
-        }
-        guard let context = insertionContext(for: id) else { return .zero }
-        return context.order.slotLayout.displacement(
-            candidateIndex: context.candidateIndex,
-            draggedSlot: context.order.draggedSlot,
-            insertionIndex: context.order.index
-        )
-    }
+    // MARK: - Actions - Landing
 
-    func incomingLiftReservationHeight(
-        for section: BrowserSidebarReorderSection
-    ) -> CGFloat {
-        guard !layout.isActive, let lift,
-            lift.section != section,
-            resolvedTarget?.section == section,
-            !section.flowsHorizontally
-        else { return 0 }
-        return max(0, lift.rowSize.height)
-    }
-
-    // MARK: - Drop indicator
-    func indicator(
-        for id: BrowserSidebarReorderItemID
-    ) -> BrowserSidebarReorderIndicator? {
-        guard let context = insertionContext(for: id) else { return nil }
-        let flowsHorizontally = context.order.section.flowsHorizontally
-
-        if context.candidateIndex == context.order.index {
-            return BrowserSidebarReorderIndicator(
-                side: .before,
-                flowsHorizontally: flowsHorizontally
-            )
-        }
-        if context.order.index >= context.order.candidateCount,
-            context.candidateIndex == context.order.candidateCount - 1
-        {
-            return BrowserSidebarReorderIndicator(
-                side: .after,
-                flowsHorizontally: flowsHorizontally
-            )
-        }
-        return nil
-    }
-
-    func emptySectionIndicator(
-        for section: BrowserSidebarReorderSection
-    ) -> BrowserSidebarReorderIndicator? {
-        guard let lift,
-            resolvedTarget?.section == section,
-            section.rows(from: registeredRows(in: lift.item.spaceAssignment)).allSatisfy({ $0.id == lift.item.id })
+    /// Captures the projected slot and keeps the art while the core places the lift.
+    func prepareLanding() -> BrowserSidebarFloatingLift? {
+        guard picture.constraintMessage == nil, var preview = liftPreview, let frame = landingFrame, !frame.isEmpty
         else { return nil }
-        return BrowserSidebarReorderIndicator(
-            side: .before,
-            flowsHorizontally: section.flowsHorizontally
-        )
+        let slot = BrowserSidebarReorderLanding(
+            frame: frame, joinsSurface: picture.resolvedTarget?.landsOnSurface == true)
+        // Floated parts go back into their row as the lift lands.
+        preview.floatingParts = nil
+        guard landing.presenter?.retainPreview(for: slot, of: preview.item, from: self) == true else { return nil }
+        preview.landing = slot
+        return preview
     }
-
-    func isTargetedFolder(_ folderID: UUID) -> Bool {
-        resolvedTarget?.kind == .intoFolder(folderID)
-    }
-
-    // MARK: - Morphing
-    var liftTargetShape: BrowserTabDragPreviewShape? {
-        guard let lift else { return nil }
-        if constraintMessage != nil {
-            return lift.section.usesGridOrdering ? .pinnedTile : .row
-        }
-        guard lift.item.morphsIntoTarget else { return nil }
-        // Over no target of its own, a tile stays a tile, and anything else
-        // takes the shape it rests in.
-        let resting: BrowserTabDragPreviewShape? =
-            lastPreviewShape == .pinnedTile ? .pinnedTile : lift.section.restingPreviewShape
-        guard let kind = resolvedTarget?.kind else { return resting }
-        return kind.previewShape(resting: resting)
-    }
-
-    var liftPreview: BrowserSidebarFloatingLift? {
-        if let landingPreview { return landingPreview }
-        guard let lift else { return nil }
-        let shape = liftTargetShape ?? .row
-        let pinned = pinnedGeometry
-        var previewGrid = pinned?.layout
-        if shape == .pinnedTile, previewGrid?.insertionIndex == nil { previewGrid?.insertionIndex = 0 }
-        let pinnedSize =
-            pinned.flatMap { previewGrid?.frame(for: .gap, in: $0.frame)?.size }
-            ?? BrowserTabDragPreviewLayout.pinnedSize
-        return BrowserSidebarFloatingLift(
-            item: lift.item,
-            shape: shape,
-            progress: shape == .row ? 0 : 1,
-            pointer: pointer,
-            grabOffset: lift.grabOffset,
-            rowWidth: lift.section.usesGridOrdering
-                ? pinned?.frame.width ?? BrowserTabDragPreviewLayout.defaultRowWidth
-                : max(lift.rowSize.width, 1),
-            sourceSize: lift.rowSize,
-            previewRows: lift.previewRows,
-            pinnedTileSize: pinnedSize,
-            sidebarBounds: pinned?.frame,
-            contentIndent: contentIndent(of: lift.section, in: lift.item.spaceAssignment),
-            constraintMessage: constraintMessage
-        )
-    }
-
-    /// How far a row in `section` of `space` moves its icon and title in for
-    /// the folders around it, as the sidebar lays the row out.
-    func contentIndent(
-        of section: BrowserSidebarReorderSection, in space: BrowserSpaceRuntimeAssignment
-    ) -> CGFloat {
-        var depth = 0
-        var visited: Set<UUID> = []
-        var parent = section.parentFolderID
-        while let id = parent, visited.insert(id).inserted {
-            depth += 1
-            parent = geometry.row(.folder(id), in: space)?.row.section.parentFolderID
-        }
-        return BrowserFolderLayout.rowContentIndent(depth: depth)
-    }
-
-    private var landingFrame: CGRect? {
-        guard let lift else { return nil }
-        guard let kind = resolvedTarget?.kind else { return frame(ofRow: lift.item.id, in: lift.item.spaceAssignment) }
-        return kind.landingFrame(
-            layout: layout, pinned: pinnedGeometry, rows: geometry.rows(in: lift.item.spaceAssignment))
-    }
-
-    // MARK: - Resolution
-
-    /// The order of the section a lift would be inserted into, which every
-    /// row of it reads to find its own slot.
-    private struct InsertionOrder {
-        /// The lift, target and row registrations it was worked out for.
-        let item: BrowserSidebarReorderItemID
-        let target: BrowserSidebarReorderTarget
-        let rowSize: CGSize
-        let rowsRevision: Int
-
-        let section: BrowserSidebarReorderSection
-        /// Each row's place among the section's rows other than the lifted one.
-        let candidateIndexes: [BrowserSidebarReorderItemID: Int]
-        let candidateCount: Int
-        let draggedSlot: Int
-        let index: Int
-        let slotLayout: BrowserSidebarReorderSlotLayout
-    }
-
-    private struct InsertionContext {
-        let order: InsertionOrder
-        let candidateIndex: Int
-    }
-
-    private func insertionContext(
-        for id: BrowserSidebarReorderItemID
-    ) -> InsertionContext? {
-        guard let lift,
-            lift.item.id != id,
-            let target = resolvedTarget,
-            target.kind.insertion != nil,
-            let order = insertionOrder(for: lift, target: target),
-            let candidateIndex = order.candidateIndexes[id]
-        else { return nil }
-        return InsertionContext(order: order, candidateIndex: candidateIndex)
-    }
-
-    /// The insertion order for `lift` at `target`, kept until the lift, the
-    /// target or the registered rows change.
-    private func insertionOrder(for lift: Lift, target: BrowserSidebarReorderTarget) -> InsertionOrder? {
-        if let order = insertionOrder, order.item == lift.item.id, order.target == target,
-            order.rowSize == lift.rowSize,
-            order.rowsRevision == geometry.rowsRevision
-        {
-            return order
-        }
-        guard let insertion = target.kind.insertion else { return nil }
-        let (section, index) = (insertion.section, insertion.index)
-        let ordered = section.rows(from: registeredRows(in: lift.item.spaceAssignment))
-        let candidates = ordered.filter { $0.id != lift.item.id }
-        let order = InsertionOrder(
-            item: lift.item.id, target: target, rowSize: lift.rowSize, rowsRevision: geometry.rowsRevision,
-            section: section,
-            candidateIndexes: Dictionary(
-                candidates.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }),
-            candidateCount: candidates.count,
-            draggedSlot: ordered.firstIndex { $0.id == lift.item.id } ?? candidates.count,
-            index: index,
-            slotLayout: BrowserSidebarReorderSlotLayout(
-                rows: ordered,
-                fallbackStride: section.usesGridOrdering ? lift.rowSize.width : lift.rowSize.height))
-        insertionOrder = order
-        return order
-    }
-
-    private func resolveTarget() {
-        let previousTarget = resolvedTarget
-        defer {
-            validateTarget()
-            if resolvedTarget != previousTarget { refreshLayout() }
-            if resolvedTarget != nil { lastPreviewShape = liftTargetShape }
-        }
-        guard let lift else {
-            resolvedTarget = nil
-            return
-        }
-        resolvedTarget = BrowserSidebarReorderAim(
-            lift: lift, pointer: pointer, insertionPoint: insertionProbe(for: lift), layout: layout,
-            pinned: pinnedGeometry, zones: visibleZones, rows: geometry.rows(in: lift.item.spaceAssignment),
-            splitCards: Array(geometry.splitCards.values)
-        ).target(previousTarget: previousTarget)
-        if resolvedTarget?.kind.splitInsertion != nil { hasEnteredSplitContent = true }
-    }
-
-    /// Asks the lift's plan about the target it is over: a target the core
-    /// offers no such drop for resolves to nothing, and one it refuses keeps
-    /// its place with the refusal's own words.
-    private func validateTarget() {
-        guard let plan = lift?.plan, let target = resolvedTarget else {
-            constraintMessage = nil
-            return
-        }
-        let verdict = plan.verdict(on: target)
-        if !verdict.isOffered { resolvedTarget = nil }
-        constraintMessage = verdict.constraintMessage
-    }
-
-    // Tall blocks cross neighbours with their moving edge rather than the grabbed header.
-    private func insertionProbe(for lift: Lift) -> CGPoint {
-        guard layout.isActive,
-            lift.rowSize.height > Self.movingEdgeProbeMinimumHeight,
-            verticalDirection != 0
-        else { return pointer }
-        let top = pointer.y - lift.grabOffset.height
-        return CGPoint(x: pointer.x, y: verticalDirection > 0 ? top + lift.rowSize.height : top)
-    }
-
-    private func refreshLayout() {
-        guard let lift, layout.isActive else { return }
-        var next = layout
-        next.sourceFrame = frame(ofRow: lift.item.id, in: lift.item.spaceAssignment) ?? layout.sourceFrame
-        if let pinned = pinnedGeometry {
-            next.gridFrame = pinned.frame
-            next.gridHeightDelta =
-                lift.section.usesGridOrdering || resolvedTarget?.section?.usesGridOrdering == true
-                ? max(pinned.emptyHeight, pinned.layout.height) - pinned.frame.height : 0
-        }
-        next.gap = nil
-        if constraintMessage != nil {
-            if next != layout { layout = next }
-            return
-        }
-        if let insertion = resolvedTarget?.kind.insertion, !insertion.section.usesGridOrdering {
-            let (section, beforeID) = (insertion.section, insertion.beforeID)
-            let candidates = section.rows(from: registeredRows(in: lift.item.spaceAssignment))
-                .filter { !next.hiddenIDs.contains($0.id) }
-            let anchor: BrowserSidebarReorderLayout.Gap.Anchor
-            let frame: CGRect
-            if let beforeID, let row = candidates.first(where: { $0.id == beforeID }) {
-                anchor = .before(beforeID)
-                frame = row.frame
-            } else if let row = candidates.last {
-                anchor = .after(row.id)
-                frame = CGRect(x: row.frame.minX, y: row.frame.maxY, width: row.frame.width, height: 0)
-            } else if let zone = restingZone(for: section, inColumn: next.sourceFrame) {
-                anchor = .emptySection(section)
-                frame = CGRect(x: zone.frame.minX, y: zone.frame.maxY, width: zone.frame.width, height: 0)
-            } else {
-                if next != layout { layout = next }
-                return
-            }
-            var parents: Set<UUID> = []
-            var parent = section.parentFolderID
-            while let id = parent, parents.insert(id).inserted {
-                parent = geometry.row(.folder(id), in: lift.item.spaceAssignment)?.row.section.parentFolderID
-            }
-            next.gap = BrowserSidebarReorderLayout.Gap(
-                section: section, anchor: anchor, frame: frame, containingFolders: parents)
-        }
-        if next != layout { layout = next }
-    }
-
-    private func restingZone(for section: BrowserSidebarReorderSection, inColumn frame: CGRect)
-        -> BrowserSidebarReorderZone?
-    {
-        geometry.restingZone(for: section, inColumn: frame)
-    }
-
 }
 
-/// A lift released where the core may take it: what was lifted, where it
-/// landed, and the plan it carried.
+extension BrowserSidebarReorderState: BrowserStoreFirstObservable {}
+
+/// A lift released where the core may take it: what was lifted, where the
+/// core lands it, and the plan it carried.
 struct BrowserSidebarReorderDrop: Equatable, Sendable {
     let item: BrowserSidebarReorderItem
-    let target: BrowserSidebarReorderTarget
-    let plan: BrowserSidebarLiftPlan?
+    let place: SidebarLandingPlace
+    let plan: BrowserSidebarLiftPlan
 }

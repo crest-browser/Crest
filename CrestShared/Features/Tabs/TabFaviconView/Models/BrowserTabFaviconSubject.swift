@@ -47,6 +47,17 @@ struct BrowserTabFaviconSubject: Equatable {
         self.image = tab.iconMode.showsFavicon ? image : nil
     }
 
+    /// A page the Space visited, which wears the icon its site serves.
+    init(visit: HistoryEntryState) {
+        tabID = visit.id
+        pageURL = URL(string: visit.url)
+        iconMode = .automatic
+        symbol = TabIconMode.webSymbol
+        nativeContent = nil
+        isStartPage = false
+        image = nil
+    }
+
     // MARK: - Actions - Rendering
 
     /// The identity of the task that renders this icon at up to

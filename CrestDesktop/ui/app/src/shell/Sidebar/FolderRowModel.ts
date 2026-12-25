@@ -12,6 +12,7 @@ export interface FolderRowSource {
     readonly renaming: boolean;
     toggle(event: MouseEvent | KeyboardEvent): void;
     closeTabs(): void;
+    openActions(anchor: HTMLElement): void;
 }
 
 // #endregion
@@ -33,6 +34,13 @@ export class FolderRowModel {
     /** How the header's close-all button closes the folder's tabs. */
     public get closing(): FolderClosing {
         return FolderClosing.of(this.source.folder);
+    }
+
+    /** The name and tooltip of the folder or group ellipsis. */
+    public get actionsLabel(): string {
+        return this.source.folder.isGroup
+            ? SidebarChromeLabel.groupActions.text
+            : SidebarChromeLabel.folderActions.text;
     }
 
     /** What assistive technologies call the close-all button. */
@@ -66,8 +74,8 @@ export class FolderRowModel {
         this.source.toggle(event);
     }
 
-    /** Keeps a press on the close-all button from lifting the row. */
-    public closePressed(event: PointerEvent): void {
+    /** Keeps a press on a trailing control from lifting or expanding the row. */
+    public stopRowGesture(event: MouseEvent): void {
         event.stopPropagation();
     }
 
@@ -75,6 +83,12 @@ export class FolderRowModel {
     public closeClicked(event: MouseEvent): void {
         event.stopPropagation();
         this.source.closeTabs();
+    }
+
+    /** Opens this folder's menu without toggling the row underneath. */
+    public openActions(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
+        event.stopPropagation();
+        this.source.openActions(event.currentTarget);
     }
 
     // #endregion

@@ -1,4 +1,5 @@
 import {
+    type CarryOnTab,
     type FolderState,
     type ShownCards,
     type SidebarList,
@@ -28,7 +29,7 @@ export interface SidebarPageHost {
     isMarked(item: string): boolean;
     isHeld(item: string): boolean;
     isAnnouncedSelected(item: string, isShown: boolean): boolean;
-    isLifted(tabId: string): boolean;
+    isLifted(rowId: string): boolean;
     isGapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean;
     isTabLoaded(tabId: string): boolean;
     savedTabsAriaLabel(space: SpaceState): string;
@@ -85,9 +86,6 @@ export class SidebarPageView {
     /** Tabs currently playing a refusal shake animation when `live`. */
     public readonly shaken: ReadonlySet<string>;
 
-    /** Folders (and their descendants) currently carried by a drag lift when `live`. */
-    public readonly liftedFolders: ReadonlySet<string>;
-
     /** Whether saved tabs under the Space header are expanded. */
     public readonly savedTabsExpanded: boolean;
 
@@ -98,8 +96,7 @@ export class SidebarPageView {
     public readonly pinnedCount: number;
 
     public get pinSlotCount(): number {
-        const gap = this.lift?.aim?.gap;
-        return this.pinnedCount + Number(!this.lift?.refusal && gap?.section.isGrid === true);
+        return this.pinnedCount + Number(this.lift?.gap?.section.isGrid === true);
     }
 
     /** Whether the pinned grid should render (has pins or an active drag). */
@@ -114,8 +111,12 @@ export class SidebarPageView {
     /** Whether the Clear Others control is available on the current tabs divider. */
     public readonly canClearOthers: boolean;
 
-    /** Whether this page renders the open utility list instead of the Space's tabs. */
-    public readonly showsUtilityList: boolean;
+    /**
+     * Whether the window's Library takes the place of the Space's tabs, on
+     * this page and on the pages beside it, so a swipe between Spaces carries
+     * their Libraries as it carries their tabs.
+     */
+    public readonly opensLibrary: boolean;
 
     /** Whether this page renders its Space content blurred and inert while locked. */
     public readonly showsLocked: boolean;
@@ -157,7 +158,6 @@ export class SidebarPageView {
         renamedTab: string | null,
         renamedFolder: string | null,
         shaken: ReadonlySet<string>,
-        liftedFolders: ReadonlySet<string>,
         savedTabsExpanded: boolean,
         canClearAll: boolean,
         canClearOthers: boolean,
@@ -176,7 +176,6 @@ export class SidebarPageView {
         this.renamedTab = renamedTab;
         this.renamedFolder = renamedFolder;
         this.shaken = live ? shaken : SidebarPageView.emptySet;
-        this.liftedFolders = live ? liftedFolders : SidebarPageView.emptySet;
         this.savedTabsExpanded = savedTabsExpanded;
         const pinned = rows.pinned?.rows ?? [];
         this.pinnedTabs = pinned.flatMap((row) => tabs.get(row.id) ?? []);
@@ -185,9 +184,9 @@ export class SidebarPageView {
         this.rest = rows.roots;
         this.canClearAll = canClearAll;
         this.canClearOthers = canClearOthers;
-        this.showsUtilityList = hasUtilitySurface && live;
-        this.showsLocked = !hasUtilitySurface && locked;
-        this.showsContent = !hasUtilitySurface && !locked;
+        this.opensLibrary = hasUtilitySurface && !locked;
+        this.showsLocked = locked;
+        this.showsContent = !locked;
         this.visibleRootLists = this.rest.filter(
             (list) => list.folderId === null && (list.rows.length > 0 || !!lift || SidebarPageView.isCurrentTop(list)),
         );
@@ -218,14 +217,23 @@ export class SidebarPageView {
         return this.live ? this.host.isAnnouncedSelected(item, isShown) : isShown;
     }
 
-    /** Whether `tabId` is currently carried by an active drag lift. */
-    public isLifted(tabId: string): boolean {
-        return this.live && this.host.isLifted(tabId);
+    /** Whether an active drag lift takes the row out of its list. */
+    public isLifted(rowId: string): boolean {
+        return this.live && this.host.isLifted(rowId);
+    }
+
+    /**
+     * What a drag lift over the row `rowId`, a tab or a collapsed split, may make with it, drawn across the row, or
+     * null while it aims elsewhere or the row is too narrow, where the lift draws it beside the row.
+     */
+    public dropOn(rowId: string): CarryOnTab | null {
+        const drop = this.live && !this.lift?.refusal ? this.lift?.state?.tabDrop : null;
+        return drop?.row.id === rowId && !drop.floating ? drop : null;
     }
 
     /** Whether the drag lift currently aims at the insertion gap described by its coordinates. */
     public gapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean {
-        return this.live && !this.lift?.refusal && this.host.isGapAt(section, folderId, beforeRow);
+        return this.live && this.host.isGapAt(section, folderId, beforeRow);
     }
 
     /** Whether `tabId` is resident or holds a live engine page. */

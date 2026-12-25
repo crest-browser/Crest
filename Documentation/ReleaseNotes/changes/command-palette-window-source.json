@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "command-palette-window-source",
+      "category": "fixed",
+      "message": "The command palette keeps showing results and opening addresses when the current page reloads or moves between windows."
+    }
+  ]
+}

@@ -2,10 +2,19 @@ import SwiftUI
 
 /// Drawn at the native caret without becoming part of the editable value.
 struct BrowserURLCompletionSuffix: View {
+    // MARK: - Static Variables
+
     /// How strongly the suggested rest of the address reads, and how bright
     /// the shimmer that crosses it gets at its peak.
-    private static let restingOpacity = 0.65
-    private static let shimmerPeakOpacity = 0.95
+    nonisolated private static let restingOpacity = DesignOpacity.completionRest.alpha
+    nonisolated private static let shimmerPeakOpacity = DesignOpacity.completionPeak.alpha
+    /// The pause before each pass of the shimmer, and how long it crosses.
+    nonisolated private static let sweep =
+        Animation
+        .linear(duration: Double(DesignMotion.completionSweepMilliseconds) / 1000)
+        .delay(Double(DesignMotion.completionHoldMilliseconds) / 1000)
+
+    // MARK: - Variables
 
     let text: String
     let font: Font
@@ -20,7 +29,7 @@ struct BrowserURLCompletionSuffix: View {
                 if reduceMotion || contrast == .increased {
                     label.foregroundStyle(Color.secondary.opacity(contrast == .increased ? 1 : Self.restingOpacity))
                 } else {
-                    label.phaseAnimator([false, true]) { content, sweepsRight in
+                    label.phaseAnimator([false, true]) { @Sendable content, sweepsRight in
                         let position = sweepsRight ? 1.35 : -0.35
                         content.foregroundStyle(
                             LinearGradient(
@@ -33,10 +42,8 @@ struct BrowserURLCompletionSuffix: View {
                                 endPoint: UnitPoint(x: position + 0.25, y: 0.5)
                             )
                         )
-                    } animation: { sweepsRight in
-                        sweepsRight
-                            ? .linear(duration: 1.6).delay(2.4)
-                            : .linear(duration: 0)
+                    } animation: { @Sendable sweepsRight in
+                        sweepsRight ? Self.sweep : .linear(duration: 0)
                     }
                 }
             }

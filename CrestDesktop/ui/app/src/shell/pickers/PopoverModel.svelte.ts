@@ -1,10 +1,11 @@
-import type { Snippet } from "svelte";
+import { type Snippet, untrack } from "svelte";
 
 import { entranceScale, motion } from "@crest/design";
 
 import type { PresenceOptions } from "../../animation/MotionTypes";
 import { Timed } from "../../animation/Timed";
 import { SpecialKey } from "../../core/SpecialKey";
+import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
 import { Portal } from "../../Portal";
 import { SurfaceFocus } from "../SurfaceFocus";
 import { PopoverEdge } from "./PopoverEdge";
@@ -80,7 +81,9 @@ export class PopoverModel {
         this.edge = $derived(PopoverEdge.named(this.presentation.edge));
         this.arrow = $derived.by(() => {
             const { side, along } = this.place;
-            return side && along !== undefined ? side.arrow(along, this.panel?.offsetWidth ?? 0) : null;
+            return side && along !== undefined
+                ? side.arrow(along, this.panel?.offsetWidth ?? 0, this.panel?.offsetHeight ?? 0)
+                : null;
         });
         this.mount = (panel) =>
             Portal.to(
@@ -91,6 +94,11 @@ export class PopoverModel {
             )(panel);
         $effect(() => this.align());
         $effect(() => this.listen());
+        const palette = PaletteMorph.withinWindow();
+        $effect(() => {
+            // The palette would open under the popover.
+            if (palette?.overlayPresent) untrack(() => this.presentation.onClose());
+        });
     }
 
     // #endregion

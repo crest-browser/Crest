@@ -5,8 +5,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// The baseline handles visible main-frame sign-in forms. The shared
-/// classifier still owns the roles and the capture decision.
+/// Reads one visible main-frame form using the shared credential classifier.
 internal sealed class LoginPageForm(CredentialFormFacts facts, CredentialOrigin origin, double now) {
     #region Static Variables
 
@@ -17,30 +16,43 @@ internal sealed class LoginPageForm(CredentialFormFacts facts, CredentialOrigin 
     #region Actions - Reading
 
     internal LoginFillFields? FillFields() {
-        if (!Describes(CredentialCaptureEvent.Focus) || !facts.HasFormId || !facts.HasFillTarget || !HasValidFields()
-            || SignInForm.FieldAt(facts.Fields, facts.FocusedField)?.IsVisible != true) return null;
+        if (!HasFocusedField()) return null;
         var decision = Decide();
         if (decision.Action != CredentialCaptureAction.OfferFill || decision.PasswordKind is not { } kind
-            || !CredentialFillSource.Saved.Offers(kind) || decision.Form.Purpose != FormPurpose.SignIn
-            || decision.Form.CurrentPassword is not { } password) return null;
+            || !CredentialFillSource.Saved.Offers(kind)) return null;
         int? username = SignInForm.FieldAt(facts.Fields, decision.Form.Username)?.IsVisible == true ? decision.Form.Username : null;
-        return new(username, password);
+        if (username is null && decision.Form.CurrentPassword is null) return null;
+        return new(username, decision.Form.CurrentPassword ?? -1);
     }
 
-    internal LoginVaultDescriptor? SubmittedAccount(SubmittedLoginValue value, out int passwordField) {
-        passwordField = -1;
-        if (!Describes(CredentialCaptureEvent.Submit) || !facts.HasFormId || !HasValidFields()) return null;
+    internal OneTimeCodeFields? CodeFields() => HasFocusedField() ? Decide().CodeFields : null;
+
+    internal LoginGenerationFields? GenerationFields() {
+        var focused = facts.FocusedField;
+        if (!HasFocusedField()) return null;
         var decision = Decide();
-        if (decision.Action != CredentialCaptureAction.CaptureCandidate || decision.Form.Purpose != FormPurpose.SignIn
-            || decision.UsernameSource != CredentialUsernameSource.Explicit || decision.Form.Username is not { } username
-            || decision.Form.KeptPassword is not { } password) return null;
-        var account = value(username);
-        if (account.Length is 0 or > CredentialRecord.MaximumUsernameLength * 3 || !Utf8.IsValid(account)) return null;
-        string usernameValue = Encoding.UTF8.GetString(account).Trim();
-        var descriptor = new LoginVaultDescriptor(origin, usernameValue, null, now, now, null, now);
-        if (usernameValue.Length == 0 || !descriptor.IsValid) return null;
-        passwordField = password;
-        return descriptor;
+        var fields = decision.Form.NewPasswords;
+        if (decision.Action != CredentialCaptureAction.OfferFill || decision.PasswordKind != CredentialPasswordKind.New
+            || focused is not { } index || !fields.Contains(index)) return null;
+        return new([.. fields.Select(position => {
+            var field = facts.Fields[position];
+            return new PasswordRequirements(field.MinLength, field.MaxLength, field.PasswordRules);
+        })], fields);
+    }
+
+    private bool HasFocusedField() =>
+        Describes(CredentialCaptureEvent.Focus) && facts.HasFormId && facts.HasFillTarget && HasValidFields()
+        && SignInForm.FieldAt(facts.Fields, facts.FocusedField)?.IsVisible == true;
+
+    internal CredentialCaptureDecision Submitted(CredentialUsernameHint? hint) =>
+        HasValidFields() && facts.HasFormId
+        && (Describes(CredentialCaptureEvent.Submit) || Describes(CredentialCaptureEvent.Username))
+            ? Decide(hint: hint) : CredentialCaptureDecision.For(CredentialCaptureAction.Ignore);
+
+    internal static string? Username(ReadOnlySpan<byte> value) {
+        if (value.Length is 0 or > CredentialRecord.MaximumUsernameLength * 3 || !Utf8.IsValid(value)) return null;
+        string username = Encoding.UTF8.GetString(value).Trim();
+        return username.Length is > 0 and <= CredentialRecord.MaximumUsernameLength ? username : null;
     }
 
     internal bool ShowsSignIn(CredentialPendingCandidate pending) =>
@@ -53,8 +65,8 @@ internal sealed class LoginPageForm(CredentialFormFacts facts, CredentialOrigin 
     private bool HasValidFields() =>
         facts.Fields.Count is > 0 and <= MaximumFields && !facts.Fields.Where((field, position) => field.Index != position).Any();
 
-    private CredentialCaptureDecision Decide(CredentialPendingCandidate? pending = null) =>
-        facts.Event.Decide(facts, hint: null, pending, now);
+    private CredentialCaptureDecision Decide(CredentialPendingCandidate? pending = null, CredentialUsernameHint? hint = null) =>
+        facts.Event.Decide(facts, hint, pending, now);
 
     #endregion
 }

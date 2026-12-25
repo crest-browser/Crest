@@ -154,18 +154,7 @@ export class ExtensionActions {
     public async run(action: ExtensionAction, pageId: string | null, bounds: DOMRect): Promise<void> {
         const shell = this.session.shell;
         if (!shell) return;
-        if (!pageId) {
-            this.needsPage();
-            return;
-        }
-        const result = await shell
-            .runExtension(action.id, pageId, {
-                x: bounds.left,
-                y: bounds.top,
-                width: bounds.width,
-                height: bounds.height,
-            })
-            .catch(() => null);
+        const result = await shell.runExtension(action.id, pageId, bounds, this.context.profileId).catch(() => null);
         if (!result?.ran) this.needsPage();
     }
 

@@ -1,5 +1,26 @@
 import SwiftUI
 
+// MARK: - Types
+
+/// A pager that slides to a Space the person chooses before the window
+/// selects it, and selects it once the slide has landed.
+@MainActor
+protocol SpacePagerChooser: AnyObject {
+    /// Starts the slide to `spaceID`; false where the pager can't slide there.
+    func slide(to spaceID: UUID) -> Bool
+    /// Starts the slide to the Space beside the one the pager shows or is
+    /// heading to, wrapping at the ends as Next and Previous Space do; false
+    /// where the pager can't slide there.
+    func slide(_ direction: AdjacentDirection) -> Bool
+    /// Completes an in-flight settling slide at once so a click during its
+    /// final frames lands on the destination Space instead of being dropped.
+    func finishSettling()
+}
+
+extension SpacePagerChooser {
+    func finishSettling() {}
+}
+
 extension EnvironmentValues {
     @Entry var spacePagerPresentation: SpacePagerPresentation? = nil
     /// Retained content can render before its Space owns input or focus.
@@ -70,6 +91,8 @@ final class SpacePagerPresentation {
         let receive: (Snapshot) -> Void
     }
     private var observers: [ObjectIdentifier: Observer] = [:]
+    /// The pager that takes a Space the person chose and slides to it first.
+    private weak var chooser: (any SpacePagerChooser)?
 
     // MARK: - Actions - Observation
 
@@ -88,6 +111,40 @@ final class SpacePagerPresentation {
 
     func removeObserver(owner: AnyObject) {
         observers.removeValue(forKey: ObjectIdentifier(owner))
+    }
+
+    // MARK: - Actions - Choosing
+
+    /// Lets `chooser` take the Spaces the person chooses.
+    func takeChoices(from chooser: any SpacePagerChooser) {
+        self.chooser = chooser
+    }
+
+    func releaseChoices(from chooser: any SpacePagerChooser) {
+        guard self.chooser === chooser else { return }
+        self.chooser = nil
+    }
+
+    /// Shows the Space `spaceID` the person chose. A pager that takes it
+    /// starts sliding at once and selects the Space once the slide is on
+    /// screen, as a swipe does; selecting it first would hold the slide back
+    /// while the window lays the Space out. False where no pager took it, and
+    /// the caller selects the Space itself.
+    func choose(_ spaceID: UUID) -> Bool {
+        chooser?.slide(to: spaceID) ?? false
+    }
+
+    /// Shows the Space before or after the shown one, as Next and Previous
+    /// Space do, sliding first as `choose(_:)` does. False where no pager
+    /// took it, and the caller asks the core for the step itself.
+    func chooseAdjacent(_ direction: AdjacentDirection) -> Bool {
+        chooser?.slide(direction) ?? false
+    }
+
+    /// Completes an in-flight settling slide immediately so a pointer click
+    /// during its final frames is delivered to the destination surface.
+    func finishSettling() {
+        chooser?.finishSettling()
     }
 
     // MARK: - Actions - Order

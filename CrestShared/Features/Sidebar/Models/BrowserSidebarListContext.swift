@@ -28,10 +28,21 @@ struct BrowserSidebarListContext {
     var promotionNamespaces: [TabPlacement: Namespace.ID] = [:]
     /// What opening a tab means to the host. The rows decide *whether*; the
     /// host decides what appears.
-    let select: (UUID) -> Void
+    var select: (UUID) -> Void
     /// How a saved or pinned tab gets back to the page it was saved from, where
     /// the host offers it.
     var restoreSavedLocation: ((UUID) -> Void)? = nil
+    /// Whether the rows stand for the Space as its sidebar would with the
+    /// window showing it, while the window shows another: they act on it, and
+    /// show the tab it would show. The Space manager draws every Space so.
+    var actsAsShown = false
+    /// Whether the saved tabs show though the Space keeps them folded: where
+    /// the list stands without the Space's title, the one thing that unfolds
+    /// them.
+    var alwaysShowsSavedTabs = false
+    /// What the Space's title offers, where the list stands without it and
+    /// the seam over the open tabs offers it instead.
+    var titleActions: BrowserSpaceHeaderActions?
 
     /// The Space as the actions name it. A Space keeps its profile while it is
     /// on screen; a new profile is a new page.
@@ -42,6 +53,10 @@ struct BrowserSidebarListContext {
     @MainActor var profileID: UUID { space.profileID }
 
     // MARK: - Actions - Reading
+
+    /// Whether the list shows the Space's saved tabs: unfolded, or where
+    /// nothing folds them. Reading it observes the Space's settings.
+    @MainActor var showsSavedTabs: Bool { alwaysShowsSavedTabs || space.settings.isSavedTabsExpanded }
 
     /// The namespace the rows of `section` anchor their pages in.
     func promotionNamespace(for section: TabPlacement) -> Namespace.ID? {
@@ -78,13 +93,26 @@ struct BrowserSidebarListContext {
         isCurrent(assignment)
     }
 
-    /// Whether the window shows the Space `assignment` names, unlocked, with
-    /// the same profile, so a row drawn for it may act. A row captures its
-    /// assignment when it draws; a profile replaced since refuses it. Reading
-    /// it observes which Space the window shows, the Space's membership and
-    /// profile, and the Space's lock.
+    /// Whether the rows pick as they are tapped now, each with a circle at its
+    /// end. Reading it observes which Space the window shows only while the
+    /// window picks.
+    @MainActor var isPicking: Bool {
+        capabilities.picksByTapping && browser.tabMultiSelection.isPicking && window.shownSpaceID == space.id
+    }
+
+    /// Whether the rows pick now and `item` is among what is picked.
+    @MainActor func picks(_ item: BrowserSelectionItemID) -> Bool {
+        isPicking && browser.tabMultiSelection.contains(item)
+    }
+
+    /// Whether the window shows the Space `assignment` names, or the rows act
+    /// as though it did, unlocked, with the same profile, so a row drawn for
+    /// it may act. A row captures its assignment when it draws; a profile
+    /// replaced since refuses it. Reading it observes which Space the window
+    /// shows, the Space's membership and profile, and the Space's lock.
     @MainActor func isCurrent(_ assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard window.shownSpaceID == assignment.spaceID, browser.spaceModel(assignment.spaceID) === space,
+        guard window.shownSpaceID == assignment.spaceID || actsAsShown && assignment.spaceID == space.id,
+            browser.spaceModel(assignment.spaceID) === space,
             space.profileID == assignment.profileID
         else { return false }
         return !spaceAccess.isLocked(space)
@@ -99,6 +127,29 @@ struct BrowserSidebarListContext {
     }
 
     // MARK: - Actions - Tabs
+
+    /// What a tap on the tab does: it opens the tab, or picks it or lets go of
+    /// it, with the rest of its split, while the rows pick.
+    @MainActor func press(_ tabID: UUID) {
+        if isPicking {
+            BrowserSidebarPicks.press(.tab(tabID), in: self)
+        } else {
+            select(tabID)
+        }
+    }
+
+    /// Whether the rows show the tab as the one on show: the window shows it,
+    /// or, for rows that act as though the window showed their Space, it is
+    /// the tab the Space would show, or with it in a split. Reading it
+    /// observes the window's slot for the tab, as rows always did.
+    @MainActor func shows(_ tabID: UUID) -> Bool {
+        if window.shownTabIDs.contains(tabID) { return true }
+        guard actsAsShown, window.shownSpaceID != space.id, let selected = browser.selectedTabID(in: space.id)
+        else { return false }
+        if selected == tabID { return true }
+        guard let group = space.tabs.model(selected)?.splitGroupID else { return false }
+        return space.tabs.model(tabID)?.splitGroupID == group
+    }
 
     /// The tab at the other end of the tab sharing the tab's page takes part
     /// in, when Crest knows it and the Space holds it.
@@ -124,7 +175,7 @@ struct BrowserSidebarListContext {
 
     /// The color the tab's page declares for itself, when it declares one.
     /// Reading it observes the page's theme.
-    @MainActor func siteThemeAccent(of tabID: UUID) -> BrowserTabIconAccent? {
+    @MainActor func siteThemeAccent(of tabID: UUID) -> TabIconAccent? {
         pageAccess.siteThemeIconAccent(runtimeAssignment(of: tabID))
     }
 
@@ -134,14 +185,20 @@ struct BrowserSidebarListContext {
         pageAccess.audioSpectrum(runtimeAssignment(of: tabID))
     }
 
+    /// Closes a current tab for the Space this row represents.
+    @MainActor func closeTab(_ tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard isCurrent(assignment) else { return }
+        browser.closeTab(tabID, matching: assignment)
+    }
+
     @MainActor func unload(_ tabID: UUID) {
         unload([tabID])
     }
 
-    /// Unloads the tabs together, so their pages are asked once whether they
-    /// may go.
+    /// Puts the pages of saved or pinned tabs away together, so they are asked
+    /// once whether they may go.
     @MainActor func unload(_ tabIDs: [UUID]) {
-        pageAccess.unloadPages(tabIDs, assignment)
+        browser.putAwayTabs(tabIDs, matching: assignment)
     }
 
     @MainActor func pullNewIcon(_ tabID: UUID) {
@@ -161,5 +218,7 @@ extension BrowserSidebarListContext: Equatable {
             && lhs.browser === rhs.browser && lhs.spaceAccess === rhs.spaceAccess
             && lhs.capabilities == rhs.capabilities && lhs.promotionNamespaces == rhs.promotionNamespaces
             && (lhs.restoreSavedLocation == nil) == (rhs.restoreSavedLocation == nil)
+            && lhs.actsAsShown == rhs.actsAsShown && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
+            && (lhs.titleActions == nil) == (rhs.titleActions == nil)
     }
 }

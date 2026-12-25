@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Unicode;
 
+using CrestCore.Contracts;
+
 namespace CrestCore.Application;
 
 /// The version-one vault envelope. Only authenticated payloads reach the login reader.
@@ -14,7 +16,7 @@ internal sealed class LoginVaultCipher(AesGcm cipher, Guid vaultId) {
     internal const int TagBytes = 16;
     internal const int Schema = 1;
     internal const int MaximumPasswordBytes = 64 * 1024;
-    internal const int MaximumEnvelopeBytes = 128 * 1024;
+    internal const int MaximumEnvelopeBytes = 192 * 1024;
 
     private static readonly LoginVaultRevision KeyCheck = new(Guid.Empty, Guid.Empty, 0);
 
@@ -74,6 +76,36 @@ internal sealed class LoginVaultCipher(AesGcm cipher, Guid vaultId) {
 
     internal static bool ValidPassword(ReadOnlySpan<byte> password) =>
         password.Length is > 0 and <= MaximumPasswordBytes && Utf8.IsValid(password);
+
+    #endregion
+
+    #region Actions - Addresses and cards
+
+    internal byte[] Seal<TRecord>(VaultAutofillKind<TRecord> kind, LoginVaultRevision version, TRecord record) where TRecord : class {
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(record, kind.Json);
+        try {
+            return Seal(payload, version, kind.RecordKind, Schema);
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
+
+    internal TRecord? Open<TRecord>(VaultAutofillKind<TRecord> kind, LoginVaultRow row) where TRecord : class {
+        if (row.Kind != kind.RecordKind || row.Schema != Schema || row.Version.Id == Guid.Empty
+            || row.Version.Owner != Guid.Empty || row.Version.Revision <= 0
+            || row.Envelope.Length is <= NonceBytes + TagBytes or > MaximumEnvelopeBytes)
+            return null;
+        byte[] payload = new byte[row.Envelope.Length - NonceBytes - TagBytes];
+        try {
+            if (!Open(row.Envelope, payload, row.Version, row.Kind, row.Schema)) return null;
+            return JsonSerializer.Deserialize(payload, kind.Json) is { } record && kind.Id(record) == row.Version.Id
+                ? kind.Opened(record) : null;
+        } catch (Exception error) when (error is JsonException or Rejected) {
+            return null;
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
 
     #endregion
 

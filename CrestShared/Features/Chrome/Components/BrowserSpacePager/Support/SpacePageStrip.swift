@@ -134,9 +134,11 @@ struct SpacePageStrip: Equatable {
     // MARK: - Actions - Pages
 
     /// The pages a page area keeps at `position`, by index: those in view,
-    /// the one the strip goes to, a selection made mid-move, and where it
-    /// `keepsNeighbors`, the pages either side and the pages it `keeps`
-    /// already, nearest first, up to `capacity`.
+    /// the one the strip goes to, a selection made mid-move, where it
+    /// `keepsNeighbors` the pages either side, and the pages it `keeps`
+    /// already, nearest first, up to `capacity`. A page already built stays
+    /// while the strip moves, even where no new neighbour is made, so a slide
+    /// never lets go of a page only to build it again where it comes to rest.
     func keptIndices(
         at position: CGFloat, destinationID: UUID?, selectedSpaceID: UUID?, isMoving: Bool, keepsNeighbors: Bool,
         keeps: [Int] = []
@@ -150,10 +152,11 @@ struct SpacePageStrip: Equatable {
             visible.insert(selected)
         }
         var indices = visible.filter(spaceIDs.indices.contains)
-        guard keepsNeighbors else { return indices }
-        for index in [target - 1, target + 1, center - 1, center + 1]
-        where indices.count < Self.capacity && spaceIDs.indices.contains(index) {
-            indices.insert(index)
+        if keepsNeighbors {
+            for index in [target - 1, target + 1, center - 1, center + 1]
+            where indices.count < Self.capacity && spaceIDs.indices.contains(index) {
+                indices.insert(index)
+            }
         }
         for index in keeps.sorted(by: { abs($0 - target) < abs($1 - target) }) where indices.count < Self.capacity {
             indices.insert(index)

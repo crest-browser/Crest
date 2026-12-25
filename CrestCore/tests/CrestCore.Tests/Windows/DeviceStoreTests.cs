@@ -1,10 +1,12 @@
 using System.Text;
-using System.Text.Json.Nodes;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
 
 using Xunit;
+
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
 
 namespace CrestCore.Tests;
 
@@ -12,25 +14,7 @@ namespace CrestCore.Tests;
 /// file, never in the session, survives a relaunch, is repaired when the
 /// session changes under it, and was carried once from the records an
 /// installed release kept.
-public sealed partial class BrowserContractsTests {
-    /// An app over a new file holding the installed session, with its
-    /// persistent workspace and the session's Spaces.
-    private static (CrestApp App, Guid Workspace, JsonArray Spaces) DeviceApp(StorageDirectory directory, JsonObject? core = null) {
-        var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
-        var (installedCore, installed, _) = InstalledDefaults();
-        var session = core ?? installedCore;
-        if (app.StoredSync is null) app.Send(new AdoptLegacySession(installed with { Core = Bytes(session) }, SeedSession()));
-        // The file's session joins the device when a launch opens it.
-        var (workspace, _) = TestWorkspaces.OpenStored(app);
-        var opened = app.Workspace(workspace).Current;
-        var spaces = StoredSessionCodec.Encode(opened)["spaces"]!.AsArray();
-        TestGrants.UnlockGuarded(app.Send, workspace, opened);
-        app.Drain();
-        return (app, workspace, spaces);
-    }
-
-    private static Guid TabId(JsonNode space, int index) => SpaceId(space["tabs"]![index]!);
-
+public sealed class DeviceStoreTests {
     private static WindowState Shown(IReadOnlyList<Change> changes) => Assert.IsType<WindowChanged>(changes[^1]).Window;
 
     private static Guid? ShownTab(WindowState window, Guid space) => window.ShownTabs.SingleOrDefault(tab => tab.SpaceId == space)?.TabId;
@@ -107,6 +91,151 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new WindowNotOpen(Guid.Empty), Assert.Throws<Rejected>(() => app.Send(new ShowSpace(Guid.Empty, first))).Rejection);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReturningToAnEmptySpaceKeepsItsSavedPagesUnloaded(bool pins) {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, app.Query(new FirstInstallSession()))));
+        var window = Guid.NewGuid();
+        var opened = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true)));
+        var other = opened.ShownSpaceId;
+        var loaded = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, other, loaded, new TabContent("https://other.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        var loadedPage = Guid.NewGuid();
+        app.Send(new RestoreTabPage(loadedPage, workspace, other, loaded, window));
+        app.Report(engine, new PageCreated(loadedPage));
+        app.Drain();
+
+        var space = Guid.NewGuid();
+        var created = Assert.Single(app.Send(new CreateSpace(workspace, window, space)).OfType<WindowChanged>()).Window;
+        var initial = Assert.NotNull(ShownTab(created, space));
+        var placement = pins ? TabPlacement.Pinned : TabPlacement.Saved;
+        var saved = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, saved, new TabContent("https://saved.test/", null, null),
+            placement, AfterTabId: null, Shows: false, TabOpening.Beside));
+        var second = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, second, new TabContent("https://second.test/", null, null),
+            placement, AfterTabId: saved, Shows: false, TabOpening.Beside));
+        app.Send(new CloseTab(workspace, window, space, initial));
+        var draft = Guid.NewGuid();
+        app.Send(new ShowStartPage(workspace, window, space, draft, OutsideSplits: false, PlacesAsNewTab: true));
+        app.Send(new OpenAddress(workspace, window, space, Guid.NewGuid(), "https://current.test/", PlacesAsNewTab: true));
+        var closed = Assert.Single(app.Send(new CloseTab(workspace, window, space, draft)).OfType<WindowChanged>()).Window;
+        Assert.Null(ShownTab(closed, space));
+
+        var leaving = Shown(app.Send(new ShowSpace(window, other)));
+        Assert.Equal(loaded, ShownTab(leaving, other));
+        Assert.Empty(leaving.Cards.Single(cards => cards.SpaceId == other).HeldUnloadedTabIds);
+        var returned = Shown(app.Send(new ShowSpace(window, space)));
+        Assert.Equal([saved], returned.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+
+        var start = Guid.NewGuid();
+        var presented = Shown(app.Send(new ShowStartPage(workspace, window, space, start, OutsideSplits: true)));
+        Assert.Equal(start, ShownTab(presented, space));
+        Assert.Equal(start, Assert.Single(app.Query(new RecentTabs(window)).Items).FocusedTabId);
+        var selected = Shown(app.Send(new ShowTab(window, space, saved)));
+        Assert.Empty(selected.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+        var restored = Guid.NewGuid();
+        Assert.Contains(app.Send(new RestoreTabPage(restored, workspace, space, saved, window)),
+            change => change is PageOpened { Page.TabId: var tab } && tab == saved);
+    }
+
+    /// A window entering a Space shows a Start Page in place of a tab with no
+    /// page, so it says when it came for the tab instead: one opened there,
+    /// moved there and followed, or picked there. Going to the Space itself,
+    /// or showing another tab once there, ends that.
+    [Fact]
+    public void AWindowSaysWhenItCameToASpaceForTheTabItShowsThere() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), new RecordingEngine().Run);
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, app.Query(new FirstInstallSession()))));
+        var window = Guid.NewGuid();
+        var home = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true))).ShownSpaceId;
+        var space = Guid.NewGuid();
+        app.Send(new CreateSpace(workspace, window, space));
+        app.Send(new ShowSpace(window, home));
+        Guid linked = Guid.NewGuid(), moved = Guid.NewGuid();
+
+        void Comes(Guid tab, IReadOnlyList<Change> changes) {
+            Assert.DoesNotContain(changes, change => change is PageOpened);
+            var arrived = Shown(changes);
+            Assert.Equal((space, tab, true), (arrived.ShownSpaceId, ShownTab(arrived, space), arrived.CameForTab));
+            Assert.Empty(arrived.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+        }
+
+        Comes(linked, app.Send(new OpenTab(workspace, window, space, linked, new TabContent("https://linked.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside)));
+        Assert.False(Shown(app.Send(new ShowSpace(window, home))).CameForTab);
+        var returned = Shown(app.Send(new ShowSpace(window, space)));
+        Assert.Equal((linked, false), (ShownTab(returned, space), returned.CameForTab));
+
+        // The tab the window left there is what it comes back for when a person picks it.
+        app.Send(new ShowSpace(window, home));
+        Comes(linked, app.Send(new ShowTab(window, space, linked)));
+
+        // A tab whose page the person had put away opens where it is followed to.
+        app.Send(new OpenTab(workspace, window, home, moved, new TabContent("https://moved.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        app.Send(new ShowSpace(window, space));
+        Assert.Contains(moved, Shown(app.Send(new ShowSpace(window, home))).Cards.Single(cards => cards.SpaceId == home).HeldUnloadedTabIds);
+        Comes(moved, app.Send(new MoveTabToSpace(workspace, window, home, moved, space, null, null, null)));
+        Assert.False(Shown(app.Send(new ShowTab(window, space, linked))).CameForTab);
+    }
+
+    /// The core refuses a locked Space's Start Page, so nothing would release
+    /// a tab held on entering it, and its card would stay empty once unlocked.
+    [Fact]
+    public void EnteringALockedSpaceLeavesItsUnloadedTabFreeToLoadOnceUnlocked() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), new RecordingEngine().Run);
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, app.Query(new FirstInstallSession()))));
+        var window = Guid.NewGuid();
+        var other = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true))).ShownSpaceId;
+        var space = Guid.NewGuid();
+        app.Send(new CreateSpace(workspace, window, space));
+        var unloaded = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, unloaded, new TabContent("https://locked.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        app.Send(new ShowSpace(window, other));
+        app.Send(new LockSpace(space));
+
+        var entered = Shown(app.Send(new ShowSpace(window, space)));
+        Assert.Equal(unloaded, ShownTab(entered, space));
+        Assert.Empty(entered.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+        Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() =>
+            app.Send(new ShowStartPage(workspace, window, space, Guid.NewGuid(), OutsideSplits: true))).Rejection);
+
+        TestGrants.Unlock(app.Send, workspace, space);
+        Assert.Contains(app.Send(new RestoreTabPage(Guid.NewGuid(), workspace, space, unloaded, window)),
+            change => change is PageOpened { Page.TabId: var tab } && tab == unloaded);
+    }
+
+    /// A window that forgot its tabs publishes, for each Space it doesn't
+    /// show, the cards it shows on entering it, so a Space that slides in
+    /// shows the page it lands on; the Space it shows keeps showing nothing.
+    [Fact]
+    public void AWindowPublishesTheCardsItShowsOnEnteringASpaceItDoesNotShow() {
+        using var directory = new StorageDirectory();
+        var (app, workspace, spaces) = DeviceApp(directory);
+        using var disposal = app;
+        var (first, second) = (SpaceId(spaces[0]!), SpaceId(spaces[1]!));
+        var window = Guid.NewGuid();
+        var opened = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, first, [], RestoresTabs: false)));
+        var fallback = app.Workspace(workspace).Current.Spaces[1].FallbackTab();
+        Assert.NotNull(fallback);
+        Assert.Null(ShownTab(opened, second));
+        Assert.Equal([fallback.Value], opened.Cards.Single(cards => cards.SpaceId == second).TabIds);
+
+        var entered = Shown(app.Send(new ShowSpace(window, second)));
+        Assert.Equal(fallback, ShownTab(entered, second));
+        Assert.Equal([fallback.Value], entered.Cards.Single(cards => cards.SpaceId == second).TabIds);
+    }
+
     [Fact]
     public void OnlyWindowsOverThePersistentSessionAreSavedAndTheStoreKeepsTheSixteenUsedLast() {
         using var directory = new StorageDirectory();
@@ -125,7 +254,7 @@ public sealed partial class BrowserContractsTests {
             app.Send(new CloseWorkspace(memoryWorkspace));
         }
         using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
-        var stored = connection.ReadDevice().Windows.Select(record => record.Id).ToHashSet();
+        var stored = connection.ReadDevice(WindowButtonsRule.Leading).Windows.Select(record => record.Id).ToHashSet();
         Assert.Equal(Device.MaximumSavedWindows, stored.Count);
         Assert.Contains(windows[0], stored);
         Assert.DoesNotContain(windows[1], stored);
@@ -139,7 +268,6 @@ public sealed partial class BrowserContractsTests {
         var (window, second) = (Guid.NewGuid(), SpaceId(spaces[1]!));
         Assert.NotEqual(second, Shown(app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], true))).ShownSpaceId);
         _ = DrainUntil(app, _ => app.Query(new PendingSave()).Revision is null);
-        Assert.Null(app.Query(new PendingSave()).Revision);
         var revision = app.Workspace(workspace).Revision;
 
         // Another writer holds the file, so the device store cannot write behind yet.
@@ -148,13 +276,12 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(second, Shown(app.Send(new ShowSpace(window, second))).ShownSpaceId);
         Assert.Equal(revision, app.Workspace(workspace).Revision);
         var pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
-        Assert.NotEqual(second, holder.ReadDevice().Windows.Single(record => record.Id == window).ShownSpaceId);
+        Assert.NotEqual(second, holder.ReadDevice(WindowButtonsRule.Leading).Windows.Single(record => record.Id == window).ShownSpaceId);
         holder.Execute("ROLLBACK");
 
-        var announced = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
-        Assert.Contains(announced, change => change is Saved saved && saved.Revision >= pending);
+        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
         Assert.Null(app.Query(new PendingSave()).Revision);
-        Assert.Equal(second, holder.ReadDevice().Windows.Single(record => record.Id == window).ShownSpaceId);
+        Assert.Equal(second, holder.ReadDevice(WindowButtonsRule.Leading).Windows.Single(record => record.Id == window).ShownSpaceId);
     }
 
     [Fact]
@@ -276,6 +403,37 @@ public sealed partial class BrowserContractsTests {
         updated.Send(new AdoptSetupCompletion(Completed: true));
         updated.Send(new NoteLaunchRelease("0.10.101"));
         Assert.Equal([new ReleaseNotesDue("0.10.101")], TakenNotes(updated));
+
+        // On iPhone and iPad, the App Store and TestFlight say what changed.
+        using var mobileDirectory = new StorageDirectory();
+        var (mobile, _, _) = DeviceApp(mobileDirectory, platform: DevicePlatform.Mobile);
+        using var mobileDisposal = mobile;
+        mobile.Send(new AdoptSetupCompletion(Completed: true));
+        mobile.Send(new NoteLaunchRelease("0.10.101"));
+        Assert.Empty(TakenNotes(mobile));
+    }
+
+    /// The password extension notice is said once on a device, whichever
+    /// launch hears of it again, and a store from before it was kept opens.
+    [Fact]
+    public void APasswordExtensionIsAnnouncedOnceOnADevice() {
+        using var directory = new StorageDirectory();
+        static IEnumerable<NoticeDue> Noted(CrestApp app) => app.Send(new NotePasswordExtension()).OfType<NoticeDue>();
+        {
+            var (app, _, _) = DeviceApp(directory);
+            app.Dispose();
+        }
+        using (var older = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) older.Execute("DROP TABLE device_said_notice");
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            Assert.Equal([new NoticeDue(ToastNotice.PasswordsLeftToExtension)], Noted(app));
+            Assert.Empty(Noted(app));
+            _ = DrainUntil(app, _ => app.Query(new PendingSave()).Revision is null);
+        }
+        var (reopened, _, _) = DeviceApp(directory);
+        using var reopenedDisposal = reopened;
+        Assert.Empty(Noted(reopened));
     }
 
     [Fact]

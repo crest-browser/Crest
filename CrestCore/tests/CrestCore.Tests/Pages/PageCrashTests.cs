@@ -4,13 +4,16 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A page whose renderer stopped comes back by the core's budget: a page on
 /// screen reloads at once, one nobody sees spends nothing and reloads once it
 /// is shown, and past the budget the failure stays until the person asks for
 /// the page again.
-public sealed partial class BrowserContractsTests {
+public sealed class PageCrashTests {
     private static PageCrashed Crashed(Guid page) => new(page, "ChromiumTerminationStatus", 3);
 
     private static int Recoveries(RecordingEngine binding, Guid page) =>
@@ -45,10 +48,14 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(NavigationError.WebContentProcessStopped, Live(app.Drain()).Failure?.Error);
     }
 
-    [Fact]
-    public void AFinishedAutomaticReloadDoesNotRenewTheWindowsCrashBudget() {
+    public static TheoryData<string> Platforms => new(DevicePlatform.All.Select(platform => platform.Name));
+
+    [Theory]
+    [MemberData(nameof(Platforms))]
+    public void AFinishedAutomaticReloadDoesNotRenewTheCrashBudget(string platformName) {
         var fixture = SavedSession();
-        var (app, engine, binding, workspace, window) = PageHost(fixture.Document["session"]!, platform: DevicePlatform.Windows);
+        var platform = DevicePlatform.All.Single(candidate => candidate.Name == platformName);
+        var (app, engine, binding, workspace, window) = PageHost(fixture.Document["session"]!, platform: platform);
         using var disposal = app;
         var page = Guid.NewGuid();
         const string address = "https://example.com/";

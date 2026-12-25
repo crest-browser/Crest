@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import {
+    type BrowserCommand,
     type CommandPageFacts,
     type PaletteNativeOpenMove,
     type PaletteOrigin,
@@ -8,7 +9,6 @@ import {
     type PaletteSpaceMove,
     PaletteSurface,
     type SettingsDestination,
-    type ShortcutCommand,
     type ShortcutModifiers,
     TabSurface,
 } from "@crest/contracts";
@@ -157,7 +157,7 @@ export class WindowPalette implements PaletteHost {
                 windowId: this.session.windowId,
                 spaceId: space.id,
                 tabId: this.contents.tabId,
-                pageId: this.contents.page?.id ?? null,
+                pageId: null,
                 surface: opensNewTab ? PaletteSurface.newTab : PaletteSurface.location,
             },
             text,
@@ -214,7 +214,7 @@ export class WindowPalette implements PaletteHost {
 
     // #region Actions - Host
 
-    /** Puts the palette away; a palette reopened before the next frame keeps its query focused. */
+    /** Returns to the invoking control when the palette closes over the same page. */
     public dismiss(): void {
         const model = this.model;
         if (!model) return;
@@ -224,7 +224,11 @@ export class WindowPalette implements PaletteHost {
         this.returnFocus = null;
         requestAnimationFrame(() => {
             if (this.model) return;
-            const restorable = previous?.isConnected && previous !== document.body && !previous.closest("[inert]");
+            const restorable =
+                this.showsOrigin(model.origin) &&
+                previous?.isConnected &&
+                previous !== document.body &&
+                !previous.closest("[inert]");
             if (restorable) previous.focus({ preventScroll: true });
             if (!restorable || document.activeElement !== previous) ShownPage.focus();
         });
@@ -267,7 +271,7 @@ export class WindowPalette implements PaletteHost {
     }
 
     /** Runs a picked command and returns the window's acceptance. */
-    public runCommand(command: ShortcutCommand): Promise<boolean> {
+    public runCommand(command: BrowserCommand): Promise<boolean> {
         return this.windowCommands.runFromPalette(command);
     }
 

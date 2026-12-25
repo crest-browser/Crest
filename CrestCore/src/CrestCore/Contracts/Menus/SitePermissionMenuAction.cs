@@ -24,7 +24,7 @@ public sealed class SitePermissionMenuAction {
         SitePermissionDecision.Ask, offers: _ => true, title: subject => new MenuSitePermissionAskTitle(subject.Permission));
 
     public static readonly SitePermissionMenuAction Allow = new(name: "allow", MenuLabel.Allow, symbol: "checkmark.circle",
-        SitePermissionDecision.GrantPersistently, offers: subject => !subject.Permission.IsAskedBySystem,
+        SitePermissionDecision.GrantPersistently, offers: subject => !subject.Permission.IsAskedBySystem && !subject.Permission.FollowsAppSettings,
         title: _ => MenuLabel.Allow.Plain());
 
     public static readonly SitePermissionMenuAction Block = new(name: "block", MenuLabel.Block, symbol: "nosign",
@@ -86,7 +86,7 @@ public sealed class SitePermissionMenuAction {
         : null;
 
     /// Records the row's decision, when `subject`'s menu still holds it.
-    internal void Run(SitePermissionMenuSubject subject, MenuTurn turn) {
+    internal void Run(SitePermissionMenuSubject subject, CommandTurn turn) {
         if (offers(subject))
             turn.Commit(new DecideSitePermission(subject.SpaceId, subject.Origin, subject.Permission, subject.Detail, Decision));
     }

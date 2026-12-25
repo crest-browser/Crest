@@ -9,7 +9,7 @@ struct SiteControlsDownloadsPage: View {
     let model: SiteControlsModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+        VStack(alignment: .leading, spacing: CrestSpacing.large) {
             let downloads = Array(model.downloads.prefix(Self.limit))
             if !downloads.isEmpty {
                 SiteControlsPageSection(
@@ -35,7 +35,7 @@ struct SiteControlsDownloadsPage: View {
                     model.platform.dismiss()
                     model.platform.run(.showDownloads)
                 } trailing: {
-                    EmptyView()
+                    CrestCommandKeys(command: .showDownloads)
                 }
                 .accessibilityIdentifier("site-control-show-all-downloads")
             }

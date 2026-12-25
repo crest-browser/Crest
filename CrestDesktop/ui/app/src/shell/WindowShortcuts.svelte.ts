@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { type ShortcutBinding, ShortcutCommand } from "@crest/contracts";
+import { BrowserCommand, type ShortcutBinding, TaskbarCommands } from "@crest/contracts";
 import type { ShellShortcut } from "@crest/core-client";
 
 import { KeyCapture } from "../core/KeyCapture.svelte";
@@ -56,14 +56,9 @@ export class WindowShortcuts {
     private table: readonly ShellShortcut[] = [];
     private sent = "";
 
-    /** The shortcuts currently offered to the window's keyboard listener. */
-    public get activeBindings(): readonly ShellShortcut[] {
-        return this.table;
-    }
-
     /** The keys each command the device offers answers to, in catalog order. */
     private readonly bindings: readonly ShortcutBinding[];
-    private readonly unavailable: readonly ShortcutCommand[] | undefined;
+    private readonly unavailable: readonly BrowserCommand[] | undefined;
 
     // #endregion
 
@@ -85,7 +80,6 @@ export class WindowShortcuts {
         this.recentTabs = recentTabs;
         this.bindings = $derived(this.session.state.shortcuts?.bindings ?? []);
         this.unavailable = $derived(this.session.state.windows.get(this.session.windowId)?.unavailableCommands);
-        $effect(() => this.session.engine?.shortcutSnapshot?.attach(this));
         $effect(() => untrack(() => this.install()));
         $effect(() => untrack(() => this.listenForRecentTabs()));
         $effect(() => this.bind());
@@ -98,7 +92,7 @@ export class WindowShortcuts {
     /** Binds the keys the window answers now, telling the shell when they changed. */
     private bind(): void {
         const bindings = this.bindings;
-        const unavailable = new Set(this.unavailable);
+        const unavailable = this.unavailable;
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
         const holdsEscape = this.peek.isShown && !this.palette.isOpen && !this.menuLayer.isOpen;
         untrack(() => {
@@ -109,9 +103,7 @@ export class WindowShortcuts {
                       ...InterfaceShortcut.openSettings.bindings,
                       ...InterfaceShortcut.focusNextRegion.bindings,
                       ...InterfaceShortcut.focusPreviousRegion.bindings,
-                      ...bindings.flatMap((binding) =>
-                          unavailable.has(binding.command) ? [] : WindowShortcuts.bound(binding),
-                      ),
+                      ...WindowShortcuts.commandBindings(bindings, unavailable),
                   ];
             const shell = this.session.shell;
             if (!shell) return;
@@ -123,15 +115,34 @@ export class WindowShortcuts {
     }
 
     /**
-     * The shell's binding of `binding`'s keys, or none for keys Windows has no
-     * code for or that hold the Windows key, which are the system's. The keys
-     * that step through recent tabs reach the interface, or a page, before the
-     * shell takes them: Chromium drops the key-ups that follow a key-down the
-     * browser takes from a document, and the switcher needs the release.
+     * The shell's table of the keys each command answers to, its other chords
+     * after the ones it shows, without the commands this window has no use
+     * for now. A key no page may have stays the window's all the same.
      */
-    public static bound(binding: ShortcutBinding): ShellShortcut[] {
-        const keys = binding.keys ? new ShortcutKeys(binding.keys) : null;
-        if (!keys || keys.code === null || keys.belongToSystem) return [];
+    public static commandBindings(
+        bindings: readonly ShortcutBinding[],
+        unavailable: readonly BrowserCommand[] = [],
+    ): ShellShortcut[] {
+        return bindings
+            .filter((binding) => binding.command.isReservedFromPages || !unavailable.includes(binding.command))
+            .flatMap((binding) => {
+                const alternates = binding.alternates.map((alternate) => alternate.keys);
+                return (binding.keys ? [binding.keys, ...alternates] : alternates).flatMap((keys) =>
+                    WindowShortcuts.boundKey(binding, new ShortcutKeys(keys)),
+                );
+            });
+    }
+
+    /**
+     * The shell's binding of `keys` to `binding`'s command, or none for keys
+     * Windows has no code for or that hold the Windows key, which are the
+     * system's. The keys that step through recent tabs reach the interface, or
+     * a page, before the shell takes them: Chromium drops the key-ups that
+     * follow a key-down the browser takes from a document, and the switcher
+     * needs the release.
+     */
+    private static boundKey(binding: ShortcutBinding, keys: ShortcutKeys): ShellShortcut[] {
+        if (keys.code === null || keys.belongToSystem) return [];
         return [
             {
                 command: binding.command.name,
@@ -160,9 +171,24 @@ export class WindowShortcuts {
             };
             window.addEventListener("keydown", regionKey);
             shell.onShortcut = (name): void => this.ran(name);
+            shell.onPageZoomStep = (pageId, zoomIn): void => this.commands.context.stepPageZoom(pageId, zoomIn);
             shell.onPageKept = (name): void => this.pageKept(name);
+            if (this.session.platform.supportsTaskbarIntegration && this.session.role.savesWindow) {
+                void this.session.core
+                    .query(TaskbarCommands())
+                    .then((choices) =>
+                        shell.taskbarCommands(
+                            choices.map((choice) => ({
+                                command: choice.command.name,
+                                title: choice.title,
+                            })),
+                        ),
+                    )
+                    .catch(() => undefined);
+            }
             return (): void => {
                 shell.onShortcut = undefined;
+                shell.onPageZoomStep = undefined;
                 shell.onPageKept = undefined;
                 window.removeEventListener("keydown", regionKey);
                 WindowNotices.shared.dismiss(WindowShortcuts.pressAgainKey);
@@ -180,7 +206,7 @@ export class WindowShortcuts {
             own.run(this.commands);
             return;
         }
-        const command = ShortcutCommand.named(name);
+        const command = BrowserCommand.named(name);
         if (command) this.commands.run(command, this.keysOf(command));
     }
 
@@ -196,7 +222,6 @@ export class WindowShortcuts {
         );
         if (!bound || (bound.yieldsToText && WindowShortcuts.editsText(document.activeElement))) return;
         event.preventDefault();
-        if (this.session.engine?.shortcutSnapshot?.record(bound.command)) return;
         this.ran(bound.command);
     }
 
@@ -214,7 +239,7 @@ export class WindowShortcuts {
         });
     }
 
-    private keysOf(command: ShortcutCommand): ShortcutKeys | null {
+    private keysOf(command: BrowserCommand): ShortcutKeys | null {
         const keys = this.bindings.find((binding) => binding.command === command)?.keys;
         return keys ? new ShortcutKeys(keys) : null;
     }

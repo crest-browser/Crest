@@ -6,25 +6,17 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Erasing what the engines keep for a profile: every registered engine is
 /// asked, started or not, a deletion ends only once each has answered, and a
 /// Space's deletion finishes only after this run erased its profile's data.
-public sealed partial class BrowserContractsTests {
-    /// Registers WebKit as the default engine and Chromium beside it, neither
-    /// showing a page, each recording what the core asks of it.
-    private static (Engine WebKit, RecordingEngine WebKitBinding, Engine Chromium, RecordingEngine ChromiumBinding) IdleEngines(
-        CrestApp app) {
-        var webKitBinding = new RecordingEngine();
-        var chromiumBinding = new RecordingEngine();
-        var webKit = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
-            webKitBinding.Run);
-        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: false),
-            chromiumBinding.Run);
-        return (webKit, webKitBinding, chromium, chromiumBinding);
-    }
-
+public sealed class DataDeletionTests {
     [Fact]
     public void EveryRegisteredEngineErasesAProfileEvenOneThatShowsNoPageAndTheDeletionEndsWithTheLastAnswer() {
         using var app = new CrestApp();
@@ -134,6 +126,26 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void GroupDeletionReportsOnlyTheOperationsItsWindowStarted() {
+        var (primary, child, other, keep) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var profile = Guid.NewGuid();
+        var session = SessionOf(SpaceOf(primary, profile, "Primary"), Joined(SpaceOf(child, Guid.NewGuid(), "Child"), primary, profile, at: 100),
+            SpaceOf(other, Guid.NewGuid(), "Other"), SpaceOf(keep, Guid.NewGuid(), "Keep"));
+        var (app, _, _, workspace, firstWindow) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var secondWindow = Guid.NewGuid();
+        app.Send(new OpenWindow(secondWindow, workspace, false, null, keep, [], RestoresTabs: true));
+        app.Send(new BeginDeletingSpace(workspace, firstWindow, other, Guid.NewGuid()));
+        var group = new BeginDeletingSpaceGroup(workspace, secondWindow, primary);
+        var began = Assert.Single(app.Send(group).OfType<SpaceDeletionBegan>());
+        Assert.Equal((workspace, secondWindow, primary), (began.WorkspaceId, began.WindowId, began.SpaceId));
+        var queue = app.Query(new SpaceDeletionQueue(workspace));
+        Assert.Equal(3, queue.Count);
+        Assert.Equal([child, primary], queue.Where(entry => began.OperationIds.Contains(entry.Deletion.Id)).Select(entry => entry.Deletion.SpaceId));
+        Assert.Empty(Assert.Single(app.Send(group).OfType<SpaceDeletionBegan>()).OperationIds);
+    }
+
+    [Fact]
     public void ASpaceDeletionFinishesOnlyOnceItsProfileIsErasedAndARelaunchErasesItAgain() {
         using var directory = new StorageDirectory();
         var document = SavedSession().Document["session"]!.AsObject();
@@ -149,7 +161,7 @@ public sealed partial class BrowserContractsTests {
         using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
             var answered = app.Send(Adoption(document));
             var (workspace, opened) = TestWorkspaces.OpenStored(app);
-            DrainLaunch(app, [.. answered, .. opened]);
+            _ = DrainLaunch(app, [.. answered, .. opened]);
             var (webKit, webKitBinding, chromium, chromiumBinding) = IdleEngines(app);
             app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), deleting, operation));
             Assert.Equal(new SpaceDataNotErased(deleting), Assert.Throws<Rejected>(() =>

@@ -9,6 +9,7 @@ import type { HeldAnswer } from "./core/HeldAnswer.svelte";
 import type { DevEngine } from "./dev-engine/DevEngine";
 import type { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
 import type { SettingsDestinations } from "./settings/SettingsDestinations";
+import { PageHistorySwipes } from "./shell/PageHistorySwipes.svelte";
 import type { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import type { SpacePaints } from "./spaces/SpacePaints.svelte";
 import type { WindowRole } from "./WindowRole";
@@ -79,6 +80,7 @@ export class Session implements CoreConnection {
     public readonly platform: DevicePlatform;
     public readonly appearance: WindowAppearance;
     public readonly faviconColors: FaviconColorReader;
+    public readonly historySwipes: PageHistorySwipes;
     public readonly paints: SpacePaints;
     public readonly workspaceId: string;
     public readonly windowId: string;
@@ -153,6 +155,7 @@ export class Session implements CoreConnection {
         this.guests = source.guests;
         this.closing = source.closing;
         this.setup = source.setup;
+        this.historySwipes = new PageHistorySwipes(this);
         this.catalogs = source.catalogs.then((catalogs) => {
             this.preparedCatalogs = catalogs;
             return catalogs;

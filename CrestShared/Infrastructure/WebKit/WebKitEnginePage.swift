@@ -109,7 +109,10 @@ final class WebKitEnginePage: EngineHostedPage {
     /// the page it keeps.
     func linkActivation(to url: URL?, gesture: LinkGesture) -> LinkNavigationDecision {
         guard let url else { return .navigate }
-        guard let answer = binding?.ask(LinkActivation(pageID: id, url: url.absoluteString, gesture: gesture)) else {
+        guard
+            let answer = binding?.ask(
+                LinkActivation(pageID: id, url: url.absoluteString, gesture: gesture, verifiedLinkClick: false))
+        else {
             return gesture.userActivated && gesture.topLevel ? .foregroundTab : .navigate
         }
         return answer.decision

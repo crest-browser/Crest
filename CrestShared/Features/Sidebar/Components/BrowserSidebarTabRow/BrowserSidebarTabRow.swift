@@ -15,9 +15,17 @@ struct BrowserSidebarTabRow: View {
     /// Set by the container that nests this row inside a split group. See
     /// `BrowserSidebarTabRowConfiguration.isSplitGroupMember`.
     var isSplitGroupMember = false
+    /// The part of a split's one row the tab takes on a touch shell, or nil
+    /// for a row with the sidebar's width to itself. See
+    /// `BrowserSidebarTabRowConfiguration.splitShare`.
+    var splitShare: BrowserSidebarSplitShare? = nil
 
     @Environment(\.sidebarSpacePresentation) private var spacePresentation
     @Environment(\.sidebarRecycledRowOffset) private var recycledRowOffset
+    @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    /// The card the row draws itself as, where its list stands its tabs as
+    /// cards.
+    @Environment(\.browserTabCard) private var card
     @State private var isHovering = false
     @State private var renameRequest: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
@@ -28,7 +36,10 @@ struct BrowserSidebarTabRow: View {
         let interaction = self.interaction
         let statusSource = BrowserTabStatusSource(
             tabID: tab.id, context: context, canAct: { configuration.isCurrentAndUnlocked })
-        let statusMarks = BrowserTabStatus.marks(of: statusSource)
+        let statusMarks =
+            configuration.isLoaded
+            ? BrowserTabStatus.marks(of: statusSource)
+            : BrowserTabStatus.unloadedMarks(of: statusSource)
         BrowserSidebarTabRowContent(
             configuration: configuration,
             interaction: interaction
@@ -47,19 +58,21 @@ struct BrowserSidebarTabRow: View {
                 precomputedMarks: statusMarks
             )
         )
+        .modifier(BrowserSidebarCarriedRow(tabID: tab.id))
+        .environment(\.browserDragCard, dragPicture)
         .onChange(of: runtimeAssignment) { _, assignment in
-            // A recycled row that shows the next tab in the same place, as
+            // A list's cell that shows the next tab in the same place, as
             // when the tab above it closes, is still under the pointer: the
             // pointer never left it, so nothing would say it is there again.
-            if recycledRowOffset == nil { isHovering = false }
+            if recycledRowOffset == nil, isHovering { isHovering = false }
             guard renameRequest != assignment else { return }
             cancelTitleEditing()
             iconRequest = nil
         }
         .onChange(of: recycledRowOffset) {
-            // A recycled row that moves elsewhere in its run has left the
+            // A list's cell that moves elsewhere in the list has left the
             // pointer behind.
-            isHovering = false
+            if isHovering { isHovering = false }
         }
         .modifier(
             SidebarSpaceRoleCleanupModifier(
@@ -69,12 +82,6 @@ struct BrowserSidebarTabRow: View {
                     cancelTitleEditing()
                     iconRequest = nil
                 }
-            )
-        )
-        .modifier(
-            BrowserSidebarTabFolderHold(
-                isInFolder: tab.folderID != nil,
-                keepsDrawn: hasPendingActions
             )
         )
     }
@@ -91,16 +98,35 @@ struct BrowserSidebarTabRow: View {
         BrowserSidebarTabRowConfiguration(
             tab: tab,
             context: context,
-            isSelected: context.window.shownTabIDs.contains(tab.id),
+            isSelected: context.shows(tab.id),
             isLoaded: context.isLoaded(tab.id),
             isSplitGroupMember: isSplitGroupMember,
+            splitShare: splitShare,
+            card: card,
             spacePresentation: spacePresentation
         )
     }
 
+    /// The whole card a drag carries, also from a pile, which shows a strip of
+    /// it. Nil for a row, whose drag draws its own.
+    private var dragPicture: BrowserDragCard? {
+        guard let card = card?.whole else { return nil }
+        return BrowserDragCard { [tab, context] in
+            BrowserSidebarTabRowPicture(tab: tab, context: context, card: card).frame(width: card.width)
+        }
+    }
+
+    private var hoverBinding: Binding<Bool> {
+        Binding {
+            isHovering
+        } set: { next in
+            if isHovering != next { isHovering = next }
+        }
+    }
+
     private var interaction: BrowserSidebarTabRowInteractionContext {
         BrowserSidebarTabRowInteractionContext(
-            isHovering: $isHovering,
+            isHovering: hoverBinding,
             isRenaming: isRenaming,
             draftTitle: $draftTitle,
             isChoosingIcon: iconPresentation,
@@ -122,17 +148,19 @@ struct BrowserSidebarTabRow: View {
         // reorder also arrives here. Reject it rather than opening the tab that
         // was just moved.
         guard !sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
-        context.select(tab.id)
+        context.press(tab.id)
     }
 
     private func beginRenaming() {
         guard configuration.isCurrentAndUnlocked else { return }
+        selectionStage?.willEditRow?(tab.id)
         draftTitle = tab.shownTitle
         renameRequest = runtimeAssignment
     }
 
     private func beginChangingIcon() {
         guard configuration.isCurrentAndUnlocked else { return }
+        selectionStage?.willEditRow?(tab.id)
         iconRequest = runtimeAssignment
     }
 
@@ -215,19 +243,6 @@ extension BrowserSidebarTabRow: @MainActor Equatable {
     /// SwiftUI compares a view's inputs: a list that redraws leaves them be.
     static func == (lhs: BrowserSidebarTabRow, rhs: BrowserSidebarTabRow) -> Bool {
         lhs.tab === rhs.tab && lhs.context == rhs.context && lhs.isSplitGroupMember == rhs.isSplitGroupMember
-    }
-}
-
-private struct BrowserSidebarTabFolderHold: ViewModifier {
-    let isInFolder: Bool
-    let keepsDrawn: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if isInFolder {
-            content.keepsSidebarFolderDrawn(keepsDrawn)
-        } else {
-            content
-        }
+            && lhs.splitShare == rhs.splitShare
     }
 }

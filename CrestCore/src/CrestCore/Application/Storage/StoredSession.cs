@@ -7,12 +7,13 @@ using CrestCore.Domain;
 namespace CrestCore.Application;
 
 /// What a session file held when the core opened it: the session with each
-/// Space's history, the sync journal when one was written, and the selection
-/// an older release stored inside the session.
-internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? Journal, JsonObject? LegacySelection) {
+/// Space's history, the sync journal when one was written, the selection an
+/// older release stored inside the session, and the synced fields the session
+/// could hold (see `StoredSessionCodec.SyncedFieldsVersion`).
+internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? Journal, JsonObject? LegacySelection,
+    int SyncedFieldsVersion) {
     #region Static Variables
 
-    private const string SchemaVersionField = "schemaVersion";
     private const int JournalSchemaVersion = 1;
     private static readonly JsonDocumentOptions DocumentOptions = JsonDepth.Session.Options;
 
@@ -24,7 +25,7 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
     /// does not decode or was written by a newer release.
     public static StoredSession Decode(IReadOnlyDictionary<string, byte[]> parts) {
         try {
-            return new(DecodeSession(parts, out var legacySelection), DecodeJournal(parts), legacySelection);
+            return new(DecodeSession(parts, out var legacySelection, out int syncedFields), DecodeJournal(parts), legacySelection, syncedFields);
         } catch (Exception error) when (IsUndecodable(error)) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }
@@ -42,18 +43,21 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
             if (journal.Length is 0 or > NativeSyncJournal.MaximumBytes) throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
             // The journal is read once: the version first, then the journal itself.
             var document = JsonNode.Parse(journal, documentOptions: DocumentOptions)!.AsObject();
-            if (document[SchemaVersionField]!.GetValue<int>() > JournalSchemaVersion) throw new Rejected(new StorageFromNewerApp());
+            if (document[NativeSyncJournal.Key.SchemaVersion]!.GetValue<int>() > JournalSchemaVersion) throw new Rejected(new StorageFromNewerApp());
             return new NativeSyncJournal(document);
         } catch (Exception error) when (IsUndecodable(error)) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }
     }
 
-    private static SessionState? DecodeSession(IReadOnlyDictionary<string, byte[]> parts, out JsonObject? legacySelection) {
+    private static SessionState? DecodeSession(IReadOnlyDictionary<string, byte[]> parts, out JsonObject? legacySelection,
+        out int syncedFieldsVersion) {
         legacySelection = null;
+        syncedFieldsVersion = 0;
         if (!parts.TryGetValue(StoragePart.Core.Name, out var core)) return null;
         var document = JsonNode.Parse(core, documentOptions: DocumentOptions)!.AsObject();
         legacySelection = DecodeLegacySelection(document);
+        syncedFieldsVersion = StoredSessionCodec.StoredSyncedFieldsVersion(document);
         var session = StoredSessionCodec.DecodeSession(document);
         return session with {
             Spaces = [.. session.Spaces.Select(space => space with { History = DecodeHistory(parts, space.Id) })]

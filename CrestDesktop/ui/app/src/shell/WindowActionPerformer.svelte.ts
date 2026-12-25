@@ -1,8 +1,14 @@
 import type * as Actions from "@crest/contracts";
-import { messageOfRejection, type PlatformActionPerformer, SettingsDestination } from "@crest/contracts";
+import {
+    messageOfRejection,
+    type PlatformActionPerformer,
+    SettingsDestination,
+    SettingsSpaceTab,
+} from "@crest/contracts";
 
 import type { Downloads } from "../Downloads.svelte";
 import type { ExtensionStore } from "../ExtensionStore";
+import { SpaceBoardState } from "../library/SpaceBoard/SpaceBoardState.svelte";
 import type { LocalDocuments } from "../LocalDocuments";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
@@ -15,12 +21,15 @@ import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelt
 import type { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import type { ClearUndo } from "./ClearUndo";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "./DocumentFocus";
 import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
+import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
 import type { PageDocuments } from "./PageDocuments";
-import type { PageZoom } from "./PageZoom";
+import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
@@ -49,6 +58,8 @@ export interface WindowParts {
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
     readonly extensions: ExtensionStore;
+    readonly extensionPanels: WindowExtensionPanels;
+    readonly extensionPopups: WindowExtensionPopups;
     readonly clipboard: WindowClipboard;
     readonly clearUndo: ClearUndo;
     readonly files: LocalDocuments;
@@ -79,6 +90,12 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     private readonly parts: WindowParts;
     private readonly session: Session;
+
+    /** The sidebar a row's rename starts in: the Space manager's cards while it shows, else the window's. */
+    private get renamingSidebar(): WindowSidebar {
+        const board = SpaceBoardState.of(this.session);
+        return (board?.isPresented && board.sidebar) || this.parts.sidebar;
+    }
 
     // #endregion
 
@@ -116,6 +133,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.window.requestClose();
     }
 
+    public dismissPalette(_action: Actions.DismissPalette): void {
+        this.parts.palette.dismiss();
+    }
+
+    public closePeek(_action: Actions.ClosePeek): void {
+        this.parts.peek.closeFromKeyboard();
+    }
+
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {
         this.parts.palette.toggleNewTab();
     }
@@ -128,15 +153,29 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.togglePresentation();
     }
 
+    /** The layout editor is the Mac's; the core offers it nowhere else. */
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+
+    /** Page Only hides the Mac layout's sides and bars; the core offers it nowhere else. */
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
+
+    /** The buttons of the Mac's layout ask for these three; the core offers them nowhere else. */
+    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
+
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
+
     public toggleUtility(action: Actions.ToggleUtility): void {
         this.parts.utilities.toggle(action.surface);
     }
 
-    public chooseUtilitySurface(action: Actions.ChooseUtilitySurface): void {
-        this.parts.utilities.choose(action.spaceId, action.surface);
+    public presentUtility(action: Actions.PresentUtility): void {
+        this.parts.utilities.present(action.surface);
     }
 
     public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {
+        if (action.website) return this.parts.utilities.filterWebsite(action.surface, action.spaceId, action.website);
         this.parts.utilities.chooseFilter(action.surface, action.filter);
     }
 
@@ -144,8 +183,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.settings.open();
     }
 
+    /** Edit Space…: the Space's settings beside its card in the Space manager, as the Mac's `presentSpaceSettings`. */
     public openSpaceAppearance(action: Actions.OpenSpaceAppearance): void {
-        this.parts.settings.openSpaceAppearance(action.spaceId);
+        if (!this.editInSpaceManager(action.spaceId, false)) this.parts.settings.openSpaceAppearance(action.spaceId);
     }
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {
@@ -162,7 +202,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - App and Space Services
 
     public showPasswords(action: Actions.ShowPasswords): void {
-        this.neverOffered(action);
+        this.parts.settings.openPasswords(action.spaceId);
     }
 
     public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {
@@ -213,7 +253,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public offerClearUndo(action: Actions.OfferClearUndo): void {
-        this.parts.clearUndo.offer(action.spaceId, action.clearId);
+        this.parts.clearUndo.offer(action.spaceId, action.clearId, action.message);
     }
 
     // #endregion
@@ -265,7 +305,11 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.session).toggle(action.pageId);
+    }
+
+    public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
+        DeveloperTools.of(this.session).selectViewport(action);
     }
 
     public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
@@ -292,8 +336,16 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.documents.print(action.pageId);
     }
 
+    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
+        void DeveloperTools.of(this.session).copyFullPage(action.pageId);
+    }
+
+    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
+        void DeveloperTools.of(this.session).savePortrait(action);
+    }
+
     public togglePageCapture(action: Actions.TogglePageCapture): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.session).toggleCapture(action.pageId);
     }
 
     public showPageQrCode(action: Actions.ShowPageQrCode): void {
@@ -310,8 +362,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(action: Actions.OpenNextExtension): void {
-        this.neverOffered(action);
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.parts.extensionPopups.openNext();
     }
 
     public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
@@ -320,6 +372,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
         this.parts.pages.stopSharing(action.tabId);
+    }
+
+    public returnHostTabToSavedAddress(action: Actions.ReturnHostTabToSavedAddress): void {
+        this.neverOffered(action);
     }
 
     public unloadHostTabs(action: Actions.UnloadHostTabs): void {
@@ -331,20 +387,38 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - Inline Renaming
 
     public beginTabRename(action: Actions.BeginTabRename): void {
-        this.parts.sidebar.renameTab(action.spaceId, action.tabId);
+        this.renamingSidebar.renameTab(action.spaceId, action.tabId);
     }
 
     public beginFolderRename(action: Actions.BeginFolderRename): void {
-        this.parts.sidebar.renameFolder(action.spaceId, action.folderId);
+        this.renamingSidebar.renameFolder(action.spaceId, action.folderId);
     }
 
     public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
-        this.parts.sidebar.renameSplitGroup(action.spaceId, action.groupId);
+        this.renamingSidebar.renameSplitGroup(action.spaceId, action.groupId);
     }
 
-    /** Windows names a Space on its own page of Settings, which opens with its name ready to edit. */
+    /**
+     * Windows names a Space on its own page of Settings, which opens with its
+     * name ready to edit: beside its card in the Space manager, where the
+     * platform has one, as the Mac's new Space opens there.
+     */
     public beginSpaceRename(action: Actions.BeginSpaceRename): void {
-        this.parts.settings.renameSpace(action.spaceId);
+        if (!this.editInSpaceManager(action.spaceId, true)) this.parts.settings.renameSpace(action.spaceId);
+    }
+
+    /**
+     * Opens the Space manager with the Space's settings beside its card, its
+     * name ready to type where `names`, as the Mac's sidebar opens a Space's
+     * settings; answers whether the platform has a Space manager to open.
+     */
+    private editInSpaceManager(spaceId: string, names: boolean): boolean {
+        const board = SpaceBoardState.of(this.session);
+        if (!board || !this.session.platform.supportsSpaceManager) return false;
+        if (names) board.editNew(spaceId);
+        else board.edit(spaceId, SettingsSpaceTab.appearance);
+        board.present();
+        return true;
     }
 
     // #endregion
@@ -371,20 +445,12 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.chooseSplitLook(action.spaceId, action.groupId, true);
     }
 
-    public editSpaceCrest(action: Actions.EditSpaceCrest): void {
-        this.parts.settings.openSpaceAppearance(action.spaceId);
-    }
-
     // #endregion
 
     // #region Actions - Confirmations
 
     public confirmDeleteFolder(action: Actions.ConfirmDeleteFolder): void {
         this.parts.sidebar.confirmDeleteFolder(action.spaceId, action.folderId);
-    }
-
-    public confirmClearHistory(action: Actions.ConfirmClearHistory): void {
-        this.parts.sidebar.confirmClearHistory(action.spaceId);
     }
 
     public confirmSeparateSpace(action: Actions.ConfirmSeparateSpace): void {
@@ -417,11 +483,23 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - Sidebar Selection
 
     public selectAllSidebarItems(action: Actions.SelectAllSidebarItems): void {
-        this.parts.sidebar.selectAll(action.spaceId);
+        this.parts.sidebar.selectAll(action.spaceId, action.sections);
     }
 
     public clearSidebarSelection(action: Actions.ClearSidebarSelection): void {
         this.parts.sidebar.clearSelection(action.spaceId, action.expectedRevision);
+    }
+
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {
+        this.parts.sidebar.input?.closeSelection();
+    }
+
+    public revealSidebarTab(action: Actions.RevealSidebarTab): void {
+        void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
+    }
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {
+        this.parts.sidebar.revealForSpaceShortcut();
     }
 
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
@@ -439,6 +517,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #endregion
 
     // #region Actions - Downloads, Peek and Extensions
+
+    public announceFinishedDownload(action: Actions.AnnounceFinishedDownload): void {
+        this.parts.downloads.announceFinished(action.downloadId, action.offersOpen);
+    }
 
     public openDownloadFile(action: Actions.OpenDownloadFile): void {
         this.parts.downloads.openFile(action.downloadId);
@@ -477,7 +559,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
-        this.neverOffered(action);
+        this.parts.extensionPanels.open(action);
     }
 
     // #endregion

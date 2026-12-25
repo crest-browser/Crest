@@ -1,23 +1,20 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// The Settings pane list: a search field over the platform's own sidebar list,
-/// grouped the way the macOS catalog orders it, with the Spaces between the
-/// last two groups.
+/// grouped the way the macOS catalog orders it, with rows between the last two
+/// groups that open something over the window: the Space manager, where the
+/// Spaces are arranged and each one's settings open, and the layout editor,
+/// where the window's chrome is arranged.
 struct BrowserSettingsSidebar: View {
     @Environment(\.locale) private var locale
-    @State private var standaloneScroll = BrowserNativeScrollState()
-    @State private var pendingDeletion: BrowserSpaceDeletionRequest?
-    @State private var pendingGroupChange: BrowserSpaceGroupChange?
-    @State private var hoveredItem: BrowserSettingsSidebarItem?
-    @State private var dropTargetID: UUID?
+    /// The commands of the window Settings shows in, which open its layout
+    /// editor.
+    @Environment(\.browserWindowCommands) private var windowCommands
     @Bindable var tabState: BrowserSettingsTabState
     let browser: BrowserStore
-    let spaceAccess: BrowserSpaceAccessController
-    let dataDeleter: any BrowserSpaceDataDeleting
+    /// The window Settings shows in, whose Space manager the Spaces row opens.
+    let window: BrowserStore
     let openSpace: BrowserSettingsOpenSpaceAction
-    let addSpace: () -> Void
-    let addSubSpace: (UUID) -> Void
 
     private var navigation: BrowserSettingsNavigationState { tabState.navigation }
     private var state: CoreState { browser.core.state }
@@ -26,27 +23,31 @@ struct BrowserSettingsSidebar: View {
         VStack(spacing: 0) {
             BrowserSettingsBuildHeader()
             searchField
-            List(selection: selection) {
-                if let first = visibleGroups.first {
-                    destinationSection(first)
+            ScrollViewReader { reader in
+                List(selection: selection) {
+                    if !showsSpaces, !showsLayout, visibleGroups.allSatisfy(\.isEmpty) {
+                        Text("No matches").foregroundStyle(.secondary)
+                    }
+                    if let first = visibleGroups.first {
+                        destinationSection(first)
+                    }
+                    overWindowSection
+                    ForEach(Array(visibleGroups.dropFirst().enumerated()), id: \.offset) { _, group in
+                        destinationSection(group)
+                    }
                 }
-                spacesSection
-                ForEach(Array(visibleGroups.dropFirst().enumerated()), id: \.offset) { _, group in
-                    destinationSection(group)
-                }
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
+                .browserNativeScrollState(tabState.sidebarScroll)
+                // A page may be picked from elsewhere, such as the command
+                // palette, and a search gives the picked row back as it ends.
+                // Each letter typed goes back to the first results.
+                .onAppear { followSearch(reader) }
+                .onChange(of: navigation.selection.row) { revealSelection(reader) }
+                .onChange(of: navigation.query) { followSearch(reader) }
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .browserNativeScrollState(tabState.sidebarScroll)
         }
         .background(CrestBrandTheme.canvas)
-        .browserSpaceDeletionConfirmation(
-            $pendingDeletion, browser: browser, spaceAccess: spaceAccess, dataDeleter: dataDeleter
-        )
-        .browserSpaceGroupChangeConfirmation($pendingGroupChange, browser: browser, spaceAccess: spaceAccess)
-        .onChange(of: navigation.query.isEmpty) { _, isEmpty in
-            if !isEmpty { tabState.isArrangingSpaces = false }
-        }
     }
 
     private var searchField: some View {
@@ -66,7 +67,10 @@ struct BrowserSettingsSidebar: View {
                 } icon: {
                     BrowserSettingsSidebarGlyph(destination: destination)
                 }
-                .settingsSidebarRow(.destination(destination), hovered: $hoveredItem, selection: selection)
+                .settingsSidebarRow(
+                    .destination(destination),
+                    isSelected: navigation.selection.row == .destination(destination)
+                )
                 .accessibilityIdentifier("settings-\(destination.name)")
             }
         }
@@ -79,171 +83,69 @@ struct BrowserSettingsSidebar: View {
         return [catalog.leading.filter(visible.contains), catalog.trailing.filter(visible.contains)]
     }
 
-    // MARK: - Spaces
+    // MARK: - Over the Window
 
+    /// The rows that open something over the window rather than a pane, as
+    /// the mark at each one's end says: the Space manager, where the Spaces
+    /// are arranged and each one's settings open beside its card, and the
+    /// layout editor, where a window that has one arranges its chrome. A
+    /// search shows each while its name or its words in the core match.
     @ViewBuilder
-    private var spacesSection: some View {
-        let spaces = visibleSpaces
-        if !spaces.isEmpty || navigation.query.isEmpty {
+    private var overWindowSection: some View {
+        if showsSpaces || showsLayout {
             Section {
-                if tabState.isArrangingSpaces {
-                    ForEach(spaces) { space in spaceRow(space) }
-                        .onMove { source, destination in
-                            guard source.count == 1, let from = source.first else { return }
-                            place(spaces[from], before: destination, in: spaces)
-                        }
-                } else {
-                    ForEach(spaces) { space in spaceRow(space) }
-                        .onInsert(of: [.plainText]) { index, _ in
-                            defer { tabState.draggedSpaceID = nil }
-                            guard let space = tabState.draggedSpaceID.flatMap({ browser.spaceModel($0) }) else {
-                                return
-                            }
-                            place(space, before: index, in: spaces)
-                        }
-                }
-            } header: {
-                spacesHeader
-            }
-        }
-    }
-
-    private var spacesHeader: some View {
-        HStack(spacing: BrowserSettingsSidebarMetrics.headerButtonSpacing) {
-            Text("Spaces")
-            Spacer(minLength: 4)
-            if navigation.query.isEmpty {
-                let arranging = tabState.isArrangingSpaces
-                Button {
-                    tabState.isArrangingSpaces.toggle()
-                } label: {
-                    Image(systemName: arranging ? "checkmark" : "pencil")
-                        .foregroundStyle(arranging ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                }
-                .help(arranging ? "Done" : "Rearrange Spaces")
-                .accessibilityLabel(arranging ? "Done" : "Rearrange Spaces")
-                .accessibilityIdentifier("settings-spaces-arrange")
-                .disabled(browser.spaceModels.count < 2 && !arranging)
-
-                Button(action: addSpace) {
-                    Image(systemName: "plus").foregroundStyle(.secondary)
-                }
-                .help("Add Space")
-                .accessibilityLabel("Add Space")
-                .accessibilityIdentifier("settings-spaces-add")
-            }
-        }
-        .buttonStyle(CrestChromeButtonStyle(controlSize: BrowserSettingsSidebarMetrics.headerButtonSize))
-        .font(CrestTypography.note.weight(.medium))
-        .padding(.trailing, BrowserSettingsSidebarMetrics.headerTrailingInset)
-        .accessibilityElement(children: .contain)
-    }
-
-    /// A Space's row: its crest and name, a Sub-Space indented under its
-    /// primary. Choosing it shows the Space's page, as choosing its crest in
-    /// the page's crest row does, so the two always select the same Space.
-    private func spaceRow(_ space: SpaceModel) -> some View {
-        HStack(spacing: BrowserSettingsSidebarMetrics.spaceRowSpacing) {
-            // A Sub-Space sits under its primary, as a tab sits in a folder.
-            if browser.isSubSpace(space) {
-                Color.clear.frame(
-                    width: BrowserSidebarMetrics.subSpaceIndent - BrowserSettingsSidebarMetrics.spaceRowSpacing,
-                    height: 1
-                )
-                .accessibilityHidden(true)
-            }
-            Label {
-                Text(space.settings.name.isEmpty ? String(localized: "Untitled Space") : space.settings.name)
-                    .lineLimit(1)
-            } icon: {
-                BrowserSpaceIdentityIcon(space: space, size: 18)
-            }
-            Spacer(minLength: 4)
-            if tabState.isArrangingSpaces {
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Drag to reorder")
-            } else {
-                if space.settings.requiresAuthentication {
-                    Image(systemName: "lock.fill")
-                        .imageScale(.small)
-                        .foregroundStyle(.secondary)
-                        .accessibilityLabel("Locked")
-                }
-                if selection.wrappedValue == .space(space.id) {
-                    Menu {
-                        spaceMenu(space)
-                            .crestMenuActionLabelStyle()
-                    } label: {
-                        Image(systemName: "ellipsis")
+                if showsSpaces {
+                    SettingsSidebarOverWindowRow(
+                        title: spacesTitle, symbol: "rectangle.split.3x1.fill", command: .showSpaces,
+                        help: "Open the Space manager",
+                        identifier: "settings-\(SettingsDestination.spaces.name)"
+                    ) {
+                        window.presentSpaceManager(true)
                     }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("Space actions")
-                    .accessibilityLabel("Space actions")
+                }
+                if showsLayout, let layoutCommands {
+                    SettingsSidebarOverWindowRow(
+                        title: layoutTitle, symbol: "rectangle.3.group.fill", command: .customizeLayout,
+                        help: "Customize the window’s layout",
+                        identifier: "settings-layout"
+                    ) {
+                        layoutCommands.actions.perform(.customizeLayout)
+                    }
                 }
             }
         }
-        .settingsSidebarRow(
-            .space(space.id), hovered: $hoveredItem, selection: selection,
-            isDropTarget: dropTargetID == browser.primary(of: space).id
-        )
-        .moveDisabled(!tabState.isArrangingSpaces)
-        .contextMenu { spaceMenu(space).crestMenuActionLabelStyle() }
-        .modifier(
-            BrowserSettingsSpaceGroupDrag(
-                space: space, browser: browser, isArranging: tabState.isArrangingSpaces,
-                draggedSpaceID: $tabState.draggedSpaceID, dropTargetID: $dropTargetID
-            ) { dragged in requestJoin(of: dragged, into: browser.primary(of: space)) }
-        )
-        .accessibilityIdentifier("settings-space-\(space.id)")
     }
 
-    /// Asks to make `space` a Sub-Space of `group`'s group. Answers whether it
-    /// may join it.
-    private func requestJoin(of space: SpaceModel, into group: SpaceModel) -> Bool {
-        guard space !== group, let change = BrowserSpaceGroupChange.joining(space, into: group, in: browser) else {
-            return false
-        }
-        pendingGroupChange = change
-        return true
+    private var spacesTitle: String { String(localized: SettingsDestination.spaces.title) }
+    private var layoutTitle: String { String(localized: "Layout") }
+
+    private var showsSpaces: Bool {
+        matches(spacesTitle) || SettingsDestination.spaces.matchesSearchQuery(navigation.query, locale: locale)
     }
 
-    /// Places `space` where a drag left it, before the row at `index` of
-    /// `spaces`, as a tab moves among folders: among another group's
-    /// Sub-Spaces it asks to join that group, among its own it moves there,
-    /// and between groups a Sub-Space asks to come out on its own while a
-    /// group moves whole.
-    private func place(_ space: SpaceModel, before index: Int, in spaces: [SpaceModel]) {
-        let next = spaces.indices.contains(index) ? spaces[index] : nil
-        if let next, browser.isSubSpace(next) {
-            let group = browser.primary(of: next)
-            if browser.isSubSpace(space), browser.primary(of: space) === group {
-                browser.move(space.id, before: next.id)
-            } else {
-                _ = requestJoin(of: space, into: group)
-            }
-        } else if let change = BrowserSpaceGroupChange.separating(space, in: browser) {
-            pendingGroupChange = change
-        } else {
-            browser.moveGroup(of: space.id, before: next?.id)
-        }
+    /// The commands that open the layout editor, where the window has one.
+    private var layoutCommands: BrowserWindowCommands? {
+        windowCommands.flatMap { $0.actions.canPerform(.customizeLayout) ? $0 : nil }
     }
 
-    private func spaceMenu(_ space: SpaceModel) -> some View {
-        BrowserSettingsSpaceMenu(
-            browser: browser, space: space, spaceAccess: spaceAccess, openSpace: openSpace, addSubSpace: addSubSpace,
-            requestDeletion: { pendingDeletion = $0 }, requestGroupChange: { pendingGroupChange = $0 })
+    private var showsLayout: Bool {
+        layoutCommands != nil
+            && (matches(layoutTitle) || matches(String(localized: BrowserCommand.customizeLayout.title))
+                || BrowserCommand.customizeLayout.searchTerms.map { matches(String(localized: $0)) } == true)
     }
 
-    /// Every Space while arranging, each group's primary then its
-    /// Sub-Spaces; otherwise the groups with a Space the search shows, whole.
-    private var visibleSpaces: [SpaceModel] {
-        let groups = browser.spaceGroups
-        guard !tabState.isArrangingSpaces else { return groups.flatMap { $0 } }
-        let tab = navigation.matchingSpaceTab(locale: locale, in: state)
-        return groups.filter { group in group.contains { navigation.lists($0, spaceTab: tab) } }.flatMap { $0 }
+    /// Whether `title` shows under the search: always while it is empty.
+    private func matches(_ title: String) -> Bool {
+        navigation.query.isEmpty || title.localizedStandardContains(navigation.query)
+    }
+
+    /// The first row the search leaves in the list, nil where it finds none.
+    private var firstResult: String? {
+        let groups = visibleGroups
+        if let first = groups.first?.first { return first.id }
+        if showsSpaces { return SettingsSidebarOverWindowRow.id(of: .showSpaces) }
+        if showsLayout { return SettingsSidebarOverWindowRow.id(of: .customizeLayout) }
+        return groups.dropFirst().joined().first?.id
     }
 
     // MARK: - Selection
@@ -259,127 +161,118 @@ struct BrowserSettingsSidebar: View {
             }
         }
     }
+
+    /// Shows the first results of a search, or the picked row without one.
+    private func followSearch(_ reader: ScrollViewProxy) {
+        guard !navigation.query.isEmpty else { return revealSelection(reader) }
+        // The first row can't stand at the list's foot, so the list stops at
+        // its very top, the room over that row included.
+        if let firstResult { reader.scrollTo(firstResult, anchor: .bottom) }
+    }
+
+    /// Scrolls the list as far as it takes to show the picked row, if the
+    /// list has it.
+    private func revealSelection(_ reader: ScrollViewProxy) {
+        guard case .destination(let destination) = navigation.selection.row else { return }
+        reader.scrollTo(destination.id)
+    }
 }
 
-extension View {
-    /// A sidebar row for `item`, wearing Crest's hover surface while the
-    /// pointer is over it unless it is the selected row, and while a dragged
-    /// Space would join its group.
-    fileprivate func settingsSidebarRow(
-        _ item: BrowserSettingsSidebarItem,
-        hovered: Binding<BrowserSettingsSidebarItem?>,
-        selection: Binding<BrowserSettingsSidebarItem?>,
-        isDropTarget: Bool = false
-    ) -> some View {
-        // A row a dragged Space would join wears the hover surface too.
-        let isHovered = (hovered.wrappedValue == item && selection.wrappedValue != item) || isDropTarget
-        return
-            self
+/// A row that opens something over the window rather than a pane: its
+/// symbol in the tint, its title, and a mark at its end that says it leaves
+/// Settings.
+private struct SettingsSidebarOverWindowRow: View {
+    // MARK: - Variables
+
+    let title: String
+    let symbol: String
+    let command: BrowserCommand
+    let help: LocalizedStringResource
+    let identifier: String
+    let action: () -> Void
+
+    // MARK: - Actions - Finding
+
+    /// What the list scrolls to the row that runs `command` by.
+    static func id(of command: BrowserCommand) -> String { command.name }
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: BrowserSettingsSidebarMetrics.overWindowRowSpacing) {
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: symbol)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-            .onHover { inside in
-                if inside {
-                    hovered.wrappedValue = item
-                } else if hovered.wrappedValue == item {
-                    hovered.wrappedValue = nil
-                }
-            }
+        }
+        .buttonStyle(.plain)
+        .modifier(SettingsSidebarOverWindowHoverModifier())
+        .commandHelp(command, titled: String(localized: help))
+        .accessibilityIdentifier(identifier)
+        .id(Self.id(of: command))
+    }
+}
+
+private struct SettingsSidebarOverWindowHoverModifier: ViewModifier {
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { isHovered = $0 }
             .listRowBackground(
                 Color.clear
                     .crestInteractiveSurface(isSelected: false, isHovering: isHovered)
+                    .padding(.horizontal, BrowserSettingsSidebarMetrics.rowHighlightInset)
+            )
+    }
+}
+
+private struct SettingsSidebarRowModifier: ViewModifier {
+    let item: BrowserSettingsSidebarItem
+    let isSelected: Bool
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onHover { isHovered = $0 }
+            .listRowBackground(
+                Color.clear
+                    .crestInteractiveSurface(isSelected: false, isHovering: isHovered && !isSelected)
                     .padding(.horizontal, BrowserSettingsSidebarMetrics.rowHighlightInset)
             )
             .tag(item)
     }
 }
 
+extension View {
+    /// A sidebar row for `item`, wearing Crest's hover surface while the
+    /// pointer is over it unless it is the selected row.
+    fileprivate func settingsSidebarRow(
+        _ item: BrowserSettingsSidebarItem,
+        isSelected: Bool
+    ) -> some View {
+        modifier(SettingsSidebarRowModifier(item: item, isSelected: isSelected))
+    }
+}
+
 private enum BrowserSettingsSidebarMetrics {
     /// Matches the inset of the sidebar's own selection highlight.
     static let rowHighlightInset: CGFloat = 10
-    static let headerButtonSpacing: CGFloat = 4
-    /// Lines the header's buttons up with the trailing glyphs of the rows.
-    static let headerTrailingInset: CGFloat = 6
-    static let headerButtonSize = CGSize(width: 22, height: 22)
-    static let spaceRowSpacing: CGFloat = 6
-}
-
-/// Lets a Space's Settings row take a Space dragged onto it, from another row
-/// or from a group page's crests, which asks to make it a Sub-Space of the
-/// row's group. A Space on its own and a Sub-Space drag from their rows the
-/// same way; a primary stays, since its group goes where it goes. While the
-/// person arranges Spaces, rows reorder instead.
-private struct BrowserSettingsSpaceGroupDrag: ViewModifier {
-    let space: SpaceModel
-    let browser: BrowserStore
-    let isArranging: Bool
-    @Binding var draggedSpaceID: UUID?
-    @Binding var dropTargetID: UUID?
-    let join: (SpaceModel) -> Bool
-
-    /// The row as it takes drags: none while arranging, a drop for a group's
-    /// primary, and a drag and a drop for any other Space.
-    func body(content: Content) -> some View {
-        if isArranging {
-            content
-        } else if !browser.leadsGroup(space) {
-            // The list drags the row as it drags any row, once the pointer
-            // has moved a few points, so a click that moves a little still
-            // chooses the Space. A drag of the row's own starts after a
-            // point and keeps such a click from choosing it.
-            content
-                .itemProvider {
-                    draggedSpaceID = space.id
-                    return NSItemProvider(object: space.id.uuidString as NSString)
-                }
-                .onDrop(of: [.plainText], delegate: dropDelegate)
-        } else {
-            content.onDrop(of: [.plainText], delegate: dropDelegate)
-        }
-    }
-
-    private var dropDelegate: RowDrop {
-        RowDrop(
-            primary: browser.primary(of: space), browser: browser, draggedSpaceID: $draggedSpaceID,
-            dropTargetID: $dropTargetID, join: join)
-    }
-
-    /// A row taking a dragged Space, which asks to join the row's group,
-    /// whose rows all show it.
-    private struct RowDrop: DropDelegate {
-        let primary: SpaceModel
-        let browser: BrowserStore
-        @Binding var draggedSpaceID: UUID?
-        @Binding var dropTargetID: UUID?
-        let join: (SpaceModel) -> Bool
-
-        private var dragged: SpaceModel? {
-            draggedSpaceID.flatMap { browser.spaceModel($0) }
-        }
-
-        func validateDrop(info: DropInfo) -> Bool {
-            guard let dragged, dragged !== primary else { return false }
-            return BrowserSpaceGroupChange.joining(dragged, into: primary, in: browser) != nil
-        }
-
-        func dropEntered(info: DropInfo) {
-            if validateDrop(info: info) { dropTargetID = primary.id }
-        }
-
-        func dropExited(info: DropInfo) {
-            if dropTargetID == primary.id { dropTargetID = nil }
-        }
-
-        func dropUpdated(info: DropInfo) -> DropProposal? {
-            DropProposal(operation: validateDrop(info: info) ? .move : .forbidden)
-        }
-
-        func performDrop(info: DropInfo) -> Bool {
-            defer {
-                dropTargetID = nil
-                draggedSpaceID = nil
-            }
-            guard let dragged else { return false }
-            return join(dragged)
-        }
-    }
+    /// The room between a row that opens something over the window and the
+    /// mark at its end.
+    static let overWindowRowSpacing: CGFloat = 6
 }

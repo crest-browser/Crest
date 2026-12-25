@@ -230,6 +230,7 @@
                             focusedTabId={model.shownTabId}
                             accent={PracticeWindowModel.coral}
                             interactive
+                            aimedSlot={model.sidebar.input?.drag.splitIndex ?? null}
                             onFocus={(tabId: string, byPointer: boolean) => model.focusColumn(tabId, byPointer)}
                         >
                             {#snippet renderCard(tabId: string)}

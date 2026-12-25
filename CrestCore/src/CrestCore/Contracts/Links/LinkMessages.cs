@@ -45,6 +45,16 @@ public sealed record LinkRoutesFull(int Maximum) : Rejection;
 /// No route has this identity.
 public sealed record UnknownLinkRoute(Guid RouteId) : Rejection;
 
+/// The destination or source changed while a routed click was being opened.
+public sealed record LinkRouteUnavailable : Rejection {
+    #region Variables
+
+    [Localized]
+    public string Message => "Crest couldn’t route this link. Click the link again to retry.";
+
+    #endregion
+}
+
 #endregion
 
 #region Models
@@ -53,7 +63,10 @@ public sealed record UnknownLinkRoute(Guid RouteId) : Rejection;
 /// the whole page, the modifier keys held, and whether it was a middle click.
 public sealed record LinkGesture(bool UserActivated, bool TopLevel, ShortcutModifiers Modifiers, bool MiddleClick);
 
-/// What following a link does.
-public sealed record LinkNavigationAnswer(LinkNavigationDecision Decision);
+/// The source and destination of a click held for routing.
+public sealed record InternalLinkRoute(Guid WindowId, Guid SourceSpaceId, Guid DestinationSpaceId);
+
+/// What following a link does, including the placement of a routed click.
+public sealed record LinkNavigationAnswer(LinkNavigationDecision Decision, InternalLinkRoute? Route = null);
 
 #endregion

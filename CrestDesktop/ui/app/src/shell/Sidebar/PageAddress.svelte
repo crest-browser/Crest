@@ -14,9 +14,12 @@
         session,
         menus,
         space,
+        worn,
         page,
         tab,
         focused = true,
+        pageKeysActHere = true,
+        showsAddress = true,
         activate,
     }: {
         session: Session;
@@ -24,9 +27,14 @@
         menus: CoreMenuPresenter;
         browsing: Browsing;
         space: SpaceState;
+        /** The Space the field's chrome wears over a slide, whose lock hides the address as it sets off. */
+        worn?: SpaceState;
         page: PageState | null;
         tab: TabState | undefined;
         focused?: boolean;
+        /** Whether the keys of a page's command act on `page` while it is focused, rather than on a Peek over it. */
+        pageKeysActHere?: boolean;
+        showsAddress?: boolean;
         activate?: () => void;
     } = $props();
 
@@ -35,6 +43,9 @@
         {
             get space() {
                 return space;
+            },
+            get worn() {
+                return worn;
             },
             get page() {
                 return page;
@@ -54,13 +65,19 @@
 
 <AddressField
     space={space.id}
+    {showsAddress}
     activate={() => model.activateAddress()}
+    keysActHere={focused}
+    pageKeysActHere={focused && pageKeysActHere}
     displayAddress={model.displayAddress}
     route={model.displayRoute}
     oneLine={model.inlinesRoute}
     address={model.address}
     site={model.addressSite}
     reader={model.reader}
+    savePassword={model.savePassword?.label ?? null}
+    reofferPassword={() => model.reofferPassword()}
+    copyUrl={model.offersCopyUrl ? () => void model.copyUrl().catch(() => undefined) : undefined}
     secure={model.secure}
     resident={!!page}
     loading={model.loading}
@@ -77,5 +94,6 @@
         page={model.siteControlPage}
         reader={model.reader}
         notice={model.popupNotice}
+        {pageKeysActHere}
     />
 {/if}

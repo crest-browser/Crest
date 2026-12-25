@@ -56,6 +56,7 @@ public sealed record BeginDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid Sp
     /// site choices the primary kept for it.
     internal override void Commit(CrestApp app, ChangeFeed changes) {
         base.Commit(app, changes);
+        changes.Publish(new SpaceDeletionBegan(WorkspaceId, WindowId, SpaceId, [OperationId]));
         if (app.Device.Workspace(WorkspaceId).Current.PendingDeletion(SpaceId)?.SuccessorId is { } successor)
             app.Device.HandOverSitePermissions(SpaceId, successor, changes);
     }

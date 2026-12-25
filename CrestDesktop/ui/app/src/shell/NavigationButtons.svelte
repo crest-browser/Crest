@@ -16,7 +16,7 @@
      * Back, forward, and reload or stop, for the page the window shows, as the
      * Mac's sidebar draws them at its top trailing side: thin chevrons and the
      * circular arrow at the Mac's 15-point symbol size in 30-point targets,
-     * bright while they can act. Back and Forward list their history when
+     * bright while they can act, which none can while the Space is locked. Back and Forward list their history when
      * right-clicked or held.
      */
     let {
@@ -24,7 +24,15 @@
         menus,
         windowId,
         page,
-    }: { browsing: Browsing; menus: CoreMenuPresenter; windowId: string; page: PageState | null } = $props();
+        keysActHere = true,
+    }: {
+        browsing: Browsing;
+        menus: CoreMenuPresenter;
+        windowId: string;
+        page: PageState | null;
+        /** Whether the window's keys act on `page`, as they do on the focused card of a split. */
+        keysActHere?: boolean;
+    } = $props();
 
     const model = new NavigationButtonsModel({
         get browsing() {
@@ -37,7 +45,7 @@
             return windowId;
         },
         get page() {
-            return page;
+            return page && !browsing.hides(page) ? page : null;
         },
     });
     const reload = new PageReloadModel(model);
@@ -58,7 +66,9 @@
         >
             <ChromeButton
                 symbol={control.symbol}
-                label={control.label}
+                label={control.command.title}
+                command={control.command}
+                {keysActHere}
                 disabled={!model.isAvailable(control)}
                 className="navigation-button"
                 role={glyphs.toolbar}
@@ -69,6 +79,8 @@
     {/each}
     <ChromeButton
         label={model.reloadLabel}
+        command={model.reloadCommand}
+        {keysActHere}
         disabled={!model.hasPage}
         className="navigation-button"
         onClick={() => reload.activate()}

@@ -48,16 +48,16 @@ public sealed class PromptLabel {
     /// Whose sign-in it is, on a platform that keeps sign-ins, over a
     /// connection that may keep it.
     public static readonly PromptLabel SignInKept = new(name: "signInKept",
-        text: "This sign-in belongs only to the %@ Space. Crest saves it only after the site accepts it.");
+        text: "This sign-in belongs only to the Space “%@”. Crest saves it only after the site accepts it.");
 
-    /// Whose sign-in it is, on a platform that keeps sign-ins, over a
-    /// connection that may not.
+    /// Whose sign-in it is, on a platform that keeps sign-ins, where this one
+    /// is not kept. `InsecureSignIn` says why over a connection that may not.
     public static readonly PromptLabel SignInNotKept = new(name: "signInNotKept",
-        text: "This sign-in belongs only to the %@ Space and cannot be saved because the connection is not protected by HTTPS.");
+        text: "This sign-in belongs only to the Space “%@”. Crest won’t save it.");
 
     /// Whose sign-in it is, on a platform that keeps no sign-ins. Only Windows
     /// shows these words.
-    public static readonly PromptLabel SignInScope = new(name: "signInScope", text: "This sign-in belongs only to the %@ Space.");
+    public static readonly PromptLabel SignInScope = new(name: "signInScope", text: "This sign-in belongs only to the Space “%@”.");
 
     /// That the server refused what the person answered before.
     public static readonly PromptLabel CredentialsRejected =
@@ -132,10 +132,27 @@ public sealed class PromptLabel {
     public static readonly PromptLabel RemovedFromGroup =
         new(name: "removedFromGroup", text: "%@ and its data are removed from every Space in this group.");
 
-    /// That removing it leaves only this Space, naming the extension, as
-    /// `BrowserExtensionSettingsPane.swift:82` says it. Not a String Catalog key.
+    /// That removing it leaves only this Space, naming the extension. Not a
+    /// String Catalog key.
     public static readonly PromptLabel RemovedFromSpace =
         new(name: "removedFromSpace", text: "%@ and its data are removed from this Space only.");
+
+    /// The external scheme the site asks the system to open.
+    public static readonly PromptLabel ExternalApplicationQuestion =
+        new(name: "externalApplicationQuestion", text: "Open this “%@” link in another app?");
+
+    /// The source and destination of the hand-off.
+    public static readonly PromptLabel ExternalApplicationDestination =
+        new(name: "externalApplicationDestination", text: "%@ wants to leave Crest and open %@.");
+
+    /// Where the person can inspect the choice.
+    public static readonly PromptLabel ExternalApplicationScope = new(name: "externalApplicationScope",
+        text: "%@ The choice belongs only to the %@ Space and can be changed in Settings > Site Permissions.");
+
+    public static readonly PromptLabel OpenExternalApplication = new(name: "openExternalApplication", text: "Open");
+
+    public static readonly PromptLabel RememberExternalApplication =
+        new(name: "rememberExternalApplication", text: "Always Allow in %@");
 
     /// Every label, in wire order.
     public static IReadOnlyList<PromptLabel> All { get; } = [
@@ -143,7 +160,9 @@ public sealed class PromptLabel {
         SignInSource, Realm, SignInKept, SignInNotKept, SignInScope, CredentialsRejected, InsecureSignIn, SignIn, Username, Password,
         PermissionFrame, Deny, Allow, DenyPermission, AllowPermission, RememberPermission,
         DownloadQuestion, KeepQuestion, Download, KeepDownload, DownloadSourceAndSpace, DownloadSpace, MacQuarantine, WindowsMarking,
-        RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace
+        RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace,
+        ExternalApplicationQuestion, ExternalApplicationDestination, ExternalApplicationScope, OpenExternalApplication,
+        RememberExternalApplication
     ];
 
     #endregion

@@ -61,14 +61,10 @@ export class WindowSpaceState {
     public readonly workspace = $derived(this.session.state.workspaces.get(this.session.workspaceId));
 
     /** The workspace’s Spaces in pager order. */
-    public readonly spaces = $derived(
-        (this.workspace?.order ?? [])
-            .map((id) => this.workspace?.spaces.get(id))
-            .filter((space): space is SpaceState => !!space),
-    );
+    public readonly spaces = $derived.by(() => this.contents.spaces);
 
     /** The Space the core shows in this window. */
-    public readonly space = $derived(this.window ? this.workspace?.spaces.get(this.window.shownSpaceId) : undefined);
+    public readonly space = $derived.by(() => this.contents.space);
 
     /** The identity of the current Space. */
     private readonly shownSpaceId = $derived(this.space?.id ?? null);
@@ -129,9 +125,6 @@ export class WindowSpaceState {
 
     /** The Space whose Start Page is opening on entry. */
     public readonly enteringSpace: { current: string | null } = { current: null };
-
-    /** The pages whose cards are asking for their first navigation. */
-    public readonly loading = new Set<string>();
 
     /** Split widths and interaction for this window. */
     public readonly splitColumns: WindowSplitColumns;
@@ -202,7 +195,9 @@ export class WindowSpaceState {
                 hasPage: this.page !== null,
                 hasNavigationFailure: !!this.page?.live.failure,
                 hasProcessFailure: this.page !== null && processFailures.has(this.page.id),
-                restoresUnloaded: true,
+                restoresUnloaded: !this.window?.cards
+                    .find((cards) => cards.spaceId === this.shownSpaceId)
+                    ?.heldUnloadedTabIds.includes(this.tab?.id ?? ""),
             }),
         );
 
@@ -220,13 +215,16 @@ export class WindowSpaceState {
 
     // #region Actions - Space entry
 
-    /** Shows a Start Page on entry instead of opening a remembered unloaded web tab. */
+    /**
+     * Shows a Start Page on entry instead of opening a remembered unloaded web
+     * tab. A tab the window came to the Space for opens.
+     */
     private enter(entered: string | null): void {
         const { space, session } = this;
         const previous = this.enteredSpace;
         this.enteredSpace = entered;
         if (!space || previous === null || previous === space.id) return;
-        if (this.tab?.surface !== TabSurface.webPage || this.page) return;
+        if (this.window?.cameForTab || this.tab?.surface !== TabSurface.webPage || this.page) return;
         const spaceId = space.id;
         this.enteringSpace.current = spaceId;
         void session.core

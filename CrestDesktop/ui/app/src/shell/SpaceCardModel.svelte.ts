@@ -2,7 +2,6 @@ import { untrack } from "svelte";
 
 import {
     NativeView,
-    Navigate,
     PagePhase,
     PagePresentation,
     type PageState,
@@ -18,6 +17,7 @@ import type { PaletteInteraction } from "../palette/PaletteInteraction.svelte";
 import type { StartPageFocus } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import { SpacePager } from "../spaces/SpacePager";
+import type { TabPictures } from "../switcher/TabPictures";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import type { ElementPicker } from "./ElementBlocking/ElementPicker.svelte";
@@ -34,6 +34,7 @@ import { ShownPage } from "./ShownPage";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { LinkHoverSnapshot, WindowLinkHover } from "./WindowLinkHover.svelte";
+import type { WindowPagePlacement } from "./WindowPagePlacement.svelte";
 
 /** What the window lends each card it shows (`BrowserWindow`), read as it stands now. */
 export interface CardHost {
@@ -46,9 +47,10 @@ export interface CardHost {
     readonly processFailures: WindowProcessFailures;
     /** The bars the engine raised over the window's pages. */
     readonly infoBars: WindowInfoBars;
-    /** The tabs whose pages are being opened, and the pages whose first load has been asked for. */
+    readonly pictures: TabPictures;
+    readonly pagePlacement: WindowPagePlacement;
+    /** The tabs whose pages are being opened. */
     readonly opening: Set<string>;
-    readonly loading: Set<string>;
     /** The Space the window is entering, which opens no remembered page until it shows a Start Page. */
     readonly entering: { readonly current: string | null };
     /** Whether a tab is taking a Peek's page, which no card opens another page for meanwhile. */
@@ -141,6 +143,20 @@ export class SpaceCardModel {
             : null;
     });
 
+    /** A live failed navigation still has its developer toolbar and page surface on the Mac. */
+    public readonly developerFailure = $derived.by(() => {
+        const { host, passive } = this.source;
+        const page = this.page;
+        const subject = this.failure;
+        return host.session.shell &&
+            !passive &&
+            !this.isMirrored &&
+            page?.phase === PagePhase.live &&
+            subject instanceof NavigationFailureSubject
+            ? { pageId: page.id, subject }
+            : null;
+    });
+
     /** Whether the failure takes the place of a document or is drawn over it. */
     public get failureReplacesPage(): boolean {
         const failure = this.failure?.failure;
@@ -154,15 +170,6 @@ export class SpaceCardModel {
 
     /** Whether this card already has an engine page. */
     private readonly hasPage = $derived(this.page !== null);
-
-    /** The live page that has yet to be asked to load an address. */
-    private readonly emptyLivePageId = $derived.by(() => {
-        const page = this.page;
-        return page?.phase === PagePhase.live && !page.live.url && !page.live.pendingUrl ? page.id : null;
-    });
-
-    /** The address a newly opened page should navigate to on first load. */
-    private readonly firstAddress = $derived.by(() => this.tab?.url ?? this.tab?.savedUrl ?? null);
 
     /** The focus request counter scoped to this card's tab. */
     private readonly focusCount = $derived.by(() => {
@@ -232,9 +239,28 @@ export class SpaceCardModel {
         return WindowChromeLabel.unsupportedNativeTabDescription.text;
     }
 
+    /** Whether the live view belongs to another window, as in BrowserMirroredPageContent. */
+    public get isMirrored(): boolean {
+        const { host } = this.source;
+        const page = this.page;
+        return (
+            !!host.session.shell &&
+            host.session.role.savesWindow &&
+            page?.phase === PagePhase.live &&
+            page.windowId !== host.session.windowId
+        );
+    }
+
+    public get mirroredPicture(): string | null {
+        return this.source.host.pictures.picture(this.source.tabId);
+    }
+
+    public readonly mirroredLabel = "Active in another window";
+    public readonly mirroredHint = "Move this page here without reloading it.";
+
     /** The page id passed to `PageCard`, or null when showing a Start Page, native view, failure, or shared live page. */
     public get pageId(): string | null {
-        if (this.showsNative || this.showsStartPage || this.failureReplacesPage) return null;
+        if (this.showsNative || this.showsStartPage || this.failureReplacesPage || this.isMirrored) return null;
         const page = this.page;
         if (!page?.phase.holdsEnginePage) return null;
         if (!this.source.passive) return page?.id ?? null;
@@ -306,14 +332,25 @@ export class SpaceCardModel {
                 hasPage: this.hasPage,
                 hasNavigationFailure: !!this.page?.live.failure,
                 hasProcessFailure: !!this.page && this.source.host.processFailures.has(this.page.id),
-                restoresUnloaded: true,
+                restoresUnloaded: !this.source.host.session.state.windows
+                    .get(this.source.host.session.windowId)
+                    ?.cards.find((cards) => cards.spaceId === this.spaceId)
+                    ?.heldUnloadedTabIds.includes(this.source.tabId),
             }),
         );
 
         $effect(() => this.restoreUnloadedPage());
-        $effect(() => this.loadInitialAddress());
         $effect(() => this.disposePalette());
         $effect(() => this.focusStartPageWhenFocused());
+    }
+
+    // #endregion
+
+    // #region Actions - Mirrored page
+
+    public claimPage(): void {
+        const page = this.page;
+        if (page && this.isMirrored) this.source.host.pagePlacement.claim(page.id);
     }
 
     // #endregion
@@ -353,20 +390,6 @@ export class SpaceCardModel {
                 )
                 .catch(() => undefined)
                 .finally(() => opening.delete(tabId));
-        });
-    }
-
-    private loadInitialAddress(): void {
-        const pageId = this.emptyLivePageId;
-        const address = this.firstAddress;
-        const still = this.source.passive;
-        if (still || !pageId || !address) return;
-        untrack(() => {
-            const host = this.source.host;
-            if (host.loading.has(pageId)) return;
-            host.loading.add(pageId);
-            // A refused first load may be asked again if its inputs change.
-            void host.session.core.send(Navigate({ pageId, input: address })).catch(() => host.loading.delete(pageId));
         });
     }
 

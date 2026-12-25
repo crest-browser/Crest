@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "ios-start-page-shows-page-loading",
+      "category": "fixed",
+      "message": "Pressing Return or tapping a result on the Start Page shows the page loading right away, instead of leaving the Start Page up until the page appears on iPhone and iPad.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "mac-start-page-after-closed-tab-shows-page-loading",
+      "category": "fixed",
+      "message": "A Start Page that shows after you close a tab shows the page loading as soon as you press Return or click a result.",
+      "platforms": ["mac"]
+    }
+  ]
+}

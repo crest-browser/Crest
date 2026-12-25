@@ -48,7 +48,8 @@ public sealed class SecretContainmentTests {
         var schema = ContractSchema.Load(Core);
         var nativeTypes = new HashSet<Type> {
             typeof(LoginVault), typeof(LoginVaultDescriptor), typeof(LoginVaultEntry), typeof(LoginVaultInventory),
-            typeof(LoginPageSession), typeof(SubmittedLoginValue), typeof(LoginFillSink)
+            typeof(LoginPageSession), typeof(SubmittedLoginValue), typeof(LoginFillSink),
+            typeof(LoginImportChange), typeof(LoginImportReview)
         };
         Assert.DoesNotContain(schema.Records, record => nativeTypes.Contains(record.Type));
         Assert.All(nativeTypes, type => Assert.False(type.IsVisible));
@@ -62,6 +63,7 @@ public sealed class SecretContainmentTests {
         var setup = new OneTimeCodeSetup(Secret, "Example", Secret, OneTimeCodeAlgorithm.Sha1, 6, 30, OneTimeCodeStyle.Numeric);
         var entry = new OneTimeCodeEntry(0, Secret);
         var checkedCredential = new CheckedCredential(Guid.NewGuid(), origin, Secret, Secret);
+        var listed = new ListedPassword(Guid.NewGuid(), origin, [], Secret, Secret, Secret, Secret, [], 0, null, null);
         var address = new AddressRecord(Guid.NewGuid(), Secret, Secret, Secret, Secret, Secret, [Secret], Secret, Secret, Secret, Secret,
             Secret, Secret);
         var card = new CardRecord(Guid.NewGuid(), Secret, Secret, CardDigits, 8, 2029, Secret, null);
@@ -90,6 +92,8 @@ public sealed class SecretContainmentTests {
             new SpreadOneTimeCode(new([0]), Secret),
             checkedCredential,
             new PasswordHealth([checkedCredential]),
+            listed,
+            new PasswordListOrder([listed], Secret, PasswordSort.ByName, null),
             address,
             card,
             new AutofillValue(0, Secret),
@@ -97,12 +101,18 @@ public sealed class SecretContainmentTests {
             new AutofillProposal(address, card),
             new CardDetails(CardDigits),
             new AddressFill([], 0, address),
+            new AddressLine(address),
             new CardFill([], 0, card),
             new AutofillCapture([], [new(0, CardDigits)]),
             CardNumber.Read(CardDigits)!,
             new AutofillFilling(section, [], address, card),
             new AutofillDraft(section),
-            new LoginVaultDescriptor(origin, Secret, Secret, 0, 0, null, null)
+            new LoginVaultDescriptor(origin, Secret, Secret, 0, 0, null, null, Notes: Secret, OneTimeCodeLink: Secret),
+            new LoginEditorDetails(Secret, "example.test"),
+            new LoginManagementFilter(Secret, "name", ""),
+            new LoginImportChange(origin, null, candidate),
+            new LoginImportReview(new(Guid.NewGuid(), Guid.NewGuid(), "Work", "passwords.csv"),
+                new(CredentialFileFormat.Browser, [group], [], []), [])
         ];
         Assert.Equal(SecretTypes.ToHashSet(), records.Select(record => record.GetType()).ToHashSet());
         foreach (var record in records) {

@@ -27,12 +27,12 @@ public sealed record SiteControlDownloads(SiteControlPageLink Link, string Space
 /// The Space chip identifies the page's Space, even if there is nowhere else to open it.
 public sealed record SiteControlSpace(string Name, MenuIcon Icon, SiteControlSpaceMenu? Menu);
 
-/// A badge in the ads and trackers card, with its display and activity state.
-public sealed record SiteControlBlockingBadge(string Title, string Symbol, bool IsActive);
-
-/// The settings and actions that describe what the page's Space blocks.
-public sealed record SiteControlBlockingPage(SiteControlPageLink Link, string Detail, string Level,
-    IReadOnlyList<SiteControlBlockingBadge> Badges, IReadOnlyList<SiteControlActionReading> Actions);
+/// The settings and actions that describe what the page's Space blocks on its
+/// site. `State` is the line under the Ads and trackers tile, as the Mac's
+/// `SiteControlsBlockingTile` words it: the level the site blocks at, or why it
+/// blocks nothing.
+public sealed record SiteControlBlockingPage(SiteControlPageLink Link, string Detail, string Level, string State,
+    IReadOnlyList<SiteControlActionReading> Actions);
 
 /// The page's zoom value and enabled stepper controls.
 public sealed record SiteControlZoom(int Percentage, bool CanZoomOut, bool CanReset, bool CanZoomIn);
@@ -40,18 +40,21 @@ public sealed record SiteControlZoom(int Percentage, bool CanZoomOut, bool CanRe
 #endregion
 
 /// The prepared navigation and secondary surfaces of a page's Site Controls.
+/// `RootPages` are the rows at the foot of the root, in the Mac's
+/// `SiteControlsValueRows` order: Permissions and Site Data for a site,
+/// Downloads, Extensions where the page's engine has them, and More Actions.
 public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlPageLink? Connection,
-    SiteControlPageLink? Extensions, SiteControlBlockingPage? Blocking, SiteControlZoom? Zoom,
+    SiteControlBlockingPage? Blocking, SiteControlZoom? Zoom,
     IReadOnlyList<SiteControlPageLink> RootPages, SiteControlDownloads Downloads, SiteControlActionList ActionList) {
     #region Actions - Reading
 
     internal static (IReadOnlyList<SiteControlActionReading> TopActions, SiteControlNavigation Navigation) Read(
-        CrestApp app, Page page, SiteControlTarget target, CommandExecution run, bool showsExtensions, SiteBlockingReading? blocking, IReadOnlyList<PanelPermissionReading> permissions) {
+        CrestApp app, Page page, SiteControlTarget target, CommandPlace place, bool showsExtensions, SiteBlockingReading? blocking, IReadOnlyList<PanelPermissionReading> permissions) {
         var platform = app.Device.Platform;
         var top = app.Device.SiteControlTopActions.Actions;
         var shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(app.RegisteredEngines(), platform)).Bindings;
         var offered = SiteControlAction.All.Where(action => action.IsOffered(platform, page.Engine.Supports))
-            .Select(action => ReadAction(action, run, shortcuts)).ToArray();
+            .Select(action => ReadAction(action, place, shortcuts)).ToArray();
         var more = offered.Where(row => !top.Contains(row.Action)).ToArray();
         var editor = Sections(offered);
         var moreSections = Sections(more.Where(row => row.IsAvailable || !row.Action.ShowsOnlyWhenAvailable));
@@ -62,31 +65,35 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
         var chip = space is null ? null : new SiteControlSpace(space.Settings.Name, space.MenuIcon,
             destination.Destinations(app).Count == 0 ? null : destination);
         var site = target.Origin is not null;
+        double defaultZoom = app.Device.Pages.DefaultZoom;
         var zoom = page.SiteControlShowsError ? null : new SiteControlZoom(
-            (int)Math.Round(100 * (run.CommandPage?.CurrentZoom(run, 1) ?? 1)),
-            run.Allows(ShortcutCommand.ZoomOut), run.Allows(ShortcutCommand.ActualSize), run.Allows(ShortcutCommand.ZoomIn));
+            PageZoomStep.Percent(place.CommandPage?.CurrentZoom(app, defaultZoom) ?? defaultZoom),
+            place.Allows(BrowserCommand.ZoomOut), place.Allows(BrowserCommand.ActualSize), place.Allows(BrowserCommand.ZoomIn));
         var downloads = DownloadsFor(app, page, space);
         var host = target.Origin is { } origin ? SiteControlDisplayText.FromHost(origin.Host) : null;
-        IReadOnlyList<SiteControlPageLink> rootPages = site
-            ? [new(SiteControlLabel.Permissions, "hand.raised", PermissionSummary(permissions), host),
-                new(SiteControlLabel.SiteData, "externaldrive", Host: host), downloads.Link, actions.Link]
-            : [downloads.Link, actions.Link];
+        var rootPages = new List<SiteControlPageLink>();
+        if (site) {
+            rootPages.Add(new(SiteControlLabel.Permissions, "hand.raised", PermissionSummary(permissions), host));
+            rootPages.Add(new(SiteControlLabel.SiteData, "externaldrive", Host: host));
+        }
+        rootPages.Add(downloads.Link);
+        if (showsExtensions) rootPages.Add(new(SiteControlLabel.Extensions, "puzzlepiece.extension", Host: host));
+        rootPages.Add(actions.Link);
         var navigation = new SiteControlNavigation(chip,
             site || page.SiteControlShowsError ? new(SiteControlLabel.Connection, "lock", Host: host) : null,
-            showsExtensions ? new(SiteControlLabel.Extensions, "puzzlepiece.extension", Host: host) : null,
             BlockingFor(app, page, target, blocking, offered),
             zoom, rootPages, downloads, actions);
         SiteControlActionReading[] topActions = page.SiteControlShowsError ? [] : top
-            .Select(action => ReadAction(action, run, shortcuts)).ToArray();
+            .Select(action => ReadAction(action, place, shortcuts)).ToArray();
         return (topActions, navigation);
     }
 
-    private static SiteControlActionReading ReadAction(SiteControlAction action, CommandExecution run,
+    private static SiteControlActionReading ReadAction(SiteControlAction action, CommandPlace place,
         IReadOnlyList<ShortcutBinding> shortcuts) {
-        bool on = action.OnWhileTabIs is { } placement && run.ShownTab?.Placement == placement;
+        bool on = action.OnWhileTabIs is { } placement && place.ShownTab?.Placement == placement;
         return new(action, (on ? action.OnTitle : null) ?? action.Title,
             (on ? action.OnShortTitle : null) ?? action.ShortTitle, (on ? action.OnSymbol : null) ?? action.Symbol,
-            run.Allows(action), on, shortcuts.FirstOrDefault(binding => binding.Command == action.Command)?.Keys);
+            place.Allows(action), on, shortcuts.FirstOrDefault(binding => binding.Command == action.Command)?.Keys);
     }
 
     private static IReadOnlyList<SiteControlActionSection> Sections(IEnumerable<SiteControlActionReading> rows) =>
@@ -94,29 +101,35 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
             .Select(group => new SiteControlActionSection(group.Key, group.ToArray()))];
 
     private static string PermissionSummary(IReadOnlyList<PanelPermissionReading> permissions) {
-        var decided = permissions.Where(row => row.Selection is SiteControlDecisionTitle).ToArray();
-        var allowed = decided.Where(row => row.Selection is SiteControlDecisionTitle { Decision.Grants: true }).ToArray();
+        var decided = permissions.Where(row => SiteChoice(row) is not null).ToArray();
+        var allowed = decided.Where(row => SiteChoice(row) is { Grants: true }).ToArray();
         var counted = allowed.Length > 0 ? allowed : decided;
         if (counted.Length == 0) return SitePermissionDecision.Ask.Title;
         var label = allowed.Length > 0 ? SiteControlLabel.Allowed : SiteControlLabel.Blocked;
         return Format(label, counted.Length == 1 ? counted[0].Permission.Title : $"{counted.Length}");
     }
 
+    /// The site's own saved choice a permission row shows, ahead of the
+    /// details it names beside it; null while the site asks.
+    private static SitePermissionDecision? SiteChoice(PanelPermissionReading row) =>
+        (row.Selection is SettingsJoinedText { Parts: [var site, ..] } ? site : row.Selection) is SiteControlDecisionTitle title
+            ? title.Decision : null;
+
+    /// Blocking on a site whose engine blocks: offered even where the Space
+    /// blocks nothing, as the Mac's tile is, so its page still opens.
     private static SiteControlBlockingPage? BlockingFor(CrestApp app, Page page, SiteControlTarget target,
         SiteBlockingReading? blocking, IReadOnlyList<SiteControlActionReading> offered) {
-        if (blocking is null || target.Origin is not { } origin) return null;
+        if (target.Origin is not { } origin || !page.Engine.Supports(EngineCapability.ContentBlocking)) return null;
         var lists = app.Filters.States();
-        var kinds = lists.Lists.Where(state => state.IsOn).SelectMany(state => state.List.Blocks).ToHashSet();
         var level = lists.IsCustomized ? SiteControlLabel.Custom.Text : lists.Level.Title;
-        bool active = blocking.Switch.IsOn;
-        var badges = new List<SiteControlBlockingBadge> { new(level, "shield.lefthalf.filled", false) };
-        badges.AddRange(ContentBlockKind.All.Where(kinds.Contains).Select(kind => new SiteControlBlockingBadge(kind.Title, kind.Symbol, active)));
+        bool active = blocking?.Switch.IsOn == true;
+        var host = SiteControlDisplayText.FromHost(origin.Host);
+        var state = blocking is null ? SiteControlLabel.OffInSpace.Text : active ? level : SiteControlLabel.OffForSite.Text;
+        var detail = blocking is null ? state : Format(active ? SiteControlLabel.BlockedOn : SiteControlLabel.AllowedOn, host);
         bool hidesElements = page.SiteControlAddress is { } address && new PageBlocksElements(address).Answer(app);
-        if (hidesElements) badges.Add(new(SiteControlLabel.HiddenByYou.Text, "rectangle.dashed", active));
         var rows = new[] { SiteControlAction.BlockElement, hidesElements ? SiteControlAction.ShowBlockedElements : null };
-        return new(new(SiteControlLabel.Blocking, active ? "checkmark.shield" : "shield.slash", Host: SiteControlDisplayText.FromHost(origin.Host)),
-            Format(active ? SiteControlLabel.BlockedOn : SiteControlLabel.AllowedOn, SiteControlDisplayText.FromHost(origin.Host)),
-            level, badges, [.. rows.Select(action => offered.FirstOrDefault(reading => reading.Action == action)).OfType<SiteControlActionReading>()]);
+        return new(new(SiteControlLabel.Blocking, active ? "checkmark.shield" : "shield.slash", Host: host), detail, level, state,
+            [.. rows.Select(action => offered.FirstOrDefault(reading => reading.Action == action)).OfType<SiteControlActionReading>()]);
     }
 
     private static string Format(SiteControlLabel label, string argument) =>

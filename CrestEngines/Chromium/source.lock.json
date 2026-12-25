@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "status": "source-preparation",
   "chromium": {
-    "version": "158.0.8127.90",
-    "sourceArchive": "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-158.0.8127.90-lite.tar.xz",
-    "hashManifest": "md5  8071e8e6ac458bf7d6ec86c89c5a9cbd  chromium-158.0.8127.90-lite.tar.xz\nsha1  8aebe49f609ea954cdbe2898c732fea75023754a  chromium-158.0.8127.90-lite.tar.xz\nsha224  7db93d0f251841cff0bc5e39c5abfddad1ddb5862b933e5b30b8e2c4  chromium-158.0.8127.90-lite.tar.xz\nsha256  cb458288f290c8a4a56fc068b80daadfaac7ceda35aef22ab91f2698072024e4  chromium-158.0.8127.90-lite.tar.xz\nsha384  ca859def1257d6a3eff50980932b2dcb72616be8a7b76ebbbe543d28e1349eca1f9d8614efa7cab4a733ea4827aba43e  chromium-158.0.8127.90-lite.tar.xz\nsha512  7576bb635673c2cf8aa28cb04d52bb812a6fb26214f1b1dd18cfc15ac5b4f1fa8484e2dec44e77f9f9d6b42555a1623cb0beeaed3c85665c6f6a95789ddc9b58  chromium-158.0.8127.90-lite.tar.xz\n",
-    "sourceArchiveSha256": "cb458288f290c8a4a56fc068b80daadfaac7ceda35aef22ab91f2698072024e4"
+    "version": "159.0.8154.59",
+    "sourceArchive": "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-159.0.8154.59-lite.tar.xz",
+    "hashManifest": "md5  9f46c90e85552fce93bab28c1f132dc1  chromium-159.0.8154.59-lite.tar.xz\nsha1  c9ff317843961c134333603182f3ca06039bdc7d  chromium-159.0.8154.59-lite.tar.xz\nsha224  e06c7e8754f3b83fa0e64d9d7ac40ddd18ecbc7c2802f28a98521c7a  chromium-159.0.8154.59-lite.tar.xz\nsha256  48bfdad6a159fbd4b5525dc3392f91413645cc4f18b5d118491394b6a1dd5aa2  chromium-159.0.8154.59-lite.tar.xz\nsha384  068aba75637f217d2f8f20df018b006591faefc78fa3a0d367bf33501882702e850e5f5917d2add76f34c36af2fa4b1d  chromium-159.0.8154.59-lite.tar.xz\nsha512  269b4f7f2904704854f19762f6f8229451c2696ba1c160351c9d177dc2c22e5f9668003e6f9cdb4a324db3c33ba13726667aba5de0e115cac4ab355f46cb6390  chromium-159.0.8154.59-lite.tar.xz\n",
+    "sourceArchiveSha256": "48bfdad6a159fbd4b5525dc3392f91413645cc4f18b5d118491394b6a1dd5aa2"
   },
   "dependencies": [
     "src/third_party/llvm-build/Release+Asserts",
@@ -102,14 +102,14 @@
     "arm64": {
       "output": "out/CrestBaseline",
       "pgoProfileFile": "chrome/build/mac-arm.pgo.txt",
-      "pgoProfile": "chrome-mac-arm-8127-1794355046-b82a3291b4e601ca7bb3204990dee47813d1054d-a059438ae17f35f9bd8a169ce1d97ef2ed8d5029.profdata",
-      "pgoSHA256": "7e57c60838e577ccf1e27993bfc320844892b1f990499342d36a22471b34ce2c"
+      "pgoProfile": "chrome-mac-arm-8154-1796161650-f790ab6aa7f91f1d4833082c0c9e4fe0d2b3fa71-0667e8d99d7f45d8080df8fb28b979aa38dfac62.profdata",
+      "pgoSHA256": "a5869c3fb7016eb32d57711fffd2b8ace8e408a798d6601ae60d59f612cc855b"
     },
     "x64": {
       "output": "out/CrestBaseline-x64",
       "pgoProfileFile": "chrome/build/mac.pgo.txt",
-      "pgoProfile": "chrome-mac-8127-1794332994-233cfe33b8e5b98243490df2fc1fa976fcefbba0-f2bd4d376eb6b6f39598e14e7b2d83aa5f5e4578.profdata",
-      "pgoSHA256": "37fcf24941f785f99c7fcab05320a50c450812d111be189c9ce18ac6e1dd2100"
+      "pgoProfile": "chrome-mac-8154-1796147335-7da6cf6b5035be1a5bcd85c1f3bc2c8bcb00455f-06186ececb27a2430d9b32af44c714cec5b3ccd6.profdata",
+      "pgoSHA256": "152d72e3c81587fffe001cc68aa8e54bc1f4c41f2bd7dbeb74065495753d8e73"
     }
   }
 }

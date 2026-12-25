@@ -1,4 +1,5 @@
 import {
+    LibraryLayout,
     type UtilityListAnswer,
     type UtilityListAnswerVisitor,
     type UtilityListEmpty,
@@ -6,6 +7,7 @@ import {
     visitUtilityListAnswer,
 } from "@crest/contracts";
 
+import LibrarySectionGrid from "./Library/LibrarySectionGrid.svelte";
 import UtilityListEmptyState from "./UtilityListEmptyState.svelte";
 import type { UtilityListModel } from "./UtilityListModel.svelte";
 import UtilityListSectionList from "./UtilityListSectionList.svelte";
@@ -14,7 +16,8 @@ import { UtilityView } from "./UtilityView";
 /**
  * Chooses what a utility list draws below its toolbar through the core's
  * `UtilityListAnswerVisitor`, as the Mac's `BrowserUtilityListPresentation`
- * does: its rows in sections, or what it says when it lists none.
+ * does: its rows or tiles in sections, as the person lays it out, or what it
+ * says when it lists none.
  */
 export class UtilityAnswerView implements UtilityListAnswerVisitor<UtilityView> {
     // #region Variables
@@ -39,6 +42,8 @@ export class UtilityAnswerView implements UtilityListAnswerVisitor<UtilityView> 
     }
 
     public utilityListSections(answer: UtilityListSections): UtilityView {
+        if (this.list.layout === LibraryLayout.grid)
+            return UtilityView.of(LibrarySectionGrid, { answer, list: this.list });
         return UtilityView.of(UtilityListSectionList, { answer, list: this.list });
     }
 

@@ -38,12 +38,6 @@ extension BrowserStore {
         return sendRecords(ClearHistory(workspaceID: family.workspaceID, spaceID: assignment.spaceID, range: .allTime))
     }
 
-    /// Removes `address` from a Space's history, every visit to it.
-    @discardableResult
-    func removeHistoryAddress(_ address: String, in spaceID: UUID) -> Bool {
-        sendRecords(RemoveHistoryAddress(workspaceID: family.workspaceID, spaceID: spaceID, address: address))
-    }
-
     /// Applies every Space's tab, stored-record and download retention
     /// policies to a session that is already running, rather than only at
     /// launch. Windows share one session, and the core sweeps it at most once
@@ -107,6 +101,19 @@ extension BrowserStore {
                 tabID: id))
     }
 
+    /// Reopens the tabs one incoming merge closed. The core checks the
+    /// row and the number the menu offered again before restoring anything.
+    func restoreSyncedTabs(_ restore: SyncedTabRestore, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard let space = spaceModel(matching: assignment),
+            selectedSpaceID == assignment.spaceID,
+            space.archive.contains(tabID: restore.tabID)
+        else { return false }
+        return sendRecords(
+            RestoreSyncedTabs(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
+                restore: restore))
+    }
+
     /// Reopens the tab the Space this window shows archived last, which the
     /// core chooses, and shows it here. False when it keeps none.
     @discardableResult
@@ -120,25 +127,5 @@ extension BrowserStore {
     @discardableResult
     private func sendRecords(_ intent: some Intent) -> Bool {
         family.send(intent, from: self)
-    }
-}
-
-// MARK: - Data Retention
-
-extension BrowserStore {
-    /// Sets how long a Space keeps what it browses. The core sweeps the Space
-    /// under the new retention as it accepts it, so a changed retention is
-    /// never held back by the last sweep.
-    func updateDataRetentionPreferences(
-        _ retention: DataRetentionPreferences,
-        in spaceID: UUID
-    ) {
-        guard var preferences = spaceModel(spaceID)?.settings.browsingPreferences,
-            preferences.dataRetention != retention
-        else {
-            return
-        }
-        preferences.dataRetention = retention
-        updateBrowsingPreferences(preferences, in: spaceID)
     }
 }

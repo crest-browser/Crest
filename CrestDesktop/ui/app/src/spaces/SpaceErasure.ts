@@ -1,10 +1,15 @@
 import {
+    ChangeResponder,
     DeleteProfileData,
     FinishDeletingSpace,
     type Intent,
+    messageOfRejection,
     ReleasePage,
+    type SpaceDeletionBegan,
+    SpaceDeletionQueue,
     type SpaceDeletionState,
 } from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { SiteDataAnswers } from "../shell/SiteDataAnswers";
@@ -14,10 +19,10 @@ import { TabIconStore } from "../TabIconStore";
  * Finishes Space deletions the core has recorded in `SessionState.SpaceDeletions`,
  * matching the Mac's `BrowserStore.deleteSpace` and `resumePendingSpaceDeletions`:
  * releases pages, forgets tab icons, asks every engine to erase each profile in
- * `deletion.erasing`, and sends `FinishDeletingSpace`. Windows keeps no passwords
- * of its own, so none are copied or erased.
+ * `deletion.erasing`, and sends `FinishDeletingSpace`. The core handles the
+ * native vault before it removes the pending deletion.
  */
-export class SpaceErasure {
+export class SpaceErasure extends ChangeResponder<void, SpaceDeletionBegan> {
     // #region Variables
 
     private readonly session: Session;
@@ -28,6 +33,7 @@ export class SpaceErasure {
     // #region Constructors
 
     public constructor(session: Session) {
+        super();
         this.session = session;
     }
 
@@ -40,31 +46,67 @@ export class SpaceErasure {
      * that fails waits for the next launch.
      */
     public async finishAll(): Promise<void> {
-        const attempted = new Set<string>();
-        for (;;) {
-            const pending = this.pendingDeletions().find(
-                (entry) => !attempted.has(entry.spaceId) && !this.active.has(entry.spaceId),
-            );
-            if (!pending) return;
-            attempted.add(pending.spaceId);
-            await this.finish(pending).catch(() => undefined);
-        }
+        if (this.session.core.state.workspaces.get(this.session.workspaceId)?.spaceDeletions.length)
+            await this.finishPending();
     }
 
     /**
      * Sends `intent` (which records one or more pending deletions in the core),
-     * then erases data and finishes each recorded deletion in order. Throws why
-     * a step failed so the caller can tell the person.
+     * then resumes pending work. Reports failures for the confirmed deletion
+     * while older independent failures stay pending for another attempt.
      */
-    public async finishAfter(intent: Intent): Promise<void> {
-        await this.session.core.send(intent);
-        const attempted = new Set<string>();
-        for (;;) {
-            const pending = this.pendingDeletions().find((entry) => !attempted.has(entry.spaceId));
-            if (!pending) return;
-            attempted.add(pending.spaceId);
-            await this.finish(pending);
+    public async finishAfter(intent: Intent, spaceId: string): Promise<void> {
+        const changes = await this.session.core.send(intent);
+        let request: SpaceDeletionBegan | undefined;
+        for (const change of changes) {
+            const began = this.respond(change);
+            if (began?.spaceId === spaceId) request = began;
         }
+        await this.finishPending(request);
+    }
+
+    public override spaceDeletionBegan(change: SpaceDeletionBegan): SpaceDeletionBegan | undefined {
+        if (change.workspaceId === this.session.workspaceId && change.windowId === this.session.windowId) return change;
+        return undefined;
+    }
+
+    private async finishPending(request?: SpaceDeletionBegan): Promise<void> {
+        const { core, workspaceId } = this.session;
+        const query = SpaceDeletionQueue({ workspaceId });
+        let queue = await core.query(query);
+        const remaining = new Set(queue.map(({ deletion }) => deletion.id));
+        const failures = new Map<string, unknown>();
+        for (;;) {
+            const next = queue.find((entry) => entry.ready && remaining.has(entry.deletion.id));
+            if (!next) break;
+            const { deletion } = next;
+            remaining.delete(deletion.id);
+            try {
+                await this.finish(deletion);
+            } catch (error: unknown) {
+                failures.set(deletion.id, error);
+            }
+            queue = await core.query(query);
+        }
+        if (!request) return;
+        const requested = new Set(request.operationIds);
+        const pending = queue.map((entry) => entry.deletion).filter((deletion) => requested.has(deletion.id));
+        if (!pending.length) return;
+        const spaces = core.state.workspaces.get(workspaceId)?.spaces;
+        const names = pending.map((entry) => spaces?.get(entry.spaceId)?.settings.name ?? "Space");
+        const progress = pending.some((entry) => entry.spaceId === request.spaceId)
+            ? ""
+            : "The primary Space was removed. ";
+        const error = failures.get(pending[0].id);
+        const reason =
+            error instanceof CoreRejection
+                ? messageOfRejection(error.rejection)
+                : error instanceof Error
+                  ? error.message
+                  : null;
+        throw new Error(
+            `${progress}Deletion is still pending for ${names.join(", ")}. ${reason ?? "An earlier Space deletion must finish first."} Crest will retry at the next launch.`,
+        );
     }
 
     /** Runs the erasure for `entry`, waiting on an in-flight run for the same Space instead of starting twice. */
@@ -100,10 +142,6 @@ export class SpaceErasure {
             if (page.spaceId !== entry.spaceId && !(profileId && erasing.has(profileId))) continue;
             await this.session.core.send(ReleasePage({ pageId: page.id, keepsState: false })).catch(() => undefined);
         }
-    }
-
-    private pendingDeletions(): readonly SpaceDeletionState[] {
-        return this.session.core.state.workspaces.get(this.session.workspaceId)?.spaceDeletions ?? [];
     }
 
     // #endregion

@@ -135,6 +135,12 @@ struct BrowserInlineSpaceName: View {
         draftName = name
         isEditing = true
         isFocused = true
+        // The update that shows the field may hand the keys elsewhere, as a
+        // sidebar's list takes them when the Space it shows changes in the
+        // same update; ask for them again once that update is done.
+        DispatchQueue.main.async {
+            if isEditing { isFocused = true }
+        }
     }
 
     private func finish() {

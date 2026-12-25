@@ -13,7 +13,7 @@ export interface CoreReply {
 export interface CoreTransport {
     create(fingerprint: Uint8Array, configuration: Uint8Array): Promise<CoreReply>;
     dispatch(intent: Uint8Array, signal?: AbortSignal): Promise<CoreReply>;
-    query(query: Uint8Array): Promise<CoreReply>;
+    query(query: Uint8Array, signal?: AbortSignal): Promise<CoreReply>;
     drain(): Promise<CoreReply>;
     endTurn(): Promise<CoreReply>;
     registerEngine(fingerprint: Uint8Array, registration: Uint8Array): Promise<CoreReply>;
@@ -28,4 +28,4 @@ export interface CoreTransport {
 }
 
 /** `crest_status_t` values the interface acts on (`crest_core.h`, `crest_app.h`). */
-export const CoreStatus = Object.freeze({ ok: 0, rejected: 6 });
+export const CoreStatus = Object.freeze({ ok: 0, empty: 1, rejected: 6 });

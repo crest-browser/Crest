@@ -23,6 +23,8 @@ enum class ToastId;
 namespace extensions { class Extension; class ExtensionHost; }
 namespace content { class WebContents; class NavigationThrottleRegistry; class JavaScriptDialogManager; struct DesktopMediaID; struct DropData; struct MediaStreamRequest; struct OpenURLParams; }
 namespace content { class VideoOverlayWindow; class VideoPictureInPictureWindowController; }
+namespace content { class WeakDocumentPtr; }
+namespace url { class Origin; }
 namespace net { class AuthChallengeInfo; }
 namespace views { class Widget; }
 namespace base { class CommandLine; class FilePath; }
@@ -104,6 +106,9 @@ std::unique_ptr<content::VideoOverlayWindow> CreateSystemVideoPictureInPicture(
 bool ReturnFromPictureInPicture(content::WebContents* contents);
 // Called after Chromium has approved a renderer's drag request.
 bool BeginLinkDrag(content::WebContents* contents, const content::DropData& data);
+// The initiating document owns a hand-off even when the destination was a new tab.
+void RequestExternalApplication(const GURL& destination, const url::Origin& origin,
+                                content::WeakDocumentPtr initiator);
 void AddNavigationThrottle(content::NavigationThrottleRegistry& registry);
 // Chromium's toasts ("Link copied" and similar) anchor to a Views browser frame
 // that this build never creates. Their message is shown as a Crest notice of
@@ -147,8 +152,11 @@ bool OpenExtensionActionPopup(BrowserWindowInterface& browser, const extensions:
 bool CanDockDevTools(content::WebContents* inspected);
 bool UpdateDockedDevTools(content::WebContents* inspected);
 void OnDevToolsClosing(content::WebContents* inspected);
-// Applies semantic policy after Chromium validates a renderer's original request.
-bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& params);
+// Applies the core's policy to a verified modified link and answers whether
+// Crest handled the request. If Chromium opens the link as a tab,
+// `opens_link_tab` marks the resulting WebContents for the offer.
+bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& params, bool& opens_link_tab);
+void MarkModifiedLinkTab(content::WebContents* contents);
 // Crest presents script dialogs for its pages with the same native presenter
 // WebKit uses. Other Chromium pages keep their engine dialog manager.
 content::JavaScriptDialogManager* JavaScriptDialogManagerFor(content::WebContents* contents);
@@ -191,6 +199,9 @@ NSMenu* DockMenu();
 bool BeginAuthenticationSession(ASWebAuthenticationSessionRequest* request);
 bool CancelAuthenticationSession(ASWebAuthenticationSessionRequest* request);
 NSWindow* WindowForBrowser(Browser* browser);
+// A Back gesture Chromium recognized for a page with no native back entry.
+bool CanSwipeBackFromFirstPage(content::WebContents* contents);
+void CompleteBackSwipeFromFirstPage(content::WebContents* contents);
 // Crest's own rows for the link or selection a context menu was opened on.
 void AppendLinkMenuItem(NSMenu* menu, content::WebContents* contents, const GURL& url,
                         const std::u16string& selection);

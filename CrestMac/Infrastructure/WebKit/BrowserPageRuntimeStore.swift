@@ -29,7 +29,6 @@ final class BrowserPageRuntimeStore {
         get { host.revision }
         set { host.revision = newValue }
     }
-    var tabState: BrowserTabStateCoordinator { host.tabState }
     var nativeTabs: BrowserNativeTabStore { host.nativeTabs }
 
     init(archive: (any BrowserTabStateArchiving)? = nil) {
@@ -70,6 +69,9 @@ final class BrowserPageRuntimeStore {
         where runtime.presentationWindowID == pool.windowID && !pool.presentedTabIDs.contains(tabID) {
             reassignPresentation(tabID, excluding: pool.windowID)
         }
+        for (tabID, runtime) in runtimes where runtime.snapshot != nil {
+            trimSnapshotIfUnmirrored(tabID, runtime: runtime)
+        }
     }
 
     func focus(_ pool: BrowserPagePool) {
@@ -96,6 +98,7 @@ final class BrowserPageRuntimeStore {
         runtime.presentationWindowID = pool.windowID
         runtime.routingWindowID = pool.windowID
         pool.bindRuntimeRouting(runtime, tabID: tabID)
+        trimSnapshotIfUnmirrored(tabID, runtime: runtime)
     }
 
     /// Unregisters `pool`, when it is the pool registered for its window,
@@ -113,6 +116,9 @@ final class BrowserPageRuntimeStore {
                     fallback.bindRuntimeRouting(runtime, tabID: tabID)
                 }
             }
+        }
+        for (tabID, runtime) in runtimes where runtime.snapshot != nil {
+            trimSnapshotIfUnmirrored(tabID, runtime: runtime)
         }
     }
 
@@ -140,7 +146,28 @@ final class BrowserPageRuntimeStore {
             claim(tabID, for: next)
         } else {
             runtime.presentationWindowID = nil
+            runtime.snapshotGeneration &+= 1
+            runtime.snapshot = nil
         }
+    }
+
+    /// Drops cached Retina viewport snapshots when no secondary window mirrors
+    /// the tab, or drops every snapshot under critical memory pressure.
+    func relieveMemoryPressure(_ level: MemoryPressureLevel) {
+        for (tabID, runtime) in runtimes where runtime.snapshot != nil {
+            if level == .critical {
+                runtime.snapshotGeneration &+= 1
+                runtime.snapshot = nil
+            } else {
+                trimSnapshotIfUnmirrored(tabID, runtime: runtime)
+            }
+        }
+    }
+
+    private func trimSnapshotIfUnmirrored(_ tabID: UUID, runtime: BrowserTabRuntime) {
+        guard let owner = runtime.presentationWindowID, !isPresented(tabID, outside: owner) else { return }
+        runtime.snapshotGeneration &+= 1
+        runtime.snapshot = nil
     }
 
     private func mostRecentPool(among ids: Set<UUID>) -> BrowserPagePool? {

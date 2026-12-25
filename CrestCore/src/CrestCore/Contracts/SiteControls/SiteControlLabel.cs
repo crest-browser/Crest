@@ -57,7 +57,7 @@ public sealed class SiteControlLabel {
     public static readonly SiteControlLabel Extensions = new(name: "extensions", text: "Extensions");
 
     /// Opens the window's existing Extensions settings.
-    public static readonly SiteControlLabel ManageExtensions = new(name: "manageExtensions", text: "Manage Extensions");
+    public static readonly SiteControlLabel ManageExtensions = new(name: "manageExtensions", text: "Manage Extensions…");
 
     /// The extension slot for a page with no actions.
     public static readonly SiteControlLabel NoExtensionActions = new(name: "noExtensionActions", text: "No extension actions for this page");
@@ -117,6 +117,21 @@ public sealed class SiteControlLabel {
 
     public static readonly SiteControlLabel Done = new(name: "done", text: "Done");
 
+    /// The Ads and trackers tile while the person turned blocking off for the site.
+    public static readonly SiteControlLabel OffForSite = new(name: "offForSite", text: "Off for this site");
+
+    /// The Ads and trackers tile while the page's Space blocks nothing.
+    public static readonly SiteControlLabel OffInSpace = new(name: "offInSpace", text: "Off in this Space");
+
+    /// The extensions the Extensions page lists, as the Mac's `ChromiumExtensionsPage` labels them.
+    public static readonly SiteControlLabel OnThisPage = new(name: "onThisPage", text: "On this page");
+
+    /// An extension on the Extensions page that the Space keeps in its toolbar.
+    public static readonly SiteControlLabel PinnedToToolbar = new(name: "pinnedToToolbar", text: "Pinned to the toolbar");
+
+    /// The chevron at a tile's trailing edge that opens its page, named after the tile.
+    public static readonly SiteControlLabel Options = new(name: "options", text: "%@ Options");
+
     /// Every label in its stable wire order.
     public static IReadOnlyList<SiteControlLabel> All { get; } = [
         Controls, Permissions, PermissionSelection, Blocking, TurnOffBlocking, TurnOnBlocking, ReviewCertificate, Certificate,
@@ -125,7 +140,8 @@ public sealed class SiteControlLabel {
         EditActions, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
         OpenInAnotherSpace, Zoom, PageZoom, Back, SelectSlot, InSlot, PutInSlot, RemoveAction, BlockingLevel, BlockingInSpace, ClearsSignIn,
         Actions, Edit, EditTopActions, EditActionsHint, SpaceChip, MoveLeft, MoveRight, RemoveFromActions, ReplaceWith,
-        Custom, HiddenByYou, BlockedOn, AllowedOn, Allowed, Blocked, Done
+        Custom, HiddenByYou, BlockedOn, AllowedOn, Allowed, Blocked, Done, OffForSite, OffInSpace, OnThisPage,
+        PinnedToToolbar, Options
     ];
 
     #endregion

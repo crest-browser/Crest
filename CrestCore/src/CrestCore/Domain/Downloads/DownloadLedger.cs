@@ -90,12 +90,14 @@ public sealed class DownloadLedger {
         });
 
     /// A download with any risk reason waits for approval under its sanitized name.
-    public DownloadState? AssessRisk(Guid id, DownloadRiskAssessment assessment) {
+    public DownloadState? AssessRisk(Guid id, DownloadRiskAssessment assessment, string? sourceHost = null) {
         ArgumentNullException.ThrowIfNull(assessment);
         DownloadTextField.Filename.Validate(assessment.SanitizedFilename);
         return UpdateLive(id, item => item with {
             Filename = assessment.SanitizedFilename,
             Risk = assessment,
+            SourceHost = sourceHost is not null && Uri.CheckHostName(sourceHost) != UriHostNameType.Unknown
+                ? sourceHost.ToLowerInvariant() : item.SourceHost,
             Phase = assessment.Reasons.Count > 0 ? DownloadPhase.AwaitingApproval : item.Phase
         });
     }
@@ -161,6 +163,15 @@ public sealed class DownloadLedger {
             acknowledged.Add(items[index]);
         }
         return acknowledged;
+    }
+
+    /// Opening or dragging one download's file away acknowledges that record
+    /// alone. Answers null when it is unknown or already acknowledged.
+    public DownloadState? Acknowledge(Guid id) {
+        int index = IndexOf(id);
+        if (index < 0 || items[index].IsAcknowledged) return null;
+        items[index] = items[index] with { IsAcknowledged = true };
+        return items[index];
     }
 
     #endregion

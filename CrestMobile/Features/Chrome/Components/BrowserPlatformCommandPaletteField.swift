@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 extension EventModifiers {
     /// The modifier keys UIKit reports, as SwiftUI names them.
@@ -31,6 +32,10 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
     let identifier: String
     let focused: Bool
 
+    /// Whether the window's palettes leave the keyboard down while Crest
+    /// opens, which the person reaching for this field ends.
+    @Environment(MobileOpeningKeyboard.self) private var openingKeyboard: MobileOpeningKeyboard?
+
     func makeUIView(context: Context) -> CompletionField {
         makeField(coordinator: context.coordinator)
     }
@@ -55,6 +60,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.delegate = coordinator
         field.model = model
+        field.reached = { [weak coordinator] in coordinator?.openingKeyboard?.personTakesOver() }
         field.addTarget(coordinator, action: #selector(Coordinator.editingChanged), for: .editingChanged)
         coordinator.field = field
         model.applyCompletion = { [weak coordinator = coordinator] text, range in
@@ -69,14 +75,18 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
     }
 
     func updateUIView(_ field: CompletionField, context: Context) {
+        context.coordinator.openingKeyboard = openingKeyboard
         if !field.isFirstResponder, field.text != model.query { field.text = model.query }
         field.refreshSuffix()
         if focused, !context.coordinator.didRequestFocus {
             context.coordinator.didRequestFocus = true
-            DispatchQueue.main.async { [weak field] in
+            DispatchQueue.main.async { [weak field, model] in
                 guard let field else { return }
-                field.becomeFirstResponder()
-                field.selectAll(nil)
+                // SwiftUI may have given the field the keyboard already, and
+                // what was typed since is the person's: only what the palette
+                // opened with is selected, so the first key replaces it.
+                if !field.isFirstResponder { field.becomeFirstResponder() }
+                if !model.openedWith.isEmpty, field.text == model.openedWith { field.selectAll(nil) }
             }
         }
     }
@@ -87,6 +97,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
     final class Coordinator: NSObject, UITextFieldDelegate {
         let model: BrowserCommandPaletteModel
         weak var field: CompletionField?
+        weak var openingKeyboard: MobileOpeningKeyboard?
         var didRequestFocus = false
 
         init(model: BrowserCommandPaletteModel) { self.model = model }
@@ -104,7 +115,26 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
 
         func textFieldDidChangeSelection(_ textField: UITextField) { editingChanged() }
-        func textFieldDidBeginEditing(_ textField: UITextField) { editingChanged() }
+
+        /// While Crest opens, only the person reaching for the field gives it
+        /// the keyboard, not the focus the window restores as it comes back.
+        func textFieldShouldBeginEditing(_ textField: UITextField) -> Bool {
+            !(openingKeyboard?.holdsKeyboard ?? false)
+        }
+
+        /// What the person typed while the field was on its way comes first,
+        /// replacing only what the palette opened with, then their Return.
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            guard let typed = BrowserCommandPaletteTypeahead.handOver(in: textField.window) else {
+                editingChanged()
+                return
+            }
+            if !model.openedWith.isEmpty, textField.text == model.openedWith { textField.selectAll(nil) }
+            if !typed.text.isEmpty { textField.insertText(typed.text) }
+            editingChanged()
+            if typed.returns { model.pressReturn() }
+        }
+
         func textFieldDidEndEditing(_ textField: UITextField) {
             model.rejectURLCompletion()
             field?.refreshSuffix()
@@ -143,11 +173,17 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
 
     final class CompletionField: UITextField {
         weak var model: BrowserCommandPaletteModel?
+        /// The person reached for the field, with a touch or VoiceOver,
+        /// before it asks to take the keyboard.
+        var reached: (() -> Void)?
         private let suffixLabel = UIHostingConfiguration {
             BrowserURLCompletionSuffix(text: "", font: .title2, isVisible: false)
         }.margins(.all, 0).makeContentView()
         private var renderedSuffix = ""
         private var renderedFont: UIFont?
+        /// The presses the window held for a new palette as they began,
+        /// whose other phases never reach the text system either.
+        private var heldPresses: Set<UIPress> = []
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -156,9 +192,15 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             suffixLabel.isHidden = true
             addSubview(suffixLabel)
             clipsToBounds = true
+            addGestureRecognizer(Reach { [weak self] in self?.reached?() })
         }
 
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func accessibilityActivate() -> Bool {
+            reached?()
+            return super.accessibilityActivate()
+        }
 
         /// A hardware keyboard's Tab runs the palette's Tab chain, Shift-Tab
         /// moves back, Right Arrow accepts the completion, and Return with
@@ -222,16 +264,36 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
 
         /// A held modifier key shows where Return opens the selected row.
+        /// Keys pressed as a new palette replaces this one belong to the new
+        /// palette, which the window holds them for.
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let held = BrowserCommandPaletteTypeahead.take(presses, in: window)
+            heldPresses.formUnion(held)
+            let presses = presses.subtracting(held)
             model?.updateHeldModifiers(EventModifiers(event?.modifierFlags ?? []))
-            super.pressesBegan(presses, with: event)
+            if !presses.isEmpty { super.pressesBegan(presses, with: event) }
+        }
+
+        override func pressesChanged(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let presses = presses.subtracting(heldPresses)
+            if !presses.isEmpty { super.pressesChanged(presses, with: event) }
         }
 
         override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let held = presses.intersection(heldPresses)
+            heldPresses.subtract(held)
+            let presses = presses.subtracting(held)
             model?.updateHeldModifiers(
                 EventModifiers(event?.modifierFlags ?? []).subtracting(
                     EventModifiers(presses.compactMap(\.key?.modifierFlags).reduce([]) { $0.union($1) })))
-            super.pressesEnded(presses, with: event)
+            if !presses.isEmpty { super.pressesEnded(presses, with: event) }
+        }
+
+        override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let held = presses.intersection(heldPresses)
+            heldPresses.subtract(held)
+            let presses = presses.subtracting(held)
+            if !presses.isEmpty { super.pressesCancelled(presses, with: event) }
         }
 
         override func layoutSubviews() {
@@ -266,6 +328,24 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
                 x: caret.maxX, y: caret.minY, width: max(0, bounds.maxX - caret.maxX), height: caret.height)
             suffixLabel.isHidden = false
             accessibilityHint = model?.completionHelp
+        }
+    }
+
+    /// Notes a touch landing on the field as it begins, then steps aside, so
+    /// the field's own gestures run as always.
+    final class Reach: UIGestureRecognizer {
+        private let touched: () -> Void
+
+        init(touched: @escaping () -> Void) {
+            self.touched = touched
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = false
+            delaysTouchesEnded = false
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            touched()
+            state = .failed
         }
     }
 }

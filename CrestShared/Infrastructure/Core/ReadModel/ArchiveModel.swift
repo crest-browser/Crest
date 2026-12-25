@@ -15,6 +15,13 @@ final class ArchiveModel {
         set { publish(newValue, into: \.entriesStorage, as: \.entries) }
     }
     @ObservationIgnored private var entriesStorage: [ArchivedTabState]
+    /// Monotonic revision bumped whenever `entries` changes, letting request
+    /// identities detect archive mutations in O(1).
+    private(set) var revision: UInt64 {
+        get { observed(\.revisionStorage, as: \.revision) }
+        set { publish(newValue, into: \.revisionStorage, as: \.revision) }
+    }
+    @ObservationIgnored private var revisionStorage: UInt64 = 0
 
     // MARK: - Initializers
 
@@ -53,6 +60,7 @@ final class ArchiveModel {
 
     func replace(with entries: [ArchivedTabState]) {
         self.entries = entries
+        revision &+= 1
     }
 }
 

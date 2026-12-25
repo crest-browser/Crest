@@ -17,8 +17,8 @@ and the wire in detail.
 
 | Target | UI | Engines | Launch |
 | --- | --- | --- | --- |
-| `CrestChromiumUIProduct`, packaged by `package-chromium-host.py --product` | `CrestShared` and `CrestMac` inside the Chromium host | Chromium (default), WebKit | Installed; the default desktop download |
-| `Crest` | `CrestShared` and `CrestMac` | WebKit | Not published. Its Developer ID export supplies the resolved entitlements for release and local release packages |
+| `CrestChromiumUIProduct`, packaged by `package:chromium-host --product` | `CrestShared` and `CrestMac` inside the Chromium host | Chromium (default), WebKit | Installed; the default desktop download |
+| `Crest` | `CrestShared` and `CrestMac` | WebKit | Not published. Its entitlements, resolved against the Developer ID profile, sign release and local release packages |
 | `CrestMobile` | `CrestShared` and `CrestMobile` | WebKit | Installed |
 | `CrestChromiumUI`, `CrestNativeCore`, `CrestMobileNativeCore` | The same UI | As their product | Review: `CREST_REVIEW_BUILD` names an isolated launch |
 
@@ -63,8 +63,8 @@ with its domain and application, which keep folders and namespaces of their own
 (`Contracts`, `Domain` and `Application` under `CrestCore/src/CrestCore`):
 
 - **Intents** change state (`OpenTab`, `ChooseSiteEngine`).
-- **Queries** answer without changing it (`PaletteSuggestions`, `SiteDecision`).
-  A query that needs no session, such as `LaunchIsolation` or `NormalizeBranding`,
+- **Queries** answer without changing it (`PaletteMatches`, `SiteDecision`).
+  A query that needs no session, such as `LaunchIsolation` or `EditedLook`,
   is a `StandaloneQuery`, which `crest_core_answer` answers without an app.
 - **Changes** carry the state an intent or the core's own work produced
   (`TabsChanged`, `EnginesChanged`), or name an event the UI reacts to
@@ -75,17 +75,21 @@ with its domain and application, which keep folders and namespaces of their own
 - **Engine commands, engine events, page requests and engine presentations**
   form the engine contract (see "Engines").
 
-Each message carries its own behavior. `Intent` declares `Route(CrestApp)`,
-and each family's base routes its cases to the area that owns them, most in
-one of the app's turns (`CrestApp.Turn`), which stamps pages, prunes what a
-gone page asked and delivers engine commands afterwards. Each case overrides
-its family's own method with its logic: `SessionIntent.Edit`,
-`WindowIntent.Apply` and the other device families' `Apply`,
-`PageIntent.Apply`, and the families of downloads, prompts, close
-preparations, data deletion, Space access and cloud sync
-(`CloudSyncControlIntent.Steps`, for one). A prompt's answer knows which area
-asked it. An engine event routes itself the same way (`EngineEvent.Route`),
-and the page, prompt and download events each apply themselves to their area.
+Each message carries its own behavior. Most intents are a `TurnIntent`, whose
+`Run(CoreTurn)` runs in one of the app's turns (`CrestApp.Turn`), which stamps
+pages, prunes what a gone page asked and delivers engine commands afterwards.
+The `CoreTurn` holds the app, the changes the turn publishes, the engine
+commands it issues, and its time and identities, and it commits another intent
+in the same turn (`CoreTurn.Commit`), with that intent's own guard. The filter
+lists' and the cloud transport's intents work outside a turn, so they declare
+`Route(CrestApp)` themselves and no turn can commit one. Each family's base
+hands its cases to the area that owns them, and each case overrides its
+family's own method with its logic: `SessionIntent.Edit`, `WindowIntent.Apply`
+and the other device families' `Apply`, `PageIntent.Apply`, and the families of
+downloads, prompts, close preparations, data deletion, Space access and cloud
+sync (`CloudSyncControlIntent.Steps`, for one). A prompt's answer knows which
+area asked it. An engine event runs the same way (`EngineEvent.Run`), and the
+page, prompt and download events each apply themselves to their area.
 A query answers itself (`Query.Answer(CrestApp)`), under the app's lock unless
 it says it reads nothing the app holds (`AnsweredUnderLock`); a
 `StandaloneQuery` answers from the question alone
@@ -108,16 +112,19 @@ Chromium engine (`present(on:)`, in
 enum's method only forwards, with an exhaustive switch: the generator writes
 `Change.apply(to:)` and `EnginePresentation.pageID`, and each binding writes
 its own forwarder beside its payloads' files. A new case without its logic
-does not compile. Code that listens for a few cases, such as the prompts a
-page shows, matches them with `if case`.
+does not compile. Code that listens for a few cases never picks them with
+`if case`: those cases conform to a protocol that calls the listener's
+contract, as each prompt does for the hosts that show it
+(`CorePromptChange.present(on:)`).
 
 `CrestCore.Generator` reads the records, the types the core exports in that
 namespace, and writes the core's codec, the Swift
 models and codec, the C header with each type's tag and the schema
 fingerprint, and the C++ engine codec. No source spells a wire tag, and no
-model is written twice by hand. Run `Scripts/control-plane/generate-contracts.sh`
-after changing a contract; the lint script and the Apple core build fail while
-the generated files are stale.
+model is written twice by hand. The generated files are not tracked, except the
+engine codec the published Chromium engine is keyed on: every core build, and
+`mise run bootstrap`, writes them, and `mise run lint:dotnet` fails while the
+engine codec is stale.
 
 - A fixed set is a sealed class whose static instances carry their data, their
   `[Localized]` titles and any rule that differs by member. Swift receives a
@@ -303,12 +310,23 @@ own additive `device_*` tables beside it, which older builds ignore.
 
 Every accepted revision is saved behind on the core's storage worker, newest
 first, skipping parts whose bytes did not change, so editing continues while
-an older revision is written. Commits whose effects outside the core depend on
+an older revision is written. A part is written whole however little of it
+changed, so how long a revision may wait for a later one depends on what it
+holds (`Durability`): half a second for what a person does and for a page that
+loads, and ten for what a page reports about the document it already shows,
+such as a new title or a move within it. The first revision that waits less
+takes the others along. Commits whose effects outside the core depend on
 the file save before they return: sync commits with their journal, Space
-deletion, imports, batches, cross-Space moves and workspace transfers. The core
+deletion, imports, batches, cross-Space moves and workspace transfers. One sync
+commit doesn't: the cloud's word that it saved uploads waits up to five minutes
+for the next journal saved, since the journal is the largest part and a crash
+that loses it only uploads the same versions once more. The core
 publishes `Saved(revision)` and `StorageFailed(reason)`; the `PendingSave`
-query names the newest revision not yet on disk, and quitting and backgrounding
-wait for it. Private, temporary and borrowed workspaces stay in memory.
+query names the newest revision not yet on disk and has it written at once.
+Quitting and backgrounding wait for it, and the Mac asks as it goes to sleep.
+What pages report and the cloud confirms in the ten seconds after is saved within
+half a second, since the app may stop at any moment.
+Private, temporary and borrowed workspaces stay in memory.
 
 An unreadable file opens native recovery UI before browser services or sync
 start. `crest_app_restore`, while no app has the directory open, validates the
@@ -335,6 +353,31 @@ records, merging, ordering, scheduling and the payload codec.
   `Merge`, `Replace`, `Overwrite` and `Acknowledge`. The rules that differ by
   kind of record belong to that kind's `SyncPayloadType`. A failed update
   leaves the records, clock and pending uploads intact.
+- Any device can clean up current tabs, including one that was away and
+  doesn't know which tabs were used or which cleanup the Space now has.
+  `SyncTabCleanups` therefore weighs an arriving cleanup by the merged Space:
+  it takes an open tab only if the Space would have archived it by then, and
+  never one that is pinned or saved. A tab it can't take is written past the
+  deletion, so it opens again on every device. Only the tab's archive record
+  says whether a deletion was a cleanup or a close by the person, which isn't
+  weighed this way. A deletion that arrives first keeps the tab's record
+  beside it for 30 days, on this device only, and is weighed again once the
+  archive record arrives. Closing a tab on a page that never syncs sends no
+  archive record, so a tab this device took back out of the archive outlives
+  three such deletions and then closes. Both a device's own cleanup and one
+  confirmed by a synced archive keep the tab's record the same way, with
+  what other devices do to the tab meanwhile. When the Space arrives and
+  had already chosen to keep the tab before the cleanup ran, the device
+  opens the tab again by itself. The person's close of that
+  tab on another device stands over the cleanup, whenever it arrives. A
+  Space's record dates its cleanup choice, so an edit of the Space by a device
+  that missed the choice doesn't undo it, and a tab cleaned up before the
+  choice stays archived. An earlier build's undated choice wins only over an
+  undated starting cleanup of twelve hours, and takes back only the cleanups
+  of the last day. When a person restores a tab, the local archive tombstone
+  keeps the original archive date for the same 30 days. A repeat of that
+  entry at a higher version cannot close the tab again. A journal that
+  outgrows its size limit gives up these recovery records first.
 - `SyncRecordBody` reads and writes each payload or tombstone in the journal's
   form and in the CloudKit form, keeps the members this build does not know,
   and computes the schema a record needs. Swift's `BrowserCloudRecordCodec` only maps
@@ -390,7 +433,7 @@ sample Spaces before publication.
 Device builds of `CrestMobileNativeCore` request CloudKit without the
 production browser entitlement. For macOS provisioning, build
 `CrestNativeCore` with
-`CREST_NATIVE_CORE_ENTITLEMENTS=CrestNative/Apple/Composition/MacCloudReview.entitlements`.
+`CREST_NATIVE_CORE_ENTITLEMENTS=CrestMac/Configuration/MacCloudReview.entitlements`.
 Chromium packaging accepts the resulting profile through
 `--provisioning-profile`, validates the identity and CloudKit grant, embeds the
 profile and keeps Chromium's runtime entitlements. The review package uses the
@@ -597,17 +640,15 @@ engine.
   `protected-media` capability from the start unless the person chose an
   engine for the site. When a page, or a frame of its own site, asks for a key
   system Chromium lacks, Widevine or PlayReady, Chromium reports
-  `ProtectedMediaUnavailable`. The core automatically attempts a move once per
-  document to an engine with the `protected-media` capability, which WebKit has
-  through the platform's FairPlay. It checks `beforeunload` before moving and
-  validates that the document and website choice have not changed while waiting.
-  Only an allowed move records that engine for the site. Cancelling preserves
-  the page and its website choice without another prompt for that document.
-  No automatic move starts when no engine plays protected media, when the page
-  already moved for this reason, when another close is pending, or when the
-  site already has a choice. The
-  Mac window shows a notice with **Move Back**, which records the engine the
-  page left for the site and moves it back.
+  `ProtectedMediaUnavailable`. The page stays, because a site may only be
+  asking what the browser can play and another engine has its own sign-ins.
+  The core publishes `ProtectedMediaOffered`, once for each site the page
+  shows, naming an engine with the `protected-media` capability, which WebKit
+  has through the platform's FairPlay. The Mac window's notice offers **Open in
+  WebKit**, which sends `RehostPage` and records that engine for the site once
+  the page's `beforeunload` allows the move. A site that already has a choice
+  offers nothing. When no engine plays protected media the core publishes
+  `ProtectedMediaUnplayable` instead, once per document.
 - **Profiles and website data.** A Space browses with one profile on every
   engine: its own, or, as a Sub-Space, its primary's. The profile's Chromium
   directory and its WebKit website data store share the profile's identifier;
@@ -630,8 +671,8 @@ first load go through `Navigate`, which the core resolves by the Space's
 address and search rules before it issues `LoadPage`.
 
 Each page intent and each engine report about a page carries its own logic.
-`PageIntent` declares `Apply(Pages, PageTurn)` and `PageEvent`
-`Apply(Pages, Page, PageTurn)`, where `PageTurn` holds the change feed and the
+`PageIntent` declares `Apply(Pages, CoreTurn)` and `PageEvent`
+`Apply(Pages, Page, CoreTurn)`, where `CoreTurn` holds the change feed and the
 engine commands the message causes. Every case overrides it in its own file
 under `Application/Pages/Intents` or `Events`, so a case without its logic does
 not compile. `Pages` keeps the open pages, the restore states and the rules
@@ -665,7 +706,7 @@ core no longer hosts, or that another engine hosts, changes nothing.
   nothing. WebKit loads the window's own request there, keeping its method,
   body and referrer, and offers a `window.open()` with no address as
   `about:blank`. A tab's offer becomes a new
-  tab beside the tab, in its Space and window. Anything else joins the
+  tab where links open, in the tab's Space and window. Anything else joins the
   window's reserved Space, or else the Space it shows, after the tab it shows.
   The core refuses an offer for a locked or deleting Space, one of another
   profile, a closed window or a full Space, with `RejectOfferedPage`.
@@ -817,10 +858,12 @@ core no longer hosts, or that another engine hosts, changes nothing.
 
 ## What stays in Swift
 
-By design: heraldry vocabulary and composition, favicon image bytes and
-palette extraction, sidebar widgets, Peek motion and presentation phases,
-tear-off placement geometry, drag geometry, default-browser prompt cadence,
-appearance preferences and the presentation of every prompt, notice and sheet.
+By design: heraldry composition, favicon image bytes and palette extraction,
+sidebar widgets, Peek motion and presentation phases, tear-off placement
+geometry, appearance preferences and the presentation of every prompt, notice
+and sheet. In a sidebar drag, Swift measures the rows, recognizes the gesture
+and draws; the core answers where the lift aims and how the rows make room for
+it (`AimCarry`).
 Informational feedback uses the top-of-window notice capsule, which may offer
 one action that undoes what it reports; a dialog appears only when the person
 must decide.
@@ -859,27 +902,25 @@ URL.
 
 ## Build workflow
 
-Install the .NET SDK pinned by `CrestCore/global.json`, Xcode and XcodeGen.
-Regenerate `Crest.xcodeproj` with `xcodegen generate` after changing
-`project.yml`.
+Install Xcode and mise, then run `mise install` for the .NET SDK pinned by
+`global.json`, XcodeGen and the other tools. Regenerate `Crest.xcodeproj` with
+`mise run bootstrap` after changing `project.yml`.
 
 The `Crest` and `CrestMobile` targets build and embed their core from source.
-`Scripts/control-plane/build-apple-core.py` selects the runtime for the
+`build:apple-core` selects the runtime for the
 destination, uses Release NativeAOT for Debug and Release apps, and caches it
 under the build's products directory. No managed runtime is required on the
 user's device. `CREST_CORE_LIBRARY_DIR` or `CREST_CORE_FRAMEWORK_DIR` overrides
 use a previously published library, which must match the checked-out
-contracts. CI installs the pinned SDK through
-`Scripts/control-plane/install-dotnet.sh`; local builds find `dotnet` in
-`PATH`, `~/.dotnet` or the standard macOS location, or through `CREST_DOTNET`.
+contracts. Xcode's build phases run through `Config/mise-run.sh`, so they use
+mise's pinned `dotnet`.
 
-For core-only development, run `dotnet test tests/CrestCore.Tests` from
-`CrestCore`, and `Scripts/control-plane/lint-dotnet.sh`. The C and C++ ABI
+For core-only development, run `mise run test:core` and `mise run lint:dotnet`. The C and C++ ABI
 checks, `CrestContracts/tests/native_abi.c` and `engine_abi.cc`, run against
-the published library. `Scripts/control-plane/build-experiment.sh
+the published library. `mise run build:experiment
 /absolute/new/path/CrestNativeCore.app` runs the managed and native checks and
-builds an isolated macOS app; `build-ios-experiment.sh` builds the iOS UI for
-Simulator the same way.
+builds an isolated macOS app; `mise run build:ios-experiment` builds the iOS UI
+for Simulator the same way.
 
 To review the normal Mac target without registering the installed app's
 identity, set `CREST_MAC_BUNDLE_IDENTIFIER` to a separate identifier and
@@ -888,7 +929,7 @@ identity, set `CREST_MAC_BUNDLE_IDENTIFIER` to a separate identifier and
 
 For iOS, publish `CrestCore.Native` for `ios-arm64` or `iossimulator-arm64`
 with `-p:PublishAotUsingRuntimePack=true`, package the dylib with
-`Scripts/control-plane/package-apple-core.py`, then build
+`mise run package:apple-core`, then build
 `CrestMobileNativeCore` with `CREST_CORE_FRAMEWORK_DIR` set to its directory.
 
 Limits are data the core reports through the `EnforcedLimits` query
@@ -943,8 +984,8 @@ documents and sign-ins that arrived before it was ready.
   `SpaceDeletionUnderway` while a Space is deleted.
   `RememberWindowsForLaunch` keeps the windows open at an allowed quit. The
   menu bar builds the core's `ShortcutMenu`s, in their order and groups, and the
-  launcher offers each `ShortcutCommand` that `OffersInPalette`, in catalog
-  order; both show what `EnginesChanged` says the device offers.
+  launcher offers each `BrowserCommand` that `OffersInPalette`, in the order of
+  their kinds; both show what `EnginesChanged` says the device offers.
 - **What stays native.** Window kinds (`BrowserMacWindowKind`: browser,
   temporary, private, Quick Window and setup), frames and
   cascading, key focus and window activity, and the close gate every window

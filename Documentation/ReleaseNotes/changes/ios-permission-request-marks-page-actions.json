@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ios-permission-request-marks-page-actions",
+      "category": "improved",
+      "message": "A site that asks for your location, camera or microphone no longer opens page actions by itself on iPhone and iPad. The page actions button shows a mark instead, and the request waits at the top when you open them.",
+      "platforms": ["ios"]
+    }
+  ]
+}

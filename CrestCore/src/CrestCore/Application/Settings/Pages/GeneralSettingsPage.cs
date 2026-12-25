@@ -4,8 +4,9 @@ namespace CrestCore.Application;
 
 /// General settings, as the Mac's `BrowserGeneralSettingsPane` shows them:
 /// whether Crest is the default browser, how a launch starts and the Space it
-/// opens, a phone's floating sidebar, page translation, spelling, picture in
-/// picture, the developer toolbar and quitting.
+/// opens, a phone's floating sidebar, a folding phone's outer display and
+/// what it does half folded, page translation, spelling, picture in picture,
+/// the developer toolbar and quitting.
 internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 
@@ -17,6 +18,12 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
     /// A page translates without being asked only where the system can.
     private static readonly Func<SettingsPageContext, bool> TranslatesAutomatically = context =>
         Translates(context) && context.Offers(OperatingSystemFeature.AutomaticTranslation);
+
+    private static readonly Func<SettingsPageContext, bool> CustomPictureInPicture = context =>
+        context.Platform.Pages.UsesCustomPictureInPictureWindow;
+
+    private static readonly Func<SettingsPageContext, bool> Folds = context =>
+        context.Platform.Sidebar.SupportsCompactFloating && context.Offers(OperatingSystemFeature.FoldingDisplay);
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.DefaultBrowser, [new SurfaceRowDescription(SettingsItem.DefaultBrowser, SettingsSurface.DefaultBrowser)]),
@@ -41,6 +48,13 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
         ]),
         new(SettingsSection.Sidebar, [new SwitchRowDescription(SettingsItem.AllowsFloatingSidebar, AppearanceSwitch.AllowsFloatingSidebar)],
             offered: context => context.Platform.Sidebar.SupportsCompactFloating),
+        new(SettingsSection.ClosedDisplay, [
+            new SwitchRowDescription(SettingsItem.FillsClosedDisplay, AppearanceSwitch.FillsClosedDisplay),
+            new SwitchRowDescription(SettingsItem.ShowsClockOnClosedDisplay, AppearanceSwitch.ShowsClockOnClosedDisplay,
+                enabled: context => context.Appearance.FillsClosedDisplay)
+        ], offered: Folds),
+        new(SettingsSection.HalfFolded, [new SwitchRowDescription(SettingsItem.CardsTakeFoldedHalf, AppearanceSwitch.CardsTakeFoldedHalf)],
+            offered: Folds),
         new(SettingsSection.Translation, [
             new SwitchRowDescription(SettingsItem.OffersTranslation, AppPreferenceSwitch.OffersTranslation),
             new SwitchRowDescription(SettingsItem.AutomaticallyTranslates, AppPreferenceSwitch.AutomaticallyTranslates,
@@ -53,15 +67,20 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
         new(SettingsSection.Webpages, [new SwitchRowDescription(SettingsItem.ChecksSpelling, AppPreferenceSwitch.ChecksSpelling)],
             footnotes: [SettingsFootnote.SpellingAppliesAfterRestart], offered: context => context.Platform.Pages.SupportsSpellChecking),
         new(SettingsSection.PictureInPicture, [
-            new SurfaceRowDescription(SettingsItem.PictureInPicturePreview, SettingsSurface.PictureInPicturePreview),
-            new SwitchRowDescription(SettingsItem.ShowsPictureInPictureBorder, AppearanceSwitch.ShowsPictureInPictureBorder),
-            new SwitchRowDescription(SettingsItem.UsesSquarePictureInPictureCorners, AppearanceSwitch.UsesSquarePictureInPictureCorners),
+            new SurfaceRowDescription(SettingsItem.PictureInPicturePreview, SettingsSurface.PictureInPicturePreview,
+                offered: CustomPictureInPicture),
+            new SwitchRowDescription(SettingsItem.ShowsPictureInPictureBorder, AppearanceSwitch.ShowsPictureInPictureBorder,
+                offered: CustomPictureInPicture),
+            new SwitchRowDescription(SettingsItem.UsesSquarePictureInPictureCorners, AppearanceSwitch.UsesSquarePictureInPictureCorners,
+                offered: CustomPictureInPicture),
             new SwitchRowDescription(SettingsItem.AutomaticallyEntersPictureInPicture, AppPreferenceSwitch.AutomaticallyEntersPictureInPicture),
-            new SwitchRowDescription(SettingsItem.FloatsVideoOnAppSwitch, AppPreferenceSwitch.FloatsVideoOnAppSwitch),
-            new SwitchRowDescription(SettingsItem.FloatsVideoOnDesktopSwitch, AppPreferenceSwitch.FloatsVideoOnDesktopSwitch),
+            new SwitchRowDescription(SettingsItem.FloatsVideoOnAppSwitch, AppPreferenceSwitch.FloatsVideoOnAppSwitch,
+                offered: CustomPictureInPicture),
+            new SwitchRowDescription(SettingsItem.FloatsVideoOnDesktopSwitch, AppPreferenceSwitch.FloatsVideoOnDesktopSwitch,
+                offered: CustomPictureInPicture),
             new SwitchRowDescription(SettingsItem.FloatsMutedVideo, AppPreferenceSwitch.FloatsMutedVideo),
             new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus)
-        ], offered: context => context.Platform.Pages.SupportsPictureInPictureWindow),
+        ], offered: context => context.Platform.Pages.SupportsAutomaticPictureInPicture),
         new(SettingsSection.Developer, [
             new SwitchRowDescription(SettingsItem.AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch.AutomaticallyShowsDeveloperToolbar)
         ], footnotes: [SettingsFootnote.LocalPages], offered: context => context.Platform.SupportsDeveloperToolbar),

@@ -23,7 +23,9 @@ struct MobileBrowserWindowScene: View {
         permissionCenter: BrowserSitePermissionCenter,
         pageStoreRegistry: MobileBrowserPageStoreRegistry,
         spaceAccess: BrowserSpaceAccessController,
+        cloudSyncLifecycle: MobileCloudSyncLifecycle,
         tabStateArchive: (any BrowserTabStateArchiving)?,
+        tabPictureArchive: MobileTabPictureArchive?,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
         memoryPressure: BrowserMemoryPressureMonitor,
@@ -48,7 +50,9 @@ struct MobileBrowserWindowScene: View {
                 permissionCenter: permissionCenter,
                 pageStoreRegistry: pageStoreRegistry,
                 spaceAccess: spaceAccess,
+                cloudSyncLifecycle: cloudSyncLifecycle,
                 tabStateArchive: tabStateArchive,
+                tabPictureArchive: tabPictureArchive,
                 windowLayouts: windowLayouts,
                 startupBehavior: startupBehavior,
                 usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
@@ -101,6 +105,8 @@ struct MobileBrowserWindowScene: View {
                 guard scenePhase == .active else { return }
                 await model.sweepExpiredTabsWhileActive()
             }
+            .environment(\.mobileWindowAnchor, model.windowAnchor)
+            .background(MobileWindowAnchor.Marker(anchor: model.windowAnchor))
             .onAppear(perform: activateWindow)
             .onDisappear(perform: closeWindowRuntime)
             .onOpenURL(perform: openExternalURL)
@@ -139,6 +145,7 @@ struct MobileBrowserWindowScene: View {
 
     private func activateWindow() {
         model.activateWindow()
+        MobileHardwareKeyboard.shared.watch()
         sidebarWidgets.activateHost(
             id: model.windowState.id,
             capabilities: [.mediaSessions]
@@ -162,8 +169,12 @@ struct MobileBrowserWindowScene: View {
                     .allowsHitTesting(!onboardingCoordinator.isMobilePresented)
                     .accessibilityHidden(onboardingCoordinator.isMobilePresented)
                     // Under setup, the Start Page's search leaves the keyboard
-                    // to setup.
-                    .environment(\.commandPaletteFocusesOnShow, !onboardingCoordinator.isMobilePresented)
+                    // to setup, and while Crest opens it waits for the person.
+                    .environment(
+                        \.commandPaletteFocusesOnShow,
+                        !onboardingCoordinator.isMobilePresented && !model.openingKeyboard.holdsKeyboard
+                    )
+                    .environment(model.openingKeyboard)
             }
 
             if showsAutomaticLaunchGate || onboardingCoordinator.isMobilePresented {

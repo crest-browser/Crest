@@ -1,20 +1,20 @@
 import SwiftUI
 
+/// Why a utility list is empty, as the core says: nothing listed yet, a
+/// filter that leaves nothing, or a search that matches nothing.
 struct BrowserUtilityListEmptyState: View {
-    let surface: BrowserUtilitySurface
-    let searchText: String
-    let filter: BrowserUtilityListFilter
+    let empty: UtilityListEmpty
     let dismiss: (() -> Void)?
 
     var body: some View {
         ContentUnavailableView {
             Label {
-                Text(presentation.title).font(CrestTypography.displayPage)
+                Text(empty.title).font(CrestTypography.displayPage)
             } icon: {
-                Image(systemName: presentation.systemImage)
+                Image(systemName: empty.symbol)
             }
         } description: {
-            Text(presentation.description)
+            Text(empty.description)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .contentShape(.rect)
@@ -22,21 +22,4 @@ struct BrowserUtilityListEmptyState: View {
             dismiss?()
         }
     }
-
-    private var presentation: BrowserUtilityListEmptyPresentation {
-        BrowserUtilityListEmptyPresentation(
-            surface: surface,
-            searchText: searchText,
-            filter: filter
-        )
-    }
 }
-
-#if DEBUG
-    #Preview("Empty and no search results") {
-        VStack {
-            BrowserUtilityListEmptyState(surface: .history, searchText: "", filter: .all, dismiss: nil)
-            BrowserUtilityListEmptyState(surface: .downloads, searchText: "report", filter: .all, dismiss: nil)
-        }.frame(width: 360, height: 420)
-    }
-#endif

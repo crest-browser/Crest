@@ -40,6 +40,7 @@ export class SplitDividerDraft {
     // #region Variables
 
     private readonly saving: WindowSplitColumns;
+    private readonly memberRowWidth: () => number;
     private cards: SpaceCards | null;
     private press: DividerPress | null;
     private pending: WidthSave | null;
@@ -60,8 +61,9 @@ export class SplitDividerDraft {
     // #region Constructors
 
     /** Keeps local widths for a row and commits them through its window. */
-    public constructor(saving: WindowSplitColumns) {
+    public constructor(saving: WindowSplitColumns, memberRowWidth: () => number) {
         this.saving = saving;
+        this.memberRowWidth = memberRowWidth;
         this.cards = null;
         this.press = null;
         this.pending = null;
@@ -117,7 +119,7 @@ export class SplitDividerDraft {
         const handle = event.currentTarget;
         const row = handle.closest<HTMLElement>(".page-columns");
         if (!cards?.groupId || !row || event.button !== 0 || this.press || index >= cards.tabIds.length - 1) return;
-        const rowWidth = row.clientWidth;
+        const rowWidth = this.memberRowWidth();
         if (SplitColumnLayout.budget(rowWidth, cards.tabIds.length) <= SplitColumnLayout.minimum * cards.tabIds.length)
             return;
         event.preventDefault();
@@ -222,8 +224,7 @@ export class SplitDividerDraft {
         window.removeEventListener("keydown", press.cancelOnEscape, true);
         if (press.handle.hasPointerCapture(press.pointerId)) press.handle.releasePointerCapture(press.pointerId);
         press.releasePointer();
-        // Keep the marker through layout of the final or restored widths.
-        requestAnimationFrame(press.releasePages);
+        press.releasePages();
     }
 
     // #endregion
@@ -237,7 +238,7 @@ export class SplitDividerDraft {
         const move = SpecialKey.rightArrow.matches(event) ? 1 : SpecialKey.leftArrow.matches(event) ? -1 : 0;
         if (!cards?.groupId || !row || this.press || !move || index >= cards.tabIds.length - 1) return;
         event.preventDefault();
-        const width = row.clientWidth;
+        const width = this.memberRowWidth();
         if (SplitColumnLayout.budget(width, cards.tabIds.length) <= SplitColumnLayout.minimum * cards.tabIds.length)
             return;
         const direction = row.matches(":dir(rtl)") ? -1 : 1;

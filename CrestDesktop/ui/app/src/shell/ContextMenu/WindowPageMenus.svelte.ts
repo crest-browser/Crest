@@ -70,6 +70,7 @@ export class WindowPageMenus {
                         linkUrl: menu.params.linkUrl || null,
                         selectionText: menu.params.selectionText || null,
                         isMainFrame: menu.params.isMainFrame,
+                        canCheckSpelling: menu.params.canCheckSpelling,
                     }),
                 )
                 .catch(() => WindowPageMenus.noRows);

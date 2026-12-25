@@ -6,22 +6,17 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static JsonObject JournalDocument(JsonObject record, ulong? clock = null) => new() {
-        ["schemaVersion"] = 1,
-        ["deviceID"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-        ["logicalClock"] = clock ?? 1UL,
-        ["preferences"] = new JsonObject { ["savedStructure"] = true, ["currentTabs"] = true, ["historyAndArchive"] = true, ["extensionSettings"] = false },
-        ["records"] = new JsonArray(record.DeepClone()),
-        ["pendingRecordIDs"] = new JsonArray(record["id"]!.DeepClone())
-    };
+public sealed class SyncJournalTests {
     /// `journal` after staging `payloads`, everything a session holds that
     /// syncs, with no tab archived and no Space being deleted.
     private static NativeSyncJournal Staging(NativeSyncJournal journal, SyncDeletionReason reason, double now, params JsonNode[] payloads) =>
         journal.Stage(new JsonArray([.. payloads.Select(payload => (JsonNode?)payload.DeepClone())]), new Dictionary<Guid, ArchiveReason>(),
-            new HashSet<Guid>(), reason, now);
+            new HashSet<Guid>(), reason, now, removals: null, emptied: null, preservedHistory: null, out _);
 
     [Fact]
     public void UUIDLetterCaseDoesNotCreateEditsButCaseChangesInTitlesStillDo() {
@@ -99,6 +94,66 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(JsonNode.Parse(deleted.Read())!["records"]![0]!["payload"]);
         Assert.Equal("explicitDelete", JsonNode.Parse(deleted.Read())!["records"]![0]!["tombstone"]!["reason"]!.GetValue<string>());
         static string IdForTest(JsonNode value) => value["rawValue"]!.GetValue<string>();
+    }
+
+    [Fact]
+    public void ReusingStagedHistoryMatchesStagingItAllAcrossHistoryAndTabChanges() {
+        // The same session decoded again shares no history list, so nothing staged for it is reused.
+        static SessionState Fresh(SessionState session) => StoredSessionCodec.DecodeSession(StoredSessionCodec.Encode(session));
+        var f = new OrderSpace();
+        var first = StoredSessionCodec.DecodeSession(f.Session);
+        var visit1 = new HistoryEntryState(Guid.NewGuid(), "https://order.example/one", "One",
+            DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), DateTimeOffset.FromUnixTimeSeconds(1_700_000_100), 1);
+        var visit2 = new HistoryEntryState(Guid.NewGuid(), "https://order.example/two", "Two",
+            DateTimeOffset.FromUnixTimeSeconds(1_700_000_200), DateTimeOffset.FromUnixTimeSeconds(1_700_000_300), 2);
+        var s0 = first with {
+            Spaces = [
+                first.Spaces[0] with { History = [visit1] },
+                first.Spaces[1] with { History = [visit2] },
+                .. first.Spaces.Skip(2)
+            ]
+        };
+        var deviceId = Guid.NewGuid();
+        var reused = NativeSyncJournal.Fresh(deviceId).Stage(s0, SyncDeletionReason.Retention, 100);
+        var full = NativeSyncJournal.Fresh(deviceId).Stage(Fresh(s0), SyncDeletionReason.Retention, 100);
+        Assert.Equal(full.Read(), reused.Read());
+
+        // Tab edit with unchanged per-Space history lists reuses cached history records identically.
+        var renamedTab = s0.Spaces[0].Tabs[0] with { Title = "Moved" };
+        var s1 = s0 with {
+            Spaces = [
+                s0.Spaces[0] with { Tabs = [renamedTab, .. s0.Spaces[0].Tabs.Skip(1)] },
+                .. s0.Spaces.Skip(1)
+            ]
+        };
+        reused = reused.Stage(s1, SyncDeletionReason.Superseded, 200);
+        full = full.Stage(Fresh(s1), SyncDeletionReason.Superseded, 200);
+        Assert.Equal(full.Read(), reused.Read());
+
+        // History edit in Space 0 while Space 1's history list stays shared.
+        var visit3 = new HistoryEntryState(Guid.NewGuid(), "https://order.example/three", "Three",
+            DateTimeOffset.FromUnixTimeSeconds(1_700_000_400), DateTimeOffset.FromUnixTimeSeconds(1_700_000_500), 1);
+        var s2 = s1 with {
+            Spaces = [
+                s1.Spaces[0] with { History = [visit1, visit3] },
+                .. s1.Spaces.Skip(1)
+            ]
+        };
+        reused = reused.Stage(s2, SyncDeletionReason.Superseded, 300);
+        full = full.Stage(Fresh(s2), SyncDeletionReason.Superseded, 300);
+        Assert.Equal(full.Read(), reused.Read());
+
+        // Clearing Space 1's history tombstones its history record identically.
+        var s3 = s2 with {
+            Spaces = [
+                s2.Spaces[0],
+                s2.Spaces[1] with { History = [] },
+                .. s2.Spaces.Skip(2)
+            ]
+        };
+        reused = reused.Stage(s3, SyncDeletionReason.ExplicitDelete, 400);
+        full = full.Stage(Fresh(s3), SyncDeletionReason.ExplicitDelete, 400);
+        Assert.Equal(full.Read(), reused.Read());
     }
 
 }

@@ -55,9 +55,9 @@ final class BrowserQuickWindowModel {
         self.preferences = preferences
         self.requestLifecycle = requestLifecycle
         activityClock = BrowserTransientActivityClock()
-        browser.core.engines.observeRecords(self) { [weak self] in self?.recordActivity(after: $0) }
-        browser.core.followClosedTransientPages(self) { [weak self] in self?.pageClosed($0) }
-        browser.core.followStartedDownloads(self) { [weak self] in self?.downloadStarted($0) }
+        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.recordActivity(after: $0) }
+        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
+        browser.core.follow(DownloadStarted.self, owner: self) { [weak self] in self?.downloadStarted($0) }
     }
 
     init(

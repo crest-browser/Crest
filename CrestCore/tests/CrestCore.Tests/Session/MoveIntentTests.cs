@@ -5,12 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// Moving one tab to another Space, and to another window: which workspace
 /// holds it afterwards, what each window shows, what is on disk when the
 /// intent returns, and the boundaries a tab never crosses.
-public sealed partial class BrowserContractsTests {
+public sealed class MoveIntentTests {
     [Fact]
     public void AMoveToAnotherWorkspacesWindowIsOnDiskWithItsJournalBeforeItReturnsOrNeitherWorkspaceChanges() {
         using var directory = new StorageDirectory();
@@ -22,7 +26,6 @@ public sealed partial class BrowserContractsTests {
         var (workspace, opened) = TestWorkspaces.OpenStored(app);
         var owner = app.Workspace(workspace);
         var sync = app.StoredSync!;
-        sync.Flush();
         _ = DrainLaunch(app, [.. answered, .. opened]);
         var borrowing = TestWorkspaces.Borrow(app, workspace, document["spaces"]![0]!);
         var borrowed = app.Workspace(borrowing);
@@ -189,5 +192,30 @@ public sealed partial class BrowserContractsTests {
         foreach (var folder in new[] { outer.Id, nested.Id }) Assert.NotNull(Journaled(sync, "folder", folder)["payload"]);
         foreach (var tab in new[] { f.Filed, inner.Left, inner.Right })
             Assert.Equal(f.Other, Guid.Parse(Journaled(sync, "tab", tab)["spaceID"]!["rawValue"]!.GetValue<string>()));
+    }
+
+    /// The Space manager's cards act on Spaces the window doesn't show, and
+    /// none of it may take the window there.
+    [Fact]
+    public void AWindowThatShowsTheSpaceManagerStaysWhereItIsAsTabsAreCopiedJoinedAndMoved() {
+        var f = new BatchSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.Open));
+        device.Send(new SetLinkBehavior(LinkBehavior.FollowsMovedTabs, IsOn: true));
+        device.Send(new PresentSpaceManager(window, Shows: true));
+        void Stays() => Assert.Equal((f.Space, (Guid?)f.Open), (device.Space(window), device.Tab(window, f.Space)));
+
+        device.Send(new DuplicateTab(device.Workspace, window, f.Other, f.Resident, Placement: null, Shows: true));
+        Stays();
+        var copy = device.Authority.Current.Spaces[1].Tabs.Single(tab => tab.Id != f.Resident).Id;
+        device.Send(new JoinSplit(device.Workspace, window, f.Other, copy, f.Resident, Index: null));
+        Stays();
+        device.Send(new MoveTabToSpace(device.Workspace, window, f.Space, f.Last, f.Other, null, null, null));
+        Stays();
+        device.Send(new MoveTabsToSpace(device.Workspace, window, f.Space, Picking(f.Pinned, f.Saved), f.Other));
+        Stays();
+        device.Send(new MoveFolderToSpace(device.Workspace, window, f.Space, f.OpenFolder, f.Other));
+        Stays();
+        Assert.Equal([f.Open, f.Left, f.Right], Tabs(device.Authority));
     }
 }

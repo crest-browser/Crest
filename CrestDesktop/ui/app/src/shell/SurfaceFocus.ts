@@ -11,6 +11,11 @@ export class SurfaceFocus {
     private static readonly open: HTMLElement[] = [];
     private static readonly visible = "visible";
 
+    /** Whether a surface floats open, which answers Escape before what it floats over. */
+    public static get isOpen(): boolean {
+        return SurfaceFocus.open.some((element) => !element.inert);
+    }
+
     // #endregion
 
     // #region Actions - Focus

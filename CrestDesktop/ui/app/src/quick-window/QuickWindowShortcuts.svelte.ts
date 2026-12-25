@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { PerformCommand, ShortcutCommand } from "@crest/contracts";
+import { BrowserCommand, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { WindowShortcuts } from "../shell/WindowShortcuts.svelte";
@@ -36,7 +36,7 @@ export class QuickWindowShortcuts {
     private bind(): void {
         const bindings = this.window.session.state.shortcuts?.bindings ?? [];
         untrack(() => {
-            const table = bindings.flatMap((binding) => WindowShortcuts.bound(binding));
+            const table = WindowShortcuts.commandBindings(bindings);
             const text = JSON.stringify(table);
             if (text === this.sent) return;
             this.sent = text;
@@ -47,8 +47,12 @@ export class QuickWindowShortcuts {
     private install(): () => void {
         const shell = this.window.shell;
         shell.onShortcut = (name): void => this.run(name);
+        shell.onPageZoomStep = (pageId, zoomIn): void => {
+            this.window.zoom.step(pageId, zoomIn, () => this.window.forPage(pageId));
+        };
         return (): void => {
             shell.onShortcut = undefined;
+            shell.onPageZoomStep = undefined;
         };
     }
 
@@ -57,7 +61,7 @@ export class QuickWindowShortcuts {
     // #region Actions - Running
 
     private run(name: string): void {
-        const command = ShortcutCommand.named(name);
+        const command = BrowserCommand.named(name);
         if (!command) return;
         this.window.recordActivity();
         void this.window.session.core

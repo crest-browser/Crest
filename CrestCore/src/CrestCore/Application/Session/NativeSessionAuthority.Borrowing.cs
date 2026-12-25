@@ -44,9 +44,16 @@ public sealed partial class NativeSessionAuthority {
             if (session.PendingDeletion(spaceId) is not null) throw new Rejected(new SpaceBeingDeleted(spaceId));
             if (original.ProfileId != profileId) throw new Rejected(new SpaceProfileChanged(spaceId));
             if (IsLockedUnderGate(original)) throw new Rejected(new SpaceLocked(spaceId));
-            var borrowed = original with { Folders = [], Tabs = [], SplitGroups = [], ArchivedTabs = [], History = [] };
-            return new(new([borrowed], original.Id, null, [], null), this, spaceId, profileId);
+            var borrowed = Alone(original) with { Folders = [], Tabs = [], SplitGroups = [], ArchivedTabs = [], History = [] };
+            return new(new([borrowed], original.Id, null, [], null) { IsPrivate = session.IsPrivate }, this, spaceId, profileId);
         }
+    }
+
+    /// A window torn off from a borrowed Space borrows directly from its owner.
+    internal NativeSessionAuthority BorrowForWindow(Guid spaceId, Guid profileId) {
+        if (borrowedSource is not { } owner) return Borrow(spaceId, profileId);
+        if (borrowedSpace != spaceId || borrowedProfile != profileId) throw new Rejected(new UnknownSpace(spaceId));
+        return owner.Borrow(spaceId, profileId);
     }
 
     /// Whether this session borrows its Space from `owner`.
@@ -54,9 +61,11 @@ public sealed partial class NativeSessionAuthority {
 
     /// Whether the workspace this session borrows from no longer lends its
     /// Space: it closed, or the Space is gone, uses another profile or is being
-    /// deleted. A session that borrows nothing never loses its source.
+    /// deleted. A session that borrows nothing never loses its source, and
+    /// one whose source is still saving a merge it published keeps it until
+    /// the save ends, since a failed save takes the merge back.
     internal bool LostSource() {
-        lock (Gate) return borrowedSource is { } source && Lent(source) is null;
+        lock (Gate) return borrowedSource is { } source && source.mergesSaving == 0 && Lent(source) is null;
     }
 
     /// Brings the borrowed Space's settings up to date with its owner, keeping
@@ -72,25 +81,39 @@ public sealed partial class NativeSessionAuthority {
             var refreshed = BorrowedSpace(original, local);
             if (refreshed == local) return null;
             var next = session with { Spaces = [refreshed] };
-            return (Accept(next), next);
+            return (Accept(next, Durability.WriteBehind), next);
         }
     }
 
-    /// The Space `source` lends this session, as it holds it now, or null when
-    /// it closed, holds no such Space, holds it with another profile or is
-    /// deleting it. The caller holds the gate.
-    private SpaceState? Lent(NativeSessionAuthority source) {
-        var original = source.session.Space(borrowedSpace);
-        return source.released || original is null || original.ProfileId != borrowedProfile
-            || source.session.PendingDeletion(borrowedSpace) is not null ? null : original;
+    /// Why `source` no longer lends this session its Space, or null while it
+    /// does: `UnknownSpace` once it closed, holds no such Space or holds it
+    /// with another profile, and `SpaceBeingDeleted` while it deletes it. The
+    /// caller holds the gate.
+    private Rejection? Withheld(NativeSessionAuthority source) {
+        if (source.released || source.session.Space(borrowedSpace)?.ProfileId != borrowedProfile) return new UnknownSpace(borrowedSpace);
+        return source.session.PendingDeletion(borrowedSpace) is null ? null : new SpaceBeingDeleted(borrowedSpace);
     }
 
+    /// The Space `source` lends this session, as it holds it now, or null when
+    /// it no longer lends it. The caller holds the gate.
+    private SpaceState? Lent(NativeSessionAuthority source) => Withheld(source) is null ? source.session.Space(borrowedSpace) : null;
+
+    /// The Space `source` lends this session, as it holds it now, or the
+    /// refusal `Withheld` answers. The caller holds the gate.
+    private SpaceState RequireLent(NativeSessionAuthority source) =>
+        Withheld(source) is { } refusal ? throw new Rejected(refusal) : source.session.KnownSpace(borrowedSpace);
+
+    /// `original` as a session that holds no other Space of its group shows
+    /// it: a Sub-Space names no primary there, which the session could not
+    /// find, and still browses with its group's profile.
+    private static SpaceState Alone(SpaceState original) => original.Membership is { IsSubSpace: true } joined
+        ? original with { Membership = SpaceMembership.Leading(original.ProfileId, joined.ModifiedAt) } : original;
 
     /// The borrowed Space with its owner's current settings and its own
     /// organization. Organization belongs to the temporary workspace: its
     /// records, its split metadata and whether its saved tabs are expanded.
     /// Every other setting follows its owner.
-    private static SpaceState BorrowedSpace(SpaceState original, SpaceState local) => original with {
+    private static SpaceState BorrowedSpace(SpaceState original, SpaceState local) => Alone(original) with {
         Folders = local.Folders,
         Tabs = local.Tabs,
         SplitGroups = local.SplitGroups,
@@ -110,10 +133,7 @@ public sealed partial class NativeSessionAuthority {
     /// it never replaces it. Any other session always passes.
     private void ValidateBorrowedSession(SessionState value) {
         if (borrowedSource is not { } source) return;
-        if (source.released || source.session.Space(borrowedSpace) is not { } original
-            || original.ProfileId != borrowedProfile) throw new Rejected(new UnknownSpace(borrowedSpace));
-        if (source.session.PendingDeletion(borrowedSpace) is not null) throw new Rejected(new SpaceBeingDeleted(borrowedSpace));
-        if (!ShowsCurrent(original, value)) throw new Rejected(new BorrowedProfileRequiresOwner(workspaceId));
+        if (!ShowsCurrent(RequireLent(source), value)) throw new Rejected(new BorrowedProfileRequiresOwner(workspaceId));
     }
 
     /// Whether `value`, a state of a borrowed session, shows only its Space

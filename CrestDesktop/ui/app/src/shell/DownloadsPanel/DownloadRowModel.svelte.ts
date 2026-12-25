@@ -5,9 +5,9 @@ import type { DownloadRowWidth } from "./DownloadRowWidth.svelte";
 
 /**
  * One download row in the Downloads list, matching the Mac's
- * `BrowserUtilityDownloadRow` and `BrowserDownloadRowPresentation`: lays the
- * core's presentation out inline or stacked by the row's width, and asks the
- * core for its menus and its buttons' choices (`DownloadRowMenus`).
+ * `BrowserUtilityDownloadRow`: lays the core's presentation out inline or
+ * stacked by the row's width, and asks the core for its menus and its buttons'
+ * choices (`DownloadRowMenus`).
  */
 export class DownloadRowModel {
     // #region Variables
@@ -63,7 +63,11 @@ export class DownloadRowModel {
     }
 
     public get showsFinishedMenuButton(): boolean {
-        return this.presentation.primaryAction.opensDestinations && this.presentation.finishedDestinations.length > 0;
+        return (
+            this.presentation.primaryAction.opensDestinations &&
+            this.presentation.directFinishedDestination === null &&
+            this.presentation.finishedDestinations.length > 0
+        );
     }
 
     public get showsPrimaryActionButton(): boolean {
@@ -96,6 +100,11 @@ export class DownloadRowModel {
 
     public runPrimaryAction(): void {
         this.menus.perform(this.download, this.presentation.primaryAction);
+    }
+
+    public openDirectDestination(): void {
+        const destination = this.presentation.directFinishedDestination;
+        if (destination) this.menus.take(this.download, destination);
     }
 
     public openFinishedMenu(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {

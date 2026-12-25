@@ -71,6 +71,13 @@ public sealed class AppearanceNumber {
         standard: 240, read: appearance => appearance.PeekOpenLength,
         setting: (appearance, value) => appearance with { PeekOpenLength = value });
 
+    /// How much of its full length the Space manager takes to spread over
+    /// the window and deal out its cards, and to gather them back: zero
+    /// shows and hides it at once.
+    public static readonly AppearanceNumber SpaceManagerOpenLength = new(name: "spaceManagerOpenLength", minimum: 0, maximum: 1,
+        step: 0.05, standard: 1, read: appearance => appearance.SpaceManagerOpenLength,
+        setting: (appearance, value) => appearance with { SpaceManagerOpenLength = value });
+
     /// How opaque the paper under the selected tab and pin is, where the
     /// selected tab style lies on paper: never so clear that its ink text
     /// falls below 4.5:1, even over the darkest sidebar.
@@ -106,7 +113,8 @@ public sealed class AppearanceNumber {
 
     public static IReadOnlyList<AppearanceNumber> All { get; } = [
         CornerRadius, WindowBorderWidth, DarkSpaceDimming, SidebarRevealWidth, SidebarRevealDelay, SidebarSlideLength, TabSize,
-        SpaceIconScale, PeekSize, PeekOpenLength, SelectedTabOpacity, PinFill, PinGlow, HoverFill, AddressFill, AddressBorder
+        SpaceIconScale, PeekSize, PeekOpenLength, SelectedTabOpacity, PinFill, PinGlow, HoverFill, AddressFill, AddressBorder,
+        SpaceManagerOpenLength
     ];
 
     #endregion

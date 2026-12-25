@@ -1,7 +1,7 @@
 import { type Snippet, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import { SpacePickerLabel, type SpaceState } from "@crest/contracts";
+import { BrowserCommand, NumberedSelectionTarget, SpacePickerLabel, type SpaceState } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
@@ -13,6 +13,7 @@ import { SpacePickerMetrics } from "./SpacePickerMetrics";
 import type { SpacePickerOverflow } from "./SpacePickerOverflow";
 import { SpacePickerPresentation } from "./SpacePickerPresentation";
 import { SpacePickerReordering, type SpacePickerReorderingHost } from "./SpacePickerReordering.svelte";
+import { SpacePickerTone } from "./SpacePickerTone";
 import { type PickerEdges, type PickerFrame, SpacePickerTrack } from "./SpacePickerTrack";
 
 // #region Types
@@ -54,10 +55,6 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     private static readonly stripHorizontalInset = 12;
     private static readonly stripSpacing = 2;
     private static readonly groupSelectionInset = 3;
-    private static readonly tones = {
-        onDark: { well: 0.22, group: 0.09, selector: 0.22 },
-        onLight: { well: 0.07, group: 0.4, selector: 0.85 },
-    } as const;
 
     /** The width set aside for each overflow button, in CSS pixels. */
     public static readonly overflowButtonWidth = 28;
@@ -220,6 +217,13 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         return space.id === this.restingId;
     }
 
+    /** The command that shows the Space at `index` by its number, or null past the last number. */
+    public selecting(index: number): BrowserCommand | null {
+        const isSelecting = ({ selects, number }: BrowserCommand): boolean =>
+            selects === NumberedSelectionTarget.space && number === index + 1;
+        return BrowserCommand.all.find(isSelecting) ?? null;
+    }
+
     /** The Mac's value and hint for a Space's accessible segment. */
     public description(locked: boolean, selected: boolean): string {
         const label = selected
@@ -283,12 +287,12 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
 
     // #region Actions - Track layout
 
-    /** BrowserSpaceIconSizing.automatic: the largest step from 1 down to 0.3 at which every Space fits. */
+    /** SpaceIconSizing.automatic, as the Mac fits them: the largest step from 1 down to half size at which every Space fits. */
     private fittedScale(baseWidth: number, count: number, width: number, appearance: WindowAppearance): number {
         if (!appearance.current.spaceIconSizing.fitsStrip && !appearance.current.shownSpaceIcons.showsDots)
             return appearance.current.spaceIconScale;
         let narrowest = { scale: 1, width: Infinity };
-        for (let percent = 100; percent >= 30; percent -= 5) {
+        for (let percent = 100; percent >= 50; percent -= 5) {
             const candidate = new SpacePickerMetrics(baseWidth, percent / 100).contentWidth(count);
             if (candidate <= width) return percent / 100;
             if (candidate < narrowest.width) narrowest = { scale: percent / 100, width: candidate };
@@ -412,9 +416,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         paints: SpacePaints,
     ): { well: number; group: number; selector: number } {
         const toneOf = (index: number): { well: number; group: number; selector: number } =>
-            spaces[index] && paints.toneOf(spaces[index]).readsLight
-                ? SpaceSwitcherModel.tones.onDark
-                : SpaceSwitcherModel.tones.onLight;
+            SpacePickerTone.over(!!spaces[index] && paints.toneOf(spaces[index]).readsLight);
         const sample = this.pager.interpolate(position, spaces.length);
         const lower = toneOf(sample?.lower ?? 0);
         const upper = toneOf(sample?.upper ?? 0);

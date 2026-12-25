@@ -17,18 +17,25 @@ internal sealed class SpaceAccess(Device device, SpaceAccessAuthority authority)
 
     #region Actions - Intents
 
+    internal void RequireNativeVerification() {
+        lock (authority) authority.RequireNativeVerification();
+        device.AccessChanged();
+    }
+
     /// Runs one access intent, publishing the access of every Space profile it
     /// changed.
     public void Handle(SpaceAccessIntent intent, ChangeFeed changes) => intent.Apply(this, changes);
 
     /// Applies `change` to the grants, holding their lock, and publishes the
-    /// access of each Space profile it answers.
+    /// access of each Space profile it answers. Which Spaces this process may
+    /// show joins the pending batch, which reaches the host first.
     internal void Changing(ChangeFeed changes, Func<SpaceAccessAuthority, IEnumerable<SpaceAccessAssignment>> change) {
         lock (authority) {
             foreach (var assignment in change(authority))
                 changes.Publish(new SpaceLockChanged(assignment.Space, assignment.Profile, authority.IsUnlocked(assignment),
                     authority.IsAuthenticating(assignment)));
         }
+        device.AccessChanged();
     }
 
     #endregion

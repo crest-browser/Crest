@@ -8,7 +8,7 @@ namespace CrestCore.Tests;
 internal sealed class LoginVaultProfile : IDisposable {
     #region Variables
 
-    internal ILoginVaultProtection Protection { get; } = new TestProtection();
+    internal ILoginVaultProtection Protection { get; }
     internal string Root { get; } = Directory.CreateTempSubdirectory("crest-login-vault-").FullName;
     internal string FilePath => Path.Combine(Root, LoginVault.FileName);
     internal LoginVault Vault { get; }
@@ -17,7 +17,10 @@ internal sealed class LoginVaultProfile : IDisposable {
 
     #region Constructors
 
-    internal LoginVaultProfile() => Vault = Reopen();
+    internal LoginVaultProfile(Action? beforeUnwrap = null) {
+        Protection = new TestProtection(beforeUnwrap);
+        Vault = Reopen();
+    }
 
     #endregion
 
@@ -33,7 +36,7 @@ internal sealed class LoginVaultProfile : IDisposable {
 
     #region Types
 
-    private sealed class TestProtection : ILoginVaultProtection {
+    private sealed class TestProtection(Action? beforeUnwrap) : ILoginVaultProtection {
         #region Static Variables
 
         private const int NonceBytes = 12;
@@ -60,6 +63,7 @@ internal sealed class LoginVaultProfile : IDisposable {
         }
 
         public LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, Span<byte> key) {
+            beforeUnwrap?.Invoke();
             if (wrapped.Length != NonceBytes + TagBytes + key.Length) return LoginVaultStatus.BadRecord;
             using var cipher = new AesGcm(WrappingKey, TagBytes);
             try {

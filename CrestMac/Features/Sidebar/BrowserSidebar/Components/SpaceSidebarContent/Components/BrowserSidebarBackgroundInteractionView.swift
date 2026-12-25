@@ -11,21 +11,30 @@ struct BrowserSidebarBackgroundInteractionView: View {
     let createSubSpace: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserInteractionCapabilities) private var capabilities
+    @Environment(\.browserLayoutSpaceParts) private var layoutParts
+    @Environment(\.browserWindowCommands) private var windowCommands
+
+    /// What customizes the layout the sidebar stands in; nil where it stands
+    /// in none, as on the Space manager's cards.
+    var layoutCommands: BrowserCommandActions? {
+        layoutParts == nil ? nil : windowCommands?.actions
+    }
 
     var body: some View {
-        // Dragging the empty sidebar moves the window. Its double-click opens a
-        // new tab (`BrowserSidebarEmptySpaceNewTabGesture`) rather than acting
-        // as the title bar, as it has since Crest offered it.
+        // Dragging the empty sidebar moves the window, where the shell lets
+        // it. Its double-click opens a new tab
+        // (`BrowserSidebarEmptySpaceNewTabGesture`) rather than acting as the
+        // title bar, as it has since Crest offered it.
         Color.clear
             .contentShape(.rect)
-            .gesture(WindowDragGesture())
+            .gesture(WindowDragGesture(), isEnabled: capabilities.movesWindowFromEmptySpace)
             .allowsWindowActivationEvents()
             .contextMenu {
-                ForEach(
-                    BrowserSidebarBackgroundAction.all.filter {
-                        !$0.requiresSpaceCreation || createSpace != nil && ($0 != .newSubSpace || createSubSpace != nil)
+                ForEach(BrowserSidebarBackgroundAction.all.filter { $0.isOffered(on: self) }) { action in
+                    if action.startsGroup {
+                        Divider()
                     }
-                ) { action in
                     Button(action.title, systemImage: action.symbol) {
                         withAnimation(
                             action.animatesSidebar ? CrestMotion.disclosure.unlessReducingMotion(reduceMotion) : nil
@@ -38,6 +47,8 @@ struct BrowserSidebarBackgroundInteractionView: View {
                 .crestMenuActionLabelStyle()
             }
             .accessibilityLabel("Sidebar background")
-            .accessibilityHint("Drag to move the window or open Space actions")
+            .accessibilityHint(
+                capabilities.movesWindowFromEmptySpace
+                    ? "Drag to move the window or open Space actions" : "Open Space actions")
     }
 }

@@ -18,19 +18,33 @@ struct BrowserSidebarReorderSectionIndicatorModifier: ViewModifier {
     let state: BrowserSidebarReorderState
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sidebarSpacePresentation) private var presentation
+
+    /// The Space whose page draws the run: the page's own, or the lift's in
+    /// a shell without retained pages.
+    private var space: BrowserSpaceRuntimeAssignment? {
+        presentation?.assignment ?? state.lift?.item.spaceAssignment
+    }
 
     private var indicator: BrowserSidebarReorderIndicator? {
-        state.layout.isActive || section.usesGridOrdering ? nil : state.emptySectionIndicator(for: section)
+        guard !state.picture.isLayoutActive, !section.usesGridOrdering, let space else { return nil }
+        return state.picture.emptySectionIndicator(for: section, in: space)
+    }
+
+    private var emptySpace: CGFloat {
+        guard state.picture.isLayoutActive, let space else { return 0 }
+        let slot = state.picture.sectionGapSlot(for: section, in: space)
+        return slot.anchor == .emptySection ? slot.gapHeight : 0
     }
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
             content
-            BrowserSidebarReorderGap(height: state.layout.emptySpace(for: section))
+            BrowserSidebarReorderGap(height: emptySpace)
         }
         .animation(
             CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
-            value: state.layout.emptySpace(for: section)
+            value: emptySpace
         )
         .overlay(alignment: alignment) {
             if let indicator {
@@ -59,9 +73,11 @@ struct BrowserSidebarReorderSectionReservationModifier: ViewModifier {
     let state: BrowserSidebarReorderState
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sidebarSpacePresentation) private var presentation
 
     private var height: CGFloat {
-        state.incomingLiftReservationHeight(for: section)
+        guard let space = presentation?.assignment ?? state.lift?.item.spaceAssignment else { return 0 }
+        return state.picture.incomingLiftReservationHeight(for: section, in: space)
     }
 
     func body(content: Content) -> some View {

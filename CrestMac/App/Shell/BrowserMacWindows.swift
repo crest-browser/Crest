@@ -79,6 +79,9 @@ final class BrowserMacWindows {
     private var controllers: [BrowserMacWindowController] = []
     /// The content of each Quick Window open now, by its identity.
     private var quickWindows: [UUID: QuickWindow] = [:]
+    /// The windows open for windows extensions asked for, each of which
+    /// closes with the extension's window, and closes it.
+    private var extensionWindowIDs: Set<UUID> = []
     /// The windows this launch opens, held back while first-run setup stands
     /// in front of them.
     private var heldLaunch: LaunchWindowPlan?
@@ -198,6 +201,12 @@ final class BrowserMacWindows {
         return coordinator.existingModel(for: request.id).map(Self.context(of:))
     }
 
+    /// The menu bar's commands as they run in that window, brought forward
+    /// or opened the same way.
+    func actionsBringingBrowserWindowForward() -> BrowserCommandActions? {
+        contextBringingBrowserWindowForward().map(actions(in:))
+    }
+
     private static func context(of model: BrowserMacWindowModel) -> BrowserMacWindowContext {
         BrowserMacWindowContext(
             browser: model.browser, pages: model.pages, chrome: model.chrome, windowID: model.id)
@@ -227,8 +236,11 @@ final class BrowserMacWindows {
 
     /// The menu bar's commands as they run in `window`, a browser window.
     private func actions(showing window: NSWindow?) -> BrowserCommandActions? {
-        guard let context = context(showing: window) else { return nil }
-        return BrowserCommandActions(
+        context(showing: window).map(actions(in:))
+    }
+
+    private func actions(in context: BrowserMacWindowContext) -> BrowserCommandActions {
+        BrowserCommandActions(
             browser: context.browser, pages: context.pages, chrome: context.chrome, windows: self,
             spaceAccess: application.spaceAccess, targetWindowID: context.windowID)
     }
@@ -350,11 +362,27 @@ final class BrowserMacWindows {
             cascadingFrom: NSApp.keyWindow.flatMap { browserWindowID(of: $0) == nil ? nil : $0 }, placing: place,
             activation: activation, content: { _ in application.browserWindowContent(model) },
             closed: { [weak self] controller in
-                self?.forget(controller)
-                // The core forgets a window the person closed for the next
-                // launch, and keeps the ones still open once a quit was allowed.
-                self?.application.windowCoordinator.closeWindow(controller.windowID)
+                self?.browserWindowClosed(controller)
             })
+        if request.extensionSpaceID != nil, isBrowserWindowOpen(request.id) { extensionWindowIDs.insert(request.id) }
+    }
+
+    /// Closes the window open for a window an extension asked for, which the
+    /// extension closed.
+    func closeExtensionWindow(_ id: UUID) {
+        guard extensionWindowIDs.remove(id) != nil else { return }
+        controllers.first { $0.kind.hasWindowModel && $0.windowID == id }?.window.closeAfterApproval()
+    }
+
+    /// The core forgets a window the person closed for the next launch, and
+    /// keeps the ones still open once a quit was allowed. One open for a window
+    /// an extension asked for takes the extension's window with it.
+    private func browserWindowClosed(_ controller: BrowserMacWindowController) {
+        forget(controller)
+        application.windowCoordinator.closeWindow(controller.windowID)
+        if extensionWindowIDs.remove(controller.windowID) != nil {
+            engineHost.extensionWindowClosed(controller.windowID)
+        }
     }
 
     // MARK: - Actions - Private window
@@ -540,6 +568,16 @@ final class BrowserMacWindows {
         quickWindow.chrome.toggleLocation(quickWindow.model.address)
     }
 
+    /// Puts away the palette open in the key Quick Window, and answers whether
+    /// there was one.
+    func dismissKeyQuickWindowPalette() -> Bool {
+        guard let key = controller(showing: NSApp.keyWindow), key.kind == .quick,
+            let chrome = quickWindows[key.windowID]?.chrome, chrome.isCommandPalettePresented
+        else { return false }
+        chrome.dismissCommandPalette()
+        return true
+    }
+
     /// The Quick Window named `id`, while it is open.
     func quickWindow(_ id: UUID) -> NSWindow? {
         controller(.quick, id: id)?.window
@@ -679,7 +717,11 @@ final class BrowserMacWindows {
     ) {
         let controller = BrowserMacWindowController(
             kind: kind, windowID: id, closeGate: closeGate,
-            content: { window in content(window).environment(\.browserMacWindows, self) }, closed: closed)
+            content: { window in
+                content(window)
+                    .environment(\.browserMacWindows, self)
+                    .environment(\.browserShortcuts, application.shortcuts)
+            }, closed: closed)
         controllers.append(controller)
         controller.place(cascadingFrom: source)
         place?(controller.window)

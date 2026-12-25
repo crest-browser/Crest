@@ -2,25 +2,29 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The menu of a tab's row or pinned tile in the window `WindowId`, as the
-/// Mac's `BrowserTabOrganizationMenuContent` lays it out. `IsShared` says
-/// whether the tab takes part in tab sharing, which only the platform knows.
+/// The menu of a tab's row or pinned tile in the window `WindowId`. `IsShared` says
+/// whether the tab takes part in tab sharing. The platform also reports
+/// residency for native views, which have no engine page, and what the
+/// surface that shows the menu can do for its rows.
 /// A locked Space, or a tab that is gone, answers no rows. A platform whose
 /// sidebar has a selection engaged asks `SelectionContextMenu` instead.
 public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId,
-    InterfaceLayoutDirection LayoutDirection, bool IsShared = false) : Query<MenuAnswer> {
+    InterfaceLayoutDirection LayoutDirection, bool IsShared = false, bool IsNativeResident = false,
+    SidebarMenuSurface? Surface = null) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (TabMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, TabId, LayoutDirection) is not { } subject) return new([]);
+        if (TabMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, TabId, LayoutDirection, IsNativeResident, Surface) is not { } subject)
+            return new([]);
         var space = subject.Scope.Space;
-        var menu = new MenuBuilder();
+        var menu = new MenuBuilder().Add(TabMenuAction.Select.Row(subject)).Separator();
         if (IsShared) menu.Add(TabMenuAction.StopSharing.Row(subject)).Separator();
         menu.Add(TabMenuAction.CopyLinkUrl.Row(subject)).Separator();
         menu.Add(TabMenuAction.Rename.Row(subject)).Separator();
         if (!subject.Tab.IsStartPage) EditRows(menu, subject);
         menu.Separator()
             .Add(TabMenuAction.Pin.Row(subject))
+            .Add(TabMenuAction.PinnedTabsFull.Row(subject))
             .Add(TabMenuAction.Unpin.Row(subject))
             .Add(TabMenuAction.Unsave.Row(subject))
             .Add(TabMenuAction.Save.Row(subject));
@@ -38,6 +42,7 @@ public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
         menu.Add(TabMenuAction.RemoveFromFolder.Row(subject))
             .Add(TabMenuAction.RemoveFromGroup.Row(subject))
             .Submenu(MenuLabel.SaveInFolder, "folder", saved => saved
+                .Add(TabMenuAction.NewSavedFolder.Row(subject))
                 .Add(TabMenuAction.SaveToSavedTabs.Row(subject))
                 .Separator()
                 .Add(space.FolderChoices(TabPlacement.Saved).Select(choice => TabToFolderChoice.Row(subject, choice.Folder,

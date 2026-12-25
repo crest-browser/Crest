@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "ios-release-notes-stay-closed-after-update",
+      "category": "improved",
+      "message": "Crest no longer opens the release notes after an update on iPhone and iPad. The App Store and TestFlight say what changed, and Settings › About still opens them.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "testflight-what-to-test-lists-changes",
+      "category": "improved",
+      "message": "Each TestFlight build lists what changed since the build before it under What to Test.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "testflight-follows-development",
+      "category": "internal",
+      "message": "Development publications also upload the iPhone and iPad app to TestFlight's Crest Internal group whenever it changed, as Nightly does, so TestFlight keeps up with Development, and the TestFlight release notes on crestbrowser.com list each upload.",
+      "platforms": ["ios"]
+    }
+  ]
+}

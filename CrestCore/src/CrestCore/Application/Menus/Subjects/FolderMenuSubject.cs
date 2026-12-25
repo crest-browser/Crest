@@ -16,6 +16,9 @@ internal sealed class FolderMenuSubject {
     /// The window that asked.
     internal Guid WindowId { get; }
 
+    /// What the surface that shows the menu can do for its rows.
+    internal SidebarMenuSurface Surface { get; private init; } = SidebarMenuSurface.Full;
+
     internal Guid WorkspaceId => Scope.WorkspaceId;
 
     internal Guid SpaceId => Scope.Space.Id;
@@ -32,12 +35,14 @@ internal sealed class FolderMenuSubject {
         ? new SelectionPreview(WorkspaceId, SpaceId, tabIds, []).Answer(Scope.App).Selection
         : null;
 
-    /// The tabs the folder holds, however deep, that hold a loaded page in
-    /// this window, in the Space's order.
-    internal IReadOnlyList<Guid> LoadedTabIds {
+    /// The tabs whose pages the folder header may put away. The header checks
+    /// residency of native views, which the core does not host.
+    internal IReadOnlyList<Guid> TabsToPutAway {
         get {
             var loaded = Scope.App.Pages.LoadedTabs(WorkspaceId, WindowId);
-            return [.. Scope.Space.TabIdsInFolder(Folder.Id).Where(loaded.Contains)];
+            var contained = Scope.Space.TabIdsInFolder(Folder.Id).ToHashSet();
+            return [.. Scope.Space.Tabs.Where(tab => contained.Contains(tab.Id)
+                && (loaded.Contains(tab.Id) || tab.NativeContent is not null)).Select(tab => tab.Id)];
         }
     }
 
@@ -58,9 +63,12 @@ internal sealed class FolderMenuSubject {
     /// The folder `folderId` of the unlocked Space `spaceId`, as the window
     /// `windowId` shows it, or null when the window, Space or folder is gone
     /// or the Space is locked.
-    internal static FolderMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, Guid folderId) {
+    internal static FolderMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, Guid folderId,
+        SidebarMenuSurface? surface = null) {
         if (windowId is not { } window || MenuSpace.Unlocked(app, workspaceId, window, spaceId) is not { } scope) return null;
-        return scope.Space.Folders.FirstOrDefault(folder => folder.Id == folderId) is { } found ? new(scope, found, window) : null;
+        return scope.Space.Folders.FirstOrDefault(folder => folder.Id == folderId) is { } found
+            ? new(scope, found, window) { Surface = surface ?? SidebarMenuSurface.Full }
+            : null;
     }
 
     #endregion

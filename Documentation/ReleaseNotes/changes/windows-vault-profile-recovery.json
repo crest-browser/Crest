@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-vault-junction-profile",
+      "category": "fixed",
+      "message": "Crest resumes password maintenance when its Windows profile is opened through a directory junction.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-vault-recovery-across-first-use",
+      "category": "fixed",
+      "message": "Crest recovers saved passwords from successive Space deletions that span the first use of the Windows password vault.",
+      "platforms": ["windows"]
+    }
+  ]
+}

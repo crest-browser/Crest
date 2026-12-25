@@ -16,9 +16,9 @@ public sealed record SitePermissionRecordMenu(Guid SpaceId, Guid RecordId) : Que
         lock (app.Device.Gate) record = app.Device.PermissionRecords(SpaceId, groups).FirstOrDefault(kept => kept.Id == RecordId);
         if (record is null) return new([]);
         var subject = new SitePermissionMenuSubject(record.SpaceId, record.Origin, record.Permission, record.Detail);
-        var menu = new MenuBuilder();
-        if (!record.Permission.FollowsAppSettings) menu.Add(SitePermissionMenuAction.Allow.Row(subject));
-        return menu.Add(SitePermissionMenuAction.Block.Row(subject))
+        return new MenuBuilder()
+            .Add(SitePermissionMenuAction.Allow.Row(subject))
+            .Add(SitePermissionMenuAction.Block.Row(subject))
             .Separator()
             .Add(ForgetSitePermissionChoice.Row(record))
             .Build();

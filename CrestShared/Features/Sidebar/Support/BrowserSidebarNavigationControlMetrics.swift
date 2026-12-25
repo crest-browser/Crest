@@ -70,6 +70,10 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
     /// shares the strip.
     let windowControlsClearance: CGFloat?
 
+    /// Where a leading accessory, such as the sidebar toggle, starts beside
+    /// the window's own controls, or nil where nothing shares the strip.
+    let leadingAccessoryClearance: CGFloat?
+
     /// The narrower controls the strip takes where these do not fit beside
     /// the window's own, or nil for a strip that never narrows.
     let narrowing: Narrowing?
@@ -99,8 +103,11 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         growsWithContent: false,
         accessibilityVerticalPadding: 0,
         // The window's zoom button ends 80 pt in; the strip keeps 12 pt
-        // clear of it, or 6 pt once it narrows.
+        // clear of it, or 6 pt once it narrows. A leading accessory stands
+        // just beside it, its glyph as far from the zoom button as the
+        // window's buttons are from each other.
         windowControlsClearance: 92,
+        leadingAccessoryClearance: 84,
         narrowing: Narrowing(controlWidth: 24, reloadMenuWidth: 14, windowControlsClearance: 86, trailingInset: 6)
     )
 
@@ -121,6 +128,7 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         growsWithContent: false,
         accessibilityVerticalPadding: 0,
         windowControlsClearance: nil,
+        leadingAccessoryClearance: nil,
         narrowing: nil
     )
 
@@ -139,6 +147,7 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         growsWithContent: true,
         accessibilityVerticalPadding: 8,
         windowControlsClearance: nil,
+        leadingAccessoryClearance: nil,
         narrowing: nil
     )
 
@@ -146,42 +155,74 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
 
     /// The strip that fits `width`: back and forward always, at these sizes
     /// where reload and, on a local page, the developer reload menu fit
-    /// beside them, or else narrower. The developer menu folds away before
-    /// reload does, and reload only where even the narrow strip cannot hold
-    /// it; ⌘R still reloads. `besideWindowControls` is false where the
-    /// window's own controls sit elsewhere, as they do with the sidebar on
-    /// the right.
+    /// beside them, or else narrower. A leading accessory folds away first,
+    /// so it never takes room from navigation; the developer menu folds away
+    /// before reload does, and reload only where even the narrow strip
+    /// cannot hold it; ⌘R still reloads. A trailing accessory stays at every
+    /// width. `besideWindowControls` is false where the window's own
+    /// controls sit elsewhere, as they do with the sidebar on the right.
     func fitting(
-        width: CGFloat, includesDeveloperMenu: Bool, besideWindowControls: Bool
+        width: CGFloat, includesDeveloperMenu: Bool, besideWindowControls: Bool,
+        accessories: BrowserSidebarNavigationStripAccessories = .none
     ) -> BrowserSidebarNavigationStripFit {
         let clearance = besideWindowControls ? windowControlsClearance : nil
-        if required(clearance, developerMenu: includesDeveloperMenu) <= width || narrowing == nil {
+        guard let narrowing else {
             return BrowserSidebarNavigationStripFit(
-                metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu)
+                metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
+                showsLeadingAccessory: accessories.leading)
+        }
+        if accessories.leading,
+            required(clearance, developerMenu: includesDeveloperMenu, accessories: accessories) <= width
+        {
+            return BrowserSidebarNavigationStripFit(
+                metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
+                showsLeadingAccessory: true)
+        }
+        let trailingOnly = BrowserSidebarNavigationStripAccessories(leading: false, trailing: accessories.trailing)
+        if required(clearance, developerMenu: includesDeveloperMenu, accessories: trailingOnly) <= width {
+            return BrowserSidebarNavigationStripFit(
+                metrics: self, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
+                showsLeadingAccessory: false)
         }
         // Narrower controls keep everything the strip shows a while longer,
         // so widening the sidebar only ever adds or enlarges a control.
-        let narrow = narrowed()
+        let narrow = narrowed(narrowing)
         let narrowClearance = besideWindowControls ? narrow.windowControlsClearance : nil
         return BrowserSidebarNavigationStripFit(
             metrics: narrow,
-            showsReload: narrow.required(narrowClearance, developerMenu: false) <= width,
-            showsDeveloperMenu: includesDeveloperMenu && narrow.required(narrowClearance, developerMenu: true) <= width)
+            showsReload: narrow.required(narrowClearance, developerMenu: false, accessories: trailingOnly) <= width,
+            showsDeveloperMenu: includesDeveloperMenu
+                && narrow.required(narrowClearance, developerMenu: true, accessories: trailingOnly) <= width,
+            showsLeadingAccessory: false)
+    }
+
+    /// Where a leading accessory starts: just beside the window's own
+    /// controls, or held off the strip's edge as far as its trailing end is.
+    func leadingAccessoryStart(besideWindowControls: Bool) -> CGFloat {
+        (besideWindowControls ? leadingAccessoryClearance : nil) ?? trailingInset
     }
 
     /// The width the strip needs beside `clearance` for back, forward and
-    /// reload, and the developer menu where asked for.
-    private func required(_ clearance: CGFloat?, developerMenu: Bool) -> CGFloat {
+    /// reload, the developer menu where asked for, and `accessories`.
+    private func required(
+        _ clearance: CGFloat?, developerMenu: Bool, accessories: BrowserSidebarNavigationStripAccessories
+    ) -> CGFloat {
         let menu = developerMenu ? reloadMenuControlSize.width : 0
-        return (clearance ?? leadingInset + leadingSpacerMinimum) + controlSize.width * 3 + controlSpacing * 2
-            + menu + trailingInset
+        let trailing = accessories.trailing ? controlSize.width + controlSpacing : 0
+        let lead: CGFloat
+        if accessories.leading {
+            lead =
+                leadingAccessoryStart(besideWindowControls: clearance != nil) + controlSize.width
+                + leadingSpacerMinimum
+        } else {
+            lead = clearance ?? leadingInset + leadingSpacerMinimum
+        }
+        return lead + controlSize.width * 3 + controlSpacing * 2 + menu + trailing + trailingInset
     }
 
-    /// These metrics with the narrowing's controls and insets, or these
-    /// themselves where the strip never narrows.
-    private func narrowed() -> BrowserSidebarNavigationControlMetrics {
-        guard let narrowing else { return self }
-        return BrowserSidebarNavigationControlMetrics(
+    /// These metrics with `narrowing`'s controls and insets.
+    private func narrowed(_ narrowing: Narrowing) -> BrowserSidebarNavigationControlMetrics {
+        BrowserSidebarNavigationControlMetrics(
             controlSpacing: 0,
             leadingSpacerMinimum: 0,
             controlSize: CGSize(width: narrowing.controlWidth, height: controlSize.height),
@@ -194,14 +235,29 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
             growsWithContent: growsWithContent,
             accessibilityVerticalPadding: accessibilityVerticalPadding,
             windowControlsClearance: narrowing.windowControlsClearance,
+            leadingAccessoryClearance: nil,
             narrowing: nil)
     }
 }
 
 /// The navigation strip as a width lets it be drawn: its metrics, and which
-/// of the controls after back and forward it keeps.
+/// of the controls besides back and forward it keeps.
 struct BrowserSidebarNavigationStripFit: Equatable, Sendable {
     let metrics: BrowserSidebarNavigationControlMetrics
     let showsReload: Bool
     let showsDeveloperMenu: Bool
+    let showsLeadingAccessory: Bool
+}
+
+/// The shell's own controls the strip holds either side of navigation,
+/// which it makes room for as it fits.
+struct BrowserSidebarNavigationStripAccessories: Equatable, Sendable {
+    /// No accessory the strip makes room for.
+    static let none = BrowserSidebarNavigationStripAccessories(leading: false, trailing: false)
+
+    /// A control beside the window's own, such as the sidebar toggle, which
+    /// the strip gives up before narrowing anything else.
+    let leading: Bool
+    /// A control after reload, which stays at every width.
+    let trailing: Bool
 }

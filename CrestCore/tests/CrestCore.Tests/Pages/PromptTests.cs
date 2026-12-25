@@ -5,16 +5,17 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// The questions a page asks the person: each waits until the person answers
 /// it, its engine withdraws it or its page goes; a site's permission request
 /// is answered from its Space's choices when they hold one; and a credential
 /// passes to the engine without being kept, published or saved.
-public sealed partial class BrowserContractsTests {
-    private static readonly ScriptDialogQuestion Confirmation =
-        new(JavaScriptDialogKind.Confirm, "Leave?", "", "https://example.com/");
-
+public sealed class PromptTests {
     [Fact]
     public void ScreenSharingGoesOnToTheSystemsPickerUnlessBlockedAndIsNeverAllowedAhead() {
         var (app, engine, binding, page, _, _, space, _) = LivePage();
@@ -40,29 +41,56 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void ACredentialPassesToTheEngineAndIsNeverKeptPublishedOrSaved() {
+    public void ASignInAskedForAfterItsLoadFailedStandsForThatFailure() {
+        var (app, engine, _, page, _, _, _, _) = LivePage();
+        using var disposal = app;
+        const string address = "https://intranet.example/reports";
+        app.Report(engine, new NavigationFailed(page, new(NavigationError.Unknown, address, ReplacedDocument: true, "net", -338)));
+        app.Drain();
+
+        app.Report(engine, new AuthenticationChallenged(Guid.NewGuid(), page,
+            new("https://intranet.example/", "intranet.example", 443, Realm: null, AuthenticationScheme.Basic, IsProxy: false,
+                PreviousFailures: 0)));
+        var live = Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live;
+        Assert.Null(live.Failure);
+        Assert.Equal(address, live.PendingUrl);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACredentialPassesToTheEngineAndIsNeverKeptPublishedOrSaved(bool opensNativeVault) {
         const string secret = "correct-horse-7f3a9c";
         using var directory = new StorageDirectory();
         var fixture = SavedSession();
         var published = new List<Change>();
         var binding = new RecordingEngine();
-        using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
+        var platform = opensNativeVault ? DevicePlatform.Windows : DevicePlatform.Desktop;
+        var storage = opensNativeVault ? Path.Combine(directory.Path, "Crest") : directory.Path;
+        using (var app = new CrestApp(new AppConfiguration(storage, platform))) {
             published.AddRange(app.Send(Adoption(fixture.Document["session"]!.AsObject())));
             var (workspace, opened) = TestWorkspaces.OpenStored(app);
             published.AddRange(opened);
-            var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
+            var engineKind = opensNativeVault ? EngineKind.Chromium : EngineKind.WebKit;
+            var engine = app.RegisterEngine(new EngineRegistration(engineKind, EngineCapability.Required, IsDefault: true),
                 binding.Run);
             var (window, page, prompt) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
             published.AddRange(app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], RestoresTabs: true)));
             published.AddRange(app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window)));
             app.Report(engine, new PageCreated(page));
+            var hosted = opensNativeVault ? app.OpenHostedLogins(window, directory.Path) : default;
+            using var hostedPage = hosted.Page;
+            using var hostedAuthentication = hosted.HttpAuthentication;
             app.Report(engine, new AuthenticationChallenged(prompt, page,
                 new("https://intranet.example/", "intranet.example", 443, "Staff", AuthenticationScheme.Digest, IsProxy: false,
                     PreviousFailures: 1)));
-            published.AddRange(app.Drain());
+            var prompts = app.Drain();
+            Assert.Contains(prompts, change => change is AuthenticationAsked asked && asked.PromptId == prompt);
+            published.AddRange(prompts);
 
             var credential = new AuthenticationCredential("paul", secret);
-            published.AddRange(app.Send(new AnswerAuthentication(prompt, credential)));
+            var answer = new AnswerAuthentication(prompt, credential);
+            published.AddRange(opensNativeVault ? app.Send(new AnswerWindowPrompt(window, answer)) : app.Send(answer));
             Assert.Equal(new SettleAuthentication(prompt, credential), binding.Commands[^1]);
             Assert.DoesNotContain(secret, binding.Commands[^1].ToString());
             published.AddRange(app.Drain());

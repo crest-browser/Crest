@@ -31,7 +31,7 @@ struct MobileBrowserSidebarSurface: View {
 
     /// Whether the sidebar toggle detaches the sidebar rather than hiding or
     /// docking it.
-    let sidebarToggleUndocks: Bool
+    let sidebarToggleAction: BrowserSidebarToggleAction
 
     /// Whether selecting a tab zooms its page in with the system's own
     /// navigation transition.
@@ -53,6 +53,10 @@ struct MobileBrowserSidebarSurface: View {
     let openNewTab: () -> Void
     let showsBottomSpaceSwitcher: Bool
     let compactPageIsFullyPresented: Bool
+    /// Whether the person sees this sidebar's tab list now, rather than a page
+    /// over it or the sidebar put away. Only then does the list bring rows
+    /// into view.
+    let listIsOnScreen: Bool
     let togglePrivateBrowsing: () -> Void
     let closePrivateBrowsing: () -> Void
     let toggleSidebar: () -> Void
@@ -60,11 +64,20 @@ struct MobileBrowserSidebarSurface: View {
     let sidebarIsPresented: Bool
     let sidebarIsDocked: Bool
     let utilityPresentation: BrowserUtilityPresentationState
+    /// How many links other apps have opened in this window. Each puts away the
+    /// sheets and the tab group this sidebar has open, which would cover the
+    /// page it opened.
+    let outsideLinkCount: Int
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.mobileCardsHalf) private var cardsHalf
+    @Environment(\.mobileFoldShowsCards) private var foldShowsCards
+    @Environment(\.mobileWindowAnchor) private var windowAnchor
     @State private var showsPasswords = false
     @State private var presentedSpaceSheet: MobileBrowserSidebarSpaceSheet?
+    /// The tab group opened from its card in one of this sidebar's lists.
+    @State private var openFolder = MobileOpenFolder()
 
     var body: some View {
         MobileBrowserSidebarPresentation(configuration: presentation) {
@@ -84,7 +97,17 @@ struct MobileBrowserSidebarSurface: View {
                 )
             }
         }
+        .environment(openFolder)
         .toolbarVisibility(controlPlacement.barVisibility, for: .navigationBar)
+        .onChange(of: outsideLinkCount) {
+            presentedSpaceSheet = nil
+            showsPasswords = false
+            openFolder.close()
+        }
+        // A tab group grew out of a card whose place a fold that comes, goes
+        // or turns takes away, so it fades where it stands.
+        .onChange(of: cardsHalf) { openFolder.close(returningToCard: false) }
+        .onChange(of: foldShowsCards) { openFolder.close(returningToCard: false) }
     }
 
     /// What this shell can do: a finger is the primary input, a trackpad may
@@ -107,26 +130,32 @@ struct MobileBrowserSidebarSurface: View {
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
-        BrowserSidebarPageAccess(pages: pages, browser: browser, spaceAccess: spaceAccess)
+        BrowserSidebarPageAccess(pages: pages)
     }
 
+    /// What the Library opens. The keyboard of its search goes as a page
+    /// opens, which it would lie over beside the sidebar.
     private var utilityCoordinator: BrowserSidebarUtilityCoordinator {
         BrowserSidebarUtilityCoordinator(
             browser: browser,
             pages: pages,
             spaceAccess: spaceAccess,
-            selectTab: selectTab,
-            openURL: openURL
+            selectTab: { [windowAnchor] in
+                windowAnchor?.putKeyboardAway()
+                selectTab($0)
+            },
+            openURL: { [windowAnchor] in
+                windowAnchor?.putKeyboardAway()
+                openURL($0)
+            }
         )
     }
 
     private var chromeActions: BrowserSidebarChromeActions {
         BrowserSidebarChromeActions(
             presentSpaceSettings: { _ in presentSettings() },
-            presentHistory: presentHistory,
-            presentPasswords: { showsPasswords = true },
-            presentArchive: { presentSpaceSheet(.archive) },
-            presentDownloads: { presentSpaceSheet(.downloads) }
+            presentHistory: { _ in presentHistory() },
+            presentPasswords: { showsPasswords = true }
         )
     }
 
@@ -140,7 +169,8 @@ struct MobileBrowserSidebarSurface: View {
             presentedSpaceSheet: $presentedSpaceSheet,
             selectedSpaceAssignment: selectedSpaceAssignment,
             selectTab: selectTab,
-            openURL: openURL
+            openURL: openURL,
+            openSettings: presentSettings
         )
     }
 
@@ -159,13 +189,14 @@ struct MobileBrowserSidebarSurface: View {
             utilityPresentationStyle: utilityPresentationStyle,
             showsPageBackdrop: showsPageBackdrop,
             reservesBottomChromeInset: reservesBottomChromeInset,
-            sidebarToggleUndocks: sidebarToggleUndocks,
+            sidebarToggleAction: sidebarToggleAction,
             activateAddress: activateAddress,
             selectTab: selectTab,
             submitAddress: submitAddress,
             openNewTab: openNewTab,
             showsBottomSpaceSwitcher: showsBottomSpaceSwitcher,
             compactPageIsFullyPresented: compactPageIsFullyPresented,
+            listIsOnScreen: listIsOnScreen,
             closePrivateBrowsing: closePrivateBrowsing,
             toggleSidebar: toggleSidebar,
             showsSidebarToggle: showsSidebarToggle,
@@ -179,12 +210,10 @@ struct MobileBrowserSidebarSurface: View {
     ) -> MobileSpaceActionsConfiguration {
         MobileSpaceActionsConfiguration(
             showSettings: presentSettings,
-            showArchive: { context.chromeActions.presentArchive?() },
-            showDownloads: { context.chromeActions.presentDownloads?() },
-            commonListsAreExpanded: utilityPresentation.isSwitcherExpanded,
-            toggleCommonLists: context.toggleUtilitySwitcher,
-            recordCommonListsTriggerFrame:
-                utilityPresentation.recordTriggerFrame,
+            libraryIsOpen: utilityPresentationStyle.showsLibrary(in: self),
+            toggleLibrary: { utilityPresentationStyle.toggleLibrary(from: self) },
+            openLibraryList: { utilityPresentationStyle.present($0, from: self) },
+            recordLibraryButtonFrame: utilityPresentation.recordTriggerFrame,
             togglePrivateBrowsing: togglePrivateBrowsing
         )
     }
@@ -194,7 +223,7 @@ struct MobileBrowserSidebarSurface: View {
     /// does, so they keep agreeing.
     private var selectedSidebarColorScheme: ColorScheme {
         guard let space = browser.shownSpace else { return colorScheme }
-        return space.settings.look.colorScheme(over: colorScheme)
+        return space.settings.paint.colorScheme(over: colorScheme)
     }
 
     private var selectedSpaceAssignment: BrowserSpaceRuntimeAssignment? {
@@ -202,7 +231,7 @@ struct MobileBrowserSidebarSurface: View {
     }
 
     private func presentHistory() {
-        utilityPresentationStyle.presentHistory(from: self)
+        utilityPresentationStyle.present(.history, from: self)
     }
 
     /// Puts one of the Space's lists up as a sheet, and refuses unless the Space
@@ -219,6 +248,15 @@ struct MobileBrowserSidebarSurface: View {
         if surface == .downloads {
             pages.downloadCenter.acknowledgeItems(for: assignment.profileID)
         }
+    }
+
+    /// Whether one of the Space's lists is up as a sheet.
+    var showsSpaceSheet: Bool {
+        presentedSpaceSheet != nil
+    }
+
+    func dismissSpaceSheet() {
+        presentedSpaceSheet = nil
     }
 
     /// Brings the address field back in step once the session has moved.
@@ -252,7 +290,7 @@ struct MobileBrowserSidebarSurface: View {
         showsPageBackdrop: false,
         reservesBottomChromeInset: false,
         presentsSelectedSpacePage: true,
-        sidebarToggleUndocks: false,
+        sidebarToggleAction: .hide,
         usesNativeNavigationTransition: false,
         compactChromeNamespace: compactChromeNamespace,
         commandPaletteHandoff: .neither,
@@ -267,12 +305,14 @@ struct MobileBrowserSidebarSurface: View {
         openNewTab: {},
         showsBottomSpaceSwitcher: true,
         compactPageIsFullyPresented: false,
+        listIsOnScreen: true,
         togglePrivateBrowsing: {},
         closePrivateBrowsing: {},
         toggleSidebar: {},
         showsSidebarToggle: true,
         sidebarIsPresented: true,
         sidebarIsDocked: true,
-        utilityPresentation: BrowserUtilityPresentationState()
+        utilityPresentation: BrowserUtilityPresentationState(),
+        outsideLinkCount: 0
     )
 }

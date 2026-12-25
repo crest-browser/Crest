@@ -8,14 +8,16 @@ namespace CrestCore.Contracts;
 public sealed record EngineDownloadChanged(EngineDownload Download) : EngineDownloadEvent(Download) {
     #region Actions - Downloads
 
-    internal override void Apply(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn) {
-        if (engineDownloads.Track(engine, Download, turn.Changes, turn.Now) is not { } download) {
+    internal override void Apply(EngineDownloads engineDownloads, Engine engine, CoreTurn turn) {
+        if (engineDownloads.Track(engine, Download, turn) is not { } download) {
             turn.Issue(engine, new CancelEngineDownload(Download.ProfileId, Download.DownloadId));
             return;
         }
+        var stage = EngineDownloadStage.Of(Download.State);
+        if (!stage.Runs) download.Stopping = false;
         if (download.ResumeRequested) {
             download.ResumeRequested = false;
-            if (!download.IsLive && EngineDownloadStage.Of(Download.State).IsUnderway) engineDownloads.Resume(download, turn.Changes);
+            if (!download.IsLive && stage.IsUnderway) engineDownloads.Resume(download, turn.Changes);
         }
         if (!download.IsLive) return;
         download.LastReport = Download;
@@ -29,7 +31,7 @@ public sealed record EngineDownloadChanged(EngineDownload Download) : EngineDown
             download.Estimator = reading.Estimator;
             engineDownloads.Record(new RecordDownloadTransfer(download.DownloadId, reading.Telemetry, reading.Progress), turn.Changes);
         }
-        EngineDownloadStage.Of(Download.State).Settle(engineDownloads, engine, turn, download, Download);
+        stage.Settle(engineDownloads, engine, turn, download, Download);
         engineDownloads.SetControls(download, Download, turn.Changes);
     }
 

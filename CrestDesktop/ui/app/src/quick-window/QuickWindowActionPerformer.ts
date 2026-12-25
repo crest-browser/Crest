@@ -2,15 +2,14 @@ import type * as Actions from "@crest/contracts";
 import {
     type InspectorPanel,
     messageOfRejection,
-    OpenInspector,
     type PlatformActionPerformer,
     RefreshPageIcon,
 } from "@crest/contracts";
 
 import { Downloads } from "../Downloads.svelte";
+import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { HostWindow } from "../shell/HostWindow";
 import { PageDocuments } from "../shell/PageDocuments";
-import { PageZoom } from "../shell/PageZoom";
 import { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import type { QuickWindowModel } from "./QuickWindowModel.svelte";
@@ -37,7 +36,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     private readonly window: QuickWindowModel;
     private readonly clipboard: WindowClipboard;
-    private readonly zoom: PageZoom;
     private readonly documents: PageDocuments;
 
     // #endregion
@@ -47,7 +45,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public constructor(window: QuickWindowModel) {
         this.window = window;
         this.clipboard = new WindowClipboard(window.shell);
-        this.zoom = new PageZoom(window.session.core);
         this.documents = new PageDocuments(window.session);
     }
 
@@ -87,7 +84,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - Page
 
     public applyPageZoom(action: Actions.ApplyPageZoom): void {
-        this.zoom.apply(action.pageId, action.factor, action.percent);
+        this.window.zoom.apply(action.pageId, action.factor, action.percent);
     }
 
     public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
@@ -128,7 +125,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     private inspect(pageId: string, panel: InspectorPanel | null): void {
-        void this.window.session.core.request(OpenInspector({ pageId, panel })).catch(() => undefined);
+        DeveloperTools.of(this.window.session).inspect(pageId, panel);
     }
 
     // #endregion
@@ -173,11 +170,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public chooseUtilityFilter(_action: Actions.ChooseUtilityFilter): void {}
 
-    public chooseUtilitySurface(_action: Actions.ChooseUtilitySurface): void {}
-
     public clearSidebarSelection(_action: Actions.ClearSidebarSelection): void {}
-
-    public confirmClearHistory(_action: Actions.ConfirmClearHistory): void {}
 
     public confirmDeleteFolder(_action: Actions.ConfirmDeleteFolder): void {}
 
@@ -191,19 +184,29 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
 
-    public editSpaceCrest(_action: Actions.EditSpaceCrest): void {}
-
     public findNextInPage(_action: Actions.FindNextInPage): void {}
 
     public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}
 
     public offerClearUndo(_action: Actions.OfferClearUndo): void {}
 
+    public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
+
     public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
 
     public openLinkInPeek(_action: Actions.OpenLinkInPeek): void {}
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {}
+
+    public dismissPalette(_action: Actions.DismissPalette): void {}
+
+    public closePeek(_action: Actions.ClosePeek): void {}
+
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
+
+    public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 
@@ -229,6 +232,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public presentSetup(_action: Actions.PresentSetup): void {}
 
+    public presentUtility(_action: Actions.PresentUtility): void {}
+
     public refreshExtensionActions(_action: Actions.RefreshExtensionActions): void {}
 
     public reselectSidebarItems(_action: Actions.ReselectSidebarItems): void {}
@@ -245,7 +250,19 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public toggleSidebar(_action: Actions.ToggleSidebar): void {}
 
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
+
+    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
+
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
+
     public toggleUtility(_action: Actions.ToggleUtility): void {}
+
+    public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
 
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
@@ -291,8 +308,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(action: Actions.OpenNextExtension): void {
-        this.neverOffered(action);
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.window.extensionPopups.openNext();
     }
 
     public openSettings(action: Actions.OpenSettings): void {
@@ -324,11 +341,23 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.window.session).toggle(action.pageId);
+    }
+
+    public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
+        DeveloperTools.of(this.window.session).selectViewport(action);
+    }
+
+    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
+        void DeveloperTools.of(this.window.session).copyFullPage(action.pageId);
+    }
+
+    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
+        void DeveloperTools.of(this.window.session).savePortrait(action);
     }
 
     public togglePageCapture(action: Actions.TogglePageCapture): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.window.session).toggleCapture(action.pageId);
     }
 
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {

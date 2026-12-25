@@ -1,15 +1,21 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import type { BrowserCommand } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandKeys } from "../../keys/CommandKeys.svelte";
+    import KeyCaps from "../../keys/KeyCaps.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
 
+    /** A row on a Site Controls card, as the Mac's `SiteControlsRow`: its symbol, title, value and page chevron. */
     let {
         title,
         symbol,
         subtitle,
         value,
+        command,
+        keysActHere = true,
         page,
         inactive = false,
         onClick,
@@ -19,11 +25,17 @@
         symbol: string;
         subtitle?: string | null;
         value?: string | null;
+        /** The command the row runs, whose keys it shows at its end. */
+        command?: BrowserCommand | null;
+        /** Whether those keys do the same as the row now. */
+        keysActHere?: boolean;
         page?: string;
         inactive?: boolean;
         onClick?: () => void;
         trailing?: Snippet;
     } = $props();
+
+    const keys = $derived(CommandKeys.shared.of(keysActHere ? (command ?? null) : null));
 </script>
 
 {#snippet face()}
@@ -33,42 +45,29 @@
         {#if subtitle}<small>{subtitle}</small>{/if}
     </span>
     {#if value}<span class="value">{value}</span>{/if}
+    {#if keys.caps.length > 0}<span class="keys"><KeyCaps caps={keys.caps} quiet /></span>{/if}
     {#if page}<SymbolIcon name="chevron.right" role={glyphs.badge} />{/if}
 {/snippet}
 
 {#if onClick}
-    <button type="button" class="row" data-site-page={page} disabled={inactive} onclick={onClick}>
+    <button
+        type="button"
+        class="site-control-row"
+        data-site-page={page}
+        aria-keyshortcuts={keys.announced}
+        disabled={inactive}
+        onclick={onClick}
+    >
         {@render face()}
     </button>
 {:else}
-    <div class="row">
+    <div class="site-control-row">
         {@render face()}
         {@render trailing?.()}
     </div>
 {/if}
 
 <style>
-    .row {
-        display: flex;
-        align-items: center;
-        gap: var(--crest-space-small);
-        min-height: var(--crest-layout-site-controls-row-height);
-        min-width: 0;
-        width: 100%;
-        padding: var(--crest-space-extraExtraSmall) var(--crest-space-extraSmall);
-        border-radius: var(--crest-radius-compact);
-        text-align: start;
-        font: var(--crest-type-note);
-    }
-
-    button.row:hover:enabled {
-        background: var(--site-tile-hover);
-    }
-
-    button.row:disabled {
-        opacity: var(--crest-opacity-disabled);
-    }
-
     .words {
         display: flex;
         flex-direction: column;
@@ -80,10 +79,19 @@
     small,
     .value {
         color: var(--prompt-ink-secondary);
+        font: var(--crest-type-note);
+    }
+
+    small {
         font: var(--crest-type-metadata);
     }
 
     .value {
         text-align: end;
+    }
+
+    .keys {
+        flex: none;
+        color: var(--prompt-ink-secondary);
     }
 </style>

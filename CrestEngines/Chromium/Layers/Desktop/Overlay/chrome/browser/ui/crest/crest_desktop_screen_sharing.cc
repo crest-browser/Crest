@@ -201,10 +201,16 @@ class DesktopScreenSharingPicker : public DesktopMediaPicker,
                                 : std::nullopt,
           .icon = tab->icon(),
       });
-      offered_tabs_.push_back(tab->id());
+    }
+    if (!DesktopHost::Get().PresentForPage(page_id_, offer)) {
+      Finish(base::unexpected(
+          MediaStreamRequestResult::PERMISSION_DENIED_BY_USER));
+      return;
     }
     offer_ = offer.share_id;
-    DesktopHost::Get().PresentForPage(page_id_, std::move(offer));
+    for (const auto& tab : offer.tabs) {
+      offered_tabs_.push_back(tab.page_id);
+    }
   }
 
   std::vector<EnginePage*> ShareableTabs() const {

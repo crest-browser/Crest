@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-site-controls-right-sidebar",
+      "category": "fixed",
+      "message": "With the sidebar on the right, Site Controls points at its button again and stays below it in a short window.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

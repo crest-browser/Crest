@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "palette-refused-pick-notice",
+      "category": "improved",
+      "message": "When the command palette or the Start Page can’t open what you picked, Crest says so at the top of the window instead of doing nothing.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

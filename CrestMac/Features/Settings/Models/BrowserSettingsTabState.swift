@@ -8,13 +8,11 @@ final class BrowserSettingsTabState {
     /// The page shown for a Space, kept as the selection moves between Spaces.
     var spaceTab = BrowserSpaceSettingsTab.appearance
     /// The Crest Studio step shown on a Space's Appearance page.
-    var forgeStep = BrowserCrestStudioStep.shape
-    /// Whether the sidebar's Spaces can be dragged into a new order.
-    var isArrangingSpaces = false
+    var forgeStep = CrestStudioStep.shape
     /// The Space whose name is waiting to be put into editing.
     var renameSpaceID: UUID?
-    /// The Space a person is dragging in Settings, from a group's crest row
-    /// or a sidebar row, which the rows it passes over may take.
+    /// The Space a person is dragging in Settings, from a group's crest row,
+    /// which the crests it passes over may take.
     var draggedSpaceID: UUID?
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0

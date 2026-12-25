@@ -46,6 +46,12 @@ internal sealed partial class SqliteConnection {
                 Sqlite.ColumnBlob(statement, 2), Sqlite.ColumnBlob(statement, 3));
         });
 
+    internal Guid? ReadLoginVaultId() => Query<Guid?>("SELECT vault_id FROM vault_key WHERE slot = 0", statement => {
+        int result = Sqlite.sqlite3_step(statement);
+        if (result == Sqlite.Done) return null;
+        return result == Sqlite.Row ? Identity(statement, 0) : throw Failure(result);
+    });
+
     #endregion
 
     #region Actions - Vault rows
@@ -58,8 +64,15 @@ internal sealed partial class SqliteConnection {
     });
 
     internal bool VisitLoginRows(Guid owner, Func<LoginVaultRow, bool> visit) =>
-        Query($"SELECT {LoginVaultColumns} FROM vault_record WHERE owner = ? ORDER BY id", statement => {
+        VisitVaultRows(owner, null, visit);
+
+    internal bool VisitAutofillRows(LoginVaultRecordKind kind, Func<LoginVaultRow, bool> visit) =>
+        VisitVaultRows(Guid.Empty, kind, visit);
+
+    private bool VisitVaultRows(Guid owner, LoginVaultRecordKind? kind, Func<LoginVaultRow, bool> visit) =>
+        Query($"SELECT {LoginVaultColumns} FROM vault_record WHERE owner = ?{(kind is null ? "" : " AND kind = ?")} ORDER BY id", statement => {
             Bind(statement, 1, Spelling(owner));
+            if (kind is { } recordKind) Checked(Sqlite.sqlite3_bind_int64(statement, 2, (int)recordKind));
             while (true) {
                 int result = Sqlite.sqlite3_step(statement);
                 if (result == Sqlite.Done) return true;
@@ -68,12 +81,28 @@ internal sealed partial class SqliteConnection {
             }
         });
 
-    internal bool CanAddLogin(Guid owner) =>
-        Query("SELECT count(*) FROM vault_record WHERE owner = ?", statement => {
+    internal bool CanAddLogin(Guid owner, int count = 1) =>
+        count == 0 || Query("SELECT count(*) FROM vault_record WHERE owner = ?", statement => {
             Bind(statement, 1, Spelling(owner));
             int result = Sqlite.sqlite3_step(statement);
-            return result == Sqlite.Row ? Sqlite.sqlite3_column_int64(statement, 0) < LoginVault.MaximumRecordsPerSpace
+            return result == Sqlite.Row ? Sqlite.sqlite3_column_int64(statement, 0) + count <= LoginVault.MaximumRecordsPerSpace
                 : throw Failure(result);
+        });
+
+    /// Reads a bounded batch before a handover updates the rows' owners. The
+    /// owner index also orders by rowid, which the updates leave unchanged.
+    internal List<(long Position, LoginVaultRow Row)> ReadLoginBatch(Guid owner, long after, int count) =>
+        Query($"SELECT {LoginVaultColumns}, rowid FROM vault_record WHERE owner = ? AND rowid > ? ORDER BY rowid LIMIT ?", statement => {
+            Bind(statement, 1, Spelling(owner));
+            Checked(Sqlite.sqlite3_bind_int64(statement, 2, after));
+            Checked(Sqlite.sqlite3_bind_int64(statement, 3, count));
+            var batch = new List<(long, LoginVaultRow)>(count);
+            while (true) {
+                int result = Sqlite.sqlite3_step(statement);
+                if (result == Sqlite.Done) return batch;
+                if (result != Sqlite.Row) throw Failure(result);
+                batch.Add((Sqlite.sqlite3_column_int64(statement, 6), LoginRow(statement)));
+            }
         });
 
     private static LoginVaultRow LoginRow(nint statement) => new(
@@ -82,20 +111,29 @@ internal sealed partial class SqliteConnection {
         Sqlite.ColumnBlob(statement, 5));
 
     internal void AddLogin(LoginVaultRevision version, byte[] envelope) =>
+        AddVaultRow(version, LoginVaultRecordKind.WebLogin, envelope);
+
+    internal void AddVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) =>
         Insert("INSERT INTO vault_record (owner, revision, kind, schema_version, envelope, id) VALUES (?, ?, ?, ?, ?, ?)",
-            statement => BindLoginRow(statement, version, envelope));
+            statement => BindVaultRow(statement, version, kind, envelope));
 
     internal void ReplaceLogin(LoginVaultRevision version, byte[] envelope) =>
+        ReplaceVaultRow(version, LoginVaultRecordKind.WebLogin, envelope);
+
+    internal void ReplaceVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) =>
         Insert("UPDATE vault_record SET owner = ?, revision = ?, kind = ?, schema_version = ?, envelope = ? WHERE id = ?",
-            statement => BindLoginRow(statement, version, envelope));
+            statement => BindVaultRow(statement, version, kind, envelope));
 
     internal void RemoveLogin(Guid id) =>
         Insert("DELETE FROM vault_record WHERE id = ?", statement => Bind(statement, 1, Spelling(id)));
 
-    private void BindLoginRow(nint statement, LoginVaultRevision version, byte[] envelope) {
+    internal void RemoveVaultOwner(Guid owner) =>
+        Insert("DELETE FROM vault_record WHERE owner = ?", statement => Bind(statement, 1, Spelling(owner)));
+
+    private void BindVaultRow(nint statement, LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) {
         Bind(statement, 1, Spelling(version.Owner));
         Checked(Sqlite.sqlite3_bind_int64(statement, 2, version.Revision));
-        Checked(Sqlite.sqlite3_bind_int64(statement, 3, (int)LoginVaultRecordKind.WebLogin));
+        Checked(Sqlite.sqlite3_bind_int64(statement, 3, (int)kind));
         Checked(Sqlite.sqlite3_bind_int64(statement, 4, LoginVaultCipher.Schema));
         Checked(Sqlite.BindBlob(statement, 5, envelope));
         Bind(statement, 6, Spelling(version.Id));

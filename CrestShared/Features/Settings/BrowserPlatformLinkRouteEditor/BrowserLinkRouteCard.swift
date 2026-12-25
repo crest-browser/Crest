@@ -48,6 +48,11 @@ struct BrowserLinkRouteCard: View {
                     destination
                 }
             }
+            Toggle(
+                "Include internal links",
+                isOn: binding(route.includesInternalLinks, field: BrowserLinkRouteFieldUpdate.includesInternalLinks)
+            )
+            .toggleStyle(.switch)
         }
         .padding(.vertical, CrestSpacing.small)
         .accessibilityElement(children: .contain)

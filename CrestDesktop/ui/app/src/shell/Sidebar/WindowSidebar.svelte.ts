@@ -1,3 +1,5 @@
+import { tick } from "svelte";
+
 import {
     type BrandColor,
     ClearCurrentTabs,
@@ -15,15 +17,21 @@ import {
 import type { Session } from "../../Session";
 import { FolderDeletion } from "../FolderDeletion";
 import type { HeldModifiers } from "../HeldModifiers.svelte";
-import { HistoryClearing } from "../HistoryClearing";
 import type { WindowQuestions } from "../questions/WindowQuestions.svelte";
 import type { WindowContents } from "../WindowContents.svelte";
 import { SidebarElements } from "./SidebarElements";
+import type { SidebarInput } from "./SidebarInput.svelte";
 import { SidebarItem } from "./SidebarItem";
+import { SidebarLiftReach } from "./SidebarLiftReach";
 import { SidebarMultiSelection } from "./SidebarMultiSelection.svelte";
 import { type SidebarProjection, VisibleSidebar } from "./VisibleSidebar.svelte";
 
 // #region Types
+
+/** What can stand in front of the shown tab, which Close closes before the tab. */
+export interface TabCover {
+    readonly isShown: boolean;
+}
 
 /** A question the sidebar asks over the page, as the Mac's sidebar asks it in a dialog. */
 export interface SidebarDialog {
@@ -82,6 +90,8 @@ export class WindowSidebar {
     private readonly session: Session;
     private readonly questions: WindowQuestions;
     private readonly contents: WindowContents;
+    /** Whose rows the sidebar renames: the shown Space's, or every presented Space's on the Space manager's board. */
+    private readonly reach: SidebarLiftReach;
 
     /** The modifier keys held in the window now, which Clear beside the open tabs reads. */
     public readonly modifiers: HeldModifiers;
@@ -106,11 +116,17 @@ export class WindowSidebar {
     /** The sidebar's element while it is on screen, whose rows say what can be selected. */
     public element = $state<HTMLElement | null>(null);
 
+    /** The keys and presses of the sidebar while it is mounted. */
+    public input = $state.raw<SidebarInput | null>(null);
+
     /** The tab being renamed in place, or null. */
     public renamedTab = $state<string | null>(null);
 
     /** The folder being renamed in place, or null. */
     public renamedFolder = $state<string | null>(null);
+
+    /** The Space of the tab or folder being renamed in place, or null. */
+    public renamedSpace = $state<string | null>(null);
 
     /** The split whose header is being renamed in place, or null. */
     public renamedSplit = $state<string | null>(null);
@@ -126,6 +142,26 @@ export class WindowSidebar {
 
     /** The question the sidebar asks over the page, or null. */
     public dialog = $state.raw<SidebarDialog | null>(null);
+
+    /** The window's Peek, which stands in front of the shown tab, once the window has one. */
+    public tabCover: TabCover | null = null;
+
+    /** Whether the window's keys act on this sidebar's tabs at all, which they never do on the guide's practice ones. */
+    public keysActHere = true;
+
+    /** Whether Close, run by its keys now, closes the tab the window shows, with nothing to close before it. */
+    public get closesShownTab(): boolean {
+        return !this.selection.isEngaged && this.pageKeysActOnShownTab;
+    }
+
+    /**
+     * Whether the keys of a page's command act on the shown tab's page now,
+     * rather than on a Peek over it. Reader, content blocking and Open
+     * Location reach the tab under a Peek, so their keys always do.
+     */
+    public get pageKeysActOnShownTab(): boolean {
+        return this.keysActHere && !this.tabCover?.isShown;
+    }
 
     /** Whether a tab, folder or split is being renamed. */
     public get isRenaming(): boolean {
@@ -151,19 +187,24 @@ export class WindowSidebar {
 
     // #region Constructors
 
-    /** The sidebar of the window open over `session`, which asks its questions on that window's `questions`. */
+    /**
+     * The sidebar of the window open over `session`, which asks its questions
+     * on that window's `questions` and reaches the rows `reach` says.
+     */
     public constructor(
         session: Session,
         contents: WindowContents,
         modifiers: HeldModifiers,
         questions: WindowQuestions,
+        reach: SidebarLiftReach = SidebarLiftReach.sidebar,
     ) {
         this.session = session;
         this.questions = questions;
         this.contents = contents;
+        this.reach = reach;
         this.modifiers = modifiers;
         this.visibility = new VisibleSidebar();
-        this.selection = new SidebarMultiSelection();
+        this.selection = new SidebarMultiSelection(session.core);
         this.elements = new SidebarElements();
         this.projection = $state.raw<SidebarProjection | null>(null);
         this.selectionSpace = null;
@@ -188,15 +229,19 @@ export class WindowSidebar {
         this.morph.current?.revealForSpaceShortcut();
     }
 
+    /** Reveals the tab after its row has drawn, if the window still shows it. */
+    public async revealTab(spaceId: string, tabId: string): Promise<void> {
+        await tick();
+        if (this.spaceId === spaceId && this.shownTabId === tabId) this.elements.reveal(SidebarItem.tab(tabId));
+    }
+
     // #endregion
 
     // #region Actions - Renaming
 
     /** Starts renaming a tab where it stands; a pinned tile has no room for a field, so it asks in a dialog. */
     public renameTab(spaceId: string, tabId: string): void {
-        const tab = this.shows(spaceId)
-            ? this.contents.space?.tabs.find((candidate) => candidate.id === tabId)
-            : undefined;
+        const tab = this.renamable(spaceId)?.tabs.find((candidate) => candidate.id === tabId);
         if (!tab) return;
         if (tab.placement === TabPlacement.pinned) {
             this.ask({ spaceId, tab });
@@ -204,13 +249,15 @@ export class WindowSidebar {
         }
         this.endRename();
         this.renamedTab = tabId;
+        this.renamedSpace = spaceId;
     }
 
     /** Starts renaming a folder where it stands. */
     public renameFolder(spaceId: string, folderId: string): void {
-        if (!this.shows(spaceId)) return;
+        if (!this.renamable(spaceId)) return;
         this.endRename();
         this.renamedFolder = folderId;
+        this.renamedSpace = spaceId;
     }
 
     /** Starts renaming a split in its header, as the Mac's BrowserSidebarSplitGroupHeader does. */
@@ -233,21 +280,34 @@ export class WindowSidebar {
 
     /** Ends the rename under way, giving its tab or folder `title` unless the person let it go. */
     public finishRename(title: string | null): void {
-        const space = this.contents.space;
+        const spaceId = this.renamedSpace;
         const tabId = this.renamedTab;
         const folderId = this.renamedFolder;
         this.endRename();
-        if (!space || title === null) return;
+        if (spaceId === null || title === null) return;
         const { workspaceId } = this.session;
-        if (tabId !== null) this.send(RenameTab({ workspaceId, spaceId: space.id, tabId, title }));
-        if (folderId !== null) this.send(RenameFolder({ workspaceId, spaceId: space.id, folderId, title }));
+        if (tabId !== null) this.send(RenameTab({ workspaceId, spaceId, tabId, title }));
+        if (folderId !== null) this.send(RenameFolder({ workspaceId, spaceId, folderId, title }));
     }
 
     /** Lets a rename go without renaming, as showing another Space does. */
     public endRename(): void {
         this.renamedTab = null;
         this.renamedFolder = null;
+        this.renamedSpace = null;
         this.renamedSplit = null;
+    }
+
+    /**
+     * The Space whose rows a rename may start in: the Space the window shows,
+     * or on the Space manager's board any presented Space, as each card acts
+     * as the shown one (the Mac's `sidebarSpaceActsAsShown`).
+     */
+    private renamable(spaceId: string): SpaceState | undefined {
+        const shown = this.contents.space;
+        if (shown?.id === spaceId) return shown;
+        if (!this.reach.spansSpaces) return undefined;
+        return this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
     }
 
     // #endregion
@@ -331,12 +391,6 @@ export class WindowSidebar {
         if (folder) void FolderDeletion.ask(this.session, this.questions, spaceId, folder);
     }
 
-    /** Asks the person, on the window's question sheet, to confirm clearing a Space's history. */
-    public confirmClearHistory(spaceId: string): void {
-        const question = HistoryClearing.about(this.session, spaceId);
-        if (question) this.questions.ask(question);
-    }
-
     // #endregion
 
     // #region Actions - Selection
@@ -365,7 +419,7 @@ export class WindowSidebar {
                 windowId: this.session.windowId,
                 spaceId,
                 clearId,
-                keepsShownTab: !all,
+                keptTabId: all ? null : this.shownTabId,
             }),
         );
     }
@@ -395,9 +449,21 @@ export class WindowSidebar {
         return true;
     }
 
-    /** Selects every row the sidebar shows. */
-    public selectAll(spaceId: string): void {
-        if (this.shows(spaceId)) this.selection.selectAll();
+    /** Selects visible tab units in the requested sections, or all visible items. */
+    public selectAll(spaceId: string, sections: readonly TabPlacement[] | null): void {
+        if (!this.shows(spaceId)) return;
+        const units = this.selection.units;
+        const tabSections = this.projection?.tabSections;
+        this.selection.selectAll(
+            sections
+                ? units.filter((unit) =>
+                      unit.every((item) => {
+                          const section = tabSections?.get(item);
+                          return section !== undefined && sections.includes(section);
+                      }),
+                  )
+                : units,
+        );
     }
 
     /** Lets the selection go, unless it changed since revision `expected`. */
@@ -433,7 +499,7 @@ export class WindowSidebar {
 
     private add(item: string): void {
         const active = this.contents.tabId ? SidebarItem.tab(this.contents.tabId) : null;
-        this.selection.click(item, true, false, active);
+        this.selection.add(item, active);
     }
 
     // #endregion

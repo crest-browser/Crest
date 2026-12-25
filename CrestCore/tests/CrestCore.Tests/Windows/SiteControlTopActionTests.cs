@@ -2,6 +2,8 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.StorageFixtures;
+
 using SiteAction = CrestCore.Contracts.SiteControlAction;
 
 namespace CrestCore.Tests;
@@ -9,7 +11,7 @@ namespace CrestCore.Tests;
 /// The actions on top of Site Controls are device state: one to four, each
 /// offered on the device and none twice, kept by the device store across a
 /// relaunch and published at launch.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteControlTopActionTests {
     private static IReadOnlyList<SiteAction> TopActions(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<SiteControlTopActionsChanged>()).TopActions.Actions;
 
@@ -51,6 +53,31 @@ public sealed partial class BrowserContractsTests {
         var (reset, _, _) = DeviceApp(directory);
         using var resetDisposal = reset;
         Assert.Equal(SiteControlTopActions.Default.Actions, TopActions(reset.Send(launch)));
+    }
+
+    /// The order of Site Controls' extension tiles is device state too: a
+    /// page's tiles land in the order they are left, each where one of them
+    /// stood among those the page does not show, and the device store keeps
+    /// it across a relaunch.
+    [Fact]
+    public void ExtensionTilesKeepTheOrderTheyAreLeftInAcrossARelaunch() {
+        using var directory = new StorageDirectory();
+        var launch = new AdoptDevicePreferences(null, null, null, null, []);
+        static IReadOnlyList<string> Order(IReadOnlyList<Change> changes) =>
+            Assert.Single(changes.OfType<SiteControlExtensionOrderChanged>()).Order.ExtensionIds;
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            Assert.Empty(Order(app.Send(launch)));
+            Assert.Equal(["b", "a", "c"], Order(app.Send(new ArrangeSiteControlExtensions(["b", "a", "c"]))));
+            // A page without "a" moves "c" ahead of "b": "a" keeps its place,
+            // and an extension never ordered goes after the rest.
+            Assert.Equal(["c", "a", "b", "d"], Order(app.Send(new ArrangeSiteControlExtensions(["c", "b", "d"]))));
+            Assert.Empty(app.Send(new ArrangeSiteControlExtensions(["c", "b", "d"])).OfType<SiteControlExtensionOrderChanged>());
+        }
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var relaunchDisposal = relaunched;
+        Assert.Equal(["c", "a", "b", "d"], Order(relaunched.Send(launch)));
     }
 
     /// The last action stays, and a device never holds an action only another

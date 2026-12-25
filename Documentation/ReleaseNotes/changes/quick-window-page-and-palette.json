@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-page-shadow",
+      "category": "fixed",
+      "message": "Pages in Quick Windows now have a soft shadow.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "quick-window-palette-placement",
+      "category": "fixed",
+      "message": "The Quick Window command palette opens from the address field and keeps the window controls within reach.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

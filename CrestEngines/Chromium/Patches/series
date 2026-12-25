@@ -18,3 +18,5 @@ certificate-transparency-enforced.patch
 manifest-v2-extensions.patch
 content-filter.patch
 navigation-keeps-last-frame.patch
+history-swipe-to-opener.patch
+picture-in-picture-fallback.patch

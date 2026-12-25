@@ -3,9 +3,34 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class BorrowedWindowTests {
+    [Fact]
+    public void GuidePracticeDoesNotCountAsAFullBrowsingWindowForQuit() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var workspaceId = TestWorkspaces.Open(app, SavedSession().Document["session"]!);
+        var browser = Guid.NewGuid();
+        app.Send(new OpenWindow(browser, workspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        var practiceWorkspaceId = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Practice, Seed: null)));
+        var practice = Guid.NewGuid();
+        app.Send(new OpenWindow(practice, practiceWorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
+
+        Assert.True(app.Query(new WindowCloseQuits(browser)));
+        Assert.False(app.Query(new WindowCloseQuits(practice)));
+
+        var otherBrowser = Guid.NewGuid();
+        app.Send(new OpenWindow(otherBrowser, workspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.False(app.Query(new WindowCloseQuits(browser)));
+        Assert.False(app.Query(new WindowCloseQuits(otherBrowser)));
+        app.Send(new CloseWindow(otherBrowser));
+        Assert.True(app.Query(new WindowCloseQuits(browser)));
+        app.Send(new CloseWindow(browser));
+        Assert.False(app.Query(new WindowCloseQuits(practice)));
+    }
+
     [Fact]
     public void BlankWindowReloadsItsWorkspaceAndCountsAlongsidePrivateBrowsing() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
@@ -17,7 +42,7 @@ public sealed partial class BrowserContractsTests {
         Assert.True(app.Query(new WindowCloseQuits(frame)));
         var tab = Guid.NewGuid();
         app.Send(new OpenTab(workspaceId, frame, space.Id, tab, new TabContent("https://example.org/", null, "Borrowed"),
-            TabPlacement.Current, null, true));
+            TabPlacement.Current, null, true, TabOpening.Beside));
 
         var reloaded = app.Send(open);
         var reopened = Assert.Single(reloaded.OfType<WorkspaceOpened>());
@@ -37,6 +62,46 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(new WorkspaceClosed(workspaceId), closed);
         Assert.True(app.Query(new WindowCloseQuits(privateFrame)));
         Assert.DoesNotContain(app.Workspace(ownerId).Current.Spaces[0].Tabs, item => item.Id == tab);
+    }
+
+    [Fact]
+    public void TabWindowDropMovesItsLivePageWithTheTab() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true),
+            binding.Run);
+        var owner = TestWorkspaces.Open(app, SavedSession().Document["session"]!);
+        var space = app.Workspace(owner).Current.Spaces[0];
+        var source = Guid.NewGuid();
+        var destination = Guid.NewGuid();
+        var tab = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenWindow(source, owner, Saved: false, null, space.Id, [], RestoresTabs: false));
+        app.Send(new OpenTab(owner, source, space.Id, tab, new TabContent("https://example.org/", null, "Tab"),
+            TabPlacement.Current, null, true, TabOpening.Beside));
+        app.Send(new OpenPage(page, owner, space.Id, tab, source));
+        app.Report(engine, new PageCreated(page));
+        var borrowed = TestWorkspaces.Opened(app.Send(new OpenBorrowedWindow(destination, owner, space.Id, space.ProfileId)));
+
+        var drop = new DropTabInWindow(owner, source, space.Id, space.ProfileId, tab, destination, page);
+        Assert.Throws<Rejected>(() => app.Send(drop with { PageId = null }));
+        Assert.Contains(app.Workspace(owner).Current.Spaces[0].Tabs, item => item.Id == tab);
+        Assert.Equal(source, app.Pages.Hosted(page)?.WindowId);
+
+        var moved = app.Send(drop);
+        Assert.DoesNotContain(app.Workspace(owner).Current.Spaces[0].Tabs, item => item.Id == tab);
+        Assert.Contains(app.Workspace(borrowed).Current.Spaces[0].Tabs, item => item.Id == tab);
+        Assert.Contains(moved.OfType<PageChanged>(), change => change.Page.Id == page && change.Page.WindowId == destination
+            && change.Page.WorkspaceId == borrowed && change.Page.TabId == tab);
+    }
+
+    [Theory]
+    [InlineData(10, 0, false)]
+    [InlineData(30, -25, false)]
+    [InlineData(30, 0, true)]
+    public void LinkPullOnlyCommitsBeyondItsOriginAndWhileNotReturning(double distance, double speed, bool opens) {
+        using var app = new CrestApp();
+        Assert.Equal(opens, app.Query(new ShouldOpenLinkPull(distance, 0, speed, 0)));
     }
 
     [Theory]

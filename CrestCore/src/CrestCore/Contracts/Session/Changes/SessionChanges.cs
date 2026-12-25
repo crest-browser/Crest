@@ -8,16 +8,28 @@ namespace CrestCore.Contracts;
 public sealed record WorkspaceChanged(Guid WorkspaceId, Guid? DefaultSpaceId, bool IsDisposableSeed,
     IReadOnlyList<SpaceDeletionState> SpaceDeletions) : Change;
 
+/// The groups a workspace's Spaces form now read as these, in order.
+public sealed record SpaceGroupsChanged(Guid WorkspaceId, IReadOnlyList<SpaceGroupState> Groups) : Change;
+
 /// A workspace left this device, and its windows with it.
 public sealed record WorkspaceClosed(Guid WorkspaceId) : Change;
 
 /// A workspace joined this device: its kind and the whole session it holds.
 /// Every later change to that session names <see cref="WorkspaceId"/>.
-public sealed record WorkspaceOpened(Guid WorkspaceId, WorkspaceKind Kind, SessionState Session) : Change;
+public sealed record WorkspaceOpened(Guid WorkspaceId, WorkspaceKind Kind, SessionState Session) : Change {
+    #region Variables
+
+    public SessionState Session { get; init; } = Session.Presented();
+
+    #endregion
+}
 
 #endregion
 
 #region Spaces
+
+/// The deletion operations accepted for a window's single or group confirmation.
+public sealed record SpaceDeletionBegan(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> OperationIds) : Change;
 
 /// This process's access to one Space's profile: whether it holds the grant
 /// that unlocking gives, and whether a request to unlock it is waiting on the
@@ -27,6 +39,12 @@ public sealed record SpaceLockChanged(Guid SpaceId, Guid ProfileId, bool IsUnloc
 
 /// A Space's settings now read as <see cref="Settings"/>.
 public sealed record SpaceSettingsChanged(Guid WorkspaceId, Guid SpaceId, SpaceSettings Settings) : Change;
+
+/// The tabs and outline as a Sub-Space shows them with the group's shared pins.
+public sealed record SharedPinSidebar(IReadOnlyList<TabState> Tabs, SidebarOutline Sidebar);
+
+/// A retained Sub-Space's view of its tabs and sidebar changed.
+public sealed record SharedPinsChanged(Guid WorkspaceId, Guid SpaceId, SharedPinSidebar? SharedPins) : Change;
 
 #endregion
 
@@ -62,12 +80,6 @@ public enum TabSavedImageChange {
 /// it never wears the page it left. The platform keeps the image with the tab's
 /// own and never syncs it.
 public sealed record TabSavedImageChanged(Guid WorkspaceId, Guid TabId, TabSavedImageChange Change, string? FaviconUrl) : Change;
-
-/// The saved or pinned tab `TabId` put its page away, as window `WindowId`
-/// asked. The platform that hosts the tab's page for that window lets it go,
-/// keeping what brings it back when `KeepsState`; otherwise the tab returned
-/// to its saved address and nothing of its page is kept.
-public sealed record TabPagePutAway(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool KeepsState) : Change;
 
 /// An import placed these tabs, open or archived, each from a tab of the Spaces
 /// it brought, so each wears the image its importer holds for the tab it came

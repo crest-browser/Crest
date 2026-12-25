@@ -59,8 +59,8 @@ final class BrowserPictureInPicturePlayback {
     // MARK: - Mutators
 
     func receive(_ report: Report) {
-        position = report.elapsed
-        rate = report.isPlaying ? report.rate : 0
+        position = report.elapsed.isFinite ? report.elapsed : 0
+        rate = report.isPlaying && report.rate.isFinite ? report.rate : 0
         reportedAt = Date()
         isPlaying = report.isPlaying
         isLive = report.isLive

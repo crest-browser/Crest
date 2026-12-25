@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 using CrestCore.Contracts;
 
 namespace CrestCore.Application;
@@ -7,21 +9,28 @@ namespace CrestCore.Application;
 /// used, so a rollback build still reads it.
 ///
 /// One connection writes the file, one writer at a time. Accepted revisions
-/// are saved behind by one worker thread, which gathers them for a moment,
-/// always writes the newest one and never an older revision over a newer
-/// one. Durable saves write on the caller's thread before the revision is
-/// published. A journal is always written in one transaction with the newest
-/// accepted session, so the journal is never ahead of the session on disk.
-/// Parts whose bytes did not change are not rewritten.
+/// are saved behind by one worker thread, which gathers them for as long as
+/// the most urgent of them may wait (see `Durability`), always writes the
+/// newest one and never an older revision over a newer one. Durable saves
+/// write on the caller's thread before the revision is published. A journal is
+/// always written in one transaction with the newest accepted session, so the
+/// journal is never ahead of the session on disk. Parts whose bytes did not
+/// change are not rewritten.
+///
+/// The journal is by far the largest part. One that only takes the cloud's
+/// word for uploads therefore waits `Durability.Eventual` for the next journal
+/// saved, which holds it, and a save of anything else leaves it waiting. A
+/// caller that asks for what is unwritten has it written too.
 ///
 /// Everything the file is handed to write takes the next file revision: each
-/// accepted session revision and each change to this device's saved windows.
-/// `PendingRevision` answers the newest one not on disk yet, and `Saved`
-/// announces each newer revision up to which everything is on disk.
+/// accepted session revision, each change to this device's saved windows, and
+/// a journal that waited, once it must be written. `PendingRevision` answers
+/// the newest one not on disk yet, and `Saved` announces each newer revision
+/// up to which everything is on disk.
 ///
 /// The writer lock is never taken while the session gate is held, and changes
 /// are announced only after every storage lock is released.
-internal sealed class SessionStorage : IDisposable {
+internal sealed partial class SessionStorage : IDisposable {
     #region Types
 
     /// The newest value of one kind the file was handed and has not written.
@@ -43,6 +52,10 @@ internal sealed class SessionStorage : IDisposable {
         #endregion
     }
 
+    /// A part's bytes with their SHA-256 digest, so a part is hashed once
+    /// both to tell whether it changed and to record what was written.
+    private sealed record HashedPart(string Name, byte[] Data, byte[] Digest);
+
     #endregion
 
     #region Static Variables
@@ -61,11 +74,10 @@ internal sealed class SessionStorage : IDisposable {
     /// The rollback journal SQLite keeps beside a checkpoint copy while it writes.
     private const string RollbackJournalSuffix = "-journal";
     private const int StorageVersion = 1;
-    /// How long the worker gathers revisions after the first unwritten one
-    /// before saving the newest. A page load reports its address, title and
-    /// icon in quick succession, and each would otherwise encode and commit
-    /// the whole session on its own.
-    private static readonly TimeSpan SaveBehindDelay = TimeSpan.FromMilliseconds(500);
+    /// How many pages the WAL gathers before SQLite copies them into the file:
+    /// 32 MB. Each save writes a changed part whole, so a page is often written
+    /// again before then, and is copied once.
+    private const int WalPages = 8192;
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
     #endregion
@@ -80,8 +92,12 @@ internal sealed class SessionStorage : IDisposable {
     private readonly object queue = new();
     /// One writer at a time, and the only owner of the connection.
     private readonly Lock writing = new();
-    /// The bytes of every part the file holds, as last committed.
-    private readonly Dictionary<string, byte[]> written;
+    /// The SHA-256 digest of every part the file holds, as last committed,
+    /// avoiding permanent retention of multi-megabyte session and journal BLOBs.
+    private readonly Dictionary<string, byte[]> writtenHashes;
+    /// The raw bytes of any active login-vault deletion receipts, which stay
+    /// small and are verified against SQLite before replay or completion.
+    private readonly Dictionary<string, byte[]> writtenReceipts;
     private SessionState? writtenSession;
     private NativeSyncJournal? writtenJournal;
     /// The newest accepted session revision not yet written.
@@ -90,20 +106,30 @@ internal sealed class SessionStorage : IDisposable {
     /// or null while the file's device store could not be read.
     private Unwritten<DeviceRecords>? pendingDevice;
     private DeviceRecords? writtenDevice;
+    /// The newest journal that only takes the cloud's word for uploads, and the
+    /// latest the worker writes it, in the milliseconds `due` counts.
+    private (NativeSyncJournal Journal, long Latest)? confirmed;
+    /// That journal once it must be written.
+    private Unwritten<NativeSyncJournal>? pendingJournal;
     /// The newest session revision handed to the file or saved durably, and
     /// the newest one the file holds.
     private ulong handedRevision, writtenRevision;
     /// The newest file revision handed out, and the newest one `Saved` named.
     private ulong fileRevision, savedRevision;
-    private bool pendingIsNew, stopping, closed;
-    /// Whether a caller waits for what is unwritten, so the worker saves it
-    /// without gathering later revisions first.
-    private bool expedited;
+    /// When the worker next writes everything unwritten, in the milliseconds
+    /// `Environment.TickCount64` counts, or null while nothing asks it to: a
+    /// write that failed leaves what it took for the next one.
+    private long? due;
+    /// Until when the process may stop at any moment, in the same milliseconds:
+    /// a caller asked for what is unwritten, as it does before a quit, sleep or
+    /// the background, and pages go on reporting until then.
+    private long mayStopUntil;
+    private bool stopping, closed;
 
     public string Directory { get; }
 
     /// What the device store held when the file was opened.
-    public DeviceRecords Device { get; }
+    public DeviceRecords? Device { get; }
 
     /// The cloud transport's state the device store held when the file was
     /// opened, or null while it held none.
@@ -123,24 +149,28 @@ internal sealed class SessionStorage : IDisposable {
     /// Whether the file holds a session.
     public bool HoldsSession {
         get {
-            lock (writing) return written.ContainsKey(StoragePart.Core.Name);
+            lock (writing) return writtenHashes.ContainsKey(StoragePart.Core.Name);
         }
     }
 
     /// The newest file revision up to which everything is on disk. The caller
     /// holds the queue lock.
-    private ulong WrittenThrough => Math.Min(pending?.Since ?? fileRevision + 1, pendingDevice?.Since ?? fileRevision + 1) - 1;
+    private ulong WrittenThrough =>
+        new[] { pending?.Since, pendingDevice?.Since, pendingJournal?.Since }.Min() is { } unwritten ? unwritten - 1 : fileRevision;
 
     #endregion
 
     #region Constructors
 
-    private SessionStorage(string directory, SqliteConnection connection, Dictionary<string, byte[]> parts,
+    private SessionStorage(string directory, SqliteConnection connection, Dictionary<string, byte[]> parts, SessionState? session,
         NativeSyncJournal? journal, DeviceRecords? device, CloudTransportRecord? cloudTransport, Action<Change> announce) {
         Directory = directory;
         this.connection = connection;
-        written = parts;
-        Device = device ?? DeviceRecords.Empty;
+        writtenHashes = new(parts.Count, StringComparer.Ordinal);
+        writtenReceipts = new(StringComparer.Ordinal);
+        foreach (var (part, data) in parts) RecordWritten(new(part, data, SHA256.HashData(data)));
+        writtenSession = session;
+        Device = device;
         CloudTransport = cloudTransport;
         writtenDevice = device;
         writtenJournal = journal;
@@ -153,29 +183,47 @@ internal sealed class SessionStorage : IDisposable {
     /// answers what it held in `loaded`. An existing file is validated
     /// read-only first, because a writable connection may replay or truncate a
     /// damaged WAL that recovery still needs. Throws `Rejected` naming why the
-    /// file cannot be used.
-    public static SessionStorage Open(string directory, Action<Change> announce, out StoredSession loaded) {
+    /// file cannot be used. `buttons` say how the platform stands a window's,
+    /// which the layout the device keeps is read by.
+    public static SessionStorage Open(string directory, WindowButtonsRule buttons, Action<Change> announce, out StoredSession loaded) {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentNullException.ThrowIfNull(buttons);
         ArgumentNullException.ThrowIfNull(announce);
         string path = Path.Combine(directory, FileName);
         if (File.Exists(path + RestoreMarkerSuffix)) throw new Rejected(new StorageRestoreInterrupted());
         try {
             CreateDirectory(directory);
+            var beforeValidate = SnapshotFiles(path);
             var validated = File.Exists(path) ? Validate(path) : null;
             var connection = SqliteConnection.Open(path, Sqlite.OpenReadWrite | Sqlite.OpenCreate);
             try {
-                RequireVersion(connection.ReadUserVersion());
-                connection.Execute("PRAGMA journal_mode=WAL");
+                int version = connection.ReadUserVersion();
+                RequireVersion(version);
+                bool migrated = false;
+                if (!string.Equals(connection.ReadJournalMode(), "wal", StringComparison.OrdinalIgnoreCase)) {
+                    connection.Execute("PRAGMA journal_mode=WAL");
+                    migrated = true;
+                }
                 connection.Execute("PRAGMA synchronous=FULL");
-                connection.InTransaction(() => {
-                    connection.Execute("CREATE TABLE IF NOT EXISTS checkpoint (part TEXT PRIMARY KEY, data BLOB NOT NULL)");
-                    connection.CreateDeviceTables();
-                    connection.Execute($"PRAGMA user_version={StorageVersion}");
-                });
-                var parts = ReadAll(connection);
-                loaded = validated is { } earlier && SameParts(earlier.Parts, parts) ? earlier.Session : StoredSession.Decode(parts);
-                return new(directory, connection, parts, loaded.Journal, ReadDevice(connection), ReadCloudTransport(connection),
-                    announce);
+                connection.Execute($"PRAGMA wal_autocheckpoint={WalPages}");
+                if (version != StorageVersion || !connection.HasExpectedSchema()) {
+                    connection.InTransaction(() => {
+                        connection.Execute("CREATE TABLE IF NOT EXISTS checkpoint (part TEXT PRIMARY KEY, data BLOB NOT NULL)");
+                        connection.CreateDeviceTables();
+                        if (version != StorageVersion) connection.Execute($"PRAGMA user_version={StorageVersion}");
+                    });
+                    migrated = true;
+                }
+                Dictionary<string, byte[]> parts;
+                if (validated is { } earlier && !migrated && SnapshotFiles(path) == beforeValidate) {
+                    parts = earlier.Parts;
+                    loaded = earlier.Session;
+                } else {
+                    parts = ReadAll(connection);
+                    loaded = validated is { } prior && SameParts(prior.Parts, parts) ? prior.Session : StoredSession.Decode(parts);
+                }
+                return new(directory, connection, parts, loaded.Session, loaded.Journal, ReadDevice(connection, buttons),
+                    ReadCloudTransport(connection), announce);
             } catch {
                 connection.Dispose();
                 throw;
@@ -200,6 +248,14 @@ internal sealed class SessionStorage : IDisposable {
 
     private static string[] WithSidecars(string path) => [path, .. SidecarSuffixes.Select(suffix => path + suffix)];
 
+    private static (bool Exists, long Length, long MtimeTicks, long WalLength, long WalMtimeTicks) SnapshotFiles(string path) {
+        var main = new FileInfo(path);
+        var wal = new FileInfo(path + SidecarSuffixes[0]);
+        long walLength = wal.Exists ? wal.Length : 0;
+        return (main.Exists, main.Exists ? main.Length : 0, main.Exists ? main.LastWriteTimeUtc.Ticks : 0,
+            walLength, walLength > 0 ? wal.LastWriteTimeUtc.Ticks : 0);
+    }
+
     /// Reads and decodes an existing file through a read-only connection. A
     /// cleanly closed WAL database has no sidecar, and a read-only connection
     /// cannot recreate one, so a file without a WAL is read as immutable.
@@ -221,9 +277,9 @@ internal sealed class SessionStorage : IDisposable {
 
     /// The device store, or null when it cannot be read: the session never
     /// depends on it, and the next write rewrites every part of it.
-    private static DeviceRecords? ReadDevice(SqliteConnection source) {
+    private static DeviceRecords? ReadDevice(SqliteConnection source, WindowButtonsRule buttons) {
         try {
-            return source.ReadDevice();
+            return source.ReadDevice(buttons);
         } catch (StorageException) {
             return null;
         }
@@ -251,16 +307,16 @@ internal sealed class SessionStorage : IDisposable {
     #region Actions - Saving
 
     /// Hands the worker a published revision to save behind, at the next file
-    /// revision. A revision no newer than one already handed or saved durably
-    /// is ignored.
-    public void Enqueue(SessionState session, ulong revision) {
+    /// revision, within the time `durability` leaves it. A revision no newer
+    /// than one already handed or saved durably is ignored.
+    public void Enqueue(SessionState session, ulong revision, Durability durability) {
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(durability);
         lock (queue) {
             if (stopping || revision <= handedRevision) return;
             handedRevision = revision;
             pending = Unwritten<(SessionState, ulong)>.Replacing(pending, (session, revision), ++fileRevision);
-            pendingIsNew = true;
-            Monitor.Pulse(queue);
+            WriteWithin(Wait(durability));
         }
     }
 
@@ -273,11 +329,43 @@ internal sealed class SessionStorage : IDisposable {
         Announce(Write(session, revision, journal, encoded));
     }
 
+    /// Writes `journal` before returning, in one transaction with `session`,
+    /// which was accepted at `revision` and handed to no worker, or with a
+    /// newer accepted session that is not on disk yet; with none when the
+    /// file holds a newer one already. `encoded` holds parts already encoded
+    /// for `session`. Throws `StorageException` and leaves the file as it was
+    /// when the write fails.
+    public void SaveAccepted(SessionState session, ulong revision, NativeSyncJournal journal, NativeSessionCheckpoint? encoded = null) {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(journal);
+        Saved? saved;
+        lock (writing) {
+            bool superseded;
+            lock (queue) superseded = revision <= writtenRevision || pending is { } next && next.Value.Revision > revision;
+            saved = superseded ? Write(null, 0, journal) : Write(session, revision, journal, encoded);
+        }
+        Announce(saved);
+    }
+
     /// Writes `journal` before returning, in one transaction with the newest
     /// accepted session that is not on disk yet.
     public void SaveJournal(NativeSyncJournal journal) {
         ArgumentNullException.ThrowIfNull(journal);
         Announce(Write(null, 0, journal));
+    }
+
+    /// Hands the worker `journal`, which only takes the cloud's word for
+    /// uploads, to write within `Durability.Eventual`. The next journal saved
+    /// holds it, and takes its place. What a crash loses of it uploads once
+    /// more, at the version the cloud holds.
+    public void EnqueueJournal(NativeSyncJournal journal) {
+        ArgumentNullException.ThrowIfNull(journal);
+        lock (queue) {
+            if (stopping) return;
+            long latest = Environment.TickCount64 + (long)Wait(Durability.Eventual).TotalMilliseconds;
+            confirmed = (journal, Math.Min(confirmed?.Latest ?? latest, latest));
+            Monitor.Pulse(queue);
+        }
     }
 
     /// Writes the first session into a file that holds none, with the journal
@@ -286,7 +374,7 @@ internal sealed class SessionStorage : IDisposable {
         ArgumentNullException.ThrowIfNull(session);
         lock (writing) {
             RequireOpen();
-            if (written.ContainsKey(StoragePart.Core.Name)) throw new InvalidOperationException("The file already holds a session.");
+            if (writtenHashes.ContainsKey(StoragePart.Core.Name)) throw new InvalidOperationException("The file already holds a session.");
             WriteParts(session, journal);
         }
     }
@@ -298,8 +386,7 @@ internal sealed class SessionStorage : IDisposable {
         lock (queue) {
             if (stopping) return;
             pendingDevice = Unwritten<DeviceRecords>.Replacing(pendingDevice, records, ++fileRevision);
-            pendingIsNew = true;
-            Monitor.Pulse(queue);
+            WriteWithin(Durability.WriteBehind.Delay);
         }
     }
 
@@ -351,47 +438,96 @@ internal sealed class SessionStorage : IDisposable {
     /// for a caller about to wait until it is on disk. That includes what a
     /// failed write left unwritten, which nothing else would retry until the
     /// next edit; the retry's `Saved` or `StorageFailed` releases the caller.
+    /// What follows waits no longer than a person's edit for a while, since
+    /// the process may be about to stop.
     public void Expedite() {
         lock (queue) {
-            if (pending is null && pendingDevice is null) return;
-            pendingIsNew = true;
-            expedited = true;
-            Monitor.Pulse(queue);
+            OweConfirmed();
+            mayStopUntil = Environment.TickCount64 + (long)Durability.Deferred.Delay.TotalMilliseconds;
+            if (pending is null && pendingDevice is null && pendingJournal is null) return;
+            WriteWithin(TimeSpan.Zero);
         }
+    }
+
+    /// Makes the journal that waits with the cloud's word unwritten, at the
+    /// next file revision, so the worker's next write takes it and a caller can
+    /// wait for it. The caller holds the queue lock.
+    private void OweConfirmed() {
+        if (confirmed is not { } held) return;
+        pendingJournal = Unwritten<NativeSyncJournal>.Replacing(pendingJournal, held.Journal, ++fileRevision);
+        confirmed = null;
+    }
+
+    /// How long the worker may leave what must be on disk by `durability`
+    /// unwritten. The caller holds the queue lock.
+    private TimeSpan Wait(Durability durability) =>
+        Environment.TickCount64 < mayStopUntil && durability.Delay > Durability.WriteBehind.Delay ? Durability.WriteBehind.Delay : durability.Delay;
+
+    /// Has the worker write everything unwritten within `delay`, or sooner when
+    /// it already must. The caller holds the queue lock.
+    private void WriteWithin(TimeSpan delay) {
+        long latest = Environment.TickCount64 + (long)delay.TotalMilliseconds;
+        if (due <= latest) return;
+        due = latest;
+        Monitor.Pulse(queue);
+    }
+
+    /// Waits until everything unwritten must be written, and takes the request
+    /// to write it. Answers false once the file is closing, which writes what
+    /// is left itself. The caller holds the queue lock, which waiting releases.
+    private bool AwaitDue() {
+        while (!stopping) {
+            long now = Environment.TickCount64;
+            if (confirmed?.Latest <= now) {
+                OweConfirmed();
+                WriteWithin(TimeSpan.Zero);
+            }
+            if (due <= now) {
+                due = null;
+                return true;
+            }
+            if (new[] { due, confirmed?.Latest }.Min() is { } latest) Monitor.Wait(queue, TimeSpan.FromMilliseconds(latest - now));
+            else Monitor.Wait(queue);
+        }
+        return false;
     }
 
     private void Run() {
         while (true) {
             lock (queue) {
-                while (!pendingIsNew && !stopping) Monitor.Wait(queue);
-                if (!pendingIsNew) return;
-                var waited = System.Diagnostics.Stopwatch.StartNew();
-                while (!stopping && !expedited && SaveBehindDelay - waited.Elapsed is { Ticks: > 0 } remaining) Monitor.Wait(queue, remaining);
-                pendingIsNew = false;
-                expedited = false;
+                if (!AwaitDue()) return;
             }
-            Announce(WriteBehind());
-            Announce(WriteDeviceBehind());
+            Announce(WriteBehindBatch());
         }
     }
 
-    /// Saves the newest pending device records, answering `Saved` when the
-    /// file now holds a newer file revision. What is owed is read under the
-    /// writer lock, so records a durable save superseded are never written over
-    /// it. A failure is published, and the records stay pending for the next
-    /// attempt.
-    private Change? WriteDeviceBehind() {
+    /// Saves the newest pending session revision, device records and journal
+    /// together in one SQLite transaction so a navigation pays one
+    /// `F_FULLFSYNC` instead of two. A failure is published, and all of them
+    /// stay pending for the next attempt.
+    private Change? WriteBehindBatch() {
         try {
             lock (writing) {
-                Unwritten<DeviceRecords>? owed;
-                lock (queue) owed = pendingDevice;
-                if (owed is null) return null;
-                var records = owed.Value;
                 RequireOpen();
-                if (!records.Equals(writtenDevice)) connection.InTransaction(() => connection.WriteDevice(records, writtenDevice));
-                writtenDevice = records;
+                Unwritten<(SessionState Session, ulong Revision)>? owedSession = null;
+                Unwritten<DeviceRecords>? owedDevice = null;
+                Unwritten<NativeSyncJournal>? owedJournal = null;
                 lock (queue) {
-                    pendingDevice = pendingDevice?.After(owed.Revision);
+                    if (pending is { } next && next.Value.Revision > writtenRevision) owedSession = next;
+                    owedDevice = pendingDevice;
+                    owedJournal = pendingJournal;
+                }
+                if (owedSession is null && owedDevice is null && owedJournal is null) return null;
+                SessionState? session = owedSession?.Value.Session;
+                DeviceRecords? records = owedDevice?.Value;
+                bool writesDevice = records is not null && !records.Equals(writtenDevice);
+                WriteParts(session, owedJournal?.Value, encoded: null, device: writesDevice ? records : null);
+                if (owedSession is not null) writtenRevision = owedSession.Value.Revision;
+                if (records is not null) writtenDevice = records;
+                lock (queue) {
+                    if (owedSession is not null) pending = pending?.After(owedSession.Revision);
+                    if (owedDevice is not null) pendingDevice = pendingDevice?.After(owedDevice.Revision);
+                    if (owedJournal is not null) pendingJournal = pendingJournal?.After(owedJournal.Revision);
                     return Advance();
                 }
             }
@@ -400,20 +536,11 @@ internal sealed class SessionStorage : IDisposable {
         }
     }
 
-    /// Saves the newest pending revision. A failure is published, and the
-    /// revision stays pending for the next attempt.
-    private Change? WriteBehind() {
-        try {
-            return Write(null, 0, null);
-        } catch (Exception error) {
-            return new StorageFailed(error is StorageException storage ? storage.Reason : StorageFailure.Unavailable);
-        }
-    }
-
     /// Writes one transaction under the writer lock: `session` or, without
-    /// one, the newest pending revision, and `journal`. A durable `session`
-    /// takes the next file revision once it is written. Answers `Saved` when
-    /// the file now holds a newer file revision.
+    /// one, the newest pending revision, and `journal`, which holds what any
+    /// journal that waited does. A durable `session` takes the next file
+    /// revision once it is written. Answers `Saved` when the file now holds a
+    /// newer file revision.
     private Saved? Write(SessionState? session, ulong revision, NativeSyncJournal? journal,
         NativeSessionCheckpoint? encoded = null) {
         lock (writing) {
@@ -431,12 +558,15 @@ internal sealed class SessionStorage : IDisposable {
             }
             if (session is null && journal is null) return null;
             WriteParts(session, journal, encoded);
-            if (session is null) return null;
-            writtenRevision = revision;
+            if (session is not null) writtenRevision = revision;
             lock (queue) {
+                if (journal is not null) {
+                    confirmed = null;
+                    pendingJournal = null;
+                }
                 if (owed is not null) {
                     pending = pending?.After(owed.Revision);
-                } else {
+                } else if (session is not null) {
                     handedRevision = Math.Max(handedRevision, revision);
                     fileRevision++;
                     if (pending is { } superseded && superseded.Value.Revision <= revision) pending = null;
@@ -447,18 +577,21 @@ internal sealed class SessionStorage : IDisposable {
     }
 
     /// `Saved` for the newest file revision up to which everything is on
-    /// disk, when `Saved` has not named it yet. The caller holds the queue lock.
+    /// disk, when `Saved` has not named it yet. The worker has nothing left to
+    /// write once that is all of it. The caller holds the queue lock.
     private Saved? Advance() {
         var through = WrittenThrough;
+        if (through == fileRevision) due = null;
         if (through <= savedRevision) return null;
         savedRevision = through;
         return new Saved(checked((long)through));
     }
 
-    /// Writes every part of `session` and `journal` whose bytes changed, in
-    /// one transaction. The caller holds the writer lock.
-    private void WriteParts(SessionState? session, NativeSyncJournal? journal, NativeSessionCheckpoint? encoded = null) {
-        var puts = new List<(string Part, byte[] Data)>();
+    /// Writes every part of `session`, `journal`, and optional `device` records
+    /// whose bytes changed, in one transaction. The caller holds the writer lock.
+    private void WriteParts(SessionState? session, NativeSyncJournal? journal, NativeSessionCheckpoint? encoded = null,
+        DeviceRecords? device = null) {
+        var puts = new List<HashedPart>();
         var removals = new List<string>();
         if (session is not null) {
             var checkpoint = encoded ?? new NativeSessionCheckpoint(session);
@@ -469,27 +602,44 @@ internal sealed class SessionStorage : IDisposable {
                 var part = StoragePart.History(space.Id);
                 retained.Add(part.Name);
                 // History that is the same list the file already holds needs no encoding.
-                if (written.ContainsKey(part.Name) && previous.TryGetValue(space.Id, out var earlier)
+                if (writtenHashes.ContainsKey(part.Name) && previous.TryGetValue(space.Id, out var earlier)
                     && ReferenceEquals(earlier.History, space.History)) continue;
                 AddIfChanged(puts, part, checkpoint.History(space.Id));
             }
-            removals.AddRange(written.Keys.Where(name => new StoragePart(name).IsHistory && !retained.Contains(name)));
+            removals.AddRange(writtenHashes.Keys.Where(name => new StoragePart(name).IsHistory && !retained.Contains(name)));
+            WriteVaultDeletionReceipts(session, puts, removals);
         }
         if (journal is not null && !ReferenceEquals(journal, writtenJournal)) AddIfChanged(puts, StoragePart.Journal, journal.Read());
-        if (puts.Count > 0 || removals.Count > 0) {
+        if (puts.Count > 0 || removals.Count > 0 || device is not null) {
             connection.InTransaction(() => {
-                foreach (var (part, data) in puts) connection.Write(part, data);
+                foreach (var put in puts) connection.Write(put.Name, put.Data);
                 foreach (var part in removals) connection.Remove(part);
+                if (device is not null) connection.WriteDevice(device, writtenDevice);
             });
-            foreach (var (part, data) in puts) written[part] = data;
-            foreach (var part in removals) written.Remove(part);
+            foreach (var put in puts) RecordWritten(put);
+            foreach (var part in removals) RemoveWritten(part);
         }
-        if (session is not null) writtenSession = session;
+        if (session is not null) {
+            ForgetCompletedVaultDeletions(session);
+            writtenSession = session;
+        }
         if (journal is not null) writtenJournal = journal;
     }
 
-    private void AddIfChanged(List<(string Part, byte[] Data)> puts, StoragePart part, byte[] data) {
-        if (!written.TryGetValue(part.Name, out var current) || !current.AsSpan().SequenceEqual(data)) puts.Add((part.Name, data));
+    private void AddIfChanged(List<HashedPart> puts, StoragePart part, byte[] data) {
+        var digest = SHA256.HashData(data);
+        if (!writtenHashes.TryGetValue(part.Name, out var current) || !current.AsSpan().SequenceEqual(digest)) puts.Add(new(part.Name, data, digest));
+    }
+
+    private void RecordWritten(HashedPart written) {
+        writtenHashes[written.Name] = written.Digest;
+        if (VaultDeletionReceipt.Decode(written.Name, written.Data) is not null) writtenReceipts[written.Name] = written.Data;
+        else writtenReceipts.Remove(written.Name);
+    }
+
+    private void RemoveWritten(string part) {
+        writtenHashes.Remove(part);
+        writtenReceipts.Remove(part);
     }
 
     private void RequireOpen() {
@@ -510,10 +660,16 @@ internal sealed class SessionStorage : IDisposable {
     public void SaveRecoveryCheckpoint() {
         lock (writing) {
             RequireOpen();
-            if (!written.ContainsKey(StoragePart.Core.Name) || !written.ContainsKey(StoragePart.Journal.Name)) return;
+            if (!writtenHashes.ContainsKey(StoragePart.Core.Name) || !writtenHashes.ContainsKey(StoragePart.Journal.Name)) return;
             string temporary = Path.Combine(Directory, Guid.NewGuid().ToString("D").ToUpperInvariant() + TemporaryExtension);
+            string sourcePath = Path.Combine(Directory, FileName);
+            var wal = new FileInfo(sourcePath + SidecarSuffixes[0]);
             try {
-                connection.Backup(temporary);
+                // When the database has no uncheckpointed WAL frames (the normal
+                // cleanly-closed launch state), a direct file copy avoids
+                // SQLite's page-by-page backup and its extra fsync.
+                if (!wal.Exists || wal.Length == 0) File.Copy(sourcePath, temporary, overwrite: true);
+                else connection.Backup(temporary);
                 File.Move(temporary, Path.Combine(Directory, RecoveryFileName), overwrite: true);
             } finally {
                 foreach (var file in SidecarSuffixes.Select(suffix => temporary + suffix).Prepend(temporary)) File.Delete(file);
@@ -598,11 +754,11 @@ internal sealed class SessionStorage : IDisposable {
         lock (queue) {
             if (stopping) return;
             stopping = true;
+            OweConfirmed();
             Monitor.Pulse(queue);
         }
         worker.Join();
-        Announce(WriteBehind() is Saved saved ? saved : null);
-        Announce(WriteDeviceBehind());
+        Announce(WriteBehindBatch());
         lock (writing) {
             closed = true;
             connection.Dispose();

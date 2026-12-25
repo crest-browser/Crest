@@ -27,7 +27,7 @@ struct BrowserAgentPointerOverlay: View {
                 // At rest the ripple has run out; each press runs it again.
                 .keyframeAnimator(initialValue: 1.0, trigger: presses) { ripple, progress in
                     ripple.scaleEffect(0.3 + 0.7 * progress).opacity(1 - progress)
-                } keyframes: { _ in
+                } keyframes: { @Sendable _ in
                     LinearKeyframe(0, duration: 0)
                     LinearKeyframe(1, duration: BrowserWebPageSurfaceMetrics.agentPointerRipple)
                 }

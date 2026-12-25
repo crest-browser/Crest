@@ -24,6 +24,13 @@ export class PageExportFormat {
         "The page couldn’t be saved as a web archive.",
     );
 
+    public static readonly png = new PageExportFormat(
+        EngineExportFormat.Png,
+        "png",
+        "PNG Image",
+        "Couldn’t Save Portrait Capture",
+    );
+
     /** The longest name, before its extension, an exported page is saved as. */
     private static readonly maximumNameLength = 120;
 

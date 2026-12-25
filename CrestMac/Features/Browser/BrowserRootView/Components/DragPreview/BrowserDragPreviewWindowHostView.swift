@@ -30,6 +30,20 @@ import SwiftUI
 /// that, SwiftUI hands the answer down, and this view puts a window around it.
 @MainActor
 final class BrowserDragPreviewWindowHostView: NSView {
+    // MARK: - Static Variables
+
+    /// Generous padding around the browser window, as far as its screen
+    /// reaches, so dragging a sidebar tab near the left, top, or bottom edges
+    /// never triggers `panel.setFrame` or synchronous SwiftUI relayouts while
+    /// the pointer moves.
+    private static let panelOverhangX: CGFloat = 360
+    private static let panelOverhangY: CGFloat = 200
+    /// The longest the panel holds a landing that neither flies nor ends,
+    /// well past the reorder state's own backstop for one that flew.
+    private static let landingExpiration: Duration = .seconds(2)
+
+    // MARK: - Variables
+
     /// What to draw, or `nil` to take the window down.
     var content: BrowserDragPreviewWindowContent? {
         didSet {
@@ -40,10 +54,32 @@ final class BrowserDragPreviewWindowHostView: NSView {
 
     private var presentation: BrowserDragPreviewWindowPresentation?
     private var panel: NSPanel?
+    private var panelObserver: NSObjectProtocol?
     private var hostingView: NSHostingView<BrowserDragPreviewWindowFloatingContent>?
+    /// The parts a carried tab floats out of a row, over the lift's art in
+    /// a layer of their own, so tall art never hides the part the pointer is
+    /// over: they stand still in the window while the art's layer follows
+    /// the pointer and flies to land.
+    private var partsView: NSHostingView<BrowserDragPreviewWindowFloatingParts>?
     private var windowObservers: [NSObjectProtocol] = []
     private weak var sidebarReorder: BrowserSidebarReorderState?
+    private var pointerObserverID: UUID?
+    private var renderedSidebarPointer: CGPoint = .zero
+    private var renderedDrawingBounds: CGRect = .zero
+    private var liveSidebarPointer: CGPoint = .zero
+    /// The unclamped panel frame last requested from AppKit. Comparing against
+    /// this instead of `panel.frame` avoids infinite `setFrame` loops when
+    /// AppKit clamps the panel's top edge below the menu bar on tall windows.
+    private var lastRequestedPanelFrame: CGRect = .zero
+    /// The frame of the screen the panel was last asked onto.
+    private var lastPanelScreenFrame: CGRect?
+    /// The surface whose landing the panel holds. A landing stays with the
+    /// surface that dropped it while the panel goes on to follow another, as
+    /// it does when the Space manager's cards let go of a row and the
+    /// window's sidebar takes their place mid-landing.
+    private weak var landingOwner: BrowserSidebarReorderState?
     private var landingID: UUID?
+    private var landingExpiration: Task<Void, Never>?
     private var landingHandoff: CADisplayLink?
     private var landingFrames = 0
     private var landingReady = false
@@ -67,9 +103,20 @@ final class BrowserDragPreviewWindowHostView: NSView {
 
     func connect(_ reorder: BrowserSidebarReorderState?) {
         guard sidebarReorder !== reorder else { return }
-        if sidebarReorder?.landingPresenter === self { sidebarReorder?.landingPresenter = nil }
+        if let pointerObserverID {
+            sidebarReorder?.removePointerObserver(pointerObserverID)
+            self.pointerObserverID = nil
+        }
+        if let previous = sidebarReorder, previous !== landingOwner, previous.landing.presenter === self {
+            previous.landing.presenter = nil
+        }
         sidebarReorder = reorder
-        reorder?.landingPresenter = self
+        reorder?.landing.presenter = self
+        if let reorder {
+            pointerObserverID = reorder.addPointerObserver { [weak self] pointer in
+                self?.sidebarPointerDidMove(pointer)
+            }
+        }
     }
 
     private func apply() {
@@ -77,7 +124,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
         // during the commit and while its layer travels to the slot.
         guard landingID == nil else { return }
         guard let content, let parent = window, parent.isKeyWindow else {
-            teardownPreviewOnly()
+            hidePreviewOnly()
             return
         }
         let sourceFrame = parent.convertToScreen(contentRect(of: parent))
@@ -86,39 +133,181 @@ final class BrowserDragPreviewWindowHostView: NSView {
             x: sourceFrame.minX + drawingBounds.minX,
             y: sourceFrame.maxY - drawingBounds.maxY,
             width: drawingBounds.width, height: drawingBounds.height)
-        let frame = sourceFrame.union(previewFrame)
-        let panel = panel ?? makePanel(for: parent)
+        let paddedSource = sourceFrame.insetBy(dx: -Self.panelOverhangX, dy: -Self.panelOverhangY)
+        let screen = Self.screen(holding: previewFrame) ?? parent.screen
+        let desiredFrame = Self.placeable(paddedSource.union(previewFrame), on: screen)
+        let existingPanel = self.panel
+        // Grow monotonically during a drag rather than shrinking/resizing on
+        // every pointer step near a window edge, but only on one screen: a
+        // panel reaching onto a second one is one AppKit moves.
+        let frame =
+            existingPanel != nil && !lastRequestedPanelFrame.isEmpty && lastPanelScreenFrame == screen?.frame
+            ? lastRequestedPanelFrame.union(desiredFrame) : desiredFrame
+        lastPanelScreenFrame = screen?.frame
+        let panel = existingPanel ?? makePanel(for: parent, frame: frame)
         panel.appearance = parent.effectiveAppearance
-        if panel.frame != frame {
-            panel.setFrame(frame, display: false)
+        if lastRequestedPanelFrame != frame {
+            lastRequestedPanelFrame = frame
+            if panel.frame != frame {
+                panel.setFrame(frame, display: false)
+            }
         }
         // AppKit keeps a window's top edge below the menu bar, so a panel
         // asked to reach above it, as one around a pinned tab near the top of
         // the screen is, sits lower than asked. The canvas follows where the
         // panel is, or the preview would draw that far below the pointer.
         if let presentation {
+            let needsLayerReset =
+                hostingView?.layer.map {
+                    !CATransform3DIsIdentity($0.transform) || $0.opacity != 1 || $0.animationKeys() != nil
+                } ?? false
             presentation.content = content
             presentation.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
+            showFloatingParts(of: content, in: presentation)
+            if case .sidebarLift(let sidebar) = content {
+                renderedSidebarPointer = sidebar.lift.presentationPointer
+                renderedDrawingBounds = drawingBounds
+                liveSidebarPointer = renderedSidebarPointer
+            }
+            if let hostingView {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                if needsLayerReset || panel.parent !== parent {
+                    resetHostingLayer(hostingView)
+                }
+                if needsLayerReset {
+                    hostingView.layoutSubtreeIfNeeded()
+                }
+                CATransaction.commit()
+            }
         } else {
             let presentation = BrowserDragPreviewWindowPresentation(
                 content: content, canvasFrame: Self.canvasFrame(of: sourceFrame, in: panel.frame))
+            showFloatingParts(of: content, in: presentation)
             self.presentation = presentation
+            if case .sidebarLift(let sidebar) = content {
+                renderedSidebarPointer = sidebar.lift.presentationPointer
+                renderedDrawingBounds = drawingBounds
+                liveSidebarPointer = renderedSidebarPointer
+            }
             let hostingView = NSHostingView(
                 rootView: BrowserDragPreviewWindowFloatingContent(presentation: presentation))
+            let partsView = NSHostingView(rootView: BrowserDragPreviewWindowFloatingParts(presentation: presentation))
             let canvas = NSView(frame: CGRect(origin: .zero, size: panel.frame.size))
             canvas.wantsLayer = true
-            hostingView.wantsLayer = true
-            hostingView.frame = canvas.bounds
-            hostingView.autoresizingMask = [.width, .height]
-            canvas.addSubview(hostingView)
+            for view in [hostingView, partsView] as [NSView] {
+                view.wantsLayer = true
+                view.frame = canvas.bounds
+                view.autoresizingMask = [.width, .height]
+                canvas.addSubview(view)
+            }
             panel.contentView = canvas
             self.hostingView = hostingView
+            self.partsView = partsView
         }
         if panel.parent !== parent {
+            partsView?.layoutSubtreeIfNeeded()
             hostingView?.layoutSubtreeIfNeeded()
             parent.addChildWindow(panel, ordered: .above)
             presentation?.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
         }
+    }
+
+    /// Shows the parts `content` floats out of a row, still in the window,
+    /// in `presentation`, or none where it floats none.
+    private func showFloatingParts(
+        of content: BrowserDragPreviewWindowContent, in presentation: BrowserDragPreviewWindowPresentation
+    ) {
+        let (parts, reducesMotion) = content.floatingParts
+        if presentation.reducesMotion != reducesMotion { presentation.reducesMotion = reducesMotion }
+        if presentation.floatingParts != parts { presentation.floatingParts = parts }
+    }
+
+    /// Takes the floated parts away at once, as the panel goes.
+    private func dropFloatingParts() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { presentation?.floatingParts = nil }
+    }
+
+    private func resetHostingLayer(_ hostingView: NSView) {
+        guard let layer = hostingView.layer else { return }
+        layer.removeAllAnimations()
+        layer.transform = CATransform3DIdentity
+        layer.opacity = 1
+        if let canvas = hostingView.superview {
+            hostingView.frame = canvas.bounds
+            layer.position = CGPoint(
+                x: canvas.bounds.minX + canvas.bounds.width * layer.anchorPoint.x,
+                y: canvas.bounds.minY + canvas.bounds.height * layer.anchorPoint.y
+            )
+        }
+    }
+
+    /// Translates the floating sidebar preview directly on the GPU layer as
+    /// the pointer moves, avoiding per-pixel SwiftUI rebuilds and `NSPanel`
+    /// layouts while keeping full-window bounds expansion when dragging outside.
+    private func sidebarPointerDidMove(_ pointer: CGPoint) {
+        guard landingID == nil,
+            let panel,
+            let parent = window,
+            parent.isKeyWindow,
+            let hostingView,
+            let canvas = hostingView.superview,
+            let presentation,
+            case .sidebarLift(let shown) = presentation.content
+        else { return }
+        var updatedLift = shown.lift
+        updatedLift.pointer = pointer
+        let targetPointer = updatedLift.presentationPointer
+        liveSidebarPointer = targetPointer
+
+        let dx = targetPointer.x - renderedSidebarPointer.x
+        let dy = targetPointer.y - renderedSidebarPointer.y
+        let sourceFrame = parent.convertToScreen(contentRect(of: parent))
+        let drawingBounds = renderedDrawingBounds.offsetBy(dx: dx, dy: dy)
+        let previewFrame = CGRect(
+            x: sourceFrame.minX + drawingBounds.minX,
+            y: sourceFrame.maxY - drawingBounds.maxY,
+            width: drawingBounds.width,
+            height: drawingBounds.height
+        )
+        let coverageFrame = lastRequestedPanelFrame.isEmpty ? panel.frame : lastRequestedPanelFrame
+        if coverageFrame.contains(previewFrame) {
+            let sign: CGFloat = canvas.isFlipped ? 1 : -1
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            hostingView.layer?.transform = CATransform3DMakeTranslation(dx, dy * sign, 0)
+            CATransaction.commit()
+        } else {
+            let updatedContent = BrowserSidebarLiftPreviewContent(
+                subject: shown.subject,
+                favicons: shown.favicons,
+                lift: updatedLift,
+                reduceMotion: shown.reduceMotion,
+                selectedTabID: shown.selectedTabID,
+                loadedTabIDs: shown.loadedTabIDs
+            )
+            self.content = .sidebarLift(updatedContent)
+        }
+    }
+
+    /// The screen the middle of `frame` lies on, if any.
+    private static func screen(holding frame: CGRect) -> NSScreen? {
+        let middle = CGPoint(x: frame.midX, y: frame.midY)
+        return NSScreen.screens.first { $0.frame.contains(middle) }
+    }
+
+    /// As much of `frame` as AppKit lets a panel take on `screen`: nothing
+    /// past the screen's edges, onto another display, or above its menu bar.
+    /// AppKit moves a panel asked for more as it orders it in, by as much as
+    /// it reaches over, and everything drawn in it with it.
+    private static func placeable(_ frame: CGRect, on screen: NSScreen?) -> CGRect {
+        guard let screen else { return frame }
+        var room = screen.frame
+        room.size.height = screen.visibleFrame.maxY - room.minY
+        let placed = frame.intersection(room)
+        return placed.isNull || placed.isEmpty ? frame : placed
     }
 
     /// Where the parent's content area, at `sourceFrame` on screen, lies in a
@@ -138,9 +327,9 @@ final class BrowserDragPreviewWindowHostView: NSView {
         parent.contentView?.frame ?? CGRect(origin: .zero, size: parent.frame.size)
     }
 
-    private func makePanel(for parent: NSWindow) -> NSPanel {
+    private func makePanel(for parent: NSWindow, frame: CGRect) -> NSPanel {
         let panel = NSPanel(
-            contentRect: contentRect(of: parent),
+            contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -156,22 +345,63 @@ final class BrowserDragPreviewWindowHostView: NSView {
         panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
         panel.animationBehavior = .none
         self.panel = panel
+        panelObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification, object: panel, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.panelDidMove() }
+        }
         return panel
     }
 
-    private func teardownPreviewOnly() {
+    /// Keeps the canvas where the parent's content lies in the panel, should
+    /// AppKit move the panel from where it was asked to be.
+    private func panelDidMove() {
+        guard let panel, let parent = window, let presentation else { return }
+        let canvasFrame = Self.canvasFrame(of: parent.convertToScreen(contentRect(of: parent)), in: panel.frame)
+        if presentation.canvasFrame != canvasFrame { presentation.canvasFrame = canvasFrame }
+    }
+
+    /// Orders the warm preview panel out between drags without destroying its
+    /// `NSPanel` and `NSHostingView`, eliminating pickup hitch on subsequent drags.
+    private func hidePreviewOnly() {
         landingHandoff?.invalidate()
         landingHandoff = nil
+        landingExpiration?.cancel()
+        landingExpiration = nil
         let ended = landingID
+        let owner = landingOwner
         landingID = nil
-        if let ended { sidebarReorder?.finishLanding(ended) }
+        landingOwner = nil
+        if let ended { owner?.landing.finish(ended) }
+        if let owner, owner !== sidebarReorder, owner.landing.presenter === self { owner.landing.presenter = nil }
+        renderedSidebarPointer = .zero
+        renderedDrawingBounds = .zero
+        liveSidebarPointer = .zero
+        lastRequestedPanelFrame = .zero
         guard let panel else { return }
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
+        presentation?.content = nil
+        dropFloatingParts()
+        if let hostingView {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            resetHostingLayer(hostingView)
+            CATransaction.commit()
+        }
+    }
+
+    private func teardownPreviewOnly() {
+        hidePreviewOnly()
+        guard let panel else { return }
+        if let panelObserver { NotificationCenter.default.removeObserver(panelObserver) }
+        panelObserver = nil
         panel.contentView = nil
         hostingView = nil
+        partsView = nil
         presentation = nil
         self.panel = nil
+        lastRequestedPanelFrame = .zero
     }
 
     /// A window that closes, moves, or resizes mid-drag must not leave a preview
@@ -223,10 +453,25 @@ final class BrowserDragPreviewWindowHostView: NSView {
 extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     // MARK: - Actions - Landing
 
-    func retainPreview(for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem) -> Bool {
+    func retainPreview(
+        for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem,
+        from reorder: BrowserSidebarReorderState
+    ) -> Bool {
         guard let presentation, case .sidebarLift(let shown) = presentation.content, shown.lift.item.id == item.id
         else { return false }
         landingID = landing.id
+        landingOwner = reorder
+        // The parts floated out of a row go back into it as the lift lands.
+        presentation.floatingParts = nil
+        // Nothing the panel draws may outlast a landing whose surface never
+        // flies or ends it.
+        let id = landing.id
+        landingExpiration?.cancel()
+        landingExpiration = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.landingExpiration)
+            guard !Task.isCancelled else { return }
+            self?.removeLanding(id)
+        }
         return true
     }
 
@@ -238,21 +483,32 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
 
         landingReady = false
         landingFrames = 0
-        let duration = shown.reduceMotion ? CrestMotion.dismissalTransition : CrestMotion.dragSourceTransition
-        let timing = CAMediaTimingFunction(controlPoints: 0.16, 0.72, 0.28, 1)
+        let timing = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
         var animations: [CAAnimation] = []
+        var travelDistance: CGFloat = 0
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        let sign: CGFloat = canvas.isFlipped ? 1 : -1
+        let translatedDX = liveSidebarPointer.x - renderedSidebarPointer.x
+        let translatedDY = liveSidebarPointer.y - renderedSidebarPointer.y
+        if translatedDX != 0 || translatedDY != 0 || !CATransform3DIsIdentity(layer.transform) {
+            layer.transform = CATransform3DIdentity
+            layer.position = CGPoint(
+                x: layer.position.x + translatedDX,
+                y: layer.position.y + translatedDY * sign
+            )
+            renderedSidebarPointer = liveSidebarPointer
+        }
         if !shown.reduceMotion {
-            let origin = shown.lift.presentationPointer
+            let origin = liveSidebarPointer
             let destination =
                 landing.joinsSurface
                 ? CGPoint(x: landing.frame.midX, y: landing.frame.midY)
                 : shown.subject.landedPointer(of: shown.lift, in: landing.frame, pinnedSize: shown.lift.pinnedTileSize)
+            travelDistance = hypot(destination.x - origin.x, destination.y - origin.y)
             let canvasPoint = CGPoint(
                 x: presentation.canvasFrame.minX + origin.x, y: presentation.canvasFrame.minY + origin.y)
-            let sign: CGFloat = canvas.isFlipped ? 1 : -1
             let anchorY = canvas.isFlipped ? canvasPoint.y : canvas.bounds.height - canvasPoint.y
             let scale = landingScale(shown, in: landing)
             let end = CGPoint(
@@ -273,6 +529,15 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
             animations.append(transform)
             layer.transform = targetTransform
         }
+        // Scale landing duration by actual travel distance so dropping a tab
+        // directly into its open gap snaps crisply (~75 ms) without a sluggish
+        // 150 ms tail, while longer throws still glide smoothly (up to 120 ms).
+        let duration: TimeInterval =
+            if shown.reduceMotion {
+                0.08
+            } else {
+                0.075 + min(1, Double(travelDistance) / 140.0) * 0.045
+            }
         if shown.reduceMotion || landing.joinsSurface {
             let opacity = CABasicAnimation(keyPath: "opacity")
             opacity.fromValue = layer.opacity
@@ -294,8 +559,8 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
         CATransaction.commit()
 
         if shown.reduceMotion {
-            Task { @MainActor [weak sidebarReorder] in
-                sidebarReorder?.revealLanding(landing.id)
+            Task { @MainActor [weak landingOwner] in
+                landingOwner?.landing.reveal(landing.id)
             }
         }
         return true
@@ -324,17 +589,17 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     func removeLanding(_ id: UUID) {
         guard landingID == id else { return }
         if case .sidebarLift? = content { content = nil }
-        teardownPreviewOnly()
+        hidePreviewOnly()
         apply()
     }
 
     private func arrive(_ landing: BrowserSidebarReorderLanding) {
         guard landingID == landing.id else { return }
         guard let screen = window?.screen, !landing.joinsSurface else {
-            sidebarReorder?.finishLanding(landing.id)
+            finish(landing.id)
             return
         }
-        sidebarReorder?.revealLanding(landing.id)
+        landingOwner?.landing.reveal(landing.id)
         let link = screen.displayLink(target: self, selector: #selector(advanceLandingHandoff))
         link.add(to: .main, forMode: .common)
         landingHandoff = link
@@ -343,10 +608,17 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     @objc private func advanceLandingHandoff(_ link: CADisplayLink) {
         guard let id = landingID else { return }
         landingFrames += 1
-        // Give the laid-out row a display turn before taking its cover away.
+        // Give the revealed row one display turn before ordering the cover out.
         // A row outside the visible band may never report its geometry.
-        if (landingReady && landingFrames >= 2) || landingFrames >= 6 {
-            sidebarReorder?.finishLanding(id)
+        if (landingReady && landingFrames >= 1) || landingFrames >= 2 {
+            finish(id)
         }
+    }
+
+    /// Ends the landing with the surface that dropped it, and takes the
+    /// preview down even where that surface no longer holds it.
+    private func finish(_ id: UUID) {
+        landingOwner?.landing.finish(id)
+        removeLanding(id)
     }
 }

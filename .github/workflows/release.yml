@@ -109,8 +109,8 @@ jobs:
           fi
 
           # Runs join the queue as their lookups finish, not in merge order. A
-          # pull request merged into main after this one has its own run, which
-          # publishes both, so this run stands aside instead of replacing it.
+          # pull request merged into main after this one has its own run. Its
+          # source includes both changes, so this run stands aside.
           pull_request=""
           newer=""
           if [[ -n "$merge" ]]; then
@@ -126,7 +126,7 @@ jobs:
           fi
 
           if [[ -n "$newer" ]]; then
-            message="#${newer} merged into main after #${pull_request}, so its run publishes both."
+            message="#${newer} merged into main after #${pull_request}, so its run evaluates both changes."
             pull_request=""
           elif [[ -n "$pull_request" ]]; then
             message="Development publishes ${GITHUB_SHA:0:7}, the merge commit of #${pull_request}."
@@ -140,16 +140,15 @@ jobs:
   publish:
     name: Publish
     needs: merge
-    # Only a run that publishes joins the queue, so a direct push to main,
-    # including a commit made in GitHub's web editor, can never replace a
-    # publication waiting there.
+    # Only release events join the queue. Keep all channels in the same
+    # group so preflight allocates build numbers after the last publication.
     if: >-
       !cancelled() &&
       (needs.merge.result == 'skipped' ||
       (needs.merge.result == 'success' && needs.merge.outputs.pull_request != ''))
     concurrency:
       group: crest-macos-release
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       id-token: write

@@ -100,6 +100,15 @@ extension BrowserPlatformPage {
         credentialState.dismissFillRequest()
     }
 
+    /// Closes the fill popup as the person asked, and keeps it closed until
+    /// they leave its field.
+    func closeCredentialPopup() {
+        let target = credentialState.fillRequest.flatMap { credentialState.fillTarget(for: $0.id) }
+        credentialState.dismissFillRequest()
+        guard let target, let evaluate = credentialEvaluator else { return }
+        Task { @MainActor in await credentialSession.keepClosed(at: target, evaluate: evaluate) }
+    }
+
     func dismissCredentialSaveCandidate() {
         credentialState.dismissSaveCandidate()
     }
@@ -118,17 +127,17 @@ extension BrowserPlatformPage {
     }
 
     func fillCredential(_ credential: BrowserCredential, for requestID: UUID) async throws {
-        guard let evaluate = credentialEvaluator else { throw CredentialVaultError.credentialManagerDisabled }
+        guard let evaluate = credentialEvaluator else { throw CredentialVaultError.refused(.managerOff) }
         try await credentialSession.fill(credential, for: requestID, evaluate: evaluate)
     }
 
     func fillAutofillValues(_ values: [BrowserAutofillValue], for requestID: UUID) async throws {
-        guard let evaluate = credentialEvaluator else { throw CredentialVaultError.credentialManagerDisabled }
+        guard let evaluate = credentialEvaluator else { throw CredentialVaultError.refused(.managerOff) }
         try await credentialSession.fillValues(values, for: requestID, evaluate: evaluate)
     }
 
     func fillGeneratedPassword(_ password: String, for requestID: UUID) async throws {
-        guard let evaluate = credentialEvaluator else { throw CredentialVaultError.credentialManagerDisabled }
+        guard let evaluate = credentialEvaluator else { throw CredentialVaultError.refused(.managerOff) }
         try await credentialSession.fillGeneratedPassword(password, for: requestID, evaluate: evaluate)
     }
 

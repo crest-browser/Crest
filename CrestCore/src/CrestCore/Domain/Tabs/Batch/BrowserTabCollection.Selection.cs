@@ -10,14 +10,19 @@ public sealed partial class BrowserTabCollection {
     /// sidebar lists them. Refused with `SelectionChanged` when it picks
     /// nothing, picks one tab or folder twice or one the Space does not hold,
     /// holds a Start Page, or holds other tabs than the window saw.
-    public ResolvedSelection Select(TabSelection selection) {
+    public ResolvedSelection Select(TabSelection selection) => Select(selection, null);
+
+    /// `selection` resolved in this Space as `Select` resolves it, its picks
+    /// ranked by `order` when given rather than as this sidebar lists them:
+    /// picks just brought from another Space keep the order they had there.
+    internal ResolvedSelection Select(TabSelection selection, IReadOnlyList<Guid>? order) {
         ArgumentNullException.ThrowIfNull(selection);
         IReadOnlyList<Guid> picked = [.. selection.TabIds, .. selection.FolderIds];
         if (picked.Count == 0 || picked.Distinct().Count() != picked.Count
             || selection.FolderIds.Any(id => folders.All(folder => folder.Id != id))
             || selection.TabIds.Any(id => tabs.All(tab => tab.Id != id)))
             throw new Rejected(new SelectionChanged());
-        var resolved = Resolve(selection.TabIds, selection.FolderIds);
+        var resolved = Resolve(selection.TabIds, selection.FolderIds, order);
         var seen = selection.MemberTabIds.ToHashSet();
         if (resolved.Members.Any(tab => tab.Content.IsStartPage) || seen.Count != selection.MemberTabIds.Count
             || resolved.Members.Count != seen.Count || !resolved.Members.All(tab => seen.Contains(tab.Id)))
@@ -38,14 +43,18 @@ public sealed partial class BrowserTabCollection {
     }
 
     /// Picks this Space holds, each once, resolved: a picked tab or folder
-    /// inside a picked folder goes with that folder, the rest in sidebar
-    /// order, each folder root followed by every tab of its subtree.
-    private ResolvedSelection Resolve(IReadOnlyList<Guid> tabIds, IReadOnlyList<Guid> folderIds) {
+    /// inside a picked folder goes with that folder, the rest in `order` when
+    /// given, else in sidebar order, each folder root followed by every tab of
+    /// its subtree.
+    private ResolvedSelection Resolve(IReadOnlyList<Guid> tabIds, IReadOnlyList<Guid> folderIds,
+        IReadOnlyList<Guid>? order = null) {
         var tree = new FolderTree(folders);
         var subtrees = folderIds.ToDictionary(id => id, tree.Subtree);
         var covered = subtrees.SelectMany(entry => entry.Value.Where(id => id != entry.Key)).ToHashSet();
         var held = subtrees.Values.SelectMany(subtree => subtree).ToHashSet();
-        var positions = SidebarPositions();
+        var positions = order is null
+            ? SidebarPositions()
+            : order.Select((id, index) => (id, index)).ToDictionary(pick => pick.id, pick => pick.index);
         ResolvedSelection.Root[] roots = [
             .. folderIds.Where(id => !covered.Contains(id)).Select(id => new ResolvedSelection.Root(id, SidebarRowKind.Folder)),
             .. tabIds.Where(id => Tab(id).FolderId is not { } folder || !held.Contains(folder))

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-vault-rollback-recovery",
+      "category": "fixed",
+      "message": "Returning to a newer Windows build finishes saved-password transfers and erasures that an older build left behind when deleting a Space.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-development-profile-startup",
+      "category": "fixed",
+      "message": "Windows development builds start with a matching relative profile path when the credential vault is turned off.",
+      "platforms": ["windows"]
+    }
+  ]
+}

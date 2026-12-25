@@ -1,0 +1,40 @@
+{
+  "entries": [
+    {
+      "id": "ios-space-switcher-tap-slides",
+      "category": "fixed",
+      "message": "Tapping a Space in the switcher on iPhone and iPad slides to it right away instead of pausing and then jumping.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "ipad-library-lists-slide-between-spaces",
+      "category": "fixed",
+      "message": "On iPad, swiping between Spaces while History, Archive or Downloads is open brings in the next Space's list with it instead of a blank page.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "mobile-library-lists-shimmer-while-loading",
+      "category": "improved",
+      "message": "On iPhone and iPad, a long History, Archive or Downloads list shows a soft shimmer passing down it while it loads, in place of a spinner.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "ipad-library-in-sidebar",
+      "category": "new",
+      "message": "On iPad, the Library button turns the sidebar into the Space's Library: Settings at the top, a row to pick All, History, Archive or Downloads, and one timeline below. Touch and hold the button to open one list directly.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "iphone-library-sheet",
+      "category": "new",
+      "message": "On iPhone, one Library button takes the place of Archive and Downloads and opens the Library as a sheet, with Settings and the same row to move between All, History, Archive and Downloads.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "mobile-library-grid",
+      "category": "new",
+      "message": "On iPhone and iPad, the Library can show its pages and files as a grid of pictures as well as a list, with a switch beside its search, as on the Mac.",
+      "platforms": ["ios"]
+    }
+  ]
+}

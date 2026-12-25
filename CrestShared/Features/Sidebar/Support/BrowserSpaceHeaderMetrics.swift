@@ -17,8 +17,13 @@ struct BrowserSpaceHeaderMetrics: Equatable, Sendable {
     let disclosureGlyphSize: CGFloat
 
     /// The square the identity icon — or the chevron standing in for it — is
-    /// drawn into.
+    /// drawn into, at the person's usual tab size.
     let iconSize: CGFloat
+
+    /// Whether the header lines up with the tab rows below it: its crest
+    /// centred on their icons and grown with the person's tab size as they
+    /// are, and its name where their titles start, a step larger than theirs.
+    let linesUpWithTabRows: Bool
 
     /// The square the actions menu's ellipsis claims.
     let actionsControlSize: CGFloat
@@ -47,7 +52,8 @@ struct BrowserSpaceHeaderMetrics: Equatable, Sendable {
     /// a row held to one exact height.
     static let pointer = BrowserSpaceHeaderMetrics(
         disclosureGlyphSize: 9,
-        iconSize: 20,
+        iconSize: 22,
+        linesUpWithTabRows: true,
         actionsControlSize: 24,
         actionsGlyph: nil,
         fillsRowHeight: true,
@@ -59,11 +65,15 @@ struct BrowserSpaceHeaderMetrics: Equatable, Sendable {
     static let touch = BrowserSpaceHeaderMetrics(
         disclosureGlyphSize: 10,
         iconSize: 22,
+        linesUpWithTabRows: false,
         actionsControlSize: 44,
         actionsGlyph: BrowserSpaceHeaderActionsGlyph(size: 17, weight: .medium),
         fillsRowHeight: false,
         expandsActionsHitArea: true
     )
+
+    /// How far a tab row sets its title after its icon.
+    static let tabTitleSpacing = CrestSpacing.small
 
     /// The ceiling the title area is held to, which is what keeps the pinned
     /// header at its intrinsic height where the row is not a fixed band.

@@ -56,13 +56,17 @@ export class SettingsTabMemory {
         residentNativeTabs.add(tabId);
     }
 
+    /** Releases a Settings tab's resident view state. */
+    public release(tabId: string): void {
+        if (this.states.delete(tabId)) residentNativeTabs.delete(tabId);
+    }
+
     /** Forgets closed Settings tabs. */
     public forgetClosed(spaces: readonly SpaceState[]): void {
         const open = new Set(spaces.flatMap((space) => space.tabs.map((tab) => tab.id)));
         for (const id of this.states.keys()) {
             if (open.has(id)) continue;
-            this.states.delete(id);
-            residentNativeTabs.delete(id);
+            this.release(id);
         }
     }
 

@@ -1,5 +1,4 @@
-import { EvaluateContentScript } from "@crest/contracts";
-import type { CrestCore } from "@crest/core-client";
+import type { ShellTransport } from "@crest/core-client";
 
 import { ElementPickerCommand } from "./ElementPickerCommand";
 
@@ -25,7 +24,7 @@ export interface ElementPickerReport {
 export class ElementPicker {
     // #region Variables
 
-    private readonly core: CrestCore;
+    private readonly shell: ShellTransport;
     private readonly pageId: string;
     /** The top document the picker runs in, which its bar's commands go to. */
     private frameId: string;
@@ -44,8 +43,8 @@ export class ElementPicker {
 
     // #region Constructors
 
-    public constructor(core: CrestCore, pageId: string, frameId: string) {
-        this.core = core;
+    public constructor(shell: ShellTransport, pageId: string, frameId: string) {
+        this.shell = shell;
         this.pageId = pageId;
         this.frameId = frameId;
     }
@@ -73,16 +72,7 @@ export class ElementPicker {
     }
 
     private send(command: ElementPickerCommand): void {
-        void this.core
-            .request(
-                EvaluateContentScript({
-                    pageId: this.pageId,
-                    evaluationId: crypto.randomUUID(),
-                    source: command.script,
-                    frameId: this.frameId,
-                }),
-            )
-            .catch(() => false);
+        void this.shell.commandElementPicker(this.pageId, this.frameId, command.name).catch(() => undefined);
     }
 
     // #endregion

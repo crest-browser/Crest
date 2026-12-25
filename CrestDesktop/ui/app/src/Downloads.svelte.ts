@@ -1,10 +1,13 @@
-import { AcknowledgeDownloads, type DownloadState, type Intent } from "@crest/contracts";
+import { type DownloadState, WindowChromeLabel } from "@crest/contracts";
+import type { ShellDownloadPicture, ShellFileDrop, ShellFileLift, ShellPictureSize } from "@crest/core-client";
 
 import { DownloadedFile } from "./DownloadedFile";
 import { DownloadFolderPath } from "./DownloadFolderPath";
 import type { Session } from "./Session";
 import type { DestinationQuestion } from "./shell/prompts/PromptPlaces";
 import type { WindowPrompts } from "./shell/prompts/WindowPrompts.svelte";
+import { SpaceAccess } from "./spaces/SpaceAccess";
+import { WindowNotices } from "./WindowNotices";
 
 /**
  * What a person does with downloads and how destination prompts are answered,
@@ -35,9 +38,79 @@ export class Downloads {
         return this.session.core.state.downloads.filter((download) => download.profileId === profileId);
     }
 
+    /**
+     * A picture of the finished file of the download `downloadId`, fitting
+     * `size`, as the shell's system draws it (`ShellTransport.downloadPicture`).
+     * None without a shell, as in the browser's development host, where the
+     * row shows the file's kind.
+     */
+    public picture(
+        downloadId: string,
+        size: ShellPictureSize,
+        signal?: AbortSignal,
+    ): Promise<ShellDownloadPicture | null> {
+        return this.session.shell?.downloadPicture(downloadId, size, signal) ?? Promise.resolve(null);
+    }
+
+    /**
+     * Carries the finished file of the download `downloadId` out with the
+     * pointer, its picture lifted from where `lift` says it lies, and answers
+     * how it was put down (`ShellTransport.dragDownloadFile`). None without a
+     * shell, or from a shell that carries no file, where the picture travels
+     * only within the window and comes back.
+     */
+    public dragFile(downloadId: string, lift: ShellFileLift): Promise<ShellFileDrop | null> {
+        return this.session.shell?.dragDownloadFile(downloadId, lift) ?? Promise.resolve(null);
+    }
+
+    /**
+     * Which of the downloads `downloadIds` still have their finished file
+     * where it was saved (`ShellTransport.downloadFilesPresent`). Every one
+     * does without a shell, or where the shell cannot tell, as in the
+     * browser's development host.
+     */
+    public async presentFiles(downloadIds: readonly string[], signal?: AbortSignal): Promise<ReadonlySet<string>> {
+        const present = await (this.session.shell?.downloadFilesPresent(downloadIds, signal) ?? Promise.resolve(null));
+        return present ?? new Set(downloadIds);
+    }
+
     // #endregion
 
     // #region Actions - Intents
+
+    /**
+     * Says the download `downloadId` finished, by its name, with Open when
+     * `offersOpen`. A Space locked since the notice showed keeps its file.
+     * The notice is keyed by the download's profile, for the window to put
+     * away once it may no longer name that profile's files.
+     */
+    public announceFinished(downloadId: string, offersOpen: boolean): void {
+        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
+        if (!download) return;
+        WindowNotices.shared.post({
+            key: download.profileId,
+            message: WindowChromeLabel.downloadFinished.text.replace("{0}", () => download.filename),
+            symbol: "checkmark.circle.fill",
+            action: offersOpen
+                ? {
+                      title: WindowChromeLabel.openFinishedDownload.text,
+                      perform: () => {
+                          if (!this.isLocked(download.profileId)) this.openFile(downloadId);
+                      },
+                  }
+                : undefined,
+        });
+    }
+
+    /** Whether any Space browsing with the profile `profileId` is locked, which keeps its files from being named or opened. */
+    public isLocked(profileId: string): boolean {
+        void this.session.coreVersion;
+        const { core } = this.session;
+        return [...core.state.workspaces.values()]
+            .filter((workspace) => !workspace.kind.isPrivate)
+            .flatMap((workspace) => [...workspace.spaces.values()])
+            .some((space) => space.profileId === profileId && SpaceAccess.shared.isLocked(core, space));
+    }
 
     /** Opens the finished file of the download `downloadId`. */
     public openFile(downloadId: string): void {
@@ -60,16 +133,6 @@ export class Downloads {
         const shell = this.session.shell;
         const path = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId)?.destination;
         return shell && path ? new DownloadedFile(shell, path) : null;
-    }
-
-    /** The person saw a profile's downloads, so its badge clears. */
-    public acknowledge(profileId: string): void {
-        void this.send(AcknowledgeDownloads({ profileId }));
-    }
-
-    private send(intent: Intent): Promise<unknown> {
-        // A refused intent changes nothing: the download moved on meanwhile.
-        return this.session.core.send(intent).catch(() => undefined);
     }
 
     // #endregion

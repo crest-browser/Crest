@@ -30,12 +30,17 @@ public sealed partial class BrowserTabCollection {
         if (before == id) throw new Rejected(new InvalidFolderPlacement());
         bool Matches(BrowserTab tab) => tab.Placement == placement && tab.FolderId == folder;
         int insertion = before is { } anchor ? destination.tabs.FindIndex(t => t.Id == anchor && Matches(t)) : -1;
+        HashSet<Guid> foldersBefore = [];
+        if (insertion < 0 && folder is { } empty
+            && StandingPlace(new FolderTree(destination.folders), empty, destination.tabs) is var (standing, earlier))
+            (insertion, foldersBefore) = (standing, earlier);
         if (insertion < 0) {
             int last = destination.tabs.FindLastIndex(Matches);
             insertion = last >= 0 ? last + 1 : NextSection(destination.tabs, placement);
         }
         if (afterSelection && destination.tabs.FindIndex(t => t.Id == destinationSelection) is var origin && origin >= 0) {
             insertion = origin + 1;
+            foldersBefore = [];
             if (destination.tabs[origin].SplitGroupId is { } group)
                 while (insertion < destination.tabs.Count && destination.tabs[insertion].SplitGroupId == group) insertion++;
         }
@@ -43,6 +48,8 @@ public sealed partial class BrowserTabCollection {
         tabs.Remove(tab); folders.Clear(); folders.AddRange(ordered);
         tab.Place(placement, folder, now); tab.SetSplit(null); tab.MarkPosition(now);
         destination.tabs.Insert(insertion, tab);
+        var standingFolders = Standing(destination.folders, foldersBefore, id);
+        destination.folders.Clear(); destination.folders.AddRange(standingFolders);
         // Cross-Space organization retains a singleton's stored membership,
         // as checkpoint repair does for incomplete sync batches. A window
         // transfer explicitly detaches and normalizes its source run.
@@ -60,14 +67,15 @@ public sealed partial class BrowserTabCollection {
     /// under an identity from `ids` for a split whose own the destination
     /// already uses.
     /// Answers the tab the window shows here next, `fallback` in place of
-    /// `shown` when it moved, and the tabs that moved, in order. All
+    /// `shown` when it moved, the tabs that moved, in order, and the folder's
+    /// identity there. All
     /// destination checks precede mutation of either collection. Refused with
     /// `UnknownFolder` for a folder this Space does not hold,
     /// `TabAlreadyExists` when the destination holds one of its tabs, open or
     /// in its archive, and
     /// `TabLimitReached`, `PinnedTabsFull` or `FolderLimitReached` when the
     /// destination has no room.
-    public (Guid? Shown, IReadOnlyList<Guid> Moved) TransferFolderTo(BrowserTabCollection destination, Guid id, Guid? shown,
+    public (Guid? Shown, IReadOnlyList<Guid> Moved, Guid Folder) TransferFolderTo(BrowserTabCollection destination, Guid id, Guid? shown,
         Guid? fallback, IIdSource ids, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(ids);
@@ -115,7 +123,46 @@ public sealed partial class BrowserTabCollection {
         destination.RepairSplitMembership();
         return (shown is { } active && movedIds.Contains(active)
             ? fallback is { } next && tabs.Any(tab => tab.Id == next) ? next : null
-            : shown, moved);
+            : shown, moved, copies[id]);
+    }
+
+    /// Moves `selection`, resolved here, into `destination`, another Space's
+    /// organization, and files it there into `folder` or the top level of
+    /// `placement`'s section, before the tab `before` or the folder
+    /// `beforeFolder`, or at the list's end, in the order this Space's sidebar
+    /// lists it, which the destination keeps however its sections first take
+    /// the moved rows: a picked folder moves whole as `TransferFolderTo` moves
+    /// it, and a picked tab alone, leaving its split. Answers the tab the window shows
+    /// here next, `fallback` in place of `shown` when it moved. Refused with
+    /// `CannotMoveSplitAcrossSpaces` for a split member picked with anything
+    /// else, and as `TransferTo`, `TransferFolderTo` and `FileSelected` refuse.
+    public Guid? FileSelectedInto(BrowserTabCollection destination, ResolvedSelection selection, TabPlacement placement,
+        Guid? folder, Guid? before, Guid? beforeFolder, Guid? shown, Guid? fallback, IIdSource ids, DateTimeOffset now) {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(selection);
+        ArgumentNullException.ThrowIfNull(placement);
+        if (selection.Roots.Count > 1
+            && selection.Roots.FirstOrDefault(root => !root.IsFolder && Tab(root.Id).SplitGroupId is not null) is { } member)
+            throw new Rejected(new CannotMoveSplitAcrossSpaces(member.Id));
+        List<Guid> tabIds = [], folderIds = [], memberIds = [], order = [];
+        foreach (var root in selection.Roots) {
+            if (root.IsFolder) {
+                (shown, var moved, var made) = TransferFolderTo(destination, root.Id, shown, fallback, ids, now);
+                folderIds.Add(made);
+                memberIds.AddRange(moved);
+                order.Add(made);
+            } else {
+                shown = TransferTo(destination, root.Id, shown, fallback, placement, null, null, afterSelection: false, null, now);
+                tabIds.Add(root.Id);
+                memberIds.Add(root.Id);
+                order.Add(root.Id);
+            }
+        }
+        // A moved folder first lands in its own section and a moved tab in
+        // `placement`'s, so the destination's sidebar order is not the picks'.
+        destination.FileSelected(destination.Select(new TabSelection(tabIds, folderIds, memberIds), order), placement, folder,
+            before, beforeFolder, leavesSplits: true, now);
+        return shown;
     }
 
     #endregion

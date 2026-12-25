@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import type { SpaceState } from "@crest/contracts";
 
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { ChromeLookColor } from "./ChromeLookColor";
 import type { PagerFrame, SpacePager } from "./SpacePager";
 import type { SpacePaints } from "./SpacePaints.svelte";
@@ -12,18 +13,30 @@ import type { SpacePaints } from "./SpacePaints.svelte";
 export interface ChromeLookWindow {
     readonly element: HTMLElement | null | undefined;
     readonly spaces: readonly SpaceState[];
+    /** Whether the device's own accent stands in for every Space's, so the chrome's accent stays as a slide moves. */
+    readonly keepsAccent: boolean;
 }
 
 type Palette = ReadonlyMap<ChromeLookColor, readonly number[]>;
 
+/** Where a frame stands between two of the pager's pages, and how far it has gone from one to the other. */
+type PagerSample = ReturnType<SpacePager["interpolate"]>;
+
 // #endregion
 
-/** Blends the look of stationary chrome across a slide, as the Mac's SpaceBackdropBlend does. */
+/**
+ * Blends the look of stationary chrome across a slide, as the Mac's
+ * SpaceBackdropBlend does, and its accent, as the Mac's SpaceForegroundBlend
+ * mixes the chrome's accent with the pager's position.
+ */
 export class ChromeLook {
     // #region Static Variables
 
     private static readonly chrome =
         ".title-bar, .sidebar-slot .address-area, .sidebar-slot .space-strip-utilities, .sidebar-slot .space-picker-overflow, .sidebar-slot .sidebar-toolbar";
+
+    /** The accent the window's chrome draws in, which the window sets for the Space its chrome wears. */
+    private static readonly accentProperty = "--chrome-accent";
 
     // #endregion
 
@@ -31,9 +44,12 @@ export class ChromeLook {
 
     private readonly pager: SpacePager;
     private looks = new Map<string, boolean>();
+    /** Each Space's accent as CSS, or none where the device's accent stands in for them all. */
+    private accents = new Map<string, string>();
     private element: HTMLElement | null = null;
     private palettes: { readonly dark: Palette; readonly light: Palette } | null = null;
     private applied: string | null = null;
+    private appliedAccent: string | null = null;
     private stop: (() => void) | null = null;
 
     // #endregion
@@ -46,6 +62,9 @@ export class ChromeLook {
         $effect(() => {
             const element = window.element;
             this.looks = new Map(window.spaces.map((space) => [space.id, paints.toneOf(space).readsLight]));
+            this.accents = window.keepsAccent
+                ? new Map()
+                : new Map(window.spaces.map((space) => [space.id, BrandColorStyle.css(space.settings.paint.primary)]));
             untrack(() => this.follow(element));
         });
         $effect(() => () => this.detach());
@@ -72,14 +91,17 @@ export class ChromeLook {
         this.element = null;
         this.palettes = null;
         this.applied = null;
+        this.appliedAccent = null;
     }
 
     private draw(frame: PagerFrame, force = false): void {
         const element = this.element;
         const palettes = this.palettes;
         if (!element || !palettes) return;
-        const fraction = this.lightness(frame);
+        const sample = frame.phase.isAtRest ? null : this.pager.interpolate(frame.position, frame.order.length);
+        const fraction = this.lightness(frame, sample);
         if (fraction === null) return;
+        this.drawAccent(element, this.accent(frame, sample), force);
         // Keep the chrome's CSS transitions from restarting and trailing every frame.
         const key = `${fraction.toFixed(3)}${frame.phase.isAtRest ? "" : " moving"}`;
         if (key === this.applied && !force) return;
@@ -88,6 +110,16 @@ export class ChromeLook {
         for (const target of element.querySelectorAll<HTMLElement>(ChromeLook.chrome)) {
             for (const [name, value] of values) target.style.setProperty(name, value);
             target.classList.toggle("look-following", !frame.phase.isAtRest);
+        }
+    }
+
+    /** Gives the chrome the accent part way through a slide, or, with none, leaves it the window's. */
+    private drawAccent(element: HTMLElement, accent: string | null, force: boolean): void {
+        if (accent === this.appliedAccent && !force) return;
+        this.appliedAccent = accent;
+        for (const target of element.querySelectorAll<HTMLElement>(ChromeLook.chrome)) {
+            if (accent) target.style.setProperty(ChromeLook.accentProperty, accent);
+            else target.style.removeProperty(ChromeLook.accentProperty);
         }
     }
 
@@ -110,16 +142,28 @@ export class ChromeLook {
         return palette;
     }
 
-    private lightness(frame: PagerFrame): number | null {
+    private lightness(frame: PagerFrame, sample: PagerSample): number | null {
         const at = (id: string | null | undefined): number | null =>
             id && this.looks.has(id) ? (this.looks.get(id) ? 1 : 0) : null;
-        if (frame.phase.isAtRest) return at(frame.originId);
-        const sample = this.pager.interpolate(frame.position, frame.order.length);
         if (!sample) return at(frame.originId);
         const lower = at(frame.order[sample.lower]);
         const upper = at(frame.order[sample.upper]);
         if (lower === null || upper === null) return at(frame.originId);
         return lower + (upper - lower) * sample.fraction;
+    }
+
+    /**
+     * The accents of the two Spaces a moving frame stands between, mixed as far
+     * as it has gone; null at rest, or where the accent stays, as the window's
+     * own accent then stands for the Space the chrome wears.
+     */
+    private accent(frame: PagerFrame, sample: PagerSample): string | null {
+        if (!sample) return null;
+        const lower = this.accents.get(frame.order[sample.lower]);
+        const upper = this.accents.get(frame.order[sample.upper]);
+        if (!lower || !upper) return null;
+        if (lower === upper) return lower;
+        return `color-mix(in srgb, ${lower}, ${upper} ${(sample.fraction * 100).toFixed(1)}%)`;
     }
 
     private blend(dark: Palette, light: Palette, fraction: number): [string, string][] {

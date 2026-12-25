@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import {
     type BrandColor,
+    BrowserCommand,
     ChooseTabIcon,
     ExpandSavedTabs,
     FolderMenuChoice,
@@ -13,7 +14,6 @@ import {
     SetFolderColor,
     SetFolderSymbol,
     SetupLabel,
-    ShortcutCommand,
     SidebarChromeLabel,
     type SpaceState,
     TabIconMode,
@@ -24,9 +24,10 @@ import {
     TextFormat,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
+import { motion } from "@crest/design";
 
+import type { PresenceOptions } from "../../animation/MotionTypes";
 import { EmojiIcon } from "../../appearance/EmojiIcon";
-import type { Browsing } from "../../core/Browsing";
 import { SpecialKey } from "../../core/SpecialKey";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
@@ -34,6 +35,7 @@ import { PageStills } from "../../spaces/PageStills";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { SpaceNavigation } from "../../spaces/SpaceNavigation";
 import { SpacePager } from "../../spaces/SpacePager";
+import { SpacePagerHeading } from "../../spaces/SpacePagerHeading.svelte";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { WindowNotices } from "../../WindowNotices";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
@@ -45,7 +47,9 @@ import { SidebarInput } from "./SidebarInput.svelte";
 import { SidebarItem } from "./SidebarItem";
 import type { Lift } from "./SidebarLift.svelte";
 import type { SidebarMenus } from "./SidebarMenus";
+import type { SidebarPageOwner } from "./SidebarPageOwner";
 import { type SidebarPageHost, SidebarPageView } from "./SidebarPageView";
+import { SidebarTabControlsModel } from "./SidebarTabControlsModel.svelte";
 import type { PracticeSidebar, WindowSidebar } from "./WindowSidebar.svelte";
 
 /** Reactive inputs supplied to the window or practice sidebar. */
@@ -66,7 +70,7 @@ export interface SidebarSource {
  * presentation, utility lists, folder/tab look pickers, and preview layer
  * interactions.
  */
-export class SidebarModel implements SidebarPageHost {
+export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     // #region Variables
 
     private readonly session: Session;
@@ -83,14 +87,30 @@ export class SidebarModel implements SidebarPageHost {
     /** The sidebar's pointer, drag-lift, selection, and row-motion controller. */
     public readonly input: SidebarInput;
 
-    /** The window's utility lists presentation, or null in the practice sidebar. */
+    /** The core's trailing and middle-click actions in this sidebar. */
+    public readonly tabControls: SidebarTabControlsModel;
+
+    /** The window's Library, or null in the practice sidebar. */
     public readonly utilities: UtilityPresentation | null;
+
+    /** How the Library's search and the address field fade into each other's place, on the Space pager's motion. */
+    public readonly addressSwap: PresenceOptions = { pose: { opacity: 0 }, timing: motion.spaceSwipe };
+
+    /** The window's sidebar and the practice's both offer a new tab. */
+    public readonly opensNewTabs = true;
+
+    /** Whether the page shows the pinned extensions: the window's does, the practice's doesn't. */
+    public get showsExtensions(): boolean {
+        return !this.source.practice;
+    }
+
+    /** Whether the page names its saved tabs under a caption, as the practice does. */
+    public get captionsSavedTabs(): boolean {
+        return Boolean(this.source.practice);
+    }
 
     /** The active Space id, memoized so core updates within the same Space keep an active rename open. */
     private readonly spaceId = $derived.by(() => this.source.space.id);
-
-    /** The nearest enclosing `.browser-window` element for portaling the utility fan. */
-    public windowElement = $state<HTMLElement | null>(null);
 
     /** The tabs in the active Space, indexed by id. */
     public readonly tabs = $derived.by(() => new Map(this.source.space.tabs.map((tab) => [tab.id, tab])));
@@ -99,6 +119,12 @@ export class SidebarModel implements SidebarPageHost {
     public readonly folders = $derived.by(
         () => new Map(this.source.space.folders.map((folder) => [folder.id, folder])),
     );
+
+    /**
+     * The Space the sidebar's chrome wears over the active one, as the Mac's
+     * SpacePagerHeading: the one the Space pager is on its way to.
+     */
+    public readonly wornSpace = $derived.by(() => SpacePagerHeading.shared.worn(this.source.space, this.source.spaces));
 
     /** Whether the active Space is currently locked. */
     public readonly shownLocked = $derived.by(() => {
@@ -128,27 +154,8 @@ export class SidebarModel implements SidebarPageHost {
 
     /** The active drag lift state, or null while idle. */
     public get lift(): Lift | null {
-        return this.input.drag.lift;
+        return this.input.drag.current;
     }
-
-    /** The folders and nested descendant folders carried by the active drag lift. */
-    public readonly liftedFolders = $derived.by(() => {
-        const lift = this.lift;
-        const carried = lift?.item.carried;
-        const found = new Set<string>(carried ? carried.folderIds : lift?.item.kind.opensList ? [lift.item.id] : []);
-        if (found.size > 0) {
-            for (let grew = true; grew;) {
-                grew = false;
-                for (const folder of this.source.space.folders) {
-                    if (folder.parentId && found.has(folder.parentId) && !found.has(folder.id)) {
-                        found.add(folder.id);
-                        grew = true;
-                    }
-                }
-            }
-        }
-        return found;
-    });
 
     /** The folder whose color or icon picker is currently open, or null. */
     public readonly lookedFolder = $derived.by(() =>
@@ -193,7 +200,7 @@ export class SidebarModel implements SidebarPageHost {
 
     /** The label for the New Tab row. */
     public get newTabLabel(): string {
-        return ShortcutCommand.newTab.title;
+        return BrowserCommand.newTab.title;
     }
 
     /** The heading over saved tabs in the practice sidebar. */
@@ -275,7 +282,6 @@ export class SidebarModel implements SidebarPageHost {
     /** Creates the sidebar model and wires window element, presentation, pruning, and rename effects. */
     public constructor(
         session: Session,
-        browsing: Browsing,
         owner: WindowSidebar,
         menus: SidebarMenus,
         utilityPresentation: UtilityPresentation | undefined,
@@ -287,12 +293,9 @@ export class SidebarModel implements SidebarPageHost {
         this.source = source;
         this.text = TextFormat.shared;
         this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
-        this.input = new SidebarInput(session, owner, menus, browsing);
+        this.input = new SidebarInput(session, owner, menus);
+        this.tabControls = new SidebarTabControlsModel(session, source, menus.presenter);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
-
-        $effect(() => {
-            this.windowElement = this.owner.element?.closest<HTMLElement>(".browser-window") ?? null;
-        });
 
         $effect.pre(() => {
             const id = this.spaceId;
@@ -348,13 +351,17 @@ export class SidebarModel implements SidebarPageHost {
             isLive ? this.owner.renamedTab : null,
             isLive ? this.owner.renamedFolder : null,
             this.input.shaken,
-            this.liftedFolders,
             savedTabsExpanded,
             canClearAll,
             canClearOthers,
             Boolean(this.utilities?.surface),
             locked,
         );
+    }
+
+    /** The live page's rows take the window's tab controls; a page passing in a slide has none. */
+    public rowSidebar(view: SidebarPageView): SidebarModel | undefined {
+        return view.live ? this : undefined;
     }
 
     /** Whether `tabId` is resident without an engine page (native view or practice tab). */
@@ -385,16 +392,14 @@ export class SidebarModel implements SidebarPageHost {
         return this.owner.selection.announcesSelected(item, isShown);
     }
 
-    /** Whether `tabId` is carried by the active drag lift. */
-    public isLifted(tabId: string): boolean {
-        const lift = this.lift;
-        const carried = lift?.item.carried;
-        return carried ? carried.tabIds.includes(tabId) : !!lift && !lift.item.kind.opensList && lift.item.id === tabId;
+    /** Whether the active drag lift takes the row out of its list. */
+    public isLifted(rowId: string): boolean {
+        return this.input.drag.hides(rowId);
     }
 
     /** Whether the active drag lift aims at the given insertion gap. */
     public isGapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean {
-        const gap = this.lift?.aim?.gap;
+        const gap = this.lift?.gap;
         return gap?.section === section && gap.folderId === folderId && gap.beforeRowId === beforeRow;
     }
 
@@ -472,13 +477,15 @@ export class SidebarModel implements SidebarPageHost {
     }
 
     /**
-     * Closes what `folder` holds to close, then closes the folder, as the Mac's
+     * Closes what `folder` holds to close, as the Mac's
      * `BrowserFolderGroup.closeAllTabs`: the core's folder action unloads a
-     * saved folder's loaded tabs or archives a group's or open folder's tabs.
+     * saved folder's loaded tabs, and the folder folds away, or archives a
+     * group's or open folder's tabs, which takes the folder along. That one
+     * stays unfolded, so Undo brings it back as it stood.
      */
     public closeFolderTabs(view: SidebarPageView, folder: FolderState): void {
         if (!this.folderHasTabsToClose(view, folder)) return;
-        if (view.rows.expanded.has(folder.id)) this.input.toggleFolder(folder);
+        if (folder.location.isDurable && view.rows.expanded.has(folder.id)) this.input.toggleFolder(folder);
         this.menus.presenter.choose(
             FolderMenuChoice({
                 workspaceId: this.session.workspaceId,
@@ -552,25 +559,26 @@ export class SidebarModel implements SidebarPageHost {
                 spaceId: this.source.space.id,
                 tabId,
                 action: TabMenuAction.returnToSavedUrl,
+                isNativeResident: residentNativeTabs.has(tabId),
             }),
         );
         this.input.activate(tabId);
         return true;
     }
 
-    /** Handles middle click on a tab row or pinned tile. */
-    public middleClickTab(tab: TabState): void {
-        this.input.middleClick(tab, this.source.pagesByTab.get(tab.id));
-    }
-
     /** Handles auxiliary click on a pinned tile. */
     public pinnedAuxClick(tab: TabState, event: MouseEvent): void {
-        if (event.button === 1) this.middleClickTab(tab);
+        if (event.button === 1) this.tabControls.middleClick(tab.id);
     }
 
     /** Opens the context menu for a tab row or pinned tile. */
     public tabContextMenu(tabId: string, event: MouseEvent): void {
         this.menus.tab(event, this.source.space.id, tabId);
+    }
+
+    /** Opens the Space header's actions for the Space the window shows. */
+    public spaceActions(anchor: HTMLElement): void {
+        this.menus.spaceActions(anchor, this.source.space.id);
     }
 
     /** Opens the sidebar background context menu outside the practice window. */

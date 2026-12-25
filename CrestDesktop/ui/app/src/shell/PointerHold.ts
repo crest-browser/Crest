@@ -12,6 +12,9 @@ export class PointerHold {
     /** The window's shared pointer hold across sidebar and split drags. */
     public static readonly shared = new PointerHold();
 
+    /** Keeps the floating sidebar visible while an accepted row drop settles. */
+    public static readonly sidebarDrop = new PointerHold();
+
     // #endregion
 
     // #region Variables

@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "smoother-sidebar-scrolling-and-space-switching",
+      "category": "improved",
+      "platforms": ["mac"],
+      "message": "Scrolling long tab lists and switching between Spaces is smoother and stays responsive with hundreds of open tabs and folders."
+    },
+    {
+      "id": "faster-library-switching-and-scrolling",
+      "category": "improved",
+      "message": "Switching between All, History, Archive, and Downloads in the Library and scrolling large histories is much faster."
+    },
+    {
+      "id": "instant-tab-drag-and-drop",
+      "category": "improved",
+      "message": "Picking up, dragging, and dropping tabs in the sidebar is more responsive and no longer pauses when a Space has a large browsing history."
+    }
+  ]
+}

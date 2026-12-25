@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "picture-in-picture-universal-control",
+      "category": "fixed",
+      "message": "A playing video no longer floats in Picture in Picture when you move the pointer to another Mac or iPad with Universal Control. With When switching apps on, it floats only when another app comes to the front.",
+      "platforms": ["mac"]
+    }
+  ]
+}

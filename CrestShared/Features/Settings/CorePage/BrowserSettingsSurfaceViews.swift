@@ -12,7 +12,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
     var dismissKeyboard: (@MainActor () -> Void)?
     var contentBlockingErrorDescription: String?
     var searchProvidersView: BrowserSearchProvidersSettingsSection?
-    var searchProviderLabel: ((Int) -> BrowserSearchProviderIdentityLabel?)?
     var linkLabel: ((SettingsItem, String) -> BrowserAboutSettingsPane.SupportLinkRow?)?
     var actionLabel: ((SettingsItem, String) -> BrowserAdvancedSetupActionButton?)?
     var testPeek: (() -> Void)?

@@ -15,7 +15,6 @@ extension BrowserMacApplication {
         let pages: BrowserPagePool
         let chrome: BrowserChromeState
         let settings: BrowserSpaceSettingsPresentationState
-        let windowState: BrowserWindowStateStore?
     }
 
     // MARK: - Actions - Spaces
@@ -33,6 +32,7 @@ extension BrowserMacApplication {
         guard let host = hostWindow(window), let target = host.browser.spaceModel(matching: space),
             !spaceAccess.isLocked(target)
         else { return false }
+        uncover(host)
         host.browser.selectSpace(target.id)
         guard host.browser.openNewTab(url: url, matching: space) != nil else { return false }
         host.pages.select()
@@ -42,8 +42,9 @@ extension BrowserMacApplication {
     /// Opens a link another app sent in `space`, in `window`.
     @discardableResult
     func openExternalLink(_ url: URL, in space: BrowserSpaceRuntimeAssignment, window: UUID) -> Bool {
-        guard let host = hostWindow(window), host.browser.openNewTab(url: url, matching: space) != nil
+        guard let host = hostWindow(window), host.browser.openLink(url, matching: space) != nil
         else { return false }
+        uncover(host)
         host.pages.select()
         host.pages.load(url)
         host.chrome.dismissCommandPalette()
@@ -52,6 +53,7 @@ extension BrowserMacApplication {
 
     func openSettings(in window: UUID) {
         guard let host = hostWindow(window) else { return }
+        uncover(host)
         host.browser.openSettings()
         host.pages.select()
     }
@@ -67,8 +69,16 @@ extension BrowserMacApplication {
     ) {
         guard let host = hostWindow(window) else { return }
         host.settings.present(destination, assignment: space)
+        uncover(host)
         host.browser.openSettings()
         host.pages.select()
+    }
+
+    /// Closes the Space manager over the window, which would cover the page a
+    /// request shows.
+    private func uncover(_ host: HostWindow) {
+        guard host.browser.showsSpaceManager else { return }
+        host.browser.presentSpaceManager(false)
     }
 
     func openPictureInPictureSettings(from source: BrowserPage?, in sourceWindow: NSWindow?) {
@@ -120,17 +130,24 @@ extension BrowserMacApplication {
         }
     }
 
+    /// Starts saving every edit the app accepted as the Mac goes to sleep,
+    /// since its battery may run out before it wakes. Asking the core what is
+    /// unsaved has it write that at once, on a thread of its own.
+    func savePendingEditsBeforeSleep() {
+        _ = try? browser.core.query(PendingSave())
+    }
+
     // MARK: - Mutators
 
     private func hostWindow(_ id: UUID) -> HostWindow? {
         if id == privatePages.windowID {
             return HostWindow(
                 browser: privateBrowser, pages: privatePages, chrome: privateChrome,
-                settings: spaceSettingsPresentation, windowState: nil)
+                settings: spaceSettingsPresentation)
         }
         guard let model = windowCoordinator.existingModel(for: id) else { return nil }
         return HostWindow(
             browser: model.browser, pages: model.pages, chrome: model.chrome,
-            settings: model.spaceSettingsPresentation, windowState: model.windowState)
+            settings: model.spaceSettingsPresentation)
     }
 }

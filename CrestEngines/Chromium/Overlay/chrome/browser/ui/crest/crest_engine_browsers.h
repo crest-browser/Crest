@@ -32,10 +32,12 @@ class EngineBinding;
 // itself is offered to the core, which adopts it for a tab of its own or
 // refuses it.
 //
-// A popup an extension creates, as a password manager's popout, shows as a
-// tab in the window the person is using, and its tab stays in its own
-// Browser: the extension still has the window it asked for, whose id,
-// `chrome.windows.remove` and close events are that tab's alone.
+// A window an extension creates keeps its tabs in its own Browser wherever
+// they show. Its popup, as a password manager's popout, shows as a tab in the
+// window the person is using, and a normal window gets a Crest window of its
+// own, which closes with it. Either way the extension still has the window it
+// asked for, whose id, `chrome.windows.remove` and close events are its own
+// tabs' alone: the person's pages never join it.
 //
 // Each Browser is built on the platform's BrowserWindow, which Chromium's
 // window factory makes for it and which reports here when the Browser is
@@ -93,7 +95,8 @@ class EngineBrowsers final {
   // The Crest window `browser` belongs in, or empty for none.
   std::string WindowOf(const Browser* browser) const;
   // Whether `browser` may move, resize, hide or minimize the Crest window it
-  // belongs in. An extension's popup shown as a tab there may not.
+  // belongs in. An extension's window may only while its tab shows in the
+  // Crest window opened for it; its popup shown as a tab never may.
   bool OwnsWindow(const Browser* browser) const;
   // The Crest window whose Browser is being created now, or empty.
   const std::string& creating_window() const { return creating_window_; }
@@ -104,12 +107,18 @@ class EngineBrowsers final {
   void CloseWindow(const std::string& window);
   void CloseProfile(Profile* profile);
   void CloseAll();
+  // The person closed the Crest window opened for a normal window an
+  // extension asked for: the extension's tabs it showed last close too, and
+  // the extension's window with its last tab, as closing it in Chromium would.
+  void CloseExtensionWindow(const std::string& window);
 
   // What the platform's BrowserWindow reports: `browser` was created, shown
   // (in front when `focused`) or destroyed.
   void Created(Browser* browser);
   void Shown(Browser* browser, bool focused);
   void Destroyed(Browser* browser);
+  // Offers tabs that arrived before the platform registered this window.
+  void WindowReady(const std::string& window);
   // What the platform reports when a window comes into use: the Browser of
   // the page in use there, as `in_window` picks out its pages, becomes the one
   // Chromium last saw in use. That page is the one with focus, or else the one

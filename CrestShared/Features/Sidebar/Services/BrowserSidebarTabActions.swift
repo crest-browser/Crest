@@ -10,7 +10,8 @@ struct TidySpaceNoLongerShown: Error {}
 ///
 /// Both shells ask for the same work behind the same guard: the Space this
 /// instance was built for must still be the selected, unlocked one, and the tab
-/// must still be in it. What the shells do not share is what the page layer
+/// must still be in it. Actions that act as though the window showed their
+/// Space, as the Space manager's cards do, ask only that it be unlocked. What the shells do not share is what the page layer
 /// owes once the session changes — the windowed shell keeps a pool of cards in
 /// step, the compact shell's single page follows the session on its own — so
 /// the page-facing steps arrive as closures each shell binds in its own
@@ -21,6 +22,8 @@ struct BrowserSidebarTabActions {
     private let reorderState: BrowserSidebarReorderState
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
+    /// Whether the actions act on their Space while the window shows another.
+    var actsAsShown = false
 
     /// Brings the page layer back in step with a session this type just
     /// rewrote. The windowed shell reconciles its pool and re-presents the
@@ -33,7 +36,7 @@ struct BrowserSidebarTabActions {
         @MainActor (
             UUID,
             BrowserSpaceRuntimeAssignment
-        ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+        ) async -> (data: Data, iconAccent: TabIconAccent?)?
 
     init(
         assignment: BrowserSpaceRuntimeAssignment,
@@ -45,7 +48,7 @@ struct BrowserSidebarTabActions {
             @escaping @MainActor (
                 UUID,
                 BrowserSpaceRuntimeAssignment
-            ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+            ) async -> (data: Data, iconAccent: TabIconAccent?)?
     ) {
         self.assignment = assignment
         self.browser = browser
@@ -79,19 +82,29 @@ struct BrowserSidebarTabActions {
     /// and the tab the window shows there when `keepingShownTab`.
     @discardableResult
     func clearCurrentTabs(keepingShownTab: Bool) -> Bool {
-        guard
-            browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
-            browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
-        else { return false }
+        actingSpace != nil && browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
+    }
+
+    /// Whether the window shows the Space, unlocked, and has a closed tab of
+    /// it to reopen.
+    var canReopenClosedTab: Bool {
+        browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
+            && browser.allows(.reopenClosedTab)
+    }
+
+    /// Reopens the tab the Space archived last, which the core chooses, and
+    /// answers it for the shell to show, or nil when there is none to reopen.
+    func reopenClosedTab() -> UUID? {
+        guard canReopenClosedTab, browser.reopenClosedTab() else { return nil }
         syncPagesAfterMutation()
-        return true
+        return browser.shownTab?.id
     }
 
     /// Whether Tidy is ready and the Space is the one shown, unlocked, with
     /// enough loose web pages to sort.
     var canTidy: Bool {
         guard TabTidying.shared.isReady,
-            let space = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess)
+            let space = actingSpace
         else { return false }
         return TabTidying.candidateCount(in: space, of: browser) >= TabTidying.minimumLooseTabCount
     }
@@ -108,14 +121,14 @@ struct BrowserSidebarTabActions {
     /// meanwhile, even if it is on again, or Apple Intelligence went away, and
     /// a tab whose page changed meanwhile stays loose.
     func tidyCurrentTabs() async throws {
-        guard let space = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) else {
+        guard let space = actingSpace else {
             throw TidySpaceNoLongerShown()
         }
         let tidying = TabTidying.shared
         let generation = tidying.generation
         let candidates = TabTidying.candidates(in: space, of: browser)
         let topics = try await tidying.topics(for: candidates)
-        guard let shown = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) else {
+        guard let shown = actingSpace else {
             throw TidySpaceNoLongerShown()
         }
         let unchanged = TabTidying.topics(topics, unchangedSince: candidates, in: shown, of: browser)
@@ -124,18 +137,17 @@ struct BrowserSidebarTabActions {
         syncPagesAfterMutation()
     }
 
-    /// Whether the Space is the one shown, unlocked, and has a folder open to
+    /// Whether the actions may act on the Space and it has a folder open to
     /// collapse.
     var canCollapseAllFolders: Bool {
-        browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
-            && browser.allows(.collapseAllFolders)
+        actingSpace?.folders.models.contains(where: \.collapsesWithAll) == true
     }
 
     /// Collapses every open folder of the Space, however deep, leaving its
     /// tabs be.
     @discardableResult
     func collapseAllFolders() -> Bool {
-        browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
+        actingSpace != nil
             && browser.collapseAllFolders(matching: assignment)
     }
 
@@ -144,15 +156,24 @@ struct BrowserSidebarTabActions {
     @discardableResult
     func openNewTab(_ command: () -> Void) -> Bool {
         guard !reorderState.isDragging,
-            browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
+            actingSpace != nil
         else { return false }
         command()
         return true
     }
 
+    /// The Space the actions act on, while they may: the selected, unlocked
+    /// one they were built for, or, acting as though it were shown, that
+    /// Space unlocked.
+    private var actingSpace: SpaceModel? {
+        actsAsShown
+            ? browser.unlockedSpace(matching: assignment, accessController: spaceAccess)
+            : browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess)
+    }
+
     private func ownsUnlockedTab(_ tabID: UUID) -> Bool {
         guard
-            let space = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess)
+            let space = actingSpace
         else { return false }
         return space.shownTab(tabID) != nil
     }

@@ -49,7 +49,10 @@ struct SiteControlsActionDragSource: ViewModifier {
                     DragGesture(minimumDistance: Self.liftDistance, coordinateSpace: SiteControlsModel.space)
                         .updating($isDragging) { _, isDragging, _ in isDragging = true }
                         .onChanged { moved(start: $0.startLocation, location: $0.location) }
-                        .onEnded { _ in model.endDrag() }, including: isEnabled ? .all : .subviews
+                        .onEnded { _ in
+                            model.endDrag()
+                            model.pointerReleased()
+                        }, including: isEnabled ? .all : .subviews
                 )
                 .onChange(of: isDragging) { _, isDragging in
                     // A drag that ended lands first; only one cut off is
@@ -90,27 +93,34 @@ struct SiteControlsDragPreview: View {
     let model: SiteControlsModel
     let drag: SiteControlsModel.ActionDrag
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.siteControlsMetrics) private var metrics
+    @Environment(\.layoutDirection) private var layoutDirection
+
     var body: some View {
         let removes = model.dragRemoves
         SiteControlsActionTile(item: model.item(drag.action), height: drag.size.height, action: {})
             .frame(width: drag.size.width)
-            .background(CrestColor.windowBackground, in: .rect(cornerRadius: CrestRadius.compact))
+            .background(CrestColor.windowBackground, in: .rect(cornerRadius: metrics.cardRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: CrestRadius.compact)
+                RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
                     .strokeBorder(CrestColor.subtleBorder, lineWidth: 1)
             }
             .overlay(alignment: .topTrailing) {
                 if removes {
                     SiteControlsRemoveBadge()
                         .offset(x: 6, y: -6)
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
                 }
             }
             .opacity(removes ? 0.8 : 1)
             .crestElevation(.lifted)
             .scaleEffect(1.05)
-            .animation(CrestMotion.dragSource, value: removes)
+            .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: removes)
+            .environment(\.layoutDirection, layoutDirection)
             .position(drag.center)
+            // The pointer counts from the left in every language.
+            .environment(\.layoutDirection, .leftToRight)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

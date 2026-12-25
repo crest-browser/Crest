@@ -33,25 +33,31 @@ enum BrowserPictureInPictureControls {
         }
     }
 
-    /// Skip back, play or pause, and skip forward.
+    /// Skip back, play or pause, and skip forward, from left to right whichever
+    /// way the interface reads.
     struct Transport: View {
+        // MARK: - Static Variables
+
+        private static let playDiameter: CGFloat = 40
+
+        // MARK: - Variables
+
         let playback: BrowserPictureInPicturePlayback
         let actions: Actions
 
         var body: some View {
+            let playTitle: LocalizedStringResource = playback.isPlaying ? "Pause" : "Play"
             HStack(spacing: CrestSpacing.small) {
                 if playback.offersSeeking {
                     control(
                         "Skip Back 10 Seconds", symbol: "gobackward.10",
                         action: { actions.skip(-BrowserPictureInPicturePlayback.skipInterval) })
                 }
-                Group {
-                    if playback.isPlaying {
-                        control("Pause", symbol: "pause.fill", diameter: Self.playDiameter, action: actions.playPause)
-                    } else {
-                        control("Play", symbol: "play.fill", diameter: Self.playDiameter, action: actions.playPause)
-                    }
-                }
+                control(
+                    playTitle,
+                    symbol: playback.isPlaying ? "pause.fill" : "play.fill",
+                    diameter: Self.playDiameter, action: actions.playPause
+                )
                 .font(.title2)
                 if playback.offersSeeking {
                     control(
@@ -59,18 +65,24 @@ enum BrowserPictureInPictureControls {
                         action: { actions.skip(BrowserPictureInPicturePlayback.skipInterval) })
                 }
             }
+            .environment(\.layoutDirection, .leftToRight)
             .padding(CrestSpacing.extraSmall)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
             .fixedSize()
         }
-
-        private static let playDiameter: CGFloat = 40
     }
 
     /// Where the video stands, how long it runs and what remains, with a bar
-    /// that moves within it; a live video shows that it is live instead.
+    /// that moves within it, from left to right whichever way the interface
+    /// reads; a live video shows that it is live instead.
     struct Timeline: View {
+        // MARK: - Static Variables
+
+        static let height = CrestLayout.minimumHitTarget
+
+        // MARK: - Variables
+
         let playback: BrowserPictureInPicturePlayback
         let actions: Actions
 
@@ -87,7 +99,7 @@ enum BrowserPictureInPictureControls {
                 content(elapsed: scrubbed ?? playback.elapsed(at: context.date))
             }
             .padding(.horizontal, CrestSpacing.small)
-            .frame(height: CrestLayout.minimumHitTarget)
+            .frame(height: Self.height)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
         }
@@ -111,6 +123,7 @@ enum BrowserPictureInPictureControls {
                         scrubber(elapsed: elapsed, duration: duration)
                     }
                 }
+                .environment(\.layoutDirection, .leftToRight)
             }
         }
 
@@ -193,7 +206,7 @@ private struct BrowserPictureInPictureScrubber: View {
             let width = max(geometry.size.width, 1)
             let shown = min(max(fraction, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.25)).frame(height: Self.track)
+                Capsule().fill(.white.opacity(CrestOpacity.progressTrack)).frame(height: Self.track)
                 Capsule().fill(.white).frame(width: shown * width, height: Self.track)
                 Circle()
                     .fill(.white)

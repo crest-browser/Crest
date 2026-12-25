@@ -28,6 +28,7 @@
         </button>
         <button
             class="window-control"
+            {@attach (button) => controls.followMaximize(button)}
             aria-label={controls.maximizeAriaLabel}
             title={controls.maximizeTitle}
             onclick={() => controls.maximize()}

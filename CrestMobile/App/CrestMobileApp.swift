@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct CrestMobileApp: App {
     @State private var launch = BrowserApplicationLaunch { try BrowserMobileApplication() }
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup(for: MobileWindowRequest.self) { $request in
@@ -23,6 +24,9 @@ struct CrestMobileApp: App {
                 MobileBrowserCommands(shortcuts: application.shortcuts)
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            launch.value?.cloudSyncLifecycle.appPhaseDidChange(to: phase)
+        }
     }
 }
 
@@ -30,6 +34,9 @@ struct CrestMobileApp: App {
 private final class BrowserMobileApplication {
     let browser: BrowserStore
     let cloudSync: BrowserCloudSyncController
+    /// Syncs when a window goes to the background and when the app comes
+    /// back.
+    let cloudSyncLifecycle: MobileCloudSyncLifecycle
     /// Keeps the filter lists content blocking uses up to date.
     let filterLists: BrowserFilterListUpdater
     let onboardingProgress: BrowserOnboardingProgressStore
@@ -39,6 +46,7 @@ private final class BrowserMobileApplication {
     /// The app's one passkey controller, which settings show.
     let passkeyAccess: BrowserPasskeyAccessController
     let shortcuts: BrowserShortcutStore
+    private let catalogWords: BrowserCatalogWords
     let sidebarWidgets: BrowserSidebarWidgetRuntime
     let permissionCenter: BrowserSitePermissionCenter
     let pageStoreRegistry: MobileBrowserPageStoreRegistry
@@ -50,6 +58,9 @@ private final class BrowserMobileApplication {
     /// Confirms each download that finishes while the app runs.
     let downloadNotices: BrowserDownloadNotices
     let tabStateArchive: (any BrowserTabStateArchiving)?
+    /// The pictures of open tabs that tab cards draw after a relaunch, which
+    /// every standard window shares.
+    let tabPictureArchive: MobileTabPictureArchive?
     let windowLayouts: BrowserWindowLayouts
     let startupBehavior: StartupBehavior
     let automaticallyPresentsOnboarding: Bool
@@ -81,6 +92,10 @@ private final class BrowserMobileApplication {
         // defaults, carried once; the link preferences come first, since every
         // window's store reads them.
         BrowserDeviceAppearanceStore.shared.adopt(into: core, environment: launchEnvironment)
+        // The bar and the wide window's layout: the ones the person arranged,
+        // or Crest's own.
+        _ = try? core.send(AdoptBarLayout())
+        _ = try? core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.folds))
         let legacyDevice = BrowserLegacyDeviceDefaults.read(for: launchEnvironment)
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page preferences come next, since every page reads them.
@@ -113,7 +128,13 @@ private final class BrowserMobileApplication {
         // An isolated launch keeps its engine session state behind the same
         // boundary as Crest's browser-session and sync owners.
         let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
-        let mediaSessions = BrowserMediaSessionStore()
+        let tabPictureArchive = MobileTabPictureFiles.forLaunch(launchEnvironment).map { files in
+            MobileTabPictureArchive(browser: browser, files: files) { MobileTabCardPictures.areShown }
+        }
+        core.engines.webKit?.siteDataCleared = { [weak tabPictureArchive] profileID, hosts in
+            tabPictureArchive?.forgetPictures(ofProfile: profileID, on: hosts)
+        }
+        let mediaSessions = BrowserMediaSessionStore(core: core)
         let sidebarWidgetPreferences = BrowserSidebarWidgetPreferenceStore.launch(
             environment: launchEnvironment
         )
@@ -137,10 +158,12 @@ private final class BrowserMobileApplication {
             window: browser, usesEphemeralWebsiteDataStores: usesIsolatedLaunch,
             permissionCenter: permissionCenter,
             mediaSessionStore: mediaSessions, downloads: downloads, tabStateArchive: tabStateArchive,
-            spaceAccess: spaceAccess, transientBrowsing: transientBrowsing)
+            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing)
 
         self.browser = browser
         self.cloudSync = cloudSync
+        let cloudSyncLifecycle = MobileCloudSyncLifecycle(cloudSync: cloudSync, core: core)
+        self.cloudSyncLifecycle = cloudSyncLifecycle
         filterLists = BrowserFilterListUpdater(core: core)
         // The device store keeps whether setup was completed here, carried
         // once from what an older release kept in its defaults.
@@ -160,13 +183,15 @@ private final class BrowserMobileApplication {
         // A hardware keyboard on iPad reads the same rebindable command table
         // the Mac menu bar does, composed exactly the way the Mac composes it.
         shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
+        catalogWords = BrowserCatalogWords(core: core)
         self.permissionCenter = permissionCenter
-        let pageStoreRegistry = MobileBrowserPageStoreRegistry(primary: pages)
+        let pageStoreRegistry = MobileBrowserPageStoreRegistry(primary: pages, tabPictureArchive: tabPictureArchive)
         self.pageStoreRegistry = pageStoreRegistry
         self.mediaSessions = mediaSessions
         self.downloads = downloads
         self.privateDownloads = privateDownloads
         self.tabStateArchive = tabStateArchive
+        self.tabPictureArchive = tabPictureArchive
         if usesIsolatedLaunch {
             windowLayouts = BrowserWindowLayouts(
                 defaults: launchEnvironment.persistentIsolationID.flatMap {
@@ -180,6 +205,8 @@ private final class BrowserMobileApplication {
         // one of them will show.
         windowLayouts.adoptLegacyRecords(into: core)
         browser.sweepAtLaunch()
+        // Pictures an earlier run left of tabs that are gone go now.
+        tabPictureArchive?.follow()
         automaticallyPresentsOnboarding =
             MobileBrowserWindowScene
             .presentsOnboardingAutomatically(
@@ -202,7 +229,9 @@ private final class BrowserMobileApplication {
             permissionCenter: permissionCenter,
             pageStoreRegistry: pageStoreRegistry,
             spaceAccess: spaceAccess,
+            cloudSyncLifecycle: cloudSyncLifecycle,
             tabStateArchive: tabStateArchive,
+            tabPictureArchive: tabPictureArchive,
             windowLayouts: windowLayouts,
             startupBehavior: startupBehavior,
             memoryPressure: memoryPressure,
@@ -223,6 +252,7 @@ private final class BrowserMobileApplication {
             sidebarWidgets
         )
         .environment(\.filterListUpdater, filterLists)
+        .modifier(MobileCommandKeys(shortcuts: shortcuts))
         .task {
             self.browser.family.configureSpaceDataCleanup(self.pageStoreRegistry, from: self.browser)
             self.filterLists.start()

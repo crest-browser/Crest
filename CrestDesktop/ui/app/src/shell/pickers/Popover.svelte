@@ -21,6 +21,10 @@
     style:left="{model.place.left}px"
     style:top="{model.place.top}px"
     style:transform-origin={arrow?.origin}
+    style:border-top-left-radius={arrow?.corners.topLeft}
+    style:border-top-right-radius={arrow?.corners.topRight}
+    style:border-bottom-left-radius={arrow?.corners.bottomLeft}
+    style:border-bottom-right-radius={arrow?.corners.bottomRight}
     transition:Presence.surface|global={model.presence}
     {@attach model.mount}
 >

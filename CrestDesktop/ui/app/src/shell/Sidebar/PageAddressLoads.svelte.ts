@@ -1,7 +1,8 @@
 import { getContext, setContext } from "svelte";
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
 import {
+    DesignMotion,
     EnginePresentationResponder,
     type PageContentPainted,
     type PageLoadingChanged,
@@ -39,7 +40,9 @@ export class PageAddressLoads extends EnginePresentationResponder {
 
     private readonly loads = new SvelteMap<string, PageLoad>();
     private readonly starting = new Set<string>();
+    private readonly committed = new SvelteSet<string>();
     private readonly painted = new SvelteMap<string, boolean>();
+    private readonly paintWaits = new Map<string, ReturnType<typeof setTimeout>>();
 
     // #endregion
 
@@ -48,6 +51,10 @@ export class PageAddressLoads extends EnginePresentationResponder {
     public constructor() {
         super();
         setContext(PageAddressLoads.context, this);
+        $effect(() => () => {
+            for (const wait of this.paintWaits.values()) clearTimeout(wait);
+            this.paintWaits.clear();
+        });
     }
 
     // #endregion
@@ -60,15 +67,32 @@ export class PageAddressLoads extends EnginePresentationResponder {
 
     /** The Mac fills at least the leading edge while a navigation is in progress. */
     public fill(page: PageState): number {
-        const load = this.loads.get(page.id);
-        const loading = load?.active ?? page.live.isLoading;
-        return loading ? Math.max(PageAddressLoads.minimumFill, load?.progress ?? 0) : 0;
+        return this.isLoading(page) ? this.progress(page.id) : 0;
+    }
+
+    /** The latest determinate fill, including between load end and first paint. */
+    public progress(pageId: string): number {
+        return Math.max(PageAddressLoads.minimumFill, this.loads.get(pageId)?.progress ?? 0);
     }
 
     /** A new embed waits for first paint or load end, and a resident page stays revealed. */
     public reveals(page: PageState): boolean {
-        const load = this.loads.get(page.id);
-        return !(load?.active ?? page.live.isLoading) || (this.painted.get(page.id) === true && !!page.live.url);
+        return !this.isLoading(page) || (this.hasPainted(page.id) && !!page.live.url);
+    }
+
+    /** Whether the engine page painted or had its full first-paint window to draw. */
+    public hasPainted(pageId: string): boolean {
+        return this.painted.get(pageId) === true;
+    }
+
+    /** The engine has committed a document, which a provisional address cannot establish. */
+    public hasCommitted(pageId: string): boolean {
+        return this.committed.has(pageId);
+    }
+
+    /** A start report can arrive before the core publishes the new navigation. */
+    public isLoading(page: PageState): boolean {
+        return this.loads.get(page.id)?.active ?? page.live.isLoading;
     }
 
     // #endregion
@@ -85,7 +109,17 @@ export class PageAddressLoads extends EnginePresentationResponder {
     }
 
     public override pageNavigationCommitted(report: PageNavigationCommitted): void {
-        this.setLoading(report.pageId, report.isLoading);
+        const { pageId, isLoading } = report;
+        this.setLoading(pageId, isLoading);
+        if (this.committed.has(pageId)) return;
+        this.committed.add(pageId);
+        // A committed empty page may never report contentful paint, as in BrowserPage.awaitFirstPaint.
+        if (!this.hasPainted(pageId)) {
+            this.paintWaits.set(
+                pageId,
+                setTimeout(() => this.notePaint(pageId), DesignMotion.pageFirstPaintWaitMilliseconds),
+            );
+        }
     }
 
     public override pageLoadProgressed(report: PageLoadProgressed): void {
@@ -106,7 +140,7 @@ export class PageAddressLoads extends EnginePresentationResponder {
     }
 
     public override pageContentPainted(report: PageContentPainted): void {
-        this.painted.set(report.pageId, true);
+        this.notePaint(report.pageId);
     }
 
     public override pageRendererGone(report: PageRendererGone): void {
@@ -122,16 +156,29 @@ export class PageAddressLoads extends EnginePresentationResponder {
     }
 
     private setLoading(pageId: string, loading: boolean): void {
-        if (loading && this.loads.get(pageId)?.active) return;
+        const previous = this.loads.get(pageId);
+        if (loading && previous?.active) return;
         const initial = this.starting.delete(pageId);
-        const progress = loading && initial ? PageAddressLoads.initialEngineProgress : 0;
+        const progress = loading ? (initial ? PageAddressLoads.initialEngineProgress : 0) : (previous?.progress ?? 0);
         this.loads.set(pageId, { active: loading, progress });
     }
 
     private forget(pageId: string): void {
+        this.cancelPaintWait(pageId);
         this.starting.delete(pageId);
+        this.committed.delete(pageId);
         this.painted.delete(pageId);
         this.loads.delete(pageId);
+    }
+
+    private notePaint(pageId: string): void {
+        this.cancelPaintWait(pageId);
+        this.painted.set(pageId, true);
+    }
+
+    private cancelPaintWait(pageId: string): void {
+        clearTimeout(this.paintWaits.get(pageId));
+        this.paintWaits.delete(pageId);
     }
 
     // #endregion

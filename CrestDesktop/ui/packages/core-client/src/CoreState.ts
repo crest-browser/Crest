@@ -6,6 +6,7 @@ import {
     type DeviceAppearance,
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
+    type DownloadRowPresentation,
     type DownloadState,
     type EngineRoster,
     type ExtensionInstallAsked,
@@ -14,6 +15,8 @@ import {
     type InstalledExtension,
     type LinkPreferences,
     type OfferedWindowAdopted,
+    type PagePreferences,
+    PagePreferencesStatics,
     type PageState,
     type PermissionAsked,
     type ScriptDialogAsked,
@@ -24,9 +27,12 @@ import {
     type SetupFlowState,
     type ShortcutsChanged,
     type SiteContentBlocking,
+    type SiteControlExtensionOrder,
+    SiteControlExtensionOrderStatics,
     type SitePermissionRecordState,
     type SpaceDeletionState,
     type SpaceDownloadPreferences,
+    type SpaceGroupState,
     type SpaceLockChanged,
     type SpaceState,
     type TransientPagePromoted,
@@ -51,6 +57,8 @@ export interface WorkspaceModel {
     readonly appPreferences: AppPreferences;
     /** The Spaces whose deletion began and hasn't finished, which a launch carries on. */
     readonly spaceDeletions: readonly SpaceDeletionState[];
+    /** The groups the Spaces form, in order, as the core forms them. */
+    readonly spaceGroups: readonly SpaceGroupState[];
 }
 
 /** A question about a page that waits on the person until the core settles it. */
@@ -72,17 +80,23 @@ export class CoreState {
     public workspaces = new Map<string, WorkspaceModel>();
     public windows = new Map<string, WindowState>();
     public pages = new Map<string, PageState>();
+    /** The device's page preferences, as last published by the core. */
+    public pagePreferences: PagePreferences = PagePreferencesStatics.default;
+    /** Advances when the core changes a site's saved zoom. */
+    public siteZoomRevision = 0;
     /**
      * Each Space's access as the core last published it, by Space: whether
      * this process holds the grant that shows it, and whether a request to
-     * unlock it waits on the device's owner. A Space that asks for
-     * authentication and has none here is locked.
+     * unlock it waits on the device's owner. Whether a Space is locked is on
+     * the Space.
      */
     public spaceAccess = new Map<string, SpaceLockChanged>();
     /** The questions about pages that wait on the person, by prompt, in the order asked. */
     public prompts = new Map<string, PagePrompt>();
     /** Every profile's downloads, in the core's order, newest first. */
     public downloads: readonly DownloadState[] = [];
+    /** What each download's row shows, by download, as the core last published it. */
+    public downloadRows = new Map<string, DownloadRowPresentation>();
     /** The risky downloads that wait on the person's approval, by prompt, in the order asked. */
     public downloadApprovalPrompts = new Map<string, DownloadApprovalAsked>();
     /** The downloads that wait for a place for their file, by prompt, in the order asked. */
@@ -98,6 +112,8 @@ export class CoreState {
     public links: LinkPreferences | null = null;
     /** How Crest looks on this device, as the core last published it, or null before it has. */
     public appearance: DeviceAppearance | null = null;
+    /** The order the person keeps extensions in among Site Controls' tiles on this device. */
+    public siteControlExtensionOrder: SiteControlExtensionOrder = SiteControlExtensionOrderStatics.empty;
     /** Advances with every change to any Space's site permission choices, which the core answers by question. */
     public sitePermissionRevision = 0;
     /** The extensions each profile's engine lists, by profile, as the core last published them. */
@@ -191,6 +207,13 @@ export class CoreState {
         return this.workspaces.get(workspaceId)?.spaces.get(spaceId);
     }
 
+    /** The group a Space belongs to, or undefined for one being deleted that leads no group. */
+    public spaceGroup(workspaceId: string, spaceId: string): SpaceGroupState | undefined {
+        return this.workspaces
+            .get(workspaceId)
+            ?.spaceGroups.find((group) => group.members.some((member) => member.spaceId === spaceId));
+    }
+
     /** Keeps whether the deletion `requestId` erased everything, and counts it as ended. */
     public endDeletion(requestId: string, deleted: boolean): void {
         this.deletions.set(requestId, deleted);
@@ -217,6 +240,7 @@ export class CoreState {
             defaultSpaceId: session.defaultSpaceId,
             appPreferences: session.appPreferences ?? AppPreferencesStatics.default,
             spaceDeletions: session.spaceDeletions,
+            spaceGroups: session.spaceGroups,
         });
     }
 

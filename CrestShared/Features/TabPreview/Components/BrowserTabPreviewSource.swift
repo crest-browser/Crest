@@ -4,10 +4,9 @@ import SwiftUI
 /// sidebar row, pinned tile or folder, and where it sits, so the window can
 /// show its card beside the sidebar.
 ///
-/// It reports only while the window draws cards, the preference is on, the
-/// shell has a pointer and nothing is being dragged. The frame is measured
-/// only while the row is rested on, so a scrolling list measures nothing for
-/// the rows the pointer isn't on.
+/// It reports only for the current unlocked Space, while the window draws
+/// cards, the preference is on, the shell has a pointer and nothing is being
+/// dragged. The frame is measured only while the row is rested on.
 struct BrowserTabPreviewSource: ViewModifier {
     // MARK: - Variables
 
@@ -19,6 +18,7 @@ struct BrowserTabPreviewSource: ViewModifier {
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
     @Environment(\.browserTabPreviewState) private var previewOverride
+    @Environment(\.browserTabPreviewStandsInBar) private var standsInBar
     @State private var internalPointerOver = false
     /// The tab or folder as it was reported entered, until it is reported
     /// left.
@@ -33,17 +33,19 @@ struct BrowserTabPreviewSource: ViewModifier {
     private var preview: BrowserTabPreviewState? { previewOverride ?? sidebarInteraction?.tabPreview }
 
     /// Whether the pointer or the keyboard rests on the row while it may be
-    /// previewed.
+    /// previewed. Checking pointer/keyboard rest first keeps non-hovered rows
+    /// from observing drag and preview state across every scroll frame.
     private var isRested: Bool {
-        guard let preview, preview.isHosted, preview.isSidebarShown, let context, context.capabilities.supportsHover,
-            subject.isTurnedOn, !isDragging
+        guard let context else { return false }
+        guard isPointerOver || isKeyboardFocused(in: context) else { return false }
+        guard let preview, preview.isHosted, preview.isSidebarShown, context.capabilities.supportsHover,
+            subject.isTurnedOn, !isDragging, context.isCurrentAndUnlocked
         else { return false }
-        return isPointerOver || isKeyboardFocused(in: context)
+        return true
     }
 
     private var isDragging: Bool {
-        guard let sidebarInteraction else { return false }
-        return sidebarInteraction.tabDragState.item != nil || sidebarInteraction.sidebarReorderState.hasLiftInFlight
+        sidebarInteraction?.sidebarReorderState.hasLiftInFlight == true
     }
 
     /// Whether the keyboard's focus, rather than the pointer, rests on the row.
@@ -84,12 +86,13 @@ struct BrowserTabPreviewSource: ViewModifier {
             .onDisappear { leave() }
     }
 
-    /// Whether the arrow keys moved a selection's focus onto the row. A plain
-    /// click focuses what it opens too, but the keys move the focus only
-    /// through a selection a Command- or Shift-click began.
+    /// Whether the arrow keys moved a selection's focus onto the row. A row
+    /// that joined the selection by a click or an accessibility action has its
+    /// focus too, with nothing resting on it once the pointer has gone.
     private func isKeyboardFocused(in context: BrowserSidebarListContext) -> Bool {
         let selection = context.browser.tabMultiSelection
-        return selection.isEngaged && selection.ownsKeyboardFocus && selection.focusedItem == subject.item
+        return selection.isEngaged && selection.ownsKeyboardFocus && selection.isFocusMovedByKeys
+            && selection.focusedItem == subject.item
     }
 
     // MARK: - Actions - Reporting
@@ -101,6 +104,7 @@ struct BrowserTabPreviewSource: ViewModifier {
         guard isRested, let preview, let context, !frame.isEmpty else { return }
         var target = BrowserTabPreviewTarget(subject: subject, context: context, frame: frame)
         target.isRestedByPointer = !isRestedByKeyboard
+        target.standsInBar = standsInBar
         if entered == target.key {
             preview.move(target)
         } else {
@@ -121,6 +125,9 @@ extension EnvironmentValues {
     /// The preview the rows under this view report to in place of their
     /// window's, as a folder card's rows report to that card's own.
     @Entry var browserTabPreviewState: BrowserTabPreviewState? = nil
+    /// Whether the rows and tiles here stand in a bar along the page's top
+    /// or bottom, whose cards open off the bar.
+    @Entry var browserTabPreviewStandsInBar = false
 }
 
 extension View {

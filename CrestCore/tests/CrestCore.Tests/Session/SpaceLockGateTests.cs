@@ -9,27 +9,19 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static JsonNode GuardedSession(bool withOpenSecondSpace = false) {
-        var session = SavedSession().Document["session"]!;
-        session["spaces"]![0]!["accessPolicy"] = "deviceOwnerAuthentication";
-        if (withOpenSecondSpace)
-            session["spaces"]!.AsArray().Add(SavedSession().Document["session"]!["spaces"]![0]!.DeepClone());
-        return session;
-    }
-    private static SpaceAccessAssignment Identity(JsonNode session) => new(
-        Guid.Parse(session["spaces"]![0]!["id"]!["rawValue"]!.GetValue<string>()),
-        Guid.Parse(session["spaces"]![0]!["profile"]!["id"]!.GetValue<string>()));
+public sealed class SpaceLockGateTests {
     private static void Grant(SpaceAccessAuthority access, SpaceAccessAssignment identity) {
         var request = Guid.NewGuid();
         Assert.Equal([identity], access.Begin([identity], true, request));
         access.Finish(identity.Space, request, authenticated: true);
     }
-
-    private static void Unlock(Func<Intent, IReadOnlyList<Change>> send, Guid workspace, Guid space) =>
-        TestGrants.Unlock(send, workspace, space);
 
     [Fact]
     public void LockedSpaceCommandsAreRejectedBeforePreparationUntilAGrantExistsAndAgainAfterRelocking() {
@@ -122,6 +114,25 @@ public sealed partial class BrowserContractsTests {
         device.Send(new RenameTab(device.Workspace, open.Id, open.Tabs[0].Id, "Open"));
         // A policy this build has never heard of reads as guarded.
         Assert.True((guarded.Settings with { AccessPolicy = (SpaceAccessPolicy)99 }).RequiresAuthentication);
+    }
+
+    [Fact]
+    public void PreviewAccessRequiresTheGrantUntilTheSpaceRelocks() {
+        using var device = new TestDevice(GuardedSession(withOpenSecondSpace: true));
+        var (guarded, open) = (device.Authority.Current.Spaces[0], device.Authority.Current.Spaces[1]);
+        var preview = new CanPreviewSpace(device.Workspace, guarded.Id);
+
+        Assert.True(device.Query(new CanPreviewSpace(device.Workspace, open.Id)));
+        Assert.False(device.Query(preview));
+
+        var request = Guid.NewGuid();
+        device.Send(new BeginUnlockingSpace(device.Workspace, guarded.Id, request));
+        Assert.False(device.Query(preview));
+        device.Send(new FinishUnlockingSpace(guarded.Id, request, Authenticated: true));
+        Assert.True(device.Query(preview));
+
+        device.Send(new LockSpace(guarded.Id));
+        Assert.False(device.Query(preview));
     }
 
     /// A Space as the stored format writes it, byte for byte.

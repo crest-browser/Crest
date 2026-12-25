@@ -209,6 +209,22 @@ final class ChromiumExtensionStore {
         observeChanges(of: page.profileID)
         return page.extensions
     }
+    /// The actions `page` offers in Site Controls, in the order the person
+    /// left them there: those this device ordered first, then the rest by
+    /// name.
+    func siteControlActions(for page: ChromiumNativePage) -> [BrowserExtensionActionPresentation] {
+        let actions = actions(for: page)
+        guard let order = core?.state.siteControlExtensionOrder.extensionIDs, !order.isEmpty else { return actions }
+        let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return actions.enumerated()
+            .sorted { (rank[$0.element.id] ?? .max, $0.offset) < (rank[$1.element.id] ?? .max, $1.offset) }
+            .map(\.element)
+    }
+    /// Keeps `extensionIDs` in this order among Site Controls' tiles, as the
+    /// person left them.
+    func arrangeSiteControlActions(_ extensionIDs: [String]) {
+        send(ArrangeSiteControlExtensions(extensionIDs: extensionIDs))
+    }
     /// The pinned actions of a Space's own toolbar row, in the order the
     /// person left them.
     ///
@@ -376,15 +392,18 @@ final class ChromiumExtensionStore {
     /// - Parameter closeSource: Closes the surface the menu opened over, such
     ///   as Site Controls, before an item that leads somewhere else runs. The
     ///   surface stays open while the menu shows and when it is dismissed.
+    /// - Parameter mayAct: Asked again when an item is chosen, which can be
+    ///   long after the menu opened: an item runs only while it says so.
     func presentMenu(
         _ action: BrowserExtensionActionPresentation, space: BrowserSpaceIdentity,
         anchor: BrowserExtensionPopupAnchor?,
         openSidePanel: (@MainActor () -> Void)? = nil,
-        closeSource: (() -> Void)? = nil
+        closeSource: (() -> Void)? = nil,
+        mayAct: @escaping () -> Bool = { true }
     ) {
         let menu = NSMenu(title: action.displayName)
         menu.autoenablesItems = false
-        let handler = ExtensionMenuHandler(closeSource: closeSource)
+        let handler = ExtensionMenuHandler(closeSource: closeSource, mayAct: mayAct)
         let record = installedRecord(action.id, in: space)
         // The core decides whether the Space's extensions may change: a
         // private window's never do, so only the navigation verbs are offered
@@ -720,10 +739,12 @@ extension ChromiumExtensionStore: BrowserImportedExtensionInstalling {}
 /// outlive the menu's tracking loop.
 @MainActor private final class ExtensionMenuHandler: NSObject {
     private let closeSource: (() -> Void)?
+    private let mayAct: () -> Bool
     private var handlers: [() -> Void] = []
 
-    init(closeSource: (() -> Void)?) {
+    init(closeSource: (() -> Void)?, mayAct: @escaping () -> Bool) {
         self.closeSource = closeSource
+        self.mayAct = mayAct
     }
 
     /// - Parameter symbol: The SF Symbol the row shows beside its title.
@@ -733,7 +754,7 @@ extension ChromiumExtensionStore: BrowserImportedExtensionInstalling {}
         _ title: String, symbol: String, keepsSource: Bool = false, perform: @escaping () -> Void
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: #selector(invoke(_:)), keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.show(symbol: symbol)
         item.target = self
         item.isEnabled = true
         item.tag = handlers.count
@@ -751,7 +772,7 @@ extension ChromiumExtensionStore: BrowserImportedExtensionInstalling {}
         return item
     }
     @objc private func invoke(_ sender: NSMenuItem) {
-        guard handlers.indices.contains(sender.tag) else { return }
+        guard handlers.indices.contains(sender.tag), mayAct() else { return }
         handlers[sender.tag]()
     }
 }

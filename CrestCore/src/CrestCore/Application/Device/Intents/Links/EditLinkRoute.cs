@@ -7,8 +7,8 @@ namespace CrestCore.Contracts;
 /// field with a stale copy. Refused with `UnknownLinkRoute`, with
 /// `InvalidLinkRouteEdit` unless exactly one field is given, and with
 /// `LinkPatternTooLong` past `MaximumPatternLength`.
-public sealed record EditLinkRoute(Guid RouteId, bool? IsEnabled, LinkRouteMatch? Match, string? Pattern, Guid? DestinationSpaceId)
-    : LinkIntent {
+public sealed record EditLinkRoute(Guid RouteId, bool? IsEnabled, LinkRouteMatch? Match, string? Pattern, Guid? DestinationSpaceId,
+    bool? IncludesInternalLinks = null) : LinkIntent {
     #region Static Variables
 
     public const int MaximumPatternLength = 2048;
@@ -17,7 +17,7 @@ public sealed record EditLinkRoute(Guid RouteId, bool? IsEnabled, LinkRouteMatch
 
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseLinks(turn.Changes, links => links.Editing(this));
 
     #endregion

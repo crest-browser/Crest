@@ -13,11 +13,11 @@ public sealed partial class Palette {
     /// The rows the text runs: the address it opens, when it names one, then
     /// the search it runs with the Space's engine, or only that search when it
     /// names no address; none when nothing was typed or the text names nothing
-    /// loadable. An address the Space knows under another spelling, such as
-    /// with `www.`, opens the way the Space knows it, in the scheme the person
-    /// typed when they typed one, and always with the fragment they typed, or
-    /// none. Only a site typed without a scheme that the Space doesn't know
-    /// falls back to http when its https address can't be reached.
+    /// loadable. The Space may supply its known spelling when the person
+    /// omits `www.`. A typed `www.` host keeps the address as entered, borrowing
+    /// only a missing scheme from a known address on that host. Every address
+    /// keeps the fragment the person typed, or none. Only an unknown site
+    /// typed without a scheme can fall back from https to http.
     private IReadOnlyList<PaletteRow> Intents(PaletteQuery query) {
         if (query.IsEmpty) return [];
         AddressResolution? resolution;
@@ -29,10 +29,14 @@ public sealed partial class Palette {
         if (resolution is null || !Uri.TryCreate(resolution.Url, UriKind.Absolute, out var url)) return [];
         if (resolution.SearchQuery is { } searched) return [Searching(searched, resolution.Url)];
         bool typedScheme = Uri.TryCreate(query.Text, UriKind.Absolute, out var typed) && WebScheme.Named(typed.Scheme) is not null;
-        string? known = Known(resolution.Url, typedScheme ? url.Scheme : null);
-        string address = known is null ? resolution.Url : WithFragment(known, resolution.Url);
-        string host = url.Host.Length > 0 ? PaletteMemory.WithoutWww(url.Host) : resolution.Url;
-        return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {host}", address, address: address,
+        bool typedWww = url.Host.StartsWith(WebAddress.WorldWideWeb, StringComparison.OrdinalIgnoreCase);
+        string? known = Known(resolution.Url, typedScheme ? url.Scheme : null, typedWww ? url.Host : null);
+        string address = resolution.Url;
+        if (known is not null) {
+            if (!typedWww) address = WithFragment(known, address);
+            else if (!typedScheme) address = known[..known.IndexOf(':')] + address[url.Scheme.Length..];
+        }
+        return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", address, address: address,
                 httpFallback: known is null ? resolution.HttpFallback : null),
             Searching(query.Text, context.Search.Search(query.Text))];
     }
@@ -41,16 +45,28 @@ public sealed partial class Palette {
         Searching(PaletteRowKind.Search, context.Search.Kind.RowTitle(context.Search.Title), text, address, context.Search);
 
     /// The address the Space knows for the same place as `url`: an open or
-    /// kept tab's, else history's; null when it knows none. Only an address
-    /// in `scheme`, the one the person typed, is the same place when they
-    /// typed one, so a typed `http://` never opens a known `https://` page.
-    private string? Known(string url, string? scheme) {
+    /// kept tab's, else history's; null when it knows none. When supplied,
+    /// `scheme` and `host` must match what the person typed.
+    private string? Known(string url, string? scheme, string? host) {
         if (context.Space is not { } space || PaletteMemory.Place(url) is not { } place) return null;
-        bool Same(string known) => PaletteMemory.Place(known) == place
-            && (scheme is null || Uri.TryCreate(known, UriKind.Absolute, out var parsed) && parsed.Scheme == scheme);
-        foreach (var tab in space.Tabs)
-            if ((tab.SavedAddress ?? tab.Url) is { } known && Same(known)) return known;
-        return space.History.Take(HistoryFinder.Scan).FirstOrDefault(entry => Same(entry.Url))?.Url;
+        bool Same(string known, string? knownPlace) => knownPlace == place
+            && (scheme is null && host is null || Uri.TryCreate(known, UriKind.Absolute, out var parsed)
+                && (scheme is null || parsed.Scheme == scheme)
+                && (host is null || string.Equals(parsed.Host, host, StringComparison.OrdinalIgnoreCase)));
+        var tabs = context.Tabs;
+        for (int i = 0; i < space.Tabs.Count; i++) {
+            var tab = space.Tabs[i];
+            if ((tab.SavedAddress ?? tab.Url) is { } known && Same(known, tabs is not null ? tabs.SavedOrUrlPlace(i) : PaletteMemory.Place(known)))
+                return known;
+        }
+        var places = context.History?.ScanPlaces(HistoryFinder.Scan);
+        int count = Math.Min(HistoryFinder.Scan, space.History.Count);
+        for (int i = 0; i < count; i++) {
+            var entry = space.History[i];
+            string? entryPlace = places is not null && i < places.Count ? places[i] : PaletteMemory.Place(entry.Url);
+            if (Same(entry.Url, entryPlace)) return entry.Url;
+        }
+        return null;
     }
 
     /// `known`, the Space's spelling of the page the person typed as `typed`,
@@ -93,7 +109,7 @@ public sealed partial class Palette {
     private string? SuggestionAddress(string text) {
         string trimmed = text.Trim();
         if (trimmed.Length == 0 || trimmed.Length > MaximumSuggestionLength || context.IsPrivate || context.Space is null || !context.Suggests
-            || !Preferences.Offers(PaletteSource.Suggestions))
+            || !Preferences.Offers(PaletteSource.Suggestions) || AddressResolution.CanHandOff(trimmed))
             return null;
         return context.Search.Suggest(text);
     }
@@ -142,7 +158,7 @@ public sealed partial class Palette {
                 : candidate.Visits * Math.Pow(2, -(context.Now - candidate.Date).TotalDays / PaletteMemory.HalfLifeDays);
         }
         foreach (var candidate in CompletionCandidates()) {
-            if (!Completes(candidate) || candidate.Completing(typed) is not { } match) continue;
+            if (candidate.Completing(typed) is not { } match || !Completes(candidate)) continue;
             if (string.Equals(match.Text, typed.Text, StringComparison.OrdinalIgnoreCase)) return null;
             if (best is null || match.Outranks(best, Use)) best = match;
         }
@@ -159,18 +175,13 @@ public sealed partial class Palette {
     /// a history address the person typed or used heavily before memory began.
     private bool Completes(AddressCandidate candidate) {
         if (candidate.Source != AddressCandidate.HistorySource) return true;
-        if (context.Memory.WasTyped(candidate.Authority, context.Now)) return true;
+        if (context.Memory.WasTypedFolded(candidate.FoldedAuthority, context.Now)) return true;
         return candidate.Visits >= 4 && candidate.FirstVisited is { } first && first < context.Memory.Since;
     }
 
     private IEnumerable<AddressCandidate> CompletionCandidates() {
-        foreach (var tab in context.Space!.Tabs.Where(tab => !tab.IsStartPage)) {
-            int source = tab.Placement.IsDurable ? AddressCandidate.SavedTabSource : AddressCandidate.OpenTabSource;
-            if (tab.Url is { } url && AddressCandidate.Of(url, source, tab.LastActivatedAt, visits: 0) is { } shown) yield return shown;
-            if (tab.SavedAddress is { } saved
-                && AddressCandidate.Of(saved, AddressCandidate.SavedTabSource, tab.LastActivatedAt, visits: 0) is { } kept)
-                yield return kept;
-        }
+        if (context.Tabs is { } tabs)
+            foreach (var candidate in tabs.CompletionCandidates()) yield return candidate;
         foreach (var candidate in context.History!.Candidates()) yield return candidate;
     }
 

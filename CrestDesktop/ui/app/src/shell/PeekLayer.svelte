@@ -5,15 +5,20 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PeekLabel, SettingsSection } from "@crest/contracts";
+    import { FixedShortcut, PeekLabel, SettingsSection } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
     import LinkHoverPreview from "./LinkHoverPreview.svelte";
+    import PageHistorySwipeIndicator from "./PageHistorySwipeIndicator.svelte";
+    import PageLoadingCover from "./PageLoadingCover.svelte";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
     import { SurfaceFocus } from "./SurfaceFocus";
+    import { WindowCommands } from "./WindowCommands";
 
     const props: PeekLayerProps = $props();
     const model = new PeekLayerModel(
@@ -21,15 +26,36 @@
         EmbeddedPageSurfaces.shared,
     );
     const space = $derived(model.space);
+    const swipe = $derived(props.session.historySwipes.forPage(props.peek.pageId));
+    const commands = untrack(() => WindowCommands.of(props.session)?.context);
     const stackEntrance = model.motion.enter;
     const stackExit = model.motion.leave;
+    const interactive = $derived(!props.hidden && !props.blocked && !model.isPulling);
 </script>
+
+{#snippet embedded()}
+    <embed
+        bind:this={model.element}
+        class="page-frame"
+        class:page-frame-fullscreen={model.isFullscreen}
+        type="application/x-chromium-surface-embed"
+        data-content-id={model.content}
+        data-allow-pinch-zoom=""
+        tabindex={0}
+        aria-label={SettingsSection.peek.title}
+        style:opacity={model.canReveal ? 1 : 0}
+    />
+    {#if swipe}
+        <PageHistorySwipeIndicator feedback={swipe} />
+    {/if}
+{/snippet}
 
 <div
     class="peek-layer"
     class:hidden={props.hidden || model.unpicturedHandoff}
-    inert={props.hidden}
-    aria-hidden={props.hidden || undefined}
+    class:pulling={model.isPulling}
+    inert={!interactive}
+    aria-hidden={!interactive || undefined}
 >
     <div
         class="peek-scrim"
@@ -41,9 +67,9 @@
         bind:this={model.stack}
         class="peek-stack"
         role="dialog"
-        aria-modal={!props.hidden || undefined}
+        aria-modal={interactive || undefined}
         tabindex="-1"
-        {@attach !props.hidden ? SurfaceFocus.hold(true, ".peek-close") : undefined}
+        {@attach interactive ? SurfaceFocus.hold(true, ".peek-close") : undefined}
         aria-label={model.sourceLabel}
         onkeydown={(event) => model.keyDown(event)}
         style:--peek-share={model.share}
@@ -54,8 +80,8 @@
             <button
                 class="peek-close"
                 aria-label={PeekLabel.close.text}
-                title={PeekLabel.closeHelp.text}
                 onclick={() => model.close()}
+                {@attach CommandTooltip.of(() => ({ fixed: FixedShortcut.closePeek, title: PeekLabel.close.text }))}
             >
                 <SymbolIcon name="xmark" size={glyphs.toolbar.size} strokeWidth={glyphs.toolbar.strokeWidth} />
             </button>
@@ -69,8 +95,8 @@
                     class="peek-open-in"
                     aria-label={PeekLabel.openIn.text}
                     {...{ "aria-description": model.destination }}
-                    title={model.destinationHelp}
                     onclick={() => model.openIn()}
+                    {@attach CommandTooltip.of(() => ({ title: model.destinationHelp }))}
                 >
                     {#if space}
                         <SpaceIdentityIcon
@@ -78,6 +104,7 @@
                             branding={space.settings.look}
                             paint={space.settings.paint}
                             size={22}
+                            takesTextColor
                         />
                     {:else}
                         <SymbolIcon name="square.grid.2x2" size={glyphs.toolbar.size} />
@@ -90,8 +117,8 @@
                     aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
-                    title={PeekLabel.openInAnotherSpace.text}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
+                    {@attach CommandTooltip.of(() => ({ title: PeekLabel.openInAnotherSpace.text }))}
                 >
                     <SymbolIcon
                         name="chevron.down"
@@ -102,25 +129,21 @@
             </div>
         </div>
         <div bind:this={model.card} class="peek-card" inert={model.isPromoting}>
-            {#if model.guest}
-                <div class="peek-loading">
-                    {#if model.loadingStatus}
-                        <div class="peek-loading-status" role="status">
-                            <span class="peek-spinner" aria-hidden="true"></span>
-                            {model.loadingStatus}
-                        </div>
-                    {/if}
-                </div>
-            {/if}
             {#if model.content && model.atRest && !model.handedOff}
-                <embed
-                    bind:this={model.element}
-                    class="page-frame"
-                    type="application/x-chromium-surface-embed"
-                    data-content-id={model.content}
-                    tabindex={0}
-                    aria-label={SettingsSection.peek.title}
-                />
+                {#if commands}
+                    {#key props.peek.pageId}
+                        <DeveloperPage
+                            session={props.session}
+                            pageId={props.peek.pageId}
+                            active={!props.hidden && !model.isPromoting}
+                            {commands}
+                            menus={props.menus}
+                            surface={embedded}
+                        />
+                    {/key}
+                {:else}
+                    {@render embedded()}
+                {/if}
             {:else}
                 {#if model.frame}
                     {#key model.frame}
@@ -134,6 +157,13 @@
                         ></iframe>
                     {/key}
                 {/if}
+            {/if}
+            {#if model.guest}
+                <PageLoadingCover
+                    session={props.session}
+                    pageId={props.peek.pageId}
+                    hidden={props.hidden || model.handedOff}
+                />
             {/if}
             {#if model.still}
                 <img class="peek-still" src={model.still} alt="" />

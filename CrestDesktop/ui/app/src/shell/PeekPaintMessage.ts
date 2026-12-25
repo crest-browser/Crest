@@ -1,13 +1,11 @@
-import type { ContentMessagePosted } from "@crest/contracts";
-
-import { firstPaintHandler } from "./peek-paint";
+import { ContentBridge, type ContentMessagePosted } from "@crest/contracts";
 
 /** The message a Peek's isolated main frame posts once it paints. */
 export class PeekPaintMessage {
     // #region Static Variables
 
     /** The first-contentful-paint notification registered by the Peek. */
-    public static readonly firstContentfulPaint = new PeekPaintMessage(firstPaintHandler, "true");
+    public static readonly firstContentfulPaint = new PeekPaintMessage(ContentBridge.firstPaint.handlerName, "true");
 
     // #endregion
 

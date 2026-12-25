@@ -1,0 +1,10 @@
+// Signs the iPhone and iPad archive for App Store Connect with the Apple
+// Distribution identity and the App Store profiles that
+// AppStoreExportOptions.plist names. Only the iOS release workflow passes this
+// file, with `xcodebuild -xcconfig`; local and Xcode builds keep automatic
+// signing. Each target finds its profile by its own name.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Apple Distribution
+PROVISIONING_PROFILE_SPECIFIER = $(CREST_APP_STORE_PROFILE_$(TARGET_NAME))
+CREST_APP_STORE_PROFILE_CrestMobile = Crest App Store
+CREST_APP_STORE_PROFILE_CrestShareExtension = Crest Share App Store
