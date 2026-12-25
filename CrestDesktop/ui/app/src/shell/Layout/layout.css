@@ -239,6 +239,39 @@
     height: 30px;
     min-height: 30px;
     margin: 0;
+    padding-inline: 9px 6px;
+}
+
+/* A folder or group in a strip is as wide as its name, then everything it shows. */
+.sidebar.across .folder-row {
+    flex: none;
+    width: auto;
+    max-width: var(--tab-chip-width);
+}
+
+.sidebar.across .tab-section[data-list-folder]:not([data-list-folder=""]) {
+    padding-bottom: 0;
+}
+
+/* A group's heading wears a folder's artwork in a strip or down a rail; in a full sidebar it is its name alone. */
+.group-row:not(:is(.sidebar.across, .sidebar.rail) .group-row) > .folder-artwork {
+    display: none;
+}
+
+/* The slot a lift makes stands beside the chip it goes before, not above it. */
+.sidebar.across :is(.sidebar-row, .split-card)::before,
+.sidebar.across .tab-section::after {
+    inset: 0 auto;
+    width: max(0px, calc(var(--sidebar-drop-room, 0px) - 2 * var(--crest-space-extraSmall)));
+    height: 100%;
+}
+
+.sidebar.across :is(.sidebar-row, .split-card)::before {
+    right: calc(100% + var(--crest-space-extraSmall));
+}
+
+.sidebar.across .tab-section::after {
+    left: calc(100% + var(--crest-space-extraSmall));
 }
 
 .sidebar.across .new-tab-row {
