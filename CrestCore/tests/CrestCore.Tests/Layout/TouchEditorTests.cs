@@ -115,6 +115,19 @@ public sealed class TouchEditorTests {
         Assert.Equal((8, 938), (Start(false), Start(true)));
     }
 
+    /// A field takes every button the tray has that stands nowhere else, those
+    /// no menu there offers among them.
+    [Fact]
+    public void AFieldOffersTheButtonsTheTrayHas() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Mobile));
+        var field = Field(Layout(app.Send(new AdoptTouchLayout(HasSystemColumn: false)))) with { Holds = [], Units = 5 };
+        var offered = app.Query(new OfferFieldButtons(WithBar(Bare(app), field), field.Id)).Sections
+            .SelectMany(section => section.Actions).Select(action => action.Command).ToList();
+        Assert.All(new[] { BrowserCommand.ReloadOrStop, BrowserCommand.ShowSiteControls, BrowserCommand.ToggleLibrary },
+            command => Assert.Contains(command, offered));
+        Assert.DoesNotContain(BrowserCommand.ListExtensions, offered);
+    }
+
     #endregion
 
     #region Actions - Aiming
