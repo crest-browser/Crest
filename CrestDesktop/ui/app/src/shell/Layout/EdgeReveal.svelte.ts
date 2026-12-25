@@ -61,6 +61,8 @@ export class EdgeReveal {
     private isPast = false;
     private pointer: Point | null = null;
     private reaching: ReturnType<typeof setTimeout> | undefined;
+    /** Whether the caption's reports are what the bar is on its way out for. */
+    private reachesByCaption = false;
     private retreating: number | null = null;
 
     /** The bar while it is on screen. */
@@ -243,6 +245,11 @@ export class EdgeReveal {
         return Boolean(panel && element.contains(panel));
     }
 
+    /** Whether the interface last saw the pointer where it brings the bar out. */
+    private isPointerAtEdge(): boolean {
+        return this.pointer !== null && this.depthOf(this.pointer) <= this.reachDepth;
+    }
+
     /** How far down the pointer is over the window's caption, or null where Windows doesn't have it or the bar isn't there. */
     private captionPointer(): number | null {
         const frame = this.source.shell?.frame;
@@ -306,13 +313,23 @@ export class EdgeReveal {
             this.pointer = null;
             this.isPast = false;
         }
+        this.followCaption();
         this.retreatSoon();
+    }
+
+    /** The caption's reports start the reveal too: Windows keeps the pointer to itself over the rows that size the window from its top. */
+    private followCaption(): void {
+        const depth = this.captionPointer();
+        const isAtEdge = depth !== null && depth <= this.reachDepth;
+        if (isAtEdge) this.reach();
+        if (this.reachesByCaption && !isAtEdge && !this.isPointerAtEdge()) this.forgetReach();
+        this.reachesByCaption = isAtEdge && this.reaching !== undefined;
     }
 
     private moved(event: PointerEvent): void {
         this.pointer = { x: event.clientX, y: event.clientY };
         this.isPast = false;
-        if (this.depthOf(this.pointer) > this.reachDepth) this.forgetReach();
+        if (!this.isPointerAtEdge()) this.forgetReach();
         this.retreatSoon();
     }
 

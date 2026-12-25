@@ -56,6 +56,11 @@ internal abstract class WindowButtonsRule {
 
     #region Virtual Methods
 
+    /// How much of a top bar beside the buttons stays clear, so there is
+    /// always somewhere to drag the window by, however far the bar's pieces
+    /// grow. Nothing where the bar keeps room for that itself.
+    public virtual double GrabWidth => 0;
+
     /// Whether the buttons stand in a title bar across the window's top,
     /// which a person hides or keeps whatever layout they pick.
     public virtual bool HasTitleBar => false;

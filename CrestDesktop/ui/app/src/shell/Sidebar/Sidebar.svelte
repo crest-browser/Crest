@@ -80,10 +80,10 @@
 
     const side = $derived(isAcross ? null : (pieces?.layout.side ?? null));
     const outlineId = $props.id();
-    /** Moves the window from the tabs' empty room while the title bar, which usually does, hides. */
+    /** Moves the window from the tabs' empty room: always in a strip, and in a sidebar while the title bar hides. */
     const windowDrag = new SidebarWindowDrag({
         get shell() {
-            return !isAcross && pieces?.layout.titleBarHides ? session.shell : null;
+            return isAcross || pieces?.layout.titleBarHides ? session.shell : null;
         },
     });
     const scrollPositions = new Map<string, number>();
