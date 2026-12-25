@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "window-buttons-band-hides",
+      "category": "internal",
+      "message": "A window layout on Windows can hide the band that holds the minimize, maximize and close buttons until the pointer reaches the top edge, as a top bar already could.",
+      "platforms": ["windows"]
+    }
+  ]
+}
