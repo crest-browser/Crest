@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "step-to-tabs-under-closed-folders",
+    "development": "selection-forgets-closed-tab",
     "nightly": "windows-vault-popup-close"
   }
 }
