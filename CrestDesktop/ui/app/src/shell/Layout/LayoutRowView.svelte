@@ -4,6 +4,8 @@
 
     import ChromeButton from "../ChromeButton.svelte";
     import Popover from "../pickers/Popover.svelte";
+    import { LayoutButtonRun } from "./LayoutButtonRun.svelte";
+    import { LayoutItems } from "./LayoutItems";
     import type { LayoutPieces } from "./LayoutPieces.svelte";
     import LayoutPieceView from "./LayoutPieceView.svelte";
     import { LayoutRowFolds } from "./LayoutRowFolds.svelte";
@@ -24,11 +26,19 @@
             return pieces;
         },
     });
+    const run = new LayoutButtonRun({
+        get all() {
+            return LayoutItems.pieces(row.items);
+        },
+        get pieces() {
+            return pieces;
+        },
+    });
 </script>
 
-<div class="layout-row" bind:clientWidth={folds.width}>
+<div class="layout-row" bind:clientWidth={folds.width} {@attach run.attend()}>
     {#each folds.shown as piece (piece.id)}
-        <LayoutPieceView {piece} form={LayoutForm.row} {pieces} measure={folds.measuring(piece)} />
+        <LayoutPieceView {piece} form={LayoutForm.row} {pieces} {run} measure={folds.measuring(piece)} />
     {/each}
     {#if folds.folded.length > 0}
         <ChromeButton

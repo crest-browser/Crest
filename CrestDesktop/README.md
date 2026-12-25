@@ -104,7 +104,7 @@ Use **Sidebar slide time** in Appearance on both apps to compare the same
 speed. Both default to 160 ms and support snapping at zero. Appearance also
 lets you match the light or dark scheme, Space color dimming, window border,
 sidebar edge and Space switcher on both apps. The window's layout is picked in
-Appearance here and in the layout editor on the Mac. With the address field in
+Appearance or arranged in the layout editor on both apps. With the address field in
 a bar, one field serves every card in Split View and shows the focused one's
 address.
 
@@ -341,7 +341,9 @@ whole window, come after it.
 
 Where the sidebar, the bars and the buttons stand is the core's device layout.
 `WindowLayout` asks where each edge stands (`PlaceWindow`), and
-`shell/Layout` draws the pieces it holds. The minimize, maximize and close
+`shell/Layout` draws the pieces it holds. The layout editor in
+`shell/Layout/Editor` draws the same placement as a canvas over the page and
+asks the core what each drag, size and setting does. The minimize, maximize and close
 buttons are no piece of a layout: they keep the window's top right corner, in
 the top bar's first row or in a band of their own, and hide with the top edge.
 `EdgeReveal` brings a hidden bar out for the pointer at the edge, for F8, and

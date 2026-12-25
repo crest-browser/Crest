@@ -15,6 +15,9 @@
     import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import BottomBar from "./Layout/BottomBar.svelte";
     import LayoutEditor from "./Layout/Editor/LayoutEditor.svelte";
+    import FarSide from "./Layout/FarSide.svelte";
+    import LayoutCorners from "./Layout/LayoutCorners.svelte";
+    import LayoutSidePanel from "./Layout/LayoutSidePanel.svelte";
     import LibraryPanel from "./Layout/LibraryPanel.svelte";
     import TopBar from "./Layout/TopBar.svelte";
     import Notices from "./Notices.svelte";
@@ -112,6 +115,7 @@
         style:--bottom-bar-height="{windowLayout.bottomBarHeight}px"
         style:--side-top="{windowLayout.sideTop}px"
         style:--side-bottom="{windowLayout.sideBottom}px"
+        style:--far-side="{windowLayout.farSideWidth}px"
         style:--sidebar-retreat-margin="{SidebarSlotModel.retreatMargin}px"
         style:--pin-fill={layout.treatments.pinFill}
         style:--pin-glow={layout.treatments.pinGlow}
@@ -130,21 +134,25 @@
                 {shell}
                 menuLayer={props.menuLayer}
             >
-                <Sidebar
-                    {session}
-                    {space}
-                    spaces={projection.spaces}
-                    shownTabId={projection.shownTabId}
-                    shownTabs={projection.shownTabs}
-                    page={projection.page}
-                    pagesByTab={projection.pagesByTab}
-                    previews={layers}
-                    downloads={shell ? downloads : null}
-                    {windowSidebar}
-                    {sidebarMenus}
-                    utilityPresentation={utilities}
-                    pieces={model.pieces}
-                />
+                {#if model.pieces.sidebarHoldsTabs}
+                    <Sidebar
+                        {session}
+                        {space}
+                        spaces={projection.spaces}
+                        shownTabId={projection.shownTabId}
+                        shownTabs={projection.shownTabs}
+                        page={projection.page}
+                        pagesByTab={projection.pagesByTab}
+                        previews={layers}
+                        downloads={shell ? downloads : null}
+                        {windowSidebar}
+                        {sidebarMenus}
+                        utilityPresentation={utilities}
+                        pieces={model.pieces}
+                    />
+                {:else}
+                    <LayoutSidePanel side={windowLayout.side} pieces={model.pieces} />
+                {/if}
             </SidebarSlot>
         {/if}
         <SpaceContentStrip
@@ -295,6 +303,8 @@
          list scrolled up beneath the title bar would otherwise take back
          the stretch that moves the window. -->
         <LibraryPanel pieces={model.pieces} />
+        {#if model.edges.far}<FarSide pieces={model.pieces} reveal={model.edges.far} />{/if}
+        <LayoutCorners pieces={model.pieces} />
         <BottomBar pieces={model.pieces} reveal={model.edges.bottom} />
         <TopBar {shell} pieces={model.pieces} reveal={model.edges.top} />
         {#if !model.pieces.sidebarHoldsLibrary}<LibraryCornerLayer corner={model.pieces.corner} />{/if}

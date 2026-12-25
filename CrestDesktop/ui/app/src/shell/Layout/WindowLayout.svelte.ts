@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import {
     DescribeLayout,
     type DeviceLayout,
+    type LayoutCornerPlacement,
     type LayoutDescription,
     type LayoutDrawingFacts,
     LayoutEdge,
@@ -107,6 +108,19 @@ export class WindowLayout {
         return edge ? this.at(edge) : null;
     });
 
+    /** The side across the window from the sidebar, or null where the layout has one side or none. */
+    public readonly farSide: LayoutEdgePlacement | null = $derived.by(
+        () => this.placement?.edges.find(({ edge }) => edge.isSide && edge !== this.described?.sidebar) ?? null,
+    );
+
+    /** How much of the window's width the side across from the sidebar takes from the page. */
+    public readonly farSideWidth: number = $derived.by(() => this.farSide?.reserve ?? 0);
+
+    /** The corners that are sections of their own, which hold a row each. */
+    public readonly ownCorners: readonly LayoutCornerPlacement[] = $derived.by(
+        () => this.placement?.corners.filter(({ owner, row }) => owner.holdsPieces && row !== null) ?? [],
+    );
+
     /** How far the page stands below the window's top: the top bar, or the band the window's buttons keep clear. */
     public readonly titleBarHeight: number = $derived.by(() => this.top?.reserve ?? this.buttons?.band?.reserve ?? 0);
 
@@ -118,17 +132,36 @@ export class WindowLayout {
     /** Whether the strip along the window's top hides, its buttons with it. */
     public readonly titleBarHides: boolean = $derived.by(() => this.top?.hides ?? this.buttons?.hides ?? false);
 
+    /** How much wider the docked sidebar stands than as the core last placed it, while a drag only moves lengths. */
+    private readonly drift: number = $derived.by(() => {
+        const { side } = this;
+        return side && side.reserve > 0 ? this.sideWidth(this.source.sidebarWidth) - side.frame.width : 0;
+    });
+
     /** How far in from the window's left the strip along its top starts, past a sidebar that reaches the top. */
-    public readonly titleBarStart: number = $derived.by(() => this.top?.frame.x ?? this.buttons?.band?.frame.x ?? 0);
+    public readonly titleBarStart: number = $derived.by(() =>
+        this.beside(LayoutEdge.leading, this.top?.frame.x ?? this.buttons?.band?.frame.x ?? 0),
+    );
+
+    /** How far short of the window's right the strip along its top stops, before a side or a corner that reaches the top. */
+    public readonly titleBarEnd: number = $derived.by(() => {
+        if (this.titleBarHides) return 0;
+        const side = this.at(LayoutEdge.trailing);
+        const inset = this.top?.endInset ?? (side?.startInset === 0 ? side.reserve : 0);
+        return this.beside(LayoutEdge.trailing, inset);
+    });
+
+    /** How far the pieces of a top bar stop short of its strip's end, for the window's buttons while both hide. */
+    public readonly titleBarClearance: number = $derived.by(() => (this.titleBarHides ? (this.top?.endInset ?? 0) : 0));
 
     /** How far the page stands above the window's bottom. */
     public readonly bottomBarHeight: number = $derived.by(() => this.bottom?.reserve ?? 0);
 
-    /** How far the docked sidebar stands below the window's top, under a bar that takes the corner. */
-    public readonly sideTop: number = $derived.by(() => this.cornerTaken(LayoutEdge.top, this.top));
+    /** How far the docked sidebar stands below the window's top, under what takes the corner. */
+    public readonly sideTop: number = $derived.by(() => this.side?.startInset ?? 0);
 
-    /** How far the docked sidebar stands above the window's bottom, over a bar that takes the corner. */
-    public readonly sideBottom: number = $derived.by(() => this.cornerTaken(LayoutEdge.bottom, this.bottom));
+    /** How far the docked sidebar stands above the window's bottom, over what takes the corner. */
+    public readonly sideBottom: number = $derived.by(() => this.side?.endInset ?? 0);
 
     // #endregion
 
@@ -157,14 +190,9 @@ export class WindowLayout {
         return this.placement?.edges.find((placed) => placed.edge === edge) ?? null;
     }
 
-    /** How deep `bar`, along `edge`, reaches over the sidebar's end, or none where the corner is the sidebar's own. */
-    private cornerTaken(edge: LayoutEdge, bar: LayoutEdgePlacement | null): number {
-        const { side, placement } = this;
-        if (!side || !bar) return 0;
-        const corner = placement?.corners.find(
-            (placed) => placed.corner.side === side.edge && placed.corner.bar === edge,
-        );
-        return corner?.owner.takesFromSide ? bar.reserve : 0;
+    /** How far a bar that stops `inset` short of the end where `edge` is does now, beside a sidebar a drag moves. */
+    public beside(edge: LayoutEdge, inset: number): number {
+        return inset > 0 && this.side?.edge === edge ? inset + this.drift : inset;
     }
 
     /** How wide the sidebar stands while the person's own width is `chosen`: a rail keeps its own. */

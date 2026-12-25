@@ -3,6 +3,7 @@ import { motion } from "@crest/design";
 
 import { SpringAnimation } from "../../animation/SpringAnimation";
 import { SidebarLiftAxis } from "./SidebarLiftAxis";
+import { SidebarLiftReach } from "./SidebarLiftReach";
 
 /** Measures the drawn rows of the sidebar, and moves them aside for a lift. */
 export class SidebarLiftGeometry {
@@ -44,7 +45,9 @@ export class SidebarLiftGeometry {
 
     /** The drawn row, including a pinned tile or an unwrapped member of a split. */
     public static landedRow(page: Element | null, rowId: string): HTMLElement | null {
-        const row = page?.querySelector<HTMLElement>(`[data-motion-tab="${rowId}"], [data-folder="${rowId}"]`);
+        const drawn = `[data-motion-tab="${rowId}"], [data-folder="${rowId}"]`;
+        const parts = page ? SidebarLiftReach.partsOf(page) : [];
+        const row = parts.flatMap((part) => part.querySelector<HTMLElement>(drawn) ?? [])[0];
         return row?.offsetParent ? row : null;
     }
 

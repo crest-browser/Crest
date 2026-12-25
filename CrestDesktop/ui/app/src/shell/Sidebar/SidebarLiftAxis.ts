@@ -1,14 +1,27 @@
-import { CarryArrangement, type CarryPoint, type LayoutFrame } from "@crest/contracts";
+import {
+    CarryArrangement,
+    type CarryPoint,
+    type CarryTileRun,
+    DesignSpacing,
+    type LayoutFrame,
+} from "@crest/contracts";
 
 /** The way a list of tabs runs, which decides how a lift measures its rows and makes room among them. */
 export class SidebarLiftAxis {
     // #region Static Variables
 
     /** Rows one under another, as down a sidebar. */
-    private static readonly down = new SidebarLiftAxis(CarryArrangement.listDown, CarryArrangement.grid);
+    private static readonly down = new SidebarLiftAxis(CarryArrangement.listDown, CarryArrangement.grid, null);
 
     /** Chips side by side, as across a bar. */
-    private static readonly across = new SidebarLiftAxis(CarryArrangement.chipsAcross, CarryArrangement.stripAcross);
+    private static readonly across = new SidebarLiftAxis(CarryArrangement.chipsAcross, CarryArrangement.stripAcross, {
+        isAcross: true,
+        tileWidth: 32,
+        tileHeight: 30,
+        spacing: DesignSpacing.extraExtraSmall.points,
+        lines: 1,
+        lineSpacing: 0,
+    });
 
     /** What stands its tabs side by side. */
     private static readonly bar = ".sidebar.across";
@@ -23,13 +36,17 @@ export class SidebarLiftAxis {
     /** How the core reads the pinned tabs before them. */
     public readonly pins: CarryArrangement;
 
+    /** The line the pinned tabs' tiles stand in, or null in the sidebar's grid. */
+    public readonly pinRun: CarryTileRun | null;
+
     // #endregion
 
     // #region Constructors
 
-    private constructor(rows: CarryArrangement, pins: CarryArrangement) {
+    private constructor(rows: CarryArrangement, pins: CarryArrangement, pinRun: CarryTileRun | null) {
         this.rows = rows;
         this.pins = pins;
+        this.pinRun = pinRun;
     }
 
     // #endregion

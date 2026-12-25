@@ -24,7 +24,7 @@ interface WindowEdgesSource {
 
 // #endregion
 
-/** The bars along a window's top and bottom as they hide and come out. */
+/** The bars along a window's top and bottom, and the side across from its sidebar, as they hide and come out. */
 export class WindowEdges {
     // #region Variables
 
@@ -36,6 +36,15 @@ export class WindowEdges {
     /** The bar along the window's bottom. */
     public readonly bottom: EdgeReveal;
 
+    /** The sides by where they stand, one of which is across the window from the sidebar. */
+    private readonly sides: ReadonlyMap<LayoutEdge, EdgeReveal>;
+
+    /** The side across the window from the sidebar, or null where the layout has none. */
+    public get far(): EdgeReveal | null {
+        const { farSide } = this.source.layout;
+        return farSide && (this.sides.get(farSide.edge) ?? null);
+    }
+
     // #endregion
 
     // #region Constructors
@@ -45,6 +54,12 @@ export class WindowEdges {
         const { layout } = source;
         this.top = this.revealAt(LayoutEdge.top, () => layout.titleBarHides);
         this.bottom = this.revealAt(LayoutEdge.bottom, () => layout.bottom?.hides ?? false);
+        this.sides = new Map(
+            [LayoutEdge.leading, LayoutEdge.trailing].map((edge) => [
+                edge,
+                this.revealAt(edge, () => layout.farSide?.edge === edge && layout.farSide.hides),
+            ]),
+        );
     }
 
     // #endregion

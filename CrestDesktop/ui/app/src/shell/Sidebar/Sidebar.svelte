@@ -45,7 +45,8 @@
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
     import LibraryCornerLayer from "../../utilities/Library/LibraryCornerLayer.svelte";
     import { LayoutItems } from "../Layout/LayoutItems";
-    import LayoutItemView from "../Layout/LayoutItemView.svelte";
+    import LayoutSideLinesView from "../Layout/LayoutSideLinesView.svelte";
+    import LayoutSideTitle from "../Layout/LayoutSideTitle.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
     import TabPreviewLayer from "../TabPreview.svelte";
     import LiftPreview from "./LiftPreview.svelte";
@@ -110,6 +111,9 @@
             get pagesByTab() {
                 return pagesByTab;
             },
+            get pieces() {
+                return pieces ?? null;
+            },
             get side() {
                 return side;
             },
@@ -128,7 +132,7 @@
         },
     );
     /** The row along the window's top, which moves the window. */
-    const titleRow = $derived(side?.parts.head.find((item) => LayoutItems.row(item) !== null) ?? null);
+    const titleRow = $derived(side && LayoutItems.titleRow(side));
 </script>
 
 <!-- One Space's page of the sidebar, as the Mac's BrowserSidebarSpacePage: its pins, its header and its tabs. -->
@@ -160,9 +164,7 @@
         <div class="space-pages"><div class="space-page">{@render renderPage(space, true)}</div></div>
     {/if}
     {#if pieces && side}
-        {#each side.parts.head as item (item.id)}
-            {#if item !== titleRow}<LayoutItemView {item} form={side.form} {pieces} />{/if}
-        {/each}
+        <LayoutSideLinesView items={titleRow ? side.parts.head.slice(1) : side.parts.head} {side} {pieces} />
     {/if}
 
     {#if !practice}
@@ -176,16 +178,9 @@
     {/if}
 
     {#if pieces && side}
-        {#each side.parts.foot as item (item.id)}
-            <LayoutItemView {item} form={side.form} {pieces} />
-        {/each}
+        <LayoutSideLinesView items={side.parts.foot} {side} {pieces} />
         {#if pieces.sidebarHoldsLibrary}<LibraryCornerLayer corner={pieces.corner} />{/if}
-        <!-- The row along the window's top comes after the lists, drawn first: Chromium lays each box's drag
-         area over those before it and doesn't clip them to scrolling, so a list scrolled up beneath the row
-         would otherwise take back the stretch that moves the window. -->
-        {#if titleRow}
-            <div class="sidebar-title-row"><LayoutItemView item={titleRow} form={side.form} {pieces} /></div>
-        {/if}
+        <LayoutSideTitle {side} {pieces} />
     {/if}
     {#if model.owner.folderLook?.choosesColor && model.lookedFolder}
         <Popover

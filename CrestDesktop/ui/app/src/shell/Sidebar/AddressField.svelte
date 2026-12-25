@@ -1,5 +1,13 @@
 <script lang="ts">
-    import { type AddressLines, BrowserCommand, SidebarChromeLabel, SidebarLabel } from "@crest/contracts";
+    import type { Snippet } from "svelte";
+
+    import {
+        type AddressLines,
+        BrowserCommand,
+        type LayoutHeldButton,
+        SidebarChromeLabel,
+        SidebarLabel,
+    } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
@@ -8,7 +16,7 @@
     import ChromeButton from "../ChromeButton.svelte";
     import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
-    import { AddressFieldCopy } from "./AddressFieldCopy.svelte";
+    import { AddressHeldButtons } from "./AddressHeldButtons.svelte";
     import AddressSwap from "./AddressSwap.svelte";
     import type { AddressSiteSummary } from "./PageAddressModel.svelte";
 
@@ -41,6 +49,8 @@
         activate,
         keysActHere = true,
         pageKeysActHere = true,
+        held = AddressHeldButtons.usual,
+        renderHeld,
     }: {
         /** The Space the field shows, whose change swaps its parts. */
         space: string;
@@ -67,14 +77,53 @@
         keysActHere?: boolean;
         /** Whether the keys of a page's command act on that tab's page, rather than on a Peek over it. */
         pageKeysActHere?: boolean;
+        /** The buttons the field holds, before the address or after it. */
+        held?: readonly LayoutHeldButton[];
+        /** Draws a held button that isn't one of the site's own. */
+        renderHeld?: Snippet<[BrowserCommand]>;
     } = $props();
 
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
     const readerState = $derived(reader?.state);
-    const copy = new AddressFieldCopy();
-    const showsCopyUrl = $derived(!!copyUrl && copy.revealed);
+    const buttons = new AddressHeldButtons();
+    const shown = $derived({
+        hasControls: site !== null,
+        needsControls: Boolean(site?.open || site?.waiting),
+        copies: Boolean(copyUrl),
+    });
 </script>
+
+{#snippet heldButtons(leads: boolean)}
+    {#each held.filter((button) => button.leads === leads) as button (button.id)}
+        <AddressSwap {swap} shows={buttons.shows(button, shown)}>
+            {#snippet children(owner)}
+                {#if button.command === BrowserCommand.copyPageLink}
+                    <!-- An outgoing control keeps its slot during the fade and cannot copy the incoming Space. -->
+                    <ChromeButton
+                        symbol="link"
+                        label="Copy URL"
+                        command={BrowserCommand.copyPageLink}
+                        keysActHere={pageKeysActHere}
+                        className="address-copy-url"
+                        onClick={() => owner === swap && copyUrl?.()}
+                    />
+                {:else if button.command.button?.view.asksForSite}
+                    {#if site}
+                        <SiteControlTrigger
+                            open={site.open}
+                            notice={site.notice}
+                            waiting={site.waiting}
+                            controls={site.controls}
+                        />
+                    {/if}
+                {:else}
+                    <div class="address-held">{@render renderHeld?.(button.command)}</div>
+                {/if}
+            {/snippet}
+        </AddressSwap>
+    {/each}
+{/snippet}
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
 <div
@@ -82,11 +131,11 @@
     class={["address-field", { "one-line": oneLine }]}
     data-address-space={space}
     style:--field-accent={accent}
-    bind:clientWidth={copy.width}
-    onpointerenter={(event) => copy.pointerEntered(event)}
-    onpointerleave={() => copy.pointerLeft()}
-    onfocusin={() => copy.focusEntered()}
-    onfocusout={(event) => copy.focusLeft(event)}
+    bind:clientWidth={buttons.width}
+    onpointerenter={(event) => buttons.pointerEntered(event)}
+    onpointerleave={() => buttons.pointerLeft()}
+    onfocusin={() => buttons.focusEntered()}
+    onfocusout={(event) => buttons.focusLeft(event)}
 >
     <span class="address-progress" style:--load-fill={progress} class:filling={progress > 0} aria-hidden="true"></span>
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>
@@ -102,6 +151,7 @@
             </span>
         {/if}
     </AddressSwap>
+    {@render heldButtons(true)}
     <button
         type="button"
         class="address-summary"
@@ -152,22 +202,5 @@
             </button>
         {/if}
     </AddressSwap>
-    <AddressSwap {swap} shows={showsCopyUrl}>
-        {#snippet children(owner)}
-            <!-- An outgoing control keeps its slot during the fade and cannot copy the incoming Space. -->
-            <ChromeButton
-                symbol="link"
-                label="Copy URL"
-                command={BrowserCommand.copyPageLink}
-                keysActHere={pageKeysActHere}
-                className="address-copy-url"
-                onClick={() => owner === swap && showsCopyUrl && copyUrl?.()}
-            />
-        {/snippet}
-    </AddressSwap>
-    <AddressSwap {swap} shows={!!site}>
-        {#if site}
-            <SiteControlTrigger open={site.open} notice={site.notice} waiting={site.waiting} controls={site.controls} />
-        {/if}
-    </AddressSwap>
+    {@render heldButtons(false)}
 </div>

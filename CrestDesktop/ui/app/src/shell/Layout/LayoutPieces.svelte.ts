@@ -1,7 +1,12 @@
+import type { Attachment } from "svelte/attachments";
+
 import {
     BrowserCommand,
+    type LayoutComponentSizing,
     type LayoutForm,
+    type LayoutHeldButton,
     type LayoutPiece,
+    LayoutPieceRole,
     type LayoutPieceSizing,
     messageOfRejection,
     type PageState,
@@ -36,6 +41,12 @@ import { LayoutItems } from "./LayoutItems";
 import type { WindowLayout } from "./WindowLayout.svelte";
 
 // #region Types
+
+/** Where the pinned tabs stand apart from the Space's page, and how they line up there. */
+interface PinsPlace {
+    readonly element: HTMLElement;
+    readonly form: LayoutForm;
+}
 
 /** The window's parts its layout's pieces show and act through. */
 export interface LayoutPiecesSource {
@@ -150,10 +161,22 @@ export class LayoutPieces {
         return this.source.sidebar.pageKeysActOnShownTab;
     }
 
+    /** Whether the sidebar's side holds the Space's tabs, which a bar holds otherwise. */
+    public readonly sidebarHoldsTabs = $derived.by(() => {
+        const { side } = this.source.layout;
+        return side !== null && LayoutItems.fill(side.parts.body, LayoutPieceRole.tabList);
+    });
+
+    /** Where the pinned tabs stand apart from the Space's page, which gives them to it, while the layout draws it. */
+    public pinsPlace = $state.raw<PinsPlace | null>(null);
+
     /** Whether the Library's button, whose corner lays files and a list by it, stands in the sidebar. */
     public readonly sidebarHoldsLibrary = $derived.by(() => {
         const { side } = this.source.layout;
-        return side !== null && LayoutItems.run([...side.parts.head, ...side.parts.foot], BrowserCommand.toggleLibrary);
+        return (
+            side !== null &&
+            LayoutItems.run([...side.parts.head, ...side.parts.body, ...side.parts.foot], BrowserCommand.toggleLibrary)
+        );
     });
 
     /** Whether the Library opens as a sidebar of its own, where no wide side holds the Space's tabs for it to cover. */
@@ -187,13 +210,29 @@ export class LayoutPieces {
 
     // #region Actions - Placing
 
-    /** How the core sizes `piece` where it draws in `form`, or null before it has placed the window. */
-    public sizing(piece: LayoutPiece, form: LayoutForm): LayoutPieceSizing | null {
+    /** Where `piece` draws in `form` and how the core sizes it there, or null before it has placed the window. */
+    public sized(piece: LayoutPiece, form: LayoutForm): LayoutComponentSizing | null {
         return (
             this.layout.placement?.sizings.find(
-                (sized) => sized.componentId === piece.id && sized.facts.form === form && !sized.facts.isHeld,
-            )?.sizing ?? null
+                ({ componentId, facts }) => componentId === piece.id && facts.form === form && !facts.isHeld,
+            ) ?? null
         );
+    }
+
+    /** How the core sizes `piece` where it draws in `form`, or null before it has placed the window. */
+    public sizing(piece: LayoutPiece, form: LayoutForm): LayoutPieceSizing | null {
+        return this.sized(piece, form)?.sizing ?? null;
+    }
+
+    /** The buttons the address field `piece` holds, with the Site Controls a page asks from where it names none. */
+    public held(piece: LayoutPiece): readonly LayoutHeldButton[] {
+        const asking = this.asksFrom(piece) ? this.layout.placement?.askingSiteControls : null;
+        return [...(piece.holds ?? []), ...(asking ? [asking] : [])];
+    }
+
+    /** Whether a page's requests ask from `piece`. */
+    public asksFrom(piece: LayoutPiece): boolean {
+        return this.layout.placement?.siteRoute === piece.id;
     }
 
     /** Whether the Library's search takes the place of the field `piece` is while the Library is open. */
@@ -209,6 +248,12 @@ export class LayoutPieces {
     public canRun(command: BrowserCommand): boolean {
         const reading = this.readings.of(command);
         return reading !== null && reading.obstacle === null;
+    }
+
+    /** Whether `command` can't run now but may in a moment, rather than never on this page. */
+    public waits(command: BrowserCommand): boolean {
+        const reading = this.readings.of(command);
+        return reading !== null && reading.obstacle !== null && !reading.obstacleLasts;
     }
 
     /** Whether what `command` shows is showing, or null where it shows nothing. */
@@ -238,6 +283,17 @@ export class LayoutPieces {
 
     public selectSpace(spaceId: string): void {
         void this.spaceNavigation.show(spaceId).catch(() => undefined);
+    }
+
+    /** Holds the element the pinned tabs stand in, `form` telling how they line up there. */
+    public holdPins(form: LayoutForm): Attachment<HTMLElement> {
+        return (element) => {
+            const place: PinsPlace = { element, form };
+            this.pinsPlace = place;
+            return () => {
+                if (this.pinsPlace === place) this.pinsPlace = null;
+            };
+        };
     }
 
     /** Commits a reordered Space list, keeping any the window does not list at the end. */

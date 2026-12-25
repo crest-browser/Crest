@@ -8,7 +8,6 @@ import {
     FolderMenuChoice,
     type FolderState,
     type LayoutEdgePlacement,
-    LayoutPieceRole,
     PagePhase,
     type PageState,
     SetFolderColor,
@@ -31,7 +30,7 @@ import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
-import { LayoutItems } from "../Layout/LayoutItems";
+import type { LayoutPieces } from "../Layout/LayoutPieces.svelte";
 import { PreviewState } from "../PreviewState.svelte";
 import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
 import { WindowCommands } from "../WindowCommands";
@@ -40,7 +39,7 @@ import { SidebarInput } from "./SidebarInput.svelte";
 import { SidebarItem } from "./SidebarItem";
 import type { Lift } from "./SidebarLift.svelte";
 import type { SidebarMenus } from "./SidebarMenus";
-import type { SidebarPageOwner } from "./SidebarPageOwner";
+import type { SidebarPageLayout, SidebarPageOwner } from "./SidebarPageOwner";
 import { type SidebarPageHost, SidebarPageView } from "./SidebarPageView";
 import { SidebarTabControlsModel } from "./SidebarTabControlsModel.svelte";
 import type { PracticeSidebar, WindowSidebar } from "./WindowSidebar.svelte";
@@ -54,6 +53,8 @@ export interface SidebarSource {
     readonly page: PageState | null;
     readonly pagesByTab: ReadonlyMap<string, string>;
     readonly practice: PracticeSidebar | undefined;
+    /** The pieces of the window's layout, or null in the practice, which has none. */
+    readonly pieces: LayoutPieces | null;
     /** The pieces the sidebar's side of the window's layout holds, or null in the practice and across a bar. */
     readonly side: LayoutEdgePlacement | null;
     /** Whether the Library opens as a sidebar of its own, leaving these tabs in view. */
@@ -93,10 +94,10 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     /** The window's sidebar and the practice's both offer a new tab. */
     public readonly opensNewTabs = true;
 
-    /** Whether the page shows the pinned extensions: where the window's layout stands them in the sidebar. */
-    public get showsExtensions(): boolean {
-        const { side } = this.source;
-        return side !== null && LayoutItems.fill(side.parts.body, LayoutPieceRole.pinnedCells);
+    /** Where the window's layout stands the Space's own pieces, or null in the practice, which keeps their usual order. */
+    public get layout(): SidebarPageLayout | null {
+        const { pieces, side } = this.source;
+        return pieces && { pieces, side };
     }
 
     public get libraryHeadsWithSearch(): boolean {
@@ -146,9 +147,14 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             this.source.space,
             this.source.shownTabId,
             this.residents,
-            Boolean(this.source.practice) || this.source.space.settings.isSavedTabsExpanded,
+            Boolean(this.source.practice) || !this.showsTitle || this.source.space.settings.isSavedTabsExpanded,
         ),
     );
+
+    /** Whether the Space's title, which folds its saved tabs away, stands over them. */
+    private get showsTitle(): boolean {
+        return this.source.pieces?.layout.described?.showsSpaceTitle ?? true;
+    }
 
     /** The active drag lift state, or null while idle. */
     public get lift(): Lift | null {

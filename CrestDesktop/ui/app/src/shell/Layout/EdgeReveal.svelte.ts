@@ -76,6 +76,11 @@ export class EdgeReveal {
         return this.hides && !this.revealed;
     }
 
+    /** Whether the bar stands along the window's top, where Windows has the pointer over the caption. */
+    private get tracksCaption(): boolean {
+        return this.source.edge.inward.y > 0;
+    }
+
     /** How deep along its edge the pointer brings the bar out. */
     public get reachDepth(): number {
         return this.source.appearance.current.sidebarRevealWidth;
@@ -102,7 +107,8 @@ export class EdgeReveal {
 
     /** Where the bar stands from its place: off its edge by its own depth while it is concealed. */
     public get translate(): string {
-        return this.isConcealed ? `0 ${-100 * this.source.edge.inward.y}%` : "0 0";
+        const { x, y } = this.source.edge.inward;
+        return this.isConcealed ? `${-100 * x}% ${-100 * y}%` : "0 0";
     }
 
     // #endregion
@@ -228,25 +234,39 @@ export class EdgeReveal {
 
     /** Whether the pointer is on the bar, within the sidebar's retreat margin of it, or on a panel it opened. */
     private isUnderPointer(): boolean {
-        const { element } = this;
-        const y = this.pointer?.y ?? this.captionPointer();
-        if (!element || y === null) return false;
-        if (this.depthOf(y) <= element.offsetHeight + SidebarSlotModel.retreatMargin) return true;
-        const { pointer } = this;
+        const { element, pointer } = this;
+        const depth = pointer ? this.depthOf(pointer) : this.captionPointer();
+        if (!element || depth === null) return false;
+        const reach = this.source.edge.isSide ? element.offsetWidth : element.offsetHeight;
+        if (depth <= reach + SidebarSlotModel.retreatMargin) return true;
         const panel = pointer && document.elementFromPoint(pointer.x, pointer.y)?.closest(EdgeReveal.panel);
         return Boolean(panel && element.contains(panel));
     }
 
-    /** How far down the pointer is over the window's caption, or null where Windows doesn't have it. */
+    /** How far down the pointer is over the window's caption, or null where Windows doesn't have it or the bar isn't there. */
     private captionPointer(): number | null {
         const frame = this.source.shell?.frame;
-        const fraction = frame?.captionHovered ? (frame.captionPointerFractionY ?? -1) : -1;
+        const isThere = this.tracksCaption && frame?.captionHovered;
+        const fraction = isThere ? (frame.captionPointerFractionY ?? -1) : -1;
         return fraction >= 0 ? fraction * innerHeight : null;
     }
 
-    /** How far in from the bar's edge `y` is, below zero past it. */
-    private depthOf(y: number): number {
-        return this.source.edge.inward.y > 0 ? y : innerHeight - y;
+    /** How far in from the bar's edge `point` is, below zero past it. */
+    private depthOf(point: Point): number {
+        return this.source.edge.isSide
+            ? EdgeReveal.depth(point.x, innerWidth, this.source.edge.inward.x)
+            : EdgeReveal.depth(point.y, innerHeight, this.source.edge.inward.y);
+    }
+
+    /** Whether `point` is within the ends of the bar's edge. */
+    private isAlong(point: Point): boolean {
+        const [at, length] = this.source.edge.isSide ? [point.y, innerHeight] : [point.x, innerWidth];
+        return at >= -SidebarSlotModel.edgeSlack && at <= length + SidebarSlotModel.edgeSlack;
+    }
+
+    /** How far `at` is into `length`, counted from the end `inward` leads away from. */
+    private static depth(at: number, length: number, inward: number): number {
+        return inward > 0 ? at : length - at;
     }
 
     // #endregion
@@ -254,10 +274,10 @@ export class EdgeReveal {
     // #region Actions - Following
 
     private follow(): () => void {
-        const { shell, edge } = this.source;
+        const { shell } = this.source;
+        const { tracksCaption } = this;
         const listening = new AbortController();
         const options = { signal: listening.signal, capture: true };
-        const tracksCaption = edge.inward.y > 0;
         if (tracksCaption) void shell?.trackCaptionPointer(true).catch(() => undefined);
         const stopFrame = shell?.subscribeFrame(() => this.frameChanged());
         window.addEventListener("pointermove", (event) => this.moved(event), options);
@@ -292,7 +312,7 @@ export class EdgeReveal {
     private moved(event: PointerEvent): void {
         this.pointer = { x: event.clientX, y: event.clientY };
         this.isPast = false;
-        if (this.depthOf(event.clientY) > this.reachDepth) this.forgetReach();
+        if (this.depthOf(this.pointer) > this.reachDepth) this.forgetReach();
         this.retreatSoon();
     }
 
@@ -304,13 +324,12 @@ export class EdgeReveal {
     }
 
     private leftWindow(event: MouseEvent): void {
-        const { clientX: x, clientY: y } = event;
-        const slack = SidebarSlotModel.edgeSlack;
-        const depth = this.depthOf(y);
-        const isAcross = x >= -slack && x <= innerWidth + slack;
+        const point = { x: event.clientX, y: event.clientY };
+        const depth = this.depthOf(point);
+        const isAlong = this.isAlong(point);
         // Windows takes the pointer over the caption, which the interface hears as leaving the window.
-        this.pointer = depth >= 0 && isAcross ? { x, y } : null;
-        this.isPast = depth < 0 && isAcross;
+        this.pointer = depth >= 0 && isAlong ? point : null;
+        this.isPast = depth < 0 && isAlong;
         if (this.isPast && this.isActive()) this.show();
         else this.retreatSoon();
     }

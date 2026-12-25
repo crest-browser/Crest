@@ -170,6 +170,8 @@ button {
 }
 
 .sidebar > .sidebar-title-row,
+.sidebar > .sidebar-title-room,
+.sidebar > .side-room,
 .sidebar > .layout-row {
     -webkit-app-region: drag;
 }

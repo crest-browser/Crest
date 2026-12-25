@@ -7,6 +7,12 @@
       "platforms": ["windows", "linux"]
     },
     {
+      "id": "desktop-layout-editor",
+      "category": "new",
+      "message": "Arrange the window yourself with Edit Layout: drag buttons, tabs, the address field and Spaces to any edge, resize them, and undo what you don't like.",
+      "platforms": ["windows", "linux"]
+    },
+    {
       "id": "desktop-hide-title-bar",
       "category": "new",
       "message": "Hide the title bar in Settings › Appearance to give pages the full height of the window. Point at the top edge or press F8 to bring it back. Thanks to Lucas (@saurL).",

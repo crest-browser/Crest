@@ -7,6 +7,7 @@ import CommandPieceButton from "./Pieces/CommandPieceButton.svelte";
 import HistoryPieceButton from "./Pieces/HistoryPieceButton.svelte";
 import LibraryPieceButton from "./Pieces/LibraryPieceButton.svelte";
 import ReloadPieceButton from "./Pieces/ReloadPieceButton.svelte";
+import SiteControlsPieceButton from "./Pieces/SiteControlsPieceButton.svelte";
 
 /** Names the component that draws the button of each command a layout holds. */
 export class LayoutButtonRegistry implements CommandButtonViewVisitor<Component<LayoutButtonProps>> {
@@ -36,7 +37,7 @@ export class LayoutButtonRegistry implements CommandButtonViewVisitor<Component<
     }
 
     public siteControls(): Component<LayoutButtonProps> {
-        return CommandPieceButton;
+        return SiteControlsPieceButton;
     }
 
     public library(): Component<LayoutButtonProps> {

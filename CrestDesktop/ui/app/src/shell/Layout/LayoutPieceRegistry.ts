@@ -7,6 +7,8 @@ import ActionsPiece from "./Pieces/ActionsPiece.svelte";
 import AddressPiece from "./Pieces/AddressPiece.svelte";
 import AppMenuPiece from "./Pieces/AppMenuPiece.svelte";
 import ExtensionsPiece from "./Pieces/ExtensionsPiece.svelte";
+import PinsPiece from "./Pieces/PinsPiece.svelte";
+import SpaceSelectorPiece from "./Pieces/SpaceSelectorPiece.svelte";
 import SpaceSwitcherPiece from "./Pieces/SpaceSwitcherPiece.svelte";
 import TabsPiece from "./Pieces/TabsPiece.svelte";
 import WidgetsPiece from "./Pieces/WidgetsPiece.svelte";
@@ -48,9 +50,9 @@ export class LayoutPieceRegistry implements LayoutPieceRoleVisitor<Component<Lay
         return AddressPiece;
     }
 
-    /** The pinned tabs, which lead the Space's tabs wherever those stand, so they draw none of their own. */
-    public pinnedTiles(): null {
-        return null;
+    /** The pinned tabs where they stand apart from the Space's page. */
+    public pinnedTiles(): Component<LayoutPieceProps> {
+        return PinsPiece;
     }
 
     public pinnedCells(): Component<LayoutPieceProps> {
@@ -65,9 +67,9 @@ export class LayoutPieceRegistry implements LayoutPieceRoleVisitor<Component<Lay
         return SpaceSwitcherPiece;
     }
 
-    /** The shown Space alone, which the switcher stands for until the interface draws a list of every Space. */
+    /** The shown Space alone, which opens a list of every Space. */
     public spaceSelector(): Component<LayoutPieceProps> {
-        return SpaceSwitcherPiece;
+        return SpaceSelectorPiece;
     }
 
     public widgetDeck(): Component<LayoutPieceProps> {
