@@ -447,7 +447,7 @@
 }
 
 /* Down a rail each row is its icon alone. */
-.sidebar.rail .space-header {
+.sidebar.rail :is(.space-header, .current-tabs-clear) {
     display: none;
 }
 
