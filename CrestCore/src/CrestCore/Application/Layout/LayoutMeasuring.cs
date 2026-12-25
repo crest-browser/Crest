@@ -2,11 +2,11 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// How narrow a layout's page and sides may stand, on columns `gap` apart:
+/// How narrow a layout's page and sides may stand, on `grid`'s columns:
 /// wide enough for what each row keeps in view, its More button where
 /// anything folds into it, a side's own corners beside it, and the
 /// `buttonsWidth` the window's own buttons take at its top right corner.
-internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double buttonsWidth) {
+internal sealed class LayoutMeasuring(DeviceLayout layout, LayoutColumns grid, double buttonsWidth) {
     #region Actions - Measuring
 
     /// What the layout's widths come to.
@@ -22,7 +22,7 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double bu
             double Floor(LayoutEdge edge, double beside) {
                 var rows = layout.Region(edge).Items.OfType<LayoutRow>();
                 var columns = rows.Select(LeastColumns).DefaultIfEmpty(0).Max();
-                return columns == 0 ? 0 : LayoutGrid.Standard(gap).Span(columns) + 2 * LayoutGrid.Inset + beside;
+                return columns == 0 ? 0 : grid.Standard.Span(columns) + 2 * grid.Sizes.Inset + beside;
             }
             return Math.Max(LayoutMeasures.LeastPageWidth, Math.Max(Floor(LayoutEdge.Top, ButtonsStandOnSide ? 0 : buttonsWidth), Floor(LayoutEdge.Bottom, 0)));
         }
@@ -57,7 +57,7 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double bu
         var rows = region.Items.OfType<LayoutRow>().Select(row => LeastColumns(row) + ButtonColumns(region, row))
             .Concat(layout.Corners.Where(corner => corner.Owner.HoldsPieces && corner.Corner.Side == region.Edge)
                 .Select(corner => LeastColumns(new LayoutRow(Guid.Empty, corner.Items)) + ButtonColumns(corner)));
-        return Math.Max(2 * LayoutGrid.Inset, LayoutGrid.Floor(rows.DefaultIfEmpty(0).Max(), gap));
+        return Math.Max(2 * grid.Sizes.Inset, grid.Floor(rows.DefaultIfEmpty(0).Max()));
     }
 
     /// The narrowest a person drags a wide side: as narrow as keeps every
@@ -66,9 +66,9 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double bu
     /// the row's More menu instead.
     public double DragFloor(LayoutRegion region) {
         var columns = region.Items.OfType<LayoutRow>()
-            .Select(row => row.Pieces().Where(piece => !piece.Kind.Role.IsEmptyRoom).Sum(piece => piece.Component.LeastColumns(gap)))
+            .Select(row => row.Pieces().Where(piece => !piece.Kind.Role.IsEmptyRoom).Sum(piece => piece.Component.LeastColumns(grid)))
             .DefaultIfEmpty(0).Max();
-        return Math.Max(LeastWideWidth(region), LayoutGrid.Floor(columns, gap));
+        return Math.Max(LeastWideWidth(region), grid.Floor(columns));
     }
 
     /// The columns the window's own buttons take of `row` in `region`: some
@@ -79,7 +79,7 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double bu
     /// The columns the window's own buttons take of `corner`.
     private int ButtonColumns(LayoutCornerRegion corner) => corner.Corner == LayoutCorner.TopTrailing ? ButtonColumnCount : 0;
 
-    private int ButtonColumnCount => buttonsWidth > 0 ? LayoutGrid.Columns(reaching: buttonsWidth, gap) : 0;
+    private int ButtonColumnCount => buttonsWidth > 0 ? grid.Reaching(buttonsWidth) : 0;
 
     /// The fewest columns `row` takes: those of what it keeps in view, and a
     /// column for its More menu where anything folds into it.
@@ -87,7 +87,7 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, double gap, double bu
         var components = row.Pieces().Select(LayoutComponent.Of).ToList();
         var kept = components.Where(component => layout.KeepsInView(component.Piece));
         var foldsIntoMenu = components.Any(component => !layout.KeepsInView(component.Piece) && component.Squeeze.OffersMenuRow);
-        return kept.Sum(component => component.LeastColumns(gap)) + (foldsIntoMenu ? 1 : 0);
+        return kept.Sum(component => component.LeastColumns(grid)) + (foldsIntoMenu ? 1 : 0);
     }
 
     #endregion

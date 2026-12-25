@@ -10,15 +10,16 @@ internal sealed partial class WindowLayoutPass {
     /// `stretch` drags reaches as far as it says, and the side along
     /// `sidebarEdge`, where any, stands as the sidebar whichever side the
     /// layout has for one.
-    private WindowLayoutPass(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutStretch? stretch, LayoutEdge? sidebarEdge) {
+    private WindowLayoutPass(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutSizes sizes, LayoutStretch? stretch, LayoutEdge? sidebarEdge) {
         this.layout = layout;
         this.facts = facts;
         this.buttons = buttons;
+        columns = sizes.Columns(facts.ColumnGap);
         ButtonsWidth = facts.IsFullScreen ? 0 : buttons.CornerWidth;
         holding = new LayoutHolding(facts.Width, facts.SidebarWidth);
         width = facts.Width;
         Window = new LayoutFrame(0, 0, facts.Width, facts.Height);
-        Measuring = new LayoutMeasuring(layout, facts.ColumnGap, ButtonsWidth);
+        Measuring = new LayoutMeasuring(layout, columns, ButtonsWidth);
         primaryLends = [];
         var sides = layout.Regions.Where(region => region.Edge.IsSide && region.IsOpen).ToList();
         sidebarEdge ??= layout.Sidebar?.Edge;
@@ -27,7 +28,7 @@ internal sealed partial class WindowLayoutPass {
         var scale = Scale([.. new[] { near, far }.OfType<WindowSide>().Select(side => Drawn(side, stretch).Reach)]);
         primary = near is null ? null : Fitted(near, stretch, scale);
         secondary = far is null ? null : Fitted(far, stretch, scale);
-        BarGrid = primary is { IsRail: false } ? LayoutGrid.Across(primary.DrawnWidth, facts.ColumnGap) : LayoutGrid.Standard(facts.ColumnGap);
+        BarGrid = primary is { IsRail: false } ? columns.Across(primary.DrawnWidth) : columns.Standard;
         top = EditedBar(LayoutEdge.Top, stretch);
         bottom = EditedBar(LayoutEdge.Bottom, stretch);
         Band = top is null && ButtonsWidth > 0 ? BandAlong([]) : null;
@@ -40,14 +41,14 @@ internal sealed partial class WindowLayoutPass {
     /// `layout` as its editor shows it in the window `facts` give, whatever
     /// the window or the layout hides, the side along `sidebar`, where any, as
     /// wide as the window keeps its sidebar.
-    internal static WindowLayoutPass Editing(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutStretch? stretch,
+    internal static WindowLayoutPass Editing(DeviceLayout layout, WindowFacts facts, WindowButtonsRule buttons, LayoutSizes sizes, LayoutStretch? stretch,
         LayoutEdge? sidebar) => new(
         layout with {
             Regions = [.. layout.Regions.Select(region => region with { AutoHides = false, HidesWithSidebar = false })],
             // A bar pulled open takes its corners once it holds a row.
             Corners = [.. layout.Corners.Where(corner => corner.Corner.Bar != stretch?.Edge || HoldsRows(layout.Region(corner.Corner.Bar)))]
         },
-        facts with { SidebarShown = true, SidebarDocked = true, PageOnly = false }, buttons, stretch, sidebar);
+        facts with { SidebarShown = true, SidebarDocked = true, PageOnly = false }, buttons, sizes, stretch, sidebar);
 
     /// How the window stands and where each piece of it does, where `column`
     /// and `editor` say what the platform knows of them and `carried` is the
@@ -59,10 +60,10 @@ internal sealed partial class WindowLayoutPass {
             Corners = [.. placed.Corners.Where(corner => HoldsRows(layout.Region(corner.Corner.Bar)))],
             Hold = new(facts.Width, facts.Width, facts.SidebarWidth, facts.SidebarWidth)
         };
-        var pieces = new EditedPieces(facts.Drawing, column, editor);
+        var pieces = new EditedPieces(columns.Sizes, facts.Drawing, column, editor);
         foreach (var side in new[] { primary, secondary }.OfType<WindowSide>()) {
             var edge = window.Edges.First(edge => edge.Edge == side.Region.Edge);
-            pieces.StandSide(edge.Parts, edge.Form, edge.Edge.Strip(edge.Frame, side.DrawnWidth), LayoutGrid.Across(side.DrawnWidth, facts.ColumnGap),
+            pieces.StandSide(edge.Parts, edge.Form, edge.Edge.Strip(edge.Frame, side.DrawnWidth), columns.Across(side.DrawnWidth),
                 ReachesTop(side), edge.HeadEndInset);
         }
         foreach (var bar in window.Edges.Where(edge => !edge.Edge.IsSide)) pieces.StandBar(bar, window.BarGrid);
@@ -91,16 +92,16 @@ internal sealed partial class WindowLayoutPass {
     /// least width, each gives way in proportion to what it has past a rail.
     private double Scale(IReadOnlyList<double> reaches) {
         var room = Math.Max(0, facts.Width - LayoutMeasures.LeastPageWidth);
-        var past = reaches.Sum(reach => Math.Max(0, reach - LayoutEdge.RailMinimumWidth));
-        var spare = Math.Max(0, room - reaches.Sum(reach => Math.Min(reach, LayoutEdge.RailMinimumWidth)));
+        var past = reaches.Sum(reach => Math.Max(0, reach - columns.Sizes.Rail));
+        var spare = Math.Max(0, room - reaches.Sum(reach => Math.Min(reach, columns.Sizes.Rail)));
         return reaches.Sum() > room && past > 0 ? Math.Min(1, spare / past) : 1;
     }
 
     /// `side` as wide as it draws while `stretch` drags its edge, keeping
     /// `scale` of what it has past a rail. Its own width stays what it was
     /// before it gave way.
-    private static WindowSide Fitted(WindowSide side, LayoutStretch? stretch, double scale) {
-        double Given(double width) => Math.Min(width, LayoutEdge.RailMinimumWidth) + Math.Max(0, width - LayoutEdge.RailMinimumWidth) * scale;
+    private WindowSide Fitted(WindowSide side, LayoutStretch? stretch, double scale) {
+        double Given(double width) => Math.Min(width, columns.Sizes.Rail) + Math.Max(0, width - columns.Sizes.Rail) * scale;
         var (reach, content) = Drawn(side, stretch);
         return side with { Width = content, DrawnWidth = Math.Min(Given(content), Given(reach)), Reach = Given(reach) };
     }

@@ -11,6 +11,10 @@ internal static class LayoutFixtures {
     internal static readonly LayoutDrawingFacts Drawing =
         new(HeldWidth: 26, HeldHeight: 26, SpanningHeight: 74, WidgetsHeight: 64, TabRowPitch: 38, SpaceCount: 2);
 
+    /// What an edit knows of a device whose person changed no sizes.
+    internal static readonly LayoutEditFacts EditFacts = new(LayoutGrid.DesignedGap,
+        new(Requested: 4, MinimumTileWidth: 48, TileSpacing: LayoutGrid.DesignedGap, TileInset: 0));
+
     #endregion
 
     #region Actions - Reading

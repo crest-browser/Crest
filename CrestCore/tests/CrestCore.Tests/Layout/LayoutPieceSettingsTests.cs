@@ -18,7 +18,7 @@ public sealed class LayoutPieceSettingsTests {
     private static LayoutPiece Piece(DeviceLayout layout, LayoutPieceKind kind) => layout.Pieces().Single(piece => piece.Kind == kind);
 
     private static LayoutPieceDescription Described(CrestApp app, DeviceLayout layout, Guid id) =>
-        app.Query(new DescribeLayoutPiece(Drawn(layout, 1280), LayoutEditFacts.Designed, id, Button: null));
+        app.Query(new DescribeLayoutPiece(Drawn(layout, 1280), EditFacts, id, Button: null));
 
     private static T Control<T>(LayoutPieceDescription described, LayoutPieceSetting setting) where T : LayoutPieceControl =>
         Assert.IsType<T>(described.Rows.Single(row => row.Setting == setting).Control);
@@ -114,7 +114,7 @@ public sealed class LayoutPieceSettingsTests {
         var layout = Applied(app, LayoutPreset.TopBar);
         var group = layout.Pieces().First(piece => piece.Actions is { IsGroup: true, Cells.Count: > 1 });
         LayoutGroupButtonsControl Picked(Guid? button) => Control<LayoutGroupButtonsControl>(
-            app.Query(new DescribeLayoutPiece(Drawn(layout, 1280), LayoutEditFacts.Designed, group.Id, button)), LayoutPieceSetting.GroupButtons);
+            app.Query(new DescribeLayoutPiece(Drawn(layout, 1280), EditFacts, group.Id, button)), LayoutPieceSetting.GroupButtons);
         foreach (var cell in group.Actions!.Cells) Assert.Equal(cell.Id, Picked(cell.Id).Picked);
         Assert.Equal(new LayoutGroupButtonsControl(null, null), Picked(null));
         Assert.Equal(new LayoutGroupButtonsControl(null, null), Picked(Guid.NewGuid()));

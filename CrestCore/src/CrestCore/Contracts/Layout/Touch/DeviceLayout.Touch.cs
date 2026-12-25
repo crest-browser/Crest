@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// What a layout is on a device people arrange by touch: the one it starts
@@ -59,8 +61,8 @@ public sealed partial record DeviceLayout {
 
     /// The layout with the piece `id` as one of `kind`, in the same place with
     /// the same identity, at the size it starts with there.
-    internal DeviceLayout Replacing(Guid id, LayoutPieceKind kind, LayoutEditFacts facts) =>
-        Pieces().Any(piece => piece.Id == id && piece.Kind != kind) ? Resizing(LayoutPiece.New(id, kind)).ResettingSize(id, facts) : this;
+    internal DeviceLayout Replacing(Guid id, LayoutPieceKind kind, LayoutEditRoom room) =>
+        Pieces().Any(piece => piece.Id == id && piece.Kind != kind) ? Resizing(LayoutPiece.New(id, kind)).ResettingSize(id, room) : this;
 
     #endregion
 }

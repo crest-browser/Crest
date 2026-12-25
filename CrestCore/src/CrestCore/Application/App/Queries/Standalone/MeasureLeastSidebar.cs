@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record MeasureLeastSidebar(double Gap) : StandaloneQuery<double> {
     #region Actions - Answering
 
-    internal override double Answer(StandaloneContext context) => LayoutGrid.Floor(LayoutGrid.LeastSidebarCount, Gap);
+    internal override double Answer(StandaloneContext context) => LayoutSizes.Pointer.Columns(Gap).Floor(LayoutGrid.LeastSidebarCount);
 
     #endregion
 }

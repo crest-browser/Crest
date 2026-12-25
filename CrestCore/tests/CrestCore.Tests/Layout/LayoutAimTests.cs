@@ -27,7 +27,7 @@ public sealed class LayoutAimTests {
     private static LayoutPiece Widgets() => new(Guid.NewGuid(), LayoutPieceKind.Widgets, Units: 1, Grows: false);
 
     private static DeviceLayout Moved(CrestApp app, DeviceLayout layout, LayoutPiece piece, LayoutTarget target) =>
-        app.Query(new EditDeviceLayout(layout, new MoveLayoutPiece(piece, target), LayoutEditFacts.Designed)).Layout;
+        app.Query(new EditDeviceLayout(layout, new MoveLayoutPiece(piece, target), EditFacts)).Layout;
 
     #endregion
 

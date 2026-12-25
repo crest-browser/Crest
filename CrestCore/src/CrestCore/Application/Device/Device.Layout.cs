@@ -70,7 +70,7 @@ internal sealed partial class Device {
         ArgumentNullException.ThrowIfNull(facts);
         lock (gate) {
             var shown = Editable(expected);
-            var edited = edit.Applied(shown, facts, CheckLayout);
+            var edited = edit.Applied(shown, facts.In(Platform.LayoutSizes), CheckLayout);
             if (!edited.Equals(shown)) Revise(changes, edited, shown);
         }
     }

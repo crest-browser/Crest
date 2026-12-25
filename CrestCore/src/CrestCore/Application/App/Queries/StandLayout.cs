@@ -24,7 +24,8 @@ public sealed record StandLayout(DeviceLayout Layout, WindowFacts Facts, LayoutC
     #region Actions - Answering
 
     internal override StandingLayout Answer(CrestApp app) =>
-        WindowLayoutPass.Editing(Layout, Facts, app.Device.Platform.WindowButtons, Stretch, Sidebar).Stand(Column, Editor, Carried);
+        WindowLayoutPass.Editing(Layout, Facts, app.Device.Platform.WindowButtons, app.Device.Platform.LayoutSizes, Stretch, Sidebar)
+            .Stand(Column, Editor, Carried);
 
     #endregion
 }

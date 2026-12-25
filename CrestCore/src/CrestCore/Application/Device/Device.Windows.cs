@@ -159,7 +159,7 @@ internal sealed partial class Device {
     /// sizes it last reported, in a Space that has `held`. The caller holds the
     /// device lock.
     private int PinCapacity(Window window, int held) =>
-        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes, held) : TabPlacement.PinnedCapacity;
+        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes.In(Platform.LayoutSizes), held) : TabPlacement.PinnedCapacity;
 
     /// Whether this is the only full browsing window. The Getting Started
     /// guide uses a window in its practice workspace for the in-tab exercise.

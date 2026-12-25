@@ -447,7 +447,7 @@ public sealed class DeviceLayoutTests {
             Assert.Equal([(string)split["id"]!, (string)valued["id"]!], placed.OfType<LayoutKeptItem>().Select(item => item.Id.ToString()));
             // Taken out of its group, it is still what the store held.
             var beside = new LayoutRowTarget(LayoutEdge.Top, shown.Region(LayoutEdge.Top).Items[^1].Id, placed.Count);
-            app.Send(new ChangeDeviceLayout(new TakeOutLayoutAction(cell.Id, Guid.NewGuid(), beside), LayoutEditFacts.Designed, shown.Revision));
+            app.Send(new ChangeDeviceLayout(new TakeOutLayoutAction(cell.Id, Guid.NewGuid(), beside), EditFacts, shown.Revision));
         }
         var saved = JsonNode.Parse(StoredLayout(directory))!["regions"]!.AsArray();
         var kept = saved.First(region => (string?)region!["edge"] == "top")!["items"]!.AsArray()[^1]!["row"]!.AsArray();

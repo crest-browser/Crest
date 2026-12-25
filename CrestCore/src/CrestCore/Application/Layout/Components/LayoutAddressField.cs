@@ -36,9 +36,9 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         get {
             var kept = Held.Count(held => !held.ShowsOnHover);
             if (kept <= 1) return Kind.MinimumWidth;
-            var gap = LayoutGrid.DesignedGap;
-            var columns = LayoutGrid.Columns(reaching: Kind.MinimumWidth + (kept - 1) * HeldButtonReach, gap);
-            return columns * LayoutGrid.DesignedColumn + (columns - 1) * gap;
+            var grid = LayoutColumns.Designed;
+            var columns = grid.Reaching(Kind.MinimumWidth + (kept - 1) * HeldButtonReach);
+            return columns * grid.Sizes.DesignedColumn + (columns - 1) * grid.Gap;
         }
     }
 

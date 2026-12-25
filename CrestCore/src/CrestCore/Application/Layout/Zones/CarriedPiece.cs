@@ -3,13 +3,13 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// A piece a person carries over the layout `Layout`, which stood in its
-/// editor as `Standing` says, in the window `Facts` give, when they picked the
+/// editor as `Standing` says, in the window `Facts` give on `Columns`, when they picked the
 /// piece up. The room the others make for it since never moves what lies under
 /// the pointer, so it doesn't hunt back and forth between two places. `Grab` is
 /// how far across the piece the pointer holds it, a part of its width, and
 /// `Previous` the buttons it last aimed in with, where any.
 internal sealed record CarriedPiece(
-    DeviceLayout Layout, WindowFacts Facts, StandingLayout Standing, LayoutPiece Piece, double Grab, CarryPoint Pointer, LayoutGroupTarget? Previous) {
+    DeviceLayout Layout, WindowFacts Facts, LayoutColumns Columns, StandingLayout Standing, LayoutPiece Piece, double Grab, CarryPoint Pointer, LayoutGroupTarget? Previous) {
     #region Variables
 
     /// Every piece in sight, in the order the editor draws them.

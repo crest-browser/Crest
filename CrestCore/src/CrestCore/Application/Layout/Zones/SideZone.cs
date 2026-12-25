@@ -35,8 +35,8 @@ internal sealed class SideZone(LayoutRegion region, LayoutFrame frame) : LayoutZ
         if (!carried.IsOver(frame)) return null;
         if (region.Items.OfType<LayoutRow>().FirstOrDefault(row => TakesInRow(carried, row)) is { } row)
             return new LayoutRowTarget(region.Edge, row.Id, carried.Index(row.Items));
-        var grid = LayoutGrid.Across(frame.Width, carried.Facts.ColumnGap);
-        var across = carried.Pointer.X - frame.X - LayoutGrid.Inset;
+        var grid = carried.Columns.Across(frame.Width);
+        var across = carried.Pointer.X - frame.X - carried.Columns.Sizes.Inset;
         var held = carried.Pieces.FirstOrDefault(piece => piece.Id == carried.Piece.Id)?.Frame.Width * carried.Grab ?? 0;
         var column = (int)Math.Round((across - held) / grid.Pitch, MidpointRounding.AwayFromZero);
         var lines = Lines(carried);
