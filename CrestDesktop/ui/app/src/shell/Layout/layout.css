@@ -4,8 +4,7 @@
    stands in what is left. */
 .browser-window.main-chrome {
     /* With nothing over it, the page keeps the window's border. */
-    --page-top: max(var(--title-bar-height), var(--window-inset));
-    grid-template-rows: var(--page-top) minmax(0, 1fr);
+    --page-top: max(var(--title-bar-height), calc(var(--window-inset) - var(--page-seam)));
     padding-bottom: calc(var(--window-inset) + var(--bottom-bar-height));
     --sidebar-card-top: max(var(--sidebar-card-inset), var(--title-bar-height));
 }

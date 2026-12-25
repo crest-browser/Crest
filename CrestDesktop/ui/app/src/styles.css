@@ -1287,7 +1287,7 @@ button {
    window's buttons, flush with the top right corner. */
 .browser-window.with-title-bar {
     --title-bar-height: 40px;
-    grid-template-rows: var(--title-bar-height) minmax(0, 1fr);
+    grid-template-rows: var(--page-top, var(--title-bar-height)) minmax(0, 1fr);
     row-gap: 0;
     padding-top: 0;
 }
