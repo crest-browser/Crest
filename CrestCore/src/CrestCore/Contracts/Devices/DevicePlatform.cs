@@ -481,7 +481,7 @@ public sealed class DevicePlatform {
     internal WindowButtonsRule WindowButtons { get; }
 
     /// The sizes the platform's window layouts stand on.
-    internal LayoutSizes LayoutSizes { get; } = LayoutSizes.Pointer;
+    internal LayoutSizes LayoutSizes => ArrangesByTouch ? LayoutSizes.Touch : LayoutSizes.Pointer;
 
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
     internal bool SupportsShortcutCustomization { get; }

@@ -140,7 +140,7 @@ internal abstract class LayoutComponent {
             return Piece with { Units = Math.Clamp(units, span.Minimum, span.Maximum), Grows = false, Breadth = breadth };
         }
         if (!Piece.Grows && span.Holds(Piece.Units)) return Piece with { Breadth = breadth };
-        return Piece with { Units = span.Standard, Grows = StartsGrowing(span), Breadth = breadth };
+        return Piece with { Units = span.Standard, Grows = StartsGrowing(span), Breadth = breadth, IsSized = false };
     }
 
     /// Whether it starts out growing where `span` lets it grow: wherever it

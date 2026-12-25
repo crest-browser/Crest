@@ -88,7 +88,8 @@ final class MobileWindowLayoutModel {
         else { return own }
         return TouchWindowPlacement(
             sidebar: cards.sidebar, otherSide: nil, top: nil, bottom: nil, column: own.column,
-            showsAddress: cards.showsAddress, libraryStandsAlone: cards.libraryStandsAlone)
+            showsAddress: cards.showsAddress, libraryStandsAlone: cards.libraryStandsAlone,
+            sizings: cards.sizings)
     }
 
     // MARK: - Actions - Editing

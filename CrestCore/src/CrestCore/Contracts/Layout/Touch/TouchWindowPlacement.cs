@@ -17,17 +17,28 @@ public sealed record TouchWindowFacts(double Width, double SidebarWidth, bool Si
 /// is never the system's column; the bars; and the column. `ShowsAddress` says
 /// the address field is in view as a field, for the palette to grow from.
 /// `LibraryStandsAlone` says no wide side pages the Space, so the Library opens
-/// as a sheet.
+/// as a sheet. `Sizings` are the pieces a person sized, and groups of buttons:
+/// any other stands as large as what it holds, as the platform measures it.
 public sealed record TouchWindowPlacement(TouchSidePlacement? Sidebar, TouchSidePlacement? OtherSide,
-    TouchBarPlacement? Top, TouchBarPlacement? Bottom, TouchColumnPlacement? Column, bool ShowsAddress, bool LibraryStandsAlone);
+    TouchBarPlacement? Top, TouchBarPlacement? Bottom, TouchColumnPlacement? Column, bool ShowsAddress, bool LibraryStandsAlone,
+    IReadOnlyList<TouchPieceSizing> Sizings);
+
+/// How the piece `PieceId` stands where a person sized it. Across a row it is
+/// `Width` wide while the row has room, or `GrowsAcross` into what the row
+/// leaves, and narrows to `LeastWidth`. Down a side it is `Height` tall, or as
+/// tall as `TileRows` rows of pinned tiles, or `GrowsDown` into what the side
+/// leaves; how wide it is there its line says.
+public sealed record TouchPieceSizing(Guid PieceId, double? Width, double? LeastWidth, bool GrowsAcross, double? Height, int? TileRows,
+    bool GrowsDown);
 
 /// How a side stands: a rail of icons or a wide side, `Width` wide, between the
 /// narrowest and the widest a person may drag it. At the window's leading edge
 /// it makes room for the window's own buttons: its first row starts `HeadInset`
 /// in, beside them, or the whole side starts `TopInset` down, under them.
-/// `Parts` are what pages with the Space, and what stands over and under it.
+/// `Parts` are what pages with the Space, and what stands over and under it,
+/// on the columns of `Grid`.
 public sealed record TouchSidePlacement(LayoutEdge Edge, bool IsRail, double Width, double LeastWidth, double MostWidth,
-    double HeadInset, double TopInset, LayoutEdgeParts Parts);
+    double HeadInset, double TopInset, LayoutEdgeParts Parts, LayoutGrid Grid);
 
 /// How a bar stands between the sides: its rows, which start `StartInset` in
 /// from the bar's own start where the window's buttons stand over it.

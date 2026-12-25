@@ -35,7 +35,7 @@ internal sealed record LayoutColumns(LayoutSizes Sizes, double Gap) {
     /// The columns `width` holds.
     public LayoutGrid Across(double width) {
         var usable = Math.Max(0, width - 2 * Sizes.Inset);
-        var count = Math.Max(1, (int)Math.Round((usable + Gap) / (Sizes.DesignedColumn + Gap), MidpointRounding.AwayFromZero));
+        var count = Math.Max(1, (int)Math.Floor((usable + Gap) / (Sizes.DesignedColumn + Gap) + Sizes.ColumnTurn));
         return new(count, Math.Max(0, (usable - (count - 1) * Gap) / count), Gap);
     }
 
@@ -47,14 +47,13 @@ internal sealed record LayoutColumns(LayoutSizes Sizes, double Gap) {
     public int Reaching(double width) => Math.Max(1, (int)Math.Ceiling((width + Gap - 0.5) / (Sizes.DesignedColumn + Gap)));
 
     /// The narrowest width that still holds `columns` columns.
-    public double Floor(int columns) => columns <= 0 ? 0 : Math.Ceiling(Reach(columns - 0.5));
+    public double Floor(int columns) => columns <= 0 ? 0 : Math.Ceiling(Reach(columns - Sizes.ColumnTurn));
 
     /// The width that holds `columns` designed columns exactly.
     public double Width(int columns) => Math.Ceiling(Reach(columns));
 
     /// How wide `columns` designed columns stand, part of one counted as that
-    /// much of it. A width turns from one count of columns to the next
-    /// halfway between them.
+    /// much of it.
     public double Reach(double columns) => 2 * Sizes.Inset + columns * (Sizes.DesignedColumn + Gap) - Gap;
 
     /// The width a side settles at nearest `width`, or closed short of half a

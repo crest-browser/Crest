@@ -114,7 +114,7 @@ extension LayoutPiece {
             breadth: breadth ?? self.breadth,
             weight: weight, holds: holds, lead: lead ?? self.lead, startsLine: startsLine,
             hidesTitle: hidesTitle, keepsRoom: keepsRoom, limitsPins: limitsPins, iconSize: iconSize,
-            actions: actions)
+            actions: actions, isSized: isSized)
     }
 
     /// How large the piece draws a Space's crest where its own size is

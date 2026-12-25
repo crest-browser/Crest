@@ -53,23 +53,7 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
     /// Its items in the parts it draws them in. What stands beside one of
     /// the Space's own pieces on its line pages with it, on the columns the
     /// layout gives the side.
-    private LayoutEdgeParts Parts {
-        get {
-            var items = Region.Items.ToList();
-            var (first, last) = (items.FindIndex(IsSpacePiece), items.FindLastIndex(IsSpacePiece));
-            if (first < 0) return new([], items, [], [], []);
-            if (!IsRail) {
-                var start = 0;
-                foreach (var line in new LayoutSideColumn(items, Columns.Across(Region.Extent).Count, inRail: false).Placed()) {
-                    var end = start + line.Count - 1;
-                    if (first >= start && first <= end) first = start;
-                    if (last >= start && last <= end) last = end;
-                    start = end + 1;
-                }
-            }
-            return new([], items[..first], items[first..(last + 1)], items[(last + 1)..], []);
-        }
-    }
+    private LayoutEdgeParts Parts => new LayoutSideColumn(Region.Items, Columns.Across(Region.Extent).Count, IsRail).Parts(IsSpacePiece);
 
     #endregion
 

@@ -11,12 +11,16 @@ internal static class TouchLayoutSizes {
     /// how wide a rail of them stands.
     public const double Button = 44;
     public const double BarGap = 6;
-    public const double SideGap = 4;
+    public const double SideGap = LayoutGrid.TouchGap;
     public const double Rail = 64;
 
     /// The room a bar keeps from the window's edge, and from a side.
     public const double BarInset = 12;
     public const double BarInsetBesideSide = 4;
+
+    /// The room between two lines down a wide side, and so between two rows of a
+    /// piece that stands several tall there.
+    public const double LineGap = 8;
 
     /// The least width of an address field or a strip of tabs.
     public const double Field = 170;

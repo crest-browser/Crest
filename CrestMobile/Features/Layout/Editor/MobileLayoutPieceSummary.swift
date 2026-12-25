@@ -52,7 +52,7 @@ extension TouchLayoutPiece {
             actions: command.map {
                 LayoutActions(
                     split: .columns, cells: [LayoutActionCell(id: UUID(), command: $0, hides: false)], stays: false)
-            })
+            }, isSized: false)
     }
 
     /// The edit that adds one, identified `id`, wherever the core first finds

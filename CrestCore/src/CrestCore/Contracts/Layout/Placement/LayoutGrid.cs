@@ -16,6 +16,10 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
     /// The narrowest gap the tightest spacing leaves.
     public const double LeastGap = 2;
 
+    /// The gap between columns, and between two buttons of a side's row, where
+    /// a person arranges a window by touch.
+    public const double TouchGap = 4;
+
     /// How many columns the standard side holds.
     public const int StandardCount = 6;
 

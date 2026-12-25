@@ -297,7 +297,8 @@ public sealed partial record DeviceLayout {
             Breadth = breadth,
             Lead = lead,
             Weight = grows ? piece.Weight : 1,
-            LimitsPins = piece.LimitsPins || (units is not null && piece.Kind.Role.SizesToPins)
+            LimitsPins = piece.LimitsPins || (units is not null && piece.Kind.Role.SizesToPins),
+            IsSized = piece.IsSized || (units is not null && room.Columns.Sizes.SizesByContent)
         };
         var layout = Resizing(sized);
         if (breadth > 0 && layout.ReachesSideEnd(id, room)) layout = layout.Resizing(sized with { Breadth = 0 });
@@ -325,7 +326,7 @@ public sealed partial record DeviceLayout {
         var landing = new LayoutLanding(InSideColumn: side is not null, InRail: side?.IsRail == true, Cells: null,
             side is null ? null : room.Width(side, this), StoodInColumn: false);
         // A size no place allows, so it takes the place's own.
-        return Resizing((piece with { Units = 0, Grows = false, Weight = 1, LimitsPins = false }).Component.Landing(landing, room))
+        return Resizing((piece with { Units = 0, Grows = false, Weight = 1, LimitsPins = false, IsSized = false }).Component.Landing(landing, room))
             .KeepingPlaces(this, id, room);
     }
 

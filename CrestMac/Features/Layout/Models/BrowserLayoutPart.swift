@@ -57,7 +57,7 @@ struct BrowserLayoutPart: Hashable {
         LayoutPiece(
             id: id, kind: kind, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
             hidesTitle: false, keepsRoom: false, limitsPins: false, iconSize: nil,
-            actions: actions(cellID: cellID, hides: hides))
+            actions: actions(cellID: cellID, hides: hides), isSized: false)
     }
 
     /// What a new piece of this part runs: its one button, or nothing yet in a

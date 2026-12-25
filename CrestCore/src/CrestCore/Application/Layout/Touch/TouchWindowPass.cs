@@ -3,9 +3,9 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Works out where everything in a wide touch window stands. It is apart from
-/// the Mac's `WindowLayoutPass`, which lays a window out in columns made for a
-/// pointer: here every item down a side is a line of its own, and the system
-/// stands the window's buttons and, on a folding phone, a column of Crest's.
+/// the Mac's `WindowLayoutPass`: here a piece stands as large as what it holds
+/// until a person sizes it, a side gives way to a rail, and the system stands
+/// the window's buttons and, on a folding phone, a column of Crest's.
 internal sealed class TouchWindowPass {
     #region Variables
 
@@ -59,8 +59,13 @@ internal sealed class TouchWindowPass {
         var across = otherSide?.Placed(otherWidth, MostSide, ButtonsOver(otherSide.Region.Edge));
         var docked = new[] { facts.SidebarShown ? shown : null, across }.OfType<TouchSidePlacement>().ToList();
         return new(shown, across, Bar(LayoutEdge.Top, docked), Bar(LayoutEdge.Bottom, docked), Column(), ShowsAddress(docked),
-            LibraryStandsAlone: !new[] { shown, across }.Any(side => side is { IsRail: false, Parts.Body.Count: > 0 }));
+            LibraryStandsAlone: !new[] { shown, across }.Any(side => side is { IsRail: false, Parts.Body.Count: > 0 }),
+            [.. sidebar is null || shown is null ? [] : sidebar.Sizings(shown), .. otherSide is null || across is null ? [] : otherSide.Sizings(across), .. BarSizings]);
     }
+
+    /// How each piece a person sized stands in the bars.
+    private IEnumerable<TouchPieceSizing> BarSizings => layout.Regions.Where(region => !region.Edge.IsSide)
+        .SelectMany(region => region.Items).SelectMany(item => item.Pieces()).Select(piece => new TouchPieceSize(piece).AcrossBar()).OfType<TouchPieceSizing>();
 
     /// The window's own buttons where they stand over the side along `edge`,
     /// which reaches their corner.
@@ -93,7 +98,7 @@ internal sealed class TouchWindowPass {
         var pieces = row.Pieces().ToList();
         var yielding = pieces.Find(piece => TouchLayoutPiece.Widths(piece) == TouchPieceWidths.Field);
         var entries = pieces.Select(piece => {
-            var across = TouchLayoutPiece.Widths(piece).InBar(facts);
+            var across = new TouchPieceSize(piece).InBar(facts);
             var least = piece == yielding ? Math.Max(TouchLayoutSizes.Button, across.Least - startInset) : across.Least;
             return new LayoutRowFit.Entry(piece.Component, least, across.Full, across.Grows);
         }).ToList();
