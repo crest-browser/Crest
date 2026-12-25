@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "mac-pdf-print-actual-size",
+    "development": "iphone-duo-toolbar-editing",
     "nightly": "protected-video-offers-webkit"
   }
 }
