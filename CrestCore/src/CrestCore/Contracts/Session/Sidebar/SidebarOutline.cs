@@ -247,12 +247,16 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
     /// The rows a person steps through, in the order the sidebar shows them: each
     /// tab and split row of the sections <paramref name="isSectionExpanded"/> answers for,
     /// skipping the inside of every folder of <paramref name="folders"/> that is collapsed.
-    /// A split is one stop; a folder and a Start Page are none.
-    internal SidebarStops Stops(IReadOnlyList<FolderState> folders, Func<TabPlacement, bool> isSectionExpanded) {
+    /// A split is one stop; a folder and a Start Page are none. Where <paramref name="kept"/>
+    /// answers which tabs a collapsed folder keeps under its row, the rows that show them are
+    /// stops too, however deep inside it they are.
+    internal SidebarStops Stops(IReadOnlyList<FolderState> folders, Func<TabPlacement, bool> isSectionExpanded,
+        Func<FolderState, IReadOnlySet<Guid>>? kept = null) {
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(isSectionExpanded);
-        var collapsed = Collapsed(folders);
-        return new(this, [.. Rows(isSectionExpanded, id => !collapsed.Contains(id)).Where(row => !row.Kind.OpensList)]);
+        var collapsed = folders.Where(folder => folder.IsCollapsed).DistinctBy(folder => folder.Id).ToDictionary(folder => folder.Id);
+        return new(this, [.. Rows(isSectionExpanded, id => !collapsed.ContainsKey(id),
+            id => kept is not null && collapsed.TryGetValue(id, out var folder) ? kept(folder) : null).Where(row => !row.Kind.OpensList)]);
     }
 
     /// Every row of `section`, in order, each folder's row followed by its
@@ -266,18 +270,25 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         Rows(isSectionExpanded, isFolderExpanded).SelectMany(row => row.Listed);
 
     /// Every row of the sections `isSectionExpanded` answers for, in order, each
-    /// folder row followed by its inside when `isFolderExpanded` answers for it.
-    private IEnumerable<SidebarRow> Rows(Func<TabPlacement, bool> isSectionExpanded, Func<Guid, bool> isFolderExpanded) {
+    /// folder row followed by its inside when `isFolderExpanded` answers for it,
+    /// or else by the rows inside it that show a tab `kept` answers for it.
+    private IEnumerable<SidebarRow> Rows(Func<TabPlacement, bool> isSectionExpanded, Func<Guid, bool> isFolderExpanded,
+        Func<Guid, IReadOnlySet<Guid>?>? kept = null) {
         var insides = new Dictionary<Guid, SidebarList>();
         foreach (var list in Lists)
             if (list.FolderId is { } id) insides.TryAdd(id, list);
         IEnumerable<SidebarRow> List(IReadOnlyList<SidebarRow> rows) {
             foreach (var row in rows) {
                 yield return row;
-                if (row.Kind.OpensList && isFolderExpanded(row.Id) && insides.TryGetValue(row.Id, out var inside))
-                    foreach (var nested in List(inside.Rows)) yield return nested;
+                if (!row.Kind.OpensList || !insides.TryGetValue(row.Id, out var inside)) continue;
+                var shown = isFolderExpanded(row.Id) ? List(inside.Rows) : kept?.Invoke(row.Id) is { } tabs ? Keeping(inside.Rows, tabs) : [];
+                foreach (var nested in shown) yield return nested;
             }
         }
+        // A folder inside a closed one shows only the way to what that one keeps.
+        IEnumerable<SidebarRow> Keeping(IReadOnlyList<SidebarRow> rows, IReadOnlySet<Guid> tabs) => rows.SelectMany(row =>
+            !row.Kind.OpensList ? row.Members.Any(tabs.Contains) ? [row] : []
+            : insides.TryGetValue(row.Id, out var inside) ? Keeping(inside.Rows, tabs) : Enumerable.Empty<SidebarRow>());
         return Lists.Where(list => list.FolderId is null && isSectionExpanded(list.Section)).SelectMany(list => List(list.Rows));
     }
 

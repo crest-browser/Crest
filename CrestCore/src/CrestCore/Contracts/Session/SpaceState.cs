@@ -152,6 +152,10 @@ public sealed record SpaceState(
     /// <see cref="SidebarOutline.Stops"/>.
     internal SidebarStops Stops() => Sidebar.Stops(Folders, Shows);
 
+    /// As `Stops`, with the rows a window's sidebar keeps under a closed
+    /// folder: those that show a tab `kept` answers for it.
+    internal SidebarStops Stops(Func<FolderState, IReadOnlySet<Guid>> kept) => Sidebar.Stops(Folders, Shows, kept);
+
     /// The tab the Space shows when its selection is gone or no window chose one:
     /// the first open tab, else the first pinned one, else the first saved one, among those
     /// its sidebar shows and its Start Pages; see <see cref="SidebarOutline.FallbackTab"/>.

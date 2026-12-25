@@ -41,6 +41,38 @@ public sealed class TabSteppingTests {
         }
     }
 
+    /// A step stops on what a closed folder keeps under its row: every loaded
+    /// tab in a folder, and in a group those the window showed since it closed.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStepStopsOnTheTabsAClosedFolderKeepsInTheSidebar(bool isGroup) {
+        var f = new OrderSpace();
+        var folders = f.Session["spaces"]![0]!["folders"]!.AsArray();
+        folders[^1]!["isGroup"] = isGroup;
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C3));
+
+        Assert.Equal(f.C5, Step(AdjacentDirection.Next));
+        device.ShowPage(window, f.Space, f.C4, PageSnapshot.Blank with { Url = "https://order.example/kept" });
+        Assert.Equal(isGroup ? f.C3 : f.C4, Step(AdjacentDirection.Previous));
+
+        device.Send(new ShowTab(window, f.Space, f.C4));
+        Assert.Equal(f.C5, Step(AdjacentDirection.Next));
+        Assert.Equal(f.C4, Step(AdjacentDirection.Previous));
+        Assert.Equal(f.C3, Step(AdjacentDirection.Previous));
+
+        // Closing a group anew keeps only what the window shows then.
+        device.Send(new CollapseFolder(device.Workspace, f.Space, f.Shut, Collapsed: false));
+        device.Send(new CollapseFolder(device.Workspace, f.Space, f.Shut, Collapsed: true));
+        Assert.Equal(isGroup ? f.C5 : f.C4, Step(AdjacentDirection.Next));
+
+        Guid? Step(AdjacentDirection direction) {
+            device.Send(new ShowAdjacentTab(window, direction));
+            return device.Tab(window, f.Space);
+        }
+    }
+
     /// A tab a person chose away from its row brings the row into view, but
     /// only when the window comes to show it, and a click on the row never
     /// moves the list.
