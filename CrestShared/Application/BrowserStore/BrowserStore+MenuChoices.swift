@@ -15,16 +15,39 @@ extension BrowserStore {
         direction: InterfaceLayoutDirection = .leftToRight, surface: SidebarMenuSurface? = nil
     ) -> [PlatformAction] {
         guard let space = spaceModel(matching: assignment) else { return [] }
-        let sources = BrowserTabCopySources(space)
         let context = CommandContext(
             windowID: windowID, pageID: nil, layoutDirection: direction, pageFacts: nil,
             selectionRevision: tabMultiSelection.interactionRevision,
             folderTitles: NewFolderTitles(folder: Self.newFolderTitle, group: Self.newGroupTitle),
             fromKeys: false)
-        let entry = ChooseMenuEntry(choice: choice, context: context, surface: surface)
-        guard let changes = family.perform(entry, from: self)?.changes else { return [] }
-        prepareAcceptedCopies(
-            changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }, from: sources)
+        return run(ChooseMenuEntry(choice: choice, context: context, surface: surface), in: space)
+    }
+
+    /// Runs `command` in this window through the core, behind what `inFront`
+    /// says stands over its tab. `fromKeys` says a person pressed keys for it.
+    /// Answers what the core asked of the platform before this returned; one
+    /// that closes tabs goes on later once their pages answered.
+    func perform(
+        _ command: BrowserCommand, inFront: [CommandFront], direction: InterfaceLayoutDirection, fromKeys: Bool
+    ) -> [PlatformAction] {
+        let context = CommandContext(
+            windowID: windowID, pageID: nil, layoutDirection: direction, pageFacts: nil, inFront: inFront,
+            fromKeys: fromKeys)
+        let shown = window
+        let actions = run(PerformCommand(command: command, context: context), in: shownSpace)
+        if window != shown { showsAnew() }
+        return actions
+    }
+
+    /// Runs `intent`, a row or a command chosen in `space`, and prepares the
+    /// pages of the copies it made there.
+    private func run(_ intent: some Intent, in space: SpaceModel?) -> [PlatformAction] {
+        let sources = space.map { BrowserTabCopySources($0) }
+        guard let changes = family.perform(intent, from: self)?.changes else { return [] }
+        if let sources {
+            prepareAcceptedCopies(
+                changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }, from: sources)
+        }
         return changes.compactMap(\.platformActionRequested).map(\.action)
     }
 

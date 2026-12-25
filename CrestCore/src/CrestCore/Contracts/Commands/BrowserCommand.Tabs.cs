@@ -88,7 +88,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Tabs, title: "Clear Other Tabs", symbol: "sparkles",
         shortcuts: Everywhere(Character("k", Command | Shift)), searchTerms: "clean archive unpinned open tabs",
         tags: [CommandTag.CleanUp],
-        needs: [CommandNeed.OtherTabsToClear],
+        needs: [CommandNeed.Unlocked, CommandNeed.OtherTabsToClear],
         perform: turn => ClearTabs(turn, turn.Place.ShownTab?.Id));
 
     // Clear with Option: it archives the shown tab too.
@@ -98,7 +98,7 @@ public sealed partial class BrowserCommand {
             new ShortcutDefault(platform, Character("k", Command | Shift | Option)))],
         searchTerms: "clean archive unpinned open tabs every current", optionAlternate: true,
         tags: [CommandTag.CleanUp],
-        needs: [CommandNeed.TabsToClear],
+        needs: [CommandNeed.Unlocked, CommandNeed.TabsToClear],
         perform: turn => ClearTabs(turn, keptTabId: null));
 
     // A pinned or saved tab that has wandered goes back to its saved address.

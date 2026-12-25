@@ -759,11 +759,17 @@ final class BrowserPagePool:
         transientBrowsing?.presentPeek(request)
     }
 
+    /// Whether a Peek is open over the active tab.
+    var hasOpenPeek: Bool { openPeek != nil }
+
+    private var openPeek: BrowserPeekRequest? {
+        activeTabID.flatMap { host.peekRequest(over: $0, where: isPeekOpen) }
+    }
+
     /// Closes the Peek open over the active tab, which Close Tab closes
     /// before the tab under it; false when no Peek is open.
     func closePeek() -> Bool {
-        guard let request = activeTabID.flatMap({ host.peekRequest(over: $0, where: isPeekOpen) })
-        else { return false }
+        guard let request = openPeek else { return false }
         if let peekPage { returnFocus(fromPeek: peekPage) }
         dismissPeek(request)
         return true

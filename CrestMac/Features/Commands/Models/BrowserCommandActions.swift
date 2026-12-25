@@ -108,6 +108,43 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         action.run(self, command)
     }
 
+    /// Runs `command` in the core, behind what stands in front of the tab, and
+    /// does what the core asks of the window. The window shows the page it
+    /// left on screen when `showsPage`.
+    func performThroughCore(_ command: BrowserCommand, showsPage: Bool) {
+        let shown = browser.sessionRevision
+        let asked = browser.perform(
+            command, inFront: inFront, direction: layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight,
+            fromKeys: fromKeys)
+        for action in asked { answer(action) }
+        guard showsPage, browser.sessionRevision != shown else { return }
+        pages.reconcile()
+        pages.select()
+    }
+
+    /// Puts away what the core says Close closes: whatever stands in front of
+    /// the tab, or the window where only it is left.
+    private func answer(_ action: PlatformAction) {
+        switch action {
+        case .dismissPalette: chrome.dismissCommandPalette()
+        case .closePeek: _ = pages.closePeek()
+        case .closeSidebarSelection:
+            if let request = closingSidebarSelection { browser.perform(.archive, for: request) }
+        case .closeHostWindow: closeKeyWindow()
+        default: break
+        }
+    }
+
+    /// What stands in front of the window's tab and takes part in Close, which
+    /// the core orders.
+    private var inFront: [CommandFront] {
+        var fronts: [CommandFront] = []
+        if chrome.isCommandPalettePresented { fronts.append(.palette) }
+        if pages.hasOpenPeek { fronts.append(.peek) }
+        if closingSidebarSelection != nil { fronts.append(.sidebarSelection) }
+        return fronts
+    }
+
     /// Runs `command` picked in the palette. The pick puts the palette away
     /// first, so the command acts on the window behind it, as Close Tab
     /// closes the tab rather than only the palette. One the core refuses for a
@@ -309,28 +346,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             && browser.tabMultiSelection.hasKeyboard(in: pages.presentationWindow)
     }
 
-    /// Closes the palette when it is open, or else the selected tab the way
-    /// the core closes it, or the window when the core says only the window
-    /// is left to close.
-    func closeTabOrWindow() {
-        // An open palette closes alone, as Escape closes it, since it is in
-        // front of everything else.
-        if chrome.isCommandPalettePresented {
-            chrome.dismissCommandPalette()
-            return
-        }
-        // A Peek open over the tab closes first, as it is what shows.
-        if pages.closePeek() { return }
-        if closeSidebarSelection() { return }
-        guard let selectedTab = browser.shownTab, let space = browser.shownSpace,
-            !browser.closingLeavesOnlyTheWindow(selectedTab.id, in: space.id)
-        else {
-            closeKeyWindow()
-            return
-        }
-        browser.closeTab(selectedTab.id, in: space.id)
-    }
-
     /// The tabs selected in the sidebar, while the selection has this window's
     /// keyboard and Close Tab closes them. A Quick Window in front, a page or a
     /// field with the keyboard, and a selection of the shown tab alone leave
@@ -342,15 +357,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             request.rootItems != browser.shownTab.map({ [BrowserSelectionItemID.tab($0.id)] })
         else { return nil }
         return request
-    }
-
-    /// Closes the tabs selected in the sidebar together, with the same Undo,
-    /// as the selection's Archive does, where Close Tab closes them; answers
-    /// whether it did.
-    private func closeSidebarSelection() -> Bool {
-        guard let request = closingSidebarSelection else { return false }
-        browser.perform(.archive, for: request)
-        return true
     }
 
     // MARK: - Conditions
@@ -599,14 +605,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         pages.select()
     }
 
-    /// Moves the tab this window shows into Saved Tabs, or a saved one back
-    /// to Current Tabs, as the sidebar's Save and Move to Current Tabs do.
-    func toggleSelectedTabSaved() {
-        guard let tab = browser.shownTab, !tab.isStartPage else { return }
-        guard browser.moveTab(tab.id, to: tab.placement == .saved ? .current : .saved) else { return }
-        pages.select()
-    }
-
     /// Sends the pinned or saved tab this window shows back to the address it
     /// was saved at, as the sidebar's Return to Saved URL does.
     func returnSelectedTabToSavedAddress() {
@@ -621,21 +619,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         ).perform(assignment)
     }
 
-    func duplicateSelectedTab() {
-        guard browser.duplicateSelectedTab() != nil else { return }
-        pages.reconcile()
-        pages.select()
-    }
-
-    func reopenClosedTab() {
-        guard browser.reopenClosedTab() else { return }
-        pages.select()
-    }
-
-    func clearCurrentTabs(keepingShownTab: Bool) {
-        _ = browser.clearShownSpaceTabs(accessController: spaceAccess, keepingShownTab: keepingShownTab)
-    }
-
     /// Whether the Space this window shows is unlocked and has a folder open.
     var canCollapseAllFolders: Bool {
         browser.canCollapseShownSpaceFolders(accessController: spaceAccess)
@@ -645,40 +628,13 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// sidebar's disclosure motion.
     func collapseAllFolders() {
         CrestMotion.perform(.disclosure) {
-            _ = browser.collapseShownSpaceFolders(accessController: spaceAccess)
+            performThroughCore(.collapseAllFolders, showsPage: false)
         }
-    }
-
-    func archiveSelectedTab() {
-        browser.archiveSelectedTab()
-    }
-
-    func selectPreviousTab() {
-        selectAdjacentTab(.previous)
-    }
-
-    func selectNextTab() {
-        selectAdjacentTab(.next)
-    }
-
-    func selectMostRecentTab() {
-        guard browser.showMostRecentTab() else { return }
-        pages.select()
-    }
-
-    func selectLeastRecentTab() {
-        guard browser.showLeastRecentTab() else { return }
-        pages.select()
     }
 
     /// Shows the tab or split a held Most Recent Tab shortcut chose.
     func selectRecentTab(_ item: RecentTabItem) {
         guard browser.showRecentTab(item) else { return }
-        pages.select()
-    }
-
-    func selectAdjacentTab(_ direction: AdjacentDirection) {
-        guard browser.selectAdjacentTab(direction) != nil else { return }
         pages.select()
     }
 
@@ -697,50 +653,12 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
         browser.shownCards
     }
 
-    /// Adds the next eligible tab in the selected tab's own section to its
-    /// split, creating the group when there is none yet.
-    func splitWithNextTab() {
-        guard let space = browser.shownSpace,
-            let selectedTabID = browser.selectedTabID(in: space.id),
-            let candidate = browser.nextSplitJoinCandidate,
-            browser.addTabToSplit(
-                BrowserTabDragItem(tabID: candidate, spaceID: space.id, profileID: space.profileID),
-                joining: selectedTabID,
-                at: nil
-            )
-        else { return }
-        pages.select()
-    }
-
-    /// Moves focus one card along the presented run and wraps at both ends.
-    ///
-    /// Focus is selection, so this is `selectTab` and nothing else: the URL
-    /// bar, find bar, and every page command follow the selection pipeline they
-    /// already followed before splits existed.
-    func focusAdjacentSplitCard(offset: Int) {
-        let members = presentedSplitMembers
-        guard members.count > 1,
-            let selectedTabID = browser.shownTab?.id,
-            let index = members.firstIndex(where: { $0.id == selectedTabID })
-        else { return }
-        let count = members.count
-        let wrappedIndex = (index + offset % count + count) % count
-        browser.selectTab(members[wrappedIndex].id)
-        pages.select()
-    }
-
     /// The on-screen direction resolved against this shell's layout, so a menu
     /// item and the palette ask the same question the same way.
     func canMoveFocusedSplitCard(
         _ direction: BrowserSplitCardMoveDirection
     ) -> Bool {
         canMoveFocusedSplitCard(
-            offset: direction.memberOffset(layoutDirection: layoutDirection)
-        )
-    }
-
-    func moveFocusedSplitCard(_ direction: BrowserSplitCardMoveDirection) {
-        moveFocusedSplitCard(
             offset: direction.memberOffset(layoutDirection: layoutDirection)
         )
     }
@@ -755,47 +673,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             by: offset,
             matching: BrowserSpaceRuntimeAssignment(space: space)
         )
-    }
-
-    /// Slides the focused card along its split run.
-    ///
-    /// No `pages.select(session:)` afterwards, unlike every other split command
-    /// here: the selection is the same tab and the same set of cards is on
-    /// screen, so there is nothing for the pool to reconcile. The column row
-    /// reads member order straight from the session and re-lays itself out.
-    func moveFocusedSplitCard(offset: Int) {
-        guard let space = browser.shownSpace,
-            let selectedTabID = browser.selectedTabID(in: space.id)
-        else { return }
-        browser.moveSplitMember(
-            selectedTabID,
-            by: offset,
-            matching: BrowserSpaceRuntimeAssignment(space: space)
-        )
-    }
-
-    /// Drops the focused card out of its split and leaves it an ordinary tab.
-    func removeSelectedTabFromSplit() {
-        guard let space = browser.shownSpace,
-            let selectedTabID = browser.selectedTabID(in: space.id),
-            browser.removeTabFromSplit(
-                selectedTabID,
-                matching: BrowserSpaceRuntimeAssignment(space: space)
-            )
-        else { return }
-        pages.select()
-    }
-
-    /// "Separate All Tabs": every card in the presented split becomes a tab.
-    func separateSplitTabs() {
-        guard let space = browser.shownSpace,
-            let selectedTabID = browser.selectedTabID(in: space.id),
-            browser.dissolveSplit(
-                containing: selectedTabID,
-                matching: BrowserSpaceRuntimeAssignment(space: space)
-            )
-        else { return }
-        pages.select()
     }
 
     // MARK: - Spaces
