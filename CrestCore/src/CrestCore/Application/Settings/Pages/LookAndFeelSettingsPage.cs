@@ -80,11 +80,11 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         ]),
         // The layout editor holds where the address field and the sidebar
         // stand, and how the Space Switcher looks, where it has one. Settings
-        // offers the starting layouts where windows have layouts and no editor.
+        // offers the starting layouts beside it where there is no menu bar.
         new(SettingsSection.Layout, [LayoutCards],
             offered: context => context.Platform.ChoosesLayoutInSettings && !context.Layout.IsReadOnly, offersReset: true),
         new(SettingsSection.AddressBar, [AddressBarCards],
-            offered: context => !context.Platform.SupportsLayoutEditor && !context.Platform.ChoosesLayoutInSettings, offersReset: true),
+            offered: context => !context.Platform.SupportsLayoutEditor, offersReset: true),
         new(SettingsSection.SpaceIcons, [SpaceIconCards], offered: context => !context.Platform.SupportsLayoutEditor,
             offersReset: true),
         new(SettingsSection.Window, [

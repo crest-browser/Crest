@@ -30,6 +30,7 @@ import { HeldModifiers } from "./HeldModifiers.svelte";
 import { HostPages } from "./HostPages";
 import { HostWindow } from "./HostWindow";
 import { WindowInfoBars } from "./InfoBars/WindowInfoBars.svelte";
+import { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
 import { LayoutPieces } from "./Layout/LayoutPieces.svelte";
 import { PageBarGlide } from "./Layout/PageBarGlide.svelte";
 import { WindowEdges } from "./Layout/WindowEdges.svelte";
@@ -175,6 +176,9 @@ export class BrowserWindowModel implements CardHost {
     /** What the pieces of the window's layout read and act through. */
     public readonly pieces: LayoutPieces;
 
+    /** The layout editor over the window, which Customize Layout opens. */
+    public readonly layoutEditor = new LayoutEditorState();
+
     /** The bars along the window\'s top and bottom, which may hide off their edges. */
     public readonly edges: WindowEdges;
 
@@ -226,6 +230,7 @@ export class BrowserWindowModel implements CardHost {
     public get overlaid(): boolean {
         return Boolean(
             this.palette.isOpen ||
+            this.layoutEditor.isPresented ||
             this.recentTabs.held ||
             this.windowSidebar.dialog ||
             this.menus.showsMenu ||
@@ -338,6 +343,7 @@ export class BrowserWindowModel implements CardHost {
             pageZoom,
             reader,
             extensionPopups,
+            this.layoutEditor,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,
@@ -403,6 +409,7 @@ export class BrowserWindowModel implements CardHost {
             reader,
             editing,
             guide: new WindowGuide(opened, contents),
+            layoutEditor: this.layoutEditor,
         });
         if (opened.shell && opened.role.savesWindow) void new ReleasePages(opened).showDue();
         const { pictures } = new WindowPagePictures(projection);
@@ -505,14 +512,17 @@ export class BrowserWindowModel implements CardHost {
 
     /**
      * Leaves page fullscreen before the window handles Escape for another
-     * surface; then a verification under way, and then what the Space
+     * surface; then a verification under way, the layout editor, and what the Space
      * manager opened last, unless a menu or a question has the keys.
      */
     public captureKey(event: KeyboardEvent): void {
         if (this.layout.fullscreen.exitOnEscape(event)) return;
         SpaceAccess.shared.verificationKey(this.session, event);
         if (event.defaultPrevented) return;
-        this.spaceBoard.escape(event, this.menus.showsMenu || this.windowQuestions.current !== null);
+        const isCovered = this.menus.showsMenu || this.windowQuestions.current !== null;
+        this.layoutEditor.captureKey(event, isCovered);
+        if (event.defaultPrevented) return;
+        this.spaceBoard.escape(event, isCovered);
     }
 
     // #endregion

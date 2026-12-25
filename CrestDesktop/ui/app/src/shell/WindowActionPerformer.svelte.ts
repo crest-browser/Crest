@@ -28,6 +28,7 @@ import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPa
 import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
+import type { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
 import type { PageDocuments } from "./PageDocuments";
 import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
@@ -68,6 +69,7 @@ export interface WindowParts {
     readonly reader: WindowReaderMode;
     readonly editing: WindowEditing;
     readonly guide: WindowGuide;
+    readonly layoutEditor: LayoutEditorState;
 }
 
 // #endregion
@@ -154,7 +156,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     /** The layout editor is the Mac's; the core offers it nowhere else. */
-    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {
+        this.parts.layoutEditor.toggle();
+    }
 
     /** Page Only hides the Mac layout's sides and bars; the core offers it nowhere else. */
     public togglePageOnly(_action: Actions.TogglePageOnly): void {}

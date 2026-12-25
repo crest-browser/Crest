@@ -14,6 +14,7 @@
     import DownloadFlights from "./DownloadFlights.svelte";
     import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import BottomBar from "./Layout/BottomBar.svelte";
+    import LayoutEditor from "./Layout/Editor/LayoutEditor.svelte";
     import LibraryPanel from "./Layout/LibraryPanel.svelte";
     import TopBar from "./Layout/TopBar.svelte";
     import Notices from "./Notices.svelte";
@@ -86,6 +87,7 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
+        class:layout-editing={model.layoutEditor.isPresented}
         class:space-board-presented={model.spaceBoard.isPresented}
         class:space-board-covered={model.spaceBoard.hidesWindow}
         data-native-material={layout.material.isNative}
@@ -296,6 +298,10 @@
         <BottomBar pieces={model.pieces} reveal={model.edges.bottom} />
         <TopBar {shell} pieces={model.pieces} reveal={model.edges.top} />
         {#if !model.pieces.sidebarHoldsLibrary}<LibraryCornerLayer corner={model.pieces.corner} />{/if}
+        <!-- The layout editor comes after the title bar as the Space manager does, for its buttons' presses. -->
+        {#if model.layoutEditor.isPresented}
+            <LayoutEditor presentation={model.layoutEditor} pieces={model.pieces} chrome={layout} />
+        {/if}
         <!-- The Space manager comes after the title bar, so its bar's buttons keep their presses where
          Chromium lays each box's drag area over those before it; the caption buttons stay above it. -->
         {#if model.spaceBoard.keepsBoard}

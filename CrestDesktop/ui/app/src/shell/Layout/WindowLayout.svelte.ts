@@ -80,6 +80,11 @@ export class WindowLayout {
         () => this.description.current?.inWindow ?? this.source.layout,
     );
 
+    /** What the core places the layout by, or null before the window has a size. */
+    public get facts(): WindowFacts | null {
+        return this.placedBy()?.facts ?? null;
+    }
+
     /** Where the core stands the layout in the window, or null before it first answers. */
     public get placement(): WindowPlacement | null {
         return this.answer.current;

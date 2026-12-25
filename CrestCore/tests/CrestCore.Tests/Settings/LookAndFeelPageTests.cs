@@ -100,23 +100,21 @@ public sealed class LookAndFeelPageTests {
     }
 
     /// The accent row's reset lets tabs and the address field follow each
-    /// Space's accent again, and the cards' resets put back the layout a
-    /// device starts with and leave how Space icons show unchosen.
+    /// Space's accent again, and the layout cards' puts back the layout a
+    /// device starts with.
     [Fact]
     public void TheRowsDrawnByHandAnswerResetsThatPutTheirChoicesBack() {
         using var device = SettingsDevice(DevicePlatform.Windows);
         device.Send(new SetAppearanceAccent(new BrandColor(0.2, 0.4, 0.6)));
         device.Send(new ApplyLayoutPreset(LayoutPreset.TabStrip, ExpectedRevision: 0));
-        device.Send(new ChooseSpaceIconDisplay(SpaceIconDisplay.Icons));
 
         var page = SettingsPage(device, SettingsDestination.LookAndFeel);
-        foreach (var item in new[] { SettingsItem.FollowsSpaceAccent, SettingsItem.WindowLayout, SettingsItem.SpaceIconDisplay })
+        foreach (var item in new[] { SettingsItem.FollowsSpaceAccent, SettingsItem.WindowLayout })
             device.Send(Assert.IsType<SettingsImmediateCommit>(Row(page, item).Reset).Intent);
 
         var appearance = device.Query(new DeviceAppearanceOf());
         Assert.Null(appearance.Tabs.Color);
         Assert.Null(appearance.Address.Color);
-        Assert.Null(appearance.SpaceIcons);
         Assert.Equal(LayoutPreset.Sidebar, Assert.Single(device.Query(new OfferLayoutPresets()).Presets, offer => offer.IsCurrent).Preset);
         Assert.All(SettingsPage(device, SettingsDestination.LookAndFeel).Sections, section => Assert.Null(section.Reset));
     }
