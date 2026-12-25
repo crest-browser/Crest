@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "touch-unsaved-page-question",
+    "development": "split-row-goes",
     "nightly": "windows-vault-popup-close"
   }
 }
