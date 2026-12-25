@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ad-blocking-embedded-players",
+      "category": "fixed",
+      "platforms": ["mac", "windows"],
+      "message": "Built-in ad blocking no longer stops some embedded video players from loading in Chromium."
+    }
+  ]
+}
