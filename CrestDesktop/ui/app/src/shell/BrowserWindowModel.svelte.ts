@@ -418,6 +418,10 @@ export class BrowserWindowModel implements CardHost {
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
         const windowLayout = new WindowLayout(opened, new WindowLayoutFacts(opened, projection, layout));
+        $effect(() => {
+            const { hidesSidebar } = windowLayout;
+            if (hidesSidebar !== null) untrack(() => layout.followSidebar(hidesSidebar));
+        });
         const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {

@@ -97,17 +97,12 @@ export class WindowChromeLayout {
         return this.isPageOnly;
     }
 
-    /** Whether the layout hides the sidebar's side until the pointer reaches its edge. */
-    private readonly hidesSide = $derived.by(
-        () =>
-            this.source.session.state.deviceLayout?.regions.some(
-                (region) => region.edge.isSide && region.autoHides && region.extent > 0,
-            ) ?? false,
-    );
+    /** Whether the layout hides the sidebar until the pointer reaches its edge, as this window last followed it. */
+    private layoutHidesSidebar: boolean;
 
-    /** Whether the sidebar only comes out over the page: a page has the full screen, or the layout hides its side. */
+    /** Whether the sidebar only comes out over the page, which has the full screen. */
     private get tucksSidebar(): boolean {
-        return this.fullscreen.active || this.hidesSide;
+        return this.fullscreen.active;
     }
 
     /** Whether the sidebar is docked or on its way there, or would be were it not tucked away. */
@@ -205,8 +200,14 @@ export class WindowChromeLayout {
             presented: SidebarLayoutStore.shared.initialIsPresented(source.session.windowId),
             width: SidebarLayoutStore.shared.initialWidth(source.session.windowId),
         }));
-        this.sidebarPlacement = $state(restored.presented ? SidebarPresentation.docked : SidebarPresentation.collapsed);
-        this.hasSidebarReservation = $state(restored.presented);
+        // Until the core says which side is the sidebar's, one is hidden only where every side the layout opens is.
+        const sides = untrack(() => source.session.state.deviceLayout?.regions ?? []).filter(
+            (region) => region.edge.isSide && region.extent > 0,
+        );
+        this.layoutHidesSidebar = sides.length > 0 && sides.every((region) => region.autoHides);
+        const docks = restored.presented && !this.layoutHidesSidebar;
+        this.sidebarPlacement = $state(docks ? SidebarPresentation.docked : SidebarPresentation.collapsed);
+        this.hasSidebarReservation = $state(docks);
         this.sidebarWidth = $state(restored.width);
         this.committedWidth = restored.width;
         this.presentedBefore = restored.presented;
@@ -280,6 +281,17 @@ export class WindowChromeLayout {
         this.pageOnlyDocksSidebar = this.docksSidebar;
         this.isPageOnly = true;
         this.dockSidebar(false);
+    }
+
+    /**
+     * Follows whether the layout hides the sidebar until the pointer reaches
+     * it. One it hides keeps out of the way as a hidden sidebar does, and
+     * docks again once the layout keeps it shown, as the Mac's shell has it.
+     */
+    public followSidebar(hides: boolean): void {
+        if (hides === this.layoutHidesSidebar) return;
+        this.layoutHidesSidebar = hides;
+        this.dockSidebar(!hides);
     }
 
     /** Docks the sidebar or puts it away: with its motion, or at once while it is tucked away and nothing shows of it. */

@@ -184,6 +184,11 @@ export class SidebarSlotModel {
         this.input = input;
         this.previousRevealWidth = untrack(() => this.props.appearance.current.sidebarRevealWidth);
         $effect(() => () => {
+            // A layout without a sidebar takes the slot away, and the dock it was on its way to stands.
+            if (this.running?.step.docks) {
+                this.props.layout.showSidebar(SidebarPresentation.docked);
+                this.props.layout.reserveSidebar(true);
+            }
             this.stop();
             clearTimeout(this.reveal);
             clearTimeout(this.spaceHold);

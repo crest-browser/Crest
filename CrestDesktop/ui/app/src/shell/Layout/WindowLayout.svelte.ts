@@ -109,6 +109,12 @@ export class WindowLayout {
         return edge ? this.at(edge) : null;
     });
 
+    /** Whether the layout hides the sidebar until the pointer reaches its edge, or null before the core says which side it is. */
+    public readonly hidesSidebar: boolean | null = $derived.by(() => {
+        const { described, drawn } = this;
+        return described && (drawn?.regions.find(({ edge }) => edge === described.sidebar)?.autoHides ?? false);
+    });
+
     /** The side across the window from the sidebar, or null where the layout has one side or none. */
     public readonly farSide: LayoutEdgePlacement | null = $derived.by(
         () => this.placement?.edges.find(({ edge }) => edge.isSide && edge !== this.described?.sidebar) ?? null,
