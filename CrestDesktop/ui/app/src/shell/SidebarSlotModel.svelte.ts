@@ -17,6 +17,7 @@ import { PreviewState } from "./PreviewState.svelte";
 import { SidebarFlight, type SidebarPose } from "./SidebarFlight";
 import { SidebarMorphStep } from "./SidebarMorphStep";
 import { SidebarPresentation } from "./SidebarPresentation";
+import { SidebarResizeModel } from "./SidebarResizeModel.svelte";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 
 // #region Types
@@ -155,9 +156,11 @@ export class SidebarSlotModel {
         );
     }
 
-    /** The resize handle's center in the window. */
-    public get resizeCenter(): string {
-        return this.props.layout.sidebar.resizeCenter(this.props.layout.sidebarWidth, SidebarSlotModel.cardInset);
+    /** Where the resize handle starts in the window. */
+    public get resizeEdge(): string {
+        const { sidebar, sidebarWidth } = this.props.layout;
+        const center = sidebar.resizeCenter(sidebarWidth, SidebarSlotModel.cardInset);
+        return `calc(${center} - ${SidebarResizeModel.hitWidth / 2}px)`;
     }
 
     /** The width over which the pointer holds the card. */

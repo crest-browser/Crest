@@ -200,3 +200,18 @@ test("a title bar dismissed while the pointer is over the window's top stays awa
     wait(context, 200);
     assert.equal(reveal.isConcealed, true);
 });
+
+test("the title bar stays out for a fast exit over the top from a window button, which the shell never reports", (context) => {
+    bringOut(context);
+    move(870, 20);
+    captionEnds();
+    wait(context, 0);
+    leave(870, -40);
+    wait(context, 500);
+    shell.report();
+    wait(context, 500);
+    assert.equal(reveal.isConcealed, false);
+    move(500, 400);
+    wait(context, 0);
+    assert.equal(reveal.isConcealed, true);
+});

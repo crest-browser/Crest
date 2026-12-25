@@ -1152,21 +1152,33 @@ button {
 
 /* The sidebar's edge beside the page resizes it, as the Mac's handle: a clear
    grip that shows a thin bar while it moves. It rides above a floating card. */
-.sidebar-resize-handle {
+.sidebar-resize-handle,
+.sidebar-resize-region {
     left: var(--handle-edge);
     position: absolute;
-    z-index: 3;
     top: var(--title-bar-height, var(--window-inset));
     bottom: var(--window-inset);
+    -webkit-app-region: no-drag;
+}
+
+/* The grip's region, which only says it takes the pointer, as a floating card's does. */
+.sidebar-resize-region {
+    pointer-events: none;
+}
+
+.sidebar-resize-handle {
+    z-index: 3;
     display: grid;
     place-items: center;
     cursor: col-resize;
     outline: none;
-    -webkit-app-region: no-drag;
 }
 
 .sidebar-resize-handle.floating {
     z-index: 5;
+}
+
+:is(.sidebar-resize-handle, .sidebar-resize-region).floating {
     top: var(--sidebar-card-top);
     bottom: var(--sidebar-card-inset);
 }
@@ -1267,7 +1279,7 @@ button {
     left: auto;
     right: 0;
 }
-.sidebar-right .sidebar-resize-handle {
+.sidebar-right :is(.sidebar-resize-handle, .sidebar-resize-region) {
     left: auto;
     right: var(--handle-edge);
 }
