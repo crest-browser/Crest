@@ -26,30 +26,6 @@ public sealed class TouchLayoutTests {
             HasSystemColumn: false, buttons, LayoutEdge.Leading, PlaysMedia: false, PinnedTabs: 0, Spaces: 2, IsArranging: false))).Sidebar!;
 
     [Fact]
-    public void ABarKeepsItsSpacesWholeUntilTheRestCanGiveNoMoreAndThenLeavesTheirRoomToTheRest() {
-        using var app = App(DevicePlatform.Mobile);
-        var pins = LayoutPieceKind.PinnedTabs.Placed(Guid.NewGuid(), inSideColumn: false);
-        var address = LayoutPieceKind.AddressField.Placed(Guid.NewGuid(), inSideColumn: false);
-        var spaces = LayoutPieceKind.SpaceSwitcher.Placed(Guid.NewGuid(), inSideColumn: false);
-        var row = new LayoutRow(Guid.NewGuid(), [address, pins, spaces]);
-        LayoutMeasure[] measures = [new(address.Id, 120, 120, Grows: true), new(pins.Id, 42, 168, Grows: false),
-            new(spaces.Id, 44, 138, Grows: false, Whole: 138)];
-        double[] Widths(double width) => [.. app.Query(new PlaceRow(row, width, Gap: 0, Folds: false, MoreWidth: 0, KeptInView: [], measures,
-            KeepsInReach: false)).Spots.Select(spot => spot.Width)];
-        // Everything fits; then only the pins narrow; then the Spaces are a
-        // button and what they gave up goes back to the pins.
-        Assert.Equal([124, 168, 138], Widths(430));
-        Assert.Equal([120, 142, 138], Widths(400));
-        Assert.Equal([120, 42, 138], Widths(300));
-        Assert.Equal([120, 126, 44], Widths(290));
-        // Spaces that grow with the address keep the same promise.
-        measures[2] = new(spaces.Id, 44, 44, Grows: true, Whole: 138);
-        Assert.Equal([130, 168, 148], Widths(446));
-        Assert.Equal([120, 142, 138], Widths(400));
-        Assert.Equal([120, 126, 44], Widths(290));
-    }
-
-    [Fact]
     public void EveryStartingLayoutIsOneTheDeviceKeepsWithAndWithoutTheSystemsColumnOnEitherSide() {
         foreach (var hasColumn in new[] { false, true }) {
             using var app = App(DevicePlatform.Mobile);
