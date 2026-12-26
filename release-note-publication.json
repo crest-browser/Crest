@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "jis-key-view-lookup",
+    "development": "private-quick-window-one-window",
     "nightly": "protected-video-offers-webkit"
   }
 }
