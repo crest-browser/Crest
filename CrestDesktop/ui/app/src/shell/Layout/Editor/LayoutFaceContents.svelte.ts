@@ -15,7 +15,8 @@ import type { LayoutPieces } from "../LayoutPieces.svelte";
 /**
  * What the editor's pieces show of the window: the shown Space's own pins,
  * tabs, extensions and address, so a layout is arranged with what it will
- * hold, as the Mac's editor draws each piece in its place.
+ * hold, as the Mac's editor draws each piece in its place. A locked Space shows
+ * none of its tabs or its address until it's unlocked.
  */
 export class LayoutFaceContents {
     // #region Variables
@@ -40,11 +41,12 @@ export class LayoutFaceContents {
     }
 
     /** The shown Space's pinned tabs. */
-    public readonly pins: readonly TabState[] = $derived.by(() => this.pinsOf(this.space));
+    public readonly pins: readonly TabState[] = $derived.by(() => (this.isLocked ? [] : this.pinsOf(this.space)));
 
     /** The shown Space's tabs below its pins, folders' own left in them. */
     public readonly tabs: readonly TabState[] = $derived.by(() => {
-        const { space } = this;
+        const { isLocked, space } = this;
+        if (isLocked) return [];
         return space.sidebar.lists
             .filter((list) => list.section !== TabPlacement.pinned && list.folderId === null)
             .flatMap((list) => LayoutFaceContents.tabsIn(list, space));
@@ -56,7 +58,13 @@ export class LayoutFaceContents {
 
     /** The shown page's address, as its field draws it. */
     public get address(): AddressLines | null {
+        if (this.isLocked) return null;
         return this.pieces.page?.live.displayAddress ?? this.pieces.shownTab?.displayAddress ?? null;
+    }
+
+    /** Whether the shown Space must be unlocked before it shows what it holds. */
+    private get isLocked(): boolean {
+        return this.pieces.projection.shownSpaceLocked;
     }
 
     /** What the field says while there is none. */

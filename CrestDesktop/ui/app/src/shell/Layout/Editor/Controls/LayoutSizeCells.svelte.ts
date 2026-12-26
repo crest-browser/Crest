@@ -1,5 +1,6 @@
 import { type LayoutPiece, type LayoutSizeControl, type LayoutUnitRange, SizeLayoutPiece } from "@crest/contracts";
 
+import { SpecialKey } from "../../../../core/SpecialKey";
 import type { LayoutEditorSession } from "../LayoutEditorSession.svelte";
 import { LayoutEditorText } from "../LayoutEditorText";
 
@@ -15,6 +16,18 @@ interface SizeCell {
 
 /** The cells a piece's size is picked from: those it takes, those the pointer would give it, and what a press makes it. */
 export class LayoutSizeCells {
+    // #region Static Variables
+
+    /** How far each arrow moves from one cell to the next. */
+    private static readonly steps: ReadonlyMap<SpecialKey, SizeCell> = new Map([
+        [SpecialKey.leftArrow, { across: -1, down: 0 }],
+        [SpecialKey.rightArrow, { across: 1, down: 0 }],
+        [SpecialKey.upArrow, { across: 0, down: -1 }],
+        [SpecialKey.downArrow, { across: 0, down: 1 }],
+    ]);
+
+    // #endregion
+
     // #region Variables
 
     private readonly source: () => LayoutSizeControl;
@@ -95,6 +108,19 @@ export class LayoutSizeCells {
             ? { units: across, grows: false, breadth }
             : { units: rows && down, grows: rows ? false : grows, breadth: columns ? across : breadth };
         void this.editor().change(SizeLayoutPiece({ id, lead, ...size }));
+    }
+
+    /** An arrow on `cell` gives the piece the size next to it, and the keyboard goes along to that size's cell. */
+    public keyDown(event: KeyboardEvent & { readonly currentTarget: HTMLElement }, cell: SizeCell): void {
+        const pressed = SpecialKey.pressedBy(event);
+        const step = pressed && LayoutSizeCells.steps.get(pressed);
+        if (!step) return;
+        event.preventDefault();
+        const next = this.kept({ across: cell.across + step.across, down: cell.down + step.down });
+        if (next.across === cell.across && next.down === cell.down) return;
+        const index = (next.down - 1) * this.source().across.most + next.across - 1;
+        event.currentTarget.parentElement?.querySelectorAll("button")[index]?.focus();
+        this.pick(next);
     }
 
     private kept(cell: SizeCell): SizeCell {

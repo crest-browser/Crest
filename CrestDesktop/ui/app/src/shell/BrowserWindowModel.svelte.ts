@@ -498,6 +498,7 @@ export class BrowserWindowModel implements CardHost {
             palette,
             appMenu,
             menuLayer: this.menuLayer,
+            layoutEditor: this.layoutEditor,
         });
         commands.topEdge = this.edges.top;
         appMenu.bringOut = (button) => this.edges.top.bringOut(button);

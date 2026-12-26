@@ -73,6 +73,11 @@ export class LayoutEditorFacts {
         };
     }
 
+    /** How many tabs the shown Space pins, whose room stands while a lock keeps them out of sight. */
+    private get pinCount(): number {
+        return this.contents.pinsOf(this.contents.space).length;
+    }
+
     private get tileHeight(): number {
         const { tabSize } = this.session.appearance.current;
         return Math.max(DesignLayout.sidebarMinimumPinHeight, DesignLayout.sidebarPinHeight * tabSize);
@@ -116,7 +121,7 @@ export class LayoutEditorFacts {
             pinnedHeight: this.pinnedHeight(window),
             tileInset: 0,
             widgetsHeight: window.drawing.widgetsHeight,
-            pinCount: this.contents.pins.length,
+            pinCount: this.pinCount,
             extensionPins: this.contents.extensions.length,
             stretchId: stretch?.id ?? null,
             stretchLength: stretch?.length ?? 0,
@@ -127,7 +132,7 @@ export class LayoutEditorFacts {
     /** How tall the shown Space's pins stand across the sidebar. */
     private pinnedHeight(window: WindowFacts): number {
         const { pinLayout, pinSpacing, tabSize } = this.session.appearance.current;
-        const count = this.contents.pins.length;
+        const count = this.pinCount;
         const width = window.sidebarWidth - 2 * LayoutPieceKind.sideInsetPoints;
         const columns = SidebarLayout.pinColumns(count, width, tabSize, pinSpacing, pinLayout.preferredColumns);
         const rows = Math.max(1, Math.ceil(count / columns));

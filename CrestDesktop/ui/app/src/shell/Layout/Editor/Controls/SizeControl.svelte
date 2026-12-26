@@ -34,6 +34,7 @@
                 tabindex={cell.across === control.takenAcross && cell.down === control.takenDown ? 0 : -1}
                 onpointerenter={() => cells.enter(cell)}
                 onclick={() => cells.pick(cell)}
+                onkeydown={(event) => cells.keyDown(event, cell)}
             ></button>
         {/each}
     </div>

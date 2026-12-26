@@ -7,6 +7,7 @@ import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import type { WindowAppMenu } from "../WindowAppMenu.svelte";
 import type { WindowSpaceState } from "../WindowSpaceState.svelte";
 import { EdgeReveal } from "./EdgeReveal.svelte";
+import type { LayoutEditorState } from "./Editor/LayoutEditorState.svelte";
 import { LayoutItems } from "./LayoutItems";
 import type { WindowLayout } from "./WindowLayout.svelte";
 
@@ -20,6 +21,7 @@ interface WindowEdgesSource {
     readonly palette: WindowPalette;
     readonly appMenu: WindowAppMenu;
     readonly menuLayer: MenuLayer;
+    readonly layoutEditor: LayoutEditorState;
 }
 
 // #endregion
@@ -85,9 +87,13 @@ export class WindowEdges {
         });
     }
 
-    /** Whether `edge` holds the address field while the palette stands at it or the page's request waits under it. */
+    /**
+     * Whether something keeps the bar at `edge` out: the layout editor, over which the window's own buttons stay in
+     * reach, or the address field there while the palette stands at it or the page's request waits under it.
+     */
     private isNeeded(edge: LayoutEdge): boolean {
-        const { session, layout, projection, palette } = this.source;
+        const { session, layout, layoutEditor, projection, palette } = this.source;
+        if (edge === LayoutEdge.top && layoutEditor.isPresented) return true;
         const route = layout.placement?.siteRoute;
         const holdsAddress = LayoutItems.pieces(layout.at(edge)?.rows ?? []).some((piece) => piece.id === route);
         if (!holdsAddress) return false;
