@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "tab-switch-leaves-other-windows-keyboard",
+    "development": "jis-key-view-lookup",
     "nightly": "protected-video-offers-webkit"
   }
 }
