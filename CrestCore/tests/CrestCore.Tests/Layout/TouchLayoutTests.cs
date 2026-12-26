@@ -42,6 +42,11 @@ public sealed class TouchLayoutTests {
         Assert.Equal([120, 142, 138], Widths(400));
         Assert.Equal([120, 42, 138], Widths(300));
         Assert.Equal([120, 126, 44], Widths(290));
+        // Spaces that grow with the address keep the same promise.
+        measures[2] = new(spaces.Id, 44, 44, Grows: true, Whole: 138);
+        Assert.Equal([130, 168, 148], Widths(446));
+        Assert.Equal([120, 142, 138], Widths(400));
+        Assert.Equal([120, 126, 44], Widths(290));
     }
 
     [Fact]

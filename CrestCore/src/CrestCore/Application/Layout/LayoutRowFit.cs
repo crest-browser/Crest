@@ -20,13 +20,17 @@ internal sealed class LayoutRowFit {
         public bool Shows => Full > 0 || Grows;
 
         /// Whether it stands whole or as a button, and nothing between.
-        public bool Steps => Whole > Least && Whole <= Full + Tolerance;
+        public bool Steps => Whole > Least && (Grows || Whole <= Full + Tolerance);
 
-        /// It while it stands whole, which it narrows to and no further.
-        public Entry StandingWhole => Steps ? this with { Least = Math.Min(Whole, Full) } : this;
+        /// It while it stands whole, which it narrows to and no further. One
+        /// that grows starts from there.
+        public Entry StandingWhole => !Steps ? this
+            : Grows ? this with { Least = Whole, Full = Whole }
+            : this with { Least = Math.Min(Whole, Full) };
 
-        /// It as a button, which takes a button's room and leaves the rest.
-        public Entry AsButton => this with { Full = Least, Whole = 0 };
+        /// It as a button, which takes a button's room and leaves the rest,
+        /// however it grows while whole.
+        public Entry AsButton => this with { Full = Least, Grows = false, Whole = 0 };
     }
 
     #endregion
