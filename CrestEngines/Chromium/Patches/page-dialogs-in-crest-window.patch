@@ -34,14 +34,14 @@
  }
 --- a/components/constrained_window/native_web_contents_modal_dialog_manager_views.cc
 +++ b/components/constrained_window/native_web_contents_modal_dialog_manager_views.cc
-@@ -108,6 +108,7 @@
-   } else {
-     widget->ShowInactive();
+@@ -84,6 +84,7 @@
+   if (!weak_this || !host_observation_.IsObserving()) {
+     return;
    }
 +  host_->DidShowDialog(widget->GetNativeWindow());
  
- #if defined(USE_AURA)
-   shown_widgets_.insert(widget);
+   const bool should_activate =
+       host_observation_.GetSource()->ShouldActivateDialog();
 --- a/components/web_modal/modal_dialog_host.h
 +++ b/components/web_modal/modal_dialog_host.h
 @@ -40,6 +40,11 @@
