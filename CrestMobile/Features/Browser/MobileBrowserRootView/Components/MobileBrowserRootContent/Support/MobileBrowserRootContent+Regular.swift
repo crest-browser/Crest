@@ -181,7 +181,13 @@ extension MobileBrowserRootContent {
     /// cover. Anything else, such as the Start Page, stands clear of the
     /// keyboard, and so does a split that shows Settings or another tab Crest
     /// draws itself, which can't scroll out from under it.
+    ///
+    /// A window that isn't active moves for no keyboard. The system hides the
+    /// keyboard as Crest leaves and counts it again just before it takes the
+    /// picture of the window it shows as Crest comes back, which would catch
+    /// the page part-way through a move.
     private var pageStaysForKeyboard: Bool {
+        if scenePhase != .active { return true }
         guard !Self.isPhone, !transientBrowsing.coversShownPage(in: browser) else { return false }
         let cards = browser.shownCards
         guard cards.count > 1 else {
