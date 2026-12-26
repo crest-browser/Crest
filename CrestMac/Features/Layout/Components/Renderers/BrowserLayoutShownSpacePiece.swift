@@ -11,7 +11,7 @@ struct BrowserLayoutShownSpacePiece: View {
 
     var body: some View {
         let context = slot.context
-        if context.isShownSpaceLocked {
+        if context.isSpaceLocked {
             BrowserLayoutBrowsingStandIn(kind: slot.piece.kind, form: slot.form, isLocked: true)
         } else {
             BrowserLayoutSpacePiece(piece: slot.piece, context: context, takesInput: !context.isInEditor)

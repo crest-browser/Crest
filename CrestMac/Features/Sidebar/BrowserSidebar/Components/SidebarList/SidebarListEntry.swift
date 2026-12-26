@@ -154,7 +154,7 @@ struct SidebarListEntry: Identifiable {
     static func entries(of context: BrowserSidebarListContext) -> [SidebarListEntry] {
         let space = context.space
         let metrics = context.capabilities.tabListMetrics
-        let isSavedTabsExpanded = space.settings.isSavedTabsExpanded
+        let isSavedTabsExpanded = context.showsSavedTabs
         var entries: [SidebarListEntry] = []
         if isSavedTabsExpanded {
             let section = BrowserSidebarReorderSection.tabs(placement: .saved, folderID: nil)

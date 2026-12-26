@@ -123,6 +123,7 @@ struct ChromiumExtensionControls: View {
 
     var body: some View {
         BrowserSiteExtensionsSection(
+            core: ChromiumComposition.core,
             actions: store.siteControlActions(for: page),
             perform: { action, anchor in
                 let retained = anchor?.replacingSourceWindow(page.surface.window)

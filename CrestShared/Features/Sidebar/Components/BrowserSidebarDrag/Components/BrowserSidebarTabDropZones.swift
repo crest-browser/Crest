@@ -5,10 +5,11 @@ import SwiftUI
 /// letting go there makes, and the one under the pointer is lit. On the Mac
 /// the bubble under the carried favicon names it; under a finger, the part
 /// itself does. The parts grow in as the lift reaches
-/// the row, and the lit plate glides from part to part.
+/// the row, and the lit plate glides from part to part. A tab or split that
+/// stands as a card shows them on the card, where the core opens them.
 ///
 /// Which parts stand, and which is lit, is resolved by
-/// `BrowserSidebarReorderState` from the core's drop targets and the measured
+/// `BrowserSidebarCarryPicture` from the core's drop targets and the measured
 /// geometry; this view reads the answer itself, so only it redraws as the
 /// pointer moves, never the row it lies over.
 struct BrowserSidebarTabDropZones: View {
@@ -24,25 +25,33 @@ struct BrowserSidebarTabDropZones: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserInteractionCapabilities) private var capabilities
+    @Environment(\.browserTabCard) private var card
 
     var body: some View {
         ZStack {
-            if let highlight = state.tabDropHighlight, highlight.rowID == rowID {
-                BrowserSidebarTabDropParts(
-                    highlight: highlight, cornerRadius: cornerRadius, glide: glide,
-                    namesLitPart: capabilities.supportsTouch
-                )
+            if let highlight = state.picture.tabDropHighlight, highlight.rowID == rowID {
+                Group {
+                    if let onCard = highlight.onCard {
+                        BrowserSidebarTabDropCardParts(highlight: highlight, onCard: onCard, glide: glide)
+                    } else {
+                        BrowserSidebarTabDropParts(
+                            highlight: highlight, cornerRadius: cornerRadius, glide: glide,
+                            namesLitPart: capabilities.supportsTouch)
+                    }
+                }
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
         }
-        .animation(CrestMotion.selection.unlessReducingMotion(reduceMotion), value: state.tabDropHighlight?.rowID)
+        .animation(
+            CrestMotion.selection.unlessReducingMotion(reduceMotion), value: state.picture.tabDropHighlight?.rowID
+        )
         .padding(.horizontal, inset)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
     private var cornerRadius: CGFloat {
-        BrowserSidebarMetrics.layerCornerRadius(depth: depth)
+        card?.cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth)
     }
 
     private var glide: Animation? {
@@ -58,9 +67,9 @@ struct BrowserSidebarTabDropParts: View {
     // MARK: - Static Variables
 
     /// The room between two parts.
-    private static let gap: CGFloat = 3
+    fileprivate static let gap: CGFloat = 3
     /// How far each part stands in from the row's edge.
-    private static let inset: CGFloat = 2
+    fileprivate static let inset: CGFloat = 2
 
     // MARK: - Variables
 
@@ -98,6 +107,75 @@ struct BrowserSidebarTabDropParts: View {
         }
         .background { shape.fill(.regularMaterial) }
         .clipShape(shape)
+    }
+}
+
+/// The parts a rest opened on a card, each where the core places it: a ground
+/// within the card's edges, which stay in view as the way past the card, the
+/// parts on it and the lit plate, which glides from part to part.
+struct BrowserSidebarTabDropCardParts: View {
+    // MARK: - Static Variables
+
+    private static let gap = BrowserSidebarTabDropParts.gap
+    private static let inset = BrowserSidebarTabDropParts.inset
+
+    // MARK: - Variables
+
+    let highlight: BrowserSidebarTabDrop.Highlight
+    let onCard: BrowserSidebarTabDrop.OnCard
+    let glide: Animation?
+
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.browserTabCard) private var card
+
+    private var cornerRadius: CGFloat { card?.cornerRadius ?? BrowserTabCard.cornerRadius }
+    /// Where each part stands on the card, from its leading edge and its top.
+    private var parts: [CGRect] {
+        onCard.parts.map { part in
+            let leading =
+                layoutDirection == .rightToLeft ? onCard.card.maxX - part.maxX : part.minX - onCard.card.minX
+            return CGRect(x: leading, y: part.minY - onCard.card.minY, width: part.width, height: part.height)
+        }
+    }
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        let parts = parts
+        let ground = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let plate = RoundedRectangle(cornerRadius: cornerRadius - Self.inset, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            placed(ground.fill(.regularMaterial), at: parts.reduce(.null) { $0.union($1) })
+            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                placed(BrowserSidebarTabDropPartPlate(shape: plate, isLit: false), at: inside(part))
+            }
+            if parts.indices.contains(highlight.lit) {
+                placed(
+                    BrowserSidebarTabDropPartPlate(shape: plate, isLit: true), at: inside(parts[highlight.lit])
+                )
+                .animation(glide, value: highlight.lit)
+            }
+            ForEach(Array(zip(highlight.parts, parts).enumerated()), id: \.offset) { index, part in
+                placed(
+                    BrowserSidebarTabDropPartLabel(part: part.0, isLit: index == highlight.lit, isNamed: true),
+                    at: inside(part.1))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: - Actions - Placing
+
+    private func placed(_ view: some View, at frame: CGRect) -> some View {
+        view
+            .frame(width: max(frame.width, 0), height: max(frame.height, 0))
+            .offset(x: frame.minX, y: frame.minY)
+    }
+
+    /// Where the plate of a part at `part` stands: half the room between two
+    /// parts further in on every side.
+    private func inside(_ part: CGRect) -> CGRect {
+        part.insetBy(dx: Self.gap / 2, dy: Self.gap / 2)
     }
 }
 
@@ -141,7 +219,7 @@ struct BrowserSidebarTabDropPartLabel: View {
             HStack(spacing: CrestSpacing.small) {
                 BrowserSidebarTabDropPartPicture(part: part)
                 if isLit && isNamed {
-                    Text(part.title)
+                    Text(part.label.text)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
                         .fixedSize()

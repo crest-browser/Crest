@@ -14,6 +14,10 @@ public abstract record CarriedItem {
     /// The rows inside it ride along with it.
     internal virtual bool CarriesContents => false;
 
+    /// Lifted alone, it passes the rows of a list where the pointer is,
+    /// however tall it is drawn, rather than by its moving edge.
+    internal virtual bool PassesByPointer => false;
+
     /// It nests a level deeper in a list for each indent the pointer moves
     /// past where it was grabbed, and no deeper.
     internal virtual bool NestsByIndent => false;

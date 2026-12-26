@@ -1,99 +1,16 @@
 import SwiftUI
 
-/// What a layout's button does in a window, as the core's command for it
-/// says: its title and symbol now, whether it can run, whether what it shows
-/// is showing, and running it. A button the menu bar has a command for runs
-/// that command, as the menu bar and its keys do. The button's glyph and a
+/// What a layout's button does in a window: its title and symbol now, whether
+/// it can run, whether what it shows is showing, and running it. The button
+/// runs its command as the menu bar and its keys do. The button's glyph and a
 /// row's More menu both run it from here, so a folded button does what it
 /// does in its cell.
 @MainActor struct BrowserLayoutCommandAction {
-    // MARK: - Types
-
-    /// What each of the core's commands does in a window, one method per
-    /// command, so a command the core adds fails to compile until the Mac
-    /// runs it.
-    private struct Running: LayoutCommandVisitor {
-        // MARK: - Variables
-
-        let kind: LayoutPieceKind
-        let command: LayoutCommand
-        let context: BrowserLayoutPieceContext
-        let actions: BrowserCommandActions?
-        let origin: BrowserLayoutAnchor?
-
-        // MARK: - Actions - Commands
-
-        func goBack() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func goForward() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func reloadOrStop() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func toggleSidebar() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func showSiteControls() -> BrowserLayoutCommandAction { standingBeside }
-
-        func openNewTab() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        /// Opens the Library, or closes it, as the sidebar's button does: the
-        /// menu bar has no command for it.
-        func toggleLibrary() -> BrowserLayoutCommandAction {
-            let utility = context.sidebar.utilityPresentation
-            return .init(
-                title: String(localized: kind.title), symbol: kind.symbol, isOn: utility.surface != nil,
-                perform: utility.toggleLibrary)
-        }
-
-        func showSpaceManager() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func showDownloads() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        /// Share as the menu bar runs it, its sheet coming out of the button
-        /// where it stands, or out of the page from a menu.
-        func sharePage() -> BrowserLayoutCommandAction {
-            let shares = asTheMenuBarRunsIt
-            guard let actions else { return shares }
-            let origin = origin
-            return .init(title: shares.title, symbol: shares.symbol, isEnabled: shares.isEnabled) {
-                actions.sharePage(from: origin?.view, edge: origin?.openingRectEdge ?? .minY)
-            }
-        }
-
-        func copyLink() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func showArchive() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func showHistory() -> BrowserLayoutCommandAction { asTheMenuBarRunsIt }
-
-        func listExtensions() -> BrowserLayoutCommandAction { standingBeside }
-
-        // MARK: - Actions - Support
-
-        /// The menu bar's command for the button, as the menu bar runs and
-        /// names it in this window: the one it runs instead while that can
-        /// run, such as Stop Loading while the page loads, drawn with that
-        /// command's symbol, and otherwise its own, drawn with the button's,
-        /// which points at the side it shows.
-        private var asTheMenuBarRunsIt: BrowserLayoutCommandAction {
-            let instead = command.whileLoading.flatMap { instead in actions?.canPerform(instead) == true ? instead : nil
-            }
-            guard let actions, let shortcut = instead ?? command.shortcut else { return standingBeside }
-            return .init(
-                title: actions.currentTitle(of: shortcut), symbol: instead?.symbol ?? context.plan.symbol(of: kind),
-                isEnabled: actions.canPerform(shortcut), isOn: actions.isOn(shortcut) == true
-            ) { actions.perform(shortcut) }
-        }
-
-        /// A command whose list or popover stands beside its button, which
-        /// has nothing to run from a menu: the core keeps it off the More
-        /// menu.
-        private var standingBeside: BrowserLayoutCommandAction {
-            .init(title: String(localized: kind.title), symbol: kind.symbol, isEnabled: false) {}
-        }
-    }
-
     // MARK: - Variables
 
+    /// The command a press runs now, whose keys the button's tooltip shows,
+    /// or nil with no window to run it.
+    let command: BrowserCommand?
     let title: String
     let symbol: String
     let isEnabled: Bool
@@ -103,25 +20,78 @@ import SwiftUI
 
     // MARK: - Initializers
 
-    /// What the button of `kind`, which runs `command`, does in the window
-    /// `context` draws, where the window runs `commands`. What it opens in
-    /// AppKit comes out of `origin`, the button on screen, or out of the
-    /// page from a menu.
+    /// What the button that runs `command` does in the window `context` draws,
+    /// where the window runs `commands`. What it opens in AppKit comes out of
+    /// `origin`, the button on screen, or out of the page from a menu.
     init(
-        kind: LayoutPieceKind, command: LayoutCommand, context: BrowserLayoutPieceContext,
-        commands: BrowserWindowCommands?, origin: BrowserLayoutAnchor? = nil
+        command: BrowserCommand, context: BrowserLayoutPieceContext, commands: BrowserWindowCommands?,
+        origin: BrowserLayoutAnchor? = nil
     ) {
-        self = command.visit(
-            with: Running(kind: kind, command: command, context: context, actions: commands?.actions, origin: origin))
+        let part = BrowserLayoutPart(command)
+        guard let commands else {
+            // With no window to run it, the button only shows its command.
+            let title = String(localized: part.title)
+            self.init(command: nil, title: title, symbol: part.symbol, isEnabled: false) {}
+            return
+        }
+        // Reload is named and drawn as the one of its two it runs now, Stop
+        // while the page loads. Any other draws the button's symbol, which
+        // points at the side it shows.
+        let actions = commands.actions
+        let running = Self.running(command, in: actions)
+        let title = actions.currentTitle(of: running)
+        self.init(
+            command: running, title: title,
+            symbol: running == command ? context.plan.symbol(of: part) : running.symbol,
+            isEnabled: Self.isReady(command, in: context, for: actions), isOn: actions.isOn(running) == true
+        ) {
+            // The share sheet comes out of the button where it stands.
+            if command == .sharePage {
+                actions.sharePage(from: origin?.view, edge: origin?.openingRectEdge ?? .minY)
+            } else {
+                actions.perform(running)
+            }
+        }
     }
 
     private init(
-        title: String, symbol: String, isEnabled: Bool = true, isOn: Bool = false, perform: @escaping () -> Void
+        command: BrowserCommand?, title: String, symbol: String, isEnabled: Bool = true, isOn: Bool = false,
+        perform: @escaping () -> Void
     ) {
+        self.command = command
         self.title = title
         self.symbol = symbol
         self.isEnabled = isEnabled
         self.isOn = isOn
         self.perform = perform
+    }
+
+    // MARK: - Actions - Availability
+
+    /// The command a press of the button for `command` runs now: Stop while
+    /// the page loads, for Reload.
+    private static func running(_ command: BrowserCommand, in actions: BrowserCommandActions) -> BrowserCommand {
+        command == .reloadOrStop ? actions.reloadOrStopCommand : command
+    }
+
+    /// Whether the button for `command` answers a press in the window
+    /// `context` draws. The Extensions button lists them itself, without the
+    /// page the command opens its list over, and Downloads needs the
+    /// sidebar's place to open in.
+    static func isReady(
+        _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
+    ) -> Bool {
+        guard command != .listExtensions else { return context.listsExtensions }
+        return actions.canPerform(running(command, in: actions))
+            && (command != .showDownloads || context.model.showsUtilityPane(in: context.plan))
+    }
+
+    /// Whether the button for `command` can't run now but may in a moment,
+    /// where one set to hide leaves its row. One the page's engine never runs
+    /// stays, dimmed.
+    static func waits(
+        _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
+    ) -> Bool {
+        !isReady(command, in: context, for: actions) && actions.engineRuns(running(command, in: actions))
     }
 }

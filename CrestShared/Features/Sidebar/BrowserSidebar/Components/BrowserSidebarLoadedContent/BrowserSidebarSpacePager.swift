@@ -40,10 +40,11 @@ struct BrowserSidebarSpacePager<Page: View>: View {
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
-                context.sidebarInteraction.sidebarReorderState.register(sidebarViewport: frame, for: dropViewportID)
+                context.sidebarInteraction.sidebarReorderState.geometry.register(
+                    sidebarViewport: frame, for: dropViewportID)
             }
             .onDisappear {
-                context.sidebarInteraction.sidebarReorderState.removeSidebarViewport(for: dropViewportID)
+                context.sidebarInteraction.sidebarReorderState.geometry.removeSidebarViewport(for: dropViewportID)
             }
             .onChange(of: pagesKey, initial: true) { _, key in
                 pages.key = key
@@ -51,16 +52,8 @@ struct BrowserSidebarSpacePager<Page: View>: View {
         }
     }
 
-    /// A drag in flight owns the horizontal axis: paging under it would move
-    /// the rows the drop is aimed at.
-    ///
-    /// The reorder state counts first, and used not to. The two drag states
-    /// answer for the pointer path, which is the only lift macOS had when this
-    /// lock was written; a touch lift runs entirely through the reorder state
-    /// and leaves both of them nil, so the pager stayed live under it. Dragging
-    /// a row to the edge of a touch shell then paged the strip and changed
-    /// Space mid-lift — a move no lifted tab can make, and one that swaps the
-    /// rows its drop was aimed at for another Space's.
+    /// Any lift in the sidebar, by pointer or touch, stops the pager: paging
+    /// under it would move the rows the drop is aimed at.
     private var isInteractionLocked: Bool {
         context.sidebarInteraction.ownsHorizontalAxis
     }

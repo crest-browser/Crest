@@ -11,11 +11,15 @@ import SwiftUI
 /// because it is a property of the surface, not of what is drawn in it.
 ///
 /// A borderless frame is the compact shell's placement, where the page runs to
-/// the device edges and there is no frame left to draw.
+/// the device edges and there is no frame left to draw. A page that stands
+/// beside other chrome without one still rounds its corners by
+/// `browserBorderlessPageCornerRadius`.
 struct BrowserRootDetailSurface<Content: View>: View {
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarEdge) private var sidebarEdge
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserBorderlessPageCornerRadius) private var borderlessCornerRadius
     let adjoinsLeadingSidebar: Bool
     let usesBorderlessFrame: Bool
     let isStartPage: Bool
@@ -43,11 +47,12 @@ struct BrowserRootDetailSurface<Content: View>: View {
         let insets =
             usesBorderlessFrame
             ? EdgeInsets()
-            : frameInsets(appearance.pageInsets(docked: adjoinsLeadingSidebar, direction: layoutDirection))
+            : frameInsets(
+                appearance.pageInsets(docked: adjoinsLeadingSidebar, at: sidebarEdge, direction: layoutDirection))
         let effectiveTop = insets.top
         return BrowserRootContentSurface(
             cornerRadius: usesBorderlessFrame
-                ? 0
+                ? borderlessCornerRadius
                 : appearance.framedPageCornerRadius,
             seamWidth: usesBorderlessFrame
                 ? 0
@@ -87,4 +92,10 @@ struct BrowserRootDetailSurface<Content: View>: View {
         }
         .modifier(BrowserPlatformObservedTapModifier { handleWebContentInteraction() })
     }
+}
+
+extension EnvironmentValues {
+    /// The corner radius of a page with no frame round it: none where it runs
+    /// to the window's own edges.
+    @Entry var browserBorderlessPageCornerRadius: CGFloat = 0
 }

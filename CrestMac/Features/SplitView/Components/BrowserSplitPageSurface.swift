@@ -66,7 +66,7 @@ struct BrowserSplitPageSurface: View {
             frameInsets: BrowserChromeAppearance.device(windowCornerRadius: nil).pageInsets(
                 docked: model.sidebarDocksBesidePage, direction: layoutDirection
             ),
-            accent: space.settings.look.primaryColor.color,
+            accent: space.settings.paint.primary.color,
             placeholderIndex: placeholderIndex,
             liftedTabID: isSelectedSpace ? model.splitCardLift.carriedTabID : nil,
             widthTransaction: widthTransaction,
@@ -263,17 +263,12 @@ struct BrowserSplitPageSurface: View {
     }
 
     private func updateLift(to point: CGPoint) {
-        guard let carried = model.splitCardLift.carriedTabID else { return }
+        guard let lift = model.splitCardLift.lift, !lift.isSettling else { return }
+        let gapIndex = BrowserSplitCardLift.gapIndex(
+            at: point, cardFrames: memberCardFrames, lifted: lift.tabID, layoutDirection: layoutDirection,
+            core: model.browser.core)
         model.splitCardLift.update(
-            pointer: point,
-            gapIndex: BrowserSplitCardLift.gapIndex(
-                at: point,
-                cardFrames: memberCardFrames,
-                lifted: carried,
-                layoutDirection: layoutDirection
-            ),
-            surfaceOrigin: surfaceOrigin
-        )
+            pointer: point, gapIndex: gapIndex ?? lift.gapIndex, surfaceOrigin: surfaceOrigin)
     }
 
     /// The release. The domain clamps the index as well, so the row may hand over

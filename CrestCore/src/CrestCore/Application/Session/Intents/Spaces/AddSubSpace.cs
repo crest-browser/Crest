@@ -34,7 +34,7 @@ public sealed record AddSubSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         spaces.Insert(spaces.IndexOf(from) + 1, space);
         var pending = basis.DeletingSpaceIds;
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId)).ShowSpace(space.Id).ShowTab(space.Id, made.Tabs[0].Id);
-        return new(basis with { Spaces = SpaceGroup.Regrouped(spaces, pending) }, SyncStaging.Creation, followUp);
+        return new(basis with { Spaces = new SpaceGroups(spaces, pending).Regrouped() }, SyncStaging.Creation, followUp);
     }
 
     /// A copy of the pinned tab `tab` named `id`, at the address it belongs to.

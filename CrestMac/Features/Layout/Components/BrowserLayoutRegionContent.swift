@@ -82,6 +82,9 @@ struct BrowserLayoutRegionContent<Content: View>: View {
             .onChange(of: context.utilityPresentation.surface != nil) { _, isOpen in
                 if isOpen { libraryFlyout.dismiss() }
             }
+            .onChange(of: model.chrome.isCommandPalettePresented) { _, isPresented in
+                if isPresented { closeLists() }
+            }
             .onChange(of: isUnderEditor) { _, isUnder in
                 if isUnder { dismissLists() }
             }
@@ -93,6 +96,14 @@ struct BrowserLayoutRegionContent<Content: View>: View {
     }
 
     // MARK: - Actions - Lists
+
+    /// Folds the lists back onto their controls and hides the Library's, as
+    /// the command palette opens over the window.
+    private func closeLists() {
+        libraryFlyout.dismiss()
+        spaceSelector.close()
+        extensionsList.close()
+    }
 
     /// Takes away whatever the region has out over the page.
     private func dismissLists() {

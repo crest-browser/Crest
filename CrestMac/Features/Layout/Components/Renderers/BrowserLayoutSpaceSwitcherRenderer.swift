@@ -39,15 +39,17 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: spacing) {
-                    ForEach(spaces) { space in
+                    ForEach(Array(spaces.enumerated()), id: \.element.id) { index, space in
                         Button {
                             context.sidebar.selectSpace(space.id)
                         } label: {
-                            BrowserSpaceIdentityLabel(space: space, iconSize: BrowserLayoutPlan.railCrest)
-                                .labelStyle(.iconOnly)
+                            BrowserSpaceIdentityLabel(
+                                space: space, iconSize: slot.piece.crestSize(from: BrowserLayoutPlan.railCrest)
+                            )
+                            .labelStyle(.iconOnly)
                         }
                         .buttonStyle(CrestChromeButtonStyle(controlSize: cell))
-                        .help(Text(verbatim: space.settings.name))
+                        .commandHelp(.selecting(.space, number: index + 1), titled: space.settings.name)
                         .accessibilityAddTraits(space.id == model.browser.selectedSpaceID ? .isSelected : [])
                         .id(space.id)
                     }
@@ -85,8 +87,10 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
     }
 
     private var spaceStrip: some View {
-        BrowserLayoutSpaceWell(
-            browser: model.browser, metrics: context.sidebar.capabilities.spacePickerMetrics,
+        let metrics = context.sidebar.capabilities.spacePickerMetrics
+        let scale = slot.piece.crestSize(from: metrics.iconSize) / metrics.iconSize
+        return BrowserLayoutSpaceWell(
+            browser: model.browser, metrics: metrics.scaled(by: scale),
             selectSpace: context.sidebar.selectSpace, piece: slot.piece, form: slot.form.layoutForm
         )
         .modifier(SpacePagerColorScheme(spaces: context.sidebar.availableSpaces, shown: model.browser.shownSpace))
@@ -100,12 +104,6 @@ struct BrowserLayoutSpaceSwitcherRenderer: BrowserLayoutComponentRenderer {
     }
 
     // MARK: - Actions - Outside a Piece
-
-    /// How the switcher shows its Spaces, and whether it fits them to its
-    /// well or keeps the size the person sets.
-    static func settings(_ editing: BrowserLayoutPieceSettings) -> BrowserLayoutSpaceSwitcherSettings {
-        BrowserLayoutSpaceSwitcherSettings(appearance: editing.appearance)
-    }
 
     /// Every Space, switching to the one chosen.
     static func foldedItem(_ folded: BrowserLayoutFoldedPiece) -> BrowserLayoutSpacesMenu {

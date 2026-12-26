@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import SwiftUI
 
 /// Whether a layout control's list stands open, the Space Selector's or the
@@ -204,7 +203,7 @@ final class BrowserLayoutPlatePresentation {
     private func takes(_ event: NSEvent) -> Bool {
         guard isOpen, event.window === window else { return false }
         if event.type == .keyDown {
-            guard event.keyCode == UInt16(kVK_Escape) else { return false }
+            guard BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .escape else { return false }
             close()
             return true
         }

@@ -28,7 +28,7 @@ public sealed record CarrySectionZone(CarrySection List) : CarryZoneTarget {
 
     internal override bool Accepts(CarryLift lift) => lift.Accepts(List);
 
-    internal override CarryTarget? Aim(CarryAim aim, CarryZone zone) => aim.InsertionTarget(List, zone);
+    internal override CarryTarget? Aim(CarryAim aim, CarryZone zone) => aim.CardTarget(List, zone) ?? aim.InsertionTarget(List, zone);
 
     internal override LayoutFrame? Project(LayoutFrame frame, CarryZone zone, CarryLayout layout) {
         if (!zone.Arrangement.GivesWay) return frame;

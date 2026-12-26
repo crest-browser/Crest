@@ -1,6 +1,4 @@
 import Observation
-import SwiftUI
-import UIKit
 
 /// Whether a window's command palettes take the keyboard as they show, which
 /// a Start Page's does, while Crest opens.
@@ -28,8 +26,14 @@ final class MobileOpeningKeyboard {
     @ObservationIgnored private var holdsForLink = false
     /// Whether the window shows a page rather than a Start Page.
     @ObservationIgnored private var showsPage = false
-    /// A view in the window, which `Marker` puts there.
-    @ObservationIgnored fileprivate weak var anchor: UIView?
+    /// The window whose keyboard this is.
+    @ObservationIgnored private let anchor: MobileWindowAnchor
+
+    // MARK: - Initializers
+
+    init(anchor: MobileWindowAnchor) {
+        self.anchor = anchor
+    }
 
     // MARK: - Actions - Opening
 
@@ -38,13 +42,13 @@ final class MobileOpeningKeyboard {
     func sceneEntersBackground(startsOnNewTab: Bool) {
         guard !startsOnNewTab, !showsPage else { return }
         holdsKeyboard = true
-        putKeyboardAway()
+        anchor.putKeyboardAway()
     }
 
     /// Another app handed Crest a link: whatever has the keyboard gives it
     /// up, and the Start Page keeps it down until the person asks for it.
     func linkArrives() {
-        putKeyboardAway()
+        anchor.putKeyboardAway()
         guard !showsPage else { return }
         holdsKeyboard = true
         holdsForLink = true
@@ -53,7 +57,7 @@ final class MobileOpeningKeyboard {
     /// The link from another app has its Peek or tab. What took the keyboard
     /// as it arrived gives it up again.
     func linkOpened() {
-        putKeyboardAway()
+        anchor.putKeyboardAway()
     }
 
     /// The launch starts on a new tab, which takes the keyboard, unless a
@@ -84,29 +88,5 @@ final class MobileOpeningKeyboard {
     private func release() {
         holdsForLink = false
         if holdsKeyboard { holdsKeyboard = false }
-    }
-
-    private func putKeyboardAway() {
-        anchor?.window?.endEditing(true)
-    }
-}
-
-extension MobileOpeningKeyboard {
-    /// Puts the window this view is shown in where the keyboard looks for
-    /// what holds the keyboard.
-    struct Marker: UIViewRepresentable {
-        let keyboard: MobileOpeningKeyboard
-
-        func makeUIView(context: Context) -> UIView {
-            let view = UIView()
-            view.isUserInteractionEnabled = false
-            view.isAccessibilityElement = false
-            keyboard.anchor = view
-            return view
-        }
-
-        func updateUIView(_ uiView: UIView, context: Context) {
-            keyboard.anchor = uiView
-        }
     }
 }

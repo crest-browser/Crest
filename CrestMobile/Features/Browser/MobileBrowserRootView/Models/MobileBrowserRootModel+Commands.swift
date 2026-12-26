@@ -25,7 +25,9 @@ extension MobileBrowserRootModel {
             MobileContentBlockingAction(browser: browser, pages: $0)
         }
         let blockedElements = pageActions.map {
-            BrowserBlockedElements(core: browser.core, pageURL: $0.activePage?.live.documentURL)
+            BrowserBlockedElements(
+                core: browser.core, pageURL: $0.activePage?.live.documentURL,
+                engine: $0.activePage?.corePage.state?.engine)
         }
         return MobileBrowserCommandContext(
             isPrivateBrowsing: browser.isPrivateBrowsing,
@@ -52,6 +54,8 @@ extension MobileBrowserRootModel {
             canSplitWithNextTab: controller.canSplitWithNextTab,
             layoutDirection: layoutDirection,
             isOffered: { [state = browser.core.state] in $0.isOffered(in: state) },
+            isAllowed: { [browser] in browser.allows($0) },
+            opensPageFromTabViewer: navigation.defersPageActivation,
             readerModeActionTitle: pageActions?.readerModeActionTitle ?? "Show Reader",
             canToggleReaderMode: pageActions?.readerModeState.canToggle == true,
             canToggleTranslationToolbar: usesPageToolbars && pageActions?.isAvailable == true
@@ -178,9 +182,6 @@ extension MobileBrowserRootModel {
                     spaceID,
                     beforeSynchronization: prepareForSelectionSynchronization
                 )
-            },
-            reopenArchivedTab: { tabID in
-                self.browser.restoreArchivedTab(tabID)
             },
             toggleReaderMode: { pageActions?.toggleReaderMode() },
             setTranslationToolbarVisible: { visible in

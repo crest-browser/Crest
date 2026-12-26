@@ -9,7 +9,7 @@ struct BrowserSidebarTabDropBubble: View {
     var body: some View {
         HStack(spacing: CrestSpacing.small) {
             BrowserSidebarTabDropPartPicture(part: part)
-            Text(part.title)
+            Text(part.label.text)
                 .font(.callout.weight(.semibold))
                 .lineLimit(1)
                 .fixedSize()

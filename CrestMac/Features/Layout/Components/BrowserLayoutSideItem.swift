@@ -12,9 +12,24 @@ struct BrowserLayoutSideItem: View {
     let isTitleRow: Bool
     let context: BrowserLayoutPieceContext
 
+    /// The room before a row's first piece: along the window's top, past
+    /// what the top bar holds in the window's corner.
+    private var leadingInset: CGFloat {
+        isTitleRow && side.headStart > 0 ? side.headStart : BrowserLayoutGrid.inset
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
+        content
+            // A rail's buttons stand under one another, so the whole rail is
+            // one run.
+            .modifier(
+                BrowserLayoutButtonRun(pieces: side.isRail ? nil : BrowserLayoutPlan.pieces(in: item), context: context)
+            )
+    }
+
+    @ViewBuilder private var content: some View {
         if let row = BrowserLayoutPlan.row(item) {
             rowView(row)
         } else if let piece = BrowserLayoutPlan.piece(item) {
@@ -33,13 +48,18 @@ struct BrowserLayoutSideItem: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .environment(
+                \.browserLayoutBand,
+                BrowserLayoutBand(depth: min(CGFloat(side.region.extent), CGFloat(LayoutEdge.railMaximumWidth))))
         } else {
             BrowserLayoutRow(row: row, form: .row, context: context)
                 .frame(height: BrowserLayoutPlan.fieldHeight)
                 // Along the window's top, on the line of its buttons.
                 .modifier(BrowserLayoutTitleLine(isOn: isTitleRow, band: BrowserLayoutPlan.rowHeight))
-                .padding(.horizontal, BrowserLayoutGrid.inset)
+                .padding(.leading, leadingInset)
+                .padding(.trailing, BrowserLayoutGrid.inset)
                 .frame(height: BrowserLayoutPlan.rowHeight)
+                .environment(\.browserLayoutBand, BrowserLayoutBand(depth: BrowserLayoutPlan.rowHeight))
                 // The room round the row moves the window as the row does.
                 .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
         }

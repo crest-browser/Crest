@@ -32,7 +32,7 @@ struct BrowserRootSidebarContextReader<Content: View>: View {
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
-        BrowserSidebarPageAccess(pages: model.pages, browser: model.browser, spaceAccess: model.spaceAccess)
+        BrowserSidebarPageAccess(pages: model.pages, spaceAccess: model.spaceAccess)
     }
 
     private var utilityCoordinator: BrowserSidebarUtilityCoordinator {

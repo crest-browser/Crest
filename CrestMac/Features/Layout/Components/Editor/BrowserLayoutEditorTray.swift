@@ -3,23 +3,23 @@ import SwiftUI
 /// The layout editor's controls, standing straight on the page's place in
 /// the Space's colours: Undo, Redo, the default layout and Done along the
 /// top; down the left the presets, each drawn as a small window of the
-/// layout it makes, the components in their groups and the commands, which
-/// a search narrows, each a piece as the canvas draws it, to drag out onto
-/// an edge, click to add, or drag a piece back onto to remove; past a
-/// hairline, the column that holds the settings of what is picked. Where the
-/// page's place is too narrow for both, a switch turns between the
+/// layout it makes, the components in their groups, each a piece as the
+/// canvas draws it, and the actions by section, which a search narrows, to
+/// drag out onto an edge, click to add, or drag a piece back onto to remove;
+/// past a hairline, the column that holds the settings of what is picked.
+/// Where the page's place is too narrow for both, a switch turns between the
 /// components and the settings.
 struct BrowserLayoutEditorTray: View {
     // MARK: - Static Variables
 
-    /// The groups down the components, and the one of commands, which a
-    /// search narrows.
-    private static let componentGroups = LayoutPieceGroup.all.filter { !$0.isSearchable }
-    private static let commandGroups = LayoutPieceGroup.all.filter(\.isSearchable)
+    /// The narrowest a component's tile gets, which shows what a piece of it
+    /// holds, and an action's.
+    private static let componentWidth: CGFloat = 200
+    private static let actionWidth: CGFloat = 96
 
-    /// The most components across, and the most commands.
+    /// The most components across, and the most actions.
     private static let mostComponents = 4
-    private static let mostCommands = 8
+    private static let mostActions = 8
     /// The narrowest a preset gets, and how tall it stands for its width,
     /// a window's proportions.
     private static let presetWidth: CGFloat = 120
@@ -46,13 +46,11 @@ struct BrowserLayoutEditorTray: View {
     let session: BrowserLayoutEditorSession
     /// What the components' pictures draw from.
     let pieces: BrowserLayoutPieceContext
-    /// The editor a component is dragged out into, or nil while the layout
-    /// takes no changes.
-    let editor: BrowserLayoutEditorContext?
+    /// Whether the layout takes a component dragged out onto it.
+    let takesChanges: Bool
     /// The room the controls stand in.
     let room: CGSize
-    /// How each component stands down a sidebar, which its tile shows
-    /// beside it across a bar.
+    /// How each component stands down a sidebar, which its tile shows.
     let samples: BrowserLayoutComponentSamples
 
     /// Whether the settings stand in the components' place, where the two
@@ -100,14 +98,19 @@ struct BrowserLayoutEditorTray: View {
         }
         .frame(width: room.width, height: room.height, alignment: .topLeading)
         .background { BrowserLayoutEditorTrayWash(session: session) }
-        // Picking something turns to its settings, and clicking the empty
-        // canvas turns back.
+        // The brand's blue rather than the Mac's own, as in Settings.
+        .tint(CrestBrandTheme.accent)
+        // Picking something turns to its settings, as does picking another
+        // button of the picked group, and clicking the empty canvas turns back.
         .onChange(of: session.selected) { _, selected in
             showsSettings = selected != nil
         }
+        .onChange(of: session.button) { _, button in
+            if button != nil { showsSettings = true }
+        }
     }
 
-    /// The presets, the components and the commands, scrolling where the
+    /// The presets, the components and the actions, scrolling where the
     /// place is short.
     private var left: some View {
         scrolling(isCanvas: true) { catalog }
@@ -125,6 +128,9 @@ struct BrowserLayoutEditorTray: View {
             .labelsHidden()
             .controlSize(.large)
             .fixedSize()
+            // The system's control keeps the width its first names gave it, so
+            // one is made for each name.
+            .id(String(localized: selectionTitle))
             if showsSettings {
                 scrolling { BrowserLayoutEditorSettingsColumn(model: model, session: session) }
             } else {
@@ -133,8 +139,7 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// The presets, then the components in their groups, then the
-    /// commands.
+    /// The presets, then the components in their groups, then the actions.
     private var catalog: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
             section {
@@ -158,23 +163,10 @@ struct BrowserLayoutEditorTray: View {
             } content: {
                 components
             }
-            section {
-                HStack(spacing: CrestSpacing.medium) {
-                    Text(String(localized: Self.commandGroups.first?.title ?? "Commands")).crestCapsLabel()
-                    Spacer(minLength: 0)
-                    CrestSearchField(
-                        "Search Commands",
-                        text: Binding {
-                            session.commandSearch
-                        } set: {
-                            session.commandSearch = $0
-                        }
-                    )
-                    .frame(maxWidth: 220)
-                }
-            } content: {
-                commands
-            }
+            BrowserLayoutEditorActions(
+                session: session, takesChanges: takesChanges,
+                columns: Self.columns(across: leftWidth, least: Self.actionWidth, most: Self.mostActions),
+                spacing: Self.tileSpacing)
         }
     }
 
@@ -209,11 +201,15 @@ struct BrowserLayoutEditorTray: View {
         .padding(-Self.badgeReach)
     }
 
-    /// What the settings are of, in the switch where they take turns.
+    /// What the settings are of, in the switch where they take turns: a group
+    /// by its kind, as the settings name its buttons, which can run past the
+    /// place's width.
     private var selectionTitle: LocalizedStringResource {
         guard let shown = session.shown else { return "This Layout" }
         switch session.selected {
-        case .piece(let id): return BrowserLayoutEdit.place(of: id, in: shown)?.piece.kind.title ?? "This Layout"
+        case .piece(let id):
+            guard let piece = BrowserLayoutEdit.place(of: id, in: shown)?.piece else { return "This Layout" }
+            return piece.isGroup ? piece.kind.title : piece.title
         case .region(let edge): return edge.seen.title
         case .corner(let corner): return corner.seen.title
         case nil: return "This Layout"
@@ -272,10 +268,8 @@ struct BrowserLayoutEditorTray: View {
 
     private func undoRedo(pairSpacing: CGFloat) -> some View {
         HStack(spacing: pairSpacing) {
-            glyph("Undo", systemImage: "arrow.uturn.backward", isEnabled: session.canUndo, action: session.undo)
-                .keyboardShortcut("z", modifiers: .command)
-            glyph("Redo", systemImage: "arrow.uturn.forward", isEnabled: session.canRedo, action: session.redo)
-                .keyboardShortcut("z", modifiers: [.command, .shift])
+            glyph(.undo, isEnabled: session.canUndo, action: session.undo)
+            glyph(.redo, isEnabled: session.canRedo, action: session.redo)
         }
     }
 
@@ -289,12 +283,12 @@ struct BrowserLayoutEditorTray: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            Button("Cancel") { withAnimation(CrestMotion.styleChange) { session.confirmsReset = false } }
+            Button("Cancel") { CrestMotion.perform(.styleChange) { session.confirmsReset = false } }
                 .buttonStyle(.crestSecondary)
                 .fixedSize()
             Button("Reset") {
                 session.reset()
-                withAnimation(CrestMotion.styleChange) { session.confirmsReset = false }
+                CrestMotion.perform(.styleChange) { session.confirmsReset = false }
             }
             .buttonStyle(.crestDestructive(tint: CrestColor.danger))
             .fixedSize()
@@ -303,7 +297,7 @@ struct BrowserLayoutEditorTray: View {
 
     private var defaultLayoutButton: some View {
         Button {
-            withAnimation(CrestMotion.styleChange) { session.confirmsReset = true }
+            CrestMotion.perform(.styleChange) { session.confirmsReset = true }
         } label: {
             Label("Default Layout", systemImage: "arrow.counterclockwise")
         }
@@ -313,14 +307,15 @@ struct BrowserLayoutEditorTray: View {
         .fixedSize()
     }
 
-    private func glyph(
-        _ title: LocalizedStringResource, systemImage: String, isEnabled: Bool, action: @escaping () -> Void
-    ) -> some View {
-        Button(String(localized: title), systemImage: systemImage, action: action)
+    /// A button that does here what the system's `keys` do.
+    private func glyph(_ keys: FixedShortcut, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+        let title = String(localized: keys.title)
+        return Button(title, systemImage: keys.symbol, action: action)
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle())
-            .help(Text(title))
+            .keyboardShortcut(keys.shortcut?.keyboardShortcut)
             .disabled(!isEnabled || !session.takesChanges)
+            .commandHelp(nil, fixed: keys, titled: title)
     }
 
     // MARK: - Actions - Sections
@@ -358,11 +353,10 @@ struct BrowserLayoutEditorTray: View {
 
     /// Every component, in its group under the group's name, the groups
     /// side by side across the left column as far as their tiles fit, so
-    /// the tiles fill it as the commands do.
+    /// the tiles fill it as the actions do.
     private var components: some View {
-        let groups = Self.componentGroups.map { ($0, $0.members) }.filter { !$0.1.isEmpty }
-        let least = groups.map(\.0.tileWidth).max() ?? 0
-        let fit = Self.columns(across: leftWidth, least: least, most: Self.mostComponents)
+        let groups = LayoutPieceGroup.all.map { ($0, $0.members.map { BrowserLayoutPart($0) }) }
+        let fit = Self.columns(across: leftWidth, least: Self.componentWidth, most: Self.mostComponents)
         // Whole groups to a row, so no row ends in an empty column.
         let span = min(fit, groups.map(\.1.count).max() ?? 1)
         let columns = max(span, fit - fit % span)
@@ -371,12 +365,12 @@ struct BrowserLayoutEditorTray: View {
             ForEach(Self.rows(of: groups.map(\.1.count), across: columns), id: \.self) { row in
                 HStack(alignment: .top, spacing: Self.tileSpacing) {
                     ForEach(row, id: \.self) { index in
-                        let (group, kinds) = groups[index]
+                        let (group, parts) = groups[index]
                         VStack(alignment: .leading, spacing: CrestSpacing.small) {
                             Text(group.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
-                            tiles(kinds, columns: min(kinds.count, columns), width: width, samples: samples)
+                            tiles(parts, columns: min(parts.count, columns), width: width)
                         }
                     }
                 }
@@ -384,34 +378,16 @@ struct BrowserLayoutEditorTray: View {
         }
     }
 
-    /// The commands the search finds, each a button as the canvas draws it.
-    @ViewBuilder private var commands: some View {
-        let kinds = Self.commandGroups.flatMap { $0.members(matching: session.commandSearch) }
-        let tileWidth = Self.commandGroups.map(\.tileWidth).max() ?? 84
-        if kinds.isEmpty {
-            Text("No Commands Found")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: BrowserLayoutEditorComponentTile.pictureHeight)
-        } else {
-            let columns = Self.columns(across: leftWidth, least: tileWidth, most: Self.mostCommands)
-            tiles(kinds, columns: columns, width: Self.width(of: columns, across: leftWidth))
-        }
-    }
-
-    /// `kinds` in rows `columns` across, each tile `width` wide, showing each
-    /// down a sidebar too where `samples` say how.
-    private func tiles(
-        _ kinds: [LayoutPieceKind], columns: Int, width: CGFloat, samples: BrowserLayoutComponentSamples? = nil
-    ) -> some View {
+    /// `parts` in rows `columns` across, each tile `width` wide.
+    private func tiles(_ parts: [BrowserLayoutPart], columns: Int, width: CGFloat) -> some View {
         let placed = session.shown.map { BrowserLayoutPlan(editing: $0) }
         return Grid(alignment: .topLeading, horizontalSpacing: Self.tileSpacing, verticalSpacing: Self.tileSpacing) {
-            ForEach(Array(stride(from: 0, to: kinds.count, by: columns)), id: \.self) { start in
+            ForEach(Array(stride(from: 0, to: parts.count, by: columns)), id: \.self) { start in
                 GridRow {
-                    ForEach(kinds[start..<min(start + columns, kinds.count)], id: \.tag) { kind in
+                    ForEach(parts[start..<min(start + columns, parts.count)], id: \.self) { part in
                         BrowserLayoutEditorComponentTile(
-                            kind: kind, isPlaced: placed?.places(kind) ?? false, session: session,
-                            pieces: pieces, editor: editor, width: width, samples: samples
+                            part: part, isPlaced: placed?.places(part) ?? false, session: session,
+                            pieces: pieces, takesChanges: takesChanges, width: width, samples: samples
                         )
                         .equatable()
                     }
@@ -466,7 +442,7 @@ extension BrowserLayoutEditorTray: @MainActor Equatable {
     /// presets and pictures alone, and what the tray reads of the session
     /// redraws it when that changes.
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.session === rhs.session && lhs.model === rhs.model && (lhs.editor == nil) == (rhs.editor == nil)
+        lhs.session === rhs.session && lhs.model === rhs.model && lhs.takesChanges == rhs.takesChanges
             && lhs.pieces.plan.primary?.edge == rhs.pieces.plan.primary?.edge && lhs.room == rhs.room
     }
 }
@@ -565,7 +541,7 @@ private struct BrowserLayoutEditorTrayStatus: View {
                 Label(message, systemImage: "info.circle")
             } else if let status = session.status {
                 if isTaking {
-                    Label("Release to remove \(Text(status.piece.kind.title))", systemImage: "tray.and.arrow.down")
+                    Label("Release to remove \(Text(status.piece.title))", systemImage: "tray.and.arrow.down")
                 } else if Self.places(status.piece, in: session) {
                     Label("Drop it here to remove it", systemImage: "tray.and.arrow.down")
                 } else {
@@ -591,9 +567,10 @@ private struct BrowserLayoutEditorTrayStatus: View {
         return places(status.piece, in: session)
     }
 
-    /// Whether the layout the core holds places `piece` itself.
+    /// Whether the layout the core holds places `piece` itself, or the group
+    /// it was lifted out of.
     private static func places(_ piece: LayoutPiece, in session: BrowserLayoutEditorSession) -> Bool {
         guard let shown = session.shown else { return false }
-        return BrowserLayoutEdit.holds(piece.id, in: shown)
+        return ([piece.id] + (piece.actions?.cells ?? []).map(\.id)).contains { BrowserLayoutEdit.holds($0, in: shown) }
     }
 }
