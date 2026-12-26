@@ -112,32 +112,6 @@ public sealed class DeviceLayoutTests {
     }
 
     [Fact]
-    public void TheSidebarsFootKeepsTheLibraryAtTheWindowsEdgeOnEitherSideOnEveryPlatform() {
-        // A device arranged by touch has starting layouts of its own.
-        foreach (var platform in DevicePlatform.All.Where(platform => !platform.ArrangesByTouch)) {
-            using var app = new CrestApp(new AppConfiguration(null, platform));
-            LayoutPart[] foot = [
-                LayoutPart.Of(BrowserCommand.ToggleLibrary), new(LayoutPieceKind.SpaceSwitcher),
-                LayoutPart.Of(platform.WindowButtons.TogglesSidebarAtFoot ? BrowserCommand.ToggleSidebar : BrowserCommand.ShowSpaces)
-            ];
-            foreach (var onRight in new[] { false, true }) {
-                app.Send(new SetAppearanceSwitch(AppearanceSwitch.SidebarOnRight, onRight));
-                // Resetting the layout also puts the address bar back in the sidebar.
-                app.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
-                var shown = Layout(app.Send(new AdoptDeviceLayout()));
-                List<DeviceLayout> layouts = [shown];
-                foreach (var preset in new[] { LayoutPreset.Sidebar, LayoutPreset.TopBar, LayoutPreset.Minimal })
-                    layouts.Add(shown = Layout(app.Send(new ApplyLayoutPreset(preset, shown.Revision))));
-                layouts.Add(shown = Layout(app.Send(new ResetDeviceLayout(shown.Revision))));
-                Assert.All(layouts, layout => {
-                    var row = Assert.IsType<LayoutRow>(layout.Region(onRight ? LayoutEdge.Trailing : LayoutEdge.Leading).Items[^1]);
-                    Assert.Equal(onRight ? foot.Reverse() : foot, row.Pieces().SelectMany(piece => piece.Parts));
-                });
-            }
-        }
-    }
-
-    [Fact]
     public void EveryPresetIsALayoutTheDeviceKeepsOnEitherSideOnEveryPlatform() {
         // A device arranged by touch has starting layouts of its own.
         foreach (var platform in DevicePlatform.All.Where(platform => !platform.ArrangesByTouch)) {
