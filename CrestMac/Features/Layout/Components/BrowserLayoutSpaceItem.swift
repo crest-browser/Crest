@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Something a layout places among the Space's own pieces, in the Space's
-/// page: itself on the page the window shows, and a still picture of itself
-/// on a page beside it, which a swipe brings in.
+/// Something a layout stands in the Space's page by itself: its pinned
+/// extensions, or what it places among the Space's own pieces. It shows the
+/// page's Space, on a page a swipe slides in as on the one the window shows,
+/// whose alone takes input.
 struct BrowserLayoutSpaceItem: View {
     // MARK: - Variables
 
+    let space: SpaceModel
     let item: LayoutItem
     let parts: BrowserLayoutSpaceParts
     let isShown: Bool
@@ -15,9 +17,17 @@ struct BrowserLayoutSpaceItem: View {
     var body: some View {
         if let side = parts.side {
             BrowserLayoutSideItem(
-                item: item, side: side, isTitleRow: false, context: isShown ? parts.context : parts.context.lifted
+                item: item, side: side, isTitleRow: false,
+                context: parts.context.standing(on: .init(space: space, isShown: isShown))
             )
+            .modifier(SpaceSidebarBandPart(id: .item(BrowserLayoutPlan.identity(item)), sharing: sharing, space: space))
             .allowsHitTesting(isShown && !parts.isPicture)
         }
+    }
+
+    /// How far a group's Spaces show the item alike: as far as each of its
+    /// pieces.
+    private var sharing: SpaceSidebarBands.Sharing {
+        BrowserLayoutPlan.pieces(in: item).map { BrowserLayoutRole($0.kind.role).sharing }.min() ?? .group
     }
 }

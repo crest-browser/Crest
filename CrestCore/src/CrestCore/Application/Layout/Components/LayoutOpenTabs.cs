@@ -30,6 +30,8 @@ internal sealed class LayoutOpenTabs(LayoutPiece piece) : LayoutComponent(piece)
 
     public override LayoutSqueeze Squeeze => LayoutSqueeze.Keeps;
 
+    public override bool HasTitle => true;
+
     #endregion
 
     #region Actions - Standing Down a Side
@@ -65,6 +67,14 @@ internal sealed class LayoutOpenTabs(LayoutPiece piece) : LayoutComponent(piece)
 
     private static LayoutStripFit Fitted(IReadOnlyList<LayoutStripEntry> entries, double share, bool showsTitles) =>
         new(share, showsTitles, LeastShare, BandInset, [.. entries.SelectMany(entry => entry.Headings(showsTitles))]);
+
+    #endregion
+
+    #region Actions - Settings
+
+    /// Whether it stands under the Space's title down a wide side.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) => piece.StandsInColumn
+        ? [piece.Switch(LayoutPieceSetting.HidesTitle, Piece.HidesTitle, new HideLayoutTitle(Piece.Id, !Piece.HidesTitle))] : [];
 
     #endregion
 }

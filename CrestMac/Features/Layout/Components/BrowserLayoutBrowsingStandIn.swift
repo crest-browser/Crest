@@ -42,21 +42,18 @@ struct BrowserLayoutBrowsingStandIn: View {
         .accessibilityLabel(isLocked ? Text("Locked") : Text(kind.title))
     }
 
-    /// A tab's chip, rounded as the strip's are, or a pin's tile: a cell
+    /// A tab's chip, or a pin's tile, rounded as the strip's are: a cell
     /// for a pin and down a rail, the row's share for a tab across it, and
     /// a tab row's height down a side.
     private var chip: some View {
         let isCell = form.isRail || (form.isAcross && kind.role.standsAsPins)
-        return RoundedRectangle(
-            cornerRadius: kind.role.standsAsPins ? CrestRadius.compact : BrowserLayoutPlan.chipRadius,
-            style: .continuous
-        )
-        .fill(Color.primary.opacity(CrestOpacity.hover))
-        .frame(
-            width: isCell ? BrowserLayoutPlan.unit : nil,
-            height: form.isAcross || form.isRail ? BrowserLayoutPlan.unit : Self.tabRowHeight
-        )
-        .frame(maxWidth: isCell ? nil : .infinity)
+        return RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous)
+            .fill(Color.primary.opacity(CrestOpacity.hover))
+            .frame(
+                width: isCell ? BrowserLayoutPlan.unit : nil,
+                height: form.isAcross || form.isRail ? BrowserLayoutPlan.unit : Self.tabRowHeight
+            )
+            .frame(maxWidth: isCell ? nil : .infinity)
     }
 
     /// How tall a tab's row stands down a side, at the person's tab size.

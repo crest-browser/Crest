@@ -11,6 +11,11 @@ import SwiftUI
 /// takes their place, which collapses the split to its tabs' favicons, and
 /// opens it again.
 struct BrowserLayoutSplitChip: View {
+    // MARK: - Static Variables
+
+    /// How strongly a split the window doesn't show wears its colour.
+    private static let restingTintOpacity = 0.5
+
     // MARK: - Variables
 
     let model: BrowserRootModel
@@ -29,44 +34,81 @@ struct BrowserLayoutSplitChip: View {
     var didChoose: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What the split's menu is changing of it, in a popover.
+    @State private var editedField: BrowserLayoutChipEdits.Field?
+    /// Where the split stands, which its popovers open from.
+    @State private var opening = BrowserLayoutAnchor()
 
     // MARK: - Actions - Presentation
 
     var body: some View {
-        if let fit {
-            across(fit)
-        } else {
-            Group {
-                if isRail {
-                    VStack(spacing: 2) { segments(fit: nil) }
-                } else {
-                    HStack(spacing: 2) { segments(fit: nil) }
+        Group {
+            if let fit {
+                across(fit)
+            } else {
+                Group {
+                    if isRail {
+                        VStack(spacing: 2) { segments(fit: nil) }
+                    } else {
+                        HStack(spacing: 2) { segments(fit: nil) }
+                    }
                 }
-            }
-            .padding(2)
-            .background {
+                .padding(2)
                 // Round its segments, two points out.
-                RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius + 2, style: .continuous)
-                    .strokeBorder(isShown ? CrestColor.shownGroupBorder : CrestColor.subtleBorder, lineWidth: 1)
+                .background { outline(cornerRadius: BrowserLayoutPlan.chipRadius + 2, lineWidth: 1) }
             }
-            .contextMenu { groupMenu }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Split View"))
+        }
+        .background { BrowserLayoutAnchorHost(anchor: opening) }
+        .modifier(
+            BrowserLayoutChipEditor(
+                edits: .split(row.id, in: space, of: model.browser), field: $editedField, anchor: opening)
+        )
+        .contextMenu { groupMenu }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: choices.shownTitle))
+    }
+
+    /// The split's outline, in the colour the person gave it, stronger while
+    /// the window shows the split.
+    private func outline(cornerRadius: CGFloat, lineWidth: CGFloat) -> some View {
+        let color =
+            choices.tint.map { $0.color.opacity(isShown ? 1 : Self.restingTintOpacity) }
+            ?? (isShown ? CrestColor.shownGroupBorder : CrestColor.subtleBorder)
+        return RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .strokeBorder(color, lineWidth: lineWidth)
+    }
+
+    /// The menu the split's header offers in the sidebar.
+    @ViewBuilder private var groupMenu: some View {
+        if let window = model.browser.windowModel {
+            BrowserSidebarMenu(
+                subject: .split(row.id, firstMemberID: row.members.first),
+                context: BrowserSidebarListContext.layout(
+                    of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                assignment: BrowserSpaceRuntimeAssignment(space: space),
+                editing: BrowserSidebarMenuEditing(
+                    rename: { editedField = .name }, changeIcon: { editedField = .icon },
+                    changeColor: { editedField = .color }))
         }
     }
 
-    /// The menu the split's header offers in the sidebar, without what edits
-    /// it in place.
-    @ViewBuilder private var groupMenu: some View {
-        if let window = model.browser.windowModel {
-            BrowserSidebarSplitGroupContextMenu(
-                configuration: BrowserSidebarSplitGroupRowConfiguration(
-                    sidebarInteraction: model.sidebarInteraction, groupID: row.id,
-                    members: row.members.compactMap { space.shownTab($0) },
-                    context: BrowserSidebarListContext.layout(
-                        of: space, window: window, in: model, interaction: model.sidebarInteraction),
-                    spacePresentation: nil))
+    /// What the split's header knows and acts through in the sidebar.
+    private var configuration: BrowserSidebarSplitGroupRowConfiguration? {
+        model.browser.windowModel.map { window in
+            BrowserSidebarSplitGroupRowConfiguration(
+                sidebarInteraction: model.sidebarInteraction, groupID: row.id,
+                members: row.members.compactMap { space.shownTab($0) },
+                context: .layout(of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                spacePresentation: nil)
         }
+    }
+
+    /// Closes a split of open tabs, as a middle click on its header does in
+    /// the sidebar.
+    private func dismissFromMiddleClick() {
+        guard let configuration, configuration.canClose else { return }
+        willClose()
+        configuration.closeSplit()
     }
 
     /// The split across a bar: its stacked icons, then its tabs at the
@@ -77,18 +119,13 @@ struct BrowserLayoutSplitChip: View {
                 model: model, space: space, row: row, isCollapsed: isCollapsed, toggle: toggleCollapse
             )
             .frame(width: fit.least)
+            .modifier(BrowserPlatformRowAuxiliaryClickModifier(perform: dismissFromMiddleClick))
             segments(fit: fit)
         }
         .padding(.horizontal, fit.bandInset)
-        .background {
-            // Within the chips' height, as every piece keeps to its row.
-            RoundedRectangle(cornerRadius: BrowserLayoutPlan.chipRadius, style: .continuous)
-                .strokeBorder(isShown ? CrestColor.shownGroupBorder : CrestColor.subtleBorder, lineWidth: 1.5)
-        }
-        .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: isCollapsed)
-        .contextMenu { groupMenu }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Split View"))
+        // Within the chips' height, as every piece keeps to its row.
+        .background { outline(cornerRadius: BrowserLayoutPlan.chipRadius, lineWidth: 1.5) }
+        .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: isCollapsed)
     }
 
     private func segments(fit: LayoutStripFit?) -> some View {
@@ -108,10 +145,13 @@ struct BrowserLayoutSplitChip: View {
         }
     }
 
-    /// Whether the person collapsed the split to its tabs' favicons.
-    private var isCollapsed: Bool {
-        space.splitGroups.first { $0.id == row.id }?.isCollapsedToIcons ?? false
+    /// What the person chose for the split, as the core resolved it.
+    private var choices: SplitGroupState {
+        space.splitGroups.first { $0.id == row.id } ?? .unchosen(row.id)
     }
+
+    /// Whether the person collapsed the split to its tabs' favicons.
+    private var isCollapsed: Bool { choices.isCollapsedToIcons }
 
     private func toggleCollapse() {
         // A press that lifted the split, or let go of a lift, chooses nothing.

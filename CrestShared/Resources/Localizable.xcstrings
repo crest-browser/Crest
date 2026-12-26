@@ -278,36 +278,6 @@
         }
       }
     },
-    "%@ is assigned to %@. Replacing it will clear the shortcut from that command." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is assigned to %2$@. Replacing it will clear the shortcut from that command."
-          }
-        }
-      }
-    },
-    "%@ is assigned to %@. Replacing it will clear the shortcut from those commands." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is assigned to %2$@. Replacing it will clear the shortcut from those commands."
-          }
-        }
-      }
-    },
-    "%@ is reserved by Crest for %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is reserved by Crest for %2$@."
-          }
-        }
-      }
-    },
     "%@ is using Crest" : {
 
     },
@@ -322,26 +292,6 @@
     },
     "%@ of %@" : {
 
-    },
-    "%@ of %@ · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of %2$@ · %3$@"
-          }
-        }
-      }
-    },
-    "%@ of %@, %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of %2$@, %3$@"
-          }
-        }
-      }
     },
     "%@ Options" : {
 
@@ -519,117 +469,6 @@
         }
       }
     },
-    "%arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%arg"
-          }
-        }
-      }
-    },
-    "%arg · %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$arg · %2$arg"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg · %2$arg"
-          }
-        }
-      }
-    },
-    "%arg Archive" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أرشيف %arg"
-          }
-        }
-      }
-    },
-    "%arg Enabled" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%arg مفعّل"
-          }
-        }
-      }
-    },
-    "%arg folder" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مجلد %arg"
-          }
-        }
-      }
-    },
-    "%arg for %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$arg لـ %2$arg"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg for %2$arg"
-          }
-        }
-      }
-    },
-    "%arg History" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجل %arg"
-          }
-        }
-      }
-    },
-    "%arg points" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%arg نقطة"
-          }
-        }
-      }
-    },
-    "%arg Space" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مساحة %arg"
-          }
-        }
-      }
-    },
     "%lld" : {
       "localizations" : {
         "ar" : {
@@ -662,6 +501,9 @@
           }
         }
       }
+    },
+    "%lld Across" : {
+
     },
     "%lld additional rejected rows are included in the final count." : {
 
@@ -1017,6 +859,39 @@
         }
       }
     },
+    "%lld of %lld passwords" : {
+      "comment" : "Saved-passwords footnote showing the number of matching entries and the total.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$#@passwords@"
+          },
+          "substitutions" : {
+            "passwords" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg password"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg passwords"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld selected" : {
       "localizations" : {
         "en" : {
@@ -1158,8 +1033,11 @@
     "%lld tabs" : {
 
     },
+    "%lld Tabs Archived" : {
+
+    },
     "%lld tabs selected" : {
-      "comment" : "Selected tab count in the browser-import review.",
+      "comment" : "How many tabs are selected, at the top of the context menu for them.",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -1216,517 +1094,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld tabs selected"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld tabs selected · %lld passwords" : {
-      "comment" : "Browser-import review summary. The first count is tabs; the second is passwords.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@"
-          },
-          "substitutions" : {
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمات سر"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمة سر واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمتا سر"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لا كلمات سر"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامات تبويب"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامة تبويب واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامتي تبويب"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لم يتم تحديد أي علامة تبويب"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@"
-          },
-          "substitutions" : {
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 password"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld passwords"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 tab selected"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld tabs selected"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld tabs selected · %lld passwords · %lld pinned tabs move to a saved folder" : {
-      "comment" : "Browser-import review summary. Counts are selected tabs, passwords, then pinned tabs that must become saved tabs.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامة تبويب مثبّتة واحدة إلى مجلد محفوظ"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامتا تبويب مثبّتتان إلى مجلد محفوظ"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لن تُنقل أي علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  }
-                }
-              }
-            },
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمات سر"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمة سر واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld كلمة سر"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "كلمتا سر"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لا كلمات سر"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامات تبويب"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامة تبويب واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامتي تبويب"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لم يتم تحديد أي علامة تبويب"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@passwords@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 pinned tab moves to a saved folder"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld pinned tabs move to a saved folder"
-                    }
-                  }
-                }
-              }
-            },
-            "passwords" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 password"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld passwords"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 tab selected"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld tabs selected"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld tabs selected · %lld pinned tabs move to a saved folder" : {
-      "comment" : "Browser-import review summary. The first count is selected tabs; the second is pinned tabs that must become saved tabs.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامة تبويب مثبّتة واحدة إلى مجلد محفوظ"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل %lld علامة تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "ستُنقل علامتا تبويب مثبّتتان إلى مجلد محفوظ"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لن تُنقل أي علامات تبويب مثبّتة إلى مجلد محفوظ"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامات تبويب"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامة تبويب واحدة"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد %lld علامة تبويب"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تم تحديد علامتي تبويب"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لم يتم تحديد أي علامة تبويب"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@tabs@ · %#@overflow@"
-          },
-          "substitutions" : {
-            "overflow" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 pinned tab moves to a saved folder"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld pinned tabs move to a saved folder"
-                    }
-                  }
-                }
-              }
-            },
-            "tabs" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "1 tab selected"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%lld tabs selected"
-                    }
-                  }
                 }
               }
             }
@@ -1888,13 +1255,7 @@
     "^[%lld Space](inflect: true) · ^[%lld tab](inflect: true)" : {
 
     },
-    "⇧⌘← / → moves the focused card." : {
-
-    },
     "×" : {
-
-    },
-    "⌃⌘← / → focuses the previous or next card." : {
 
     },
     "1 Day" : {
@@ -1944,6 +1305,9 @@
 
     },
     "A Mac can read the browsers installed on it. Bring their Spaces and tabs into Crest there, and iCloud brings them here." : {
+
+    },
+    "A new version of Crest is ready to download." : {
 
     },
     "A newer version of Crest arranged this layout, so it can’t be changed here." : {
@@ -2120,10 +1484,16 @@
     "Add" : {
 
     },
+    "Add %@" : {
+
+    },
     "Add a Sub-Space to %@" : {
 
     },
     "Add Accent Color" : {
+
+    },
+    "Add Action…" : {
 
     },
     "Add Address" : {
@@ -2158,6 +1528,9 @@
 
     },
     "Add folder" : {
+
+    },
+    "Add Keys" : {
 
     },
     "Add languages in System Settings › General › Language & Region." : {
@@ -2280,6 +1653,9 @@
     "Address field preview" : {
 
     },
+    "Address Only" : {
+
+    },
     "Address Saved" : {
 
     },
@@ -2297,6 +1673,9 @@
 
     },
     "Addresses…" : {
+
+    },
+    "Adds it to the bar" : {
 
     },
     "Adds or removes this password from the selection." : {
@@ -2392,6 +1771,9 @@
         }
       }
     },
+    "After current tab" : {
+
+    },
     "Agents" : {
 
     },
@@ -2434,6 +1816,9 @@
           }
         }
       }
+    },
+    "All Actions" : {
+
     },
     "All Categories" : {
 
@@ -2547,6 +1932,12 @@
     "Already saved" : {
 
     },
+    "Also" : {
+
+    },
+    "Also found as “%@”" : {
+
+    },
     "Also hides cookie notices and other annoyances. A few sites may not work." : {
 
     },
@@ -2554,6 +1945,9 @@
       "comment" : "Screen sharing picker option to include the shared tab's sound."
     },
     "Also show" : {
+
+    },
+    "alt" : {
 
     },
     "Always" : {
@@ -2651,6 +2045,9 @@
     "Apartment, suite, etc." : {
 
     },
+    "apostrophe" : {
+
+    },
     "App icon" : {
 
     },
@@ -2677,9 +2074,6 @@
 
     },
     "Apple Translation requires a physical device. It is not available in Simulator." : {
-
-    },
-    "Apple’s native web engine, with system integration and protected media playback." : {
 
     },
     "Applied" : {
@@ -2724,9 +2118,6 @@
 
     },
     "Archive All Tabs in %@" : {
-
-    },
-    "Archive applies to current tabs. Use Unload Pages to close saved or pinned pages, or Delete Tabs to remove their saved entries." : {
 
     },
     "Archive current tabs" : {
@@ -2846,6 +2237,9 @@
     "At least %lld characters" : {
 
     },
+    "At the Field" : {
+
+    },
     "Audio visualizer" : {
 
     },
@@ -2862,17 +2256,6 @@
         }
       }
     },
-    "Authenticate to copy the Crest password for %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قم بالمصادقة لنسخ كلمة مرور Crest لـ %arg."
-          }
-        }
-      }
-    },
     "Authenticate to delete selected passwords from %@." : {
 
     },
@@ -2885,17 +2268,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قم بالمصادقة لتصدير كلمات المرور من %@."
-          }
-        }
-      }
-    },
-    "Authenticate to export passwords from %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قم بالمصادقة لتصدير كلمات المرور من %arg."
           }
         }
       }
@@ -2925,17 +2297,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قم بالمصادقة لإظهار كلمة مرور Crest لـ %@."
-          }
-        }
-      }
-    },
-    "Authenticate to reveal the Crest password for %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قم بالمصادقة لإظهار كلمة مرور Crest لـ %arg."
           }
         }
       }
@@ -3113,16 +2474,6 @@
         }
       }
     },
-    "Away from saved location — double-click to return" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بعيد عن الموقع المحفوظ — انقر نقرًا مزدوجًا للعودة"
-          }
-        }
-      }
-    },
     "Azure" : {
 
     },
@@ -3132,16 +2483,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رجوع"
-          }
-        }
-      }
-    },
-    "Back (⌘[)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رجوع (⌘[)"
           }
         }
       }
@@ -3173,6 +2514,15 @@
       }
     },
     "Background tab activity" : {
+
+    },
+    "backslash" : {
+
+    },
+    "backspace" : {
+
+    },
+    "Backspace" : {
 
     },
     "Badge" : {
@@ -3227,6 +2577,9 @@
       }
     },
     "Bar" : {
+
+    },
+    "Bar in narrow windows" : {
 
     },
     "Bars" : {
@@ -3464,16 +2817,6 @@
         }
       }
     },
-    "Branding preview of %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "معاينة الهوية المرئية لـ %@"
-          }
-        }
-      }
-    },
     "Brass" : {
 
     },
@@ -3527,7 +2870,10 @@
         }
       }
     },
-    "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar" : {
+    "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation translate system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar iPhone Duo closed full screen clock" : {
+
+    },
+    "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation translate system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar iPhone Duo closed full screen clock half folded cards" : {
 
     },
     "Browser window preview" : {
@@ -3544,6 +2890,15 @@
       }
     },
     "Browsing and startup" : {
+
+    },
+    "Button from a Newer Crest" : {
+
+    },
+    "Button Group" : {
+
+    },
+    "Buttons" : {
 
     },
     "Buttons along the bottom" : {
@@ -3617,6 +2972,9 @@
     "Capture" : {
 
     },
+    "Capture Copied" : {
+
+    },
     "Capture in Portrait Mode" : {
 
     },
@@ -3635,6 +2993,12 @@
     "Card Saved" : {
 
     },
+    "Cards" : {
+
+    },
+    "Cards on their own half" : {
+
+    },
     "Castle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3650,6 +3014,9 @@
 
     },
     "Center" : {
+
+    },
+    "Centered" : {
 
     },
     "Certificate" : {
@@ -3677,7 +3044,13 @@
     "Change Icon…" : {
 
     },
+    "Change One Number" : {
+
+    },
     "Change Password on Website" : {
+
+    },
+    "Changed" : {
 
     },
     "changed %@" : {
@@ -3801,6 +3174,9 @@
     "Checking" : {
 
     },
+    "Checking for a newer version of Crest…" : {
+
+    },
     "Checking for Updates" : {
 
     },
@@ -3846,6 +3222,9 @@
           }
         }
       }
+    },
+    "Checking whether a newer Crest update is available…" : {
+
     },
     "Checking…" : {
       "localizations" : {
@@ -3903,9 +3282,6 @@
 
     },
     "Choose an emoji" : {
-
-    },
-    "Choose another shortcut." : {
 
     },
     "Choose at least one Space to import." : {
@@ -3987,9 +3363,6 @@
     "Chromium WebKit hybrid default browser engine websites rules protected video DRM compatibility" : {
 
     },
-    "Chromium without Google’s data collection. Smooth browsing and extensions." : {
-
-    },
     "Cinder" : {
 
     },
@@ -4006,6 +3379,12 @@
 
     },
     "clean tidy archive unpinned open tabs every current" : {
+
+    },
+    "Clean Up" : {
+
+    },
+    "cleanup clear" : {
 
     },
     "Clear" : {
@@ -4057,33 +3436,12 @@
     "Clear Cookies for This Site" : {
 
     },
-    "Clear History" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مسح السجل"
-          }
-        }
-      }
-    },
     "Clear history for %@?" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "هل تريد مسح سجل %@؟"
-          }
-        }
-      }
-    },
-    "Clear history for %arg?" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هل تريد مسح سجل %arg؟"
           }
         }
       }
@@ -4172,17 +3530,6 @@
         }
       }
     },
-    "Close %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إغلاق %arg"
-          }
-        }
-      }
-    },
     "close archive current tab window" : {
       "localizations" : {
         "ar" : {
@@ -4217,22 +3564,15 @@
     "close fold folders sidebar tidy" : {
 
     },
+    "Close iPhone to customize it" : {
+
+    },
     "Close Peek" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "إغلاق Peek"
-          }
-        }
-      }
-    },
-    "Close Peek (Esc or ⌘W)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إغلاق Peek ‏(Esc أو ⌘W)"
           }
         }
       }
@@ -4253,16 +3593,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إغلاق النافذة السريعة"
-          }
-        }
-      }
-    },
-    "Close Quick Window (Esc or ⌘W)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إغلاق النافذة السريعة ‏(Esc أو ⌘W)"
           }
         }
       }
@@ -4289,6 +3619,9 @@
           }
         }
       }
+    },
+    "Close Tabs" : {
+
     },
     "Close Window" : {
       "localizations" : {
@@ -4442,10 +3775,16 @@
     "Colors" : {
 
     },
+    "Columns" : {
+
+    },
     "Combine in Split View" : {
 
     },
     "Comfortable" : {
+
+    },
+    "comma" : {
 
     },
     "command" : {
@@ -4457,6 +3796,9 @@
           }
         }
       }
+    },
+    "Command" : {
+
     },
     "Command (⌘)" : {
 
@@ -4478,9 +3820,6 @@
 
     },
     "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." : {
-
-    },
-    "Commands" : {
 
     },
     "Comments" : {
@@ -4601,6 +3940,9 @@
         }
       }
     },
+    "Content blocking is off." : {
+
+    },
     "Continue" : {
 
     },
@@ -4613,6 +3955,9 @@
           }
         }
       }
+    },
+    "Control" : {
+
     },
     "Control your browsing data" : {
 
@@ -4655,6 +4000,9 @@
 
     },
     "Copy" : {
+
+    },
+    "Copy and Share" : {
 
     },
     "Copy Code" : {
@@ -4758,6 +4106,12 @@
     "Could not determine" : {
 
     },
+    "Couldn’t Capture Full Page" : {
+
+    },
+    "Couldn’t Capture Page" : {
+
+    },
     "Couldn’t change app icon" : {
 
     },
@@ -4799,6 +4153,12 @@
 
     },
     "Couldn’t open this link because every Space is locked" : {
+
+    },
+    "Couldn’t run “%@”" : {
+
+    },
+    "Couldn’t Save Portrait Capture" : {
 
     },
     "Couldn’t Tidy" : {
@@ -4870,10 +4230,26 @@
         }
       }
     },
+    "Crest %@ is older than the running %@ and was discarded." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crest %1$@ is older than the running %2$@ and was discarded."
+          }
+        }
+      }
+    },
+    "Crest %@ is older than the running build and was discarded." : {
+
+    },
     "Crest addresses" : {
 
     },
     "Crest Browser" : {
+
+    },
+    "Crest can check for updates automatically without sending a system profile." : {
 
     },
     "Crest can keep up to %lld saved site permissions. Reset some to save more." : {
@@ -4973,10 +4349,16 @@
     "Crest could not save to %@. Choose the folder again or review Files & Folders in System Settings." : {
 
     },
+    "Crest could not start software updates: %@" : {
+
+    },
     "Crest could not unlock this browser’s passwords. Allow Keychain access, or turn password import off to continue." : {
 
     },
     "Crest couldn’t apply the latest changes from iCloud." : {
+
+    },
+    "Crest couldn’t authenticate and export this Space’s passwords." : {
 
     },
     "Crest couldn’t authenticate and read that password from this Space." : {
@@ -5015,6 +4397,12 @@
     "Crest couldn’t delete every selected password." : {
 
     },
+    "Crest couldn’t delete that password from this Space." : {
+
+    },
+    "Crest couldn’t export those passwords." : {
+
+    },
     "Crest couldn’t fill this form." : {
 
     },
@@ -5047,6 +4435,9 @@
 
     },
     "Crest couldn’t open that image." : {
+
+    },
+    "Crest couldn’t open that password file." : {
 
     },
     "Crest couldn’t open the selected files." : {
@@ -5087,6 +4478,9 @@
       }
     },
     "Crest couldn’t read this Space’s passwords. Nothing was imported." : {
+
+    },
+    "Crest couldn’t read this Space’s saved-password metadata." : {
 
     },
     "Crest couldn’t read your addresses." : {
@@ -5158,6 +4552,9 @@
 
     },
     "Crest couldn’t tell which program this agent is." : {
+
+    },
+    "Crest couldn’t update iCloud synchronization." : {
 
     },
     "Crest couldn’t verify a private, secure connection to %@." : {
@@ -5245,6 +4642,9 @@
 
     },
     "Crest lost track of an iCloud download it was applying." : {
+
+    },
+    "Crest Menu" : {
 
     },
     "Crest needs at least one Space." : {
@@ -5354,6 +4754,15 @@
 
     },
     "Crest translates page text in place, including headings, links, labels, and buttons. Editable fields, code, embedded pages, and text in images are left unchanged. Translated text may take more space." : {
+
+    },
+    "Crest Update" : {
+
+    },
+    "Crest was updated and relaunched successfully." : {
+
+    },
+    "Crest was updated successfully." : {
 
     },
     "Crest will download all synced Spaces and browser content and merge them with this device. Newer changes and synced deletions will be applied. Content found only on this device will be kept unless it was explicitly deleted on another device." : {
@@ -5505,6 +4914,9 @@
     "Customize the window’s layout" : {
 
     },
+    "Customize Toolbar" : {
+
+    },
     "Customized" : {
 
     },
@@ -5524,6 +4936,9 @@
 
     },
     "Date" : {
+
+    },
+    "Deck" : {
 
     },
     "Deep Work, Side A" : {
@@ -5660,17 +5075,6 @@
     "Delete “%@”…" : {
 
     },
-    "Delete “%arg”?" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هل تريد حذف «%arg»؟"
-          }
-        }
-      }
-    },
     "Delete %@" : {
 
     },
@@ -5684,13 +5088,22 @@
         }
       }
     },
-    "Delete %arg?" : {
-      "extractionState" : "stale",
+    "Delete %@’s password for %@ from %@? This also removes synchronized copies from Crest’s iCloud Keychain item. This cannot be undone." : {
       "localizations" : {
-        "ar" : {
+        "en" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "هل تريد حذف %arg؟"
+            "state" : "new",
+            "value" : "Delete %1$@’s password for %2$@ from %3$@? This also removes synchronized copies from Crest’s iCloud Keychain item. This cannot be undone."
+          }
+        }
+      }
+    },
+    "Delete %@’s password for %@ from %@? This cannot be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Delete %1$@’s password for %2$@ from %3$@? This cannot be undone."
           }
         }
       }
@@ -6099,6 +5512,12 @@
     "Dock Sidebar" : {
 
     },
+    "Dock the sidebar to customize it" : {
+
+    },
+    "Dock Toolbar" : {
+
+    },
     "Don’t Allow" : {
 
     },
@@ -6163,6 +5582,9 @@
           }
         }
       }
+    },
+    "Down Arrow" : {
+
     },
     "Download" : {
       "localizations" : {
@@ -6269,6 +5691,12 @@
     "Downloading" : {
 
     },
+    "Downloading the update automatically…" : {
+
+    },
+    "Downloading the update…" : {
+
+    },
     "Downloading Tidy’s word list…" : {
 
     },
@@ -6312,6 +5740,9 @@
       }
     },
     "Draft" : {
+
+    },
+    "Drag a button into the group, or add an action." : {
 
     },
     "Drag a component onto an edge of the window to open another side or a bar." : {
@@ -6664,6 +6095,9 @@
         }
       }
     },
+    "End" : {
+
+    },
     "Engine" : {
 
     },
@@ -6671,6 +6105,12 @@
 
     },
     "Engines" : {
+
+    },
+    "enter" : {
+
+    },
+    "Enter" : {
 
     },
     "Enter a name for this search engine." : {
@@ -6689,6 +6129,12 @@
 
     },
     "Enter Full Screen" : {
+
+    },
+    "Enter or Exit Full Screen" : {
+
+    },
+    "equals" : {
 
     },
     "Error code" : {
@@ -6714,6 +6160,9 @@
         }
       }
     },
+    "Esc" : {
+
+    },
     "escape" : {
       "localizations" : {
         "ar" : {
@@ -6730,7 +6179,13 @@
     "Every accepted credential will be stored only in this Space’s Keychain inventory." : {
 
     },
+    "Every Action Has Keys" : {
+
+    },
     "Every Crest command will return to its default shortcut." : {
+
+    },
+    "Every layout keeps Crest’s menu." : {
 
     },
     "Every layout keeps one, so it can’t be removed." : {
@@ -6745,6 +6200,9 @@
     "Every layout keeps Widgets, so a waiting update always has somewhere to show." : {
 
     },
+    "Every Space" : {
+
+    },
     "Every Space of %@’s group shows %@’s pinned tabs." : {
 
     },
@@ -6757,15 +6215,8 @@
     "Everyday" : {
 
     },
-    "Everyday Use" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الاستخدام اليومي"
-          }
-        }
-      }
+    "Everything Crest can do, in one menu." : {
+
     },
     "Everything in its Space" : {
 
@@ -7058,6 +6509,9 @@
     "Filling a card always asks for Touch ID or your device password." : {
 
     },
+    "Fills its bar or its row. In a narrow side it is a search button." : {
+
+    },
     "Fills the address without opening it. Press Tab or Right Arrow to accept." : {
 
     },
@@ -7122,6 +6576,9 @@
     "Find an emblem" : {
 
     },
+    "Find by Keys" : {
+
+    },
     "Find in Page" : {
       "localizations" : {
         "ar" : {
@@ -7136,6 +6593,9 @@
 
     },
     "Find Previous" : {
+
+    },
+    "Find something in the page first." : {
 
     },
     "Find…" : {
@@ -7156,6 +6616,9 @@
           }
         }
       }
+    },
+    "Finish customizing the layout first." : {
+
     },
     "Finish setting up passkeys in System Settings, then check again." : {
 
@@ -7283,7 +6746,7 @@
         }
       }
     },
-    "focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards" : {
+    "focus switch new tabs links position top bottom after current tab follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards" : {
 
     },
     "Focus this card" : {
@@ -7303,6 +6766,9 @@
 
     },
     "Folder actions" : {
+
+    },
+    "Folder Archived" : {
 
     },
     "Folder Color" : {
@@ -7356,6 +6822,30 @@
     "Folders hold tabs and other folders. Add Weekends, then nest Ideas inside it. Folders also work below the line with open tabs." : {
 
     },
+    "Folding iPhone, closed" : {
+      "comment" : "Names the layout of a folding iPhone while closed",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Closed"
+          }
+        }
+      }
+    },
+    "Folding iPhone, open" : {
+      "comment" : "Names the layout of a folding iPhone while open",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
+    },
     "Follow Space accent" : {
 
     },
@@ -7400,16 +6890,6 @@
         }
       }
     },
-    "Forward (⌘])" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقدم (⌘])"
-          }
-        }
-      }
-    },
     "Forward (Arrow)" : {
       "localizations" : {
         "ar" : {
@@ -7429,6 +6909,9 @@
           }
         }
       }
+    },
+    "Forward Delete" : {
+
     },
     "Four" : {
       "extractionState" : "manual"
@@ -7474,6 +6957,12 @@
     "Full" : {
 
     },
+    "Full Page Capture Copied" : {
+
+    },
+    "Full screen" : {
+
+    },
     "Full URL" : {
 
     },
@@ -7500,9 +6989,6 @@
         }
       }
     },
-    "Give the shape an edge to color it" : {
-
-    },
     "Glow" : {
 
     },
@@ -7522,8 +7008,14 @@
     "Go to Sharing Tab" : {
       "comment" : "Shows the tab whose page shares this tab."
     },
+    "Go to the Next Part of the Window" : {
+
+    },
     "Go to the other tab" : {
       "comment" : "Tooltip on a sharing bar's message that shows the tab at the other end."
+    },
+    "Go to the Previous Part of the Window" : {
+
     },
     "Goes back to the page before." : {
 
@@ -7531,7 +7023,10 @@
     "Goes forward to the page after." : {
 
     },
-    "Goes when the Sidebar Button or ⌘S hides the sidebar." : {
+    "Goes to private browsing, and back." : {
+
+    },
+    "Goes when the Sidebar Button hides the sidebar." : {
 
     },
     "Gold" : {
@@ -7547,7 +7042,7 @@
         }
       }
     },
-    "Gradient angle" : {
+    "grave accent" : {
 
     },
     "Gray" : {
@@ -7577,7 +7072,13 @@
         }
       }
     },
+    "Group" : {
+      "comment" : "A button whose menu puts the selected tabs in a new group or folder."
+    },
     "Group actions" : {
+
+    },
+    "Group Archived" : {
 
     },
     "Group Color" : {
@@ -7605,6 +7106,9 @@
 
     },
     "Gunmetal" : {
+
+    },
+    "Half folded" : {
 
     },
     "Hammer" : {
@@ -7684,6 +7188,12 @@
     "Hide AI Overviews" : {
 
     },
+    "Hide bar while scrolling" : {
+
+    },
+    "Hide Buttons" : {
+
+    },
     "Hide Crest" : {
 
     },
@@ -7704,6 +7214,9 @@
 
     },
     "Hide Others" : {
+
+    },
+    "Hide Page Tools" : {
 
     },
     "Hide Password" : {
@@ -7729,6 +7242,9 @@
         }
       }
     },
+    "Hide Reader first." : {
+
+    },
     "hide remove ads annoyance picker filter" : {
 
     },
@@ -7741,6 +7257,9 @@
           }
         }
       }
+    },
+    "Hide Space Title" : {
+
     },
     "Hide Toolbar" : {
       "localizations" : {
@@ -7768,6 +7287,9 @@
       "comment" : "Tooltip on a sharing bar's minimize button."
     },
     "Hide Update" : {
+
+    },
+    "Hide When Unavailable" : {
 
     },
     "Hide with Sidebar" : {
@@ -7997,6 +7519,9 @@
     "Icon Only Folders" : {
 
     },
+    "Icon Size" : {
+
+    },
     "Icon Type" : {
 
     },
@@ -8182,6 +7707,12 @@
     "In %@" : {
 
     },
+    "In a rail they stand one above another." : {
+
+    },
+    "In one of a bar’s two rows they stand side by side." : {
+
+    },
     "In Progress" : {
       "localizations" : {
         "ar" : {
@@ -8196,6 +7727,9 @@
 
     },
     "In the layout" : {
+
+    },
+    "In This Layout" : {
 
     },
     "Include" : {
@@ -8271,6 +7805,9 @@
     "Installing" : {
 
     },
+    "Installing the update…" : {
+
+    },
     "Installing Update" : {
 
     },
@@ -8304,6 +7841,9 @@
 
     },
     "It can read and act on tabs and history in the Spaces you choose in Settings › Agents, and open windows. Every tab it uses shows its badge." : {
+
+    },
+    "It leaves its place while it can’t be used, and comes back once you’ve moved away." : {
 
     },
     "It opens %@ in the %@ Space." : {
@@ -8384,10 +7924,13 @@
     "Keep saved tabs after unloading" : {
 
     },
-    "Keep the address field or Site Controls, so sites can always ask for permission." : {
+    "Keeps its whole size in a Space that pins fewer." : {
 
     },
     "Keeps the Group" : {
+
+    },
+    "Kept for %@" : {
 
     },
     "Key" : {
@@ -8419,6 +7962,18 @@
           }
         }
       }
+    },
+    "keypad minus" : {
+
+    },
+    "keypad plus" : {
+
+    },
+    "keypad zero" : {
+
+    },
+    "Keys for %@" : {
+
     },
     "Keywords" : {
 
@@ -8459,6 +8014,12 @@
 
     },
     "Large" : {
+
+    },
+    "Large Below" : {
+
+    },
+    "Large Last" : {
 
     },
     "Large Phone" : {
@@ -8599,6 +8160,15 @@
           }
         }
       }
+    },
+    "Left Arrow" : {
+
+    },
+    "left bracket" : {
+
+    },
+    "Left Side" : {
+
     },
     "Left Sidebar" : {
 
@@ -8812,10 +8382,16 @@
     "Look" : {
 
     },
-    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide" : {
+    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen full screen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide" : {
+
+    },
+    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen full screen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide open tabs rows grid stack deck toolbar bar customize buttons hide bar while scrolling bar top bottom" : {
 
     },
     "Look for Other Browsers" : {
+
+    },
+    "look interface" : {
 
     },
     "Looks through other browsers’ data on this Mac" : {
@@ -8869,6 +8445,12 @@
 
     },
     "Make Sub-Space of" : {
+
+    },
+    "Make the window narrow to customize it" : {
+
+    },
+    "Make the window wide to customize it" : {
 
     },
     "Make Upper Case" : {
@@ -9028,6 +8610,9 @@
     "Mint" : {
 
     },
+    "minus" : {
+
+    },
     "Mir" : {
       "comment" : "The name of a payment card network, shown beside a saved card. Keep brand names as they are; “Card” names a card of no known network."
     },
@@ -9108,7 +8693,13 @@
         }
       }
     },
-    "Move Back" : {
+    "Move" : {
+      "comment" : "A button whose menu moves the selected tabs to another Space."
+    },
+    "Move Bar to Bottom" : {
+
+    },
+    "Move Bar to Top" : {
 
     },
     "Move Crest to your Applications folder to connect agents." : {
@@ -9125,6 +8716,9 @@
       }
     },
     "Move Earlier" : {
+
+    },
+    "Move into Address" : {
 
     },
     "Move Later" : {
@@ -9170,6 +8764,12 @@
 
     },
     "Move to %@" : {
+
+    },
+    "Move to Bar" : {
+
+    },
+    "Move to Column" : {
 
     },
     "Move to Current Tabs" : {
@@ -9272,6 +8872,12 @@
 
     },
     "Name, crest, colors, and background" : {
+
+    },
+    "Narrow Window" : {
+
+    },
+    "Narrow windows" : {
 
     },
     "Native macOS handling" : {
@@ -9454,15 +9060,8 @@
         }
       }
     },
-    "New Tab (⌘T)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة تبويب جديدة (⌘T)"
-          }
-        }
-      }
+    "New Tab Palette" : {
+
     },
     "New tabs" : {
 
@@ -9554,6 +9153,12 @@
     "Nightly" : {
 
     },
+    "No Action Uses These Keys" : {
+
+    },
+    "No Actions Found" : {
+
+    },
     "No agents yet" : {
 
     },
@@ -9577,7 +9182,7 @@
         }
       }
     },
-    "No Commands Found" : {
+    "No Changed Shortcuts" : {
 
     },
     "No Crest passwords are saved for this site in this Space." : {
@@ -9619,6 +9224,12 @@
     "No extension actions for this page" : {
 
     },
+    "No extension opens here." : {
+
+    },
+    "No folder is open." : {
+
+    },
     "No History" : {
       "localizations" : {
         "ar" : {
@@ -9651,6 +9262,9 @@
           }
         }
       }
+    },
+    "No Keys" : {
+
     },
     "No Later Pages" : {
 
@@ -9690,6 +9304,9 @@
     "No passwords saved for this site" : {
 
     },
+    "No Recently Closed Tabs" : {
+
+    },
     "No recovery checkpoint is available. Retry after checking that your disk is available and has free space." : {
 
     },
@@ -9710,6 +9327,12 @@
 
     },
     "No saved permissions" : {
+
+    },
+    "No Shortcuts" : {
+
+    },
+    "No Shortcuts Set by the System" : {
 
     },
     "No sidebar, tabs in a row" : {
@@ -9824,7 +9447,7 @@
     "Not signed in" : {
 
     },
-    "Not while it holds the window’s buttons." : {
+    "Not while a corner beside it holds its own pieces." : {
 
     },
     "Not yet" : {
@@ -9845,6 +9468,9 @@
     "Nothing in this Space matches “%@”." : {
 
     },
+    "Nothing is hidden on this site." : {
+
+    },
     "Notifications" : {
 
     },
@@ -9858,6 +9484,18 @@
 
     },
     "Now Playing, %@" : {
+
+    },
+    "Num -" : {
+
+    },
+    "Num +" : {
+
+    },
+    "Num 0" : {
+
+    },
+    "Numbers Differ" : {
 
     },
     "Oak" : {
@@ -9892,6 +9530,12 @@
           }
         }
       }
+    },
+    "Off for this site" : {
+
+    },
+    "Off in this Space" : {
+
     },
     "Off while Reader is on" : {
 
@@ -9950,6 +9594,9 @@
     "On Hover" : {
 
     },
+    "On or Off" : {
+
+    },
     "On this page" : {
 
     },
@@ -9965,6 +9612,9 @@
           }
         }
       }
+    },
+    "One Button" : {
+
     },
     "One line" : {
 
@@ -10025,7 +9675,16 @@
     "Open a New Tab" : {
 
     },
+    "Open a page first." : {
+
+    },
     "Open a regular window to do this." : {
+
+    },
+    "Open a Space first." : {
+
+    },
+    "Open a window first." : {
 
     },
     "Open another app?" : {
@@ -10103,28 +9762,6 @@
         }
       }
     },
-    "Open in %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فتح في %arg"
-          }
-        }
-      }
-    },
-    "Open in %arg (⌘O)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فتح في %arg (⌘O)"
-          }
-        }
-      }
-    },
     "Open in another Space" : {
       "localizations" : {
         "ar" : {
@@ -10162,6 +9799,9 @@
     "Open in Split View" : {
 
     },
+    "Open iPhone to customize it" : {
+
+    },
     "Open Last Active Tab" : {
 
     },
@@ -10196,6 +9836,9 @@
           }
         }
       }
+    },
+    "Open links at" : {
+
     },
     "open local file document html pdf archive webarchive mhtml" : {
 
@@ -10291,7 +9934,13 @@
     "OPEN TABS" : {
 
     },
+    "Open tabs become a grid beside or below the page." : {
+
+    },
     "Open tabs cleared" : {
+
+    },
+    "Open the App Menu" : {
 
     },
     "Open the edge before putting pieces in it." : {
@@ -10332,9 +9981,6 @@
 
     },
     "Opened a window" : {
-
-    },
-    "Opened in %@ for protected video" : {
 
     },
     "Opened in Background Tab" : {
@@ -10390,7 +10036,6 @@
 
     },
     "Opens controls for this webpage" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -10400,10 +10045,16 @@
         }
       }
     },
+    "Opens controls for this website" : {
+
+    },
     "Opens in" : {
 
     },
     "Opens in %@" : {
+
+    },
+    "Opens Settings." : {
 
     },
     "Opens the address field for editing" : {
@@ -10415,6 +10066,9 @@
           }
         }
       }
+    },
+    "Opens the Automatic Pop-ups permission and retry guidance" : {
+
     },
     "Opens the command palette" : {
       "localizations" : {
@@ -10450,6 +10104,9 @@
           }
         }
       }
+    },
+    "Option" : {
+
     },
     "Option (⌥)" : {
 
@@ -10492,7 +10149,13 @@
     "Organisation" : {
 
     },
+    "organize sort" : {
+
+    },
     "Organize with folders" : {
+
+    },
+    "Organizing" : {
 
     },
     "Original page" : {
@@ -10567,6 +10230,9 @@
         }
       }
     },
+    "Page Down" : {
+
+    },
     "Page Only" : {
 
     },
@@ -10589,6 +10255,9 @@
         }
       }
     },
+    "Page Up" : {
+
+    },
     "Page Zoom" : {
       "localizations" : {
         "ar" : {
@@ -10600,6 +10269,9 @@
       }
     },
     "Page zoom %@" : {
+
+    },
+    "Pages fill the display. Tap the arrow under the camera for the toolbar." : {
 
     },
     "Pages open once you start browsing." : {
@@ -10724,17 +10396,6 @@
         }
       }
     },
-    "Passwords in %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كلمات المرور في %arg"
-          }
-        }
-      }
-    },
     "Passwords Off in Private Browsing" : {
       "localizations" : {
         "ar" : {
@@ -10849,15 +10510,11 @@
       }
     },
     "Peek from %@" : {
-
-    },
-    "Peek from %arg" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peek من %arg"
+            "value" : "Peek من %@"
           }
         }
       }
@@ -10892,6 +10549,9 @@
 
     },
     "Performance" : {
+
+    },
+    "period" : {
 
     },
     "Permanently delete older records?" : {
@@ -11195,6 +10855,9 @@
     "Plum" : {
 
     },
+    "plus" : {
+
+    },
     "Podcasts & Shows" : {
 
     },
@@ -11214,6 +10877,9 @@
 
     },
     "Popular" : {
+
+    },
+    "Portrait Capture Saved" : {
 
     },
     "Postal code" : {
@@ -11269,6 +10935,9 @@
         }
       }
     },
+    "Preparing the update…" : {
+
+    },
     "Preparing translation…" : {
 
     },
@@ -11294,10 +10963,25 @@
     "Press %@ Again to %@" : {
 
     },
+    "Press a combination to see what it does" : {
+
+    },
+    "Press a Number" : {
+
+    },
+    "Press Keys" : {
+
+    },
     "Press Tab to %@" : {
 
     },
     "Press Tab, enter your query, then press Return." : {
+
+    },
+    "Press the Keys to Find" : {
+
+    },
+    "Press the new keys. Delete removes the shortcut, and Escape leaves it as it is." : {
 
     },
     "Preview" : {
@@ -11475,6 +11159,9 @@
         }
       }
     },
+    "private tracking" : {
+
+    },
     "Private windows" : {
 
     },
@@ -11513,6 +11200,16 @@
     "Profiles, bookmarks, open tabs, and passwords" : {
       "comment" : "What importing from another browser brings. Keep product names as they are."
     },
+    "Protected video on %@ needs %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Protected video on %1$@ needs %2$@"
+          }
+        }
+      }
+    },
     "Protected video, with WebKit fallback" : {
 
     },
@@ -11542,6 +11239,9 @@
 
     },
     "Purple" : {
+
+    },
+    "Pushes the pieces on either side apart." : {
 
     },
     "Put new sites in" : {
@@ -11625,15 +11325,11 @@
       }
     },
     "Quick Window using %@" : {
-
-    },
-    "Quick Window using %arg" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "النافذة السريعة باستخدام %arg"
+            "value" : "النافذة السريعة باستخدام %@"
           }
         }
       }
@@ -11719,6 +11415,9 @@
       }
     },
     "Reader" : {
+
+    },
+    "Reader isn’t available for this page." : {
 
     },
     "Reader Mode" : {
@@ -11820,6 +11519,9 @@
     "Recent Tabs" : {
 
     },
+    "Recently Closed" : {
+
+    },
     "Recently Updated" : {
 
     },
@@ -11891,16 +11593,6 @@
         }
       }
     },
-    "Reload (⌘R)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إعادة تحميل ‏(⌘R)"
-          }
-        }
-      }
-    },
     "Reload (Ignore Cache)" : {
       "localizations" : {
         "ar" : {
@@ -11940,6 +11632,9 @@
           }
         }
       }
+    },
+    "Reload or Stop" : {
+
     },
     "Reload Page" : {
       "localizations" : {
@@ -12077,17 +11772,6 @@
         }
       }
     },
-    "Remove from %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إزالة من %arg"
-          }
-        }
-      }
-    },
     "Remove from Actions" : {
 
     },
@@ -12115,6 +11799,9 @@
           }
         }
       }
+    },
+    "Remove Group" : {
+
     },
     "Remove Passwords Crest Can’t Read?" : {
 
@@ -12236,10 +11923,13 @@
         }
       }
     },
+    "Repeat While Held" : {
+
+    },
     "Repeats" : {
 
     },
-    "Replace Existing Shortcut" : {
+    "Replace" : {
 
     },
     "Replace iCloud with This Device" : {
@@ -12326,26 +12016,6 @@
     },
     "Repositories" : {
 
-    },
-    "Request Desktop Website" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "طلب موقع سطح المكتب"
-          }
-        }
-      }
-    },
-    "Request Mobile Website" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "طلب موقع الهاتف المحمول"
-          }
-        }
-      }
     },
     "Requesting passkey access" : {
       "localizations" : {
@@ -12515,17 +12185,6 @@
     "Restore %@, also in History" : {
 
     },
-    "Restore %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "استعادة %arg"
-          }
-        }
-      }
-    },
     "Restore All %lld Tabs from This Sync" : {
 
     },
@@ -12593,6 +12252,9 @@
           }
         }
       }
+    },
+    "Return" : {
+
     },
     "Return this website to the default engine" : {
 
@@ -12694,6 +12356,18 @@
           }
         }
       }
+    },
+    "Right Arrow" : {
+
+    },
+    "right bracket" : {
+
+    },
+    "Right Hand" : {
+
+    },
+    "Right Side" : {
+
     },
     "Right Sidebar" : {
 
@@ -12957,7 +12631,7 @@
     "Save Tab" : {
 
     },
-    "Save this sign-in in the %@ Space" : {
+    "Save this sign-in in the Space “%@”" : {
 
     },
     "Save this tab" : {
@@ -13018,6 +12692,9 @@
           }
         }
       }
+    },
+    "Saved and pinned tabs stay in the sidebar. Use Unload Pages to close their pages, or Delete Tabs to remove them." : {
+
     },
     "Saved for" : {
 
@@ -13098,6 +12775,9 @@
 
     },
     "Saved tabs stay below your pins until you delete them. Save A weekend away and watch it move above the line." : {
+
+    },
+    "Saved tabs stay open, and its menu shows on the line above the open tabs." : {
 
     },
     "Saves this permission in the current Space. Retry the action on the site afterward" : {
@@ -13215,6 +12895,9 @@
         }
       }
     },
+    "Search Actions" : {
+
+    },
     "Search addresses" : {
 
     },
@@ -13227,9 +12910,6 @@
           }
         }
       }
-    },
-    "Search Commands" : {
-
     },
     "Search Downloads…" : {
       "localizations" : {
@@ -13446,17 +13126,6 @@
     "Select Range to Here" : {
 
     },
-    "Select Space %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختيار المساحة %arg"
-          }
-        }
-      }
-    },
     "Select Space %lld" : {
       "localizations" : {
         "ar" : {
@@ -13467,16 +13136,8 @@
         }
       }
     },
-    "Select Tab %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختيار علامة التبويب %arg"
-          }
-        }
-      }
+    "Select Space 1–9" : {
+
     },
     "Select Tab %lld" : {
       "localizations" : {
@@ -13488,7 +13149,13 @@
         }
       }
     },
-    "Select this Space, or drag to reorder" : {
+    "Select Tab 1–9" : {
+
+    },
+    "Select tabs" : {
+      "comment" : "The title over the tabs of a Space while the person selects some and none is selected yet."
+    },
+    "Select Tabs" : {
 
     },
     "Select this Space, or drop a tab to move it here" : {
@@ -13546,6 +13213,9 @@
         }
       }
     },
+    "semicolon" : {
+
+    },
     "Send notifications?" : {
 
     },
@@ -13602,6 +13272,9 @@
       }
     },
     "Services" : {
+
+    },
+    "Set by the System" : {
 
     },
     "Set Up Code" : {
@@ -13794,9 +13467,6 @@
     "Shortcut Actions" : {
 
     },
-    "Shortcut Already in Use" : {
-
-    },
     "Shortcut for %@" : {
 
     },
@@ -13854,6 +13524,12 @@
 
     },
     "Show border" : {
+
+    },
+    "Show Buttons" : {
+
+    },
+    "Show clock" : {
 
     },
     "Show Code" : {
@@ -13960,6 +13636,9 @@
     "Show Page Only" : {
 
     },
+    "Show Page Tools" : {
+
+    },
     "Show Previous Spaces" : {
 
     },
@@ -13985,8 +13664,21 @@
     "Show selected tab" : {
 
     },
+    "Show Shortcuts" : {
+
+    },
     "Show sidebar" : {
 
+    },
+    "Show Sidebar" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار الشريط الجانبي"
+          }
+        }
+      }
     },
     "Show sidebar on hover in full screen" : {
 
@@ -14059,13 +13751,16 @@
     "Shows its options" : {
 
     },
-    "Shows or hides the sidebar, as ⌘S does." : {
+    "Shows or hides the sidebar." : {
 
     },
     "Shows the connection" : {
 
     },
     "Shows while it has something" : {
+
+    },
+    "Shows while something plays, and leaves its room to Open Tabs when nothing does." : {
 
     },
     "Shuffle" : {
@@ -14201,6 +13896,9 @@
     "Sky" : {
 
     },
+    "slash" : {
+
+    },
     "Slate" : {
 
     },
@@ -14211,6 +13909,9 @@
 
     },
     "Slot %lld, %@" : {
+
+    },
+    "Small" : {
 
     },
     "Smart Copy/Paste" : {
@@ -14385,6 +14086,9 @@
     "Space background" : {
 
     },
+    "Space Between" : {
+
+    },
     "Space cleanup needs another attempt: %@" : {
 
     },
@@ -14512,7 +14216,7 @@
       }
     },
     "Split View" : {
-      "comment" : "The title of a split view no one has named.",
+      "comment" : "The name of split views: the title of one no one has named, and of the actions, settings and guide chapter about them.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -14692,6 +14396,9 @@
     "Stable" : {
 
     },
+    "Stack" : {
+
+    },
     "Stag" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14704,6 +14411,9 @@
       }
     },
     "Stands beside the bar’s rows at its nearer end." : {
+
+    },
+    "Stands beside the bar’s rows, at the end across from the window’s buttons." : {
 
     },
     "Star" : {
@@ -14859,17 +14569,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مخزّنة في مساحة %@ فقط"
-          }
-        }
-      }
-    },
-    "Stored only in the %arg Space" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مخزّنة في مساحة %arg فقط"
           }
         }
       }
@@ -15073,6 +14772,9 @@
     "Switch to tabs opened from links" : {
 
     },
+    "switch toggle turn enable disable" : {
+
+    },
     "Switching" : {
 
     },
@@ -15204,17 +14906,6 @@
         }
       }
     },
-    "System passkeys: %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مفاتيح مرور النظام: %arg"
-          }
-        }
-      }
-    },
     "System permissions" : {
 
     },
@@ -15235,6 +14926,9 @@
       }
     },
     "Tab" : {
+
+    },
+    "Tab Archived" : {
 
     },
     "Tab Icon" : {
@@ -15287,10 +14981,16 @@
     "Tabs Cleared" : {
 
     },
+    "Take Out of Group" : {
+
+    },
     "Takes a share of the room the other pieces leave." : {
 
     },
     "Takes no room while it has nothing to show. The editor still shows where it goes." : {
+
+    },
+    "Takes the room the other pieces leave. In a bar it is a strip of tabs, in a narrow side it is icons. Always in the layout." : {
 
     },
     "Taller" : {
@@ -15300,6 +15000,9 @@
 
     },
     "Tap the address bar’s translation button for options, or touch and hold it to translate immediately." : {
+
+    },
+    "Tap to change Space. Swiping anywhere on the tabs does the same." : {
 
     },
     "Tap what you want to block" : {
@@ -15423,7 +15126,13 @@
     "That tab isn’t one agents may use." : {
 
     },
+    "That’s as many buttons as fit in a sidebar’s row." : {
+
+    },
     "That’s as many pieces as fit there." : {
+
+    },
+    "The address field keeps Site Controls unless they stand somewhere else." : {
 
     },
     "The address uses a format or protocol Crest doesn’t support." : {
@@ -15440,9 +15149,6 @@
 
     },
     "The checkpoint could not be restored. Your original files have been preserved." : {
-
-    },
-    "The cleared tabs are no longer in the Archive." : {
 
     },
     "The connection to %@ ended before the page finished loading." : {
@@ -15480,23 +15186,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The credential belongs to the embedded %1$@ frame, not %2$@."
-          }
-        }
-      }
-    },
-    "The credential belongs to the embedded %arg frame, not %arg." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تنتمي بيانات الاعتماد هذه إلى إطار %1$arg المضمّن، وليس إلى %2$arg."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The credential belongs to the embedded %1$arg frame, not %2$arg."
           }
         }
       }
@@ -15574,16 +15263,40 @@
         }
       }
     },
+    "The others fill its place while it can’t be used. It comes back once you’ve moved away." : {
+
+    },
     "The page could not be exported." : {
 
     },
+    "The page could not be prepared for printing." : {
+
+    },
     "The page could not be restored. Reload to show the original document." : {
+
+    },
+    "The page couldn’t be exported." : {
+
+    },
+    "The page couldn’t be printed." : {
+
+    },
+    "The page couldn’t be saved as a web archive." : {
+
+    },
+    "The page doesn’t zoom any further." : {
 
     },
     "The page export is too large." : {
 
     },
     "The page export timed out." : {
+
+    },
+    "The page is shown at a device’s size." : {
+
+    },
+    "The page isn’t loading." : {
 
     },
     "The page moved on before Crest could fill it. Choose the field again." : {
@@ -15601,7 +15314,7 @@
     "The palette forgets which results you chose for what you typed." : {
 
     },
-    "The palette’s selected row takes the Space’s colour." : {
+    "The palette’s selected row takes the Space’s color." : {
 
     },
     "The password could not be saved. Try again." : {
@@ -15619,6 +15332,9 @@
     "The pattern’s last band and the gradient’s end" : {
 
     },
+    "The PDF couldn’t be read." : {
+
+    },
     "The person hasn’t allowed this agent to use Crest." : {
 
     },
@@ -15631,7 +15347,7 @@
     "The report has counts only: no URLs, titles or passwords." : {
 
     },
-    "The ring around the field takes the Space’s colour as you type." : {
+    "The ring around the field takes the Space’s color as you type." : {
 
     },
     "The row does not match the detected columns." : {
@@ -15704,7 +15420,13 @@
     "The Space’s open tabs, folders and Split Views." : {
 
     },
+    "The Space’s pinned tabs. Tiles in a side, a run of icons in a bar." : {
+
+    },
     "The split changed. Select the whole group again." : {
+
+    },
+    "The system keeps these keys" : {
 
     },
     "The tabs you pin in this Space, as tiles." : {
@@ -15719,6 +15441,12 @@
           }
         }
       }
+    },
+    "The update is ready. Crest will relaunch to finish installing it." : {
+
+    },
+    "The update is ready. Restart Crest now, or quit normally to install it the next time Crest opens." : {
+
     },
     "The web content process stopped repeatedly. Your tab and address are safe." : {
       "localizations" : {
@@ -15736,13 +15464,37 @@
     "There are more records than sync keeps." : {
 
     },
+    "There are no tabs to clear." : {
+
+    },
+    "There is no loaded page to export." : {
+
+    },
     "There isn’t enough disk space to save the file." : {
+
+    },
+    "There’s no other Space." : {
+
+    },
+    "There’s no other tab." : {
 
     },
     "There’s no QR code there." : {
 
     },
+    "There’s no recent tab to go to." : {
+
+    },
     "There’s no room for %@." : {
+
+    },
+    "There’s no tab to split with." : {
+
+    },
+    "There’s nothing to go back to." : {
+
+    },
+    "There’s nothing to go forward to." : {
 
     },
     "These credentials are valid and will be imported. Review the security limitation before continuing." : {
@@ -15881,6 +15633,12 @@
     "This device only" : {
 
     },
+    "This doesn’t work in a private window." : {
+
+    },
+    "This doesn’t work in a Quick Window." : {
+
+    },
     "This download was blocked because it came over an insecure connection." : {
 
     },
@@ -15900,6 +15658,9 @@
 
     },
     "This extension will be installed in %@. Select any additional Spaces below." : {
+
+    },
+    "This extension's side panel is unavailable on this page." : {
 
     },
     "This file does not contain any HTTP or HTTPS bookmarks Crest can import." : {
@@ -15986,6 +15747,9 @@
     "This isn’t a setup key." : {
 
     },
+    "This isolated fixture simulates an update error." : {
+
+    },
     "This Layout" : {
 
     },
@@ -15999,6 +15763,9 @@
 
     },
     "This media file couldn’t be played." : {
+
+    },
+    "This page can’t be captured." : {
 
     },
     "This page cannot be exported." : {
@@ -16047,6 +15814,9 @@
         }
       }
     },
+    "This page isn’t on a website." : {
+
+    },
     "This page stopped responding" : {
       "localizations" : {
         "ar" : {
@@ -16066,6 +15836,9 @@
           }
         }
       }
+    },
+    "This page’s engine can’t do this." : {
+
     },
     "This password file contains malformed CSV quoting or columns." : {
 
@@ -16127,6 +15900,9 @@
     "This Quick Window cannot reconnect to its original browsing profile." : {
 
     },
+    "This release is available from the Crest website." : {
+
+    },
     "This removes %@ from this Space." : {
 
     },
@@ -16162,10 +15938,13 @@
     "This setup key isn’t valid." : {
 
     },
-    "This sign-in belongs only to the %@ Space and cannot be saved because the connection is not protected by HTTPS." : {
+    "This sign-in belongs only to the Space “%@”." : {
 
     },
-    "This sign-in belongs only to the %@ Space. Crest saves it only after the site accepts it." : {
+    "This sign-in belongs only to the Space “%@”. Crest saves it only after the site accepts it." : {
+
+    },
+    "This sign-in belongs only to the Space “%@”. Crest won’t save it." : {
 
     },
     "This sign-in form belongs to a different website." : {
@@ -16206,11 +15985,26 @@
     "This Space blocks nothing" : {
 
     },
+    "This Space has no closed tabs." : {
+
+    },
     "This Space’s saved passwords changed during review. No passwords were imported; choose the file again to refresh conflicts." : {
 
     },
     "This Tab" : {
       "comment" : "Screen sharing picker note on the tab of the page that asks."
+    },
+    "This tab has no saved address." : {
+
+    },
+    "This tab is at its saved address." : {
+
+    },
+    "This tab is at that end of its split." : {
+
+    },
+    "This tab isn’t in a split." : {
+
     },
     "This tab needs a newer Crest" : {
 
@@ -16219,6 +16013,9 @@
 
     },
     "This website doesn’t use an encrypted connection." : {
+
+    },
+    "Those tabs are no longer in the Archive." : {
 
     },
     "Three" : {
@@ -16231,6 +16028,9 @@
           }
         }
       }
+    },
+    "Three Across" : {
+
     },
     "Throttle" : {
 
@@ -16274,7 +16074,7 @@
     "To" : {
 
     },
-    "To focus by hovering, enable Focus Follows Mouse in Split View in Settings → General. Shortcuts can also be changed in Settings." : {
+    "To focus by hovering, turn on Focus follows pointer under Split View in Settings → Tabs. Shortcuts can also be changed in Settings." : {
 
     },
     "Today" : {
@@ -16335,6 +16135,12 @@
     "Too many agents are using Crest right now." : {
 
     },
+    "Toolbar" : {
+
+    },
+    "Tooltip" : {
+
+    },
     "Top" : {
 
     },
@@ -16363,9 +16169,6 @@
     "Touch and hold an action to drag it in, out and along the row, or choose a slot and then an action." : {
 
     },
-    "Touch and hold for options to reorder Spaces" : {
-
-    },
     "Touch and hold Gmail, then choose Pin Tab. Pinned tabs stay at the top for your everyday apps." : {
 
     },
@@ -16381,6 +16184,9 @@
       }
     },
     "Trackers" : {
+
+    },
+    "Trail map" : {
 
     },
     "Transformations" : {
@@ -16542,6 +16348,9 @@
         }
       }
     },
+    "Try Other Keys" : {
+
+    },
     "Try Passwords Again" : {
       "localizations" : {
         "ar" : {
@@ -16669,9 +16478,6 @@
     "Type a space after a word to search it." : {
 
     },
-    "Type Shortcut" : {
-
-    },
     "Type yt or $yt and a space to search YouTube." : {
 
     },
@@ -16741,6 +16547,9 @@
     "Undock Sidebar" : {
 
     },
+    "Undock Toolbar" : {
+
+    },
     "Ungroup" : {
 
     },
@@ -16773,17 +16582,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إلغاء تحميل %@"
-          }
-        }
-      }
-    },
-    "Unload %arg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إلغاء تحميل %arg"
           }
         }
       }
@@ -16942,6 +16740,9 @@
         }
       }
     },
+    "Up Arrow" : {
+
+    },
     "Up to %lld" : {
 
     },
@@ -16952,6 +16753,12 @@
 
     },
     "Up to date" : {
+
+    },
+    "Up to four actions share one place. Another goes beside them." : {
+
+    },
+    "Up to four buttons that stand together and move as one. Drag buttons in and out of it." : {
 
     },
     "Update" : {
@@ -16974,6 +16781,9 @@
 
     },
     "Update Check Failed" : {
+
+    },
+    "Update checks are disabled in this isolated Crest session." : {
 
     },
     "Update Crest on your other devices to share sign-ins there." : {
@@ -17087,6 +16897,12 @@
 
     },
     "Use a function key, or a key with Command, Option, Control, or Shift." : {
+
+    },
+    "Use a number from 1 to 9 with Command, Option, Control, or Shift." : {
+
+    },
+    "Use a number from 1 to 9 with Ctrl, Alt, or Shift." : {
 
     },
     "Use a public search engine host, not a local or numeric address." : {
@@ -17254,16 +17070,6 @@
     "View" : {
 
     },
-    "View & Tools" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "العرض والأدوات"
-          }
-        }
-      }
-    },
     "View on Chrome Web Store" : {
 
     },
@@ -17344,10 +17150,16 @@
         }
       }
     },
+    "Waiting for Crest to quit before installing…" : {
+
+    },
     "Waiting for iCloud" : {
 
     },
     "Waiting to upload" : {
+
+    },
+    "Walking shoes" : {
 
     },
     "Wants to download multiple files automatically" : {
@@ -17375,6 +17187,12 @@
 
     },
     "Warnings" : {
+
+    },
+    "Was" : {
+
+    },
+    "Water bottle" : {
 
     },
     "Waves" : {
@@ -17484,6 +17302,9 @@
     "When a Website Uses These Keys" : {
 
     },
+    "When closed" : {
+
+    },
     "When Crest opens" : {
       "localizations" : {
         "ar" : {
@@ -17525,6 +17346,9 @@
     "Wide Desktop" : {
 
     },
+    "Wide windows" : {
+
+    },
     "Widget %lld, %@" : {
       "localizations" : {
         "en" : {
@@ -17558,6 +17382,9 @@
         }
       }
     },
+    "Win" : {
+
+    },
     "Window" : {
 
     },
@@ -17574,6 +17401,12 @@
 
     },
     "Window, tabs, zoom and motion" : {
+
+    },
+    "windows" : {
+
+    },
+    "Windows" : {
 
     },
     "Windows, open tabs, and pinned tabs" : {

@@ -20,6 +20,12 @@ internal sealed class LayoutSpaceSwitcher(LayoutPiece piece) : LayoutComponent(p
 
     #endregion
 
+    #region Variables
+
+    public override bool DrawsSpaceIcons => true;
+
+    #endregion
+
     #region Actions - Standing Down a Side
 
     /// Down a rail, as tall as its column of `facts`' Spaces; down a wide
@@ -33,12 +39,12 @@ internal sealed class LayoutSpaceSwitcher(LayoutPiece piece) : LayoutComponent(p
 
     /// Down a wide side, as tall as its well, wherever its side stands it.
     protected override double? FixedHeight(LayoutSizingFacts facts) =>
-        facts.Form == LayoutForm.Column && !facts.IsHeld && !facts.SpansRows ? WellHeight(facts.SpaceCount) : base.FixedHeight(facts);
+        facts.Form == LayoutForm.Column && !facts.IsHeld && !facts.SpansRows ? WellHeight(facts.Drawing.SpaceCount) : base.FixedHeight(facts);
 
     /// Down a rail, as tall as its column; down a wide side, as its well.
     protected override double UnitsHeight(LayoutSizingFacts facts) {
-        if (facts.Form.IsRail) return Column(facts.SpaceCount).Height;
-        return facts.Form == LayoutForm.Column ? WellHeight(facts.SpaceCount) : base.UnitsHeight(facts);
+        if (facts.Form.IsRail) return Column(facts.Drawing.SpaceCount).Height;
+        return facts.Form == LayoutForm.Column ? WellHeight(facts.Drawing.SpaceCount) : base.UnitsHeight(facts);
     }
 
     #endregion
@@ -99,6 +105,24 @@ internal sealed class LayoutSpaceSwitcher(LayoutPiece piece) : LayoutComponent(p
     /// same point as the controls beside them.
     private static double TrackWidth(int perRow, double scale, LayoutSpaceWellFacts facts) =>
         (2 * facts.TrackPadding) + (perRow * 2 * Math.Round(facts.SegmentWidth * scale / 2, MidpointRounding.AwayFromZero));
+
+    #endregion
+
+    #region Actions - Settings
+
+    /// How it shows its Spaces, how large their icons draw, and whether it
+    /// fits them to its well or keeps the size the person sets, which then
+    /// scrolls. A rail draws icons whatever the look.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) {
+        var (icons, sizing) = (piece.Appearance.ShownSpaceIcons, piece.Appearance.SpaceIconSizing);
+        yield return DescribedPiece.Choice(LayoutPieceSetting.SpaceIcons, SpaceIconDisplay.All, icons,
+            display => new SettingsSpaceIconDisplayText(display), display => new ChooseSpaceIconDisplay(display));
+        if (!icons.ShowsDots || piece.StandsInRail) yield return piece.IconSize();
+        if (icons.ShowsDots) yield break;
+        yield return new(LayoutPieceSetting.SpaceSizing, new LayoutChoiceControl(
+            DescribedPiece.Options(SpaceIconSizing.All, sizing, each => new SettingsSpaceIconSizingText(each), each => [new ChooseSpaceIconSizing(each)]),
+            Amount: sizing.FitsStrip ? null : piece.Amount(LayoutPieceSetting.SpaceScale, AppearanceNumber.SpaceIconScale)));
+    }
 
     #endregion
 }

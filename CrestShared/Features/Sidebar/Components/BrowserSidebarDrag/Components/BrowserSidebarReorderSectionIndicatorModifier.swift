@@ -27,13 +27,13 @@ struct BrowserSidebarReorderSectionIndicatorModifier: ViewModifier {
     }
 
     private var indicator: BrowserSidebarReorderIndicator? {
-        guard !state.isLayoutActive, !section.usesGridOrdering, let space else { return nil }
-        return state.emptySectionIndicator(for: section, in: space)
+        guard !state.picture.isLayoutActive, !section.usesGridOrdering, let space else { return nil }
+        return state.picture.emptySectionIndicator(for: section, in: space)
     }
 
     private var emptySpace: CGFloat {
-        guard state.isLayoutActive, let space else { return 0 }
-        let slot = state.sectionGapSlot(for: section, in: space)
+        guard state.picture.isLayoutActive, let space else { return 0 }
+        let slot = state.picture.sectionGapSlot(for: section, in: space)
         return slot.anchor == .emptySection ? slot.gapHeight : 0
     }
 
@@ -77,7 +77,7 @@ struct BrowserSidebarReorderSectionReservationModifier: ViewModifier {
 
     private var height: CGFloat {
         guard let space = presentation?.assignment ?? state.lift?.item.spaceAssignment else { return 0 }
-        return state.incomingLiftReservationHeight(for: section, in: space)
+        return state.picture.incomingLiftReservationHeight(for: section, in: space)
     }
 
     func body(content: Content) -> some View {

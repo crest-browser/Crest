@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ShowSpace(Guid WindowId, Guid SpaceId) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var workspace = device.Workspace(window.WorkspaceId);
         var session = workspace.Current;
@@ -17,7 +17,7 @@ public sealed record ShowSpace(Guid WindowId, Guid SpaceId) : WindowIntent {
         var ready = device.Platform.Tabs.ManagesTabPageResidency && !workspace.IsLocked(space)
             ? space.ShownWithoutLoading(turn.Pages.LoadedTabs(window.WorkspaceId))
             : null;
-        lock (device.Gate) Device.Publish(device.Changing([window], shown => shown.ShowSpace(space, ready), session), turn.Changes);
+        lock (device.Gate) Device.Publish(device.Changing([window], shown => shown.ShowSpace(device.Drawn(space), ready), session), turn.Changes);
     }
 
     #endregion

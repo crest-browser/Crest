@@ -43,7 +43,7 @@ struct BrowserSidebarAddressField<LeadingAccessory: View, TrailingAccessory: Vie
     // MARK: - Actions - Drawing
 
     var body: some View {
-        let base = BrowserSidebarAddressFieldContent(configuration: configuration) {
+        BrowserSidebarAddressFieldContent(configuration: configuration) {
             leadingAccessory
         } trailingAccessory: {
             trailingAccessory
@@ -56,29 +56,11 @@ struct BrowserSidebarAddressField<LeadingAccessory: View, TrailingAccessory: Vie
             progressProvider: configuration.progressProvider,
             isLoading: configuration.isLoading,
             isEditing: configuration.isEditing.wrappedValue,
-            branding: configuration.branding,
+            ownAccent: configuration.ownAccent,
             activate: configuration.surfaceActivation
         )
-
-        #if os(macOS)
-            base
-                .animation(handoffAnimation) {
-                    $0.opacity(configuration.commandPaletteHandoff.fieldOpacity)
-                }
-        #else
-            base
-                .matchedGeometryEffect(
-                    id: BrowserCommandSurfaceMorph.utilitySearch(
-                        spaceID: configuration.spaceID
-                    ),
-                    in: configuration.morphNamespace,
-                    properties: .frame,
-                    anchor: .center,
-                    isSource: true
-                )
-                .animation(handoffAnimation) {
-                    $0.opacity(configuration.commandPaletteHandoff.fieldOpacity)
-                }
-        #endif
+        .animation(handoffAnimation) {
+            $0.opacity(configuration.commandPaletteHandoff.fieldOpacity)
+        }
     }
 }

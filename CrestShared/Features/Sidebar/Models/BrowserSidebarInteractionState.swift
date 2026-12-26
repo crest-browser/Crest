@@ -5,8 +5,9 @@ import Observation
 @Observable
 @MainActor
 final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
-    let tabDragState = BrowserTabDragState()
-    let folderDragState = BrowserFolderDragState()
+    /// The window whose sidebar this is, or nil for a state no window's
+    /// sidebar uses.
+    let windowID: UUID?
     let sidebarReorderState = BrowserSidebarReorderState()
     /// The card of the tab the window's sidebar is rested on.
     let tabPreview = BrowserTabPreviewState()
@@ -15,6 +16,18 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     var editingFolderRequest: BrowserFolderRuntimeAssignment?
     /// The last tab the window opened or stepped to, until its list takes it.
     var revealRequest: BrowserSidebarRevealRequest?
+    /// The field a row's name is being edited in, and the row menu that is
+    /// open, each by the id its view goes by. One can come before the one it
+    /// replaces has gone, whose end must not clear it.
+    private var namingFieldID: UUID?
+    private var openRowMenuID: UUID?
+    /// The search of the Library that has the keyboard, kept as those two are.
+    private var searchFieldID: UUID?
+    /// The line of cards a finger moves sideways, by the scroll region it goes
+    /// by, kept as those two are.
+    private var movingCardsID: UUID?
+    /// The tab whose card a finger flicks up, or that is on its way since.
+    private var flickedTabID: UUID?
     @ObservationIgnored weak var sidebarSpaceAccess: BrowserSpaceAccessController?
     @ObservationIgnored private var collapsedFolders: [BrowserFolderRuntimeAssignment: BrowserSidebarFolderVisibility] =
         [:]
@@ -29,8 +42,15 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     // SwiftUI can evaluate a discarded root initializer while retaining the visible model.
     static func connected(to browser: BrowserStore) -> BrowserSidebarInteractionState {
         if let existing = browser.interactionObserver as? BrowserSidebarInteractionState { return existing }
-        let interaction = BrowserSidebarInteractionState()
+        let interaction = BrowserSidebarInteractionState(windowID: browser.windowID)
         browser.interactionObserver = interaction
+        browser.core.follow(PlatformActionRequested.self, owner: interaction) { [weak interaction, weak browser] in
+            guard case .revealSidebarTab(let reveal) = $0.action, let windowID = $0.windowID,
+                browser?.isOpen(as: windowID) == true
+            else { return }
+            interaction?.revealRequest = BrowserSidebarRevealRequest(
+                tabID: reveal.tabID, spaceID: reveal.spaceID, followsSelection: true)
+        }
         return interaction
     }
 
@@ -38,17 +58,17 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// over the window's own store, as the Space manager's cards are: what
     /// they register never reaches the window's sidebar.
     static func detached() -> BrowserSidebarInteractionState {
-        BrowserSidebarInteractionState()
+        BrowserSidebarInteractionState(windowID: nil)
     }
 
-    private init() {}
+    private init(windowID: UUID?) {
+        self.windowID = windowID
+    }
 
     // MARK: - Actions - Carrying
 
-    /// The tab being carried: lifted in the sidebar, or dragged as the
-    /// system drags it.
+    /// The tab being carried, lifted in the sidebar.
     var carriedTab: BrowserTabDragItem? {
-        if let item = tabDragState.item { return item }
         guard let lift = sidebarReorderState.lift, case .tab(let item) = lift.item else { return nil }
         return item
     }
@@ -66,7 +86,21 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// Whether a tab carried from elsewhere is aimed into `space`'s pins,
     /// which open a place for it only then.
     func aimsTab(into space: SpaceModel) -> Bool {
-        carriesTab(into: space) && sidebarReorderState.aimsIntoPins(of: BrowserSpaceRuntimeAssignment(space: space))
+        carriesTab(into: space)
+            && sidebarReorderState.picture.aimsIntoPins(of: BrowserSpaceRuntimeAssignment(space: space))
+    }
+
+    /// Whether something of `space` that is not saved yet is being carried: a
+    /// tab, a Split View or a folder.
+    func carriesUnsaved(of space: SpaceModel) -> Bool {
+        guard let lift = sidebarReorderState.lift,
+            lift.item.spaceAssignment == BrowserSpaceRuntimeAssignment(space: space)
+        else { return false }
+        if let folderID = lift.item.id.folderID {
+            return space.folders.model(folderID)?.location.isDurable == false
+        }
+        guard case .carryTabsSection(let section) = lift.section.carrySection else { return false }
+        return section.placement != .saved
     }
 
     // MARK: - Actions - Selection
@@ -92,42 +126,133 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
         lentSelectionStages[spaceID] = nil
     }
 
+    // MARK: - Actions - Touch
+
+    /// Whether a tab's, split's or folder's name is being edited where the
+    /// sidebar draws it.
+    var isNamingRow: Bool { namingFieldID != nil }
+
+    /// Whether the keyboard types into a field of the sidebar's own: a name,
+    /// or the Library's search.
+    var takesTyping: Bool { isNamingRow || searchFieldID != nil }
+
+    /// Whether the menu of a tab, split or folder is open over the sidebar.
+    var isRowMenuOpen: Bool { openRowMenuID != nil }
+
+    /// Whether the person is working in the list by touch: carrying from it,
+    /// naming something in it, or reading a row's menu or held card. The list
+    /// must not move under them meanwhile. A folder's name counts by its
+    /// field, not by `editingFolderRequest`, which stays when the field goes
+    /// with its folder, as when the saved tabs close around it.
+    var isWorkedInByTouch: Bool {
+        sidebarReorderState.hasLiftInFlight || isNamingRow || isRowMenuOpen
+            || tabPreview.shown?.isHeldByTouch == true
+    }
+
+    /// Whether what the person is doing keeps a finger from moving a card out
+    /// of the list. A row's menu does only where the finger rested first: the
+    /// system makes a menu's rows for any slow touch, before it opens one.
+    func keepsFinger(thatRested hasRested: Bool) -> Bool {
+        hasRested
+            ? isWorkedInByTouch
+            : sidebarReorderState.hasLiftInFlight || isNamingRow || tabPreview.shown?.isHeldByTouch == true
+    }
+
+    /// Notes that the field `fieldID` now edits a row's name.
+    func beginNamingRow(in fieldID: UUID) {
+        namingFieldID = fieldID
+    }
+
+    /// Notes that the field `fieldID` has gone, unless another took its place.
+    func endNamingRow(in fieldID: UUID) {
+        guard namingFieldID == fieldID else { return }
+        namingFieldID = nil
+    }
+
+    /// Notes that the Library's search `fieldID` now has the keyboard.
+    func beginSearching(in fieldID: UUID) {
+        searchFieldID = fieldID
+    }
+
+    /// Notes that the search `fieldID` has given the keyboard back or gone,
+    /// unless another took its place.
+    func endSearching(in fieldID: UUID) {
+        guard searchFieldID == fieldID else { return }
+        searchFieldID = nil
+    }
+
+    /// Notes that the row menu `menuID` has opened.
+    func rowMenuDidOpen(_ menuID: UUID) {
+        openRowMenuID = menuID
+    }
+
+    /// Notes that the row menu `menuID` has closed, unless another opened
+    /// since.
+    func rowMenuDidClose(_ menuID: UUID) {
+        guard openRowMenuID == menuID else { return }
+        openRowMenuID = nil
+    }
+
+    /// Forgets whichever row menu was open, as a touch on the list shows that
+    /// none is: an open menu takes every touch itself.
+    func forgetRowMenu() {
+        guard isRowMenuOpen else { return }
+        openRowMenuID = nil
+    }
+
     // MARK: - Actions - Paging
 
     /// Whether something in flight owns the horizontal axis, so the Space
-    /// strip must not page under it.
-    var ownsHorizontalAxis: Bool {
-        Self.ownsHorizontalAxis(
-            hasSidebarLift: sidebarReorderState.hasLiftInFlight,
-            hasTabDrag: tabDragState.item != nil,
-            hasFolderDrag: folderDragState.item != nil
-        )
+    /// strip must not page under it: a lift, or a line of cards that follows
+    /// the finger sideways itself.
+    var ownsHorizontalAxis: Bool { sidebarReorderState.hasLiftInFlight || movingCardsID != nil }
+
+    /// Notes that a finger now moves the line of cards in the scroll region
+    /// `regionID`.
+    func beginMovingCards(in regionID: UUID) {
+        movingCardsID = regionID
     }
 
-    /// Whether something in flight owns the horizontal axis.
-    ///
-    /// Three sources, because a sidebar item can be picked up three ways and any
-    /// of them is spoiled by the strip paging underneath it. The sidebar lift is
-    /// named first and separately: it is the only one a touch shell ever raises,
-    /// and reading the two pointer drag states alone left the pager live under
-    /// every finger drag.
-    static func ownsHorizontalAxis(
-        hasSidebarLift: Bool,
-        hasTabDrag: Bool,
-        hasFolderDrag: Bool
-    ) -> Bool {
-        hasSidebarLift || hasTabDrag || hasFolderDrag
+    /// Notes that no finger moves the line of cards in the scroll region
+    /// `regionID` any longer, unless another took its place.
+    func endMovingCards(in regionID: UUID) {
+        guard movingCardsID == regionID else { return }
+        movingCardsID = nil
     }
+
+    // MARK: - Actions - Flicking
+
+    /// Whether a finger moves a card out of its list, or of an open group,
+    /// which must not cut it off meanwhile.
+    var isFlickingCard: Bool { flickedTabID != nil }
+
+    /// Notes that a finger now moves the card of the tab `tabID` out.
+    func beginFlicking(_ tabID: UUID) {
+        guard flickedTabID != tabID else { return }
+        flickedTabID = tabID
+    }
+
+    /// Notes that the card of the tab `tabID` is back in its place or gone,
+    /// unless another one moves since.
+    func endFlicking(_ tabID: UUID) {
+        guard flickedTabID == tabID else { return }
+        flickedTabID = nil
+    }
+
+    // MARK: - Actions - Ending
 
     func cancel() {
-        tabDragState.end()
-        folderDragState.end()
+        movingCardsID = nil
+        flickedTabID = nil
         sidebarReorderState.cancel()
         tabPreview.dismiss()
     }
 
     func browserWillResetSession() {
         revealRequest = nil
+        namingFieldID = nil
+        openRowMenuID = nil
+        searchFieldID = nil
         cancel()
         prune(keeping: [])
     }
@@ -216,11 +341,6 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
             guard let self, self.deleteHolds[tabID] == hold else { return }
             self.deleteHolds[tabID] = nil
         }
-    }
-
-    func browserDidMoveTab(from source: BrowserTabRuntimeAssignment, to destination: BrowserSpaceRuntimeAssignment) {
-        guard tabDragState.isDragging(source) else { return }
-        tabDragState.relocate(to: destination)
     }
 }
 

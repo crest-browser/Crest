@@ -26,13 +26,8 @@ internal sealed record SplitGroupPayload(
 
     /// The members a split's metadata carries; a record keeps what a newer
     /// build writes beside them.
-    public static IReadOnlyList<string> Members { get; } = [
-        StoredSessionCodec.Key.Id, StoredSessionCodec.Key.CustomTitle, StoredSessionCodec.Key.TitleModifiedAt,
-        StoredSessionCodec.Key.CustomIconSymbol, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.Tint,
-        StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt,
-        StoredSessionCodec.Key.IsCompact, StoredSessionCodec.Key.CompactModifiedAt, StoredSessionCodec.Key.IsCollapsedToIcons,
-        StoredSessionCodec.Key.IconCollapseModifiedAt
-    ];
+    public static IReadOnlyList<string> Members { get; } =
+        [StoredSessionCodec.Key.Id, .. SplitChoice.All.SelectMany(choice => new[] { choice.ValueKey, choice.ClockKey })];
 
     /// The synced fields version from which the stored session keeps whether a
     /// split is compact and whether it collapses to icons; see
@@ -52,7 +47,8 @@ internal sealed record SplitGroupPayload(
         var positions = new Dictionary<Guid, int>();
         foreach (var item in groups) {
             var candidate = Read(new SyncPayloadReader(item, form));
-            if (positions.TryGetValue(candidate.Id, out int position)) result[position] = candidate.Merged(result[position]);
+            if (positions.TryGetValue(candidate.Id, out int position))
+                result[position] = SplitChoice.All.Aggregate(candidate, (value, choice) => choice.Merged(value, result[position]));
             else {
                 positions[candidate.Id] = result.Count;
                 result.Add(candidate);
@@ -96,35 +92,6 @@ internal sealed record SplitGroupPayload(
             value[StoredSessionCodec.Key.IconCollapseModifiedAt] = form.Seconds(iconCollapsedAt);
         return value;
     }
-
-    /// This split, preferred, with each field `older` edited later.
-    private SplitGroupPayload Merged(SplitGroupPayload older) {
-        var titled = Later(TitleModifiedAt, older.TitleModifiedAt) ? older : this;
-        var iconed = Later(IconModifiedAt, older.IconModifiedAt) ? older : this;
-        var tinted = Later(TintModifiedAt, older.TintModifiedAt) ? older : this;
-        var collapsed = Later(CollapseModifiedAt, older.CollapseModifiedAt) ? older : this;
-        var compacted = Later(CompactModifiedAt, older.CompactModifiedAt) ? older : this;
-        var iconCollapsed = Later(IconCollapseModifiedAt, older.IconCollapseModifiedAt) ? older : this;
-        return this with {
-            CustomTitle = titled.CustomTitle,
-            TitleModifiedAt = titled.TitleModifiedAt,
-            CustomIconSymbol = iconed.CustomIconSymbol,
-            IconModifiedAt = iconed.IconModifiedAt,
-            Tint = tinted.Tint,
-            TintModifiedAt = tinted.TintModifiedAt,
-            IsCollapsed = collapsed.IsCollapsed,
-            CollapseModifiedAt = collapsed.CollapseModifiedAt,
-            IsCompact = compacted.IsCompact,
-            CompactModifiedAt = compacted.CompactModifiedAt,
-            IsCollapsedToIcons = iconCollapsed.IsCollapsedToIcons,
-            IconCollapseModifiedAt = iconCollapsed.IconCollapseModifiedAt
-        };
-    }
-
-    /// Whether `fallback`'s edit is the later: it has a clock that `preferred`
-    /// lacks or a strictly later one.
-    private static bool Later(SyncTime? preferred, SyncTime? fallback) => fallback is { } other
-        && (preferred is not { } own || other.ReferenceSeconds > own.ReferenceSeconds);
 
     #endregion
 

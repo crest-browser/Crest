@@ -92,13 +92,13 @@ struct BrowserLayoutStripHolder {
 
     /// The parts the lift lights across the row `id`, if it aims at them.
     func parts(of id: BrowserSidebarReorderItemID) -> BrowserSidebarTabDrop.Highlight? {
-        guard isActive, let highlight = state.tabDropHighlight, highlight.rowID == id else { return nil }
+        guard isActive, let highlight = state.picture.tabDropHighlight, highlight.rowID == id else { return nil }
         return highlight
     }
 
     /// Whether the lift lands inside the closed folder `folderID`.
     func takesInto(_ folderID: UUID) -> Bool {
-        isActive && state.isTargetedFolder(folderID)
+        isActive && state.picture.isTargetedFolder(folderID)
     }
 
     // MARK: - Actions - Measuring
@@ -136,14 +136,14 @@ struct BrowserLayoutStripHolder {
     /// How far the row `id` stands aside along the strip, as the core lays
     /// the carry out.
     func offset(of id: BrowserSidebarReorderItemID) -> CGSize {
-        guard isActive, let shift = state.step(of: id) else { return .zero }
+        guard isActive, let shift = state.picture.step(of: id) else { return .zero }
         return CGSize(width: shift.x, height: shift.y)
     }
 
     /// How far the band of the open folder `id` reaches past where it is
     /// drawn at each end, over the room the rows around it make.
     func reach(ofBand id: BrowserSidebarReorderItemID) -> EdgeInsets {
-        guard isActive, let shift = state.step(of: id) else { return EdgeInsets() }
+        guard isActive, let shift = state.picture.step(of: id) else { return EdgeInsets() }
         let along = CGFloat(arrangement.runsAcross ? shift.x : shift.y)
         let grows = CGFloat(shift.grows)
         return arrangement.runsAcross

@@ -7,12 +7,34 @@ namespace CrestCore.Contracts;
 /// at, each Space's sidebar column, the sidebar viewports and scroll regions
 /// that clip them, the cards the page shows, the edges the holders of the
 /// rows stand along, where the window shows what a carry floats over, or
-/// null where unmeasured, and the measures the platform draws by. A platform
-/// sends each row once, the carried row included while its list still
-/// places it.
+/// null where unmeasured, the measures the platform draws by, and whether the
+/// window reads right to left, its lines starting at their right end. Every
+/// frame counts from the window's left edge either way. A platform sends each
+/// row once, the carried row included while its list still places it.
 public sealed record CarryScene(IReadOnlyList<CarryRow> Rows, IReadOnlyList<CarryMark> Marks, IReadOnlyList<CarryZone> Zones,
     IReadOnlyList<CarryColumn> Columns, IReadOnlyList<CarryClip> Viewports, IReadOnlyList<CarryClip> ScrollRegions,
-    IReadOnlyList<CarryCard> Cards, IReadOnlyList<CarryHolder> Holders, LayoutFrame? Bounds, CarryMetrics Metrics) {
+    IReadOnlyList<CarryCard> Cards, IReadOnlyList<CarryHolder> Holders, LayoutFrame? Bounds, CarryMetrics Metrics,
+    bool ReadsRightToLeft) {
+    #region Actions - Reflecting
+
+    /// The scene turned round, so a window that reads right to left stands as
+    /// one that reads left to right would, and every rule of a carry reads it
+    /// from the left. The edges its holders stand along already count from
+    /// where reading starts, so they stay. Its own inverse.
+    internal CarryScene Reflected() => this with {
+        Rows = [.. Rows.Select(row => row with { Frame = row.Frame.Reflected() })],
+        Marks = [.. Marks.Select(mark => mark with { Frame = mark.Frame.Reflected() })],
+        Zones = [.. Zones.Select(zone => zone with { Frame = zone.Frame.Reflected() })],
+        Columns = [.. Columns.Select(column => column with { Frame = column.Frame.Reflected() })],
+        Viewports = [.. Viewports.Select(viewport => viewport with { Frame = viewport.Frame.Reflected() })],
+        ScrollRegions = [.. ScrollRegions.Select(region => region with { Frame = region.Frame.Reflected() })],
+        Cards = [.. Cards.Select(card => card with { Frame = card.Frame.Reflected() })],
+        Bounds = Bounds?.Reflected(),
+        ReadsRightToLeft = !ReadsRightToLeft,
+    };
+
+    #endregion
+
     #region Actions - Rows
 
     /// The row `id` of `spaceId`, in view or not.

@@ -10,8 +10,10 @@ namespace CrestCore.Contracts;
 /// scrolled when `ContentMoved`, and once it `Rests`, held still there for a
 /// moment. Nothing changes, so a platform asks on every move and again once
 /// the pointer rests, and only measures, times the pointer, recognizes the
-/// gesture and draws what this answers. The session decides what refuses the
-/// landing it aims at.
+/// gesture and draws what this answers. A window that reads right to left is
+/// turned round first and the answer turned back, so no rule of a carry knows
+/// which way it reads. The session decides what refuses the landing it aims
+/// at.
 public sealed record AimCarry(Guid WorkspaceId, Guid WindowId, CarryLift Lift, CarryScene Scene, CarryPoint Pointer,
     bool ContentMoved, bool Rests, CarryState? Previous) : Query<CarryState> {
     #region Actions - Answering
@@ -19,7 +21,9 @@ public sealed record AimCarry(Guid WorkspaceId, Guid WindowId, CarryLift Lift, C
     internal override CarryState Answer(CrestApp app) {
         Rejection? Refusal(SidebarLandingPlace place) => Device.Refusal(app.Device.Workspace(WorkspaceId),
             new PlaceSidebarLift(WorkspaceId, WindowId, Lift.SpaceId, Lift.Selection, place), app.Clock.Now, app.Pages);
-        return new CarryPass(Lift, Scene, Previous, Refusal).Step(Pointer, ContentMoved, Rests);
+        return Scene.ReadsRightToLeft
+            ? new CarryPass(Lift, Scene.Reflected(), Previous?.Reflected(), Refusal).Step(Pointer.Reflected(), ContentMoved, Rests).Reflected()
+            : new CarryPass(Lift, Scene, Previous, Refusal).Step(Pointer, ContentMoved, Rests);
     }
 
     #endregion

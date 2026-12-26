@@ -57,7 +57,7 @@ struct BrowserLayoutEditorEdgeGrip: View {
                 isVertical: edge.isSide, length: BrowserLayoutEditorRegionHandle.length,
                 isHovered: isHovering || isTargeted, isHeld: isHeld
             )
-            .padding(Self.edgeInset - BrowserLayoutEditorFrame.pageInset - BrowserLayoutEditorGrabber.thickness / 2)
+            .padding(Self.edgeInset - CrestSpacing.small - BrowserLayoutEditorGrabber.thickness / 2)
             .opacity(isOpening ? 0 : 1)
         }
         .overlay {
