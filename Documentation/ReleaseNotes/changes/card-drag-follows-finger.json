@@ -3,7 +3,7 @@
     {
       "id": "card-drag-follows-finger",
       "category": "fixed",
-      "message": "On iPhone and iPad, dragging a tab in the Grid or Deck look moves the other cards out of the way as you go, instead of only after you hold still. Drop on the middle of a card to make a split or a folder with it.",
+      "message": "On iPhone and iPad, dragging a tab in the Grid or Deck look moves the other cards out of the way as you go, instead of only after you hold still. Pause on the middle of a card to make a split or a folder with it.",
       "platforms": [
         "ios"
       ]
