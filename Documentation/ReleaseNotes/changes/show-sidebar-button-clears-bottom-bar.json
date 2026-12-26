@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "show-sidebar-button-clears-bottom-bar",
+      "category": "fixed",
+      "message": "With a bottom bar and the sidebar hidden, the Show Sidebar button no longer covers Back on iPad.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}
