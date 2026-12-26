@@ -346,9 +346,11 @@ final class BrowserMacWindows {
     // MARK: - Actions - Browser windows
 
     /// Opens the browser window `request` names, or brings forward the one
-    /// open under its identity, as `activation` says.
+    /// open under its identity, as `activation` says. With `showsItsTab`, one
+    /// that opens shows the tab it holds, such as a page just put in it, even
+    /// when it is the launch's startup window.
     func open(
-        _ request: BrowserMacWindowRequest, activation: BrowserMacWindowActivation,
+        _ request: BrowserMacWindowRequest, activation: BrowserMacWindowActivation, showsItsTab: Bool = false,
         placing place: ((BrowserMacWindow) -> Void)? = nil
     ) {
         let kind = BrowserMacWindowKind.browsing(request)
@@ -360,7 +362,7 @@ final class BrowserMacWindows {
         show(
             kind, id: request.id, closeGate: model.closeGate,
             cascadingFrom: NSApp.keyWindow.flatMap { browserWindowID(of: $0) == nil ? nil : $0 }, placing: place,
-            activation: activation, content: { _ in application.browserWindowContent(model) },
+            activation: activation, content: { _ in application.browserWindowContent(model, showsItsTab: showsItsTab) },
             closed: { [weak self] controller in
                 self?.browserWindowClosed(controller)
             })
@@ -554,7 +556,7 @@ final class BrowserMacWindows {
             return false
         }
         if placement.opensWindow {
-            open(request, activation: .key)
+            open(request, activation: .key, showsItsTab: true)
         } else {
             showBrowserWindow(for: destination?.browser ?? source, copying: quick.request.value.targetWindowID)
         }
