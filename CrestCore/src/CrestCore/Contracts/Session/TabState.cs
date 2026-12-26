@@ -6,6 +6,7 @@ namespace CrestCore.Contracts;
 /// <see cref="Url"/>; a Start Page has neither. <see cref="StoredIconMode"/> is null
 /// for a tab that never chose how its icon is filled, which then follows its
 /// <see cref="Symbol"/>. Favicon bytes, live pages and engine history are never part of it.
+/// A tab that <see cref="StaysOnDevice"/> never syncs to the person's other devices.
 /// The core publishes the values it resolves from these fields beside them, so no
 /// platform works them out again, and never stores them. <see cref="SavedTitle"/>,
 /// <see cref="SavedFaviconUrl"/> and <see cref="SavedIconAccent"/> are the title,
@@ -33,7 +34,8 @@ public sealed record TabState(
     bool KeepsPageLoaded,
     string? SavedTitle = null,
     string? SavedFaviconUrl = null,
-    TabIconAccent? SavedIconAccent = null) {
+    TabIconAccent? SavedIconAccent = null,
+    bool StaysOnDevice = false) {
     #region Variables
 
     /// How the tab's icon is filled: its stored mode, or for a tab written

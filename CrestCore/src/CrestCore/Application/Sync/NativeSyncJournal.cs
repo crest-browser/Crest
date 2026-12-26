@@ -196,7 +196,8 @@ public sealed class NativeSyncJournal {
         var encodedSession = StoredSessionCodec.Encode(projectedSession);
         var archiveReasons = ArchiveReasons(encodedSession);
         var payloads = NativeSyncProjection.Project(encodedSession, preferences, records.Values);
-        var result = Stage(payloads, archiveReasons, cleaning, reason, now, removals, emptied, preservedHistory, out var desired);
+        var result = Stage(payloads, archiveReasons, cleaning, reason, now, removals, emptied, preservedHistory, KeptOnDevice(session),
+            out var desired);
         if (duplicateSpaces) return result;
         var nextSpaces = new Dictionary<Guid, (IReadOnlyList<HistoryEntryState> Entries, HashSet<string> RecordNames)>();
         Dictionary<Guid, HashSet<string>>? projectedHistory = null;
@@ -220,6 +221,15 @@ public sealed class NativeSyncJournal {
         }
         return result.WithStagedHistory(new(policy.HistoryAndArchive, nextSpaces));
     }
+
+    /// The tabs, open or archived, the person keeps on this device in `session`.
+    private static HashSet<Guid> KeptOnDevice(SessionState session) => [.. session.Spaces
+        .SelectMany(space => space.Tabs.Concat(space.ArchivedTabs.Select(archived => archived.Tab)))
+        .Where(tab => tab.StaysOnDevice).Select(tab => tab.Id)];
+
+    /// Whether a record of `type` with identity `id` is of a tab in `kept`.
+    private static bool Kept(SyncPayloadType type, Guid id, IReadOnlySet<Guid> kept) =>
+        (type == SyncPayloadType.Tab || type == SyncPayloadType.Archive) && kept.Contains(id);
 
     /// Why each tab `session` archived was archived, by its identity. One
     /// another device archived keeps the cause its record carries, so a cleanup
@@ -245,9 +255,14 @@ public sealed class NativeSyncJournal {
     /// that still holds a tab in it keeps it. Since a device leaves a group or
     /// a marked folder out of its session while it holds nothing, absence alone
     /// never deletes one: only an edit that removed it does.
+    ///
+    /// A tab or archive record of a tab in `keptOnDevice`, one the person keeps
+    /// on this device, is deleted as superseded, so the other devices drop it,
+    /// even while its category does not sync.
     internal NativeSyncJournal Stage(JsonArray payloads, IReadOnlyDictionary<Guid, ArchiveReason> archiveReasons,
         IReadOnlySet<Guid> cleaning, SyncDeletionReason reason, double now, IReadOnlyDictionary<string, SyncDeletionReason>? removals,
-        IReadOnlySet<string>? emptied, HashSet<string>? preservedHistory, out Dictionary<string, JsonObject> desired) {
+        IReadOnlySet<string>? emptied, HashSet<string>? preservedHistory, IReadOnlySet<Guid> keptOnDevice,
+        out Dictionary<string, JsonObject> desired) {
         var preferences = metadata[Key.Preferences]!;
         var draft = new Draft(this);
         desired = draft.Desired(payloads, cleaning, preservedHistory);
@@ -273,9 +288,10 @@ public sealed class NativeSyncJournal {
             }
             var type = SyncPayloadType.Of(payload);
             var value = SyncPayload.ValueOf(payload);
-            if (!type.SyncsUnder(preferences, value)) continue;
+            var kept = Kept(type, record.Id, keptOnDevice);
+            if (!kept && !type.SyncsUnder(preferences, value)) continue;
             SyncDeletionReason? deletion;
-            if (!type.IsPortable(value)) deletion = SyncDeletionReason.Superseded;
+            if (kept || !type.IsPortable(value)) deletion = SyncDeletionReason.Superseded;
             else {
                 if (spaces is null) {
                     var accepted = records.Values.Select(r => new SyncJournalRecord(r)).ToArray();
@@ -424,12 +440,15 @@ public sealed class NativeSyncJournal {
         DateCleanups(desired, draft.Records, now);
         draft.Pending.Clear();
         var preferences = metadata[Key.Preferences]!;
+        var keptOnDevice = KeptOnDevice(session);
         foreach (string name in draft.Records.Keys.Union(desired.Keys).Order(StringComparer.Ordinal).ToArray()) {
             if (draft.Records.TryGetValue(name, out var held) && cleaning.Contains(new SyncJournalRecord(held).SpaceId)) continue;
             if (desired.TryGetValue(name, out var payload)) draft.Records[name] = draft.Save(payload);
             else {
-                if (new SyncJournalRecord(draft.Records[name]).Payload is { } old
-                    && !SyncPayloadType.Of(old).SyncsUnder(preferences, SyncPayload.ValueOf(old))) continue;
+                var record = new SyncJournalRecord(draft.Records[name]);
+                if (record.Payload is { } old && SyncPayloadType.Of(old) is var type
+                    && !Kept(type, record.Id, keptOnDevice)
+                    && !type.SyncsUnder(preferences, SyncPayload.ValueOf(old))) continue;
                 draft.Records[name] = draft.Delete(draft.Records[name], removals?.GetValueOrDefault(name) ?? SyncDeletionReason.Superseded, now);
             }
             draft.Pending.Add(name);
