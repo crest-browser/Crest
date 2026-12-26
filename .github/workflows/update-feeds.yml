@@ -26,6 +26,7 @@ jobs:
     # a partial release that still needs to reach Pages.
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'skipped'
     runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 20
     permissions:
       contents: read
       pages: read
@@ -114,6 +115,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 30
     permissions:
       pages: write
       id-token: write

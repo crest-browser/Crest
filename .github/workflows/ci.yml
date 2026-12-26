@@ -131,7 +131,7 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
@@ -163,6 +163,7 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-mise
         with:
@@ -245,12 +246,13 @@ jobs:
     name: Build Chromium product host
     needs: changes
     if: needs.changes.outputs.mac == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-12vcpu-macos-27
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
 
       - uses: ./.github/actions/prepare-apple-build
 
@@ -286,12 +288,13 @@ jobs:
     name: Build macOS
     needs: changes
     if: needs.changes.outputs.mac == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-12vcpu-macos-27
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
 
       - uses: ./.github/actions/prepare-apple-build
 
@@ -319,12 +322,13 @@ jobs:
     name: Build iOS
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-12vcpu-macos-27
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
 
       - uses: ./.github/actions/prepare-apple-build
 

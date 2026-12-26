@@ -47,6 +47,8 @@ jobs:
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
+          # The build holds signing secrets; only the feed step gets a token.
+          persist-credentials: false
 
       - name: Check the Windows feed before building
         id: feed
@@ -163,7 +165,8 @@ jobs:
           test "$(git ls-remote origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$SOURCE_SHA"
           git init --initial-branch=updates "$updates"
           git -C "$updates" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          authorization_header="$(git config --get "http.${GITHUB_SERVER_URL}/.extraheader")"
+          authorization_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$authorization_header"
           git -C "$updates" config "http.${GITHUB_SERVER_URL}/.extraheader" "$authorization_header"
           unset authorization_header
           git -C "$updates" config user.name "github-actions[bot]"
