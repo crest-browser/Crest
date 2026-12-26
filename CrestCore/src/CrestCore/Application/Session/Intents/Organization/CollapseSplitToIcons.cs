@@ -9,8 +9,8 @@ public sealed record CollapseSplitToIcons(Guid WorkspaceId, Guid SpaceId, Guid G
     #region Actions - Session
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
-        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, group => group with { IsCollapsedToIcons = IsCollapsed },
-            (group, changedAt) => group with { IconCollapseModifiedAt = changedAt });
+        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, SplitChoice.CollapsedToIcons,
+            group => group with { IsCollapsedToIcons = IsCollapsed });
 
     #endregion
 }

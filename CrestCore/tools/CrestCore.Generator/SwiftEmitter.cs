@@ -308,8 +308,10 @@ internal static class SwiftEmitter {
             foreach (string kind in Enum.GetNames(kinds.Type)) code.Append($"        case {Local(kind)}\n");
             code.Append("    }\n\n");
         }
+        // A primitive names its type, so a whole-valued double stays a Double.
         foreach (var constant in set.Constants)
-            code.Append($"    static let {Local(constant.Name)} = {Literal(constant.Type, constant.Value, MemberIndent)}\n");
+            code.Append($"    static let {Local(constant.Name)}{(constant.Type is PrimitiveField ? $": {TypeName(constant.Type)}" : "")} = "
+                + $"{Literal(constant.Type, constant.Value, MemberIndent)}\n");
         if (set.Constants.Count > 0) code.Append('\n');
         if (!set.IsOpen) code.Append("    let tag: Int\n");
         foreach (var property in properties)

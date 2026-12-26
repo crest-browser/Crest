@@ -28,22 +28,29 @@ struct BrowserSpacePager<Content: View>: View {
     @ViewBuilder let content: (SpaceModel, Bool) -> Content
 
     var body: some View {
-        platformPager
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Spaces")
-            .accessibilityValue(
-                BrowserChromeAccessibility.spaceValue(spaces: spaces, selectedSpaceID: selectedSpaceID)
-            )
-            .accessibilityIdentifier("space-pager")
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: selectAdjacentSpace(.next)
-                case .decrement: selectAdjacentSpace(.previous)
-                @unknown default: break
+        #if os(macOS)
+            platformPager
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Spaces")
+                .accessibilityValue(
+                    BrowserChromeAccessibility.spaceValue(spaces: spaces, selectedSpaceID: selectedSpaceID)
+                )
+                .accessibilityIdentifier("space-pager")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: selectAdjacentSpace(.next)
+                    case .decrement: selectAdjacentSpace(.previous)
+                    @unknown default: break
+                    }
                 }
-            }
-            .accessibilityAction(named: "Previous Space") { selectAdjacentSpace(.previous) }
-            .accessibilityAction(named: "Next Space") { selectAdjacentSpace(.next) }
+                .accessibilityAction(named: "Previous Space") { selectAdjacentSpace(.previous) }
+                .accessibilityAction(named: "Next Space") { selectAdjacentSpace(.next) }
+        #else
+            // Named, the scroll view is one element on touch, and VoiceOver
+            // never reaches the tabs in it. Each Space's page has its own
+            // name, and the switcher above says which one is open.
+            platformPager
+        #endif
     }
 
     private var platformPager: PlatformSpacePager<Content> {

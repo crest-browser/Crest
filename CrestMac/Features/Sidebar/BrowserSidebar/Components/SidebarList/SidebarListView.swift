@@ -337,7 +337,7 @@ final class SidebarListView: NSView {
 
     /// Whether the list is the layout editor's picture of it, which stands
     /// for the list whole: nothing in it answers the pointer.
-    private var isPicture: Bool {
+    var isPicture: Bool {
         configuration?.environment.browserLayoutIsPicture == true
     }
 
@@ -356,6 +356,10 @@ final class SidebarListView: NSView {
     /// Takes what SwiftUI hands the list and draws its rows from it.
     func update(_ configuration: Configuration) {
         let spaceChanged = self.configuration.map { $0.context.space !== configuration.context.space } ?? false
+        let foldChanged =
+            self.configuration.map {
+                $0.context.alwaysShowsSavedTabs != configuration.context.alwaysShowsSavedTabs
+            } ?? false
         let hostedEveryRow = hostsEveryRow
         self.configuration = configuration
         if isPicture { standAsPicture() }
@@ -369,6 +373,11 @@ final class SidebarListView: NSView {
             // Another Space's rows, measured and read afresh.
             heights = [:]
             track(animated: false)
+            redrawCells()
+        } else if foldChanged {
+            // The Space's title came or went, and with it whether its saved
+            // tabs fold.
+            track(animated: true)
             redrawCells()
         } else {
             // The environment may have changed what every row draws.
@@ -472,7 +481,7 @@ final class SidebarListView: NSView {
         _ = state.isDragging
         _ = configuration.interaction.revealRequest
         var drag: DragLayout?
-        if state.isLayoutActive {
+        if state.picture.isLayoutActive {
             var layout = DragLayout()
             layout.liftedIDs = state.lift?.rowIDs ?? []
             layout.liftOwnerID = state.lift?.item.id
@@ -480,7 +489,7 @@ final class SidebarListView: NSView {
             var sections = Set<BrowserSidebarReorderSection>()
             for entry in entries {
                 guard let section = entry.section, sections.insert(section).inserted else { continue }
-                let slot = state.sectionGapSlot(for: section, in: assignment)
+                let slot = state.picture.sectionGapSlot(for: section, in: assignment)
                 if let anchor = slot.anchor {
                     layout.gaps[section] = DragLayout.Gap(anchor: anchor, height: slot.gapHeight)
                 }
@@ -496,7 +505,7 @@ final class SidebarListView: NSView {
             space.shownPins.map(\.id).filter { $0 != shown?.id && context.shows($0) })
         let appearance = BrowserDeviceAppearanceStore.shared
         let metrics = RowMetrics(
-            tabScale: appearance.tabScale, hasBorders: appearance.tabs.borders == .all,
+            tabScale: appearance.tabSize, hasBorders: appearance.tabs.borders.bordersEveryTab,
             density: BrowserSidebarDensity.current)
         return Snapshot(
             entries: entries, showsSeveral: showsSeveral(besides: shown, context), shown: shown,
@@ -553,6 +562,10 @@ final class SidebarListView: NSView {
         for id in changedIDs {
             if let index = entryIndex[id] { heights[entries[index].heightKey] = nil }
         }
+        // A folder or a split that comes back, as Undo brings one, is no
+        // longer as tall as it was when it left, and its row may have said so
+        // while the list did not hold it.
+        for entry in entries where entry.tracksSize && !oldIDs.contains(entry.id) { heights[entry.heightKey] = nil }
         remeasureFolders(shapedAs: snapshot.folderShapes)
         let severalChanged = snapshot.showsSeveral != showsSeveralSelected
         drag = snapshot.drag
@@ -907,8 +920,16 @@ final class SidebarListView: NSView {
     /// update under way `handsOver` a tab's cell and hides it if no tab takes
     /// it. A cell that holds the keyboard's focus always hides, which gives
     /// the focus up and so ends a rename in it.
+    ///
+    /// A folder's or split's cell goes for good instead: put away, it would
+    /// still draw the rows inside it, whose places would go on taking the
+    /// presses meant for whatever row lies there next.
     private func recycle(_ cell: SidebarListCell<SidebarListRow>, handsOver: Bool = false) {
         let kind = cell.entryID.flatMap { entryIndex[$0] }.map { entries[$0].reuseKind } ?? cell.reuseKind
+        guard kind != .folder, kind != .split else {
+            cell.removeFromSuperview()
+            return
+        }
         let staysShown =
             handsOver && kind == .tab && (window?.firstResponder as? NSView)?.isDescendant(of: cell) != true
         cell.stow(hides: !staysShown)

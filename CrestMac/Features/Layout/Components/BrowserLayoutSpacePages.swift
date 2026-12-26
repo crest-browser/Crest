@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// A piece's page for each Space a swipe has in view, sliding through the
-/// piece as the swipe goes, the way the sidebar's own pages do. Only the
-/// shown Space's page takes the pointer.
+/// piece as the swipe goes, the way the sidebar's own pages do, or the page
+/// of one Space alone where the piece follows no swipe. Only the shown
+/// Space's page takes the pointer.
 struct BrowserLayoutSpacePages<Page: View>: View {
     // MARK: - Variables
 
-    let model: BrowserRootModel
-    /// Whether the pages follow a swipe; the layout editor shows the shown
-    /// Space's alone.
-    var follows = true
+    let browser: BrowserStore
+    /// The Space the piece shows where it follows no swipe.
+    let space: SpaceModel?
+    /// The swipe the pages follow, or nil where they stand still.
+    let swipe: BrowserLayoutSpaceSwipe?
     /// Whether each page wears its own Space's ink, so the one a swipe leaves
     /// keeps it as it goes.
     var inks = true
@@ -21,17 +23,16 @@ struct BrowserLayoutSpacePages<Page: View>: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let swipe = model.layoutSwipe
-        let sample = follows ? swipe.sample : nil
-        let shownID = model.browser.shownSpace?.id
-        let spaceIDs = follows ? swipe.spaceIDs(shownID: shownID) : shownID.map { [$0] } ?? []
+        let sample = swipe?.sample
+        let shownID = browser.shownSpace?.id
+        let spaceIDs = swipe?.spaceIDs(shownID: shownID) ?? space.map { [$0.id] } ?? []
         ZStack(alignment: .topLeading) {
             ForEach(spaceIDs, id: \.self) { spaceID in
-                if let space = model.browser.spaceModel(spaceID) {
+                if let space = browser.spaceModel(spaceID) {
                     Group {
                         if inks {
                             page(space, spaceID == shownID)
-                                .modifier(SpaceColorScheme(branding: space.settings.look))
+                                .modifier(SpaceColorScheme(space: space))
                         } else {
                             page(space, spaceID == shownID)
                         }
@@ -44,6 +45,6 @@ struct BrowserLayoutSpacePages<Page: View>: View {
         }
         // A settling slide moves the pages on its own curve, wherever the
         // piece stands.
-        .animation(follows ? swipe.settleAnimation : nil, value: sample)
+        .animation(swipe?.settleAnimation, value: sample)
     }
 }

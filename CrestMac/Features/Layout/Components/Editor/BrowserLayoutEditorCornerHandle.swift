@@ -36,10 +36,17 @@ struct BrowserLayoutEditorCornerHandle: View {
     /// Whether the dragged piece would land in the corner, which a piece
     /// dropped on it makes one of its own.
     private var isTargeted: Bool {
-        guard let status = session.status, !status.isRefused, status.target?.corner == corner else {
+        guard let status = session.status, !status.isRefused, status.corner == corner else {
             return false
         }
         return session.shown?.corners.contains { $0.corner == corner && $0.owner.holdsPieces } == false
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// Where the joint standing at `center` takes the pointer.
+    static func hitRect(at center: CGPoint) -> CGRect {
+        CGRect(origin: center, size: .zero).insetBy(dx: -reach / 2, dy: -reach / 2)
     }
 
     // MARK: - Actions - Presentation

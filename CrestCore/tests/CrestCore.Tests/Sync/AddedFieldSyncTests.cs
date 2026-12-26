@@ -5,12 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a synced field a later build added keeps where an earlier build could
 /// not hold it, in a session that build saved and in a copy it wrote, and how
 /// a later build clears one.
-public sealed partial class BrowserContractsTests {
+public sealed class AddedFieldSyncTests {
     #region Actions - Tests
 
     /// An earlier build kept a group's Tidy mark in its journal, as it keeps

@@ -103,6 +103,10 @@ export class DrawnSymbol {
             "M2.5 1.4h7M1.7 3h8.6M6.1 10.4H1V4.7h10v1.1m-1.9.6v4.8M6.7 8.8h4.8",
         ),
         DrawnSymbol.outline("rectangle.stack.badge.minus", "M2.5 1.4h7M1.7 3h8.6M6.1 10.4H1V4.7h10v1.1M6.7 8.8h4.8"),
+        DrawnSymbol.outline(
+            "1.magnifyingglass",
+            "M10.5 10.5 8.35 8.35M9.5 5.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4.7 4.45l.95-.7v3.5",
+        ),
         DrawnSymbol.outline("rectangle.badge.minus", "M6.1 10H1V2h10v3.4M6.7 8.7h4.8"),
         DrawnSymbol.filled(
             "rectangle.inset.filled.and.person.filled",
@@ -214,10 +218,10 @@ export class DrawnSymbol {
             "info.circle.fill",
             "M5.45 5.1h1.1v3.6h-1.1ZM6 3.2a.65.65 0 1 0 0 1.3.65.65 0 0 0 0-1.3Z",
         ),
-        DrawnSymbol.circleFill("checkmark.circle.fill", "m3.1 5.8.8-.8 1.4 1.4L8 3.7l.8.8L5.3 8Z"),
+        DrawnSymbol.circleFill("checkmark.circle.fill", "M3.1 5.8l.8-.8 1.4 1.4L8 3.7l.8.8L5.3 8Z"),
         DrawnSymbol.circleFill(
             "xmark.circle.fill",
-            "m3.4 4.2.8-.8L6 5.2l1.8-1.8.8.8L6.8 6l1.8 1.8-.8.8L6 6.8 4.2 8.6l-.8-.8L5.2 6Z",
+            "M3.4 4.2l.8-.8L6 5.2l1.8-1.8.8.8L6.8 6l1.8 1.8-.8.8L6 6.8 4.2 8.6l-.8-.8L5.2 6Z",
         ),
         DrawnSymbol.circleFill("minus.circle.fill", "M3 5.45h6v1.1H3Z"),
         DrawnSymbol.circleFill("arrow.down.circle.fill", "M5.45 3h1.1v4.1l1.6-1.6.8.8L6 9.2 3.1 6.3l.8-.8 1.55 1.6Z"),

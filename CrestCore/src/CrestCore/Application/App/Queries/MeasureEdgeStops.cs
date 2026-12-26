@@ -9,7 +9,8 @@ public sealed record MeasureEdgeStops(DeviceLayout Layout, LayoutEdge Edge, Layo
     : Query<LayoutEdgeStops> {
     #region Actions - Answering
 
-    internal override LayoutEdgeStops Answer(CrestApp app) => new LayoutEdgeTravel(Layout, Edge, Facts, app.Device.CheckLayout).Stops(Least, Most);
+    internal override LayoutEdgeStops Answer(CrestApp app) =>
+        new LayoutEdgeTravel(Layout, Edge, Facts.In(app.Device.Platform.LayoutSizes), app.Device.CheckLayout).Stops(Least, Most);
 
     #endregion
 }

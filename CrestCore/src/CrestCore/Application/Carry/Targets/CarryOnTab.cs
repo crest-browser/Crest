@@ -5,9 +5,10 @@ namespace CrestCore.Contracts;
 /// A landing around the tab of the row `Row`, which offers `Parts` before it,
 /// into a folder with it, or after it, of which the pointer lights the
 /// `Lit`th: across the row's width, or where the row is too short across for
-/// them, in the cluster `Floating` they float out of it in.
-public sealed record CarryOnTab(CarryRowId Row, IReadOnlyList<CarryTabPart> Parts, int Lit, CarryFloatingParts? Floating)
-    : CarryTarget {
+/// them, in the cluster `Floating` they float out of it in, or, on a card, as
+/// `OnCard` places them.
+public sealed record CarryOnTab(CarryRowId Row, IReadOnlyList<CarryTabPart> Parts, int Lit, CarryFloatingParts? Floating,
+    CarryCardParts? OnCard) : CarryTarget {
     #region Variables
 
     internal override CarryRowId? LandingRow => Row;
@@ -36,11 +37,18 @@ public sealed record CarryOnTab(CarryRowId Row, IReadOnlyList<CarryTabPart> Part
 
     #endregion
 
+    #region Actions - Reflecting
+
+    internal override CarryOnTab Reflected() => this with { Floating = Floating?.Reflected(), OnCard = OnCard?.Reflected() };
+
+    #endregion
+
     #region Actions - Settling
 
     /// On the part of the tab's row the pointer lights, the parts sharing
     /// the row's width, or on the whole row where they float out of it.
     internal override LayoutFrame? Landing(CarryPass pass) {
+        if (OnCard is not null) return OnCard.Parts.ElementAtOrDefault(Lit);
         if (base.Landing(pass) is not { } frame) return null;
         if (Floating is not null) return frame;
         double width = frame.Width / Math.Max(Parts.Count, 1);

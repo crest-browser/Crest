@@ -4,7 +4,7 @@ namespace CrestCore.Application;
 
 /// The address field: a field as tall as a row's fields, wide enough for
 /// the buttons it holds beyond its least width. It holds buttons at its two
-/// ends, each a one-cell command the layout doesn't place elsewhere, each
+/// ends, each a command the layout doesn't place elsewhere, each
 /// kept at its edge or shown over the address on hover. Down a rail it is a
 /// button that shows none of them.
 internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(piece) {
@@ -12,6 +12,10 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
 
     /// The most buttons a field holds.
     public const int MostHeld = 6;
+
+    /// The fewest cells it takes across a bar where a person sizes it by touch,
+    /// each a button wide.
+    private const int LeastTouchCells = 3;
 
     #endregion
 
@@ -25,8 +29,13 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// ask from it, as where the layout's own stand in a bar that hides,
     /// unless it holds its own.
     public override LayoutHeldButton? AskingSiteControls =>
-        Held.Any(held => held.Kind == LayoutPieceKind.SiteControls)
-            ? null : new(LayoutFixedIds.Asking(Piece.Id), LayoutPieceKind.SiteControls, Leads: false, ShowsOnHover: false);
+        HoldsSiteControls
+            ? null : new(LayoutFixedIds.Asking(Piece.Id), BrowserCommand.ShowSiteControls, Leads: false, ShowsOnHover: false);
+
+    private bool HoldsSiteControls => Held.Any(held => held.Command.Button?.View.AsksForSite == true);
+
+    /// By touch its cells are wider, so it goes down to fewer.
+    public override LayoutSpan? AcrossSpan => Piece.IsSized && Kind.Bar is { } bar ? bar with { Minimum = LeastTouchCells } : Kind.Bar;
 
     /// The least width, widened for each button it holds in view beyond the
     /// first, in whole designed columns.
@@ -34,9 +43,9 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         get {
             var kept = Held.Count(held => !held.ShowsOnHover);
             if (kept <= 1) return Kind.MinimumWidth;
-            var gap = LayoutGrid.DesignedGap;
-            var columns = LayoutGrid.Columns(reaching: Kind.MinimumWidth + (kept - 1) * HeldButtonReach, gap);
-            return columns * LayoutGrid.DesignedColumn + (columns - 1) * gap;
+            var grid = LayoutColumns.Designed;
+            var columns = grid.Reaching(Kind.MinimumWidth + (kept - 1) * HeldButtonReach);
+            return columns * grid.Sizes.DesignedColumn + (columns - 1) * grid.Gap;
         }
     }
 
@@ -45,28 +54,25 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     #region Actions - Held Buttons
 
     /// The field holding today's buttons at its end where it names none of
-    /// its own: Copy Link where `showsCopyLink`, then the Site Controls,
+    /// its own: Copy Page Link where `showsCopyLink`, then the Site Controls,
     /// each unless the layout places one of its own.
-    public override LayoutPiece Named(IReadOnlySet<LayoutPieceKind> placed, bool showsCopyLink) {
+    public override LayoutPiece Named(IReadOnlySet<LayoutPart> placed, bool showsCopyLink) {
         if (Piece.Holds is not null) return Piece;
         List<LayoutHeldButton> holds = [];
-        if (showsCopyLink && !placed.Contains(LayoutPieceKind.CopyLink)) holds.Add(Todays(LayoutPieceKind.CopyLink));
-        if (!placed.Contains(LayoutPieceKind.SiteControls)) holds.Add(Todays(LayoutPieceKind.SiteControls));
+        if (showsCopyLink && !placed.Contains(LayoutPart.Of(BrowserCommand.CopyPageLink))) holds.Add(Todays(BrowserCommand.CopyPageLink));
+        if (!placed.Contains(LayoutPart.Of(BrowserCommand.ShowSiteControls))) holds.Add(Todays(BrowserCommand.ShowSiteControls));
         return Piece with { Holds = holds };
     }
 
-    /// Today's button of `kind` at the field's end, the same each time it
-    /// is named, so an edit made to it stays attached to it.
-    private LayoutHeldButton Todays(LayoutPieceKind kind) =>
-        new(LayoutFixedIds.Held(Piece.Id, kind), kind, Leads: false, ShowsOnHover: false);
+    /// Today's button that runs `command` at the field's end, the same each
+    /// time it is named, so an edit made to it stays attached to it.
+    private LayoutHeldButton Todays(BrowserCommand command) =>
+        new(LayoutFixedIds.Held(Piece.Id, command), command, Leads: false, ShowsOnHover: false);
 
-    /// Each kind of one-cell command the layout places nowhere, standing or
-    /// held, while the field has room for another, in the editor's order.
-    public override IReadOnlyList<LayoutPieceKind> Offers(DeviceLayout layout) {
-        if (Held.Count >= MostHeld) return [];
-        var placed = layout.Pieces().SelectMany(piece => (piece.Holds ?? []).Select(held => held.Kind).Append(piece.Kind)).ToHashSet();
-        return [.. LayoutPieceGroup.All.SelectMany(group => group.Members).Where(kind => kind.FitsInField && !placed.Contains(kind))];
-    }
+    /// A command that may stand in a layout and this one places nowhere,
+    /// standing or held, while the field has room for another.
+    public override bool Takes(BrowserCommand command, DeviceLayout layout) =>
+        Held.Count < MostHeld && command.Button is not null && layout.Button(command) is null;
 
     /// The field holding `held` at the end it leads from, `index` places in
     /// among the buttons there: at its start counted from the edge, at its
@@ -94,20 +100,58 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         return Piece with { Holds = holds };
     }
 
+    public override LayoutPiece Hiding(Guid id, bool hides) => Piece with {
+        Holds = [.. Held.Select(button => button.Id == id ? button with { Hides = hides && LayoutActionCell.MayHide(button.Command) } : button)]
+    };
+
     public override LayoutPiece Without(Guid id) => Piece with { Holds = [.. Held.Where(button => button.Id != id)] };
 
-    /// No more than `MostHeld`, each a one-cell button no other names. Down
-    /// a rail the field is a button that shows none, so they count as
-    /// placed nowhere there.
-    internal override LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPieceKind> kinds, HashSet<Guid> identities) {
+    /// A field asks through the button it holds for it, as today's does, and
+    /// down a rail it shows none.
+    public override bool AsksForSite(bool inRail) => !inRail && (Piece.Holds is null || HoldsSiteControls);
+
+    /// No more than `MostHeld`, each one no other names, that may stand in a
+    /// layout and hides only where it may. Down a rail the field is a button
+    /// that shows none, so they count as placed nowhere there.
+    internal override LayoutProblem? HeldProblem(LayoutPlace place, List<LayoutPart> parts, HashSet<Guid> identities) {
         if (Held.Count > MostHeld) return LayoutProblem.TooManyPieces;
         foreach (var held in Held) {
             if (!identities.Add(held.Id)) return LayoutProblem.RepeatedIdentity;
-            if (!held.Kind.FitsInField) return LayoutProblem.NoForm;
-            if (!place.InRail) kinds.Add(held.Kind);
+            if (held.Command.Button is null || (held.Hides && !LayoutActionCell.MayHide(held.Command))) return LayoutProblem.NoForm;
+            if (!place.InRail) parts.Add(LayoutPart.Of(held.Command));
         }
         return null;
     }
+
+    #endregion
+
+    #region Actions - Settings
+
+    /// The buttons it holds at each end, then what it shows and how it looks.
+    /// Down a rail it is a button, with none of these.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) {
+        if (piece.StandsInRail) yield break;
+        yield return new(LayoutPieceSetting.ButtonsAtStart, HeldAt(leads: true));
+        yield return new(LayoutPieceSetting.ButtonsAtEnd, HeldAt(leads: false));
+        yield return DescribedPiece.Choice(LayoutPieceSetting.AddressDisplay, AddressDisplay.All, piece.Appearance.Address.Display,
+            display => new SettingsAddressDisplayText(display), display => new ChooseAddressDisplay(display));
+        yield return piece.Number(LayoutPieceSetting.AddressFill, AppearanceNumber.AddressFill);
+        yield return piece.Number(LayoutPieceSetting.AddressBorder, AppearanceNumber.AddressBorder);
+        yield return piece.Switch(LayoutPieceSetting.UsesAccentWhenEditing, AppearanceSwitch.UsesAccentWhenEditing);
+        yield return piece.Switch(LayoutPieceSetting.AnimatesIntoCommandPalette, AppearanceSwitch.AnimatesIntoCommandPalette);
+        // Only a field along the window's top or bottom has room for the
+        // palette beside it.
+        if (piece.StandsInBar) {
+            var atField = AppearanceSwitch.OpensNewTabAtField;
+            yield return new(LayoutPieceSetting.NewTabPalette, new LayoutChoiceControl([
+                new(new SettingsLabelText(SettingsLabel.Centered), !atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: false)]),
+                new(new SettingsLabelText(SettingsLabel.AtTheField), atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: true)])
+            ]));
+        }
+        yield return piece.Switch(LayoutPieceSetting.TintsPalette, AppearanceSwitch.TintsPaletteWithSpaceAccent);
+    }
+
+    private LayoutFieldButtonsControl HeldAt(bool leads) => new(leads, [.. Held.Where(held => held.Leads == leads)]);
 
     #endregion
 }

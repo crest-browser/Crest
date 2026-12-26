@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ApplyLayoutPreset(LayoutPreset Preset, long ExpectedRevision) : DeviceLayoutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ApplyLayoutPreset(turn.Changes, Preset, ExpectedRevision);
+    internal override void Apply(Device device, CoreTurn turn) => device.ApplyLayoutPreset(turn.Changes, Preset, ExpectedRevision);
 
     #endregion
 }

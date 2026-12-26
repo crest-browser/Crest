@@ -13,7 +13,7 @@ struct BrowserLayoutEditorRegionHandle: View {
     /// How long the grabber runs along the edge.
     static let length: CGFloat = 32
     /// How far across the edge the handle takes the pointer.
-    static let reach: CGFloat = 16
+    private static let reach: CGFloat = 16
     /// How far the count, and the mark of a region that hides, stand from
     /// the handle on the page's side.
     private static let readoutGap: CGFloat = 4
@@ -31,6 +31,7 @@ struct BrowserLayoutEditorRegionHandle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isSide: Bool { region.edge.isSide }
+    private var size: CGSize { Self.hitRect(along: region.edge, at: .zero).size }
     private var isPicked: Bool { session.selected == .region(region.edge) }
     /// The drag of this edge under way, by this grabber or by the grip that
     /// opened it.
@@ -46,6 +47,16 @@ struct BrowserLayoutEditorRegionHandle: View {
                 ? Text("^[\(BrowserLayoutGrid.count(ofSide: CGFloat(drag.stop.depth))) column](inflect: true)")
                 : Text("^[\(Int(drag.stop.extent)) row](inflect: true)")
         }
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// Where the handle on the inner edge of the region along `edge` takes the
+    /// pointer, standing at `center`.
+    static func hitRect(along edge: LayoutEdge, at center: CGPoint) -> CGRect {
+        let run = length + 2 * reach
+        return CGRect(origin: center, size: .zero)
+            .insetBy(dx: -(edge.isSide ? reach : run) / 2, dy: -(edge.isSide ? run : reach) / 2)
     }
 
     // MARK: - Actions - Presentation
@@ -67,10 +78,7 @@ struct BrowserLayoutEditorRegionHandle: View {
                     .help(Text("Hides until pointed at"))
             }
         }
-        .frame(
-            width: isSide ? Self.reach : Self.length + 2 * Self.reach,
-            height: isSide ? Self.length + 2 * Self.reach : Self.reach
-        )
+        .frame(width: size.width, height: size.height)
         .contentShape(Rectangle())
         .overlay {
             BrowserLayoutEditorPointerInput(

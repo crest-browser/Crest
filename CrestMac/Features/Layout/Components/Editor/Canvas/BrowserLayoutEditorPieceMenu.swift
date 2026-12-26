@@ -1,8 +1,10 @@
 import AppKit
 
 /// A piece's menu in the layout editor: Grow, which fills its row or column,
-/// where it may, Default Size, and Remove. Its other sizes are set in the
-/// editor's settings column and by its grabbers.
+/// where it may, Default Size, and Remove. Over a button of a group, the
+/// button is taken out of the group or removed, before what the group offers.
+/// Its other sizes are set in the editor's settings column and by its
+/// grabbers.
 @MainActor
 final class BrowserLayoutEditorPieceMenu: NSMenu {
     // MARK: - Variables
@@ -12,16 +14,26 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
 
     // MARK: - Initializers
 
-    init(placement: BrowserLayoutEditorFrames.Placement, session: BrowserLayoutEditorSession) {
+    init(tile: BrowserLayoutEditorTile, session: BrowserLayoutEditorSession) {
         super.init(title: "")
+        let placement = tile.placement
         let piece = placement.piece
-        if piece.kind.controlUnits == nil, let span = placement.span {
+        if tile.isMember {
+            add(String(localized: "Take Out of Group"), symbol: "arrow.up.forward.square", isOn: false) {
+                session.takeOut(tile.piece.id)
+            }
+            add(String(localized: "Remove from Layout"), symbol: "minus.circle", isOn: false) {
+                session.remove(id: tile.piece.id)
+            }
+            addItem(.separator())
+        }
+        if let span = placement.span {
             if span.grows {
                 let isAcross = placement.form.isAcross
                 add(
                     String(localized: "Grow"),
                     symbol: isAcross ? "arrow.left.and.right" : "arrow.up.and.down", isOn: piece.grows
-                ) { session.resize(placement.growing(!piece.grows)) }
+                ) { session.toggleGrowth(of: piece.id) }
             }
             if span.maximum > span.minimum || span.grows {
                 add(
@@ -31,8 +43,11 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
             }
         }
         guard !piece.kind.isRequired else { return }
-        if !items.isEmpty { addItem(.separator()) }
-        add(String(localized: "Remove"), symbol: "minus.circle", isOn: false) { session.remove(piece) }
+        if items.last?.isSeparatorItem == false { addItem(.separator()) }
+        add(
+            piece.isGroup ? String(localized: "Remove Group") : String(localized: "Remove"), symbol: "minus.circle",
+            isOn: false
+        ) { session.remove(piece) }
     }
 
     @available(*, unavailable)
@@ -55,7 +70,7 @@ final class BrowserLayoutEditorPieceMenu: NSMenu {
         let item = NSMenuItem(title: title, action: isEnabled ? #selector(choose(_:)) : nil, keyEquivalent: "")
         item.target = self
         item.tag = actions.count
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.show(symbol: symbol)
         item.state = isOn ? .on : .off
         actions.append(action)
         addItem(item)

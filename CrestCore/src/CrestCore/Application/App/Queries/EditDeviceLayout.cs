@@ -9,7 +9,7 @@ public sealed record EditDeviceLayout(DeviceLayout Layout, LayoutEdit Edit, Layo
     #region Actions - Answering
 
     internal override LayoutEdited Answer(CrestApp app) {
-        var edited = Edit.Applied(Layout, Facts, app.Device.CheckLayout);
+        var edited = Edit.Applied(Layout, Facts.In(app.Device.Platform.LayoutSizes), app.Device.CheckLayout);
         return new(edited, app.Device.CheckLayout(edited));
     }
 

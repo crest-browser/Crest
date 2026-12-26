@@ -8,7 +8,8 @@ import Foundation
 /// sides, since no folder goes in a split, and a split shown as one row, or a
 /// split's chip across a bar, offers its two ends. A row too short across for
 /// its parts floats them out of it instead, in one cluster toward the
-/// window's middle. Which parts stand, where they float, and which is lit, is
+/// window's middle, and a card opens them within its edges, the folder over
+/// the two splits. Which parts stand, where they float, and which is lit, is
 /// the core's to say, from the drop targets it listed as the lift began.
 enum BrowserSidebarTabDrop {
     // MARK: - Types
@@ -25,12 +26,9 @@ enum BrowserSidebarTabDrop {
         let slots: Int
         /// Where the lift stands among those tabs.
         let carriedSlot: Int
-
         /// What letting go over the part makes, as the part and the bubble
         /// under the carried tab name it.
-        var title: LocalizedStringResource {
-            makesFolder ? "New Folder" : slots > 2 ? "Add to Split" : "Split"
-        }
+        let label: SidebarChromeLabel
     }
 
     /// Where the parts of a row too short across for them float out of it,
@@ -58,6 +56,14 @@ enum BrowserSidebarTabDrop {
         }
     }
 
+    /// Where the parts of a card stand on it, in the window's points.
+    struct OnCard: Equatable, Sendable {
+        /// Where the card stands.
+        let card: CGRect
+        /// Where each part stands within the card's edges, in the card's order.
+        let parts: [CGRect]
+    }
+
     /// The row's parts as the lift over it lights them.
     struct Highlight: Equatable, Sendable {
         let rowID: BrowserSidebarReorderItemID
@@ -67,23 +73,15 @@ enum BrowserSidebarTabDrop {
         /// Where the parts float out of the row, or nil while they lie
         /// across it.
         let floating: Floating?
+        /// Where the parts stand on the row's card, or nil for a row, which
+        /// they share evenly across.
+        let onCard: OnCard?
 
         /// What letting go where the pointer is makes.
         var litPart: Part {
             parts[lit]
         }
     }
-
-    // MARK: - Static Variables
-
-    /// The least the parts reach across a narrow chip, about its middle, so a
-    /// pointer can pick between them.
-    static let partsReach: CGFloat = 120
-    /// The least room across a row each part needs to lie on it, its picture
-    /// and the room around it; a row with less for each floats its parts out.
-    static let partLength: CGFloat = 44
-    /// How big each part stands, square, floated out of its row.
-    static let floatingPartSize: CGFloat = 40
 }
 
 extension BrowserSidebarTabDrop.Part {
@@ -93,7 +91,7 @@ extension BrowserSidebarTabDrop.Part {
     init(_ part: CarryTabPart) {
         self.init(
             tabID: part.tabID, makesFolder: part.makesFolder, index: part.index, slots: part.slots,
-            carriedSlot: part.carriedSlot)
+            carriedSlot: part.carriedSlot, label: part.label)
     }
 }
 
@@ -105,7 +103,8 @@ extension BrowserSidebarTabDrop.Highlight {
     init(_ drop: CarryOnTab) {
         self.init(
             rowID: BrowserSidebarReorderItemID(drop.row), parts: drop.parts.map(BrowserSidebarTabDrop.Part.init),
-            lit: drop.lit, floating: drop.floating.map(BrowserSidebarTabDrop.Floating.init))
+            lit: drop.lit, floating: drop.floating.map(BrowserSidebarTabDrop.Floating.init),
+            onCard: drop.onCard.map(BrowserSidebarTabDrop.OnCard.init))
     }
 }
 
@@ -115,5 +114,14 @@ extension BrowserSidebarTabDrop.Floating {
     /// The cluster the core floats out of a row as `floating`.
     init(_ floating: CarryFloatingParts) {
         self.init(frame: floating.frame.rect, parts: floating.parts.map(\.rect), row: floating.row.rect)
+    }
+}
+
+extension BrowserSidebarTabDrop.OnCard {
+    // MARK: - Initializers
+
+    /// The parts the core opens on a card as `parts`.
+    init(_ parts: CarryCardParts) {
+        self.init(card: parts.card.rect, parts: parts.parts.map(\.rect))
     }
 }
