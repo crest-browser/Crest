@@ -6,6 +6,8 @@ struct BrowserLayoutGlyphButton: View {
     // MARK: - Variables
 
     let title: String
+    /// The command the button runs, whose keys its tooltip shows.
+    let command: BrowserCommand?
     let symbol: String
     /// The slot the button stands in, whose form and plate it draws in.
     let slot: BrowserLayoutComponentSlot
@@ -24,7 +26,11 @@ struct BrowserLayoutGlyphButton: View {
                     ? .system(size: BrowserTabTrailingControlMetrics.pointer.glyphSize, weight: .medium) : nil
             )
             .foregroundStyle(slot.form.isHeld ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-            .buttonStyle(CrestChromeButtonStyle(controlSize: slot.plate, isSelected: isSelected))
-            .help(Text(title))
+            .buttonStyle(
+                CrestReachingButtonStyle(
+                    style: CrestChromeButtonStyle(
+                        controlSize: slot.plate, isSelected: isSelected, pressReach: slot.pressReach()))
+            )
+            .commandHelp(command, titled: title)
     }
 }

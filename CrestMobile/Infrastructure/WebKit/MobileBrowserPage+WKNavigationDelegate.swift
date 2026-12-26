@@ -32,15 +32,12 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        webKitPage.engine.navigationDidStart(navigation)
         invalidateFindDocument()
         translation.reset()
         sitePermissionSession.resetMediaGrants()
         sitePermissionRequests.cancelAll()
         activeNavigation = navigation
-        // Reloads and history traversal do not necessarily pass through the
-        // app-level load path. Retire the old document's session as soon as
-        // WebKit starts any replacement navigation.
-        mediaSessionCoordinator?.prepareForNavigation()
         elementPicker.cancel()
         isAwaitingPopupNavigation = false
         beginBlockedPopupNavigation()
@@ -58,19 +55,21 @@ extension MobileBrowserPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         guard isCurrentNavigation(navigation) else { return }
+        (webView as? MobilePageWebView)?.documentDidCommit()
         invalidateFindDocument()
         if let reload = webKitPage.engine.reloadAfterRestoreIfNeeded() {
             activeNavigation = reload
             return
         }
+        mediaSessionCoordinator?.willCommitDocument()
         if let url = webView.url { reporter.committed(url) }
         zoomSession.committed(webView.url)
-        mediaSessionCoordinator?.didCommitNavigation()
         committedNavigationCount &+= 1
         // A new document drops the supplements that described the old one; a
         // return to history keeps the entries the person may go forward to.
-        navigationHistory.documentDidCommit(in: webView.backForwardList)
+        let replacesStoppedHistory = webKitPage.engine.documentDidCommit(navigation)
         refreshNavigationState()
+        if replacesStoppedHistory { reporter.reportHistory() }
         webKitPage.resetAutomaticDownloads()
     }
 
@@ -190,7 +189,8 @@ extension MobileBrowserPage: WKNavigationDelegate {
             downloadCenter.presentFeedback(
                 BrowserDownloadFeedbackEvent(
                     id: UUID(), profileID: profileID, spaceID: spaceID,
-                    filename: download.originalRequest?.url?.lastPathComponent.nilIfEmpty ?? "download",
+                    fileKind: downloadCenter.fileKind(
+                        named: download.originalRequest?.url?.lastPathComponent ?? ""),
                     source: feedbackSource))
         }
         webKitPage.startDownload(
@@ -211,12 +211,12 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webKitPage.engine.clearHistoryTraversal()
         webKitPage.engine.cancelPendingRestoreReload()
         faviconSession.invalidate()
         invalidateFindDocument()
         translation.reset()
         readerModeSession.invalidate()
-        mediaSessionCoordinator?.webContentProcessDidTerminate()
         httpAuthenticationSession.authenticationFailed()
         recordWebContentTermination()
     }
@@ -241,11 +241,13 @@ extension MobileBrowserPage: WKNavigationDelegate {
         withError error: any Error
     ) {
         webKitPage.engine.cancelPendingRestoreReload()
+        let isCurrent = isCurrentNavigation(navigation)
         httpAuthenticationSession.authenticationFailed()
         recordNavigationFailure(
             error,
             replacedDocument: false,
             navigation: navigation
         )
+        if isCurrent { webKitPage.engine.provisionalNavigationFailed(navigation, error: error) }
     }
 }

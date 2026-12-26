@@ -23,7 +23,7 @@ struct BrowserLayoutSpacesMenu: View {
             }
             .crestMenuActionLabelStyle()
         } label: {
-            Label(folded.title, systemImage: folded.kind.symbol)
+            Label(folded.title, systemImage: folded.part.symbol)
         }
     }
 }

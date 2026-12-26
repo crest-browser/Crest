@@ -9,10 +9,15 @@ import SwiftUI
 /// The cluster grows out of its row from `CrestMotion.entranceScale` as it
 /// fades in, and goes back into it the same way; with less motion it only
 /// fades.
+///
+/// The core stands the cluster from the window's left edge, so it is placed
+/// left to right in every language and gets the ambient direction back.
 struct BrowserDragPreviewWindowFloatingParts: View {
     // MARK: - Variables
 
     let presentation: BrowserDragPreviewWindowPresentation
+
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let canvas = presentation.canvasFrame
@@ -21,6 +26,7 @@ struct BrowserDragPreviewWindowFloatingParts: View {
             Color.clear
             if let highlight = presentation.floatingParts, let floating = highlight.floating {
                 BrowserSidebarTabDropCluster(highlight: highlight, floating: floating, reduceMotion: reducesMotion)
+                    .environment(\.layoutDirection, layoutDirection)
                     .offset(x: floating.frame.minX, y: floating.frame.minY)
                     // As big as the canvas, so the cluster grows out of the
                     // point of it nearest its row, in the canvas's terms.
@@ -36,6 +42,7 @@ struct BrowserDragPreviewWindowFloatingParts: View {
         .frame(width: canvas.width, height: canvas.height)
         .offset(x: canvas.minX, y: canvas.minY)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

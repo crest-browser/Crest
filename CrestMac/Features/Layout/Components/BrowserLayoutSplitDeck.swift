@@ -46,6 +46,7 @@ struct BrowserLayoutSplitDeck: View {
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isCollapsed || reduceMotion ? 0 : 180))
+                    .flipsForRightToLeftLayoutDirection(true)
                     .opacity(isHovering ? 1 : 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

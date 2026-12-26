@@ -36,24 +36,24 @@ struct BrowserLayoutStripRow: ViewModifier {
                     measured.map { Measure(frame: proxy.frame(in: BrowserSidebarReorderSpace.globalSpace), source: $0) }
                 } action: { measure in
                     guard let measure else {
-                        state.removeRow(id, owner: identity)
+                        state.geometry.removeRow(id, owner: identity)
                         return
                     }
                     // A carried row's frame follows nothing the core reads.
                     guard !state.isLifted(measure.source.item.id) else { return }
-                    let row = state.register(
+                    let row = state.geometry.register(
                         row: holder.row(measure.source, at: measure.frame), owner: identity, scrollRegionID: holder.id)
                     // A window torn off with this tab stands where the
                     // pointer holds its chip.
                     windowDrop?.didMeasureRow(row)
                 }
-                .onChange(of: id) { oldID, _ in state.removeRow(oldID, owner: identity) }
-                .onDisappear { state.removeRow(id, owner: identity) }
+                .onChange(of: id) { oldID, _ in state.geometry.removeRow(oldID, owner: identity) }
+                .onDisappear { state.geometry.removeRow(id, owner: identity) }
                 .opacity(hides ? 0 : 1)
                 .animation(nil, value: hides)
                 .modifier(
                     BrowserSidebarLandingReadinessObserver(
-                        landingRevealID: holder.isActive ? state.landingRevealID(for: source.item) : nil,
+                        landingRevealID: holder.isActive ? state.landing.revealID(for: source.item) : nil,
                         state: state)
                 )
         }

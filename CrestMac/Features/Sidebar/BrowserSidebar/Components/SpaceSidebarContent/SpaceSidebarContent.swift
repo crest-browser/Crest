@@ -125,7 +125,7 @@ struct SpaceSidebarContent: View {
             )
         }
         .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
-            BrowserSidebarTileUnderlay.backgrounds(tiles, reduceMotion: reduceMotion)
+            BrowserSidebarTileUnderlay.backgrounds(tiles, reading: layoutDirection, reduceMotion: reduceMotion)
         }
         .allowsHitTesting(utilitySurface == nil)
     }

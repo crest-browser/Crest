@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record UndoLayoutChange(long ExpectedRevision) : DeviceLayoutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.UndoLayout(turn.Changes, ExpectedRevision);
+    internal override void Apply(Device device, CoreTurn turn) => device.UndoLayout(turn.Changes, ExpectedRevision);
 
     #endregion
 }

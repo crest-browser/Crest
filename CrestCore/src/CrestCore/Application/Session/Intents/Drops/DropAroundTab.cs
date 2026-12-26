@@ -17,11 +17,12 @@ public sealed record DropAroundTab(
     #region Actions - Session
 
     internal override SessionIntent Committed(NativeSessionAuthority.Lift lift, IIdSource ids) {
-        if (lift.Alone is not { } tab) return new FolderTabsAround(WorkspaceId, WindowId, SpaceId, Selection, TabId, Title);
+        if (lift.Alone is not { } tab)
+            return new FolderTabsAround(WorkspaceId, WindowId, SpaceId, ids.Next(), Selection, TabId, Title);
         var target = lift.Work.Edited.Tab(TabId);
         return FoldsAround(target, tab.Id)
             ? new CreateFolder(WorkspaceId, SpaceId, ids.Next(), target.Placement, ParentId: null, Title,
-                FolderState.DefaultColor, FolderState.DefaultSymbol, [TabId, tab.Id], LeavesSplits: true)
+                FolderState.DefaultColor, FolderState.DefaultSymbol, [TabId, tab.Id], LeavesSplits: true) { InPlaceOf = TabId }
             : throw new Rejected(new InvalidFolderPlacement());
     }
 

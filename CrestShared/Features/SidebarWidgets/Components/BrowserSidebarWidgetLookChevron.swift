@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// The chevron a full card shows beside Hide while the pointer is over it,
-/// which turns the deck compact, where the deck offers both looks.
+/// The chevron a full card shows beside Hide while its controls show, which
+/// turns the deck compact, where the deck offers both looks.
 struct BrowserSidebarWidgetLookChevron: View {
     // MARK: - Variables
 
     @Environment(\.browserSidebarWidgetShowCompact) private var showCompact
-    @Environment(\.browserSidebarWidgetCardIsHovered) private var isHovered
+    @Environment(\.browserSidebarWidgetShowsCardControls) private var showsControls
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Actions - Presentation
 
     var body: some View {
         Group {
-            if isHovered, let showCompact {
+            if showsControls, let showCompact {
                 Button(action: showCompact) {
                     Image(systemName: WidgetLook.compact.chevronSymbol)
                 }
@@ -23,6 +23,6 @@ struct BrowserSidebarWidgetLookChevron: View {
                 .transition(.opacity)
             }
         }
-        .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: isHovered)
+        .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: showsControls)
     }
 }

@@ -13,9 +13,9 @@ struct BrowserLayoutSideContent: View {
     /// it: the lines above the Space's own pieces, those pieces', and those
     /// below, the Space's pieces one block among them.
     private struct Stand {
-        let head: [BrowserLayoutPlan.Line]
-        let space: [BrowserLayoutPlan.Line]
-        let foot: [BrowserLayoutPlan.Line]
+        let head: [BrowserLayoutLine]
+        let space: [BrowserLayoutLine]
+        let foot: [BrowserLayoutLine]
         let room: LayoutSideRoom
 
         /// Whether the Space's pieces stand right under a row's band, or the
@@ -73,7 +73,7 @@ struct BrowserLayoutSideContent: View {
         let shown = shown
         let core = model.browser.core
         let lines = { (items: [LayoutItem]) in
-            BrowserLayoutPlan.lines(
+            BrowserLayoutLine.lines(
                 of: items, columns: shown.isRail ? 1 : grid.count, inRail: shown.isRail, core: core)
         }
         // A row the window's corner left with no pieces, as it holds what the
@@ -123,6 +123,10 @@ struct BrowserLayoutSideContent: View {
         .padding(.top, CGFloat(stand.room.top))
         .padding(.bottom, CGFloat(stand.room.bottom))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .modifier(
+            BrowserLayoutButtonRun(
+                pieces: shown.isRail ? side.region.items.flatMap(BrowserLayoutPlan.pieces) : nil, context: context)
+        )
         // The room between its pieces moves the window, at any size.
         .background { BrowserLayoutChromeSurface(isInEditor: context.isInEditor) }
         // Drawn as a rail for want of room, the side leads the Spaces' slide
@@ -142,7 +146,7 @@ struct BrowserLayoutSideContent: View {
         // sidebar list stands, whose narrow rows float their parts inward.
         .onChange(of: shown.holdsOpenTabs && !context.isInEditor ? side.region.edge : nil, initial: true) { _, edge in
             guard let edge else { return }
-            model.sidebarInteraction.sidebarReorderState.register(holder: nil, edge: edge)
+            model.sidebarInteraction.sidebarReorderState.geometry.register(holder: nil, edge: edge)
         }
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
@@ -164,7 +168,7 @@ struct BrowserLayoutSideContent: View {
     /// own pieces `blendsInk`: its text and symbols take each Space's ink as
     /// a swipe moves between them. The Space's own pieces wear their Space's.
     @ViewBuilder private func lineView(
-        _ line: BrowserLayoutPlan.Line, grid: BrowserLayoutGrid, isTitleRow: Bool, blendsInk: Bool = false
+        _ line: BrowserLayoutLine, grid: BrowserLayoutGrid, isTitleRow: Bool, blendsInk: Bool = false
     ) -> some View {
         Group {
             if shown.isRail || line.isWhole(of: grid.count) {
@@ -173,6 +177,7 @@ struct BrowserLayoutSideContent: View {
                 BrowserLayoutLineFit(line: line, grid: grid) {
                     ForEach(line.places) { place in
                         BrowserLayoutSideItem(item: place.item, side: shown, isTitleRow: false, context: context)
+                            .environment(\.browserLayoutColumns, place.columns)
                     }
                 }
             }

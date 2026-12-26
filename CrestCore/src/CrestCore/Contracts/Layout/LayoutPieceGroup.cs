@@ -1,40 +1,31 @@
 namespace CrestCore.Contracts;
 
 /// A group of the pieces a person places, as the layout editor's tray lists
-/// them: what the page shows, the tabs, the Spaces, the extras, and the
-/// commands, each a button, which a search narrows as they grow in number.
-/// Each lists its members in the order the tray shows them; a kind no group
-/// lists, the window's buttons, is never offered, as every layout keeps it
-/// where the window does. A group travels as its index in `All`, so `All`
-/// is append-only.
+/// them: what the page shows, the tabs, the Spaces and the extras. Each lists
+/// its members in the order the tray shows them. A group of buttons is one of
+/// the extras; the actions themselves `OfferLayoutActions` offers by command.
+/// No group lists the window's buttons and
+/// Crest's menu, which every layout that may hold them keeps.
 public sealed class LayoutPieceGroup {
     #region Static Variables
 
     /// The address field and the extensions pinned beside it.
-    public static readonly LayoutPieceGroup Page = new(name: "page", title: "Page", isSearchable: false,
+    public static readonly LayoutPieceGroup Page = new(name: "page", title: "Page",
         members: [LayoutPieceKind.AddressField, LayoutPieceKind.PinnedExtensions]);
 
-    public static readonly LayoutPieceGroup Tabs = new(name: "tabs", title: "Tabs", isSearchable: false,
+    public static readonly LayoutPieceGroup Tabs = new(name: "tabs", title: "Tabs",
         members: [LayoutPieceKind.OpenTabs, LayoutPieceKind.PinnedTabs]);
 
-    public static readonly LayoutPieceGroup Spaces = new(name: "spaces", title: "Spaces", isSearchable: false,
+    public static readonly LayoutPieceGroup Spaces = new(name: "spaces", title: "Spaces",
         members: [LayoutPieceKind.SpaceSwitcher, LayoutPieceKind.SpaceSelector]);
 
-    /// The widgets and the room that pushes pieces apart.
-    public static readonly LayoutPieceGroup Extras = new(name: "extras", title: "Extras", isSearchable: false,
-        members: [LayoutPieceKind.Widgets, LayoutPieceKind.FlexibleSpace]);
-
-    /// Every button that runs a command, the Library's own together.
-    public static readonly LayoutPieceGroup Commands = new(name: "commands", title: "Commands", isSearchable: true,
-        members: [
-            LayoutPieceKind.Back, LayoutPieceKind.Forward, LayoutPieceKind.Reload, LayoutPieceKind.SidebarButton,
-            LayoutPieceKind.SiteControls, LayoutPieceKind.CopyLink, LayoutPieceKind.Share, LayoutPieceKind.NewTab,
-            LayoutPieceKind.Library, LayoutPieceKind.Archive, LayoutPieceKind.History, LayoutPieceKind.Downloads,
-            LayoutPieceKind.SpaceManager, LayoutPieceKind.Extensions
-        ]);
+    /// The widgets, a group to put buttons in, and the room that pushes pieces
+    /// apart.
+    public static readonly LayoutPieceGroup Extras = new(name: "extras", title: "Extras",
+        members: [LayoutPieceKind.Widgets, LayoutPieceKind.Actions, LayoutPieceKind.FlexibleSpace]);
 
     /// Every group, in the order the tray shows them.
-    public static IReadOnlyList<LayoutPieceGroup> All { get; } = [Page, Tabs, Spaces, Extras, Commands];
+    public static IReadOnlyList<LayoutPieceGroup> All { get; } = [Page, Tabs, Spaces, Extras];
 
     #endregion
 
@@ -46,9 +37,6 @@ public sealed class LayoutPieceGroup {
     [Localized]
     public string Title { get; }
 
-    /// Whether a search narrows the group.
-    public bool IsSearchable { get; }
-
     /// The kinds in the group, in the order the tray shows them.
     public IReadOnlyList<LayoutPieceKind> Members { get; }
 
@@ -56,10 +44,9 @@ public sealed class LayoutPieceGroup {
 
     #region Constructors
 
-    private LayoutPieceGroup(string name, string title, bool isSearchable, IReadOnlyList<LayoutPieceKind> members) {
+    private LayoutPieceGroup(string name, string title, IReadOnlyList<LayoutPieceKind> members) {
         Name = name;
         Title = title;
-        IsSearchable = isSearchable;
         Members = members;
     }
 

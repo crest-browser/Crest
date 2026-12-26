@@ -7,6 +7,7 @@ import WebKit
 
 extension BrowserPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        webKitEnginePage?.engine.navigationDidStart(navigation)
         invalidateFindDocument()
         translation.reset()
         linkHover?.beginNavigation()
@@ -15,10 +16,6 @@ extension BrowserPage: WKNavigationDelegate {
         sitePermissionSession.resetMediaGrants()
         sitePermissionRequests.cancelAll()
         activeNavigation = navigation
-        // Reloads and history traversal do not necessarily pass through the
-        // app-level load path. Retire the old document's session as soon as
-        // WebKit starts any replacement navigation.
-        mediaSessionCoordinator?.prepareForNavigation()
         pictureInPicture?.invalidate()
         elementPicker.cancel()
         isAwaitingPopupNavigation = false
@@ -42,18 +39,19 @@ extension BrowserPage: WKNavigationDelegate {
             activeNavigation = reload
             return
         }
+        mediaSessionCoordinator?.willCommitDocument()
         if let url = webView.url { webKitAdapter?.reporter?.committed(url) }
         zoomSession.committed(webView.url)
         linkHover?.didCommitNavigation()
         linkDrag?.didFinishNavigation()
-        mediaSessionCoordinator?.didCommitNavigation()
         pictureInPicture?.navigationDidCommit()
         BrowserPictureInPicturePresenter.navigationDidCommit(in: self)
         committedNavigationCount += 1
         // A new document drops the supplements that described the old one; a
         // return to history keeps the entries the person may go forward to.
-        navigationHistory.documentDidCommit(in: webView.backForwardList)
+        let replacesStoppedHistory = webKitEnginePage?.engine.documentDidCommit(navigation) == true
         refreshNavigationState()
+        if replacesStoppedHistory { navigationReporter?.reportHistory() }
         webKitAdapter?.webKitPage.resetAutomaticDownloads()
         Task { [weak self] in
             guard let self, let passkeyAccess = self.passkeyAccess,
@@ -221,6 +219,7 @@ extension BrowserPage: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webKitEnginePage?.engine.clearHistoryTraversal()
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
         faviconSession?.invalidate()
         invalidateFindDocument()
@@ -229,7 +228,6 @@ extension BrowserPage: WKNavigationDelegate {
         linkHover?.beginNavigation()
         linkDrag?.beginNavigation()
         focusRestoration.invalidate()
-        mediaSessionCoordinator?.webContentProcessDidTerminate()
         pictureInPicture?.invalidate()
         credentialState.webContentProcessDidTerminate()
         httpAuthenticationSession.authenticationFailed()
@@ -303,7 +301,8 @@ extension BrowserPage: WKNavigationDelegate {
         withError error: any Error
     ) {
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
-        if isCurrentNavigation(navigation) {
+        let isCurrent = isCurrentNavigation(navigation)
+        if isCurrent {
             linkHover?.didFailNavigation()
             linkDrag?.didFinishNavigation()
         }
@@ -313,5 +312,6 @@ extension BrowserPage: WKNavigationDelegate {
             replacedDocument: false,
             navigation: navigation
         )
+        if isCurrent { webKitEnginePage?.engine.provisionalNavigationFailed(navigation, error: error) }
     }
 }
