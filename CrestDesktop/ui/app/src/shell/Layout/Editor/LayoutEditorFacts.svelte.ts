@@ -122,7 +122,7 @@ export class LayoutEditorFacts {
             tileInset: 0,
             widgetsHeight: window.drawing.widgetsHeight,
             pinCount: this.pinCount,
-            extensionPins: this.contents.extensions.length,
+            extensionPins: this.contents.extensionCount,
             stretchId: stretch?.id ?? null,
             stretchLength: stretch?.length ?? 0,
             spaceCount: window.drawing.spaceCount,

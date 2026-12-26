@@ -16,7 +16,7 @@ import type { LayoutPieces } from "../LayoutPieces.svelte";
  * What the editor's pieces show of the window: the shown Space's own pins,
  * tabs, extensions and address, so a layout is arranged with what it will
  * hold, as the Mac's editor draws each piece in its place. A locked Space shows
- * none of its tabs or its address until it's unlocked.
+ * none of its tabs, extensions or address until it's unlocked.
  */
 export class LayoutFaceContents {
     // #region Variables
@@ -53,7 +53,12 @@ export class LayoutFaceContents {
     });
 
     public get extensions(): readonly ActionPresentation[] {
-        return this.actions.pinnedHere;
+        return this.isLocked ? [] : this.actions.pinnedHere;
+    }
+
+    /** How many extensions the shown Space pins, whose room stands while a lock keeps them out of sight. */
+    public get extensionCount(): number {
+        return this.actions.pinnedHere.length;
     }
 
     /** The shown page's address, as its field draws it. */
