@@ -147,9 +147,11 @@ struct BrowserOpenTabDeckFollowing: ViewModifier {
     }
 
     /// The card that shows what the last drag carried: its tab's, or the
-    /// folder's own.
+    /// folder's own, or that of the folder it now lies in.
     private var carriedPlace: BrowserSidebarReorderItemID? {
-        course.carriedTabID.flatMap(card) ?? items.first { $0.id == course.carriedItem }?.id
+        if let card = course.carriedTabID.flatMap(card) { return card }
+        guard let folder = context.space.folderChain(from: course.carriedItem?.folderID).last else { return nil }
+        return items.first { $0.id == .folder(folder.id) }?.id
     }
 
     /// Brings the nearest card to the middle where the line stopped between
