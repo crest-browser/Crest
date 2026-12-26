@@ -16,9 +16,10 @@ struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
 
     // MARK: - Actions - Presentation
 
-    /// The window's buttons, which the editor draws for itself.
+    /// The window's buttons, which the editor draws for itself, and a page
+    /// beside the shown one too, as the window has only the one set.
     var body: some View {
-        if slot.context.isInEditor {
+        if slot.context.isInEditor || slot.context.isBeside {
             BrowserLayoutWindowButtonsGlyph()
         } else {
             windowButtonsRoom
@@ -35,6 +36,9 @@ struct BrowserLayoutWindowButtonsRenderer: BrowserLayoutComponentRenderer {
                     let reach = Self.windowButtonsReach(in: proxy.size)
                     BrowserWindowControlsAnchorMarker(anchor: slot.context.windowControls)
                         .frame(width: reach.width, height: 1)
+                        // The buttons stay where they are while the sidebar
+                        // shakes against its floor.
+                        .modifier(CrestBoundaryShakeStill())
                         .padding(.leading, reach.minX)
                         .padding(.top, reach.minY)
                         .allowsHitTesting(false)

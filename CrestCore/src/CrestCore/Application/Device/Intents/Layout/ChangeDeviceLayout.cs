@@ -11,7 +11,7 @@ namespace CrestCore.Contracts;
 public sealed record ChangeDeviceLayout(LayoutEdit Edit, LayoutEditFacts Facts, long ExpectedRevision) : DeviceLayoutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ChangeLayout(turn.Changes, Edit, Facts, ExpectedRevision);
+    internal override void Apply(Device device, CoreTurn turn) => device.ChangeLayout(turn.Changes, Edit, Facts, ExpectedRevision);
 
     #endregion
 }

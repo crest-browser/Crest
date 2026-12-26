@@ -84,9 +84,10 @@ struct BrowserSidebarLibraryFlyout: View {
             }
             // The file nearest the button stands nearest it: lowest where the
             // list grows up, highest where it grows down.
-            ForEach(growsUp ? downloads.listed.reversed() : downloads.listed, id: \.id) { file in
+            ForEach(growsUp ? downloads.listed.reversed() : downloads.listed, id: \.download.id) { row in
+                let file = row.download
                 BrowserSidebarLibraryFlyoutRow(
-                    file: file, isPiled: downloads.stacked.contains { $0.id == file.id },
+                    row: row, isPiled: downloads.stacked.contains { $0.download.id == file.id },
                     isCarried: presentation.carriedID == file.id,
                     hand: downloads.hand(for: file, presentation: presentation)
                 )
@@ -140,7 +141,7 @@ struct BrowserSidebarLibraryFlyout: View {
 
     /// The row nearest the button, which lies over it while files pile.
     private var nearestRowID: UUID? {
-        downloads.listed.first?.id
+        downloads.listed.first?.download.id
     }
 
     // MARK: - Actions - Placement

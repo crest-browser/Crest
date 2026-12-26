@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record MeasureColumns(double Width, double Gap) : StandaloneQuery<LayoutGrid> {
     #region Actions - Answering
 
-    internal override LayoutGrid Answer(StandaloneContext context) => LayoutGrid.Across(Width, Gap);
+    internal override LayoutGrid Answer(StandaloneContext context) => LayoutSizes.Pointer.Columns(Gap).Across(Width);
 
     #endregion
 }

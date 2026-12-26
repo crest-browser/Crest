@@ -5,13 +5,15 @@ struct PinnedTabInteractionSurface: ViewModifier {
 
     let tabID: UUID
     /// The colors the pin's favicon is seen in, once read from its image.
-    let palette: BrowserFaviconPalette?
-    let siteTheme: BrowserTabIconAccent?
+    let palette: FaviconPalette?
+    let siteTheme: TabIconAccent?
     /// Whether the tile draws the selection itself.
     let isSelected: Bool
     let isHovering: Bool
     var isMultiSelected = false
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the tile belongs to, where no page of a Space
+    /// holds it.
+    var ownAccent: BrandColor? = nil
     /// The tab's page, whose statuses dress the tile while they last.
     var statusSource: BrowserTabStatusSource? = nil
 
@@ -75,8 +77,8 @@ struct PinnedTabInteractionSurface: ViewModifier {
         return nil
     }
 
-    private var accent: BrowserTabIconAccent? {
-        siteTheme?.preferring(extracted: palette?.primary.iconAccent) ?? palette?.primary.iconAccent
+    private var accent: TabIconAccent? {
+        siteTheme?.ring ?? palette?.ring
     }
 
     private var resolvedAccent: Color {
@@ -84,8 +86,8 @@ struct PinnedTabInteractionSurface: ViewModifier {
     }
 
     private var selectionAccent: Color {
-        (appearance.color ?? (presentation?.branding ?? branding)?.primaryColor ?? SpaceBranding.fallbackColor).color
+        (appearance.color ?? presentation?.accent ?? ownAccent ?? SpaceBranding.fallbackColor).color
     }
 
-    private var appearance: BrowserTabAppearance { BrowserDeviceAppearanceStore.shared.tabs }
+    private var appearance: TabAppearanceModel { BrowserDeviceAppearanceStore.shared.tabs }
 }

@@ -17,8 +17,9 @@ extension BrowserRootModel {
         plans.placed(browser.core.state.deviceLayout, in: windowFacts, by: browser.core)
     }
 
-    /// What the core places the window's layout by: its size, and how its
-    /// sidebar shows. Nil until the window has a size.
+    /// What the core places the window's layout by: its size, how its
+    /// sidebar shows, and how its pieces draw. Nil until the window has a
+    /// size.
     private var windowFacts: WindowFacts? {
         let size = chrome.windowSize
         guard size.width > 0, size.height > 0 else { return nil }
@@ -26,7 +27,11 @@ extension BrowserRootModel {
             width: size.width, height: size.height, sidebarWidth: sidebarWidth,
             sidebarShown: chrome.columnVisibility != .detailOnly,
             sidebarDocked: sidebarPresentation.reservesSidebarWidth, pageOnly: chrome.showsPageOnly,
-            columnGap: BrowserLayoutGrid.spacedGap)
+            columnGap: BrowserLayoutGrid.spacedGap,
+            drawing: BrowserLayoutPlan.drawingFacts(spaceCount: browser.availableSpaces.count),
+            // The window's buttons are a piece of the layout here, so nothing
+            // makes room for them that full screen would give back.
+            isFullScreen: false)
     }
 
     /// Whether the sidebar stands docked beside the page, so the page draws
@@ -41,5 +46,14 @@ extension BrowserRootModel {
     /// the Library's own sidebar, where it mounts no pager.
     func showsUtilityPane(in plan: BrowserLayoutPlan) -> Bool {
         plan.libraryStandsAlone || sidebarPresentation != .collapsed
+    }
+
+    /// Tells the core the sizes the window's layout has now, at the width its
+    /// sidebar settled at, which decide how many pinned tabs fit. The core
+    /// follows a changed layout itself.
+    func reportRoom() {
+        _ = try? browser.core.send(
+            ReportWindowRoom(
+                windowID: browser.windowID, facts: .current(sidebarWidth: sidebarWidthTransaction.persistedWidth)))
     }
 }

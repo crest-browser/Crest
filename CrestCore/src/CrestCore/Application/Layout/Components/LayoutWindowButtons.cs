@@ -7,7 +7,7 @@ namespace CrestCore.Application;
 internal sealed class LayoutWindowButtons(LayoutPiece piece) : LayoutComponent(piece) {
     #region Variables
 
-    public override LayoutSqueeze Squeeze => LayoutSqueeze.Keeps;
+    public override LayoutSqueeze Squeeze => LayoutSqueeze.Stands;
 
     #endregion
 }

@@ -56,28 +56,12 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             // moves the chrome and the page into their new places.
             .animation(chromeAnimation(CrestMotion.collection), value: model.browser.core.state.deviceLayout)
             .animation(
-                model.sidebarAnimation(
-                    model.isSidebarApproachingDock
-                        ? CrestMotion.sidebarDockAttachment
-                        : CrestMotion.sidebarMorph,
-                    reduceMotion: reduceMotion
-                ),
+                model.sidebarAnimation(CrestMotion.sidebarMorph, reduceMotion: reduceMotion),
                 value: model.chrome.columnVisibility
             )
             .animation(
-                model.sidebarAnimation(
-                    model.isSidebarApproachingDock
-                        ? CrestMotion.sidebarDockAttachment
-                        : model.isSidebarMorphing
-                            ? CrestMotion.sidebarMorph
-                            : CrestMotion.floatingPane,
-                    reduceMotion: reduceMotion
-                ),
+                model.sidebarAnimation(CrestMotion.floatingPane, reduceMotion: reduceMotion),
                 value: model.isFloatingSidebarPresented
-            )
-            .animation(
-                model.sidebarAnimation(CrestMotion.sidebarDockApproach, reduceMotion: reduceMotion),
-                value: model.isSidebarApproachingDock
             )
             // A sidebar side the layout hides until the pointer reaches it
             // keeps out of the way as a hidden sidebar does, and docks again
@@ -124,7 +108,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: BrowserSidebarReorderSpace.globalSpace)
         } action: {
-            model.sidebarInteraction.sidebarReorderState.register(bounds: $0)
+            model.sidebarInteraction.sidebarReorderState.geometry.register(bounds: $0)
         }
         // Notices stand in the top trailing corner of the page, below the
         // bars along its top, and over a fullscreen page too, so one posted
@@ -142,7 +126,8 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     commandSurfaceNamespace: commandSurfaceNamespace,
                     contentInsets: BrowserChromeAppearance.contentInsets(
                         for: rect, in: proxy.size, direction: layoutDirection
-                    )
+                    ),
+                    origin: proxy.frame(in: .global).origin
                 )
             }
         }
@@ -248,17 +233,15 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         let placement = BrowserShellStagePlacement(
             presentation: sidebarPresentation,
             width: plan.primaryWidth(keeping: model.sidebarWidth),
-            edge: sidebarEdge, isApproachingDock: model.isSidebarApproachingDock)
-        let insets = plan.stageInsets(sidebarWidth: model.sidebarWidth) {
+            edge: sidebarEdge)
+        let insets = plan.stageInsets {
             model.chrome.reveal(along: $0).isRevealed
         }
         return ZStack(alignment: .leading) {
             BrowserShellStagePageBounds(placement: placement, insets: insets)
             BrowserShellStage(
                 placement: placement,
-                motion: BrowserShellStageMotion(
-                    slide: .chosen, reduceMotion: reduceMotion,
-                    approachingDock: model.isSidebarApproachingDock, morphing: model.isSidebarMorphing),
+                motion: BrowserShellStageMotion(slide: .chosen, reduceMotion: reduceMotion),
                 windowControls: windowControlsAnchor,
                 isInert: { [model] in
                     model.chrome.isCommandPalettePresented || model.spaceManager.isPresented
@@ -324,7 +307,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             }
             // A layout without a side has no sidebar to resize or reveal,
             // and a rail keeps the width its layout gives it.
-            if let primary = plan.primary, plan.primaryRailWidth == nil {
+            if let primary = plan.primary, !primary.isRail {
                 shellControls
                     // Clear of a bar or a corner of its own that takes the
                     // sidebar's corner.
@@ -383,7 +366,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     spaces: model.browser.availableSpaces,
                     isRevealedByPointer: false,
                     isResizing: false,
-                    isMorphing: false,
                     hoverChanged: { _ in },
                     content: {
                         BrowserLayoutSideContent(
@@ -433,7 +415,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             spaces: model.browser.availableSpaces,
             isRevealedByPointer: model.isFloatingSidebarRevealedByPointer,
             isResizing: model.sidebarWidthTransaction.isResizing,
-            isMorphing: model.isSidebarMorphing,
             topBarHeight: plan.floatingSidebarTop,
             hoverChanged: { model.sidebarSurfaceHoverChanged($0, reduceMotion: reduceMotion) },
             content: {
@@ -510,7 +491,8 @@ private struct BrowserRootPermissionObserver: ViewModifier {
     /// A page card's bar asks on its own card, as a split's cards always do,
     /// so the sidebar comes out only while its field is where the request
     /// asks: when a request arrives there, or when a request still waiting
-    /// moves there, as the address bar returns to the sidebar or a split ends.
+    /// moves there, as the address bar returns to the sidebar, a split ends or
+    /// the page leaves full screen.
     func body(content: Content) -> some View {
         content.onChange(of: prompt) { _, prompt in
             if prompt.requestID != nil, prompt.asksInSidebar {
@@ -522,7 +504,8 @@ private struct BrowserRootPermissionObserver: ViewModifier {
     private var prompt: Prompt {
         Prompt(
             requestID: model.pages.pendingPermissionRequestID,
-            asksInSidebar: model.windowPlan.sidebarHoldsSiteRoute)
+            asksInSidebar: model.windowPlan.sidebarHoldsSiteRoute
+                && model.pages.promptPage?.isInFullscreenWindow != true)
     }
 }
 
@@ -560,7 +543,8 @@ private struct BrowserNativeWindowControlsHost: View {
             // The layout editor draws the buttons for itself.
             isVisible: (presentation.showsWindowControls || !isCarried) && model.chrome.layoutEditor == nil,
             anchor: anchor,
-            carriesControls: isCarried
+            carriesControls: isCarried,
+            leavingFullScreenChanged: { [chrome = model.chrome] in chrome.isLeavingFullScreen = $0 }
         )
         .frame(maxWidth: .infinity)
         .frame(height: 0)

@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 public sealed record MirrorDeviceLayout(long ExpectedRevision) : DeviceLayoutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.MirrorLayout(turn.Changes, ExpectedRevision);
+    internal override void Apply(Device device, CoreTurn turn) => device.MirrorLayout(turn.Changes, ExpectedRevision);
 
     #endregion
 }

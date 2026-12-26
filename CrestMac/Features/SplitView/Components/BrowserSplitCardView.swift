@@ -30,6 +30,8 @@ import SwiftUI
 /// which keeps its tab row and history current.
 struct BrowserSplitCardView: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
+    /// Whether the layout has no place to ask, so each page asks for itself.
+    @Environment(\.pagesAskForThemselves) private var asksForItself
 
     let tab: TabStateModel
     let space: SpaceModel
@@ -56,6 +58,10 @@ struct BrowserSplitCardView: View {
     /// cards the layout's Site Controls don't serve do.
     var anchorsPermissionRequests = false
 
+    /// Tells the frames this view measures from those of another view of the
+    /// same card.
+    @State private var frameOwner = UUID()
+
     private var isSelectedSpace: Bool {
         browser.selectedSpaceID == space.id && !spaceAccess.isLocked(space)
     }
@@ -75,8 +81,8 @@ struct BrowserSplitCardView: View {
             makeCommands: makeCommands
         )
         .overlay(alignment: .topTrailing) {
-            if anchorsPermissionRequests, let page, page.sitePermissionRequests.current != nil,
-                page.live.displayURL != nil
+            if anchorsPermissionRequests, !asksForItself, let page,
+                page.sitePermissionRequests.current != nil, page.live.displayURL != nil
             {
                 // Mounted only while the page asks, so it holds the request
                 // for as long as the card shows, focused or not.
@@ -102,15 +108,15 @@ struct BrowserSplitCardView: View {
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: BrowserSplitCardFrameRegistry.coordinateSpace)
         } action: { frame in
-            cardFrames.register(frame, for: tab.id)
+            cardFrames.register(frame, for: tab.id, owner: frameOwner)
         }
         // A lone card shows another tab where it stands, at the same frame,
         // so its entry follows the tab rather than waiting for the geometry.
         .onChange(of: tab.id) { oldTabID, newTabID in
-            cardFrames.moveFrame(from: oldTabID, to: newTabID)
+            cardFrames.moveFrame(from: oldTabID, to: newTabID, owner: frameOwner)
         }
         .onDisappear {
-            cardFrames.removeFrame(for: tab.id)
+            cardFrames.removeFrame(for: tab.id, owner: frameOwner)
         }
         .browserSplitDropCardFrame(
             tabID: isSelectedSpace ? tab.id : nil,

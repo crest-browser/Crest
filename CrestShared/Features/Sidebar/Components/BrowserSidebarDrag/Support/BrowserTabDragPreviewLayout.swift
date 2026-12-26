@@ -5,7 +5,8 @@ enum BrowserTabDragPreviewLayout {
     static let pinnedSize = CGSize(width: 52, height: 52)
     /// A tab carried over another tab's row: its favicon on a plate small
     /// enough to leave the parts across that row in view.
-    static let faviconSize = CGSize(width: 32, height: 32)
+    static let faviconSize = CGSize(
+        width: DesignLayout.sidebarLiftFaviconSize, height: DesignLayout.sidebarLiftFaviconSize)
     /// A page-shaped drop preview: wide enough to read as a web page at a
     /// glance, small enough to leave the cards it is about to join visible
     /// underneath it.
@@ -73,10 +74,6 @@ enum BrowserTabDragPreviewLayout {
             destination.cornerRadius(layerCornerRadius: layerCornerRadius),
             min(max(proposedProgress, 0), 1)
         )
-    }
-
-    static func progress(for placement: TabPlacement) -> CGFloat {
-        placement.isGrid ? 1 : 0
     }
 
     private static func lerp(
