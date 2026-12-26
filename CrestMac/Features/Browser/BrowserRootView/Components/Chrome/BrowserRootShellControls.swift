@@ -40,7 +40,9 @@ struct BrowserRootShellControls: View {
                     BrowserEdgeRevealTracker(
                         strip: revealPointerWidth, edge: sidebarEdge == .leading ? .leading : .trailing,
                         revealDelay: {
-                            SidebarRevealDelayPreference.delay(BrowserDeviceAppearanceStore.shared.sidebarRevealDelay)
+                            .milliseconds(
+                                AppearanceNumber.sidebarRevealDelay.bounded(
+                                    BrowserDeviceAppearanceStore.shared.sidebarRevealDelay))
                         },
                         onHoverChange: collapsedSidebarHoverChanged
                     )
@@ -70,15 +72,16 @@ struct BrowserRootShellControls: View {
             floor: model.sidebarFloor,
             hitFloor: model.sidebarHitFloor
         )
+        // Towards the trailing edge, as SwiftUI mirrors an offset itself.
         .offset(
-            x: layoutDirection.leadingOffset(
-                (cardInset + model.sidebarWidth - BrowserRootMetrics.sidebarResizeHandleOffset)
-                    * (sidebarEdge == .leading ? 1 : -1)))
+            x: (cardInset + model.sidebarWidth - BrowserRootMetrics.sidebarResizeHandleOffset)
+                * (sidebarEdge == .leading ? 1 : -1))
     }
 
     /// How wide the collapsed sidebar's reveal strip is, as Settings sets it.
     private var revealPointerWidth: CGFloat {
-        SidebarRevealWidthPreference.width(BrowserDeviceAppearanceStore.shared.sidebarRevealWidth)
+        CGFloat(
+            AppearanceNumber.sidebarRevealWidth.bounded(BrowserDeviceAppearanceStore.shared.sidebarRevealWidth))
     }
 
     private var interactionCapabilities: BrowserInteractionCapabilities {

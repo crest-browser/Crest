@@ -25,6 +25,7 @@ struct MobileBrowserWindowScene: View {
         spaceAccess: BrowserSpaceAccessController,
         cloudSyncLifecycle: MobileCloudSyncLifecycle,
         tabStateArchive: (any BrowserTabStateArchiving)?,
+        tabPictureArchive: MobileTabPictureArchive?,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
         memoryPressure: BrowserMemoryPressureMonitor,
@@ -51,6 +52,7 @@ struct MobileBrowserWindowScene: View {
                 spaceAccess: spaceAccess,
                 cloudSyncLifecycle: cloudSyncLifecycle,
                 tabStateArchive: tabStateArchive,
+                tabPictureArchive: tabPictureArchive,
                 windowLayouts: windowLayouts,
                 startupBehavior: startupBehavior,
                 usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
@@ -103,7 +105,8 @@ struct MobileBrowserWindowScene: View {
                 guard scenePhase == .active else { return }
                 await model.sweepExpiredTabsWhileActive()
             }
-            .background(MobileOpeningKeyboard.Marker(keyboard: model.openingKeyboard))
+            .environment(\.mobileWindowAnchor, model.windowAnchor)
+            .background(MobileWindowAnchor.Marker(anchor: model.windowAnchor))
             .onAppear(perform: activateWindow)
             .onDisappear(perform: closeWindowRuntime)
             .onOpenURL(perform: openExternalURL)
@@ -142,7 +145,7 @@ struct MobileBrowserWindowScene: View {
 
     private func activateWindow() {
         model.activateWindow()
-        BrowserCommandPaletteTypeahead.watchForKeyboards()
+        MobileHardwareKeyboard.shared.watch()
         sidebarWidgets.activateHost(
             id: model.windowState.id,
             capabilities: [.mediaSessions]

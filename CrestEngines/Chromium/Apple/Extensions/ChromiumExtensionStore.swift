@@ -754,7 +754,7 @@ extension ChromiumExtensionStore: BrowserImportedExtensionInstalling {}
         _ title: String, symbol: String, keepsSource: Bool = false, perform: @escaping () -> Void
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: #selector(invoke(_:)), keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        item.show(symbol: symbol)
         item.target = self
         item.isEnabled = true
         item.tag = handlers.count

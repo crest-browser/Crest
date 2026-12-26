@@ -53,7 +53,10 @@ struct BrowserLayoutLibraryPanel: View {
     /// Library stays open and pages with its Space.
     private func pages(context: BrowserSidebarContext) -> some View {
         GeometryReader { proxy in
-            BrowserLayoutSpacePages(model: model, step: proxy.size.width) { space, _ in
+            BrowserLayoutSpacePages(
+                browser: model.browser, space: model.browser.shownSpace, swipe: model.layoutSwipe,
+                step: proxy.size.width
+            ) { space, _ in
                 list(in: space, context: context)
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             }

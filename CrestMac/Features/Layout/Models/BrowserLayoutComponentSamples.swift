@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// How the layout editor pictures a component as a piece of it starts down
-/// a sidebar: the tray's tile shows it beside the component across a bar,
-/// and a piece carried under the pointer shows it wherever it would land
-/// down a side or nowhere.
+/// a sidebar: the tray's tile shows it, and a piece carried under the
+/// pointer shows it wherever it would land down a side or nowhere.
 @MainActor
 struct BrowserLayoutComponentSamples {
     // MARK: - Static Variables
@@ -14,7 +13,7 @@ struct BrowserLayoutComponentSamples {
     // MARK: - Variables
 
     /// What the pieces down a side stand by.
-    let frames: BrowserLayoutEditorFrames
+    let facts: BrowserLayoutEditorFacts
 
     // MARK: - Actions - Reading
 
@@ -26,9 +25,7 @@ struct BrowserLayoutComponentSamples {
 
     /// A piece of `kind` as it starts down a sidebar.
     static func columnPiece(of kind: LayoutPieceKind) -> LayoutPiece {
-        LayoutPiece(
-            id: UUID(uuid: UUID_NULL), kind: kind, units: max(1, kind.side?.standard ?? 1), grows: false, breadth: 0,
-            weight: 1, holds: nil, lead: 0)
+        BrowserLayoutPart(kind).unsized(id: UUID(uuid: UUID_NULL)).sized(units: max(1, kind.side?.standard ?? 1))
     }
 
     /// `piece` as a piece of its kind starts down a sidebar, holding what it
@@ -41,10 +38,15 @@ struct BrowserLayoutComponentSamples {
     }
 
     /// How large a piece of `kind` stands down a sidebar as it starts: as
-    /// wide as the side's pieces stand, as tall as the core stands it.
+    /// wide as the side's pieces stand, as tall as the core stands it, the
+    /// pinned tabs in as many rows as a piece of them starts with.
     func columnSize(of kind: LayoutPieceKind) -> CGSize {
-        let height = frames.standingHeight(of: Self.columnPiece(of: kind), across: Self.sideWidth)
+        let blocks = try? facts.core.query(
+            PlaceSideBlocks(
+                items: [.layoutPiece(Self.columnPiece(of: kind))], width: Self.sideWidth, inRail: false,
+                facts: facts.column(holding: Int(Self.columnPiece(of: .pinnedTabs).units))))
         return CGSize(
-            width: Self.sideWidth - 2 * BrowserLayoutPlan.sideInset, height: height ?? BrowserLayoutPlan.unit)
+            width: Self.sideWidth - 2 * BrowserLayoutPlan.sideInset,
+            height: blocks?.blocks.first.map { CGFloat($0.height) } ?? BrowserLayoutPlan.unit)
     }
 }

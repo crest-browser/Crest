@@ -21,7 +21,7 @@ public sealed class LayoutProblem {
         message: "Every layout keeps the window buttons.");
 
     public static readonly LayoutProblem MissingSiteRoute = new(name: "missingSiteRoute",
-        message: "Keep the address field or Site Controls, so sites can always ask for permission.");
+        message: "The address field keeps Site Controls unless they stand somewhere else.");
 
     public static readonly LayoutProblem WindowButtonsPlace = new(name: "windowButtonsPlace",
         message: "The window buttons go first on the window’s top edge: in a wide sidebar’s first row, the top bar’s first row, or a top corner of its own.");
@@ -57,10 +57,16 @@ public sealed class LayoutProblem {
     public static readonly LayoutProblem MissingWidgets = new(name: "missingWidgets",
         message: "Every layout keeps Widgets, so a waiting update always has somewhere to show.");
 
+    public static readonly LayoutProblem MissingAppMenu = new(name: "missingAppMenu", message: "Every layout keeps Crest’s menu.");
+
+    /// A side arranged by touch widens for its rows, but only so far.
+    public static readonly LayoutProblem SideRowFull = new(name: "sideRowFull",
+        message: "That’s as many buttons as fit in a sidebar’s row.");
+
     public static IReadOnlyList<LayoutProblem> All { get; } = [
         MissingEdge, RepeatedPiece, RepeatedIdentity, MissingOpenTabs, MissingWindowButtons, MissingSiteRoute, WindowButtonsPlace,
         ControlOutsideRow, BarHoldsRows, NestedRow, ClosedEdgeHoldsPieces, SizeOutOfRange, SideWidth, TooManyRows, NoForm,
-        TooManyPieces, UnknownKeptItem, CornerPlace, MissingWidgets
+        TooManyPieces, UnknownKeptItem, CornerPlace, MissingWidgets, MissingAppMenu, SideRowFull
     ];
 
     #endregion

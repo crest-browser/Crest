@@ -209,13 +209,15 @@ struct BrowserLayoutWidgetPiece: View {
     }
 
     /// The previous track, play or pause, and the next track, each where
-    /// what plays offers it, and all three in the editor's sample.
+    /// what plays offers it, and all three in the editor's sample. They run
+    /// from left to right whichever way the interface reads.
     private var controls: some View {
         HStack(spacing: 2) {
             control(.previousTrack, symbol: "backward.fill", label: "Previous")
             playback(controlSize: Self.cardControlSize)
             control(.nextTrack, symbol: "forward.fill", label: "Next")
         }
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder
@@ -242,7 +244,7 @@ struct BrowserLayoutWidgetPiece: View {
                     runtime?.selectCarouselInstance(next.id, visibleInstances: instances)
                 }
             } label: {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
             }
             .buttonStyle(CrestChromeButtonStyle(controlSize: Self.cardControlSize))
             .accessibilityLabel(Text("Next Widget"))
@@ -323,7 +325,7 @@ struct BrowserLayoutWidgetPiece: View {
         }
     }
 
-    /// What plays as its artwork, or a note on a tile where it has none.
+    /// What plays as its artwork, or the placeholder its card shows.
     @ViewBuilder private func artwork(size: CGFloat) -> some View {
         let shape = RoundedRectangle(
             cornerRadius: BrowserSidebarWidgetDeckStyle.artworkCornerRadius, style: .continuous)
@@ -336,8 +338,7 @@ struct BrowserLayoutWidgetPiece: View {
                 .clipShape(shape)
                 .accessibilityHidden(true)
         } else {
-            CrestIconTile(systemImage: "music.note", color: CrestBrandTheme.accent, size: size, symbolSize: size * 0.45)
-                .accessibilityHidden(true)
+            BrowserSidebarWidgetArtworkPlaceholder(size: size)
         }
     }
 }

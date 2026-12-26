@@ -14,10 +14,11 @@ import { CardSnapHold } from "./CardSnapHold";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { PointerHold } from "./PointerHold";
 import { PreviewState } from "./PreviewState.svelte";
-import type { SidebarMotion } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarFlight, type SidebarPose } from "./SidebarFlight";
 import { SidebarMorphStep } from "./SidebarMorphStep";
 import { SidebarPresentation } from "./SidebarPresentation";
+import { SidebarResizeModel } from "./SidebarResizeModel.svelte";
+import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 
 // #region Types
 
@@ -26,27 +27,13 @@ export interface SidebarSlotProps {
     appearance: WindowAppearance;
     /** The paint each Space wears in this window, which its banner draws. */
     paints: SpacePaints;
-    presentation: SidebarPresentation;
-    onPresentation: (presentation: SidebarPresentation) => void;
-    reservesPage: boolean;
-    onReservation: (reserves: boolean) => void;
-    /** Where the window reaches the sidebar's toggle. */
-    morph: { current: SidebarMotion | null };
-    /** The sidebar's width, which the docked column and the floating card share. */
-    width: number;
-    onResize: (width: number) => void;
-    /** A resize settled on `width`, to keep for the window. */
-    onResizeEnded: (width: number) => void;
+    /** Where the window keeps the sidebar's placement, width and edge. */
+    layout: WindowChromeLayout;
     spaceId: string;
     /** The window's Spaces, whose banners the card blends between as the Space pager moves. */
     spaces: readonly SpaceState[];
     /** The window's shell, which says whether the window is the active one; none in a development browser. */
     shell: ShellTransport | null;
-    /**
-     * Where the window's leading edge takes the pointer: a layer after the page
-     * area, since Chromium lays each box's drag area over those before it.
-     */
-    edgeHost: HTMLElement | null;
     /** The window's menus, whose open menu keeps a floating sidebar out. */
     menuLayer: MenuLayer;
     children?: Snippet;
@@ -74,7 +61,8 @@ interface SidebarMorph {
 export class SidebarSlotModel {
     // #region Static Variables
 
-    private static readonly edgeSlack = 24;
+    /** How far past the ends of an edge a pointer that left the window through it still counts as at it. */
+    public static readonly edgeSlack = 24;
     private static readonly still: SidebarPose = { x: 0, y: 0, dressing: 0, shadow: 0 };
 
     /** How far the floating card is inset from the window's edge. */
@@ -134,17 +122,22 @@ export class SidebarSlotModel {
 
     /** Whether a presented sidebar can be resized. */
     public get showsResizeHandle(): boolean {
-        return !this.props.presentation.isCollapsed && !this.morphing;
+        return !this.props.layout.sidebar.isCollapsed && !this.morphing;
     }
 
     /** Whether the reveal strip can take the pointer. */
     public get showsRevealStrip(): boolean {
-        return this.props.presentation.isCollapsed && this.hoverAllowed;
+        return this.props.layout.sidebar.isCollapsed && this.hoverAllowed;
     }
 
     /** Whether the window is laying out the floating card and its margins. */
     public get isFloating(): boolean {
-        return this.props.presentation.isFloating;
+        return this.props.layout.sidebar.isFloating;
+    }
+
+    /** Whether the sidebar is docked, or on its way there. */
+    public get docks(): boolean {
+        return this.running?.step.docks ?? this.props.layout.sidebar.isDocked;
     }
 
     private get gestureHoldsSidebar(): boolean {
@@ -163,24 +156,26 @@ export class SidebarSlotModel {
         );
     }
 
-    /** The resize handle's center in the window. */
-    public get resizeCenter(): string {
-        return this.props.presentation.resizeCenter(this.props.width, SidebarSlotModel.cardInset);
+    /** Where the resize handle starts in the window. */
+    public get resizeEdge(): string {
+        const { sidebar, sidebarWidth } = this.props.layout;
+        const center = sidebar.resizeCenter(sidebarWidth, SidebarSlotModel.cardInset);
+        return `calc(${center} - ${SidebarResizeModel.hitWidth / 2}px)`;
     }
 
     /** The width over which the pointer holds the card. */
     public get cardRegionWidth(): number {
-        return SidebarSlotModel.cardInset + this.props.width + SidebarSlotModel.retreatMargin;
+        return SidebarSlotModel.cardInset + this.props.layout.sidebarWidth + SidebarSlotModel.retreatMargin;
     }
 
     /** The class list for the sidebar and its current motion. */
     public get slotClass(): string {
-        return `sidebar-slot ${this.props.presentation.name}${this.morphing ? " morphing" : ""}`;
+        return `sidebar-slot ${this.props.layout.sidebar.name}${this.morphing ? " morphing" : ""}`;
     }
 
     /** The card shadow's class list. */
     public get shadowClass(): string {
-        return `sidebar-card-shadow ${this.props.presentation.name}`;
+        return `sidebar-card-shadow ${this.props.layout.sidebar.name}`;
     }
 
     // #endregion
@@ -192,10 +187,16 @@ export class SidebarSlotModel {
         this.input = input;
         this.previousRevealWidth = untrack(() => this.props.appearance.current.sidebarRevealWidth);
         $effect(() => () => {
+            // A layout without a sidebar takes the slot away, and the dock it was on its way to stands.
+            if (this.running?.step.docks) {
+                this.props.layout.showSidebar(SidebarPresentation.docked);
+                this.props.layout.reserveSidebar(true);
+            }
             this.stop();
             clearTimeout(this.reveal);
             clearTimeout(this.spaceHold);
-            if (this.props.presentation.isFloating && this.props.reservesPage) this.props.onReservation(false);
+            if (this.props.layout.sidebar.isFloating && this.props.layout.sidebarReserved)
+                this.props.layout.reserveSidebar(false);
         });
 
         $effect(() => {
@@ -223,7 +224,7 @@ export class SidebarSlotModel {
                     this.pointer = null;
                     if (through && this.isActive()) {
                         this.outside = true;
-                        if (this.props.presentation.isCollapsed) this.revealByPointer();
+                        if (this.props.layout.sidebar.isCollapsed) this.revealByPointer();
                         return;
                     }
                     clearTimeout(this.reveal);
@@ -239,8 +240,12 @@ export class SidebarSlotModel {
                 document.addEventListener("pointerup", released, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
+                let isMoving = transport?.frame.inMoveSizeLoop ?? false;
                 const lostFocus = (): void => {
-                    if (this.isActive()) return;
+                    const wasMoving = isMoving;
+                    isMoving = transport?.frame.inMoveSizeLoop ?? false;
+                    // The window's move keeps the pointer from the card, so its end asks again.
+                    if (this.isActive() && !(wasMoving && !isMoving)) return;
                     this.outside = false;
                     this.retreat();
                 };
@@ -258,14 +263,14 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            const now = this.props.presentation;
+            const now = this.props.layout.sidebar;
             untrack(() => {
                 if (now.isCollapsed) this.resting = this.pointer;
             });
         });
 
         $effect(() => {
-            const handle = this.props.morph;
+            const handle = this.props.layout.sidebarMorph;
             handle.current = this;
             return () => {
                 handle.current = null;
@@ -328,7 +333,7 @@ export class SidebarSlotModel {
 
     /** Lets the card retreat unless the pointer or a menu holds it out. */
     public retreat(): void {
-        if (this.morphing || this.spaceHold !== undefined || !this.props.presentation.isFloating || this.keepsCard())
+        if (this.morphing || this.spaceHold !== undefined || !this.props.layout.sidebar.isFloating || this.keepsCard())
             return;
         this.begin(SidebarMorphStep.retreat);
     }
@@ -336,7 +341,7 @@ export class SidebarSlotModel {
     private revealByPointer(): void {
         clearTimeout(this.reveal);
         this.reveal = undefined;
-        if (!this.hoverAllowed || !this.props.presentation.isCollapsed) return;
+        if (!this.hoverAllowed || !this.props.layout.sidebar.isCollapsed) return;
         this.begin(SidebarMorphStep.reveal);
     }
 
@@ -363,7 +368,7 @@ export class SidebarSlotModel {
     /** Lets the card retreat after the pointer leaves its surfaces. */
     public left(event: MouseEvent): void {
         // Out of the window, where it went decides.
-        if (!this.props.presentation.isFloating || event.relatedTarget === null) return;
+        if (!this.props.layout.sidebar.isFloating || event.relatedTarget === null) return;
         setTimeout(() => {
             // The card's resize handle, riding its edge, counts as the card.
             if (!this.onCard()) this.retreat();
@@ -380,7 +385,7 @@ export class SidebarSlotModel {
 
     /** Sends the window-edge surface to the native hit region's host. */
     public edgePortal(): Attachment {
-        return Portal.to(() => this.props.edgeHost);
+        return Portal.to(() => this.props.layout.edgeHost);
     }
 
     /** Cancels the reveal delay on a pointer leaving the strip within the window. */
@@ -392,7 +397,7 @@ export class SidebarSlotModel {
 
     /** Brings the card into view when the person clicks the reveal strip. */
     public revealNow(): void {
-        if (!this.props.presentation.isCollapsed) return;
+        if (!this.props.layout.sidebar.isCollapsed) return;
         clearTimeout(this.reveal);
         this.reveal = undefined;
         this.begin(SidebarMorphStep.reveal);
@@ -410,11 +415,11 @@ export class SidebarSlotModel {
     }
 
     private place(next: SidebarPresentation, reserves: boolean, morphing = false): void {
-        const release = reserves !== this.props.reservesPage ? CardSnapHold.shared.take() : undefined;
+        const release = reserves !== this.props.layout.sidebarReserved ? CardSnapHold.shared.take() : undefined;
         flushSync(() => {
             this.morphing = morphing;
-            this.props.onPresentation(next);
-            this.props.onReservation(reserves);
+            this.props.layout.showSidebar(next);
+            this.props.layout.reserveSidebar(reserves);
         });
         release?.();
     }
@@ -422,7 +427,7 @@ export class SidebarSlotModel {
     private begin(step: SidebarMorphStep): void {
         const slot = this.slot;
         const factor = this.props.appearance.sidebarMotionFactor;
-        const reserves = step.reservesPage ?? this.props.reservesPage;
+        const reserves = step.reservesPage ?? this.props.layout.sidebarReserved;
         if (!slot || !factor || Timed.reducesMotion()) {
             this.stop();
             const next = step.docks ? SidebarPresentation.docked : step.presentation;
@@ -486,7 +491,7 @@ export class SidebarSlotModel {
             return;
         }
         // A second toggle can turn back before the opening card reaches its seat.
-        if (this.props.presentation.isFloating && !this.props.reservesPage) {
+        if (this.props.layout.sidebar.isFloating && !this.props.layout.sidebarReserved) {
             this.begin(SidebarMorphStep.retreat);
             return;
         }
@@ -494,11 +499,11 @@ export class SidebarSlotModel {
     }
 
     private dock(): void {
-        if (this.props.reservesPage) {
+        if (this.props.layout.sidebarReserved) {
             this.begin(SidebarMorphStep.attach);
             return;
         }
-        this.begin(this.props.presentation.isCollapsed ? SidebarMorphStep.openToDock : SidebarMorphStep.approach);
+        this.begin(this.props.layout.sidebar.isCollapsed ? SidebarMorphStep.openToDock : SidebarMorphStep.approach);
     }
 
     /** Keeps a card under the pointer or returns the sidebar to the dock. */
@@ -507,15 +512,14 @@ export class SidebarSlotModel {
         clearTimeout(this.spaceHold);
         this.reveal = undefined;
         this.spaceHold = undefined;
-        const docks = this.running?.step.docks ?? this.props.presentation.isDocked;
-        if (docks) this.hide();
+        if (this.docks) this.hide();
         else this.dock();
     }
 
     /** Lets the card show the new Space, renewing the Mac's hold on another shortcut. */
     public revealForSpaceShortcut(): void {
         if (!this.props.appearance.current.revealsSidebarOnSpaceShortcut || this.running?.step.docks) return;
-        if (!this.props.presentation.isCollapsed && this.spaceHold === undefined) return;
+        if (!this.props.layout.sidebar.isCollapsed && this.spaceHold === undefined) return;
         clearTimeout(this.reveal);
         this.reveal = undefined;
         clearTimeout(this.spaceHold);
@@ -523,7 +527,7 @@ export class SidebarSlotModel {
             this.spaceHold = undefined;
             this.retreat();
         }, tokens.spaceShortcutSidebarHold * 1000);
-        if (this.props.presentation.isCollapsed) this.begin(SidebarMorphStep.reveal);
+        if (this.props.layout.sidebar.isCollapsed) this.begin(SidebarMorphStep.reveal);
     }
 
     // #endregion

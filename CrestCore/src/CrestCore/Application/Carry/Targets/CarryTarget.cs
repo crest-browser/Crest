@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// Where a carry would land if it dropped now: among a list's rows, into a
-/// folder, around a tab, in another Space, or among the page's cards.
+/// folder, around a tab, among the saved tabs, in another Space, or among the page's cards.
 [ContractUnion]
 public abstract record CarryTarget {
     #region Variables
@@ -42,6 +42,15 @@ public abstract record CarryTarget {
     /// Where `PlaceSidebarLift` lands `lift` let go here, or null where the
     /// lift's drop targets name no such place.
     internal abstract SidebarLandingPlace? Place(CarryLift lift);
+
+    #endregion
+
+    #region Actions - Reflecting
+
+    /// The landing as `CarryScene.Reflected` turns the scene it was aimed
+    /// over, which leaves all but the frames it draws as they are. Its own
+    /// inverse.
+    internal virtual CarryTarget Reflected() => this;
 
     #endregion
 

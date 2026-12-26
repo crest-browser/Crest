@@ -84,7 +84,7 @@
             <p>{SpaceAccessLabel.unlockToViewTabs.text}</p>
             <button
                 type="button"
-                class="space-access-unlock"
+                class="crest-capsule-button primary space-access-unlock"
                 data-testid="unlock-private-space"
                 disabled={passive || authenticating || anyAuthenticating}
                 aria-label={unlockLabel}
@@ -99,7 +99,7 @@
             {#if authenticating}
                 <button
                     type="button"
-                    class="space-access-switch"
+                    class="crest-capsule-button secondary"
                     data-testid="cancel-space-verification"
                     disabled={passive}
                     onclick={() => SpaceAccess.shared.cancelVerification(session)}
@@ -114,7 +114,7 @@
             {#if others.length > 0}
                 <button
                     type="button"
-                    class="space-access-switch"
+                    class="crest-capsule-button secondary"
                     data-testid="switch-private-space"
                     disabled={passive}
                     onclick={(event) =>

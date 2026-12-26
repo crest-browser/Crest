@@ -5,10 +5,10 @@ import SwiftUI
 /// instead; see `BrowserSidebarTabDropZones`.
 ///
 /// Whether that is what release means is resolved by
-/// `BrowserSidebarReorderState` from the measured geometry, so this view reads
-/// the answer rather than re-deriving it from a drag session. It reads it
-/// itself, so only the outline redraws as a lift's target moves, never the
-/// row it decorates.
+/// `BrowserSidebarCarryPicture` from the core's drop targets and the measured
+/// geometry, so this view reads the answer rather than re-deriving it from a
+/// drag session. It reads it itself, so only the outline redraws as a lift's
+/// target moves, never the row it decorates.
 struct BrowserFolderNestDropHighlight: View {
     // MARK: - Types
 
@@ -42,7 +42,7 @@ struct BrowserFolderNestDropHighlight: View {
 
     /// Whether releasing the lift would file it inside the row this marks.
     private var isTargeted: Bool {
-        state.isTargetedFolder(folderID) && (state.lift?.item.showsFolderNestOutline ?? false)
+        state.picture.isTargetedFolder(folderID) && (state.lift?.item.showsFolderNestOutline ?? false)
     }
 
     // MARK: - Actions - Presentation

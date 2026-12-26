@@ -5,6 +5,10 @@ import SwiftUI
 /// display held upright, across the band its top keeps for the status bar and
 /// a top bar. The controls move rather than repeat, so the chrome that draws
 /// them asks the placement instead of asking which device it is on.
+///
+/// A page that fills the closed iPhone Duo uses both at once: its controls stay
+/// in Crest's bar, as on any iPhone, and the side toolbar carries the page's
+/// tools.
 struct MobileBrowserControlPlacement: Equatable, Sendable {
     // MARK: - Types
 
@@ -41,13 +45,43 @@ struct MobileBrowserControlPlacement: Equatable, Sendable {
     static let sideToolbar = MobileBrowserControlPlacement(
         name: "sideToolbar",
         movesControlsToToolbar: true,
-        runsDownSide: true
+        runsDownSide: true,
+        pageBarDescent: 16
     )
 
     static let topBar = MobileBrowserControlPlacement(
         name: "topBar",
         movesControlsToToolbar: true,
         runsDownSide: false
+    )
+
+    /// A page that fills the closed iPhone Duo, with only the toolbar's chevron
+    /// under the camera.
+    static let restingToolbar = MobileBrowserControlPlacement(
+        name: "restingToolbar",
+        movesControlsToToolbar: false,
+        runsDownSide: true,
+        holdsPageToolbar: true,
+        pageRunsUnderToolbar: true
+    )
+
+    /// The same page with the toolbar's tools out over it.
+    static let openToolbar = MobileBrowserControlPlacement(
+        name: "openToolbar",
+        movesControlsToToolbar: false,
+        runsDownSide: true,
+        holdsPageToolbar: true,
+        pageRunsUnderToolbar: true,
+        showsPageTools: true
+    )
+
+    /// The toolbar's tools docked, with the page beside them and no chevron.
+    static let dockedToolbar = MobileBrowserControlPlacement(
+        name: "dockedToolbar",
+        movesControlsToToolbar: false,
+        runsDownSide: true,
+        holdsPageToolbar: true,
+        showsPageTools: true
     )
 
     // MARK: - Variables
@@ -61,6 +95,21 @@ struct MobileBrowserControlPlacement: Equatable, Sendable {
     /// status bar and the camera, rather than across its top. Its top group
     /// takes the page controls and its bottom group the Space's.
     let runsDownSide: Bool
+
+    /// How far below its usual place the bar at the bottom of a page rests, so
+    /// it stands in one row with the side toolbar's last button, which the
+    /// system sets lower than the safe area.
+    let pageBarDescent: CGFloat
+
+    /// Whether the side toolbar holds the page's tools, and the chevron that
+    /// calls them unless they are docked, while the chrome goes on drawing the page's controls.
+    let holdsPageToolbar: Bool
+
+    /// Whether the page runs on under the side toolbar rather than beside it.
+    let pageRunsUnderToolbar: Bool
+
+    /// Whether the page's tools show, rather than only their chevron.
+    let showsPageTools: Bool
 
     /// Whether the controls ride in the bar across the window's top: one run
     /// from its leading end, the page's controls and then the Space's, so the
@@ -81,30 +130,58 @@ struct MobileBrowserControlPlacement: Equatable, Sendable {
         runsDownSide ? .bottomBar : .topBarTrailing
     }
 
-    /// The system bars' visibility: shown only to carry the moved controls.
+    /// How much further down a bar at a page's top starts on the closed iPhone
+    /// Duo, whose corners are rounder.
+    var topBarExtraPadding: CGFloat {
+        holdsPageToolbar
+            ? MobileBrowserChromeLayout.closedDisplayTopBarPadding - MobileBrowserChromeLayout.topBarPadding : 0
+    }
+
+    /// The system bars' visibility: shown only to carry controls.
     var barVisibility: Visibility {
-        movesControlsToToolbar ? .automatic : .hidden
+        movesControlsToToolbar || holdsPageToolbar ? .automatic : .hidden
     }
 
     // MARK: - Initializers
 
-    private init(name: String, movesControlsToToolbar: Bool, runsDownSide: Bool) {
+    private init(
+        name: String, movesControlsToToolbar: Bool, runsDownSide: Bool, pageBarDescent: CGFloat = 0,
+        holdsPageToolbar: Bool = false, pageRunsUnderToolbar: Bool = false, showsPageTools: Bool = false
+    ) {
         self.name = name
         self.movesControlsToToolbar = movesControlsToToolbar
         self.runsDownSide = runsDownSide
+        self.pageBarDescent = pageBarDescent
+        self.holdsPageToolbar = holdsPageToolbar
+        self.pageRunsUnderToolbar = pageRunsUnderToolbar
+        self.showsPageTools = showsPageTools
     }
 
     // MARK: - Actions - Sizing
+
+    /// How the closed iPhone Duo lays out a page that fills it. A docked
+    /// toolbar stays out whether or not it was called.
+    static func closedDisplay(isDocked: Bool, toolbarIsOut: Bool) -> MobileBrowserControlPlacement {
+        if isDocked { return .dockedToolbar }
+        return toolbarIsOut ? .openToolbar : .restingToolbar
+    }
 
     /// The placement for a window whose system bars prefer `verticalEdge`, or
     /// that lays them out across the top and bottom when there is none. A
     /// display that keeps a band across its top for the status bar and a top
     /// bar puts the controls there; any other keeps them in the chrome.
+    /// `closedDisplay` is how a page that fills the closed iPhone Duo wants its
+    /// side toolbar, or nil anywhere else. While the open tabs stand below the
+    /// page as cards, the controls stand in a row over them and no system bar
+    /// takes room from the page, which `cardsStandBelowPage` tells.
     static func fitting(
         verticalEdge: HorizontalEdge?,
-        sharesTopBandWithStatusBar: Bool
+        sharesTopBandWithStatusBar: Bool,
+        closedDisplay: MobileBrowserControlPlacement? = nil,
+        cardsStandBelowPage: Bool = false
     ) -> MobileBrowserControlPlacement {
-        if verticalEdge != nil { return .sideToolbar }
+        if cardsStandBelowPage { return .chrome }
+        if verticalEdge != nil { return closedDisplay ?? .sideToolbar }
         return sharesTopBandWithStatusBar ? .topBar : .chrome
     }
 

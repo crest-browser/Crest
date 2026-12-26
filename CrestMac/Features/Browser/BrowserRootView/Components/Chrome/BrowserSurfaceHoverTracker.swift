@@ -1,14 +1,16 @@
 import SwiftUI
 
 /// Tracks the pointer's hover across a surface over the window, as AppKit
-/// sees it (``BrowserSurfaceHoverTrackingView``): the sidebar, or a bar or
-/// side that hides until pointed at.
+/// sees it (``BrowserSurfaceHoverTrackingView``): the sidebar, a bar or side
+/// that hides until pointed at, or an address field holding buttons that do.
 struct BrowserSurfaceHoverTracker: NSViewRepresentable {
     // MARK: - Variables
 
     var isRevealedByPointer = false
-    /// Whether the surface's edge is being dragged to resize it.
-    var isResizing = false
+    /// Whether something of the surface's own keeps the hover the pointer
+    /// started: its edge being dragged to resize it, or a list it opened over
+    /// the page.
+    var isHeld = false
     /// How much of the tracker, along `exitEdge`, lies over the page beside
     /// the surface rather than over the surface itself.
     var exitMargin: CGFloat = 0
@@ -34,7 +36,7 @@ struct BrowserSurfaceHoverTracker: NSViewRepresentable {
         view.hidingEdge = hidingEdge.map { rectEdge($0, in: layoutDirection) }
         view.revealHold = revealHold
         view.isRevealedByPointer = isRevealedByPointer
-        view.isResizing = isResizing
+        view.isHeld = isHeld
         view.setExitMargin(exitMargin, on: rectEdge(exitEdge == .leading ? .leading : .trailing, in: layoutDirection))
         view.schedulePointerRefresh()
     }

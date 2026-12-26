@@ -38,8 +38,10 @@ struct BrowserPinnedExtensionActionList: View {
     var body: some View {
         let ordered = orderedActions
         let order = ordered.map(\.id)
-        let layout = slotLayout(for: order)
-        let tiles = ordered.map { action in
+        let shown = arrangement.shown ?? ordered.count
+        let rest = Array(ordered.dropFirst(shown))
+        let layout = slotLayout(for: Array(order.prefix(shown)), overflows: !rest.isEmpty)
+        let tiles = ordered.prefix(shown).map { action in
             (
                 id: action.id,
                 view: BrowserPinnedExtensionActionButton(
@@ -56,11 +58,16 @@ struct BrowserPinnedExtensionActionList: View {
         }
         Group {
             if arrangement.isOnCells {
-                // On a layout's cells the piece keeps the room its size
-                // holds, which never scrolls.
+                // On a layout's cells the piece never scrolls: the pins past
+                // its size stand behind the button in its last cell.
                 layout {
                     ForEach(tiles, id: \.id) { @Sendable tile in
                         tile.view
+                    }
+                    if !rest.isEmpty {
+                        BrowserPinnedExtensionOverflowButton(
+                            actions: rest, prepare: prepare, choose: { _ in false }, perform: perform,
+                            presentMenu: presentMenu, cell: arrangement.tile)
                     }
                 }
                 .onGeometryChange(for: CGRect.self) {
@@ -132,9 +139,9 @@ struct BrowserPinnedExtensionActionList: View {
     }
 
     /// The row's slots for `ids`, with the gap a tile carried from this strip
-    /// holds open.
-    private func slotLayout(for ids: [String]) -> BrowserPinnedExtensionSlotLayout {
-        var layout = BrowserPinnedExtensionSlotLayout(ids: ids, arrangement: arrangement)
+    /// holds open, and the one of the button for the rest where it `overflows`.
+    private func slotLayout(for ids: [String], overflows: Bool) -> BrowserPinnedExtensionSlotLayout {
+        var layout = BrowserPinnedExtensionSlotLayout(ids: ids, arrangement: arrangement, overflows: overflows)
         if let reordering, let lift = tileLift?.lift, lift.landing == nil, lift.spaceID == reordering.space.id {
             layout.liftedID = lift.extensionID
             layout.gapIndex = lift.gapIndex
@@ -159,7 +166,7 @@ struct BrowserPinnedExtensionActionList: View {
         BrowserPinnedExtensionLiftSource(
             action: action, order: order, room: room,
             slots: BrowserPinnedExtensionSlotLayout(
-                ids: order, arrangement: layout.arrangement),
+                ids: layout.ids, arrangement: layout.arrangement, overflows: layout.overflows),
             reordering: isReorderable ? reordering : nil, tileLift: tileLift)
     }
 }
@@ -170,7 +177,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
     // MARK: - Variables
 
     let action: BrowserExtensionActionPresentation
-    /// The strip's tiles, in the order it shows them.
+    /// Every pin, in order, those behind the overflow button among them.
     let order: [String]
     /// Where the tiles' room is in the window.
     let room: CGRect
@@ -187,7 +194,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        if reordering != nil, tileLift != nil, order.count > 1 {
+        if reordering != nil, tileLift != nil, slots.ids.count > 1 {
             content.modifier(BrowserPlatformSidebarReorderLiftGesture(moved: moved, released: released))
         } else {
             content
@@ -196,8 +203,8 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
 
     // MARK: - Actions - Lifting
 
-    /// Lifts the tile as the drag first moves, then carries it, holding open
-    /// the slot its leading edge is nearest.
+    /// Lifts the tile as the drag first moves, then carries it over the
+    /// strip's slots.
     private func moved(from start: CGPoint, to location: CGPoint) {
         guard !isRejected, let reordering, let tileLift else { return }
         if ownsLift {
@@ -206,7 +213,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
                 isRejected = true
                 return
             }
-            tileLift.update(pointer: location, gapIndex: gapIndex(at: location, grabbing: lift.grabOffset))
+            tileLift.update(pointer: location, over: slotFrames)
             return
         }
         guard tileLift.lift == nil, let index = order.firstIndex(of: action.id) else {
@@ -217,12 +224,12 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
             extensionID: action.id, spaceID: reordering.space.id, profileID: reordering.space.profileID,
             icon: action.icon, frame: slots.frame(ofSlot: index, width: room.width, from: room.origin),
             pointer: start, order: order)
-        guard let lift = tileLift.lift, lift.extensionID == action.id else {
+        guard tileLift.lift?.extensionID == action.id else {
             isRejected = true
             return
         }
         ownsLift = true
-        tileLift.update(pointer: location, gapIndex: gapIndex(at: location, grabbing: lift.grabOffset))
+        tileLift.update(pointer: location, over: slotFrames)
     }
 
     /// Lets the tile go onto the slot the gap holds, and moves it there.
@@ -230,6 +237,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
         defer {
             ownsLift = false
             isRejected = false
+            tileLift?.pointerReleased()
         }
         guard ownsLift, let reordering, let tileLift, tileLift.isCarrying, let lift = tileLift.lift else { return }
         let frame = slots.frame(ofSlot: lift.gapIndex, width: room.width, from: room.origin)
@@ -237,9 +245,8 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
         reordering.move(move.extensionID, move.beforeID)
     }
 
-    private func gapIndex(at location: CGPoint, grabbing grabOffset: CGSize) -> Int {
-        slots.slot(
-            at: CGPoint(x: location.x - grabOffset.width, y: location.y - grabOffset.height), width: room.width,
-            from: room.origin)
+    /// Where each tile's slot is in the window.
+    private var slotFrames: [CGRect] {
+        slots.ids.indices.map { slots.frame(ofSlot: $0, width: room.width, from: room.origin) }
     }
 }

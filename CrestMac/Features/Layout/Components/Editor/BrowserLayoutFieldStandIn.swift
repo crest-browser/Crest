@@ -11,13 +11,13 @@ struct BrowserLayoutFieldStandIn: View {
 
     // MARK: - Variables
 
-    let kind: LayoutPieceKind
+    let part: BrowserLayoutPart
     let form: BrowserLayoutPieceForm
 
     /// Whether the piece is the address field, which stands as the field
     /// it opens the palette from.
     private var isAddressField: Bool {
-        BrowserLayoutRole(kind.role) == .addressField
+        BrowserLayoutRole(part.kind.role) == .addressField
     }
 
     // MARK: - Actions - Presentation
@@ -41,13 +41,13 @@ struct BrowserLayoutFieldStandIn: View {
                 // The field stands evenly inside its plate.
                 .padding(Self.inset)
             } else {
-                Image(systemName: isAddressField ? "magnifyingglass" : kind.symbol)
+                Image(systemName: isAddressField ? "magnifyingglass" : part.symbol)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: 30, height: 30)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(kind.title))
+        .accessibilityLabel(Text(part.title))
     }
 }
