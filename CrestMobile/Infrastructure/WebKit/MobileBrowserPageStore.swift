@@ -168,6 +168,13 @@ final class MobileBrowserPageStore:
             transientBrowsing: transientBrowsing, windowAnchor: windowAnchor)
     }
 
+    func hasOpenPeek(matching assignment: BrowserTabRuntimeAssignment) -> Bool {
+        transientBrowsing?.hasOpenPeek(
+            for: assignment.tabID,
+            in: BrowserSpaceRuntimeAssignment(spaceID: assignment.spaceID, profileID: assignment.profileID)
+        ) ?? false
+    }
+
     // MARK: - Actions - Ready page
 
     /// Has WebKit build a page ahead for the next tab the shown Space opens,

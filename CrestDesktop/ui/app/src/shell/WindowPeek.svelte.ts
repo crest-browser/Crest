@@ -56,6 +56,12 @@ export interface PeekExit {
  * coordinator does, and owns return-to-source and tab handoff.
  */
 export class WindowPeek implements PeekExit {
+    // #region Static Variables
+
+    private static active: WindowPeek | null = null;
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
@@ -111,6 +117,7 @@ export class WindowPeek implements PeekExit {
     public constructor(session: Session, contents: WindowContents) {
         this.session = session;
         this.contents = contents;
+        WindowPeek.active = this;
         $effect(() => this.closeWhenGone());
         $effect(() => {
             const enabled = session.state.links?.dragsLinksToPeek;
@@ -211,6 +218,17 @@ export class WindowPeek implements PeekExit {
     /** The Peek's page painted its first frame. */
     public painted(pageId: string): void {
         if ([...this.peeks.values()].some((peek) => peek.pageId === pageId)) this.paintedPages.set(pageId, true);
+    }
+
+    /** Whether the tab `tabId` in `spaceId` has a committed Peek that is not closing back to its source. */
+    public hasOpenPeek(spaceId: string, tabId: string): boolean {
+        const peek = this.peeks.get(this.sourceKey(spaceId, tabId));
+        return !!peek && !peek.pull?.dragging && !peek.pull?.cancelled && this.returning?.pageId !== peek.pageId;
+    }
+
+    /** Whether the window's Peek coordinator has an open Peek for `tabId` in `spaceId`. */
+    public static hasOpenPeek(spaceId: string, tabId: string): boolean {
+        return WindowPeek.active?.hasOpenPeek(spaceId, tabId) ?? false;
     }
 
     /** Whether the engine committed the Peek's page `pageId`. */

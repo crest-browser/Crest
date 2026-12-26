@@ -766,6 +766,13 @@ final class BrowserPagePool:
         activeTabID.flatMap { host.peekRequest(over: $0, where: isPeekOpen) }
     }
 
+    func hasOpenPeek(matching assignment: BrowserTabRuntimeAssignment) -> Bool {
+        transientBrowsing?.hasOpenPeek(
+            for: assignment.tabID,
+            in: BrowserSpaceRuntimeAssignment(spaceID: assignment.spaceID, profileID: assignment.profileID)
+        ) ?? false
+    }
+
     /// Closes the Peek open over the active tab, which Close Tab closes
     /// before the tab under it; false when no Peek is open.
     func closePeek() -> Bool {

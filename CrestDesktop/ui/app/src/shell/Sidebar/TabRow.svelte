@@ -13,6 +13,8 @@
         readonly sidebar?: SidebarModel;
         readonly tab: TabState;
         readonly pageId: string | null;
+        readonly spaceId?: string;
+        readonly onShowPeek?: () => void;
         /** Whether the tab is resident without a page: one of Crest's own views holds it, or it is the practice's. */
         readonly resident: boolean;
         readonly depth: number;
@@ -67,6 +69,8 @@
         sidebar,
         tab,
         pageId,
+        spaceId,
+        onShowPeek,
         resident,
         depth,
         inSplit,
@@ -94,6 +98,15 @@
         },
         get pageId() {
             return pageId;
+        },
+        get spaceId() {
+            return spaceId;
+        },
+        get tabId() {
+            return tab.id;
+        },
+        get onShowPeek() {
+            return onShowPeek;
         },
     });
     const model = new TabRowModel(
