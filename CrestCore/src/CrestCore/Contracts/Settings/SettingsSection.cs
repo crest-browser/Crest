@@ -92,6 +92,11 @@ public sealed class SettingsSection {
     public static readonly SettingsSection Layout = new(name: "layout", title: "Layout");
     public static readonly SettingsSection SpaceIcons = new(name: "spaceIcons", title: "Space icons");
     public static readonly SettingsSection Window = new(name: "window", title: "Window");
+
+    /// The areas Left-handed layout moves, each of which can stay as it was,
+    /// shown while Left-handed layout is on.
+    public static readonly SettingsSection LeftHandedLayout = new(name: "leftHandedLayout", title: "Customize");
+
     public static readonly SettingsSection TabsAndPins = new(name: "tabsAndPins", title: "Tabs and pins");
     public static readonly SettingsSection TabStatus = new(name: "tabStatus", title: "Tab status");
     public static readonly SettingsSection AddressField = new(name: "addressField", title: "Address field");
@@ -162,7 +167,8 @@ public sealed class SettingsSection {
         LookAndFeelPreview, AddressBar, SpaceIcons, Window, TabsAndPins, TabStatus, AddressField, Folders, Groups,
         HoverPreviews, HoldPreviews, Page, AppIcon, MoreCustomization, LookAndFeelReset, SpaceBrowsing, SpaceAutofill, SpacePinnedTabs,
         SpaceDownloads, SpaceLock, Keep, SystemPermissions, SpacesPrivacy, ChosenSpacePrivacy, SpaceExtensions,
-        SitePermissions, WebsiteData, ClearBrowsingData, SpaceGroupSharing, ClosedDisplay, HalfFolded, Layout
+        SitePermissions, WebsiteData, ClearBrowsingData, SpaceGroupSharing, ClosedDisplay, HalfFolded, Layout,
+        LeftHandedLayout
     ];
 
     #endregion

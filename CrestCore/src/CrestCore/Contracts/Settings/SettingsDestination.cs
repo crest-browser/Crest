@@ -50,7 +50,7 @@ public sealed class SettingsDestination {
         name: "lookAndFeel",
         title: "Appearance",
         subtitle: "Window, tabs, zoom and motion",
-        searchTerms: "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen full screen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide open tabs rows grid stack deck toolbar bar customize buttons hide bar while scrolling bar top bottom",
+        searchTerms: "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen full screen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide open tabs rows grid stack deck toolbar bar customize buttons hide bar while scrolling bar top bottom left-handed left handed thumb",
         symbol: "paintpalette.fill",
         color: DesignBrandPalette.Coral,
         placement: SettingsSidebarPlacement.Leading,

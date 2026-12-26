@@ -95,7 +95,8 @@ public sealed class DevicePlatform {
         appearance: new AppearanceRules(
             offersDesktopWindowChoices: true,
             offersCopyUrlButton: true,
-            changesAppIcon: true),
+            changesAppIcon: true,
+            offersLeftHandedLayout: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
             usesCoreWidgetPreferences: false,
@@ -218,7 +219,8 @@ public sealed class DevicePlatform {
         appearance: new AppearanceRules(
             offersDesktopWindowChoices: false,
             offersCopyUrlButton: false,
-            changesAppIcon: true),
+            changesAppIcon: true,
+            offersLeftHandedLayout: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: true,
             usesCoreWidgetPreferences: false,
@@ -337,7 +339,8 @@ public sealed class DevicePlatform {
         appearance: new AppearanceRules(
             offersDesktopWindowChoices: true,
             offersCopyUrlButton: true,
-            changesAppIcon: false),
+            changesAppIcon: false,
+            offersLeftHandedLayout: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
             usesCoreWidgetPreferences: true,

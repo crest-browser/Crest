@@ -114,7 +114,12 @@ struct MobileCompactAddressBar: View {
 
     private var contents: some View {
         HStack(spacing: MobileCompactAddressBarLayout.itemSpacing) {
-            leadingEnd
+            if swapsForLeftHand {
+                trailingControls
+                savePasswordButton
+            } else {
+                leadingEnd
+            }
 
             BrowserAddressContent(
                 text: $text,
@@ -132,32 +137,11 @@ struct MobileCompactAddressBar: View {
             )
             .modifier(MobileBarPieceVoice(piece: .address, bar: context?.bar))
 
-            if !isEditing, let page = pageActions?.activePage, page.credentialHeldSaveCandidate != nil {
-                // The password the person answered Not Now to, still theirs
-                // to save while the page stays on its site.
-                Button("Save Password", systemImage: "key.fill", action: page.reofferCredentialSaveCandidate)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .frame(
-                        width: MobileCompactAddressBarLayout.clearControlSize.width,
-                        height: MobileCompactAddressBarLayout.clearControlSize.height
-                    )
-                    .transition(.opacity.combined(with: .scale(scale: CrestMotion.entranceScale)))
-                    .accessibilityHidden(isArranged)
-                    .accessibilityIdentifier("browser-address-save-password")
-            }
-
-            if isEditing, !text.isEmpty {
-                Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tertiary)
-                    .frame(
-                        width: MobileCompactAddressBarLayout.clearControlSize.width,
-                        height: MobileCompactAddressBarLayout.clearControlSize.height)
-            } else if let context, let trail = context.fitted.trail {
-                end(trail, in: context)
+            if swapsForLeftHand {
+                leadingEnd
+            } else {
+                savePasswordButton
+                trailingControls
             }
         }
         .animation(
@@ -166,6 +150,47 @@ struct MobileCompactAddressBar: View {
                 : offersTranslation ? .spring(duration: 0.42, bounce: 0.08) : .easeOut(duration: 0.16),
             value: offersTranslation
         )
+    }
+
+    @ViewBuilder
+    private var savePasswordButton: some View {
+        if !isEditing, let page = pageActions?.activePage, page.credentialHeldSaveCandidate != nil {
+            // The password the person answered Not Now to, still theirs
+            // to save while the page stays on its site.
+            Button("Save Password", systemImage: "key.fill", action: page.reofferCredentialSaveCandidate)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .frame(
+                    width: MobileCompactAddressBarLayout.clearControlSize.width,
+                    height: MobileCompactAddressBarLayout.clearControlSize.height
+                )
+                .transition(.opacity.combined(with: .scale(scale: CrestMotion.entranceScale)))
+                .accessibilityHidden(isArranged)
+                .accessibilityIdentifier("browser-address-save-password")
+        }
+    }
+
+    @ViewBuilder
+    private var trailingControls: some View {
+        if isEditing, !text.isEmpty {
+            Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.tertiary)
+                .frame(
+                    width: MobileCompactAddressBarLayout.clearControlSize.width,
+                    height: MobileCompactAddressBarLayout.clearControlSize.height)
+        } else if let context, let trail = context.fitted.trail {
+            end(trail, in: context)
+        }
+    }
+
+    /// Whether Left-handed layout swaps the controls on either side of the
+    /// address. While the address is edited or the bar is arranged, the bar
+    /// keeps its own order.
+    private var swapsForLeftHand: Bool {
+        !isEditing && !isArranged && BrowserLeftHandedArea.addressBarButtons.isSwapped(in: layoutDirection)
     }
 
     /// The control at the address's start, with the translation menu beside
@@ -177,25 +202,16 @@ struct MobileCompactAddressBar: View {
             isArranged || pageActions?.isAvailable == true || context.leadWorksWithoutPage
         {
             HStack(spacing: 0) {
-                if let lead = context.lead {
-                    end(lead, in: context)
-                }
-                if let page = pageActions?.activePage {
-                    BrowserTranslationMenu(translation: page.translation)
-                        .gesture(MobileTranslationLongPressGesture(action: page.translation.start))
-                        .accessibilityHint("Tap for options. Touch and hold to translate now.")
-                        .frame(width: MobileCompactAddressBarLayout.translationControlWidth)
-                        .scaleEffect(offersTranslation || reduceMotion ? 1 : 0.4)
-                        .offset(x: translationOffset, y: offersTranslation || reduceMotion ? 0 : 3)
-                        .opacity(offersTranslation ? 1 : 0)
-                        .padding(.leading, MobileCompactAddressBarLayout.translationLeadingGap)
-                        .frame(
-                            width: offersTranslation ? MobileCompactAddressBarLayout.translationSlotWidth : 0,
-                            alignment: .leading
-                        )
-                        .allowsHitTesting(offersTranslation)
-                        .accessibilityHidden(!offersTranslation || isArranged)
-                        .zIndex(1)
+                if swapsForLeftHand {
+                    translationMenu
+                    if let lead = context.lead {
+                        end(lead, in: context)
+                    }
+                } else {
+                    if let lead = context.lead {
+                        end(lead, in: context)
+                    }
+                    translationMenu
                 }
             }
         } else {
@@ -204,6 +220,27 @@ struct MobileCompactAddressBar: View {
                 .foregroundStyle(.secondary)
                 .frame(width: MobileCompactAddressBarLayout.leadingGlyphWidth)
                 .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var translationMenu: some View {
+        if let page = pageActions?.activePage {
+            BrowserTranslationMenu(translation: page.translation)
+                .gesture(MobileTranslationLongPressGesture(action: page.translation.start))
+                .accessibilityHint("Tap for options. Touch and hold to translate now.")
+                .frame(width: MobileCompactAddressBarLayout.translationControlWidth)
+                .scaleEffect(offersTranslation || reduceMotion ? 1 : 0.4)
+                .offset(x: translationOffset, y: offersTranslation || reduceMotion ? 0 : 3)
+                .opacity(offersTranslation ? 1 : 0)
+                .padding(swapsForLeftHand ? .trailing : .leading, MobileCompactAddressBarLayout.translationLeadingGap)
+                .frame(
+                    width: offersTranslation ? MobileCompactAddressBarLayout.translationSlotWidth : 0,
+                    alignment: swapsForLeftHand ? .trailing : .leading
+                )
+                .allowsHitTesting(offersTranslation)
+                .accessibilityHidden(!offersTranslation || isArranged)
+                .zIndex(1)
         }
     }
 
@@ -278,8 +315,9 @@ struct MobileCompactAddressBar: View {
         guard !offersTranslation, !reduceMotion else { return 0 }
         // Keep the native menu alive before detection, so its construction does
         // not interrupt the animation from the neighboring Page Actions button.
+        // It comes from the page's menu, which Left-handed layout puts after it.
         let distance = MobileCompactAddressBarLayout.pageActionsControlSize.width / 2 + 8 + 22
-        return layoutDirection == .leftToRight ? -distance : distance
+        return (layoutDirection == .leftToRight) != swapsForLeftHand ? -distance : distance
     }
 
     private var loadingProgress: CGFloat {
