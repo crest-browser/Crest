@@ -27,6 +27,15 @@ final class BrowserPictureInPicturePresenter {
         var report: BrowserPictureInPicturePlayback.Report?
     }
 
+    /// The Page Subtitles a page last reported, held where the map keeps it.
+    private final class SubtitleRecord: NSObject {
+        let text: BrowserPageSubtitleText
+
+        init(_ text: BrowserPageSubtitleText) {
+            self.text = text
+        }
+    }
+
     // MARK: - Static Variables
 
     private static let shared = BrowserPictureInPicturePresenter()
@@ -36,6 +45,11 @@ final class BrowserPictureInPicturePresenter {
     private static let pausedStatus: Double = 0
     private static let liveContentType: Double = 2
     static let installed = shared.install()
+    /// The page whose video the player shows now, if the presentation knows
+    /// it.
+    private static var floatedPage: BrowserPage? {
+        shared.active == nil ? nil : shared.sourcePage
+    }
 
     // MARK: - Variables
 
@@ -47,6 +61,11 @@ final class BrowserPictureInPicturePresenter {
     private var findSourcePage: (NSView) -> BrowserPage? = { _ in nil }
     private var openSettings: (BrowserPage?, NSWindow?) -> Void = { _, _ in }
     private var restingFrame: NSRect?
+    /// The Page Subtitles each page last reported, kept for when its video's
+    /// presentation binds to it after the report arrived. On WebKit, reports
+    /// from several pages and the entry that names the floated page arrive in
+    /// no fixed order.
+    private let subtitles = NSMapTable<BrowserPage, SubtitleRecord>.weakToStrongObjects()
 
     private var delegateSelector: Selector { NSSelectorFromString("delegate") }
 
@@ -82,6 +101,29 @@ final class BrowserPictureInPicturePresenter {
 
     static func refreshVideoSurface() {
         shared.active?.window.refreshVideoSurface()
+    }
+
+    /// Shows `text`, the Page Subtitles `page` reports, when its video is
+    /// the one in the player. Another page's lines never reach the player.
+    /// Lines are kept only while a player is open: Chromium can deliver a
+    /// page's last report after the player closed, and those lines must not
+    /// greet the next video that page floats.
+    static func showSubtitles(_ text: BrowserPageSubtitleText, from page: BrowserPage) {
+        // A page's reports arrive in order, so one delivered while no player
+        // is open supersedes the line the page had stored.
+        guard shared.active != nil else {
+            shared.subtitles.removeObject(forKey: page)
+            return
+        }
+        shared.subtitles.setObject(SubtitleRecord(text), forKey: page)
+        guard page === floatedPage else { return }
+        shared.active?.window.subtitles.show(text)
+    }
+
+    /// Forgets the Page Subtitles `page` reported, because its main frame
+    /// committed a navigation and the lines described what it showed before.
+    static func navigationDidCommit(in page: BrowserPage) {
+        shared.subtitles.removeObject(forKey: page)
     }
 
     // MARK: - Actions - Framework
@@ -214,8 +256,15 @@ final class BrowserPictureInPicturePresenter {
             if view.responds(to: pageSelector),
                 let pageView = view.perform(pageSelector)?.takeUnretainedValue() as? NSView
             {
-                bindSource(findSourcePage(pageView))
+                let page = findSourcePage(pageView)
+                forgetSubtitles(except: page)
+                bindSource(page)
+            } else {
+                forgetSubtitles(except: nil)
             }
+        } else {
+            // WebKit names the floated page only after the player opens.
+            forgetSubtitles(except: nil)
         }
 
         window.onClose = { [weak self, weak window] in
@@ -264,11 +313,21 @@ final class BrowserPictureInPicturePresenter {
 
     private func bindSource(_ page: BrowserPage?) {
         sourcePage = page
+        active?.window.subtitles.show(page.flatMap { subtitles.object(forKey: $0)?.text } ?? .none)
         let space = page.flatMap {
             $0.host?.browser.spaceModel(
                 matching: BrowserSpaceRuntimeAssignment(spaceID: $0.spaceID, profileID: $0.profileID))
         }
         active?.window.setSourceSpace(space)
+    }
+
+    /// Forgets every page's stored Page Subtitles but `page`'s, as a new
+    /// player opens: a line another page sent late must not wait for that
+    /// page's next video.
+    private func forgetSubtitles(except page: BrowserPage?) {
+        for case let other as BrowserPage in subtitles.keyEnumerator().allObjects where other !== page {
+            subtitles.removeObject(forKey: other)
+        }
     }
 
     private func dismissIfManaged(_ source: NSViewController, on presenter: NSViewController) -> Bool {
@@ -321,6 +380,8 @@ final class BrowserPictureInPicturePresenter {
         sourcePage = nil
         chromiumAutomaticEntryClient = nil
         restingFrame = presentation.window.restingFrame
+        presentation.window.subtitles.clear()
+        if let page { subtitles.removeObject(forKey: page) }
         presentation.window.dismiss()
         // The engine transitions to exiting after its dismiss call returns.
         DispatchQueue.main.async { [self, weak page] in

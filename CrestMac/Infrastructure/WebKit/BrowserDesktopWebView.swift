@@ -9,6 +9,8 @@ final class BrowserDesktopWebView: WKWebView {
     private typealias WebKitPageReference = @convention(c) (WKWebView, Selector) -> OpaquePointer?
     private typealias ReadRubberBanding = @convention(c) (OpaquePointer) -> Bool
     private typealias SetRubberBanding = @convention(c) (OpaquePointer, Bool) -> Void
+    private typealias ReadWindowOcclusionDetection = @convention(c) (WKWebView, Selector) -> Bool
+    private typealias SetWindowOcclusionDetection = @convention(c) (WKWebView, Selector, Bool) -> Void
 
     private struct RubberBandEdge {
         let read: ReadRubberBanding
@@ -46,6 +48,8 @@ final class BrowserDesktopWebView: WKWebView {
         getter: "WKPageRubberBandsAtLeft", setter: "WKPageSetRubberBandsAtLeft")
     private static let rightRubberBandEdge = rubberBandEdge(
         getter: "WKPageRubberBandsAtRight", setter: "WKPageSetRubberBandsAtRight")
+    private static let windowOcclusionDetectionGetter = NSSelectorFromString("_windowOcclusionDetectionEnabled")
+    private static let windowOcclusionDetectionSetter = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
 
     // MARK: - Variables
 
@@ -58,12 +62,33 @@ final class BrowserDesktopWebView: WKWebView {
     private var wheelGestureStart: TimeInterval?
     private var backSwipeIndicator: BackSwipeIndicator?
     private var restoreBackSwipeEdge: (() -> Void)?
+    /// Whether the page keeps rendering while no host shows it, which its
+    /// Picture in Picture sets while a video floats or is about to; see
+    /// `BrowserNativePageSurfaceLifecycle`.
+    var keepsRenderingOutOfSight = false {
+        didSet {
+            guard keepsRenderingOutOfSight != oldValue else { return }
+            updateWindowOcclusionDetection()
+            BrowserWebHostView.keepsRenderingOutOfSightDidChange(for: self)
+        }
+    }
+    /// Whether WebKit watched the window's occlusion before the page started
+    /// rendering out of sight, to restore once it stops.
+    private var windowOcclusionDetectionToRestore: Bool?
 
     private var webKitPageReference: OpaquePointer? {
         let selector = Self.pageReferenceSelector
         guard responds(to: selector) else { return nil }
         let getter = unsafeBitCast(method(for: selector), to: WebKitPageReference.self)
         return getter(self, selector)
+    }
+
+    /// Whether WebKit currently stops drawing when the window is covered,
+    /// which it does by default.
+    private var detectsWindowOcclusion: Bool {
+        let getter = Self.windowOcclusionDetectionGetter
+        guard responds(to: getter) else { return true }
+        return unsafeBitCast(method(for: getter), to: ReadWindowOcclusionDetection.self)(self, getter)
     }
 
     // MARK: - Actions - Presentation and input
@@ -105,6 +130,9 @@ final class BrowserDesktopWebView: WKWebView {
         guard focusRestoration?.allowsNativeFocusAcquisition != false else {
             return false
         }
+        // A page parked out of sight while it keeps rendering, as it does for
+        // picture in picture, is not shown, so typing must not go to it.
+        guard !BrowserWebHostView.isParkedOutOfSight(self) else { return false }
         let becameFirstResponder = super.becomeFirstResponder()
         if becameFirstResponder {
             focusRestoration?.remember(self)
@@ -213,6 +241,25 @@ final class BrowserDesktopWebView: WKWebView {
         releaseBackSwipeEdge()
         backSwipeIndicator?.removeFromSuperview()
         backSwipeIndicator = nil
+    }
+
+    // MARK: - Actions - Rendering
+
+    /// WebKit stops drawing a page once other windows cover its window.
+    /// While the page renders out of sight for Picture in Picture, it keeps
+    /// drawing even then, as Chromium keeps a page with a floating video
+    /// painting. A WebKit without this private switch keeps its own behavior.
+    private func updateWindowOcclusionDetection() {
+        let setter = Self.windowOcclusionDetectionSetter
+        guard responds(to: setter) else { return }
+        let set = unsafeBitCast(method(for: setter), to: SetWindowOcclusionDetection.self)
+        if keepsRenderingOutOfSight {
+            windowOcclusionDetectionToRestore = windowOcclusionDetectionToRestore ?? detectsWindowOcclusion
+            set(self, setter, false)
+        } else if let restored = windowOcclusionDetectionToRestore {
+            windowOcclusionDetectionToRestore = nil
+            set(self, setter, restored)
+        }
     }
 
     // MARK: - Actions - Menus
