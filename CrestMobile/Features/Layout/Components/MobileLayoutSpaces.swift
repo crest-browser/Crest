@@ -17,6 +17,9 @@ struct MobileLayoutSpaces: View {
     /// Whether the piece has a line of a side to itself, which the Spaces
     /// share the whole width of, and scroll along once they don't fit.
     let isLine: Bool
+    /// Whether the Spaces spread over the room a row of a side leaves them,
+    /// rather than stand as wide as they need.
+    let fillsRow: Bool
     let name: MobileLayoutPieceSummary
     let context: MobileLayoutPieceContext
 
@@ -33,7 +36,7 @@ struct MobileLayoutSpaces: View {
                 .padding(.top, -BrowserSpaceSwitcherLayout.scrollingTrackTopInset / 2)
                 .padding(.bottom, BrowserSpaceSwitcherLayout.scrollingTrackTopInset / 2)
         } else if fullWidth > MobileLayoutButtonLook.size.width {
-            MobileLayoutFoldingPiece(fullWidth: fullWidth) {
+            MobileLayoutFoldingPiece(fullWidth: fullWidth, fillsRow: fillsRow) {
                 switcher
                     // The switcher's own insets hold it off a side's edges.
                     .padding(.horizontal, -BrowserSpaceSwitcherLayout.scrollingTrackHorizontalInset)
