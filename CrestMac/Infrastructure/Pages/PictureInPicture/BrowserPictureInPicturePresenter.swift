@@ -47,6 +47,7 @@ final class BrowserPictureInPicturePresenter {
     private var findSourcePage: (NSView) -> BrowserPage? = { _ in nil }
     private var openSettings: (BrowserPage?, NSWindow?) -> Void = { _, _ in }
     private var restingFrame: NSRect?
+    private var mediaSessionObservationGeneration = 0
 
     private var delegateSelector: Selector { NSSelectorFromString("delegate") }
 
@@ -281,11 +282,12 @@ final class BrowserPictureInPicturePresenter {
                 matching: BrowserSpaceRuntimeAssignment(spaceID: $0.spaceID, profileID: $0.profileID))
         }
         active?.window.setSourceSpace(space)
-        observeMediaSession()
+        mediaSessionObservationGeneration &+= 1
+        observeMediaSession(generation: mediaSessionObservationGeneration)
     }
 
-    private func observeMediaSession() {
-        guard let window = active?.window else { return }
+    private func observeMediaSession(generation: Int) {
+        guard generation == mediaSessionObservationGeneration, let window = active?.window else { return }
         guard let page = sourcePage, let host = page.host else {
             window.playback.setMuteState(canMute: false, isMuted: false)
             return
@@ -293,7 +295,7 @@ final class BrowserPictureInPicturePresenter {
         let session = withObservationTracking {
             page.mediaSessionOwner().flatMap { host.mediaSession(matching: $0) }
         } onChange: { [weak self] in
-            Task { @MainActor in self?.observeMediaSession() }
+            Task { @MainActor in self?.observeMediaSession(generation: generation) }
         }
         let canMute = session.map { $0.playbackState != .none } ?? false
         window.playback.setMuteState(canMute: canMute, isMuted: session?.isMuted ?? false)
@@ -360,6 +362,7 @@ final class BrowserPictureInPicturePresenter {
 
     private func finish(_ presentation: Presentation) {
         let page = sourcePage
+        mediaSessionObservationGeneration &+= 1
         active = nil
         sourcePage = nil
         chromiumAutomaticEntryClient = nil
