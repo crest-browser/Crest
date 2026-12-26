@@ -43,6 +43,9 @@ struct BrowserOpenTabDeckFollowing: ViewModifier {
     /// How long the card a page grows out of stays where it is, until the
     /// page has covered it.
     private static let promotionLength = Duration.milliseconds(600)
+    /// How long a drag that ended may take to change the cards. One that was
+    /// called off never does.
+    private static let dropLength = Duration.milliseconds(200)
     /// How long an open card menu holds the Deck still. A menu whose end was
     /// never told must not hold it for good.
     private static let menuLimit = Duration.seconds(5)
@@ -113,6 +116,10 @@ struct BrowserOpenTabDeckFollowing: ViewModifier {
             }
             show(item, isAnimated: previous?.cards == aim.cards && isNear(item), with: proxy)
         } else if course.carriedCard {
+            // The cards change after the drag has ended, which begins this anew.
+            if previous?.itemIDs == aim.itemIDs {
+                do { try await Task.sleep(for: Self.dropLength) } catch { return }
+            }
             // The card a drag moved, or the one it dropped its tab into, comes
             // to rest in the middle. Holding one at the side and letting it go
             // back may have left the line between two.
