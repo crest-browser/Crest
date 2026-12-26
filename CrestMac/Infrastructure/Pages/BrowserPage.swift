@@ -490,6 +490,10 @@ final class BrowserPage: NSObject {
                     self?.receive(BrowserPageContentPainted())
                 }
             }
+            _ = scripting.install(BrowserPageSubtitlesContentBridge.script) { [weak self] message in
+                guard let event = BrowserPageSubtitlesChanged(body: message.body) else { return }
+                self?.receive(event)
+            }
             cosmeticFilters = BrowserCosmeticFilterSession(
                 core: downloadCenter.core, spaceID: spaceID, picker: elementPicker,
                 siteURL: { [weak self] in self?.pageEngine.currentURL ?? self?.live.documentURL },

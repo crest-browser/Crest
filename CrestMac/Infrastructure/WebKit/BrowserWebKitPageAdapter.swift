@@ -156,6 +156,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
             BrowserLinkHoverContentBridge.install(in: controller)
             BrowserLinkDragContentBridge.install(in: controller)
             BrowserFirstPaintContentBridge.install(in: controller)
+            BrowserPageSubtitlesContentBridge.install(in: controller)
         }
         scriptBridges.install(BrowserLinkContextContentBridge.self) { [weak page] message in
             page?.receiveLinkContextMessage(message)
