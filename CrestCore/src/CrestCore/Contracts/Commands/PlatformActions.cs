@@ -257,6 +257,10 @@ public sealed record BeginSplitGroupRename(Guid SpaceId, Guid GroupId) : Platfor
 /// commits what the person types.
 public sealed record BeginSpaceRename(Guid SpaceId) : PlatformAction;
 
+/// Shows `Address`, the saved address of `TabId` in `SpaceId`, for typing
+/// another; `EditSavedAddress` commits what the person types.
+public sealed record BeginSavedAddressEdit(Guid SpaceId, Guid TabId, string Address) : PlatformAction;
+
 #endregion
 
 #region Pickers
