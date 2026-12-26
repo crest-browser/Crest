@@ -22,6 +22,8 @@ final class BrowserExternalSchemeCoordinator {
     private let opensExternalURL: (URL) -> Void
     /// How to close each question that still waits on the person.
     private var dismissals: [UUID: BrowserPromptDismissal] = [:]
+    /// Where the page's document last committed.
+    private var committedURL: URL?
 
     init(
         spaceID: UUID,
@@ -97,6 +99,20 @@ final class BrowserExternalSchemeCoordinator {
         defer { dismissals[id] = nil }
         let response = await prompt(origin, destinationURL, spaceName, dismissal)
         return dismissal.isDismissed ? nil : response
+    }
+
+    /// The page committed a document at `url`. A question stays while the page
+    /// moves within the site that asked it, and closes when it leaves.
+    func pageCommitted(at url: URL?) {
+        let previous = committedURL
+        committedURL = url
+        guard !dismissals.isEmpty else { return }
+        if let previous, let url,
+            (try? CrestCore.answer(StaysOnSite(from: previous.absoluteString, to: url.absoluteString))) == true
+        {
+            return
+        }
+        withdrawQuestions()
     }
 
     /// Closes every question that still waits, unanswered, as its page goes.

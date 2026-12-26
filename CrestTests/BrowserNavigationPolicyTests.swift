@@ -131,6 +131,22 @@ final class BrowserExternalSchemeCoordinatorTests: XCTestCase {
         XCTAssertEqual(harness.promptCount, 2)
     }
 
+    func testQuestionClosesOnlyWhenThePageLeavesItsSite() async throws {
+        let mailURL = try XCTUnwrap(URL(string: "mailto:person@example.com"))
+        for (next, opens) in [("https://www.example.com/next", true), ("https://example.org/", false)] {
+            let harness = Harness(response: .open)
+            let nextURL = try XCTUnwrap(URL(string: next))
+            harness.coordinator.pageCommitted(at: URL(string: "https://app.example.com/start"))
+            harness.whileAsking = { $0.coordinator.pageCommitted(at: nextURL) }
+
+            await harness.coordinator.resolve(
+                destinationURL: mailURL, trigger: .explicitUserNavigation, origin: harness.origin)
+
+            XCTAssertEqual(harness.opened, opens ? [mailURL] : [], next)
+            XCTAssertEqual(harness.withdrawnCount, opens ? 0 : 1, next)
+        }
+    }
+
     func testReleasedPageCannotAsk() {
         let page = CorePage(core: CrestCore())
         XCTAssertTrue(page.canAskQuestions)
