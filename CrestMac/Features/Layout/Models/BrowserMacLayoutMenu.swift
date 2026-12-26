@@ -3,8 +3,8 @@ import AppKit
 /// View › Layout: the core's layout presets, each of which lays the window's
 /// chrome out at once, the layout editor, and the default layout. The presets
 /// and the default go to the core, which keeps the one layout every window
-/// wears; the editor opens over the key window. The preset the layout matches
-/// is checked.
+/// wears; the editor opens over the browser window the person is using. The
+/// preset the layout matches is checked.
 @MainActor
 final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - Variables
@@ -23,7 +23,7 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation, NSMenuDelegate
     /// command item, which the menu bar keeps with its other commands.
     func install(in menu: NSMenu, customize: NSMenuItem?) {
         let item = NSMenuItem(title: String(localized: "Layout"), action: nil, keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: "rectangle.3.group", accessibilityDescription: nil)
+        item.show(symbol: "rectangle.3.group")
         let layout = NSMenu(title: item.title)
         layout.delegate = self
         if let customize {
@@ -34,7 +34,7 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation, NSMenuDelegate
         for preset in LayoutPreset.all {
             let row = NSMenuItem(
                 title: String(localized: preset.title), action: #selector(applyPreset(_:)), keyEquivalent: "")
-            row.image = NSImage(systemSymbolName: preset.symbol, accessibilityDescription: nil)
+            row.show(symbol: preset.symbol)
             row.representedObject = preset
             row.target = self
             layout.addItem(row)
@@ -42,7 +42,7 @@ final class BrowserMacLayoutMenu: NSObject, NSMenuItemValidation, NSMenuDelegate
         layout.addItem(.separator())
         let reset = NSMenuItem(
             title: String(localized: "Reset Layout…"), action: #selector(resetLayout(_:)), keyEquivalent: "")
-        reset.image = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: nil)
+        reset.show(symbol: "arrow.counterclockwise")
         reset.target = self
         layout.addItem(reset)
         item.submenu = layout

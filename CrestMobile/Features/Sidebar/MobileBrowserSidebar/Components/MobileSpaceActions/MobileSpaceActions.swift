@@ -27,7 +27,6 @@ struct MobileSpaceActions<Leading: View, Trailing: View>: View {
         .glassEffect(.regular, in: .capsule)
     }
 }
-
 extension MobileSpaceActions where Leading == EmptyView, Trailing == EmptyView {
     init(
         browser: BrowserStore,

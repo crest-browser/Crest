@@ -107,11 +107,11 @@ final class BrowserDragPreviewWindowHostView: NSView {
             sidebarReorder?.removePointerObserver(pointerObserverID)
             self.pointerObserverID = nil
         }
-        if let previous = sidebarReorder, previous !== landingOwner, previous.landingPresenter === self {
-            previous.landingPresenter = nil
+        if let previous = sidebarReorder, previous !== landingOwner, previous.landing.presenter === self {
+            previous.landing.presenter = nil
         }
         sidebarReorder = reorder
-        reorder?.landingPresenter = self
+        reorder?.landing.presenter = self
         if let reorder {
             pointerObserverID = reorder.addPointerObserver { [weak self] pointer in
                 self?.sidebarPointerDidMove(pointer)
@@ -372,8 +372,8 @@ final class BrowserDragPreviewWindowHostView: NSView {
         let owner = landingOwner
         landingID = nil
         landingOwner = nil
-        if let ended { owner?.finishLanding(ended) }
-        if let owner, owner !== sidebarReorder, owner.landingPresenter === self { owner.landingPresenter = nil }
+        if let ended { owner?.landing.finish(ended) }
+        if let owner, owner !== sidebarReorder, owner.landing.presenter === self { owner.landing.presenter = nil }
         renderedSidebarPointer = .zero
         renderedDrawingBounds = .zero
         liveSidebarPointer = .zero
@@ -560,7 +560,7 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
 
         if shown.reduceMotion {
             Task { @MainActor [weak landingOwner] in
-                landingOwner?.revealLanding(landing.id)
+                landingOwner?.landing.reveal(landing.id)
             }
         }
         return true
@@ -599,7 +599,7 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
             finish(landing.id)
             return
         }
-        landingOwner?.revealLanding(landing.id)
+        landingOwner?.landing.reveal(landing.id)
         let link = screen.displayLink(target: self, selector: #selector(advanceLandingHandoff))
         link.add(to: .main, forMode: .common)
         landingHandoff = link
@@ -618,7 +618,7 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     /// Ends the landing with the surface that dropped it, and takes the
     /// preview down even where that surface no longer holds it.
     private func finish(_ id: UUID) {
-        landingOwner?.finishLanding(id)
+        landingOwner?.landing.finish(id)
         removeLanding(id)
     }
 }

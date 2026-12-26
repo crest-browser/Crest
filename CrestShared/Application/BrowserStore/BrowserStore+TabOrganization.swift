@@ -5,40 +5,26 @@ import Foundation
 extension BrowserStore {
     /// Pins a tab of the Space this window shows, or returns a pinned one to
     /// the open tabs, as the core places each. Answers whether it moved, and
-    /// throws the rule that refused it, such as a full pinned section.
+    /// throws the rule that refused it, such as full pinned tabs, which shake.
     @discardableResult
     func togglePin(_ id: UUID) throws(Rejection) -> Bool {
         guard let space = shownSpace else { return false }
-        if space.shownTab(id)?.placement != .pinned, refusesPin() { return false }
-        try family.commit(TogglePin(workspaceID: family.workspaceID, spaceID: space.id, tabID: id), from: self)
+        do throws(Rejection) {
+            try family.commit(
+                TogglePin(workspaceID: family.workspaceID, spaceID: space.id, tabID: id, windowID: windowID),
+                from: self)
+        } catch {
+            shakePins(refusing: error, in: space)
+            throw error
+        }
         return true
     }
 
-    /// Whether the window's pinned tabs have no room for `count` more in
-    /// `space`, or the Space it shows, as its layout holds them.
-    func pinnedTabsAreFull(adding count: Int = 1, in space: SpaceModel? = nil) -> Bool {
-        guard count > 0, let room = pinnedTabsRoom?(), let space = space ?? shownSpace else { return false }
-        return space.shownPins.count + count > room
-    }
-
-    /// Refuses `count` more pins in `space`, or the Space the window shows,
-    /// where the window has no room for them, shaking the pins it has, as a
-    /// full piece does. Answers whether it refused.
-    func refusesPin(adding count: Int = 1, in space: SpaceModel? = nil) -> Bool {
-        guard pinnedTabsAreFull(adding: count, in: space) else { return false }
-        tabMultiSelection.shake(pins: (space ?? shownSpace)?.shownPins.map(\.id) ?? [])
-        return true
-    }
-
-    func pinTab(_ id: UUID) {
-        guard let tab = shownSpace?.shownTab(id), tab.placement != .pinned else { return }
-        _ = try? togglePin(id)
-    }
-
-    func saveTab(_ id: UUID) {
-        let folderID = shownSpace?.folders.models.first { $0.location == .saved }?.id
-        guard let tab = shownSpace?.shownTab(id), tab.placement != .saved || tab.folderID != folderID else { return }
-        moveTab(id, to: .saved, folderID: folderID)
+    /// Shakes the pins of `space`, or of the Space the window shows, where
+    /// `refusal` says they have no room for one more, as a full piece does.
+    func shakePins(refusing refusal: Rejection?, in space: SpaceModel? = nil) {
+        guard refusal?.pinnedTabsFull != nil, let space = space ?? shownSpace else { return }
+        tabMultiSelection.shake(pins: space.shownPins.map(\.id))
     }
 
     @discardableResult
@@ -63,83 +49,6 @@ extension BrowserStore {
             to: placement,
             folderID: folderID,
             before: destinationTabID
-        )
-    }
-
-    @discardableResult
-    func moveTab(
-        _ id: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment,
-        to placement: TabPlacement,
-        folderID: UUID? = nil,
-        before destinationTabID: UUID? = nil
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment), presentsSpace(assignment.spaceID),
-            let tab = space.shownTab(id)
-        else { return false }
-        if placement == .pinned, tab.placement != .pinned, refusesPin() { return false }
-        return moveSessionTab(id, in: assignment.spaceID, to: placement, folderID: folderID, before: destinationTabID)
-    }
-
-    @discardableResult
-    func moveTab(
-        _ item: BrowserTabDragItem,
-        to placement: TabPlacement,
-        folderID: UUID? = nil,
-        before destinationTabID: UUID? = nil
-    ) -> Bool {
-        guard let destination = shownSpace else { return false }
-        return moveTab(
-            item, to: placement, folderID: folderID, before: destinationTabID,
-            matching: BrowserSpaceRuntimeAssignment(space: destination))
-    }
-
-    @discardableResult
-    func moveTab(
-        _ item: BrowserTabDragItem,
-        to placement: TabPlacement,
-        folderID: UUID? = nil,
-        before destinationTabID: UUID? = nil,
-        matching destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        let sourceAssignment = item.spaceAssignment
-        guard let source = spaceModel(matching: sourceAssignment), source.shownTab(item.tabID) != nil,
-            spaceModel(matching: destinationAssignment) != nil, presentsSpace(destinationAssignment.spaceID)
-        else { return false }
-        return commitTabMove(
-            item.tabID,
-            from: sourceAssignment,
-            into: destinationAssignment,
-            to: placement,
-            folderID: folderID,
-            before: destinationTabID
-        )
-    }
-
-    func canMoveTab(_ id: UUID, from sourceSpaceID: UUID, into destinationSpaceID: UUID) -> Bool {
-        guard !isDeleting(sourceSpaceID), !isDeleting(destinationSpaceID), sourceSpaceID != destinationSpaceID,
-            spaceModel(sourceSpaceID)?.shownTab(id) != nil, spaceModel(destinationSpaceID) != nil
-        else { return false }
-        return family.canSend(
-            MoveTabToSpace(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: sourceSpaceID,
-                tabID: id, destinationSpaceID: destinationSpaceID, placement: nil, folderID: nil,
-                beforeTabID: nil),
-            from: self)
-    }
-
-    func canMoveTab(
-        _ id: UUID,
-        matching sourceAssignment: BrowserSpaceRuntimeAssignment,
-        into destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let source = spaceModel(matching: sourceAssignment), source.shownTab(id) != nil,
-            spaceModel(matching: destinationAssignment) != nil
-        else { return false }
-        return canMoveTab(
-            id,
-            from: sourceAssignment.spaceID,
-            into: destinationAssignment.spaceID
         )
     }
 
@@ -171,39 +80,18 @@ extension BrowserStore {
         folderID: UUID?,
         before destinationTabID: UUID?
     ) -> Bool {
-        let isPinned = source == destination && spaceModel(matching: source)?.shownTab(id)?.placement == .pinned
-        if placement == .pinned, !isPinned, destination.spaceID == shownSpace?.id, refusesPin() { return false }
-        let moved: Bool
         if source == destination, let placement {
             // The core takes a tab out of its split for a section that keeps none.
-            moved = moveSessionTab(id, in: source.spaceID, to: placement, folderID: folderID, before: destinationTabID)
-        } else {
-            moved = moveTabBetweenSpaces(
-                id,
-                from: source.spaceID,
-                into: destination.spaceID,
-                to: placement,
-                folderID: folderID,
-                before: destinationTabID
-            )
+            return moveSessionTab(id, in: source.spaceID, to: placement, folderID: folderID, before: destinationTabID)
         }
-        guard moved else { return false }
-        if source != destination {
-            interactionObserver?.browserDidMoveTab(
-                from: BrowserTabRuntimeAssignment(tabID: id, in: source),
-                to: destination
-            )
-        }
-        return true
-    }
-
-    /// A followed move explicitly opens one tab in its new profile. Ordinary
-    /// Space entry must still leave remembered unloaded tabs alone.
-    @discardableResult
-    func consumeMovedTabActivation() -> Bool {
-        guard let activation = pendingMovedTabActivation else { return false }
-        pendingMovedTabActivation = nil
-        return shownTabAssignment == activation
+        return moveTabBetweenSpaces(
+            id,
+            from: source.spaceID,
+            into: destination.spaceID,
+            to: placement,
+            folderID: folderID,
+            before: destinationTabID
+        )
     }
 
     private func moveTabBetweenSpaces(
@@ -214,84 +102,35 @@ extension BrowserStore {
         folderID: UUID? = nil,
         before destinationTabID: UUID? = nil
     ) -> Bool {
-        guard spaceModel(sourceSpaceID) != nil, let destination = spaceModel(destinationSpaceID) else { return false }
-        guard
-            family.perform(
-                MoveTabToSpace(
-                    workspaceID: family.workspaceID, windowID: windowID, spaceID: sourceSpaceID,
-                    tabID: id, destinationSpaceID: destinationSpaceID, placement: placement,
-                    folderID: folderID, beforeTabID: destinationTabID),
-                from: self) != nil
-        else { return false }
-        // The core follows the tab when the person's link preferences say so,
-        // and this window then shows it in its new Space.
-        if selectedSpaceID == destinationSpaceID, selectedTabID(in: destinationSpaceID) == id {
-            pendingMovedTabActivation = BrowserTabRuntimeAssignment(
-                tabID: id, spaceID: destinationSpaceID, profileID: destination.profileID)
-        }
-        return true
-    }
-
-    @discardableResult
-    func moveTab(
-        _ id: UUID,
-        matching sourceAssignment: BrowserSpaceRuntimeAssignment,
-        into destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard
-            canMoveTab(
-                id,
-                matching: sourceAssignment,
-                into: destinationAssignment
-            )
-        else { return false }
-        return moveTab(
-            id,
-            from: sourceAssignment.spaceID,
-            into: destinationAssignment.spaceID
-        )
-    }
-
-    @discardableResult
-    func moveTab(
-        _ item: BrowserTabDragItem,
-        into destinationAssignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        moveTab(
-            item.tabID,
-            matching: BrowserSpaceRuntimeAssignment(
-                spaceID: item.spaceID,
-                profileID: item.profileID
-            ),
-            into: destinationAssignment
-        )
+        guard spaceModel(sourceSpaceID) != nil, spaceModel(destinationSpaceID) != nil else { return false }
+        return family.perform(
+            MoveTabToSpace(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: sourceSpaceID,
+                tabID: id, destinationSpaceID: destinationSpaceID, placement: placement,
+                folderID: folderID, beforeTabID: destinationTabID),
+            from: self) != nil
     }
 
     /// Copies a tab among the open tabs, under an identity the core gives it,
     /// and shows the copy, unless the window shows the Space manager. Answers
     /// the copy, or nil when the core refused it.
     @discardableResult
-    func duplicateTab(_ id: UUID, in spaceID: UUID) -> UUID? {
-        sendCopying(
-            DuplicateTab(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID, tabID: id, placement: nil,
-                shows: true),
-            in: spaceID)?.first?.copyTabID
-    }
-
-    @discardableResult
     func duplicateTab(
         _ id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> UUID? {
         guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return nil }
-        return duplicateTab(id, in: assignment.spaceID)
+        return sendCopying(
+            DuplicateTab(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabID: id,
+                placement: nil, shows: true),
+            in: assignment.spaceID)?.first?.copyTabID
     }
 
     @discardableResult
     func duplicateSelectedTab() -> UUID? {
         guard let space = shownSpace, let tab = shownTab else { return nil }
-        return duplicateTab(tab.id, in: space.id)
+        return duplicateTab(tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
     }
 
 }
@@ -433,21 +272,6 @@ extension BrowserStore {
             from: self)
     }
 
-    /// Collapses or expands a split's tabs under its header.
-    @discardableResult
-    func setSplitGroupCollapsed(
-        _ isCollapsed: Bool,
-        groupID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard spaceModel(matching: assignment) != nil else { return false }
-        return family.send(
-            CollapseSplit(
-                workspaceID: family.workspaceID, spaceID: assignment.spaceID, groupID: groupID,
-                isCollapsed: isCollapsed),
-            from: self)
-    }
-
     /// Shows the split `groupID` as one row of its tabs side by side, or opens
     /// it out, its tabs listed under its header, whatever Compact Splits says.
     @discardableResult
@@ -479,17 +303,6 @@ extension BrowserStore {
             from: self)
     }
 
-    /// Whether the core would join `tabID` to the split of `targetTabID`: no
-    /// Start Page on either side, not already one group, and room for another
-    /// card. Asked without committing, so menus reflect the core's own rule.
-    private func acceptsSplitJoin(_ tabID: UUID, joining targetTabID: UUID, in spaceID: UUID) -> Bool {
-        family.canSend(
-            JoinSplit(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID,
-                tabID: tabID, targetTabID: targetTabID, index: nil),
-            from: self)
-    }
-
     /// The tab "Split With Next Tab" would add to the split of the tab this
     /// window shows, as the core answers it: the next tab row in the shown
     /// tab's own sidebar list that is in no split, when the core would join it.
@@ -503,40 +316,6 @@ extension BrowserStore {
     /// never leaves the Space.
     var swipeNeighbors: SwipeNeighborTabs {
         (try? core.query(SwipeNeighbors(windowID: windowID))) ?? SwipeNeighborTabs(previousTabID: nil, nextTabID: nil)
-    }
-
-    /// Whether the tab-list menu's "Split with Current Tab" would do anything:
-    /// the core accepts joining the menu's subject to the selected tab's group
-    /// in the Space this window shows.
-    func canSplitTabWithSelectedTab(
-        _ tabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard spaceModel(matching: assignment) != nil, assignment.spaceID == selectedSpaceID,
-            let selectedTabID = selectedTabID(in: assignment.spaceID), tabID != selectedTabID
-        else { return false }
-        return acceptsSplitJoin(tabID, joining: selectedTabID, in: assignment.spaceID)
-    }
-
-    /// "Split with Current Tab": the menu's subject joins the selected tab's
-    /// group and takes focus, the same way a dropped tab does.
-    @discardableResult
-    func splitTabWithSelectedTab(
-        _ tabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard canSplitTabWithSelectedTab(tabID, matching: assignment),
-            let selectedTabID = selectedTabID(in: assignment.spaceID)
-        else { return false }
-        return addTabToSplit(
-            BrowserTabDragItem(
-                tabID: tabID,
-                spaceID: assignment.spaceID,
-                profileID: assignment.profileID
-            ),
-            joining: selectedTabID,
-            at: nil
-        )
     }
 
     /// "Open Link in Split View": the link opens as a new tab beside the tab it

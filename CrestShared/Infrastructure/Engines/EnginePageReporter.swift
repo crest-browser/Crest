@@ -178,7 +178,9 @@ final class EnginePageReporter {
         stateChanged()
     }
 
-    private func reportHistory() {
+    /// Publishes the current history. A binding may call this before the end
+    /// of the turn when an input can depend on the new cursor immediately.
+    func reportHistory() {
         let interval = Self.historySignposter.beginInterval("Report Page History")
         defer { Self.historySignposter.endInterval("Report Page History", interval) }
         guard let (entries, current) = history() else { return }
@@ -370,8 +372,7 @@ final class EnginePageReporter {
     }
 
     /// The page's theme puts `accent` behind its icon.
-    func themeChanged(_ accent: BrowserTabIconAccent?) {
-        let accent = accent.map { TabIconAccent(red: $0.red, green: $0.green, blue: $0.blue) }
+    func themeChanged(_ accent: TabIconAccent?) {
         guard accent != self.accent else { return }
         self.accent = accent
         reportIcon()

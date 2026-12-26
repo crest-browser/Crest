@@ -107,7 +107,7 @@ struct BrowserLayoutBarsLayer: View {
     @ViewBuilder private func gap(of bar: BrowserLayoutPlan.Bar, at end: HorizontalEdge) -> some View {
         if plan.barsReach(toward: end), plan.reach(of: bar, toward: end) == nil {
             if end == .leading {
-                let lead = bar.lead.isEmpty ? 0 : plan.topLeadWidth(on: grid) - BrowserLayoutGrid.inset
+                let lead = bar.lead.isEmpty ? 0 : bar.leadWidth - BrowserLayoutGrid.inset
                 BrowserLayoutBarLeadingRoom(standing: max(ends.leadingSide, lead), pastLead: !bar.lead.isEmpty)
             } else {
                 Color.clear

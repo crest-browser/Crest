@@ -64,7 +64,7 @@ public sealed class LookAndFeelGroup {
         numbers: [AppearanceNumber.AddressFill, AppearanceNumber.AddressBorder],
         switches: [
             AppearanceSwitch.UsesAccentWhenEditing, AppearanceSwitch.AnimatesIntoCommandPalette,
-            AppearanceSwitch.TintsPaletteWithSpaceAccent, AppearanceSwitch.ShowsCopyUrlButton
+            AppearanceSwitch.TintsPaletteWithSpaceAccent, AppearanceSwitch.ShowsCopyUrlButton, AppearanceSwitch.OpensNewTabAtField
         ],
         choices: (appearance, standard) => appearance with { Address = appearance.Address with { Display = standard.Address.Display } });
 

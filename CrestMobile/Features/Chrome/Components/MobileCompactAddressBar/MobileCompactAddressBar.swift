@@ -1,6 +1,17 @@
 import SwiftUI
 
+/// The address in a phone's bar: the site and the two controls the bar's
+/// layout stands at its ends. Out of the way it shrinks into a capsule with
+/// only the site's name, which a tap grows back.
 struct MobileCompactAddressBar: View {
+    // MARK: - Static Variables
+
+    /// The bar keeps its height, as a system toolbar does, so the address
+    /// grows only as far as fits.
+    private static let largestText = DynamicTypeSize.xxLarge
+
+    // MARK: - Variables
+
     let browser: BrowserStore
     @Binding var text: String
     @Binding var isEditing: Bool
@@ -8,9 +19,13 @@ struct MobileCompactAddressBar: View {
     let progress: Double
     let isLoading: Bool
     let pageActions: MobileSelectedPageActionPort?
-    let downloadsAccess: MobileDownloadsMenuAccess?
-    let hideToolbar: (() -> Void)?
-    let reloadOrStop: (() -> Void)?
+    /// What stands at the address's ends and what that acts on, or nil where
+    /// the address stands alone.
+    let context: MobileBarContext?
+    /// Whether the address has shrunk to the site's name.
+    var isShrunk = false
+    /// Grows the address back.
+    var showToolbar: () -> Void = {}
     let transition: MobileCompactChromeTransition
     let transitionEnded: (CGSize) -> Void
     let beginNewTab: () -> Void
@@ -32,31 +47,26 @@ struct MobileCompactAddressBar: View {
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
-        HStack(spacing: MobileCompactAddressBarLayout.itemSpacing) {
-            // The address keeps its place in the bar either way, so editing
-            // it never makes a new field.
-            if swapsForLeftHand {
-                reloadOrClearControl
-                savePasswordButton
-            } else {
-                pageControls
-            }
-            addressContent
-            if swapsForLeftHand {
-                pageControls
-            } else {
-                savePasswordButton
-                reloadOrClearControl
-            }
+        // One capsule in both forms, so its glass shrinks and grows rather
+        // than one giving way to another.
+        ZStack {
+            contents
+                .padding(.horizontal, MobileCompactAddressBarLayout.horizontalPadding)
+                .frame(maxWidth: .infinity, minHeight: MobileCompactAddressBarLayout.minimumHeight)
+                .frame(width: isShrunk ? 0 : nil, height: isShrunk ? MobileBrowserChromeLayout.capsuleHeight : nil)
+                .animation(shrinkingFade) { $0.opacity(isShrunk ? 0 : 1) }
+                .allowsHitTesting(!isShrunk)
+                .accessibilityHidden(isShrunk)
+            Text(shrunkName)
+                .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...Self.largestText)
+                .lineLimit(1)
+                .padding(.horizontal, MobileCompactAddressBarLayout.horizontalPadding)
+                .frame(minHeight: MobileBrowserChromeLayout.capsuleHeight)
+                .animation(shrinkingFade) { $0.opacity(isShrunk ? 1 : 0) }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        .animation(
-            reduceMotion
-                ? .easeOut(duration: 0.18)
-                : offersTranslation ? .spring(duration: 0.42, bounce: 0.08) : .easeOut(duration: 0.16),
-            value: offersTranslation
-        )
-        .padding(.horizontal, MobileCompactAddressBarLayout.horizontalPadding)
-        .frame(maxWidth: .infinity, minHeight: MobileCompactAddressBarLayout.minimumHeight)
         .contentShape(.capsule)
         .background {
             fieldShape
@@ -74,11 +84,15 @@ struct MobileCompactAddressBar: View {
         .animation(commandPaletteHandoff.fieldAnimation.unlessReducingMotion(reduceMotion)) {
             $0.opacity(isPaletteShown ? 0 : 1)
         }
-        .glassEffect(isPaletteShown ? .identity : .regular.interactive(), in: fieldShape)
+        .glassEffect(isPaletteShown || isCarried ? .identity : .regular.interactive(), in: fieldShape)
         .anchorPreference(key: MobileCompactCommandPaletteLayer.FieldAnchor.self, value: .bounds) { $0 }
         .background { commandPaletteAnchor }
+        .overlay { if isShrunk { growButton } }
         .allowsHitTesting(!isPaletteShown)
         .accessibilityHidden(isPaletteShown)
+        // The address always stands here, so what a site asks waits for the
+        // person whether or not Site Controls have a button of their own.
+        .pagePermissionHost(pageActions?.activePage?.sitePermissionRequests)
         .modifier(
             MobileCompactChromeTransitionModifier(
                 transition: transition,
@@ -87,74 +101,55 @@ struct MobileCompactAddressBar: View {
         )
     }
 
-    /// The page's menu and Translate, or, while the address is edited or no
-    /// page can take actions, the lock or the search glyph.
-    @ViewBuilder
-    private var pageControls: some View {
-        if let pageActions, pageActions.isAvailable, !isEditing {
-            HStack(spacing: 0) {
-                if swapsForLeftHand {
-                    translationMenu(pageActions)
-                    pageActionsMenu(pageActions)
-                } else {
-                    pageActionsMenu(pageActions)
-                    translationMenu(pageActions)
-                }
+    // MARK: - Actions - Measuring
+
+    /// How large the address draws at `textSize`, beside the standard size.
+    static func textScale(at textSize: DynamicTypeSize) -> Double {
+        let traits = UITraitCollection(
+            preferredContentSizeCategory: UIContentSizeCategory(min(textSize, largestText)))
+        return Double(UIFontMetrics(forTextStyle: .callout).scaledValue(for: 100, compatibleWith: traits)) / 100
+    }
+
+    // MARK: - Actions - Drawing the address
+
+    private var contents: some View {
+        HStack(spacing: MobileCompactAddressBarLayout.itemSpacing) {
+            if swapsForLeftHand {
+                trailingControls
+                savePasswordButton
+            } else {
+                leadingEnd
             }
-        } else {
-            Image(systemName: isSecure ? "lock.fill" : "magnifyingglass")
-                .font(CrestTypography.compactControlGlyph)
-                .foregroundStyle(.secondary)
-                .frame(width: MobileCompactAddressBarLayout.leadingGlyphWidth)
-                .accessibilityHidden(true)
+
+            BrowserAddressContent(
+                text: $text,
+                isEditing: $isEditing,
+                displayAddress: displayAddress,
+                activate: openPalette,
+                longPressAction: beginNewTab,
+                display: BrowserDeviceAppearanceStore.shared.address.display,
+                submit: submit
+            )
+            .dynamicTypeSize(...Self.largestText)
+            .modifier(
+                MobileTabStepActions(
+                    step: isEditing ? nil : stepTab, showTabs: isEditing ? nil : context?.showTabsFromAddress)
+            )
+            .modifier(MobileBarPieceVoice(piece: .address, bar: context?.bar))
+
+            if swapsForLeftHand {
+                leadingEnd
+            } else {
+                savePasswordButton
+                trailingControls
+            }
         }
-    }
-
-    private func pageActionsMenu(_ pageActions: MobileSelectedPageActionPort) -> some View {
-        MobilePageActionsMenu(
-            browser: browser,
-            pages: pageActions,
-            systemImage: "ellipsis.circle",
-            downloadsAccess: downloadsAccess,
-            hideToolbar: hideToolbar,
-            controlSize: MobileCompactAddressBarLayout.pageActionsControlSize
+        .animation(
+            reduceMotion
+                ? .easeOut(duration: 0.18)
+                : offersTranslation ? .spring(duration: 0.42, bounce: 0.08) : .easeOut(duration: 0.16),
+            value: offersTranslation
         )
-    }
-
-    /// Translate, which grows out from beside the page's menu once the page
-    /// offers translation.
-    @ViewBuilder
-    private func translationMenu(_ pageActions: MobileSelectedPageActionPort) -> some View {
-        if let page = pageActions.activePage {
-            BrowserTranslationMenu(translation: page.translation)
-                .gesture(MobileTranslationLongPressGesture(action: page.translation.start))
-                .accessibilityHint("Tap for options. Touch and hold to translate now.")
-                .frame(width: MobileCompactAddressBarLayout.translationControlWidth)
-                .scaleEffect(offersTranslation || reduceMotion ? 1 : 0.4)
-                .offset(x: translationOffset, y: offersTranslation || reduceMotion ? 0 : 3)
-                .opacity(offersTranslation ? 1 : 0)
-                .padding(swapsForLeftHand ? .trailing : .leading, MobileCompactAddressBarLayout.translationLeadingGap)
-                .frame(
-                    width: offersTranslation ? MobileCompactAddressBarLayout.translationSlotWidth : 0,
-                    alignment: swapsForLeftHand ? .trailing : .leading
-                )
-                .allowsHitTesting(offersTranslation)
-                .accessibilityHidden(!offersTranslation)
-                .zIndex(1)
-        }
-    }
-
-    private var addressContent: some View {
-        BrowserAddressContent(
-            text: $text,
-            isEditing: $isEditing,
-            displayAddress: pageActions?.activePage?.live.displayAddress ?? browser.shownTab?.displayAddress,
-            activate: openPalette,
-            longPressAction: beginNewTab,
-            display: BrowserDeviceAppearanceStore.shared.address.display,
-            submit: submit
-        )
-        .modifier(MobileTabStepActions(step: isEditing ? nil : stepTab))
     }
 
     @ViewBuilder
@@ -171,13 +166,13 @@ struct MobileCompactAddressBar: View {
                     height: MobileCompactAddressBarLayout.clearControlSize.height
                 )
                 .transition(.opacity.combined(with: .scale(scale: CrestMotion.entranceScale)))
+                .accessibilityHidden(isArranged)
                 .accessibilityIdentifier("browser-address-save-password")
         }
     }
 
-    /// Clear while the address is edited, and otherwise Reload or Stop.
     @ViewBuilder
-    private var reloadOrClearControl: some View {
+    private var trailingControls: some View {
         if isEditing, !text.isEmpty {
             Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
                 .labelStyle(.iconOnly)
@@ -186,28 +181,110 @@ struct MobileCompactAddressBar: View {
                 .frame(
                     width: MobileCompactAddressBarLayout.clearControlSize.width,
                     height: MobileCompactAddressBarLayout.clearControlSize.height)
-        } else if reloadOrStop != nil {
-            BrowserReloadControl(
-                isLoading: isLoading,
-                isDeveloperMode: pageActions?.activeURL?.isLocalDevelopmentAddress == true,
-                reloadOrStop: performReloadOrStop,
-                reload: performReload,
-                reloadFromOrigin: performReloadFromOrigin,
-                clearCookiesAndReload: clearCookiesAndReload,
-                isEnabled: pageActions?.isAvailable == true,
-                reloadControlSize: MobileCompactAddressBarLayout.reloadControlSize,
-                menuControlSize: MobileCompactAddressBarLayout.reloadMenuControlSize
-            )
-            .buttonStyle(.plain)
+        } else if let context, let trail = context.fitted.trail {
+            end(trail, in: context)
         }
     }
 
-    /// Whether Left-handed layout puts Reload and Save Password on the left
-    /// and Translate and the page's menu on the right. While the address is
-    /// edited the bar keeps its usual order, with Clear after the text.
+    /// Whether Left-handed layout swaps the controls on either side of the
+    /// address. While the address is edited or the bar is arranged, the bar
+    /// keeps its own order.
     private var swapsForLeftHand: Bool {
-        !isEditing && BrowserLeftHandedArea.addressBarButtons.isSwapped(in: layoutDirection)
+        !isEditing && !isArranged && BrowserLeftHandedArea.addressBarButtons.isSwapped(in: layoutDirection)
     }
+
+    /// The control at the address's start, with the translation menu beside
+    /// it. While there is no page to control, or the address is edited, a
+    /// lock or a magnifying glass says what the address is. The bar's editor
+    /// shows the control whether or not there is a page.
+    @ViewBuilder private var leadingEnd: some View {
+        if let context, !isEditing,
+            isArranged || pageActions?.isAvailable == true || context.leadWorksWithoutPage
+        {
+            HStack(spacing: 0) {
+                if swapsForLeftHand {
+                    translationMenu
+                    if let lead = context.lead {
+                        end(lead, in: context)
+                    }
+                } else {
+                    if let lead = context.lead {
+                        end(lead, in: context)
+                    }
+                    translationMenu
+                }
+            }
+        } else {
+            Image(systemName: isSecure ? "lock.fill" : "magnifyingglass")
+                .font(CrestTypography.compactControlGlyph)
+                .foregroundStyle(.secondary)
+                .frame(width: MobileCompactAddressBarLayout.leadingGlyphWidth)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var translationMenu: some View {
+        if let page = pageActions?.activePage {
+            BrowserTranslationMenu(translation: page.translation)
+                .gesture(MobileTranslationLongPressGesture(action: page.translation.start))
+                .accessibilityHint("Tap for options. Touch and hold to translate now.")
+                .frame(width: MobileCompactAddressBarLayout.translationControlWidth)
+                .scaleEffect(offersTranslation || reduceMotion ? 1 : 0.4)
+                .offset(x: translationOffset, y: offersTranslation || reduceMotion ? 0 : 3)
+                .opacity(offersTranslation ? 1 : 0)
+                .padding(swapsForLeftHand ? .trailing : .leading, MobileCompactAddressBarLayout.translationLeadingGap)
+                .frame(
+                    width: offersTranslation ? MobileCompactAddressBarLayout.translationSlotWidth : 0,
+                    alignment: swapsForLeftHand ? .trailing : .leading
+                )
+                .allowsHitTesting(offersTranslation)
+                .accessibilityHidden(!offersTranslation || isArranged)
+                .zIndex(1)
+        }
+    }
+
+    private func end(_ piece: BarPiece, in context: MobileBarContext) -> some View {
+        MobileBarPieceView(piece: piece, context: context, place: .address)
+            .modifier(MobileBarPieceEditing(piece: piece, bar: context.bar))
+    }
+
+    // MARK: - Actions - Arranging
+
+    /// Whether the bar's editor is open, and whether a finger holds the
+    /// address in it, whose place in the bar is open for so long.
+    private var isArranged: Bool { context?.bar.editing.isActive == true }
+    private var isCarried: Bool { context?.bar.editing.isHolding(.address) == true }
+
+    // MARK: - Actions - Shrinking
+
+    /// The site's name, as the address spells it.
+    private var shrunkName: String {
+        guard !text.isEmpty else { return String(localized: "Show Toolbar") }
+        return (displayAddress.map(BrowserAddressPresentation.init) ?? BrowserAddressPresentation(text)).domain
+    }
+
+    /// How the address and the site's name trade places. Reduce Motion keeps
+    /// the fade where the shape changes at once.
+    private var shrinkingFade: Animation {
+        reduceMotion ? CrestMotion.reducedMotionFade : CrestMotion.toolbar
+    }
+
+    /// One button over the whole capsule and as tall as a finger needs.
+    private var growButton: some View {
+        Button(action: showToolbar) {
+            Color.clear.contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .frame(minHeight: CrestLayout.minimumHitTarget)
+        .accessibilityLabel("Show Toolbar")
+        .accessibilityValue(shrunkName)
+        .accessibilityHint("Expands the browser controls")
+        .accessibilityIdentifier(BrowserMobileAccessibilityID.collapsedDomainChip)
+        .modifier(MobileTabStepActions(step: stepTab, showTabs: context?.showTabsFromAddress))
+    }
+
+    // MARK: - Actions - Growing the palette
 
     /// The bar's frame, carrying the palette's identity while the bar holds
     /// it, so the palette's surface grows out of the bar's glass.
@@ -222,6 +299,12 @@ struct MobileCompactAddressBar: View {
                 isSource: true
             )
         }
+    }
+
+    // MARK: - Actions - Reading
+
+    private var displayAddress: AddressLines? {
+        pageActions?.activePage?.live.displayAddress ?? browser.shownTab?.displayAddress
     }
 
     private var offersTranslation: Bool {
@@ -243,25 +326,5 @@ struct MobileCompactAddressBar: View {
 
     private var fieldShape: Capsule {
         Capsule()
-    }
-
-    private func performReloadOrStop() {
-        reloadOrStop?()
-    }
-
-    private func performReload() {
-        if let pageActions {
-            pageActions.reload()
-        } else {
-            reloadOrStop?()
-        }
-    }
-
-    private func performReloadFromOrigin() {
-        pageActions?.reloadFromOrigin()
-    }
-
-    private func clearCookiesAndReload() async {
-        await pageActions?.clearSiteData(.siteData)
     }
 }

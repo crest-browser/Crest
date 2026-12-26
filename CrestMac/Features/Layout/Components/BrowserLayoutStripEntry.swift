@@ -2,8 +2,9 @@ import SwiftUI
 
 /// One entry of the open tabs across a bar, at the width the strip's fit
 /// gives it: a tab's chip; a folder's heading on a band of its colour, which
-/// its tabs follow on the band while it stands open, a folder inside on its
-/// own band; or a split's outline. A hairline stands between two resting
+/// its tabs follow on the band, all of them while it stands open and those it
+/// keeps while it is closed, a folder inside on its own band; or a split's
+/// outline. A hairline stands between two resting
 /// tabs. Each is a row of the window's shared carry: while a lift
 /// passes or leaves the strip, the chips step aside as the core places them
 /// and a band reaches over the room they make; a chip the lift aims at the
@@ -54,7 +55,7 @@ struct BrowserLayoutStripEntry: View {
             } else {
                 BrowserLayoutTabChip(
                     model: model, space: space, row: item.row, isRail: false, glidesSelection: glidesSelection,
-                    showsTitle: fit.showsTitles, opensInRow: true, willClose: willClose
+                    showsTitle: fit.showsTitles, item: item, willClose: willClose
                 )
                 .frame(width: fit.share)
                 .onHover { hover.pointer(isOver: $0, chip: item.row.id) }
@@ -85,7 +86,7 @@ struct BrowserLayoutStripEntry: View {
                     highlight: highlight, cornerRadius: BrowserLayoutPlan.chipRadius,
                     glide: CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), namesLitPart: false
                 )
-                .frame(minWidth: BrowserSidebarTabDrop.partsReach, maxWidth: .infinity)
+                .frame(minWidth: CGFloat(DesignLayout.sidebarDropPartsReach), maxWidth: .infinity)
                 .frame(height: BrowserLayoutGrid.plateHeight)
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
@@ -98,18 +99,20 @@ struct BrowserLayoutStripEntry: View {
     /// Whether this entry is, or holds on its band, the chip whose parts the
     /// lift lights.
     private var showsParts: Bool {
-        guard let rowID = holder?.state.tabDropHighlight?.rowID.rowID else { return false }
+        guard let rowID = holder?.state.picture.tabDropHighlight?.rowID.rowID else { return false }
         return item.holds(rowID)
     }
 
-    /// The folder's heading on its band, and its tabs after it while it
-    /// stands open, each growing in from 80% as it opens.
+    /// The folder's heading on its band, and the tabs it shows after it,
+    /// each growing in from 80% as it comes.
     private var folder: some View {
         let headingWidth = fit.headingWidth(of: item.id)
+        let folder = space.folders.model(item.row.id)
+        let kind = folder?.kind ?? .folder
         return HStack(spacing: BrowserLayoutPlan.gutter) {
             BrowserLayoutTabChip(
                 model: model, space: space, row: item.row, isRail: false, glidesSelection: glidesSelection,
-                showsTitle: fit.showsTitles, opensInRow: true, willClose: willClose
+                showsTitle: fit.showsTitles, item: item, willClose: willClose
             )
             .frame(width: headingWidth)
             // A closed folder takes a lift inside it, wearing the sidebar's
@@ -126,13 +129,14 @@ struct BrowserLayoutStripEntry: View {
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, item.isOpen ? CGFloat(fit.bandInset) : 0)
-        // Past the leading half of its heading, a lift over the band lands
-        // among what it shows.
+        .padding(.horizontal, item.leadsBand ? CGFloat(fit.bandInset) : 0)
+        // Past the leading half of its heading, or all of a closed folder's,
+        // which takes a lift inside it, a lift over the band lands among
+        // what it shows.
         .modifier(
-            item.isOpen
+            item.leadsBand
                 ? BrowserLayoutStripZone.band(
-                    of: item.id, leadingInset: CGFloat(fit.bandInset) + headingWidth / 2)
+                    of: item.id, leadingInset: CGFloat(fit.bandInset) + headingWidth / (item.isOpen ? 2 : 1))
                 : .nowhere
         )
         // The band keeps to the chips' height, as every piece keeps to its
@@ -140,19 +144,30 @@ struct BrowserLayoutStripEntry: View {
         // corners.
         .modifier(
             BrowserFolderHighlightSurface(
-                color: space.folders.model(item.row.id)?.displayColor ?? .folderDefault,
+                color: folder?.displayColor ?? .folderDefault,
                 intensity: space.settings.look.folderColorIntensity,
-                textColorMode: space.settings.look.shownTextColorMode,
+                textColorMode: space.settings.look.textColorMode,
                 showsFill: true,
-                showsBorders: BrowserDeviceAppearanceStore.shared[keyPath: BrowserFolderKind.folder.showsBorders],
+                showsBorders: BrowserDeviceAppearanceStore.shared[keyPath: kind.showsBorders],
                 insetsSurface: false, outset: holder?.reach(ofBand: itemID) ?? EdgeInsets(),
                 cornerRadius: BrowserLayoutPlan.chipRadius)
         )
+        // Opened inside a closed folder only lasts while that folder stays
+        // closed around it.
+        .onChange(of: item.isInClosedFolder, initial: true) { _, isInside in
+            guard !isInside else { return }
+            let visibility = model.sidebarInteraction.collapsedFolderVisibility(
+                for: BrowserFolderRuntimeAssignment(folderID: item.id, spaceID: space.id, profileID: space.profileID))
+            guard visibility.state.isOpenInClosedFolder else { return }
+            visibility.state.closedFolderAroundOpened()
+        }
         // The folder, band and all, is the row a lift of it carries.
         .modifier(BrowserLayoutStripRow.band(item.row))
-        .animation(.spring(CrestMotion.selectionGlideSpring).unlessReducingMotion(reduceMotion), value: item.isOpen)
+        .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: item.isOpen)
         .animation(
-            Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion),
-            value: holder?.reach(ofBand: itemID))
+            CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: item.items.map(\.id)
+        )
+        .animation(
+            CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: holder?.reach(ofBand: itemID))
     }
 }

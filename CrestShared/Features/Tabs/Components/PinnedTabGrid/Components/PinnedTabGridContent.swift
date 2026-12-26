@@ -1,9 +1,6 @@
 import SwiftUI
 
 struct PinnedTabGridContent: View {
-    /// The width of the drop target that trails the last pinned tile.
-    private static let trailingTargetWidth = CrestSpacing.extraLarge
-
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
     let grid: PinnedTabGrid
 
@@ -12,8 +9,7 @@ struct PinnedTabGridContent: View {
     @State private var renamingAssignment: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
     @State private var draftTitle = ""
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
-    private var pinColumns: Int { BrowserDeviceAppearanceStore.shared.pinColumns }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     private var tabs: [TabStateModel] { grid.tabs }
     private var assignment: BrowserSpaceRuntimeAssignment { grid.assignment }
@@ -64,15 +60,6 @@ struct PinnedTabGridContent: View {
         )
         .environment(\.browserInteractionCapabilities, capabilities)
         .crestCollectionMotion(ids: tabs.map(\.id))
-        .overlay(alignment: .trailing) {
-            if reorderContext != nil, let dragState = grid.dragState, dragState.item != nil {
-                Color.clear
-                    .frame(width: Self.trailingTargetWidth)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(.rect)
-                    .accessibilityHidden(true)
-            }
-        }
         .alert("Rename Tab", isPresented: isRenamingBinding) {
             TextField("Tab Name", text: $draftTitle)
                 .accessibilityIdentifier("tab-rename-field")
@@ -144,17 +131,11 @@ struct PinnedTabGridContent: View {
         var value =
             (reorderContext?.state.pinnedLayout(ids: ids, in: assignment) ?? BrowserPinnedTabReorderLayout(ids: ids))
             .applyingPreferences(width: BrowserChromeLayout.sidebarIdealWidth, touch: capabilities.supportsTouch)
-        value.preferredColumns = min(max(pinColumns, 0), 6)
+        value.preferredColumns = BrowserDeviceAppearanceStore.shared.pinLayout.preferredColumns
         value.fillsLastRow = BrowserDeviceAppearanceStore.shared.pinsFillRow
         value.tabScale = tabScale
         value.tileHeight = BrowserSidebarDensity(tabScale).pinHeight(touch: capabilities.supportsTouch)
         value.tileSpacing = BrowserSidebarDensity.current.pinSpacing
-        // A piece with no room for another pin opens no place for a tab
-        // carried from elsewhere; dropped there, it is refused.
-        let carriesPin = value.liftedID.map(ids.contains) ?? false
-        if value.insertionIndex != nil, !carriesPin, browser?.pinnedTabsAreFull(in: grid.context?.space) == true {
-            value.insertionIndex = nil
-        }
         return arrangement.arranging(value)
     }
 

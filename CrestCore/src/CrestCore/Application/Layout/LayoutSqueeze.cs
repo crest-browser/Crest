@@ -12,6 +12,9 @@ internal sealed class LayoutSqueeze {
     /// Stays in view whatever room is left, however narrow it draws.
     public static readonly LayoutSqueeze Keeps = new(vanishesFirst: false, offersMenuRow: false);
 
+    /// Stays in view at its own width, as what the system draws does.
+    public static readonly LayoutSqueeze Stands = new(vanishesFirst: false, offersMenuRow: false, keepsWidth: true);
+
     /// Empty room, which a row gives up before anything else.
     public static readonly LayoutSqueeze Vanishes = new(vanishesFirst: true, offersMenuRow: false);
 
@@ -32,13 +35,18 @@ internal sealed class LayoutSqueeze {
     /// Whether, folded, it stands in the row's More menu.
     public bool OffersMenuRow { get; }
 
+    /// Whether it keeps its width where the layout editor narrows even the
+    /// buttons of a row that holds more than fits.
+    public bool KeepsWidth { get; }
+
     #endregion
 
     #region Constructors
 
-    private LayoutSqueeze(bool vanishesFirst, bool offersMenuRow) {
+    private LayoutSqueeze(bool vanishesFirst, bool offersMenuRow, bool keepsWidth = false) {
         VanishesFirst = vanishesFirst;
         OffersMenuRow = offersMenuRow;
+        KeepsWidth = keepsWidth;
     }
 
     #endregion

@@ -4,11 +4,12 @@ import SwiftUI
 
 // MARK: - Types
 
-/// A page of Site Controls a command asked to show for one page.
+/// Site Controls a command asked to show for one page.
 struct BrowserSiteControlsRequest: Equatable {
     /// The page whose Site Controls open.
     let page: ObjectIdentifier
-    let destination: SiteControlsPage
+    /// The page of Site Controls they open on, or nil for their root.
+    let destination: SiteControlsPage?
     /// Tells two requests for the same page apart, so asking again opens it
     /// again.
     let id = UUID()
@@ -46,11 +47,29 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var revealsSidebarOverFullscreenPageStorage = false
+    /// Whether the window is on its way out of full screen, until its toolbar
+    /// shows again. AppKit closes every popover a window shows as its toolbar
+    /// does, so none opens on its own before then.
+    var isLeavingFullScreen: Bool {
+        get { observed(\.isLeavingFullScreenStorage, as: \.isLeavingFullScreen) }
+        set { publish(newValue, into: \.isLeavingFullScreenStorage, as: \.isLeavingFullScreen) }
+    }
+    @ObservationIgnored private var isLeavingFullScreenStorage = false
     private(set) var commandPaletteMode: BrowserCommandPaletteMode? {
         get { observed(\.commandPaletteModeStorage, as: \.commandPaletteMode) }
         set { publish(newValue, into: \.commandPaletteModeStorage, as: \.commandPaletteMode) }
     }
     @ObservationIgnored private var commandPaletteModeStorage: BrowserCommandPaletteMode?
+    /// Where the address field stands in a bar of the window.
+    let addressFieldPlace = BrowserLayoutFieldPlace()
+    /// Whether the palette was opened at the address field in its bar, rather
+    /// than over the window's middle. It stays as it opened, whatever hides
+    /// or comes out meanwhile.
+    private(set) var paletteStandsAtField: Bool {
+        get { observed(\.paletteStandsAtFieldStorage, as: \.paletteStandsAtField) }
+        set { publish(newValue, into: \.paletteStandsAtFieldStorage, as: \.paletteStandsAtField) }
+    }
+    @ObservationIgnored private var paletteStandsAtFieldStorage = false
     private(set) var addressFocusRequest = 0
     /// The page of Site Controls a command asked to show, such as Show QR
     /// Code, which the Site Controls of the page it names open on.
@@ -182,7 +201,7 @@ final class BrowserChromeState {
 
     func handleWebContentInteraction() {
         guard columnVisibility != .detailOnly || !isFloatingSidebarPresented else { return }
-        utilityPresentation.handleInteraction(.webContent)
+        utilityPresentation.dismiss()
     }
 
     // MARK: - Actions - Hiding Edges
@@ -236,6 +255,9 @@ final class BrowserChromeState {
     /// person types from now on until its field takes the keyboard.
     private func open(_ mode: BrowserCommandPaletteMode) {
         if commandPaletteMode != mode { BrowserCommandPaletteTypeahead.hold(in: NSApp.keyWindow) }
+        paletteStandsAtField =
+            mode.opensAtField(forNewTab: BrowserDeviceAppearanceStore.shared.address.opensNewTabAtField)
+            && addressFieldPlace.isInView(of: windowSize)
         commandPaletteMode = mode
     }
 
@@ -253,6 +275,12 @@ final class BrowserChromeState {
         startPageFocusRequest &+= 1
     }
 
+    /// Whether the palette is open at the address field of the bar along
+    /// `edge`, which it keeps out while it is.
+    func holdsPalette(along edge: LayoutEdge) -> Bool {
+        isCommandPalettePresented && paletteStandsAtField && addressFieldPlace.place?.edge == edge
+    }
+
     /// Asks the window to show its hidden sidebar for a moment, after a
     /// shortcut moved it to another Space.
     func requestSpaceShortcutSidebar() {
@@ -266,17 +294,24 @@ final class BrowserChromeState {
 
     // MARK: - Actions - Site Controls
 
-    /// Asks the Site Controls of `page` to open on `destination`.
-    func requestSiteControls(_ destination: SiteControlsPage, for page: BrowserPage) {
+    /// Asks the Site Controls of `page` to open on `destination`, or on their
+    /// root.
+    func requestSiteControls(_ destination: SiteControlsPage? = nil, for page: BrowserPage) {
         siteControlsRequest = BrowserSiteControlsRequest(page: ObjectIdentifier(page), destination: destination)
     }
 
-    /// The page of Site Controls asked for `page`, which only its Site
-    /// Controls take, once; nil when none was asked for it.
-    func takeSiteControlsRequest(for page: BrowserPage) -> SiteControlsPage? {
+    /// Whether a command asked for the Site Controls of `page` and they
+    /// haven't opened yet.
+    func asksForSiteControls(of page: BrowserPage) -> Bool {
+        siteControlsRequest?.page == ObjectIdentifier(page)
+    }
+
+    /// What a command asked of the Site Controls of `page`, which only they
+    /// take, once; nil when nothing was asked of them.
+    func takeSiteControlsRequest(for page: BrowserPage) -> BrowserSiteControlsRequest? {
         guard let request = siteControlsRequest, request.page == ObjectIdentifier(page) else { return nil }
         siteControlsRequest = nil
-        return request.destination
+        return request
     }
 
     // MARK: - Actions - Notices

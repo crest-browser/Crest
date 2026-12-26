@@ -3,8 +3,8 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// One entry of the open tabs across a bar: a tab's chip, a folder's heading
-/// with what its band shows while it stands open, or a split's outline round
-/// its tabs. Each says how many of its chips take an equal share of the
+/// with what its band shows after it, or a split's outline round its
+/// tabs. Each says how many of its chips take an equal share of the
 /// strip's room and how wide the rest of it draws.
 [ContractUnion]
 public abstract record LayoutStripEntry {
@@ -48,16 +48,15 @@ public sealed record LayoutStripTab : LayoutStripEntry {
     #endregion
 }
 
-/// The heading of the folder `Id`, `TitledWidth` wide with its name, and
-/// while it `IsOpen`, the band it opens on, which shows `Items` after it.
+/// The heading of the folder `Id`, `TitledWidth` wide with its name, and the
+/// band it leads, which shows `Items` after it: everything the folder holds
+/// while it `IsOpen`, or the tabs it keeps on screen while it is closed. A
+/// closed folder that keeps none is its heading alone.
 public sealed record LayoutStripFolder(Guid Id, double TitledWidth, bool IsOpen, IReadOnlyList<LayoutStripEntry> Items)
     : LayoutStripEntry {
     #region Variables
 
-    internal override int Shares => Shown.Sum(item => item.Shares);
-
-    /// What its band shows: its items while it stands open.
-    private IReadOnlyList<LayoutStripEntry> Shown => IsOpen ? Items : [];
+    internal override int Shares => Items.Sum(item => item.Shares);
 
     #endregion
 
@@ -65,14 +64,14 @@ public sealed record LayoutStripFolder(Guid Id, double TitledWidth, bool IsOpen,
 
     internal override double FixedWidth(bool showsTitles) {
         var heading = HeadingWidth(showsTitles);
-        if (!IsOpen) return heading;
+        if (!IsOpen && Items.Count == 0) return heading;
         var band = 2 * LayoutOpenTabs.BandInset;
-        if (Shown.Count == 0) return heading + band;
-        return heading + band + LayoutPieceKind.GapPoints + FixedWidth(Shown, showsTitles);
+        if (Items.Count == 0) return heading + band;
+        return heading + band + LayoutPieceKind.GapPoints + FixedWidth(Items, showsTitles);
     }
 
     internal override IEnumerable<LayoutStripHeading> Headings(bool showsTitles) =>
-        [new(Id, HeadingWidth(showsTitles)), .. Shown.SelectMany(item => item.Headings(showsTitles))];
+        [new(Id, HeadingWidth(showsTitles)), .. Items.SelectMany(item => item.Headings(showsTitles))];
 
     /// With titles, its name's width, as wide as a folder's heading gets at
     /// most; without, its symbol's.

@@ -20,11 +20,6 @@ struct BrowserTabPreviewPlacement {
 /// pictures it keeps. A card a finger held its row for shows over a scrim,
 /// as a Peek does, which a tap takes down.
 struct BrowserTabPreviewLayer: View {
-    // MARK: - Static Variables
-
-    /// How dark the ground under a held card is, as under a Peek.
-    private static let heldScrimOpacity = 0.34
-
     // MARK: - Variables
 
     let preview: BrowserTabPreviewState
@@ -36,6 +31,7 @@ struct BrowserTabPreviewLayer: View {
     let picture: (UUID) -> BrowserTabPreviewPicture?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.layoutDirection) private var layoutDirection
 
     // MARK: - Actions - Presentation
 
@@ -46,23 +42,27 @@ struct BrowserTabPreviewLayer: View {
             ZStack(alignment: .topLeading) {
                 if preview.shown?.isHeldByTouch == true {
                     BrowserTransientScrim(
-                        opacity: Self.heldScrimOpacity.scrimOpacity(reduceTransparency: reduceTransparency),
+                        opacity: CrestOpacity.peekScrim.scrimOpacity(reduceTransparency: reduceTransparency),
                         allowsDismissal: true, fadesIn: true, dismiss: preview.dismiss
                     )
                     .transition(.opacity.animation(CrestMotion.hover))
                 }
                 BrowserTabPreviewCardSlot(
                     preview: preview, bounds: bounds, opensTrailing: opensTrailing,
-                    edge: edge(bounds: bounds, opensTrailing: opensTrailing), picture: picture)
+                    edge: edge(bounds: bounds, opensTrailing: opensTrailing), readingDirection: layoutDirection,
+                    picture: picture)
                 if case .folder = preview.shown?.subject {
                     BrowserTabPreviewCardSlot(
                         preview: preview.inner, bounds: bounds, opensTrailing: opensTrailing,
                         edge: preview.cardFrame.map { opensTrailing ? $0.maxX - bounds.minX : $0.minX - bounds.minX },
-                        picture: picture)
+                        readingDirection: layoutDirection, picture: picture)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        // Rows say where they are from the window's left edge in every
+        // language, so the cards are placed from there too.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// Where the card that shows leans, in a layer at `bounds`: on the edge
@@ -95,8 +95,6 @@ private struct BrowserTabPreviewCardSlot: View {
     private static let estimatedCardSize = CGSize(width: BrowserTabPreviewSurface.width, height: 220)
     /// The widest a held card grows across a narrow window.
     private static let heldMaximumWidth: CGFloat = 360
-    /// How the card grows out of its row.
-    private static let opening = Spring(duration: 0.22, bounce: 0.12)
 
     // MARK: - Variables
 
@@ -108,6 +106,8 @@ private struct BrowserTabPreviewCardSlot: View {
     /// Where the card's near edge leans, in the layer, or nil to lean on the
     /// row's own edge.
     let edge: CGFloat?
+    /// Which way the window reads, which the card's own contents follow.
+    let readingDirection: LayoutDirection
     let picture: (UUID) -> BrowserTabPreviewPicture?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -120,6 +120,7 @@ private struct BrowserTabPreviewCardSlot: View {
             if let target = preview.shown, target.context.isCurrentAndUnlocked {
                 let placement = placement(of: target)
                 card(for: target)
+                    .environment(\.layoutDirection, readingDirection)
                     .environment(\.browserTabPreviewOpeningTime, openingTime)
                     .environment(\.browserTabPreviewCardWidth, width(of: target))
                     // A card on a touch shell leaves the keyboard down until
@@ -151,7 +152,7 @@ private struct BrowserTabPreviewCardSlot: View {
     /// How long the card takes to settle once it shows: the time its
     /// opening takes, or none where it only fades in.
     private var openingTime: Duration {
-        reduceMotion ? .zero : .seconds(Self.opening.settlingDuration)
+        reduceMotion ? .zero : .seconds(CrestMotion.tabPreviewSpring.settlingDuration)
     }
 
     /// The tab's card, or the folder's.
@@ -226,7 +227,7 @@ private struct BrowserTabPreviewCardSlot: View {
         let growth = AnyTransition.modifier(
             active: BrowserTabPreviewGrowth(progress: 0, anchor: placement.anchor, origin: placement.origin),
             identity: BrowserTabPreviewGrowth(progress: 1, anchor: placement.anchor, origin: placement.origin))
-        return .asymmetric(insertion: growth.combined(with: .opacity).animation(.spring(Self.opening)), removal: fade)
+        return .asymmetric(insertion: growth.combined(with: .opacity).animation(CrestMotion.tabPreview), removal: fade)
     }
 }
 

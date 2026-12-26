@@ -6,6 +6,10 @@ import SwiftUI
 /// plate, which glides from part to part. The lit part's name hangs on the
 /// cluster's side away from the row, where neither the cluster nor the
 /// carried tab covers it.
+///
+/// The parts stand from the cluster's left edge, so they are placed left to
+/// right in every language, while each picture and name reads in the ambient
+/// direction.
 struct BrowserSidebarTabDropCluster: View {
     // MARK: - Static Variables
 
@@ -20,6 +24,8 @@ struct BrowserSidebarTabDropCluster: View {
     let floating: BrowserSidebarTabDrop.Floating
     let reduceMotion: Bool
 
+    @Environment(\.layoutDirection) private var layoutDirection
+
     var body: some View {
         let ground = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         let plate = RoundedRectangle(cornerRadius: Self.cornerRadius - Self.partInset, style: .continuous)
@@ -31,12 +37,14 @@ struct BrowserSidebarTabDropCluster: View {
                 .animation(CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), value: highlight.lit)
             ForEach(Array(highlight.parts.enumerated()), id: \.offset) { index, part in
                 place(
-                    BrowserSidebarTabDropPartLabel(part: part, isLit: index == highlight.lit, isNamed: false),
+                    BrowserSidebarTabDropPartLabel(part: part, isLit: index == highlight.lit, isNamed: false)
+                        .environment(\.layoutDirection, layoutDirection),
                     at: index,
                     inset: 0)
             }
         }
         .frame(width: floating.frame.width, height: floating.frame.height, alignment: .topLeading)
+        .environment(\.layoutDirection, .leftToRight)
         .crestFloatingFlyoutStyle(in: ground)
         .crestElevation(.panel)
         .overlay(alignment: floating.namesAbove ? .bottom : .top) {

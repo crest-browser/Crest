@@ -22,7 +22,7 @@ struct BrowserLayoutPinsMenu: View {
         Menu {
             Group {
                 ForEach(pins) { tab in
-                    Button(tab.title, systemImage: folded.kind.symbol) {
+                    Button(tab.shownTitle, systemImage: folded.part.symbol) {
                         guard let assignment,
                             model.browser.presentedUnlockedSpace(
                                 matching: assignment, accessController: model.spaceAccess) != nil
@@ -34,7 +34,7 @@ struct BrowserLayoutPinsMenu: View {
             }
             .crestMenuActionLabelStyle()
         } label: {
-            Label(folded.title, systemImage: folded.kind.symbol)
+            Label(folded.title, systemImage: folded.part.symbol)
         }
         .disabled(pins.isEmpty)
     }
