@@ -16,16 +16,16 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
     /// The narrowest gap the tightest spacing leaves.
     public const double LeastGap = 2;
 
+    /// The gap between columns, and between two buttons of a side's row, where
+    /// a person arranges a window by touch.
+    public const double TouchGap = 4;
+
     /// How many columns the standard side holds.
     public const int StandardCount = 6;
 
     /// How many columns the narrowest sidebar holds: the window's buttons,
-    /// back, forward and reload.
+    /// the sidebar's own, and the group of back, forward and reload.
     public const int LeastSidebarCount = 5;
-
-    /// A column's width in the standard side at the standard spacing.
-    public const double DesignedColumn =
-        (LayoutEdge.StandardSideWidth - 2 * Inset - (StandardCount - 1) * DesignedGap) / StandardCount;
 
     #endregion
 
@@ -34,19 +34,8 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
     /// From one column's start to the next one's.
     public double Pitch => Column + Gap;
 
-    #endregion
-
-    #region Actions - Making
-
-    /// The columns `width` holds, `gap` apart.
-    public static LayoutGrid Across(double width, double gap) {
-        var usable = Math.Max(0, width - 2 * Inset);
-        var count = Math.Max(1, (int)Math.Round((usable + gap) / (DesignedColumn + gap), MidpointRounding.AwayFromZero));
-        return new(count, Math.Max(0, (usable - (count - 1) * gap) / count), gap);
-    }
-
-    /// The standard side's columns, `gap` apart.
-    public static LayoutGrid Standard(double gap) => Across(LayoutEdge.StandardSideWidth, gap);
+    /// The columns as a piece that stands on them is sized by them.
+    internal LayoutGridFacts Facts => new(Count, Gap, Pitch);
 
     #endregion
 
@@ -54,32 +43,6 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
 
     /// How wide `columns` columns stand, with the gaps between them.
     public double Span(int columns) => columns <= 0 ? 0 : columns * Column + (columns - 1) * Gap;
-
-    /// The fewest designed columns that reach `width`.
-    public static int Columns(double reaching, double gap) =>
-        Math.Max(1, (int)Math.Ceiling((reaching + gap - 0.5) / (DesignedColumn + gap)));
-
-    /// The narrowest width that still holds `columns` columns.
-    public static double Floor(int columns, double gap) =>
-        columns <= 0 ? 0 : Math.Ceiling(2 * Inset + (columns - 0.5) * (DesignedColumn + gap) - gap);
-
-    /// The width that holds `columns` designed columns exactly.
-    public static double Width(int columns, double gap) => Math.Ceiling(2 * Inset + columns * (DesignedColumn + gap) - gap);
-
-    /// The widths a side settles at with its columns `gap` apart, as a bar
-    /// settles at a whole number of rows: a rail one unit deep, then a wide
-    /// side at each count of columns from two that a wide side may hold.
-    public static IReadOnlyList<double> SideWidths(double gap) => [
-        LayoutEdge.RailMinimumWidth,
-        .. Enumerable.Range(2, LayoutPiece.MaximumBreadth * 2).Select(columns => Width(columns, gap))
-            .TakeWhile(width => width <= LayoutEdge.WideMaximumWidth).Where(width => width >= LayoutEdge.WideMinimumWidth)
-    ];
-
-    /// The width a side settles at nearest `width`, its columns `gap` apart,
-    /// or closed short of half a rail, where only a side that holds nothing
-    /// may stand.
-    public static double SettledSideWidth(double width, double gap) =>
-        !(width >= LayoutEdge.RailMinimumWidth / 2) ? 0 : SideWidths(gap).MinBy(settled => Math.Abs(settled - width));
 
     #endregion
 }

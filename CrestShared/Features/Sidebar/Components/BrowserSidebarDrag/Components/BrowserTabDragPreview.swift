@@ -75,7 +75,7 @@ struct BrowserTabDragPreview: View {
     }
 
     /// How the selected tab is drawn on this device.
-    private var selectedStyle: BrowserSelectedTabStyle {
+    private var selectedStyle: SelectedTabStyle {
         BrowserDeviceAppearanceStore.shared.tabs.selectedTabStyle
     }
 
@@ -111,13 +111,13 @@ struct BrowserTabDragPreview: View {
 /// changes values rather than the preview's structure.
 private struct BrowserTabDragPreviewTone: ViewModifier {
     /// The selected tab's style, or nil for any other tab.
-    let style: BrowserSelectedTabStyle?
+    let style: SelectedTabStyle?
 
     @Environment(\.deviceColorScheme) private var deviceColorScheme
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        let materialScheme = CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
+        let materialScheme = SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
         content
             .foregroundStyle(style?.foreground ?? Color.primary)
             .environment(\.spaceChromeForeground, nil)

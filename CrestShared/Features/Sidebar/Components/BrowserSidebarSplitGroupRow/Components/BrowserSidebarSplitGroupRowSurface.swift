@@ -12,20 +12,23 @@ struct BrowserSidebarSplitGroupRowSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity)
+            .padding(.leading, chevronReach)
             .contentShape(.rect)
+            .padding(.leading, -chevronReach)
             .modifier(
                 BrowserFolderSectionSurface(
                     color: configuration.tint ?? .folderDefault,
                     intensity: configuration.displayBranding?.folderColorIntensity ?? 0,
-                    textColorMode: configuration.displayBranding?.shownTextColorMode ?? .automatic,
+                    textColorMode: configuration.displayBranding?.textColorMode ?? .automatic,
                     depth: depth,
                     isSelected: isMultiSelected,
                     folderID: nil,
                     reorder: configuration.sidebarInteraction.sidebarReorderState,
-                    insetsSurface: false)
+                    insetsSurface: false,
+                    leadingReach: chevronReach)
             )
             .overlay {
-                if configuration.showsOneRow {
+                if configuration.isCompact {
                     BrowserSidebarTabDropZones(
                         state: configuration.sidebarInteraction.sidebarReorderState,
                         rowID: configuration.dragItem.rowID, depth: depth)
@@ -54,6 +57,13 @@ struct BrowserSidebarSplitGroupRowSurface: ViewModifier {
             .accessibilityLabel(
                 "Split View with \(configuration.members.count) tabs"
             )
+    }
+
+    /// How far in front of the surface the split takes a press: through the
+    /// room before it to the sidebar's edge, where the touch target of a
+    /// chevron that always shows starts.
+    private var chevronReach: CGFloat {
+        configuration.metrics.alwaysShowsChevron ? BrowserSidebarMetrics.layerInset : 0
     }
 
     private var isMultiSelected: Bool {

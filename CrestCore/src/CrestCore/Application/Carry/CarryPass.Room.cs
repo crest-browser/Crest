@@ -10,7 +10,8 @@ internal sealed partial class CarryPass {
     /// there. While the pointer is over the middle of a row it may land on,
     /// the gap stays beside that row, on the side the gap is on, so the row
     /// never moves out from under the pointer; a tab reached where its row
-    /// rests closes the gap instead, which brings the row back under it.
+    /// rests closes the gap instead, which brings the row back under it. A
+    /// list of cards keeps the place it opened until the carry leaves it.
     private void RefreshLayout() {
         if (layout is null) return;
         var next = layout.Holding(scene.Row(lift.Item.Row, lift.SpaceId)?.Frame ?? layout.SourceFrame);
@@ -20,14 +21,16 @@ internal sealed partial class CarryPass {
         List<CarryGrid> grids = [];
         foreach (var spaceId in gridSpaces) {
             if (TilesIn(spaceId) is not { } tiles) continue;
-            bool resizes = (spaceId == lift.SpaceId && !lift.Arrangement.GivesWay)
-                || (insertion?.SpaceId == spaceId && !insertion.Arrangement.GivesWay);
+            bool resizes = (spaceId == lift.SpaceId && lift.Arrangement.OpensTileSlot)
+                || (insertion?.SpaceId == spaceId && insertion.Arrangement.OpensTileSlot);
             grids.Add(new(tiles.Bounds, resizes ? Math.Max(tiles.EmptyHeight, tiles.Height) - tiles.Bounds.Height : 0));
         }
         next = next with { Grids = grids, Gap = null };
         var heldGapTarget = gapTarget;
         gapTarget = null;
-        if (refusal is not null) {
+        bool aimsAtCards = insertion?.Arrangement.HoldsCards == true || AimedCard is not null;
+        if (refusal is not null || aimsAtCards) {
+            if (refusal is null) gapTarget = insertion is not null ? target : KeptBeside(AimedCard, heldGapTarget);
             layout = next;
             return;
         }
@@ -54,6 +57,16 @@ internal sealed partial class CarryPass {
         }
         layout = next;
     }
+
+    /// The card the carry lands on, or null while it lands on none.
+    private CarryRow? AimedCard =>
+        target?.LandingRow is { } id && scene.Row(id, aimedSpaceId ?? lift.SpaceId) is { Arrangement.HoldsCards: true } card ? card : null;
+
+    /// The landing `held` open among the cards `card` stands among, or null
+    /// where it holds none there.
+    private static CarryTarget? KeptBeside(CarryRow? card, CarryTarget? held) =>
+        held?.Insertion is { } open && card is not null && open.Section == card.Section && open.SpaceId == card.SpaceId
+            && open.Holder == card.Holder ? held : null;
 
     /// Whether the open room at `gap` stands against `row`, which stands at
     /// `frame`, along their line: nearer either end of it than half the
@@ -137,7 +150,8 @@ internal sealed partial class CarryPass {
     private CarryTileLayout? TilesIn(Guid spaceId) {
         var column = spaceId == lift.SpaceId ? scene.Row(lift.Item.Row, spaceId)?.Frame ?? SourceFrame : ColumnFrame(spaceId);
         if (column.IsEmpty
-            || RestingZone(zone => zone.Tiles is not null && zone.Target.Section is not null, spaceId, column) is not { } zone
+            || RestingZone(zone => zone.Tiles is not null && zone.Target.Section is not null && zone.Arrangement.OpensTileSlot, spaceId,
+                column) is not { } zone
             || zone.Tiles is not { } tiles || zone.Target.Section is not { } section)
             return null;
         var ordered = scene.Run(section, spaceId, zone.Holder);
@@ -146,12 +160,27 @@ internal sealed partial class CarryPass {
         return new CarryTileLayout([.. ordered.Select(row => row.Key)], liftedIds, insertionIndex, tiles, zone.Frame, emptyHeight);
     }
 
+    /// The lists of `spaceId` drawn as cards, as the carry lays them out, each
+    /// where it stands once the lists above it make room.
+    private IReadOnlyList<CarryCards> CardsIn(Guid spaceId) {
+        List<CarryCards> result = [];
+        foreach (var zone in scene.Zones) {
+            if (!zone.Arrangement.HoldsCards || zone.Tiles is not { } tiles || zone.Target.Section is not { } section
+                || (zone.SpaceId is { } zoneSpaceId && zoneSpaceId != spaceId))
+                continue;
+            var bounds = layout?.Projected(zone.Frame, zone.Holder, zone.Arrangement, containsGap: false) ?? zone.Frame;
+            result.Add(new(zone, section, tiles, spaceId, scene.Run(section, spaceId, zone.Holder),
+                id => layout?.Hides(id) ?? hiddenRowIds.Contains(id), bounds, gapTarget?.Insertion));
+        }
+        return result;
+    }
+
     /// The tiles of `spaceId` a carried tab leaves out, those of the Space it
     /// left, and the slot it opens where it aims into the Space's tiles.
     private (IReadOnlySet<CarryRowId> Lifted, int? InsertionIndex) PinSlots(Guid spaceId) {
         if (!lift.Item.TakesTileSlot) return (new HashSet<CarryRowId>(), null);
         bool leaves = lift.SpaceId == spaceId;
-        int? insertionIndex = target?.Insertion is { } insertion && insertion.SpaceId == spaceId && !insertion.Arrangement.GivesWay
+        int? insertionIndex = target?.Insertion is { } insertion && insertion.SpaceId == spaceId && insertion.Arrangement.OpensTileSlot
             && refusal is null ? insertion.Index : null;
         if (!leaves) return (new HashSet<CarryRowId>(), insertionIndex);
         return (new HashSet<CarryRowId>(rowIds) { lift.Item.Row }, insertionIndex);

@@ -16,12 +16,6 @@ struct BrowserShellStageInsets: Equatable {
         let topTrailing: Bool
         let bottomLeading: Bool
         let bottomTrailing: Bool
-
-        /// Whether the bars stand over the side at the leading end, or the
-        /// trailing.
-        func reaches(leading: Bool) -> Bool {
-            leading ? topLeading || bottomLeading : topTrailing || bottomTrailing
-        }
     }
 
     // MARK: - Static Variables

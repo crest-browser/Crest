@@ -58,7 +58,7 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
         try? core.query(
             AimCarry(
                 workspaceID: workspaceID, windowID: windowID, lift: lift, scene: scene, pointer: CarryPoint(pointer),
-                contentMoved: contentMoved, rests: rests, previous: previous?.seed))
+                contentMoved: contentMoved, rests: rests, previous: previous))
     }
 
     // MARK: - Actions - Equality

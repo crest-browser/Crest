@@ -5,13 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// How the journal resolves two versions of one record: whole records by
 /// version, fields that carry their own clocks by the later clock, an explicit
 /// deletion over any edit, and the more durable placement when neither moved
 /// the tab. Two devices that merge each other's records hold the same ones.
-public sealed partial class BrowserContractsTests {
+public sealed class JournalMergeContractTests {
     #region Actions - Tests
 
     [Fact]
@@ -188,6 +191,23 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(300, Unix(journal.Value(SyncRecordKind.Tab, Fixed(102))!["lastActivatedAt"]), precision: 6);
     }
 
+    /// A visit another device sends after its Space's retention let it go is
+    /// deleted for every device instead of coming back.
+    [Fact]
+    public void AVisitPastItsRetentionCannotReturnFromTheCloud() {
+        var (space, visit) = (Fixed(1_751), Fixed(1_752));
+        var session = SessionKeepingRecords(space, visit, Fixed(1_753), DataRetention.ThirtyDays);
+        var remote = new JournalUnderTest(Fixed(1_754));
+        remote.Stage(session);
+        FirstSpace(session)["history"] = new JsonArray();
+        using var device = new SyncingDevice(session, Fixed(1_755));
+
+        device.Merge(remote.Records);
+
+        Assert.Empty(Ids(SpaceIn(device.Session, space)!["history"]));
+        Assert.Equal(SyncDeletionReason.Retention.Name, DeletionReason(device, SyncRecordKind.History, visit));
+    }
+
     [Fact]
     public void TwoDevicesConvergeAfterConcurrentRenames() {
         var baseline = OneSpaceSession();
@@ -259,35 +279,17 @@ public sealed partial class BrowserContractsTests {
         JsonArray Built() => new IncomingSyncRecords(cloud).Batch();
         JsonArray Parsed() => JsonNode.Parse(Built().ToJsonString())!.AsArray();
         UploadedRecord[] uploaded = [.. cloud.Select(record => new UploadedRecord(new(record.Kind, record.Id), record.Version))];
-        var canonical = Canonical(session);
+        var canonical = StoredSessionCodec.DecodeSession(session);
 
         foreach (var update in new Func<JsonArray, NativeSyncJournal>[] {
             records => local.Journal.Merge(records, At(1_000)),
             records => local.Journal.Replace(records),
-            records => local.Journal.Overwrite(canonical.DeepClone().AsObject(), records, At(1_000)),
+            records => local.Journal.Overwrite(canonical, records, At(1_000)),
             records => local.Journal.Merge(records, At(1_000)).Acknowledge(uploaded),
-            records => local.Journal.Replace(records).Stage(canonical.DeepClone().AsObject(), SyncDeletionReason.Superseded, At(1_000))
+            records => local.Journal.Replace(records).Stage(canonical, SyncDeletionReason.Superseded, At(1_000))
         }) {
             Assert.Equal(update(Parsed()).Read(), update(Built()).Read());
         }
-    }
-
-    #endregion
-
-    #region Actions - Fixtures
-
-    /// Merges `first` then `second` into one journal and `second` then `first`
-    /// into another, asserts both hold the same records, and answers the value
-    /// they resolved for the record of `kind` with identity `id`.
-    private static JsonObject ConvergedValue(SyncRecordKind kind, Guid id, JsonObject first, JsonObject second) {
-        var forward = new JournalUnderTest(Fixed(9_001));
-        var backward = new JournalUnderTest(Fixed(9_002));
-        forward.Merge(first);
-        forward.Merge(second);
-        backward.Merge(second);
-        backward.Merge(first);
-        AssertSameRecords(forward, backward);
-        return forward.Value(kind, id)!;
     }
 
     #endregion

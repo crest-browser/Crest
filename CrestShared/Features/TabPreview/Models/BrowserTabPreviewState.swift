@@ -28,15 +28,15 @@ final class BrowserTabPreviewState {
     // MARK: - Static Variables
 
     /// How long a tab is rested on before its card shows, while no card does.
-    static let restDelay: Duration = .milliseconds(500)
+    static let restDelay = Duration.milliseconds(DesignMotion.previewRestMilliseconds)
     /// How long another tab is rested on, while a card shows, before the
     /// card moves to it.
-    static let moveDelay: Duration = .milliseconds(120)
+    static let moveDelay = Duration.milliseconds(DesignMotion.previewMoveMilliseconds)
     /// How long a tab the pointer crosses while heading for the card is
     /// rested on before the card moves to it.
-    static let aimDelay: Duration = .milliseconds(350)
+    static let aimDelay = Duration.milliseconds(DesignMotion.previewAimMilliseconds)
     /// How long a card stays after the pointer leaves its tab and the card.
-    static let leaveDelay: Duration = .milliseconds(150)
+    static let leaveDelay = Duration.milliseconds(DesignMotion.previewLeaveMilliseconds)
     /// How often a tab whose row the pointer isn't on yet looks again for the
     /// pointer coming onto it, at first.
     static let pointerCheckInterval: Duration = .milliseconds(100)

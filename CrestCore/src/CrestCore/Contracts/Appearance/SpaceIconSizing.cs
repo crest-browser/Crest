@@ -1,15 +1,14 @@
 namespace CrestCore.Contracts;
 
 /// How the Space switcher sizes its Spaces: fitted to the strip it stands in,
-/// or at the scale the person set, as the Mac's `BrowserSpaceIconSizing`.
-/// Look and Feel offers it as a switch, so it has no title. The device store
-/// spells a sizing as its `Name`, so a name never changes, and a sizing
-/// travels as its index in `All`, so `All` is append-only.
+/// or at the scale the person set. The device store spells a sizing as its `Name`, so a name
+/// never changes, and a sizing travels as its index in `All`, so `All` is
+/// append-only.
 public sealed class SpaceIconSizing {
     #region Static Variables
 
-    public static readonly SpaceIconSizing Automatic = new(name: "automatic", fitsStrip: true);
-    public static readonly SpaceIconSizing Manual = new(name: "manual", fitsStrip: false);
+    public static readonly SpaceIconSizing Automatic = new(name: "automatic", title: "Fit", fitsStrip: true);
+    public static readonly SpaceIconSizing Manual = new(name: "manual", title: "Fixed Size", fitsStrip: false);
 
     public static IReadOnlyList<SpaceIconSizing> All { get; } = [Automatic, Manual];
 
@@ -23,6 +22,10 @@ public sealed class SpaceIconSizing {
 
     public string Name { get; }
 
+    /// What the sizing is called where the layout editor offers it.
+    [Localized]
+    public string Title { get; }
+
     /// Whether the switcher works its scale out from the strip's width,
     /// rather than keeping the Space icon scale the person set.
     public bool FitsStrip { get; }
@@ -31,8 +34,9 @@ public sealed class SpaceIconSizing {
 
     #region Constructors
 
-    private SpaceIconSizing(string name, bool fitsStrip) {
+    private SpaceIconSizing(string name, string title, bool fitsStrip) {
         Name = name;
+        Title = title;
         FitsStrip = fitsStrip;
     }
 

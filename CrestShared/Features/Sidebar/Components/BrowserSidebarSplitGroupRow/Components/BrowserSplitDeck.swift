@@ -10,6 +10,10 @@ struct BrowserSplitDeck: View {
     /// How many cards the deck shows at most.
     static let cardLimit = 3
 
+    /// How large a page's symbol draws of its card, where it has no icon of
+    /// its own.
+    private static let symbolShare: CGFloat = 0.85
+
     // MARK: - Variables
 
     /// The cards, from the back of the deck to its front.
@@ -48,6 +52,9 @@ struct BrowserSplitDeck: View {
                 let liftHeight = -glyphSize * 0.18
 
                 TabStateFaviconView(tab: member, favicons: favicons, profileID: profileID, size: glyphSize)
+                    // A symbol takes its card's size, and not that of the text
+                    // beside the deck, which grows with larger text.
+                    .font(.system(size: glyphSize * Self.symbolShare))
                     .padding(1)
                     .background { CrestSurfaceLayer(shape: Circle()) }
                     .overlay {

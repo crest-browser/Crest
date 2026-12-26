@@ -45,8 +45,7 @@ struct BrowserTabPreviewSource: ViewModifier {
     }
 
     private var isDragging: Bool {
-        guard let sidebarInteraction else { return false }
-        return sidebarInteraction.tabDragState.item != nil || sidebarInteraction.sidebarReorderState.hasLiftInFlight
+        sidebarInteraction?.sidebarReorderState.hasLiftInFlight == true
     }
 
     /// Whether the keyboard's focus, rather than the pointer, rests on the row.
@@ -87,12 +86,13 @@ struct BrowserTabPreviewSource: ViewModifier {
             .onDisappear { leave() }
     }
 
-    /// Whether the arrow keys moved a selection's focus onto the row. A plain
-    /// click focuses what it opens too, but the keys move the focus only
-    /// through a selection a Command- or Shift-click began.
+    /// Whether the arrow keys moved a selection's focus onto the row. A row
+    /// that joined the selection by a click or an accessibility action has its
+    /// focus too, with nothing resting on it once the pointer has gone.
     private func isKeyboardFocused(in context: BrowserSidebarListContext) -> Bool {
         let selection = context.browser.tabMultiSelection
-        return selection.isEngaged && selection.ownsKeyboardFocus && selection.focusedItem == subject.item
+        return selection.isEngaged && selection.ownsKeyboardFocus && selection.isFocusMovedByKeys
+            && selection.focusedItem == subject.item
     }
 
     // MARK: - Actions - Reporting

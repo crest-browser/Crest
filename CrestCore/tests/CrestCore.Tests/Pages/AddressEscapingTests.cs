@@ -8,7 +8,7 @@ namespace CrestCore.Tests;
 /// path, query or fragment cannot hold, never an escape the page spelled, so
 /// a saved, restored, imported or agent-loaded address reaches the site with
 /// the query the page asked for. The Apple platforms read addresses this way.
-public sealed partial class BrowserContractsTests {
+public sealed class AddressEscapingTests {
     [Theory]
     // What an engine leaves raw is escaped where it stands, and the page's
     // escapes stay as they are.

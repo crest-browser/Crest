@@ -12,12 +12,10 @@ import SwiftUI
 struct BrowserLayoutPinStrip: View {
     // MARK: - Variables
 
-    let model: BrowserRootModel
+    /// What the piece draws from, whose Space or swipe it follows.
+    let pieces: BrowserLayoutPieceContext
     let piece: LayoutPiece
     let form: BrowserLayoutPieceForm
-    /// Whether the piece stands at its whole size, with a place for each pin
-    /// it has room for, as the layout editor draws it.
-    let showsPlaces: Bool
     /// How many rows the line stands in: both of a bar's where it takes
     /// them.
     var lines = 1
@@ -31,6 +29,13 @@ struct BrowserLayoutPinStrip: View {
     /// What the editor's picture of the tiles registers, apart from the
     /// window's sidebar, so they never stand in for the window's tiles.
     @State private var pictureInteraction = BrowserSidebarInteractionState.detached()
+    @State private var reaches = BrowserLayoutAnswers<MeasureReach>(capacity: 8)
+
+    private var model: BrowserRootModel { pieces.model }
+
+    /// Whether the piece stands at its whole size, with a place for each pin
+    /// it has room for, as the layout editor draws it.
+    private var showsPlaces: Bool { pieces.isInEditor }
 
     /// How many cells the piece holds, in all its rows.
     private var holds: Int { Int(piece.units) * lines }
@@ -44,8 +49,8 @@ struct BrowserLayoutPinStrip: View {
     // MARK: - Actions - Arrangement
 
     /// How the pins stand in a line in `form`: a cell each, as the line's
-    /// buttons are, `holds` of them over `lines` rows, at their whole size
-    /// while `showsPlaces`.
+    /// buttons are, `holds` of them over `lines` rows and no more than a
+    /// Space may pin, at their whole size while `showsPlaces`.
     static func arrangement(
         form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool, lines: Int = 1
     ) -> BrowserPinnedTabArrangement {
@@ -54,12 +59,13 @@ struct BrowserLayoutPinStrip: View {
             form.isAcross
             ? .init(
                 isAcross: true, tile: CGSize(width: grid.column, height: unit), spacing: grid.gap,
-                cornerRadius: BrowserLayoutPlan.plateRadius, lines: max(1, lines),
+                cornerRadius: BrowserLayoutPlan.chipRadius, lines: max(1, lines),
                 lineSpacing: BrowserLayoutPlan.barLineSpacing)
             : .init(
                 isAcross: false, tile: CGSize(width: unit, height: unit),
-                spacing: BrowserLayoutPlan.span(2) - 2 * unit, cornerRadius: BrowserLayoutPlan.plateRadius)
-        return BrowserPinnedTabArrangement(run: run, holds: holds, showsPlaces: showsPlaces)
+                spacing: BrowserLayoutPlan.span(2) - 2 * unit, cornerRadius: BrowserLayoutPlan.chipRadius)
+        return BrowserPinnedTabArrangement(
+            run: run, holds: min(holds, TabPlacement.pinnedCapacity), showsPlaces: showsPlaces)
     }
 
     private var arrangement: BrowserPinnedTabArrangement {
@@ -74,8 +80,9 @@ struct BrowserLayoutPinStrip: View {
         pins: Int, form: BrowserLayoutPieceForm, grid: BrowserLayoutGrid, holds: Int, showsPlaces: Bool,
         isLocked: Bool, carryingTab: Bool, aimingTab: Bool, lines: Int = 1
     ) -> Int {
-        arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
-            .cells(for: isLocked ? holds : pins, carryingTab: carryingTab, aimingTab: aimingTab)
+        let arrangement = arrangement(form: form, grid: grid, holds: holds, showsPlaces: showsPlaces, lines: lines)
+        return arrangement.cells(
+            for: isLocked ? arrangement.holds ?? 0 : pins, carryingTab: carryingTab, aimingTab: aimingTab)
     }
 
     /// How far `space`'s pins reach along the line, as the core measures
@@ -86,9 +93,8 @@ struct BrowserLayoutPinStrip: View {
             isLocked: model.spaceAccess.isLocked(space),
             carryingTab: interaction.carriesTab(into: space), aimingTab: interaction.aimsTab(into: space),
             lines: lines)
-        let reach = try? model.browser.core.query(
-            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells))
-        return CGFloat(reach ?? 0)
+        let query = MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: cells)
+        return CGFloat(reaches.answer(to: query, from: model.browser.core) ?? 0)
     }
 
     // MARK: - Actions - Presentation
@@ -99,19 +105,21 @@ struct BrowserLayoutPinStrip: View {
     /// other's; down a rail, a rail's width apart. At rest the shown Space's
     /// fill the room, which a narrow row may squeeze, and scroll.
     var body: some View {
-        let sample = showsPlaces ? nil : model.layoutSwipe.sample
+        let swipe = pieces.swipe
+        let sample = swipe?.sample
         let pages = form.isAcross && sample != nil
         let step =
             form.isAcross
             ? (sample.flatMap { model.browser.spaceModel($0.leadingID) }.map(reach(of:)) ?? 0) + grid.gap
             : BrowserLayoutPlan.unit
-        BrowserLayoutSpacePages(model: model, follows: !showsPlaces, step: step) { space, isShown in
+        BrowserLayoutSpacePages(browser: model.browser, space: pieces.space, swipe: swipe, step: step) {
+            space, isShown in
             pins(of: space, isShown: isShown)
                 .frame(width: pages ? reach(of: space) : nil, alignment: .leading)
         }
         .frame(minWidth: pages ? 0 : nil, maxWidth: pages ? .infinity : nil, alignment: .topLeading)
         .modifier(
-            BrowserLayoutSpacePageEnds(travel: model.layoutSwipe.travel, softens: sample != nil && !reduceMotion))
+            BrowserLayoutSpacePageEnds(travel: swipe?.travel ?? 0, softens: sample != nil && !reduceMotion))
     }
 
     /// `space`'s pins in their line, or, while the Space is locked, the
@@ -162,7 +170,7 @@ struct BrowserLayoutPinStrip: View {
         // one carried anywhere else.
         arrangement.opensPlace =
             !showsPlaces && pins > 0 && pins < holds && interaction.aimsTab(into: context.space)
-        let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.plateRadius
+        let cornerRadius = arrangement.run?.cornerRadius ?? BrowserLayoutPlan.chipRadius
         // The selection the Space's list moves between its rows and these
         // tiles, over the window, while it leads them; without the list, the
         // strip moves it.
@@ -237,7 +245,7 @@ private struct BrowserLayoutPinSurfaces: View {
     /// tile lies where it `places` it.
     private func surface(
         of tile: BrowserSidebarTileUnderlay.Tile, in proxy: GeometryProxy, isSelected: Bool,
-        appearance: BrowserTabAppearance, places: Bool = true
+        appearance: TabAppearanceModel, places: Bool = true
     ) -> some View {
         let rect = proxy[tile.bounds].mirrored(in: proxy.size.width, reading: layoutDirection)
         return Color.clear

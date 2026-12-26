@@ -65,10 +65,11 @@ struct BrowserPinnedTabReorderLayout: Equatable {
         return preferredColumns == 0 ? min(max(automaticCapacity, 1), 6) : min(max(preferredColumns, 1), 6)
     }
 
-    /// The most pins the piece holds, or nil where it holds any number.
+    /// The most pins the piece holds, no more than a Space may pin, or nil
+    /// where it holds any number.
     var capacity: Int? {
         guard let holds, holds > 0 else { return nil }
-        return run == nil ? holds * rowCapacity : holds
+        return min(run == nil ? holds * rowCapacity : holds, TabPlacement.pinnedCapacity)
     }
 
     /// How many places the tiles stand in: one for each, and while the piece
@@ -150,9 +151,9 @@ struct BrowserPinnedTabReorderLayout: Equatable {
         var value = self
         value.availableWidth = width.isFinite ? max(0, width) : BrowserChromeLayout.sidebarIdealWidth
         let appearance = BrowserDeviceAppearanceStore.shared
-        value.preferredColumns = min(max(appearance.pinColumns, 0), 6)
+        value.preferredColumns = appearance.pinLayout.preferredColumns
         value.fillsLastRow = appearance.pinsFillRow
-        let scale = appearance.tabScale
+        let scale = appearance.tabSize
         value.tabScale = scale
         value.tileHeight = BrowserSidebarDensity(scale).pinHeight(touch: touch)
         value.tileSpacing = BrowserSidebarDensity(scale, spacing: appearance.sidebarSpacing).pinSpacing

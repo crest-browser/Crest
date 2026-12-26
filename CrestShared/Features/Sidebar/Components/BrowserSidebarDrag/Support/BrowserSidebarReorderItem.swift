@@ -24,6 +24,14 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
 
     var selection: BrowserCapturedSelection? { dragged.selection }
 
+    /// How many tabs a lift of several picked rows carries, or one for a row by
+    /// itself.
+    var carriedCount: Int {
+        let rows = selectionRowIDs.count
+        guard let selection, rows > 1 else { return 1 }
+        return max(rows, selection.ids.count)
+    }
+
     var selectionRowIDs: Set<BrowserSidebarReorderItemID> {
         guard let selection else { return [id] }
         let members = Dictionary(uniqueKeysWithValues: selection.members.map { ($0.id, $0) })
