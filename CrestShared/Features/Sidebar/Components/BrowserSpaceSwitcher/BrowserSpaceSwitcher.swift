@@ -27,6 +27,6 @@ struct BrowserSpaceSwitcher: View {
             selectSpace: selectSpace
         )
         // Icons and dots cross-fade, and the switcher eases to its new width.
-        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.spaceIcons)
+        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.shownSpaceIcons)
     }
 }

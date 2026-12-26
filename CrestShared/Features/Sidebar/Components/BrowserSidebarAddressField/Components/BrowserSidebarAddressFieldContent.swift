@@ -15,9 +15,6 @@ struct BrowserSidebarAddressFieldContent<
     private let heldButton: (BrowserAddressHeldButtons.Button) -> HeldButton
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Whether the pointer is over the field, which brings out the buttons it
-    /// holds on hover.
-    @State private var isHovering = false
 
     init(
         configuration: BrowserSidebarAddressFieldConfiguration,
@@ -45,6 +42,14 @@ struct BrowserSidebarAddressFieldContent<
                 BrowserAddressSwap(swapID: configuration.swapID) { leadingControl }
             }
 
+            // The address starts with what a person reads first, the site,
+            // so it moves over for the buttons here rather than going under
+            // them.
+            if !held.leadingFloating.isEmpty {
+                heldRow(held.leadingFloating)
+                    .transition(.opacity)
+            }
+
             BrowserAddressContent(
                 text: configuration.text,
                 isEditing: configuration.isEditing,
@@ -58,6 +63,7 @@ struct BrowserSidebarAddressFieldContent<
                 summaryAccessibilityIdentifier: configuration
                     .addressDisplayAccessibilityIdentifier,
                 prompt: configuration.prompt,
+                promptSymbol: configuration.promptSymbol,
                 swapID: configuration.swapID,
                 display: BrowserDeviceAppearanceStore.shared.address.display,
                 submit: configuration.submit
@@ -66,18 +72,10 @@ struct BrowserSidebarAddressFieldContent<
                 BrowserSidebarTrailingControlClearance(
                     width: BrowserAddressHeldButtons.width(
                         of: held.trailingFloating, spacing: configuration.metrics.accessorySpacing),
-                    isActive: showsFloating,
-                    leadingWidth: BrowserAddressHeldButtons.width(
-                        of: held.leadingFloating, spacing: configuration.metrics.accessorySpacing))
+                    isActive: !held.trailingFloating.isEmpty)
             )
-            .overlay(alignment: .leading) {
-                if showsFloating, !held.leadingFloating.isEmpty {
-                    heldRow(held.leadingFloating)
-                        .transition(.opacity)
-                }
-            }
             .overlay(alignment: .trailing) {
-                if showsFloating, !held.trailingFloating.isEmpty {
+                if !held.trailingFloating.isEmpty {
                     heldRow(held.trailingFloating)
                         .transition(.opacity)
                 }
@@ -102,10 +100,6 @@ struct BrowserSidebarAddressFieldContent<
                 heldRow(held.trailingKept)
             }
         }
-        .onHover { hovering in
-            guard held.floats else { return }
-            withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) { isHovering = hovering }
-        }
         // The site's controls can follow the Space a moment later, once its
         // page is ready. They pop with the address's timing, and it moves
         // aside for them as smoothly.
@@ -118,12 +112,6 @@ struct BrowserSidebarAddressFieldContent<
     private var siteControlsAnimation: Animation? {
         let animation = configuration.hasActiveSite ? CrestMotion.addressSwapIn : CrestMotion.addressSwapOut
         return animation.unlessReducingMotion(reduceMotion)
-    }
-
-    /// Whether the buttons held on hover show: while the pointer is over
-    /// the field and it isn't being edited.
-    private var showsFloating: Bool {
-        isHovering && !configuration.isEditing.wrappedValue && configuration.heldButtons.floats
     }
 
     private func heldRow(_ buttons: [BrowserAddressHeldButtons.Button]) -> some View {

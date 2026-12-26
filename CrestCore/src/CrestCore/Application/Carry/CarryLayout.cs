@@ -25,8 +25,7 @@ public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, G
 
     /// Where the open room stands once the rows around it settle, or null
     /// while it opens none.
-    [Resolved]
-    public LayoutFrame? GapFrame => Gap is { } gap
+    internal LayoutFrame? GapFrame => Gap is { } gap
         ? gap.Arrangement.Axis.Placed(gap.Frame, Resting(gap.Arrangement.Axis.Start(gap.Frame), gap.Frame, gap.Holder, gap.Arrangement.Axis),
             GapLength)
         : null;
@@ -48,6 +47,19 @@ public sealed record CarryLayout(CarryRowId SourceId, LayoutFrame SourceFrame, G
 
     /// The layout with the lifted row at `source`.
     internal CarryLayout Holding(LayoutFrame source) => this with { SourceFrame = source };
+
+    #endregion
+
+    #region Actions - Reflecting
+
+    /// The layout as `CarryScene.Reflected` turns the scene it was laid out
+    /// over. Its own inverse.
+    internal CarryLayout Reflected() => this with {
+        SourceFrame = SourceFrame.Reflected(),
+        Gap = Gap is { } gap ? gap with { Frame = gap.Frame.Reflected() } : null,
+        Grids = [.. Grids.Select(grid => grid with { Frame = grid.Frame.Reflected() })],
+        Removed = [.. Removed.Select(row => row with { Frame = row.Frame.Reflected() })],
+    };
 
     #endregion
 

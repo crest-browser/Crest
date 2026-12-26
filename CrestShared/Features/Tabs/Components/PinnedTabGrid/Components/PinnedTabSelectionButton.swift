@@ -8,10 +8,11 @@ struct PinnedTabSelectionButton: View {
     let profileID: UUID
     let isSelected: Bool
     let isLoaded: Bool
-    let siteTheme: BrowserTabIconAccent?
+    let siteTheme: TabIconAccent?
     let select: () -> Void
     var isMultiSelected = false
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the tile belongs to.
+    var ownAccent: BrandColor? = nil
     /// The tab's page, whose statuses dress the tile while they last.
     var statusSource: BrowserTabStatusSource? = nil
     let iconCustomization: BrowserIconCustomizationPresentation
@@ -23,8 +24,8 @@ struct PinnedTabSelectionButton: View {
     @Environment(\.browserPinnedTabArrangement) private var arrangement
     @State private var isHovering = false
     /// The colors the pin's favicon is seen in, once read from its image.
-    @State private var palette: BrowserFaviconPalette?
-    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    @State private var palette: FaviconPalette?
+    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
     private var favicon: FaviconAssets.Image? { tab.iconMode.showsFavicon ? favicons.icon(of: tab.id) : nil }
 
     /// What the tile draws of the selection: what the list that moves it
@@ -75,7 +76,7 @@ struct PinnedTabSelectionButton: View {
                         isSelected: look.drawsSurface,
                         isHovering: isHovering && !isLed || isMultiSelected,
                         isMultiSelected: isMultiSelected,
-                        branding: branding,
+                        ownAccent: ownAccent,
                         statusSource: statusSource
                     )
                 )

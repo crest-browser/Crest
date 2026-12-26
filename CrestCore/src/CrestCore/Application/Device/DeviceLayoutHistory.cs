@@ -2,66 +2,45 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// The changes made to the device's layout while the app runs, which Undo
-/// takes back and Redo makes again: each the layout it replaced and the
-/// settings it followed then, the latest last. A new change clears what was
-/// taken back. It lasts while the app runs and is never saved.
-internal sealed class DeviceLayoutHistory {
+/// The changes made to the window's layout while the app runs: each the
+/// layout it replaced and the settings it followed then.
+internal sealed class DeviceLayoutHistory : LayoutChangeHistory<DeviceLayoutHistory.Step> {
     #region Types
 
     /// How the layout stood before a change: the layout windows showed, and
     /// the settings an untouched one follows, which turning the layout round
     /// or resetting it changes too: whether the person kept the sidebar on
-    /// the window's right, and where the address bar stood.
-    internal sealed record Step(DeviceLayout Layout, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement);
+    /// the window's right, and where the address bar stood. `Look` is the
+    /// look the change gave the tabs and widgets, and null where it left them
+    /// alone.
+    internal sealed record Step(DeviceLayout Layout, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement, LookChange? Look = null);
 
-    #endregion
+    /// How the tabs and widgets looked before a change and how it left them.
+    internal sealed record LookChange(LayoutLook Before, LayoutLook After) {
+        #region Actions - Taking back
 
-    #region Static Variables
+        /// `now` with what the change altered as it was before. What it left
+        /// alone stays as the person has it since.
+        internal LayoutLook TakenBack(LayoutLook now) => new(
+            Before.OpenTabs == After.OpenTabs ? now.OpenTabs : Before.OpenTabs,
+            Before.Pins == After.Pins ? now.Pins : Before.Pins,
+            Before.Widgets == After.Widgets ? now.Widgets : Before.Widgets);
 
-    /// How many changes Undo goes back through.
-    private const int Limit = 50;
-
-    #endregion
-
-    #region Variables
-
-    /// How the layout stood before each change, the latest last.
-    private readonly List<Step> undoable = [];
-
-    /// How the layout stood before each Undo, the latest last.
-    private readonly List<Step> redoable = [];
-
-    /// Whether it holds a change to take back, and one to make again.
-    internal bool CanUndo => undoable.Count > 0;
-    internal bool CanRedo => redoable.Count > 0;
+        #endregion
+    }
 
     #endregion
 
     #region Actions - Recording
 
-    /// Notes a change made over `before`.
-    internal void Record(Step before) {
-        undoable.Add(before);
-        if (undoable.Count > Limit) undoable.RemoveAt(0);
-        redoable.Clear();
-    }
+    /// Turns every step round, as Settings turned the layout, so what Undo
+    /// puts back stands on the side the sidebar is on now.
+    internal void TurnRound() =>
+        Revise(step => step with { Layout = step.Layout.Mirrored(), SidebarOnRight = !step.SidebarOnRight });
 
-    /// How Undo puts the layout back in place of `shown`, which Redo then
-    /// makes again, or null when there is nothing to take back.
-    internal Step? Undo(Step shown) => Moved(undoable, redoable, shown);
-
-    /// How Redo puts the layout back in place of `shown`, which Undo then
-    /// takes back again, or null when there is nothing to make again.
-    internal Step? Redo(Step shown) => Moved(redoable, undoable, shown);
-
-    private static Step? Moved(List<Step> from, List<Step> to, Step shown) {
-        if (from.Count == 0) return null;
-        var step = from[^1];
-        from.RemoveAt(from.Count - 1);
-        to.Add(shown);
-        return step;
-    }
+    /// A step that leaves looks alone is answered by one that does too.
+    protected override Step Answer(Step step, Step shown) =>
+        shown with { Look = shown.Look is { Before: var now } && step.Look is { } change ? new(now, change.TakenBack(now)) : null };
 
     #endregion
 }

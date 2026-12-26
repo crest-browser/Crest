@@ -10,19 +10,19 @@ public sealed class LayoutEdge {
 
     /// The side where reading starts: left in a left-to-right language.
     public static readonly LayoutEdge Leading = new(name: "leading", title: "Left Sidebar", symbol: "sidebar.left", isSide: true,
-        inward: new(1, 0));
+        inward: new(1, 0), strip: (frame, depth) => frame.Leading(depth));
 
     /// The bar along the top of the window, between the sides.
     public static readonly LayoutEdge Top = new(name: "top", title: "Top Bar", symbol: "rectangle.topthird.inset.filled", isSide: false,
-        inward: new(0, 1));
+        inward: new(0, 1), strip: (frame, depth) => frame.Top(depth));
 
     /// The bar along the bottom of the window, between the sides.
     public static readonly LayoutEdge Bottom = new(name: "bottom", title: "Bottom Bar", symbol: "rectangle.bottomthird.inset.filled",
-        isSide: false, inward: new(0, -1));
+        isSide: false, inward: new(0, -1), strip: (frame, depth) => frame.Bottom(depth));
 
     /// The side where reading ends: right in a left-to-right language.
     public static readonly LayoutEdge Trailing = new(name: "trailing", title: "Right Sidebar", symbol: "sidebar.right", isSide: true,
-        inward: new(-1, 0));
+        inward: new(-1, 0), strip: (frame, depth) => frame.Trailing(depth));
 
     public static IReadOnlyList<LayoutEdge> All { get; } = [Leading, Top, Bottom, Trailing];
 
@@ -75,16 +75,20 @@ public sealed class LayoutEdge {
     /// a button there.
     public CarryPoint Inward { get; }
 
+    private readonly Func<LayoutFrame, double, LayoutFrame> strip;
+
     #endregion
 
     #region Constructors
 
-    private LayoutEdge(string name, string title, string symbol, bool isSide, CarryPoint inward) {
+    private LayoutEdge(string name, string title, string symbol, bool isSide, CarryPoint inward,
+        Func<LayoutFrame, double, LayoutFrame> strip) {
         Name = name;
         Title = title;
         Symbol = symbol;
         IsSide = isSide;
         Inward = inward;
+        this.strip = strip;
     }
 
     #endregion
@@ -115,6 +119,9 @@ public sealed class LayoutEdge {
 
     /// How deep a bar of `rows` rows stands: nothing where it has none.
     internal static double BarDepth(int rows) => rows <= 0 ? 0 : UnitDepth + (rows - 1) * BarRowPitch;
+
+    /// The part of `frame` that stands `depth` deep along the edge.
+    internal LayoutFrame Strip(LayoutFrame frame, double depth) => strip(frame, depth);
 
     /// Whether a side `width` points wide draws its pieces as a rail.
     public static bool IsRailWidth(double width) => width > 0 && width <= RailMaximumWidth;

@@ -2,14 +2,15 @@ import AppKit
 
 /// Owns hover across a surface over the window: the sidebar's full region,
 /// including its leading inset and, for a floating card, an exit margin over
-/// the page beside it, or a bar or side that hides until pointed at.
+/// the page beside it, a bar or side that hides until pointed at, or an
+/// address field holding buttons that do.
 ///
 /// Hover is the pointer resting on the region, held open for as long as
 /// something the surface opened is still in use: a menu started inside it, a
 /// popover or sheet it presented, an extension popup that took the keyboard
-/// from its window, a field of its own being typed into, or a drag of its edge
-/// that resizes it. A hold only keeps a hover the pointer started; it never
-/// reveals the surface on its own.
+/// from its window, a field of its own being typed into, a drag of its edge
+/// that resizes it, or a list of its own out over the page. A hold only keeps
+/// a hover the pointer started; it never reveals the surface on its own.
 ///
 /// A surface the pointer brought out comes all the way out before the pointer
 /// can let it go again, so a reveal never turns back halfway and a pointer
@@ -57,12 +58,13 @@ final class BrowserSurfaceHoverTrackingView: NSView {
         }
     }
 
-    /// Whether the surface's edge is being dragged to resize it. The drag
-    /// carries the pointer past the region as the surface follows it, and
-    /// holds the hover until the pointer lets go.
-    var isResizing = false {
+    /// Whether something of the surface's own that AppKit doesn't report
+    /// holds the hover: its edge being dragged to resize it, which carries
+    /// the pointer past the region as the surface follows it, or a list it
+    /// opened over the page.
+    var isHeld = false {
         didSet {
-            guard oldValue, !isResizing else { return }
+            guard oldValue, !isHeld else { return }
             beginHoldRelease()
         }
     }
@@ -139,7 +141,7 @@ final class BrowserSurfaceHoverTrackingView: NSView {
     }
 
     private var isHeldOpen: Bool {
-        isResizing
+        isHeld
             || !trackingMenus.isEmpty
             || !heldPopovers.allObjects.isEmpty
             || !heldWindows.allObjects.isEmpty

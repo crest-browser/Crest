@@ -86,12 +86,12 @@ struct BrowserLayoutStripZone: ViewModifier {
             } action: { measure in
                 guard let holder else { return }
                 guard let measure, !measure.frame.isEmpty else {
-                    holder.state.removeZone(for: id)
+                    holder.state.geometry.removeZone(for: id)
                     return
                 }
-                holder.state.register(
+                holder.state.geometry.register(
                     zone: holder.zone(measure.target, at: measure.frame), for: id, scrollRegionID: holder.id)
             }
-            .onDisappear { holder?.state.removeZone(for: id) }
+            .onDisappear { holder?.state.geometry.removeZone(for: id) }
     }
 }

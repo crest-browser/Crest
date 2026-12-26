@@ -16,12 +16,26 @@ internal sealed class LayoutSpaceSelector(LayoutPiece piece) : LayoutComponent(p
 
     #endregion
 
+    #region Variables
+
+    public override bool DrawsSpaceIcons => true;
+
+    #endregion
+
     #region Actions - Showing the Space
 
     /// Whether the field shows the Space's name beside its crest, standing
     /// `width` wide in `form`: from three columns, and never down a rail.
     internal static bool ShowsName(LayoutForm form, double width) =>
         !form.IsRail && width >= LayoutPieceKind.Span(NamedColumns);
+
+    #endregion
+
+    #region Actions - Settings
+
+    /// How large the crest draws where the field shows it alone.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) =>
+        piece.Room is { } room && !ShowsName(room.Form, room.Width) ? [piece.IconSize()] : [];
 
     #endregion
 }

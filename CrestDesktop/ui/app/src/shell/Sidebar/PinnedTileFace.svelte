@@ -53,7 +53,7 @@
 <TabStatusSurfaces {status} prominent />
 <TabIconFace
     icon={icon.current}
-    symbol={tab.symbol}
+    symbol={icon.symbol}
     guide={icon.isGuide}
     size={19 * session.appearance.current.tabContentScale}
     hidden={status.replacesIcon}

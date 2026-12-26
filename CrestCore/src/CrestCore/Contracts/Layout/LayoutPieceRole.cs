@@ -19,7 +19,8 @@ public sealed class LayoutPieceRole {
     /// draws where the piece stands.
     public static readonly LayoutPieceRole WindowControls = new(name: "windowControls", component: piece => new LayoutWindowButtons(piece), keepsHeight: true);
 
-    /// A button a cell wide that runs its kind's command.
+    /// A button a cell wide that runs its piece's command, or opens Crest's
+    /// menu.
     public static readonly LayoutPieceRole Command = new(name: "command", component: piece => new LayoutCommandButton(piece), keepsHeight: true, offersMenuRow: true);
 
     /// The field that shows the page's address and opens the command
@@ -106,7 +107,7 @@ public sealed class LayoutPieceRole {
 
     /// Whether a row's More menu does what the piece does once the row
     /// folds it away, where its command works from a menu.
-    public bool OffersMenuRow { get; }
+    internal bool OffersMenuRow { get; }
 
     /// Makes the component a piece of the role is to the layout pass.
     internal Func<LayoutPiece, LayoutComponent> Component { get; }

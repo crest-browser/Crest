@@ -24,7 +24,7 @@ struct BrowserAgentPointer: Equatable, Sendable {
 
 @Observable
 @MainActor
-final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
+final class BrowserPage: NSObject {
     // MARK: - Static Variables
 
     @ObservationIgnored static let lifecycleSignposter = DiagnosticLog.webKitLifecycle.signposter
@@ -32,9 +32,8 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     @ObservationIgnored private static let sharePickerDelay: Duration = .milliseconds(100)
     /// How long after its first commit a page waits to paint content of its
     /// own before its surface shows it anyway.
-    @ObservationIgnored private static let firstPaintWaitLimit: Duration = .milliseconds(800)
-    /// The Spaces this launch already told an extension handles passwords in.
-    @ObservationIgnored private static var spacesToldOfPasswordExtension: Set<UUID> = []
+    @ObservationIgnored private static let firstPaintWaitLimit = Duration.milliseconds(
+        DesignMotion.pageFirstPaintWaitMilliseconds)
     /// The engine's settings pages for passwords, payment methods and
     /// addresses, under its `settings` host.
     @ObservationIgnored private static let engineAutofillSettingsPaths = [
@@ -117,6 +116,14 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         set { publish(newValue, into: \.isContentFullscreenStorage, as: \.isContentFullscreen) }
     }
     @ObservationIgnored private var isContentFullscreenStorage = false
+    /// Whether the document is in full screen in a window of its engine's
+    /// own, as WebKit shows it: the page's view is in that window, and its
+    /// place in Crest's window stands empty behind it.
+    var isInFullscreenWindow: Bool {
+        get { observed(\.isInFullscreenWindowStorage, as: \.isInFullscreenWindow) }
+        set { publish(newValue, into: \.isInFullscreenWindowStorage, as: \.isInFullscreenWindow) }
+    }
+    @ObservationIgnored private var isInFullscreenWindowStorage = false
     var faviconData: Data?
     var themeColor: NSColor?
     /// Documents the page committed and finished.
@@ -192,8 +199,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// answer while it shows, which an agent using the tab may read and, all
     /// but a leave-page question, answer.
     var scriptDialog: ScriptDialogAsked?
-    private(set) var developerCaptureFeedback: String?
-    private(set) var developerCaptureFeedbackRevision = 0
     /// The pool that owns this page. Weak because the pool owns the page.
     @ObservationIgnored weak var host: BrowserPagePool?
     @ObservationIgnored var windowRouting: BrowserPageWindowRouting?
@@ -309,7 +314,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         }
     }
 
-    var mediaSessionFallbackTitle: @MainActor () -> String? {
+    var mediaSessionOwnerTitle: @MainActor () -> String? {
         { [weak self] in
             guard let self else { return nil }
             let title = self.live.title
@@ -318,12 +323,12 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         }
     }
 
-    var siteThemeIconAccent: BrowserTabIconAccent? {
+    var siteThemeIconAccent: TabIconAccent? {
         guard let color = themeColor?.usingColorSpace(.sRGB), color.alphaComponent > 0 else {
             return nil
         }
-        return BrowserTabIconAccent(
-            red: Double(color.redComponent),
+        return TabIconAccent(
+            clampingRed: Double(color.redComponent),
             green: Double(color.greenComponent),
             blue: Double(color.blueComponent)
         )
@@ -407,7 +412,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         self.splitLinkHost = splitLinkHost
         self.linkDestinationHost = linkDestinationHost
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
-            spaceID: spaceID,
             allowsCredentialSaving: allowsCredentialAccess
                 && isCredentialAccessEnabled,
             loadCredential: loadHTTPAuthenticationCredential,
@@ -668,6 +672,10 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         minimizedInfoBarIDs = []
         developerPanel = nil
         webContentFailureMessage = nil
+        // The filters' session runs its scripts in the old engine's page. An
+        // engine that runs them itself brings its own; WebKit's comes with the
+        // first message its bridge posts.
+        cosmeticFilters = nil
         // Whether an extension handles passwords was the old engine's to say;
         // the new one says again if it has such extensions.
         credentialState.passwordsHandledElsewhere = false
@@ -762,9 +770,9 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 guard Self.copyImageToPasteboard(image) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
                 }
-                presentDeveloperCaptureFeedback("Capture Copied")
+                BrowserNoticeCenter.shared.post(.captureCopied)
             } catch {
-                presentDeveloperCaptureFeedback("Couldn’t Capture Page")
+                BrowserNoticeCenter.shared.post(.captureFailed)
             }
         }
     }
@@ -777,9 +785,9 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 guard Self.copyImageToPasteboard(image) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
                 }
-                presentDeveloperCaptureFeedback("Full Page Capture Copied")
+                BrowserNoticeCenter.shared.post(.fullPageCaptureCopied)
             } catch {
-                presentDeveloperCaptureFeedback("Couldn’t Capture Full Page")
+                BrowserNoticeCenter.shared.post(.fullPageCaptureFailed)
             }
         }
     }
@@ -805,15 +813,11 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
                 try await Task.detached(priority: .userInitiated) {
                     try data.write(to: destinationURL, options: .atomic)
                 }.value
-                presentDeveloperCaptureFeedback("Portrait Capture Saved")
+                BrowserNoticeCenter.shared.post(.portraitCaptureSaved)
             } catch {
-                presentDeveloperCaptureFeedback("Couldn’t Save Portrait Capture")
+                BrowserNoticeCenter.shared.post(.portraitCaptureFailed)
             }
         }
-    }
-
-    func dismissDeveloperCaptureFeedback() {
-        developerCaptureFeedback = nil
     }
 
     private var findExecutor: any BrowserFindExecuting {
@@ -926,11 +930,11 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     // MARK: - Actions - Credentials
 
     /// Leaves passwords and codes to an extension that controls password
-    /// saving in the page's profile, and says so once for the Space.
+    /// saving in the page's profile. The core says so the first time on this
+    /// device.
     func setPasswordsHandledByExtension(_ handled: Bool) {
         credentialState.passwordsHandledElsewhere = handled
-        guard handled, Self.spacesToldOfPasswordExtension.insert(spaceID).inserted else { return }
-        BrowserNoticeCenter.shared.post(.passwordsLeftToExtension)
+        if handled { _ = try? downloadCenter.core.send(NotePasswordExtension()) }
     }
 
     /// Leaves one of the engine's own autofill pages, which Settings stands
@@ -976,9 +980,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     // MARK: - Actions - Sharing and export
 
     func copyDeveloperPageLink() {
-        if copyPageLink() {
-            presentDeveloperCaptureFeedback("URL Copied")
-        }
+        if copyPageLink() { BrowserNoticeCenter.shared.post(.urlCopied) }
     }
 
     /// The whole page as an image `snapshotWidth` points wide, or as wide in
@@ -1099,11 +1101,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         }
     }
 
-    private func presentDeveloperCaptureFeedback(_ message: String) {
-        developerCaptureFeedback = message
-        developerCaptureFeedbackRevision &+= 1
-    }
-
     /// Shows the share sheet for the page's link: out of `anchor`, the
     /// button that asked for it, on its `edge`, or from the page's top
     /// corner when no button on screen asked.
@@ -1160,10 +1157,25 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         if let operation = (pageEngine as? any BrowserPrintingPageEngine)?.printOperation(with: info) {
             return operation
         }
-        guard let document = PDFDocument(data: try await pdfData()),
-            let operation = document.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true)
-        else {
-            throw BrowserPageExportError.renderingFailed("The page could not be prepared for printing.")
+        guard live.url != nil else { throw BrowserPageExportError.pageUnavailable }
+        guard let shownPDF = try await shownPDFDocument() else {
+            return try Self.printOperation(
+                over: PDFDocument(data: try await enginePage.export(.pdf)), with: info, scaling: .pageScaleToFit)
+        }
+        // A document prints at its own size, as its viewer's print button does, unless the paper would cut it off.
+        let document = PDFDocument(data: shownPDF)
+        let operation = try Self.printOperation(
+            over: document, with: info,
+            scaling: document?.fits(info.paperSize) == true ? .pageScaleNone : .pageScaleDownToFit)
+        operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
+        return operation
+    }
+
+    private static func printOperation(
+        over document: PDFDocument?, with info: NSPrintInfo, scaling: PDFPrintScalingMode
+    ) throws -> NSPrintOperation {
+        guard let operation = document?.printOperation(for: info, scalingMode: scaling, autoRotate: true) else {
+            throw BrowserPageExportError.printUnprepared
         }
         return operation
     }
@@ -1204,7 +1216,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             }
         }
         guard let document, PDFDocument(data: document) != nil else {
-            throw BrowserPageExportError.renderingFailed("The PDF couldn’t be read.")
+            throw BrowserPageExportError.documentUnreadable
         }
         return document
     }
@@ -1304,7 +1316,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         pictureInPicture?.invalidate()
         linkHover?.beginNavigation()
         focusRestoration.invalidate()
-        mediaSessionCoordinator?.prepareForNavigation()
         beginBlockedPopupNavigation()
         synchronizePopupPermission(for: url)
         faviconSession?.invalidate()
@@ -1376,10 +1387,10 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     /// A failed export or print needs nothing from the person, so it is a
     /// notice rather than an alert.
-    private static func postFailureNotice(_ summary: String, error: Error) {
+    private static func postFailureNotice(_ summary: LocalizedStringResource, error: Error) {
         BrowserNoticeCenter.shared.post(
             BrowserNotice(
-                message: "\(summary) \(error.localizedDescription)",
+                message: "\(String(localized: summary)) \(error.localizedDescription)",
                 systemImage: "exclamationmark.triangle"))
     }
 

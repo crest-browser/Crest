@@ -8,15 +8,8 @@ struct BrowserLayoutEditorSettingsColumn: View {
     // MARK: - Static Variables
 
     static let width: CGFloat = 320
-    /// The plate the header's symbol stands on.
-    private static let plate: CGFloat = 40
     /// The room between the column's sections.
     private static let sectionSpacing: CGFloat = 20
-    /// The most rows the size cells show; a larger piece takes more by its
-    /// grabber.
-    private static let mostRowCells = 6
-    /// The room a fact's symbol keeps, so what each says lines up.
-    private static let factSymbolWidth: CGFloat = 18
 
     // MARK: - Variables
 
@@ -45,7 +38,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
         switch session.selected {
         case .piece(let id):
             if let place = BrowserLayoutEdit.place(of: id, in: shown) {
-                piece(place)
+                BrowserLayoutPieceSettings(piece: place.piece, holder: place.holder, session: session) {}
             } else {
                 layout(shown, plan: plan)
             }
@@ -77,7 +70,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
                 detail: shown.isCustomized ? Text("Arranged by you") : Text("The default layout"), goesBack: false)
             section("Spacing") {
                 Picker("Spacing", selection: spacing) {
-                    ForEach(BrowserSidebarSpacing.all) { spacing in
+                    ForEach(SidebarSpacing.all, id: \.self) { spacing in
                         Text(spacing.title).tag(spacing)
                     }
                 }
@@ -96,7 +89,9 @@ struct BrowserLayoutEditorSettingsColumn: View {
             section("Sides and Bars") {
                 VStack(spacing: CrestSpacing.small) {
                     ForEach(regions(of: plan), id: \.edge.tag) { region in
-                        BrowserLayoutEditorRegionRow(edge: region.edge, readout: region.readout, height: Self.plate) {
+                        BrowserLayoutEditorRegionRow(
+                            edge: region.edge, readout: region.readout, height: BrowserLayoutSettingsHeader.plate
+                        ) {
                             session.selected = .region(region.edge)
                         }
                     }
@@ -105,177 +100,6 @@ struct BrowserLayoutEditorSettingsColumn: View {
             }
             Divider()
             note("Click a piece, a side or a bar to size it and change how it looks.")
-        }
-    }
-
-    // MARK: - Actions - A Piece
-
-    @ViewBuilder
-    private func piece(_ place: BrowserLayoutEdit.Place) -> some View {
-        let piece = place.piece
-        let placement = session.frames.placement(of: piece.id)
-        let span = placement?.span
-        header(
-            symbol: piece.kind.symbol, title: piece.kind.title, detail: Text(place.holder),
-            summary: Text(piece.kind.summary))
-        // Pins may hold a size's floor up to the most it takes; the size
-        // still shows, to say so.
-        let sizes = { (span: LayoutSpan) in span.maximum > span.minimum || placement?.holdsPins == true }
-        if piece.kind.controlUnits == nil, let placement, placement.form == .column {
-            columnSize(of: placement, sizes: sizes)
-        } else if piece.kind.controlUnits == nil, let span, sizes(span) {
-            runSize(
-                of: piece, span: span, isAcross: placement?.form.isAcross ?? true,
-                stands: placement.map(Self.shownUnits(of:)) ?? Int(piece.units))
-        }
-        if piece.kind.controlUnits == nil, let span, span.grows {
-            option(
-                "Grow", note: "Takes a share of the room the other pieces leave.",
-                isOn: Binding(
-                    get: { piece.grows },
-                    set: { session.resize(placement?.growing($0) ?? piece.sized(grows: $0)) }))
-        }
-        // In a two-row bar, a piece with a card that tall may take both
-        // rows, beside the others at the bar's nearer end.
-        if piece.kind.spansBarRows, let shown = session.shown,
-            BrowserLayoutEdit.rowsOfBar(holding: piece.id, in: shown) == LayoutEdge.maximumBarRows
-        {
-            option(
-                "Both Rows", note: "Stands beside the bar’s rows at its nearer end.",
-                isOn: Binding(
-                    get: { BrowserLayoutPlan.spansRows(piece) },
-                    set: { session.setSpansRows(of: piece.id, $0) }))
-        }
-        if placement?.form == .column, BrowserLayoutPlan.growsDownSide(piece),
-            let other = sharer(of: piece, among: place.among)
-        {
-            share(of: piece, with: other)
-        }
-        // What the component itself offers: its buttons and look, how its
-        // pins fill their rows, and the like.
-        BrowserLayoutComponentRegistry(
-            piece.kind, .settings(BrowserLayoutPieceSettings(piece: piece, placement: placement, session: session)))
-        about(piece, at: placement)
-        if !piece.kind.isRequired {
-            Button(role: .destructive) {
-                session.remove(piece)
-                session.selected = nil
-            } label: {
-                Label("Remove from Layout", systemImage: "minus.circle")
-            }
-            .buttonStyle(.crestDestructive(tint: CrestColor.danger))
-            .fixedSize()
-        }
-    }
-
-    /// What is true of the piece: how many pins it holds where it stands,
-    /// then what the core says of its kind wherever it stands. A piece with
-    /// nothing to add shows no list.
-    @ViewBuilder
-    private func about(_ piece: LayoutPiece, at placement: BrowserLayoutEditorFrames.Placement?) -> some View {
-        // A piece that grows holds every pin, so it names no count.
-        let held = piece.grows ? nil : placement?.pinsHeld
-        let traits = piece.kind.traits
-        if held != nil || !traits.isEmpty {
-            section("About") {
-                VStack(alignment: .leading, spacing: CrestSpacing.small) {
-                    if let held, let placement {
-                        fact(symbol: piece.kind.symbol, pinsHeldLine(held, at: placement))
-                    }
-                    ForEach(traits, id: \.tag) { trait in
-                        fact(symbol: trait.symbol, Text(trait.title))
-                    }
-                }
-            }
-        }
-    }
-
-    /// How many pins the piece holds, and that a larger size holds more
-    /// where one does.
-    private func pinsHeldLine(_ held: Int, at placement: BrowserLayoutEditorFrames.Placement) -> Text {
-        guard held < TabPlacement.pinnedCapacity, let span = placement.span,
-            (placement.columns?.upperBound ?? 0) > placement.columnCount || span.maximum > Int(placement.piece.units)
-        else {
-            return Text("Holds ^[\(held) pin](inflect: true).", comment: "How many pinned tabs the piece has room for.")
-        }
-        return Text(
-            "Holds ^[\(held) pin](inflect: true). Make it bigger to pin more.",
-            comment: "How many pinned tabs the piece has room for, at a size it may grow past.")
-    }
-
-    /// The size of a piece down a wide side: the columns it takes across
-    /// it by the rows it takes down, as cells, where either may change.
-    @ViewBuilder
-    private func columnSize(
-        of placement: BrowserLayoutEditorFrames.Placement, sizes: (LayoutSpan) -> Bool
-    ) -> some View {
-        let piece = placement.piece
-        let rows = placement.span.flatMap { sizes($0) ? $0 : nil }
-        if rows != nil || placement.columns != nil {
-            let columns = placement.columns ?? placement.columnCount...placement.columnCount
-            let down = rows.map { $0.minimum...min($0.maximum, Self.mostRowCells) } ?? 1...1
-            section("Size", readout: sizeReadout(of: placement)) {
-                BrowserLayoutEditorSizeCells(
-                    across: columns, down: down,
-                    size: (
-                        placement.columnCount,
-                        piece.grows ? down.upperBound : min(Self.shownUnits(of: placement), down.upperBound)
-                    )
-                ) { across, down in
-                    // One that reaches the side's far end takes what it is
-                    // left, as the core keeps it.
-                    session.resize(
-                        piece.sized(
-                            units: rows == nil ? nil : down, grows: rows == nil ? nil : false,
-                            breadth: placement.columns == nil ? nil : across))
-                }
-                note(Text(rangeLine(columns: placement.columns, rows: rows)))
-            }
-        }
-    }
-
-    /// The size of a piece along a bar's row or down a rail, as a line of
-    /// cells that narrow to fit however far it may reach.
-    /// `stands` is the units it stands at, which pins past its size raise.
-    private func runSize(of piece: LayoutPiece, span: LayoutSpan, isAcross: Bool, stands: Int) -> some View {
-        let readout =
-            piece.grows
-            ? String(localized: "Grows")
-            : isAcross
-                ? String(AttributedString(localized: "^[\(stands) column](inflect: true)").characters)
-                : String(AttributedString(localized: "^[\(stands) row](inflect: true)").characters)
-        return section("Size", readout: readout) {
-            BrowserLayoutEditorSizeCells(
-                across: span.minimum...span.maximum, down: 1...1,
-                size: (piece.grows ? span.maximum : min(stands, span.maximum), 1)
-            ) { units, _ in
-                session.resize(piece.sized(units: units, grows: false))
-            }
-            note(
-                Text(
-                    isAcross
-                        ? rangeLine(columns: span.minimum...span.maximum, rows: nil)
-                        : rangeLine(columns: nil, rows: span)))
-        }
-    }
-
-    /// How much of what a side has left `piece` takes beside `other`, the
-    /// one other piece that grows there.
-    private func share(of piece: LayoutPiece, with other: LayoutPiece) -> some View {
-        section("Share") {
-            Picker(
-                "Share",
-                selection: Binding(
-                    get: { LayoutShare.of(piece.weight, otherWeight: other.weight) },
-                    set: { session.share(piece, with: other, share: $0) })
-            ) {
-                ForEach(LayoutShare.all, id: \.tag) { share in
-                    Text(verbatim: share.title).tag(share)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            note(Text("Of the room left beside \(Text(other.kind.title))."))
         }
     }
 
@@ -317,7 +141,7 @@ struct BrowserLayoutEditorSettingsColumn: View {
     @ViewBuilder
     private func bar(_ bar: BrowserLayoutPlan.Bar, plan: BrowserLayoutPlan) -> some View {
         let edge = bar.region.edge
-        let holdsWindowButtons = BrowserLayoutPlan.startsWithWindowButtons(bar.region.items)
+        let staysShown = plan.keptShown.contains(edge)
         header(symbol: edge.seen.symbol, title: edge.seen.title, detail: Text(verbatim: readout(of: bar)))
         // A bar keeps a row for each that holds pieces.
         let least = bar.rows.filter(BrowserLayoutPlan.holdsPieces).count
@@ -340,24 +164,32 @@ struct BrowserLayoutEditorSettingsColumn: View {
         }
         option(
             "Hide Until Pointed At",
-            note: holdsWindowButtons
-                ? "Not while it holds the window’s buttons." : "Slides in over the page from the window’s edge.",
+            note: staysShown
+                ? "Not while a corner beside it holds its own pieces."
+                : "Slides in over the page from the window’s edge.",
             isOn: autoHides(of: bar.region)
         )
-        .disabled(holdsWindowButtons)
+        .disabled(staysShown)
         hidesWithSidebar(bar.region, in: plan)
     }
 
     /// The switch that takes `region` away with the sidebar, which a layout
     /// without one has no use for.
     private func hidesWithSidebar(_ region: LayoutRegion, in plan: BrowserLayoutPlan) -> some View {
-        option(
-            "Hide with Sidebar",
-            note: plan.primary == nil
-                ? "This layout has no sidebar." : "Goes when the Sidebar Button or ⌘S hides the sidebar.",
+        let staysShown = plan.keptShown.contains(region.edge)
+        let note: LocalizedStringResource =
+            if plan.primary == nil {
+                "This layout has no sidebar."
+            } else if staysShown {
+                "Not while a corner beside it holds its own pieces."
+            } else {
+                "Goes when the Sidebar Button hides the sidebar."
+            }
+        return option(
+            "Hide with Sidebar", note: note,
             isOn: Binding(get: { region.hidesWithSidebar }, set: { session.setHidesWithSidebar(region.edge, $0) })
         )
-        .disabled(plan.primary == nil)
+        .disabled(plan.primary == nil || staysShown)
     }
 
     @ViewBuilder
@@ -379,54 +211,12 @@ struct BrowserLayoutEditorSettingsColumn: View {
 
     // MARK: - Actions - Parts
 
-    /// The column's header: what is picked, on a plate, its name, and where
-    /// it stands, and under them what it is. Anything picked has the way
-    /// back to the layout's own settings before it, as a settings page has.
+    /// The column's header: what is picked, and the way back from it.
     private func header(
-        symbol: String, title: LocalizedStringResource, detail: Text, summary: Text? = nil, goesBack: Bool = true
+        symbol: String, title: LocalizedStringResource, detail: Text, goesBack: Bool = true
     ) -> some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
-            headline(symbol: symbol, title: title, detail: detail, goesBack: goesBack)
-            if let summary {
-                note(summary)
-            }
-        }
-    }
-
-    private func headline(symbol: String, title: LocalizedStringResource, detail: Text, goesBack: Bool) -> some View {
-        HStack(spacing: CrestSpacing.medium) {
-            if goesBack {
-                back
-            }
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .medium))
-                .frame(width: Self.plate, height: Self.plate)
-                .background {
-                    RoundedRectangle(cornerRadius: CrestRadius.control, style: .continuous)
-                        .fill(CrestColor.chromeSurface)
-                }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.title2.weight(.bold))
-                detail
-                    .foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-        }
-    }
-
-    /// Back to the layout's own settings, letting go of what is picked.
-    private var back: some View {
-        Button {
-            session.selected = nil
-        } label: {
-            Label("This Layout", systemImage: "chevron.left")
-                .labelStyle(.iconOnly)
-                .font(.system(size: 15, weight: .semibold))
-        }
-        .buttonStyle(CrestChromeButtonStyle())
-        .help("This Layout")
-        .padding(.leading, -CrestSpacing.small)
+        BrowserLayoutSettingsHeader(
+            symbol: symbol, title: title, detail: detail, back: goesBack ? { session.letGoOfPick() } : nil)
     }
 
     /// A titled part of the column.
@@ -443,31 +233,16 @@ struct BrowserLayoutEditorSettingsColumn: View {
         BrowserLayoutSettingsOption(title: title, note: note, isOn: isOn)
     }
 
-    /// One thing true of a piece: its symbol, then what it says.
-    private func fact(symbol: String, _ text: Text) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CrestSpacing.small) {
-            Image(systemName: symbol)
-                .frame(width: Self.factSymbolWidth)
-            text
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundStyle(.secondary)
-    }
-
     private func note(_ text: LocalizedStringResource) -> some View {
-        note(Text(text))
-    }
-
-    private func note(_ text: Text) -> some View {
-        text
+        Text(text)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: - Actions - Reading
 
-    private var spacing: Binding<BrowserSidebarSpacing> {
-        Binding(get: { appearance.sidebarSpacing }, set: { appearance.sidebarSpacing = $0 })
+    private var spacing: Binding<SidebarSpacing> {
+        appearance.binding(appearance.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
     }
 
     /// The corner preset the radius reads as, or none while it is one of
@@ -481,57 +256,8 @@ struct BrowserLayoutEditorSettingsColumn: View {
             },
             set: { preset in
                 guard let preset else { return }
-                appearance.cornerRadius = preset.radius
+                appearance.send(ChooseCornerRadius(preset: preset))
             })
-    }
-
-    /// The one other piece that grows down the side with `piece`, which it
-    /// shares what the side has left with: on a line of its own, since
-    /// pieces side by side grow as one.
-    private func sharer(of piece: LayoutPiece, among pieces: [LayoutPiece]) -> LayoutPiece? {
-        let line = session.frames.placement(of: piece.id)?.frame.minY
-        let others = pieces.filter {
-            $0.id != piece.id && BrowserLayoutPlan.growsDownSide($0)
-                && session.frames.placement(of: $0.id)?.frame.minY != line
-        }
-        return others.count == 1 ? others[0] : nil
-    }
-
-    /// What a piece down a wide side takes: its columns, and its rows or
-    /// that it grows.
-    private func sizeReadout(of placement: BrowserLayoutEditorFrames.Placement) -> String {
-        let piece = placement.piece
-        let columns = placement.columnCount
-        guard placement.span.map({ $0.maximum > $0.minimum || placement.holdsPins }) == true else {
-            return String(AttributedString(localized: "^[\(columns) column](inflect: true)").characters)
-        }
-        if piece.grows {
-            return String(AttributedString(localized: "^[\(columns) column](inflect: true), grows").characters)
-        }
-        return String(localized: "\(columns) × \(Self.shownUnits(of: placement))")
-    }
-
-    /// The units the settings name for a placed piece: the size it stands
-    /// at where it holds pins, which pins past its size raise, and its size
-    /// otherwise.
-    private static func shownUnits(of placement: BrowserLayoutEditorFrames.Placement) -> Int {
-        placement.holdsPins ? placement.standingUnits : Int(placement.piece.units)
-    }
-
-    /// The sizes a piece takes down a wide side, each way it may change.
-    private func rangeLine(columns: ClosedRange<Int>?, rows: LayoutSpan?) -> String {
-        // A size the pins hold at its most reads as that one size.
-        let across = columns.map {
-            $0.lowerBound == $0.upperBound
-                ? String(AttributedString(localized: "^[\($0.lowerBound) column](inflect: true)").characters)
-                : String(localized: "\($0.lowerBound)–\($0.upperBound) columns")
-        }
-        let down = rows.map {
-            $0.minimum == $0.maximum
-                ? String(AttributedString(localized: "^[\($0.minimum) row](inflect: true)").characters)
-                : String(localized: "\($0.minimum)–\($0.maximum) rows")
-        }
-        return [across, down].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func autoHides(of region: LayoutRegion) -> Binding<Bool> {
@@ -586,7 +312,7 @@ private struct BrowserLayoutEditorRegionRow: View {
                 Spacer(minLength: CrestSpacing.small)
                 Text(readout)
                     .foregroundStyle(.secondary)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }

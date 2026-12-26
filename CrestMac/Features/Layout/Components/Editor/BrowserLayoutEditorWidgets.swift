@@ -13,7 +13,7 @@ struct BrowserLayoutEditorWidgets: View {
         orderingOrdinal: 0,
         presentation: .nowPlaying(
             BrowserMediaSessionSnapshot(
-                id: BrowserMediaSessionID(tabID: sampleTab.tabID, documentIdentifier: "layout-editor-sample"),
+                id: BrowserMediaSessionID(pageID: sampleTab.tabID, documentIdentifier: "layout-editor-sample"),
                 owner: sampleTab,
                 ownerTitle: String(localized: "Focus playlist"),
                 title: String(localized: "Deep Work, Side A"),

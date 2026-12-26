@@ -14,7 +14,7 @@ struct BrowserLayoutOpenTabsRenderer: BrowserLayoutComponentRenderer {
         if slot.form != .column {
             // In a strip, each Space in a swipe's view shows its own, and a
             // locked one the room they keep.
-            BrowserLayoutTabStrip(model: slot.context.model, form: slot.form, pages: !slot.context.isInEditor)
+            BrowserLayoutTabStrip(pieces: slot.context, form: slot.form)
         } else {
             BrowserLayoutShownSpacePiece(slot: slot)
         }
