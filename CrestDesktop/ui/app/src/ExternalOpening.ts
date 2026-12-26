@@ -227,6 +227,7 @@ export class ExternalOpening {
             isPrivate: false,
             pageId: null,
             input: url,
+            ...QuickWindowRequest.placement(this.session.core.state),
         });
         return request.open(this.shell, true);
     }

@@ -1350,6 +1350,10 @@
     accent-color: var(--settings-accent);
 }
 
+.settings-appearance-slider:disabled {
+    opacity: var(--crest-opacity-disabled-control);
+}
+
 @media (forced-colors: none) {
     .settings-appearance-slider {
         appearance: none;

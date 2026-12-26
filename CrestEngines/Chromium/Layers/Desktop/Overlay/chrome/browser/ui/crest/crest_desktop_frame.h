@@ -87,6 +87,24 @@ class DesktopFrame : public views::WidgetDelegate,
   // The size a window of `kind` opens at, and the smallest it may be.
   static gfx::Size SizeFor(WindowKind kind);
   static gfx::Size MinimumSizeFor(WindowKind kind);
+  // What a Quick Window's `request` says about where it opens: the share of
+  // the display's work area its default size takes, and whether the window is
+  // remembered where the person left it. A request that leaves either out
+  // takes the shell's own.
+  struct QuickPlacement {
+    double share;
+    bool remembers;
+  };
+  static QuickPlacement QuickRequestPlacement(const std::string& request);
+  // The size a Quick Window opens at on a display with the `work_area`: the
+  // `share` of it, capped as the Mac's BrowserQuickWindowLayout caps a
+  // measured size, and never below the fixed default the display still fits.
+  static gfx::Size QuickSizeFor(const gfx::Rect& work_area, double share);
+  // The place and size a Quick Window last had on the `display`,
+  // fitted to the `work_area`, when it kept any.
+  static std::optional<gfx::Rect> QuickSavedBounds(Profile* profile,
+                                                   int64_t display,
+                                                   const gfx::Rect& work_area);
   // Removes obsolete Crest entries once the core has loaded its saved windows.
   static void PruneBrowserPlacements(Profile* profile,
                                      const std::vector<std::string>& windows);
@@ -252,9 +270,13 @@ class DesktopFrame : public views::WidgetDelegate,
   const WindowKind kind_;
   bool launches_;
   bool defers_browser_ = false;
+  // A browser window keeps its placement once the core has restored it; a
+  // Quick Window keeps one, per display, from birth.
   bool keeps_placement_ = false;
   bool was_maximized_ = false;
   const std::string quick_request_;
+  // What `quick_request_` asks of where the window opens.
+  const QuickPlacement quick_placement_;
   std::string borrowed_space_;
   std::string borrowed_profile_;
   std::string tab_drop_source_;

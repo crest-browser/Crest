@@ -190,6 +190,7 @@ public sealed class DeviceAppearanceTests {
         Assert.Equal(DeviceAppearance.Default with {
             PeekSize = changed.PeekSize,
             PeekOpenLength = changed.PeekOpenLength,
+            QuickWindowSize = changed.QuickWindowSize,
             ShowsPictureInPictureBorder = changed.ShowsPictureInPictureBorder,
             UsesSquarePictureInPictureCorners = changed.UsesSquarePictureInPictureCorners,
             AllowsFloatingSidebar = changed.AllowsFloatingSidebar,

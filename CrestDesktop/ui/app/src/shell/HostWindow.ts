@@ -60,7 +60,15 @@ export class HostWindow {
         const { shell, core, workspaceId, windowId } = this.session;
         if (!shell) return false;
         const isPrivate = core.state.workspaces.get(workspaceId)?.kind.isPrivate ?? false;
-        const request = new QuickWindowRequest({ workspaceId, windowId, spaceId, isPrivate, pageId: null, input });
+        const request = new QuickWindowRequest({
+            workspaceId,
+            windowId,
+            spaceId,
+            isPrivate,
+            pageId: null,
+            input,
+            ...QuickWindowRequest.placement(core.state),
+        });
         return request.open(shell).catch(() => false);
     }
 

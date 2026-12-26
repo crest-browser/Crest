@@ -1,4 +1,4 @@
-import type { ShellTransport } from "@crest/core-client";
+import type { CoreState, ShellTransport } from "@crest/core-client";
 
 // #region Types
 
@@ -10,6 +10,8 @@ interface QuickWindowRequestPayload {
     readonly isPrivate?: unknown;
     readonly pageId?: unknown;
     readonly input?: unknown;
+    readonly sizeShare?: unknown;
+    readonly remembersPlacement?: unknown;
 }
 
 // #endregion
@@ -41,6 +43,15 @@ export class QuickWindowRequest {
     /** What the window opens, an address or words to search for, or null for an empty Quick Window. */
     public readonly input: string | null;
 
+    /** How much of the display the window's default size takes, as the device chose, or null for the shell's own. */
+    public readonly sizeShare: number | null;
+
+    /**
+     * Whether the window is remembered where the person left it on each
+     * display, as the device chose, or null for the shell's own.
+     */
+    public readonly remembersPlacement: boolean | null;
+
     /** The request as the shell keeps it. */
     public get text(): string {
         return JSON.stringify({
@@ -50,6 +61,8 @@ export class QuickWindowRequest {
             isPrivate: this.isPrivate,
             pageId: this.pageId,
             input: this.input,
+            ...(this.sizeShare === null ? {} : { sizeShare: this.sizeShare }),
+            ...(this.remembersPlacement === null ? {} : { remembersPlacement: this.remembersPlacement }),
         });
     }
 
@@ -64,6 +77,8 @@ export class QuickWindowRequest {
         readonly isPrivate: boolean;
         readonly pageId: string | null;
         readonly input: string | null;
+        readonly sizeShare?: number | null;
+        readonly remembersPlacement?: boolean | null;
     }) {
         this.workspaceId = fields.workspaceId;
         this.windowId = fields.windowId;
@@ -71,6 +86,8 @@ export class QuickWindowRequest {
         this.isPrivate = fields.isPrivate;
         this.pageId = fields.pageId;
         this.input = fields.input;
+        this.sizeShare = fields.sizeShare ?? null;
+        this.remembersPlacement = fields.remembersPlacement ?? null;
     }
 
     // #endregion
@@ -98,7 +115,29 @@ export class QuickWindowRequest {
             isPrivate: payload.isPrivate === true,
             pageId: typeof payload.pageId === "string" ? payload.pageId : null,
             input: typeof payload.input === "string" ? payload.input : null,
+            sizeShare: typeof payload.sizeShare === "number" && payload.sizeShare > 0 ? payload.sizeShare : null,
+            remembersPlacement: typeof payload.remembersPlacement === "boolean" ? payload.remembersPlacement : null,
         });
+    }
+
+    // #endregion
+
+    // #region Actions - Placement
+
+    /**
+     * What the shell needs to place the window, as the device's own preferences say:
+     * how much of its display the window's default size takes,
+     * and whether it is remembered where the person left it.
+     * A null field asks the shell for its own.
+     */
+    public static placement(state: CoreState): {
+        readonly sizeShare: number | null;
+        readonly remembersPlacement: boolean | null;
+    } {
+        return {
+            sizeShare: state.appearance?.quickWindowSize ?? null,
+            remembersPlacement: state.links?.remembersQuickWindowPlacement ?? null,
+        };
     }
 
     // #endregion
@@ -117,7 +156,25 @@ export class QuickWindowRequest {
 
     /** An empty Quick Window in the same Space, beside the same browser window, as the Mac's `.empty`. */
     public emptied(spaceId: string): QuickWindowRequest {
-        return new QuickWindowRequest({ ...this, spaceId, pageId: null, input: null });
+        return new QuickWindowRequest({
+            ...this,
+            spaceId,
+            pageId: null,
+            input: null,
+            sizeShare: null,
+            remembersPlacement: null,
+        });
+    }
+
+    /**
+     * This request with the placement fields the device's preferences say
+     * now, as the shell reads them when it opens the window: how much of the
+     * display its default size takes, and whether it remembers where the
+     * person left it. The fields a request already holds may be stale, since
+     * an opened window keeps the request it opened with.
+     */
+    public placed(state: CoreState): QuickWindowRequest {
+        return new QuickWindowRequest({ ...this, ...QuickWindowRequest.placement(state) });
     }
 
     // #endregion

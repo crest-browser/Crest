@@ -117,6 +117,10 @@ public sealed class DevicePlatform {
             supportsPasteAndGo: true,
             offersQuickWindowOpening: true,
             offersSplitOpening: true),
+        quickWindow: new QuickWindowRules(
+            remembersPlacement: false,
+            supportsSizing: false,
+            supportsSample: false),
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: true,
@@ -240,6 +244,10 @@ public sealed class DevicePlatform {
             supportsPasteAndGo: false,
             offersQuickWindowOpening: false,
             offersSplitOpening: false),
+        quickWindow: new QuickWindowRules(
+            remembersPlacement: false,
+            supportsSizing: false,
+            supportsSample: false),
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: false,
@@ -361,6 +369,10 @@ public sealed class DevicePlatform {
             offersSplitOpening: true,
             offersTabOpeningWithoutSource: true,
             offersExpandedAppearanceSettings: true),
+        quickWindow: new QuickWindowRules(
+            remembersPlacement: true,
+            supportsSizing: true,
+            supportsSample: true),
         pages: new PageRules(
             supportsTranslation: false,
             supportsSpellChecking: true,
@@ -581,6 +593,7 @@ public sealed class DevicePlatform {
 
     /// What the command palette accepts and where it opens addresses.
     internal PaletteRules Palette { get; }
+    internal QuickWindowRules QuickWindow { get; }
 
     /// Which page settings and behaviors the platform supports.
     internal PageRules Pages { get; }
@@ -643,6 +656,7 @@ public sealed class DevicePlatform {
         TabRules tabs,
         PeekRules peek,
         PaletteRules palette,
+        QuickWindowRules quickWindow,
         PageRules pages, bool verifiesSpaceProtection = false, bool honorsShortcutRepeat = false) {
         Name = name;
         VerifiesSpaceProtection = verifiesSpaceProtection;
@@ -704,6 +718,7 @@ public sealed class DevicePlatform {
         Tabs = tabs;
         Peek = peek;
         Palette = palette;
+        QuickWindow = quickWindow;
         Pages = pages;
     }
 

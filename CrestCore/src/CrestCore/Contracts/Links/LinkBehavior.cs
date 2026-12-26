@@ -30,6 +30,12 @@ public sealed class LinkBehavior {
         isOn: preferences => preferences.RemembersSpaceBySite,
         setting: (preferences, on) => preferences with { RemembersSpaceBySite = on });
 
+    /// A Quick Window remembers where the person left it on each display.
+    /// Off, it opens at the size its display suggests each time.
+    public static readonly LinkBehavior RemembersQuickWindowPlacement = new(name: "remembersQuickWindowPlacement",
+        isOn: preferences => preferences.RemembersQuickWindowPlacement,
+        setting: (preferences, on) => preferences with { RemembersQuickWindowPlacement = on });
+
     /// A page's address copied from Crest leaves out the parameters and path
     /// segments that only track who followed it. Off copies it as it is.
     public static readonly LinkBehavior CleansCopiedLinks = new(name: "cleansCopiedLinks",
@@ -37,7 +43,7 @@ public sealed class LinkBehavior {
 
     public static IReadOnlyList<LinkBehavior> All { get; } =
         [FocusesNewTabs, FollowsMovedTabs, OpensPeekAutomatically, DragsLinksToPeek, DimsPageBehindPeek, RemembersSpaceBySite,
-            CleansCopiedLinks];
+            CleansCopiedLinks, RemembersQuickWindowPlacement];
 
     #endregion
 

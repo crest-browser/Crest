@@ -139,11 +139,23 @@ public sealed class SettingsItem {
 
     public static readonly SettingsItem PeekSize = new(name: "peekSize", title: "Peek size", accessibilityIdentifier: "peek-size");
 
+    /// How much of its display a Quick Window's default size takes.
+    public static readonly SettingsItem QuickWindowSize = new(name: "quickWindowSize", title: "Quick Window size",
+        accessibilityIdentifier: "quick-window-size");
+
+    /// Whether a Quick Window reopens where the person left it on a display.
+    public static readonly SettingsItem RemembersQuickWindowPlacement = new(name: "remembersQuickWindowPlacement",
+        title: "Remember window position", accessibilityIdentifier: "quick-window-remember-position");
+
     public static readonly SettingsItem PeekOpenLength = new(name: "peekOpenLength", title: "Peek animation time",
         accessibilityIdentifier: "peek-animation-time");
 
     /// A sample Peek floated over Settings, so a person can try the Peek they chose.
     public static readonly SettingsItem TestPeek = new(name: "testPeek", title: "Test Peek", accessibilityIdentifier: "test-peek");
+
+    /// A Quick Window opened from Settings, so a person can try the window they chose.
+    public static readonly SettingsItem TestQuickWindow = new(name: "testQuickWindow", title: "Test Quick Window",
+        accessibilityIdentifier: "test-quick-window");
 
     /// The routes that send matching links from other apps to a Space, in the order they are tried.
     public static readonly SettingsItem LinkRoutes = new(name: "linkRoutes", title: "Routing");
@@ -626,7 +638,7 @@ public sealed class SettingsItem {
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
-        WindowLayout, HidesTitleBar
+        WindowLayout, HidesTitleBar, QuickWindowSize, RemembersQuickWindowPlacement, TestQuickWindow
     ];
 
     #endregion

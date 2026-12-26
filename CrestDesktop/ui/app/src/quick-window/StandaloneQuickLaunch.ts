@@ -62,6 +62,7 @@ export class StandaloneQuickLaunch {
             isPrivate: false,
             pageId: null,
             input,
+            ...QuickWindowRequest.placement(this.core.state),
         });
     }
 

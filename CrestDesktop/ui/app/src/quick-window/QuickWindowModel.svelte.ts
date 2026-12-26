@@ -408,7 +408,10 @@ export class QuickWindowModel {
 
     /** Opens an empty Quick Window beside this one, in its Space, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
     public openBeside(spaceId: string | null): void {
-        void this.request.emptied(spaceId ?? this.spaceId).open(this.shell);
+        void this.request
+            .emptied(spaceId ?? this.spaceId)
+            .placed(this.session.core.state)
+            .open(this.shell);
     }
 
     // #endregion

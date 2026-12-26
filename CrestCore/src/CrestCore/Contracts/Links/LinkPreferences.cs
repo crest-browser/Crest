@@ -19,15 +19,15 @@ internal readonly record struct LinkRoutingDecision(bool OpensQuickWindow, Guid 
 /// refuses it.
 public sealed record LinkPreferences(ExternalLinkDestination Destination, Guid? DestinationSpaceId, bool FocusesNewTabs,
     bool FollowsMovedTabs, bool OpensPeekAutomatically, LinkPeekModifier PeekModifier, bool DragsLinksToPeek, bool DimsPageBehindPeek,
-    QuickWindowArchivePolicy ArchivePolicy, bool RemembersSpaceBySite, bool CleansCopiedLinks, IReadOnlyList<LinkRoute> Routes,
-    IReadOnlyList<RememberedSite> RememberedSites) {
+    QuickWindowArchivePolicy ArchivePolicy, bool RemembersSpaceBySite, bool CleansCopiedLinks, bool RemembersQuickWindowPlacement,
+    IReadOnlyList<LinkRoute> Routes, IReadOnlyList<RememberedSite> RememberedSites) {
     #region Static Variables
 
     /// The preferences of a device that never chose any.
     internal static readonly LinkPreferences Default = new(ExternalLinkDestination.QuickWindow, DestinationSpaceId: null,
         FocusesNewTabs: false, FollowsMovedTabs: true, OpensPeekAutomatically: true, LinkPeekModifier.Option,
         DragsLinksToPeek: true, DimsPageBehindPeek: true, QuickWindowArchivePolicy.After6Hours, RemembersSpaceBySite: true,
-        CleansCopiedLinks: true, [], []);
+        CleansCopiedLinks: true, RemembersQuickWindowPlacement: false, [], []);
 
     #endregion
 
@@ -163,6 +163,7 @@ public sealed record LinkPreferences(ExternalLinkDestination Destination, Guid? 
         && DragsLinksToPeek == other.DragsLinksToPeek && DimsPageBehindPeek == other.DimsPageBehindPeek
         && ArchivePolicy == other.ArchivePolicy
         && RemembersSpaceBySite == other.RemembersSpaceBySite && CleansCopiedLinks == other.CleansCopiedLinks
+        && RemembersQuickWindowPlacement == other.RemembersQuickWindowPlacement
         && Routes.SequenceEqual(other.Routes)
         && RememberedSites.SequenceEqual(other.RememberedSites);
 

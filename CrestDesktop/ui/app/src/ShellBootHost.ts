@@ -1,5 +1,6 @@
 import {
     AdoptLegacySession,
+    AdoptLinkPreferences,
     AdoptSetupCompletion,
     type AppConfiguration,
     CatchUp,
@@ -165,6 +166,10 @@ export class ShellBootHost extends BootHost {
             capabilities: ShellBootHost.chromiumCapabilities,
             isDefault: true,
         });
+        // The device's link preferences reach the interface from launch, as
+        // the Mac's BrowserLinkPreferenceStore reads them, so the windows
+        // this launch opens follow Remember window position.
+        await core.send(AdoptLinkPreferences({ preferences: null })).catch(() => undefined);
         this.requireOpenFrame();
         if (role.workspaceKind.isPrivate) this.privateCore = core;
         return core;
