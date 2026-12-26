@@ -140,11 +140,12 @@ public sealed class CarryAimTests {
         }
     }
 
-    /// Cards take a carry as rows do, without waiting for it to rest: one
-    /// moves out of the way as the carry reaches its edge, and its middle opens
-    /// the parts around it, which stay until the carry is back at the edge.
+    /// A card moves out of the way as a carry reaches its edge, without
+    /// waiting. Its middle changes nothing for a carry that passes and opens
+    /// the parts around it for one that rests, which stay until the carry is
+    /// back at the edge.
     [Fact]
-    public void ACardMovesForACarryAtItsEdgeAndOpensItsPartsForOneFurtherIn() {
+    public void ACardMovesForACarryAtItsEdgeAndOpensItsPartsForOneRestingFurtherIn() {
         var f = new OrderSpace();
         using var device = new TestDevice(f.Session);
         var window = device.Open(f.Space, (f.Space, f.C1));
@@ -160,8 +161,8 @@ public sealed class CarryAimTests {
         var lift = new CarryLift(new CarriedTab(f.C5), f.Space, current, Holder: null, CarryArrangement.Cards, Picks: null, Picking(f.C5),
             device.Query(new DropTargets(device.Workspace, window, f.Space, Picking(f.C5))));
         CarryState? state = null;
-        CarryState To(double x, double y) => state = device.Query(new AimCarry(device.Workspace, window, lift, scene, new(x, y),
-            ContentMoved: false, Rests: false, state));
+        CarryState To(double x, double y, bool rests = false) => state = device.Query(new AimCarry(device.Workspace, window, lift, scene, new(x, y),
+            ContentMoved: false, rests, state));
         Assert.Empty(To(47, 370).Shifts);
         Assert.Equal(Slot(4), state!.Landing);
 
@@ -169,7 +170,8 @@ public sealed class CarryAimTests {
         Assert.Equal(new SidebarListGap(TabPlacement.Current, null, f.C2), state!.Place);
         Assert.Equal(Slot(2), state!.Landing);
 
-        Assert.Equal(new SidebarTabSide(f.C1, 0), To(30, 170).Place);
+        Assert.Equal(new SidebarListGap(TabPlacement.Current, null, f.C2), To(30, 170).Place);
+        Assert.Equal(new SidebarTabSide(f.C1, 0), To(30, 170, rests: true).Place);
         LayoutFrame[] parts = [new(14.25, 150, 33.25, 35), new(14.25, 115, 66.5, 35), new(47.5, 150, 33.25, 35)];
         Assert.Equal(parts, state!.TabDrop!.OnCard!.Parts.Select(part => new LayoutFrame(Math.Round(part.X, 6), Math.Round(part.Y, 6),
             Math.Round(part.Width, 6), Math.Round(part.Height, 6))));
@@ -202,7 +204,8 @@ public sealed class CarryAimTests {
             ContentMoved: false, Rests: false, state));
         To(550, 250);
 
-        Assert.Equal([new(cards[2], 110, 0, 0), new(cards[3], 110, 0, 0)], To(282, 250).Shifts);
+        // How far down a card the carry stands makes no difference.
+        Assert.Equal([new(cards[2], 110, 0, 0), new(cards[3], 110, 0, 0)], To(282, 390).Shifts);
         Assert.Equal(Slot(2), state!.Landing);
 
         Assert.Equal(new SidebarListGap(TabPlacement.Current, null, f.C1), To(5, 250).Place);

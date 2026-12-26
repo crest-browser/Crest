@@ -162,7 +162,7 @@ internal sealed partial class CarryPass {
         if (zones.Count == 0 && previous is not null) {
             target = previous;
         } else {
-            target = new CarryAim(lift, scene, spaceId, previous, pointer, InsertionProbe(), grab, layout, tiles, cards, zones)
+            target = new CarryAim(lift, scene, spaceId, previous, pointer, rests, InsertionProbe(), grab, layout, tiles, cards, zones)
                 .Target(gapTarget);
             if (target?.SplitInsertion is not null) enteredPage = true;
         }

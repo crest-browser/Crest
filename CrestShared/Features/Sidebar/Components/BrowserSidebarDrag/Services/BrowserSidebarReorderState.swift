@@ -52,6 +52,9 @@ final class BrowserSidebarReorderState {
     /// resting, and how far it may drift meanwhile.
     private static let restDelay: Duration = .milliseconds(DesignMotion.carryRestMilliseconds)
     private static let restStillness = CGFloat(DesignLayout.carryRestStillness)
+    /// How long it pauses over a card, and how far it may drift there.
+    private static let cardRestDelay: Duration = .milliseconds(DesignMotion.carryCardRestMilliseconds)
+    private static let cardRestStillness = CGFloat(DesignLayout.carryCardRestStillness)
 
     // MARK: - Variables
 
@@ -177,7 +180,7 @@ final class BrowserSidebarReorderState {
         self.stagedLiftExpiration = stagedLiftExpiration
         self.clock = clock
         landing = BrowserSidebarLandingFlight(clock: clock)
-        geometry.didMoveUnderLift = { [weak self] contentMoved in self?.aim(contentMoved: contentMoved) }
+        geometry.didMoveUnderLift = { [weak self] contentMoved in self?.didMoveUnderLift(contentMoved: contentMoved) }
     }
 
     // MARK: - Actions - Following the pointer
@@ -375,18 +378,43 @@ final class BrowserSidebarReorderState {
     /// Starts waiting for the pointer to rest wherever it moved past the
     /// stillness it is allowed, and aims again once it has.
     private func awaitRest() {
-        if let restAnchor, hypot(pointer.x - restAnchor.x, pointer.y - restAnchor.y) <= Self.restStillness { return }
+        let stillness = isOverCards ? Self.cardRestStillness : Self.restStillness
+        if let restAnchor, hypot(pointer.x - restAnchor.x, pointer.y - restAnchor.y) <= stillness { return }
         restAnchor = pointer
         rests = false
         restTask?.cancel()
         let clock = clock
         restTask = Task { @MainActor [weak self] in
-            try? await clock.sleep(for: Self.restDelay)
+            // A card opens after a shorter pause than anything else waits for.
+            try? await clock.sleep(for: Self.cardRestDelay)
             guard !Task.isCancelled, let self, lift != nil else { return }
+            if isOverCards {
+                rests = true
+                aim()
+            }
+            try? await clock.sleep(for: Self.restDelay - Self.cardRestDelay)
+            guard !Task.isCancelled, lift != nil else { return }
             rests = true
             aim()
             for observer in restObservers.values { observer(pointer) }
         }
+    }
+
+    /// Whether the lift aims into a list of cards, or at one of them.
+    private var isOverCards: Bool {
+        guard let target = picture.resolvedTarget else { return false }
+        return target.insertion?.arrangement.holdsCards == true || picture.carry?.tabDrop?.onCard != nil
+    }
+
+    /// Aims again as what the lift is over moves, with its content when
+    /// `contentMoved`. A pause over cards starts anew for what their content
+    /// brings under it, so none opens while they scroll.
+    private func didMoveUnderLift(contentMoved: Bool) {
+        if contentMoved, lift != nil, geometry.holdsCards {
+            restAnchor = nil
+            awaitRest()
+        }
+        aim(contentMoved: contentMoved)
     }
 
     /// Stops waiting for the pointer to rest.

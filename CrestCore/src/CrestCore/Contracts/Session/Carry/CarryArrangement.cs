@@ -83,7 +83,7 @@ public sealed class CarryArrangement {
     /// them with the tile layout, in as many columns as the list asks for, and
     /// each moves as far as the core says. A card moves out of the way as a
     /// carry reaches the side of it the carry would land on, and its middle
-    /// takes the carry around the card at once, as a row's does.
+    /// takes the carry around the card once the carry pauses there.
     public static readonly CarryArrangement Cards = new(name: "cards", runsAcross: true, givesWay: false,
         restingShape: CarryShape.Row, axis: CarryAxis.Down, stepsAside: true, offersTabParts: true, partsAwaitRest: false,
         reachBeside: ChipReach, partsEdge: CardEdge, precedes: Grid.precedes, passes: Grid.passes);

@@ -58,6 +58,10 @@ public sealed class DesignMotion {
     /// row too short for them.
     public const int CarryRestMilliseconds = 500;
 
+    /// How long a carry pauses over the middle of a tab card before the card
+    /// opens what the carry makes around it, so passing over opens nothing.
+    public const int CarryCardRestMilliseconds = 200;
+
     /// Desktop pointer dwell before opening a submenu.
     public const int SubmenuRestMilliseconds = 180;
 

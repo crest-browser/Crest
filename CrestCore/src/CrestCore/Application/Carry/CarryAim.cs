@@ -34,6 +34,8 @@ internal sealed class CarryAim {
     private readonly CarryPoint pointer;
     private readonly CarryPoint probe;
     private readonly CarryPoint grab;
+    /// The pointer has held still where it stands for a moment.
+    private readonly bool rests;
     private readonly CarryTarget? previous;
 
     #endregion
@@ -41,10 +43,10 @@ internal sealed class CarryAim {
     #region Constructors
 
     /// An aim of `lift` into `spaceId`, which last landed at `previous`, with
-    /// the pointer at `pointer`, passing rows at `probe`, grabbed `grab` into
-    /// its row, over `zones`, while `layout` makes room, `tiles` lays out the
+    /// the pointer at `pointer`, held still there when it `rests`, passing rows
+    /// at `probe`, grabbed `grab` into its row, over `zones`, while `layout` makes room, `tiles` lays out the
     /// Space's tiles and `cards` each of its lists of cards.
-    internal CarryAim(CarryLift lift, CarryScene scene, Guid spaceId, CarryTarget? previous, CarryPoint pointer,
+    internal CarryAim(CarryLift lift, CarryScene scene, Guid spaceId, CarryTarget? previous, CarryPoint pointer, bool rests,
         CarryPoint probe, CarryPoint grab, CarryLayout? layout, CarryTileLayout? tiles, IReadOnlyList<CarryCards> cards,
         IReadOnlyList<CarryZone> zones) {
         Lift = lift;
@@ -58,6 +60,7 @@ internal sealed class CarryAim {
         this.pointer = pointer;
         this.probe = probe;
         this.grab = grab;
+        this.rests = rests;
         this.previous = previous;
     }
 
@@ -122,16 +125,19 @@ internal sealed class CarryAim {
     /// where rows do: the place the carry keeps open there while the pointer
     /// is over it, or the end past the last card. Over a card, the pointer lands
     /// the carry on the side of the card it is nearer in the room beside it and
-    /// at its edges, which reach as far in as a row's, and on what the carry
-    /// makes with the card in its middle. That stays open until the pointer
-    /// leaves the parts, which reach further out than the middle.
+    /// at its edges, which reach as far in as a row's. In its middle nothing
+    /// changes until the pointer rests, which opens what the carry makes with
+    /// the card. That stays open until the pointer leaves the parts, which
+    /// reach further out than the middle.
     internal CarryTarget? CardTarget(CarrySection section, CarryZone zone) {
         if (cards.FirstOrDefault(list => list.Draws(section, SpaceId, zone.Holder)) is not { } list) return null;
         var at = list.Nearest(pointer, zone.Frame);
         if (list.HoldsOpen(at)) return list.Stay;
         if (list.CardAt(at) is not (var card, var frame)) return list.End;
-        double edge = previous?.LandingRow == card.Key ? list.Zone.Arrangement.PartsEdge : (1 - NestBand) / 2;
-        return (CarryCards.Depth(at, frame) < edge ? null : Onto(card, frame, at, list.Zone)) ?? list.Beside(card, frame, at);
+        bool isOpen = previous?.LandingRow == card.Key;
+        double edge = isOpen ? list.Zone.Arrangement.PartsEdge : (1 - NestBand) / 2;
+        if (list.Depth(at, frame) < edge || Onto(card, frame, at, list.Zone) is not { } onto) return list.Beside(card, frame, at);
+        return rests || isOpen ? onto : list.Stay;
     }
 
     /// What the carry makes with the card `card` at `frame`, `at` being where
