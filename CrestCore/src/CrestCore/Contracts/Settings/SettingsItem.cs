@@ -64,6 +64,10 @@ public sealed class SettingsItem {
     public static readonly SettingsItem RedocksVideoOnFocus = new(name: "redocksVideoOnFocus",
         title: "Return video when its tab regains focus");
 
+    public static readonly SettingsItem PausesVideoOnPictureInPictureClose = new(
+        name: "pausesVideoOnPictureInPictureClose", title: "Pause video when closing",
+        accessibilityIdentifier: "picture-in-picture-pause-on-close");
+
     public static readonly SettingsItem AutomaticallyShowsDeveloperToolbar = new(name: "automaticallyShowsDeveloperToolbar",
         title: "Developer toolbar on local pages", accessibilityIdentifier: "automatic-developer-toolbar-toggle");
 
@@ -626,7 +630,7 @@ public sealed class SettingsItem {
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
-        WindowLayout, HidesTitleBar
+        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose
     ];
 
     #endregion

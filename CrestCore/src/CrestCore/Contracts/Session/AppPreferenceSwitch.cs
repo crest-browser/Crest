@@ -122,12 +122,18 @@ public sealed class AppPreferenceSwitch {
         isOn: preferences => !preferences.HidesNowPlaying,
         setting: (preferences, on) => preferences with { HidesNowPlaying = !on });
 
+    /// Closing the Picture in Picture window pauses the video instead of
+    /// leaving it playing in its tab.
+    public static readonly AppPreferenceSwitch PausesVideoOnPictureInPictureClose = new(
+        name: "pausesVideoOnPictureInPictureClose", isOn: preferences => preferences.PausesVideoOnPictureInPictureClose,
+        setting: (preferences, on) => preferences with { PausesVideoOnPictureInPictureClose = on });
+
     public static IReadOnlyList<AppPreferenceSwitch> All { get; } = [
         OffersTranslation, AutomaticallyTranslates, ChecksSpelling, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch,
         FloatsVideoOnDesktopSwitch, FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit,
         NewTabsJoinFolder, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl, SplitFocusFollowsMouse, ShowsRecentTabs,
         SearchesSitesWithTab, ShowsPaletteTopHit, PrefersOpenTabs, ShowsPaletteReasons, PrefersSitesOverSearch, CompletesInline,
-        LearnsPaletteChoices, ShowsNowPlaying
+        LearnsPaletteChoices, ShowsNowPlaying, PausesVideoOnPictureInPictureClose
     ];
 
     #endregion

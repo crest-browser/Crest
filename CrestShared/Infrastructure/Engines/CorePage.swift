@@ -300,6 +300,11 @@ final class CorePage {
         _ = try? core.send(FocusPictureInPictureSource(pageID: id))
     }
 
+    func hidePictureInPicture() {
+        guard !isReleased, let core else { return }
+        _ = try? core.send(HidePictureInPicture(pageID: id))
+    }
+
     // MARK: - Actions - Reports
 
     /// Reports what the page's engine saw it do, through that engine. `icon`
