@@ -112,11 +112,17 @@ export class LayoutRowFolds {
         const sizing = this.source.pieces.sizing(piece, LayoutForm.row);
         const drawn = this.drawn.get(piece.id);
         const isEmpty = drawn === 0 && !piece.kind.role.isEmptyRoom;
-        if (isEmpty) return { componentId: piece.id, least: 0, full: 0, grows: false };
+        if (isEmpty) return { componentId: piece.id, least: 0, full: 0, grows: false, whole: 0 };
         const natural = sizing?.growsAcross ? 0 : (drawn ?? 0);
         const full = sizing?.fixedWidth ?? natural;
         const least = sizing?.leastWidth ?? full;
-        return { componentId: piece.id, least, full: Math.max(least, full), grows: sizing?.growsAcross ?? false };
+        return {
+            componentId: piece.id,
+            least,
+            full: Math.max(least, full),
+            grows: sizing?.growsAcross ?? false,
+            whole: 0,
+        };
     }
 
     /** Reads how wide `piece` draws while it stands in the row. */
