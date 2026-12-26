@@ -193,6 +193,25 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     return DesktopWindowTreeHostWin::PreHandleMSG(message, w_param, l_param, result);
   }
 
+  // Chromium starts the system's move at the first pointer move after a
+  // caption press, and only if nothing handles that move. The interface
+  // handles any move that leaves the caption, so a drag from a thin strip of
+  // it would never start. Keep the drag from the interface, and leave the
+  // release unhandled so that Chromium forgets a press nothing followed.
+  bool HandleMouseEvent(ui::MouseEvent* event) override {
+    const ui::EventType type = event->type();
+    if (type != ui::EventType::kMouseExited) SetCaptionLeftAbove(false);
+    if (caption_pressed_ && type == ui::EventType::kMouseDragged) return false;
+    const bool ends_press = caption_pressed_ && type == ui::EventType::kMouseReleased;
+    if (type != ui::EventType::kMouseExited) caption_pressed_ = false;
+    const bool presses_caption =
+        event->native_event().message == WM_NCLBUTTONDOWN && event->native_event().wParam == HTCAPTION;
+    auto weak = GetWeakPtr();
+    const bool handled = DesktopWindowTreeHostWin::HandleMouseEvent(event);
+    if (weak && presses_caption) caption_pressed_ = !handled;
+    return handled && !ends_press;
+  }
+
   void SetWindowMaterial(WindowMaterial material, bool dark,
                          base::RepeatingClosure changed) {
     const bool first_request = !material_.has_value();
@@ -233,11 +252,15 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   void SetTrackCaptionPointer(bool enabled) {
     if (track_caption_pointer_ == enabled) return;
     track_caption_pointer_ = enabled;
-    if (!enabled) SetCaptionHover(caption_hit_);
+    if (!enabled) {
+      SetCaptionHover(caption_hit_);
+      SetCaptionLeftAbove(false);
+    }
   }
   bool caption_hovered() const { return caption_hit_ != HTNOWHERE; }
   bool maximize_hovered() const { return caption_hit_ == HTMAXBUTTON; }
   std::optional<double> caption_pointer_fraction_y() const { return caption_pointer_fraction_y_; }
+  bool caption_left_above() const { return caption_left_above_; }
 
   void MaximizeForPlacement() {
     const HWND hwnd = GetHWND();
@@ -365,6 +388,10 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     POINT client = screen;
     if ((under_pointer != GetHWND() && !::IsChild(GetHWND(), under_pointer)) ||
         !::ScreenToClient(GetHWND(), &client)) {
+      RECT window;
+      const bool left_above = track_caption_pointer_ && caption_hovered() && ::GetWindowRect(GetHWND(), &window) &&
+                              screen.y < window.top && screen.x >= window.left && screen.x < window.right;
+      if (left_above) caption_left_above_ = true;
       SetCaptionHover(HTNOWHERE);
       return;
     }
@@ -382,6 +409,7 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   // interface. The rest of the caption counts only while it is tracked.
   void SetCaptionHover(WPARAM hit, LPARAM position = 0) {
     if (hit != HTMAXBUTTON && (!IsCaption(hit) || !track_caption_pointer_)) hit = HTNOWHERE;
+    if (hit != HTNOWHERE) caption_left_above_ = false;
     std::optional<double> fraction_y;
     if (track_caption_pointer_ && hit != HTNOWHERE) {
       POINT point = {static_cast<short>(LOWORD(position)), static_cast<short>(HIWORD(position))};
@@ -392,6 +420,12 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     if (hit == caption_hit_ && fraction_y == caption_pointer_fraction_y_) return;
     caption_hit_ = hit;
     caption_pointer_fraction_y_ = fraction_y;
+    if (frame_input_changed_) frame_input_changed_.Run();
+  }
+
+  void SetCaptionLeftAbove(bool left_above) {
+    if (caption_left_above_ == left_above) return;
+    caption_left_above_ = left_above;
     if (frame_input_changed_) frame_input_changed_.Run();
   }
 
@@ -459,7 +493,12 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   WPARAM caption_hit_ = HTNOWHERE;
   bool track_caption_pointer_ = false;
   std::optional<double> caption_pointer_fraction_y_;
+  // The pointer went from the caption over the window's top edge, and has not
+  // been back. Only the system knows which way it went.
+  bool caption_left_above_ = false;
   bool caption_leave_tracked_ = false;
+  // A press on the caption that no move or release has followed yet.
+  bool caption_pressed_ = false;
   bool caption_leave_retried_ = false;
   bool taskbar_ready_ = false;
   bool maximize_pressed_ = false;
@@ -773,6 +812,7 @@ base::DictValue DesktopFrame::State() const {
   state.Set("maximizeHovered", native->maximize_hovered());
   if (const auto y = native->caption_pointer_fraction_y())
     state.Set("captionPointerFractionY", *y);
+  state.Set("captionLeftAbove", native->caption_left_above());
 #endif
   if (fullscreen_contents_) {
     state.Set("fullscreenPageId", fullscreen_page_);
