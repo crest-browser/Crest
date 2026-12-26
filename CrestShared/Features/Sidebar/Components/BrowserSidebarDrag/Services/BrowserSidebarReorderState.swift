@@ -177,7 +177,7 @@ final class BrowserSidebarReorderState {
         self.stagedLiftExpiration = stagedLiftExpiration
         self.clock = clock
         landing = BrowserSidebarLandingFlight(clock: clock)
-        geometry.didMoveUnderLift = { [weak self] contentMoved in self?.didMoveUnderLift(contentMoved: contentMoved) }
+        geometry.didMoveUnderLift = { [weak self] contentMoved in self?.aim(contentMoved: contentMoved) }
     }
 
     // MARK: - Actions - Following the pointer
@@ -387,18 +387,6 @@ final class BrowserSidebarReorderState {
             aim()
             for observer in restObservers.values { observer(pointer) }
         }
-    }
-
-    /// Aims again as what the lift is over moves, with its content when
-    /// `contentMoved`. A list that waits for the pointer to rest waits anew
-    /// for what its content brings under it, so nothing opens or gives way
-    /// while it scrolls.
-    private func didMoveUnderLift(contentMoved: Bool) {
-        if contentMoved, lift != nil, geometry.movesOnRest {
-            restAnchor = nil
-            awaitRest()
-        }
-        aim(contentMoved: contentMoved)
     }
 
     /// Stops waiting for the pointer to rest.

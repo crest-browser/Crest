@@ -162,7 +162,7 @@ internal sealed partial class CarryPass {
         if (zones.Count == 0 && previous is not null) {
             target = previous;
         } else {
-            target = new CarryAim(lift, scene, spaceId, previous, pointer, rests, InsertionProbe(), grab, layout, tiles, cards, zones)
+            target = new CarryAim(lift, scene, spaceId, previous, pointer, InsertionProbe(), grab, layout, tiles, cards, zones)
                 .Target(gapTarget);
             if (target?.SplitInsertion is not null) enteredPage = true;
         }
@@ -194,7 +194,7 @@ internal sealed partial class CarryPass {
     /// alone and anything lifted off a card pass rows as one row does, however
     /// tall they were drawn.
     private CarryPoint InsertionProbe() {
-        if (layout is null || (lift.Picks is null && lift.Item.PassesByPointer) || lift.Arrangement.MovesOnRest
+        if (layout is null || (lift.Picks is null && lift.Item.PassesByPointer) || lift.Arrangement.HoldsCards
             || lift.Arrangement.Axis != CarryAxis.Down || lifted.Height <= Metrics.RowHeight * CarryAim.TallRows
             || direction == 0
             || (aimedSpaceId is not null && aimedSpaceId != lift.SpaceId))

@@ -36,19 +36,15 @@ internal sealed class CarryAim {
     private readonly CarryPoint grab;
     private readonly CarryTarget? previous;
 
-    /// The pointer has held still where it stands for a moment.
-    private readonly bool rests;
-
     #endregion
 
     #region Constructors
 
     /// An aim of `lift` into `spaceId`, which last landed at `previous`, with
-    /// the pointer at `pointer`, held still there when it `rests`, passing
-    /// rows at `probe`, grabbed `grab` into its row, over `zones`, while
-    /// `layout` makes room, `tiles` lays out the Space's tiles and `cards`
-    /// each of its lists of cards.
-    internal CarryAim(CarryLift lift, CarryScene scene, Guid spaceId, CarryTarget? previous, CarryPoint pointer, bool rests,
+    /// the pointer at `pointer`, passing rows at `probe`, grabbed `grab` into
+    /// its row, over `zones`, while `layout` makes room, `tiles` lays out the
+    /// Space's tiles and `cards` each of its lists of cards.
+    internal CarryAim(CarryLift lift, CarryScene scene, Guid spaceId, CarryTarget? previous, CarryPoint pointer,
         CarryPoint probe, CarryPoint grab, CarryLayout? layout, CarryTileLayout? tiles, IReadOnlyList<CarryCards> cards,
         IReadOnlyList<CarryZone> zones) {
         Lift = lift;
@@ -63,7 +59,6 @@ internal sealed class CarryAim {
         this.probe = probe;
         this.grab = grab;
         this.previous = previous;
-        this.rests = rests;
     }
 
     #endregion
@@ -124,20 +119,19 @@ internal sealed class CarryAim {
     }
 
     /// The landing among the cards of `section` that stand in `zone`, or null
-    /// where rows do: the place the carry keeps open there, until the
-    /// pointer rests over a card. At its edge, or in the room beside it, the
-    /// rest lands the carry on that side of the card; further in, on what the
-    /// carry makes with it. That stays open wherever the pointer moves over
-    /// the card, until it rests at the edge.
+    /// where rows do: the place the carry keeps open there while the pointer
+    /// is over it, or the end past the last card. Over a card, the pointer lands
+    /// the carry on the side of the card it is nearer in the room beside it and
+    /// at its edges, which reach as far in as a row's, and on what the carry
+    /// makes with the card in its middle. That stays open until the pointer
+    /// leaves the parts, which reach further out than the middle.
     internal CarryTarget? CardTarget(CarrySection section, CarryZone zone) {
         if (cards.FirstOrDefault(list => list.Draws(section, SpaceId, zone.Holder)) is not { } list) return null;
         var at = list.Nearest(pointer, zone.Frame);
         if (list.HoldsOpen(at)) return list.Stay;
-        if (list.CardAt(at) is not (var card, var frame)) return rests ? list.End : list.Stay;
-        bool isOpen = previous?.LandingRow == card.Key && frame.Contains(at.X, at.Y);
-        if (!rests && !isOpen) return list.Stay;
-        bool atEdge = CarryCards.Depth(at, frame) < list.Zone.Arrangement.HoldingEdge;
-        return (rests && atEdge ? null : Onto(card, frame, at, list.Zone)) ?? list.Beside(card, frame, at);
+        if (list.CardAt(at) is not (var card, var frame)) return list.End;
+        double edge = previous?.LandingRow == card.Key ? list.Zone.Arrangement.PartsEdge : (1 - NestBand) / 2;
+        return (CarryCards.Depth(at, frame) < edge ? null : Onto(card, frame, at, list.Zone)) ?? list.Beside(card, frame, at);
     }
 
     /// What the carry makes with the card `card` at `frame`, `at` being where
@@ -151,7 +145,7 @@ internal sealed class CarryAim {
         }
         var drop = CarryTabDrop.In([.. shown.Values]).Select(offered => offered.Drop).FirstOrDefault(offered => offered.Row == card.Key);
         if (drop is null || !Lift.FoldsAround(drop.TabId) || drop.Parts(Lift.Targets) is not { Count: > 0 } parts) return null;
-        var onCard = CarryCardParts.Opened(frame, zone.Arrangement.HoldingEdge, parts);
+        var onCard = CarryCardParts.Opened(frame, zone.Arrangement.PartsEdge, parts);
         return new CarryOnTab(card.Key, parts, onCard.Nearest(at), Floating: null, onCard);
     }
 
