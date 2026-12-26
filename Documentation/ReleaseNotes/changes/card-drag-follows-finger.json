@@ -7,6 +7,14 @@
       "platforms": [
         "ios"
       ]
+    },
+    {
+      "id": "stack-drag-targets-stay",
+      "category": "fixed",
+      "message": "On iPhone and iPad, the split and folder choices in the Stack look no longer flicker while you hold a Split View over a card.",
+      "platforms": [
+        "ios"
+      ]
     }
   ]
 }
