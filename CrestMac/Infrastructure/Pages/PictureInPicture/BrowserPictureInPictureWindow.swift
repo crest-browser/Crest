@@ -156,7 +156,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private let backdrop = NSHostingView(rootView: BrowserWindowAtmosphere(space: nil))
     /// Where the video is, which the engine reports and the controls draw.
     let playback = BrowserPictureInPicturePlayback()
-    private var top: NSView?
+    private var top: ControlHost<BrowserPictureInPictureControls.Top>?
     private var transport: NSView?
     private var timeline: NSView?
     private var controls: [NSView] { [top, transport, timeline].compactMap(\.self) }
@@ -462,6 +462,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
             let frame = frame.integral
             guard frame.minX.isFinite, frame.minY.isFinite, frame.width.isFinite, frame.height.isFinite else { return }
             if control.frame != frame { control.frame = frame }
+        }
+        let allowedTopButtons = BrowserPictureInPictureControls.Top.maxButtons(fitting: area.width)
+        if top.rootView.maxButtons != allowedTopButtons {
+            top.rootView = BrowserPictureInPictureControls.Top(
+                playback: playback, actions: controlActions, maxButtons: allowedTopButtons)
         }
         let upper = top.fittingSize
         let middle = transport.fittingSize

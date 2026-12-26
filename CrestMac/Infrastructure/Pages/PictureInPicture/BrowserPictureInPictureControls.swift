@@ -19,28 +19,57 @@ enum BrowserPictureInPictureControls {
     }
 
     /// Close, Minimize, Return to Tab, Mute and Settings, in one capsule at the
-    /// top's middle.
+    /// top's middle. When the player is too narrow for every button, secondary
+    /// controls drop in priority order so Close and Return to Tab stay visible.
     struct Top: View {
+        // MARK: - Static Variables
+
+        /// How many buttons of the top capsule fit in `width`.
+        static func maxButtons(fitting width: CGFloat) -> Int {
+            let slot = CrestLayout.minimumHitTarget + CrestSpacing.extraSmall
+            return max(0, Int(floor((width - CrestSpacing.extraSmall) / slot)))
+        }
+
         // MARK: - Variables
 
         let playback: BrowserPictureInPicturePlayback
         let actions: Actions
+        let maxButtons: Int
 
         @Bindable private var preferences = BrowserAppPreferenceStore.shared
+
+        private var extraSlots: Int { max(0, maxButtons - 2) }
+        private var showsMute: Bool { playback.canMute && extraSlots >= 1 }
+        private var showsMinimize: Bool {
+            preferences.pausesVideoOnPictureInPictureClose && extraSlots >= (showsMute ? 2 : 1)
+        }
+        private var showsSettings: Bool {
+            extraSlots >= (showsMute ? 1 : 0) + (showsMinimize ? 1 : 0) + 1
+        }
+
+        // MARK: - Initializers
+
+        init(playback: BrowserPictureInPicturePlayback, actions: Actions, maxButtons: Int = 5) {
+            self.playback = playback
+            self.actions = actions
+            self.maxButtons = maxButtons
+        }
 
         // MARK: - Actions - Drawing
 
         var body: some View {
             HStack(spacing: CrestSpacing.extraSmall) {
                 control("Close", symbol: "xmark", action: actions.close)
-                if preferences.pausesVideoOnPictureInPictureClose {
+                if showsMinimize {
                     control("Minimize Picture in Picture", symbol: "minus", action: actions.minimize)
                 }
                 control("Return to Tab", symbol: "pip.exit", action: actions.restore)
-                if playback.canMute {
+                if showsMute {
                     muteControl
                 }
-                control("Picture in Picture Settings", symbol: "gearshape", action: actions.settings)
+                if showsSettings {
+                    control("Picture in Picture Settings", symbol: "gearshape", action: actions.settings)
+                }
             }
             .padding(CrestSpacing.extraSmall)
             .crestGlass(in: Capsule())
