@@ -31,8 +31,10 @@ final class CorePage {
     /// The core's model of the page, until the page is gone.
     var state: PageStateModel? { core?.state.pages[id] }
 
-    /// Whether the page can ask the person something, as the core published its Space.
+    /// Whether the page can ask the person something: not once it's released,
+    /// and as the core published its Space.
     var canAskQuestions: Bool {
+        guard !isReleased else { return false }
         guard let core, let state else { return true }
         return core.state.space(state.spaceID, in: state.workspaceID)?.isLocked != true
     }

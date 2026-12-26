@@ -131,6 +131,15 @@ final class BrowserExternalSchemeCoordinatorTests: XCTestCase {
         XCTAssertEqual(harness.promptCount, 2)
     }
 
+    func testReleasedPageCannotAsk() {
+        let page = CorePage(core: CrestCore())
+        XCTAssertTrue(page.canAskQuestions)
+
+        page.release(keepingState: true)
+
+        XCTAssertFalse(page.canAskQuestions)
+    }
+
     @MainActor
     private final class Harness {
         let spaceID = UUID()
