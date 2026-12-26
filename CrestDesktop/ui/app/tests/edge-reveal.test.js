@@ -129,7 +129,7 @@ test("the title bar goes away when the pointer leaves through a side", (context)
     move(3, 30);
     captionEnds();
     leave(-6, 30);
-    wait(context, 0);
+    wait(context, 100);
     assert.equal(reveal.isConcealed, true);
 });
 
@@ -142,7 +142,7 @@ test("a leave that arrives after the caption's report doesn't hold the title bar
         bringOut(context);
         caption(20);
         events();
-        wait(context, 0);
+        wait(context, 100);
         assert.equal(reveal.isConcealed, true);
         move(500, 400);
     }
@@ -212,6 +212,28 @@ test("the title bar stays out for a fast exit over the top from a window button,
     wait(context, 500);
     assert.equal(reveal.isConcealed, false);
     move(500, 400);
+    wait(context, 0);
+    assert.equal(reveal.isConcealed, true);
+});
+
+test("the title bar holds still on a slow way out over a top corner", (context) => {
+    bringOut(context);
+    move(995, 10);
+    captionEnds();
+    move(999, 6);
+    leave(1001, 5);
+    wait(context, 16);
+    assert.equal(reveal.isConcealed, false, "after the page's leave");
+    wait(context, 50);
+    assert.equal(reveal.isConcealed, false, "before the corner");
+    caption(2);
+    wait(context, 200);
+    assert.equal(reveal.isConcealed, false, "over the corner");
+    leavesAbove();
+    wait(context, 200);
+    assert.equal(reveal.isConcealed, false, "over the top");
+    move(500, 400);
+    captionEnds();
     wait(context, 0);
     assert.equal(reveal.isConcealed, true);
 });

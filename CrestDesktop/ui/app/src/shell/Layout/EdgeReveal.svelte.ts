@@ -48,6 +48,9 @@ export class EdgeReveal {
     /** What opens out of the bar's address field and counts as the bar under the pointer. */
     private static readonly panel = ".site-control-panel:not([inert])";
 
+    /** How long a pointer that left through a side has to turn up over the window's top corner, in milliseconds. */
+    private static readonly cornerGrace = 100;
+
     // #endregion
 
     // #region Variables
@@ -66,6 +69,8 @@ export class EdgeReveal {
     /** Whether the caption's reports are what the bar is on its way out for. */
     private reachesByCaption = false;
     private retreating: number | null = null;
+    /** Runs while a pointer that left through a side may still turn up over the corner, on its way over the top. */
+    private leaving: ReturnType<typeof setTimeout> | undefined;
 
     /** The bar while it is on screen. */
     public element = $state.raw<HTMLElement | null>(null);
@@ -180,6 +185,7 @@ export class EdgeReveal {
         this.focusInside = false;
         this.pointer = null;
         this.forgetReach();
+        this.forgetCorner();
         this.revealed = false;
         if (returnsFocus) ShownPage.focus();
     }
@@ -219,6 +225,23 @@ export class EdgeReveal {
         return shell ? shell.frame.active : document.hasFocus();
     }
 
+    /**
+     * Keeps the bar a moment for a pointer that left through a side. On a slow way out over a top corner, Windows
+     * reports it over the window's sizing border there only after the page has said it left.
+     */
+    private awaitCorner(): void {
+        clearTimeout(this.leaving);
+        this.leaving = setTimeout(() => {
+            this.leaving = undefined;
+            this.retreatSoon();
+        }, EdgeReveal.cornerGrace);
+    }
+
+    private forgetCorner(): void {
+        clearTimeout(this.leaving);
+        this.leaving = undefined;
+    }
+
     /** Lets the bar go once the page's and the caption's reports of the pointer, which come apart, are both in. */
     private retreatSoon(): void {
         if (this.retreating !== null || !this.revealed) return;
@@ -232,6 +255,7 @@ export class EdgeReveal {
         const { isNeeded, showsMenu, shell } = this.source;
         if (isNeeded || showsMenu) return true;
         if (!this.isActive()) return false;
+        if (this.leaving !== undefined) return true;
         const isSizing = shell?.frame.inMoveSizeLoop || shell?.frame.maximizeHovered;
         return (
             this.isHeld ||
@@ -366,6 +390,7 @@ export class EdgeReveal {
     private moved(event: PointerEvent): void {
         this.pointer = { x: event.clientX, y: event.clientY };
         this.isPast = false;
+        this.forgetCorner();
         if (!this.isAtEdge()) this.forgetReach();
         this.retreatSoon();
     }
@@ -386,6 +411,7 @@ export class EdgeReveal {
         this.pointer = isTaken ? point : null;
         this.isPast = depth < 0 && this.isAlong(point);
         if (!this.isAtEdge()) this.forgetReach();
+        if (this.tracksCaption && (point.x < 0 || point.x >= innerWidth)) this.awaitCorner();
         if (this.isPast && this.isActive()) this.show();
         else this.retreatSoon();
     }
