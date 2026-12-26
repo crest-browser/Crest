@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "web-store-button-languages",
+    "development": "stack-drag-targets-stay",
     "nightly": "protected-video-offers-webkit"
   }
 }
