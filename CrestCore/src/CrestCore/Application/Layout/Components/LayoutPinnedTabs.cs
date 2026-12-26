@@ -19,8 +19,8 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     protected override bool CountsCells => true;
 
     /// Down a wide side, the tiles a row of the person's grid holds.
-    protected override int CellsPerRow(int breadth, double sideWidth, LayoutEditFacts facts) =>
-        facts.PinRows.PerRow(facts.Reach(breadth, sideWidth));
+    protected override int CellsPerRow(int breadth, double sideWidth, LayoutEditRoom room) =>
+        room.PinRows.PerRow(room.Reach(breadth, sideWidth));
 
     #endregion
 
@@ -66,7 +66,7 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
         if (cells <= 0) return 0;
         if (!form.IsAcross) return RailSpan(cells);
         var rows = Math.Max(1, lines);
-        var columns = rows > 1 ? Math.Min(cells, (Math.Max(cells, Piece.Units * rows) + rows - 1) / rows) : cells;
+        var columns = rows > 1 ? Math.Min(cells, (Math.Max(cells, Math.Min(Piece.Units * rows, TabPlacement.PinnedCapacity)) + rows - 1) / rows) : cells;
         return grid.Span(columns);
     }
 
@@ -96,13 +96,15 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
 
     #region Actions - Resizing
 
-    /// No size holds fewer than the most pins a Space has here: in cells
-    /// along each of its lines, or down a wide side in rows of its grid.
+    /// No size holds fewer than the most pins a Space has here, nor more
+    /// than a Space may pin: in cells along each of its lines, or down a wide
+    /// side in rows of its grid.
     protected override LayoutSpan HoldingPins(LayoutSpan span, LayoutResizeFacts facts) {
-        if (facts.MostPins <= 0) return span;
-        var perLine = facts.Form == LayoutForm.Column ? PerRow(facts) : Math.Max(1, facts.Lines);
-        var minimum = Math.Min(Math.Max(span.Minimum, (facts.MostPins + perLine - 1) / perLine), span.Maximum);
-        return span with { Minimum = minimum, Standard = Math.Max(span.Standard, minimum) };
+        var perLine = PerLine(facts);
+        int Lines(int pins) => (pins + perLine - 1) / perLine;
+        var maximum = Math.Max(span.Minimum, Math.Min(span.Maximum, Lines(TabPlacement.PinnedCapacity)));
+        var minimum = Math.Min(Math.Max(span.Minimum, Lines(facts.MostPins)), maximum);
+        return span with { Minimum = minimum, Standard = Math.Clamp(span.Standard, minimum, maximum), Maximum = maximum };
     }
 
     /// Down a wide side, it steps a row of its grid at a time, its plate
@@ -117,11 +119,31 @@ internal sealed class LayoutPinnedTabs(LayoutPiece piece) : LayoutComponent(piec
     /// while it grows.
     protected override int? PinsHeld(LayoutResizeFacts facts) =>
         facts.Form == LayoutForm.Column && Piece.Grows ? TabPlacement.PinnedCapacity
-            : Math.Min(Piece.Units * (facts.Form == LayoutForm.Column ? PerRow(facts) : facts.Lines), TabPlacement.PinnedCapacity);
+            : Room(Piece.Units * PerLine(facts), PerLine(facts), facts.PinCount);
+
+    /// How many pins a piece sized for `cells`, with `perLine` of them on each
+    /// line, has room for in a Space that has `held`. It stands larger for a
+    /// Space with more pins than its size, and every place on the lines it
+    /// stands in takes one.
+    internal static int Room(int cells, int perLine, int held) =>
+        Math.Min(Math.Max(cells, (held + perLine - 1) / perLine * perLine), TabPlacement.PinnedCapacity);
+
+    /// How many pins each of its units holds: a cell on each of its lines, or
+    /// down a wide side a row of its grid.
+    private static int PerLine(LayoutResizeFacts facts) => facts.Form == LayoutForm.Column ? PerRow(facts) : Math.Max(1, facts.Lines);
 
     /// How many pins a row of its grid holds in a plate as wide as it
     /// stands down a wide side.
     private static int PerRow(LayoutResizeFacts facts) => facts.PinRows.PerRow(facts.Width + 2 * LayoutPieceKind.SideInsetPoints);
+
+    #endregion
+
+    #region Actions - Settings
+
+    /// Down a wide side, how its tiles fill their rows: how many a row holds,
+    /// and whether a short last row stretches across.
+    public override IEnumerable<LayoutPieceRow> Settings(DescribedPiece piece) =>
+        piece.StandsInColumn ? [piece.PinsPerRow(), piece.Switch(LayoutPieceSetting.PinsFillRow, AppearanceSwitch.PinsFillRow)] : [];
 
     #endregion
 }

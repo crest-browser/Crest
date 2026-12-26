@@ -157,12 +157,13 @@ internal sealed partial class CarryPass {
         if (scene.ColumnAt(pointer) is { } column && column != (aimedSpaceId ?? lift.SpaceId)) aimedSpaceId = column;
         var spaceId = aimedSpaceId ?? lift.SpaceId;
         var tiles = TilesIn(spaceId);
-        var zones = VisibleZones(spaceId, tiles);
+        var cards = CardsIn(spaceId);
+        var zones = VisibleZones(spaceId, tiles, cards);
         if (zones.Count == 0 && previous is not null) {
             target = previous;
         } else {
-            target = new CarryAim(lift, scene, spaceId, pointer, InsertionProbe(), grab, layout, tiles, zones)
-                .Target(previous, gapTarget);
+            target = new CarryAim(lift, scene, spaceId, previous, pointer, rests, InsertionProbe(), grab, layout, tiles, cards, zones)
+                .Target(gapTarget);
             if (target?.SplitInsertion is not null) enteredPage = true;
         }
         // The rule that refuses a landing stays the same while the carry aims
@@ -189,9 +190,12 @@ internal sealed partial class CarryPass {
     }
 
     /// Where a carry passes rows from: the pointer, or a tall block's moving
-    /// edge while it heads up or down a column of its own Space.
+    /// edge while it heads up or down a column of its own Space. A tab carried
+    /// alone and anything lifted off a card pass rows as one row does, however
+    /// tall they were drawn.
     private CarryPoint InsertionProbe() {
-        if (layout is null || lift.Arrangement.Axis != CarryAxis.Down || lifted.Height <= Metrics.RowHeight * CarryAim.TallRows
+        if (layout is null || (lift.Picks is null && lift.Item.PassesByPointer) || lift.Arrangement.PassesByPointer
+            || lift.Arrangement.Axis != CarryAxis.Down || lifted.Height <= Metrics.RowHeight * CarryAim.TallRows
             || direction == 0
             || (aimedSpaceId is not null && aimedSpaceId != lift.SpaceId))
             return pointer;

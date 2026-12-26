@@ -116,6 +116,7 @@ internal static partial class StoredSessionCodec {
         public const string LegacySelectedSpace = "selectedSpaceID";
         public const string LegacySelectedTab = "selectedTabID";
         public const string Limit = "limit";
+        public const string LinkTabPosition = "linkTabPosition";
         public const string Location = "location";
         public const string MadeByTidy = "madeByTidy";
         public const string MembershipModifiedAt = "membershipModifiedAt";
@@ -277,6 +278,9 @@ internal static partial class StoredSessionCodec {
         long whole = Math.DivRem((date - ReferenceEpoch).Ticks, TimeSpan.TicksPerSecond, out long remainder);
         return whole + remainder / (double)TimeSpan.TicksPerSecond;
     }
+
+    /// `date` as the session stores it, so the next load reads the same value.
+    internal static DateTimeOffset Stamp(DateTimeOffset date) => Date(Seconds(date));
 
     /// An edit clock. One the domain wrote is whole milliseconds and takes Swift's
     /// own arithmetic, so both sides agree to the bit and repair cannot invent an

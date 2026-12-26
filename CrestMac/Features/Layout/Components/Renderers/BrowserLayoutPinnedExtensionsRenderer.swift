@@ -1,15 +1,17 @@
 import SwiftUI
 
 /// The Space's pinned extensions, a cell each, which slide with their Space
-/// and run on the page of its shown tab. The editor draws the shown Space's
-/// own and a place in each cell of the room the piece's size keeps.
+/// and run on the page of its shown tab. A piece the person sized shows no
+/// more than its size takes, the rest behind a button in its last cell. The
+/// editor draws the shown Space's own and a place in each other cell of the
+/// piece's room.
 struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     // MARK: - Variables
 
     let slot: BrowserLayoutComponentSlot
 
-    /// The Space whose sidebar page the piece stands on, where it does.
-    @Environment(\.sidebarSpacePresentation) private var sidebarPage
+    @State private var reaches = BrowserLayoutAnswers<MeasureReach>(capacity: 4)
+    @State private var fits = BrowserLayoutAnswers<FitPinnedExtensions>(capacity: 4)
 
     private var model: BrowserRootModel { slot.context.model }
     private var context: BrowserLayoutPieceContext { slot.context }
@@ -35,13 +37,11 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     /// Space a swipe has in view, paging as pinned tabs do.
     @ViewBuilder private var pinnedExtensions: some View {
         if form == .column {
-            if let space = sidebarPage.flatMap({ model.browser.spaceModel($0.assignment.spaceID) })
-                ?? model.browser.shownSpace
-            {
+            if let space = context.space {
                 extensions(of: space)
             }
         } else {
-            BrowserLayoutExtensionPages(model: model, form: form, reach: extensionReach(of:), pins: extensions(of:))
+            BrowserLayoutExtensionPages(pieces: context, form: form, reach: extensionReach(of:), pins: extensions(of:))
         }
     }
 
@@ -52,7 +52,8 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
         if !context.sidebar.spaceAccess.isLocked(space) {
             let page = context.page(shownIn: space)
             BrowserEngineLayoutExtensions(
-                space: space, page: page, browser: model.browser, arrangement: extensionArrangement(on: grid),
+                space: space, page: page, browser: model.browser,
+                arrangement: arrangement(of: pinCount(in: space), on: grid, columns: slot.columns),
                 mayAct: mayAct(in: space, on: page))
         }
     }
@@ -62,29 +63,30 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
     /// locked.
     private func extensionReach(of space: SpaceModel) -> CGFloat {
         guard !context.sidebar.spaceAccess.isLocked(space) else { return 0 }
-        let pins = BrowserEngineLayoutExtensions.pinCount(
-            in: space, page: context.page(shownIn: space), browser: model.browser)
-        let reach = try? model.browser.core.query(
-            MeasureReach(piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: pins))
-        return CGFloat(reach ?? 0)
+        let query = MeasureReach(
+            piece: piece, form: form.layoutForm, grid: grid.facts, lines: lines, cells: pinCount(in: space))
+        return CGFloat(reaches.answer(to: query, from: model.browser.core) ?? 0)
+    }
+
+    /// How many extensions `space` has pinned.
+    private func pinCount(in space: SpaceModel) -> Int {
+        BrowserEngineLayoutExtensions.pinCount(in: space, page: context.page(shownIn: space), browser: model.browser)
     }
 
     /// The editor's picture of the pinned extensions: the shown Space's own
-    /// where the window shows them, and a place in each cell of the room its
-    /// size keeps that none of them takes. Pins past what it holds grow it,
-    /// as they do in the window.
+    /// where the window shows them, and a place in each cell of the piece's
+    /// room that none of them takes.
     private var extensionPlaces: some View {
-        let pins = context.shownExtensionPins
-        let room = BrowserLayoutExtensionRoom(
-            arrangement: editorExtensionArrangement, holds: Int(piece.units), pins: pins)
-        return room {
+        let pins = context.extensionPins
+        return BrowserLayoutExtensionRoom(arrangement: { editorArrangement(of: pins, width: $0) }) {
             GeometryReader { proxy in
                 let width = proxy.size.width
-                let arrangement = editorExtensionArrangement(width)
-                let taken = (0..<pins).map {
-                    arrangement.frame(ofSlot: $0, count: pins, width: width, from: .zero).insetBy(dx: 1, dy: 1)
+                let arrangement = editorArrangement(of: pins, width: width)
+                let cells = arrangement.cells
+                let drawn = min(pins, (arrangement.shown ?? pins) + 1)
+                let taken = (0..<drawn).map {
+                    arrangement.frame(ofSlot: $0, count: drawn, width: width, from: .zero).insetBy(dx: 1, dy: 1)
                 }
-                let cells = room.cells(width: width)
                 ForEach(0..<cells, id: \.self) { index in
                     let frame = arrangement.frame(ofSlot: index, count: cells, width: width, from: .zero)
                     if !taken.contains(where: { $0.intersects(frame) }) {
@@ -112,26 +114,43 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
         .accessibilityLabel(Text(kind.title))
     }
 
-    /// How the editor stands the pinned extensions in room `width` wide.
-    /// Down a side its cell is as wide as the piece's columns, which the
-    /// piece measures from its own width.
-    private func editorExtensionArrangement(_ width: CGFloat?) -> BrowserPinnedExtensionArrangement {
-        guard form == .column, let width else { return extensionArrangement(on: grid) }
-        return extensionArrangement(on: BrowserLayoutGrid(width: width + 2 * BrowserLayoutGrid.inset, gap: grid.gap))
+    /// How the editor stands `pins` pinned extensions in room `width` wide,
+    /// every cell of it kept. Down a side its cell is as wide as the piece's
+    /// columns, which the piece measures from its own width.
+    private func editorArrangement(of pins: Int, width: CGFloat?) -> BrowserPinnedExtensionArrangement {
+        guard form == .column, let width else {
+            return arrangement(of: pins, on: grid, columns: slot.columns, inEditor: true)
+        }
+        let grid = BrowserLayoutGrid(width: width + 2 * BrowserLayoutGrid.inset, gap: grid.gap)
+        return arrangement(of: pins, on: grid, columns: grid.count, inEditor: true)
     }
 
-    /// How the pinned extensions stand: a cell each, as the line's buttons
-    /// are, one line across a bar or a row as long as the piece's size, and
-    /// down a side as many to a row as its columns, as many rows as they
-    /// fill; down a rail, one cell under another.
-    private func extensionArrangement(on grid: BrowserLayoutGrid) -> BrowserPinnedExtensionArrangement {
+    /// How `pins` pinned extensions stand: a cell each, as the line's
+    /// buttons are, one line across a bar or a row, down a side as many to a
+    /// row as its `columns`, and down a rail one cell under another; as many
+    /// of them as the core shows, in the room it keeps, or in the editor
+    /// all its room. Where they line up shows only where a row has room to
+    /// spare.
+    private func arrangement(
+        of pins: Int, on grid: BrowserLayoutGrid, columns: Int, inEditor: Bool = false
+    ) -> BrowserPinnedExtensionArrangement {
         let unit = BrowserLayoutPlan.unit
+        let query = FitPinnedExtensions(
+            piece: piece, form: form.layoutForm, columns: columns, lines: lines, pins: pins)
+        let fit = fits.answer(to: query, from: model.browser.core)
         return BrowserPinnedExtensionArrangement(
             tile: CGSize(width: form.isRail ? unit : grid.column, height: unit),
             spacing: form.isRail ? BrowserLayoutPlan.gutter : grid.gap, wraps: !form.isAcross,
-            holds: form.isAcross ? Int(piece.units) : 0,
-            alignment: BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment, lines: lines,
+            alignment: Self.aligns(piece, in: form)
+                ? BrowserDeviceAppearanceStore.shared.pinnedExtensionAlignment : .leading,
+            cells: Int((inEditor ? fit?.room : fit?.cells) ?? 0), shown: fit?.shown, lines: lines,
             lineSpacing: lines > 1 ? BrowserLayoutPlan.barLineSpacing : nil)
+    }
+
+    /// Whether `piece` may have more room than its pins take in `form`: down
+    /// a side its last row does, and across a bar the room it keeps.
+    private static func aligns(_ piece: LayoutPiece, in form: BrowserLayoutPieceForm) -> Bool {
+        form == .column || form.isAcross && piece.keepsRoom
     }
 
     /// Whether an action begun now in `space` may still run: asked at the
@@ -145,30 +164,6 @@ struct BrowserLayoutPinnedExtensionsRenderer: BrowserLayoutComponentRenderer {
                 !sidebar.spaceAccess.isLocked(shown)
             else { return false }
             return page.map { $0 === model.pages.activePage } ?? true
-        }
-    }
-
-    // MARK: - Actions - Outside a Piece
-
-    /// Where the extensions hold in the room their piece keeps: to the
-    /// middle or to a side. Down a rail there is no side to hold to.
-    @ViewBuilder static func settings(_ editing: BrowserLayoutPieceSettings) -> some View {
-        if editing.form?.isRail != true {
-            let appearance = editing.appearance
-            BrowserLayoutSettingsSection(title: "Alignment") {
-                Picker(
-                    "Alignment",
-                    selection: Binding(
-                        get: { appearance.pinnedExtensionAlignment },
-                        set: { appearance.pinnedExtensionAlignment = $0 })
-                ) {
-                    ForEach(PinnedExtensionAlignment.all, id: \.self) { choice in
-                        Text(choice.title).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
         }
     }
 }

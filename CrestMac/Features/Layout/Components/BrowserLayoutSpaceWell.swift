@@ -31,7 +31,7 @@ struct BrowserLayoutSpaceWell: View {
     /// The well's style before it fits its Spaces: dots packed together, and
     /// either way keeping its height as its Spaces narrow.
     private var baseStyle: CrestSpaceIconPickerStyle {
-        (appearance.spaceIcons.showsDots ? CrestSpaceIconPickerStyle.compact.dotted() : .compact).keepingHeight()
+        (appearance.shownSpaceIcons.showsDots ? CrestSpaceIconPickerStyle.compact.dotted() : .compact).keepingHeight()
     }
 
     /// What the core fits the Spaces by: the style's segment and padding, and
@@ -39,7 +39,7 @@ struct BrowserLayoutSpaceWell: View {
     private var facts: LayoutSpaceWellFacts {
         LayoutSpaceWellFacts(
             segmentWidth: Double(baseStyle.minimumSegmentWidth), trackPadding: Double(baseStyle.trackPadding),
-            sizing: appearance.spaceIconSizing.contract, chosenScale: appearance.spaceIconScale)
+            sizing: appearance.spaceIconSizing, chosenScale: appearance.spaceIconScale)
     }
 
     // MARK: - Actions - Drawing
@@ -62,13 +62,14 @@ struct BrowserLayoutSpaceWell: View {
                 allocation: BrowserSpaceSwitcherCompactAllocation(
                     pickerViewportWidth: width, pickerContentWidth: style.contentWidth(spaceCount: fit.perRow),
                     overflowButtonWidth: style.overflowButtonWidth),
-                style: style
+                style: style,
+                sidebarLook: browser.availableSpaces.first { $0.id == browser.selectedSpaceID }?.shown
             )
             .frame(width: width, height: geometry.size.height)
         }
         .frame(height: height)
         // Icons and dots cross-fade, and the Spaces ease to their new size.
-        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.spaceIcons)
+        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.shownSpaceIcons)
         .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: appearance.spaceIconSizing)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Spaces")

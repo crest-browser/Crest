@@ -42,7 +42,7 @@ public sealed record SplitGroupState(
     [Localized]
     public string DefaultTitle => "Split View";
 
-    public string DefaultTitleComment => "The title of a split view no one has named.";
+    public string DefaultTitleComment => "The name of split views: the title of one no one has named, and of the actions, settings and guide chapter about them.";
 
     /// The title a person gave the split, trimmed, or null for a split that shows
     /// <see cref="DefaultTitle"/>. A blank title, however it arrived, is none.
@@ -55,6 +55,15 @@ public sealed record SplitGroupState(
 
     #endregion
 
+    #region Actions - Copies
+
+    /// What was chosen for this split, for its copy `id`: each choice counts as
+    /// made at `now`, so the copy's win over nothing older.
+    internal SplitGroupState Copied(Guid id, DateTimeOffset now) =>
+        SplitChoice.All.Aggregate(this with { Id = id }, (value, choice) => choice.Dated(value, now));
+
+    #endregion
+
     #region Actions - Repair
 
     /// One metadata record per split. Repeated records merge field by field, the
@@ -62,44 +71,15 @@ public sealed record SplitGroupState(
     internal static IReadOnlyList<SplitGroupState> Merged(IReadOnlyList<SplitGroupState> source) {
         var groups = new List<SplitGroupState>();
         foreach (var group in source) {
-            var normalized = group with {
-                CustomTitle = string.IsNullOrWhiteSpace(group.CustomTitle) ? null : group.CustomTitle.Trim(),
-                TitleModifiedAt = Normalized(group.TitleModifiedAt),
-                IconModifiedAt = Normalized(group.IconModifiedAt),
-                TintModifiedAt = Normalized(group.TintModifiedAt),
-                CollapseModifiedAt = Normalized(group.CollapseModifiedAt),
-                CompactModifiedAt = Normalized(group.CompactModifiedAt),
-                IconCollapseModifiedAt = Normalized(group.IconCollapseModifiedAt)
-            };
+            var normalized = SplitChoice.All.Aggregate(
+                group with { CustomTitle = string.IsNullOrWhiteSpace(group.CustomTitle) ? null : group.CustomTitle.Trim() },
+                (value, choice) => choice.Normalized(value));
             int index = groups.FindIndex(candidate => candidate.Id == group.Id);
-            if (index < 0) { groups.Add(normalized); continue; }
-            var previous = groups[index];
-            if (PreviousWins(previous.TitleModifiedAt, normalized.TitleModifiedAt))
-                normalized = normalized with { CustomTitle = previous.CustomTitle, TitleModifiedAt = previous.TitleModifiedAt };
-            if (PreviousWins(previous.IconModifiedAt, normalized.IconModifiedAt))
-                normalized = normalized with { CustomIconSymbol = previous.CustomIconSymbol, IconModifiedAt = previous.IconModifiedAt };
-            if (PreviousWins(previous.TintModifiedAt, normalized.TintModifiedAt))
-                normalized = normalized with { Tint = previous.Tint, TintModifiedAt = previous.TintModifiedAt };
-            if (PreviousWins(previous.CollapseModifiedAt, normalized.CollapseModifiedAt))
-                normalized = normalized with { IsCollapsed = previous.IsCollapsed, CollapseModifiedAt = previous.CollapseModifiedAt };
-            if (PreviousWins(previous.CompactModifiedAt, normalized.CompactModifiedAt))
-                normalized = normalized with { IsCompact = previous.IsCompact, CompactModifiedAt = previous.CompactModifiedAt };
-            if (PreviousWins(previous.IconCollapseModifiedAt, normalized.IconCollapseModifiedAt))
-                normalized = normalized with {
-                    IsCollapsedToIcons = previous.IsCollapsedToIcons,
-                    IconCollapseModifiedAt = previous.IconCollapseModifiedAt
-                };
-            groups[index] = normalized;
+            if (index < 0) groups.Add(normalized);
+            else groups[index] = SplitChoice.All.Aggregate(normalized, (value, choice) => choice.Merged(value, groups[index]));
         }
         return [.. groups];
     }
-
-    private static DateTimeOffset? Normalized(DateTimeOffset? clock) => clock is { } value ? BrowserEditTimestamp.Normalize(value) : null;
-
-    /// Whether an earlier record's field wins over a repeated record's.
-    private static bool PreviousWins(DateTimeOffset? previous, DateTimeOffset? current) =>
-        SyncRecordStamp.Later(current is { } value ? StoredSessionCodec.Seconds(value) : null,
-            previous is { } earlier ? StoredSessionCodec.Seconds(earlier) : null) == 1;
 
     #endregion
 }

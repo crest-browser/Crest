@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record HidePictureInPicture(Guid PageId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         if (!page.ShowsPictureInPicture) return;
         turn.Issue(page.Engine, new ExitPictureInPicture(page.Id));

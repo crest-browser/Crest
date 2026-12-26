@@ -4,10 +4,15 @@ import SwiftUI
 /// bar's by its grabber, or a closed one's by its grip.
 ///
 /// The edge follows the pointer between the least and the most depth the core
-/// gives it, and what stands along it lays out at the last stop the edge has
-/// room for, so each column or row comes in as the edge reaches it. Let go,
-/// it settles at the nearest stop. What the drag goes past either end is set
-/// aside, so turning back moves the edge at once.
+/// gives it, or as far as it stood where that is past them, and what stands
+/// along it lays out at the last stop the edge has room for, so each column or
+/// row comes in as the edge reaches it. Let go, it settles at the nearest
+/// stop. What the drag goes past either end is set aside, so turning back
+/// moves the edge at once.
+///
+/// Where the edge stands is stored before it is announced, so an edge at rest
+/// under the pointer never draws where it stood a moment before; see
+/// `BrowserStoreFirstObservable`.
 @MainActor
 @Observable
 final class BrowserLayoutEdgeDrag {
@@ -22,12 +27,24 @@ final class BrowserLayoutEdgeDrag {
     /// The pieces that keep the edge from going further back than its least.
     let keepers: [UUID]
     /// How deep the edge draws: as far as the pointer reaches.
-    private(set) var reach: CGFloat
+    private(set) var reach: CGFloat {
+        get { observed(\.reachStorage, as: \.reach) }
+        set { publish(newValue, into: \.reachStorage, as: \.reach) }
+    }
+    @ObservationIgnored private var reachStorage: CGFloat
     /// The stop what stands along the edge lays out at.
-    private(set) var stop: LayoutEdgeStop
+    private(set) var stop: LayoutEdgeStop {
+        get { observed(\.stopStorage, as: \.stop) }
+        set { publish(newValue, into: \.stopStorage, as: \.stop) }
+    }
+    @ObservationIgnored private var stopStorage: LayoutEdgeStop
     /// Whether the drag has gone past half way to a depth the edge's pieces
     /// keep it from.
-    private(set) var isAtFloor = false
+    private(set) var isAtFloor: Bool {
+        get { observed(\.isAtFloorStorage, as: \.isAtFloor) }
+        set { publish(newValue, into: \.isAtFloorStorage, as: \.isAtFloor) }
+    }
+    @ObservationIgnored private var isAtFloorStorage = false
     @ObservationIgnored private let start: CGFloat
     @ObservationIgnored private let stops: [LayoutEdgeStop]
     /// The depth the edge would settle at next if its pieces let it.
@@ -53,8 +70,8 @@ final class BrowserLayoutEdgeDrag {
         refused = stops.refused.map { CGFloat($0) }
         keepers = stops.keepers
         start = depth
-        reach = depth
-        stop = stops.stops.last { $0.from <= Double(depth) + 0.5 } ?? first
+        reachStorage = depth
+        stopStorage = stops.stops.last { $0.from <= Double(depth) + 0.5 } ?? first
     }
 
     // MARK: - Mutators
@@ -63,8 +80,8 @@ final class BrowserLayoutEdgeDrag {
     /// Answers whether it came to another stop, and whether it just met its
     /// floor.
     func move(by growth: CGFloat) -> (stop: LayoutEdgeStop?, meetsFloor: Bool) {
-        let least = CGFloat(stops.first?.depth ?? 0)
-        let most = CGFloat(stops.last?.depth ?? 0)
+        let least = min(start, CGFloat(stops.first?.depth ?? 0))
+        let most = max(start, CGFloat(stops.last?.depth ?? 0))
         let wanted = start + growth - slack
         reach = min(most, max(least, wanted))
         slack += wanted - reach
@@ -79,3 +96,5 @@ final class BrowserLayoutEdgeDrag {
         self.stop = stop
     }
 }
+
+extension BrowserLayoutEdgeDrag: BrowserStoreFirstObservable {}

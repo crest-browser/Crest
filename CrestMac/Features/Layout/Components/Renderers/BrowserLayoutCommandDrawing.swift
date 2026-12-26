@@ -1,58 +1,40 @@
 import SwiftUI
 
-/// Draws each of the core's layout commands as the button of its piece, one
-/// method per command, so each command says what its button is and does, and
-/// a command the core adds fails to compile until the Mac draws its button.
+/// Draws the button of a command that stands in a layout, one method per way
+/// the core says a button draws, so a way the core adds fails to compile
+/// until the Mac draws it.
 @MainActor protocol BrowserLayoutCommandDrawing {
-    associatedtype GoBackButton: View
-    associatedtype GoForwardButton: View
-    associatedtype ReloadOrStopButton: View
-    associatedtype ToggleSidebarButton: View
-    associatedtype ShowSiteControlsButton: View
-    associatedtype OpenNewTabButton: View
-    associatedtype ToggleLibraryButton: View
-    associatedtype ShowSpaceManagerButton: View
-    associatedtype ShowDownloadsButton: View
-    associatedtype SharePageButton: View
-    associatedtype CopyLinkButton: View
-    associatedtype ShowArchiveButton: View
-    associatedtype ShowHistoryButton: View
-    associatedtype ListExtensionsButton: View
+    associatedtype PlainButton: View
+    associatedtype HistoryStepButton: View
+    associatedtype ReloadButton: View
+    associatedtype SiteControlsButton: View
+    associatedtype LibraryButton: View
+    associatedtype DownloadsButton: View
+    associatedtype ExtensionsButton: View
 
-    func goBack() -> GoBackButton
-    func goForward() -> GoForwardButton
-    func reloadOrStop() -> ReloadOrStopButton
-    func toggleSidebar() -> ToggleSidebarButton
-    func showSiteControls() -> ShowSiteControlsButton
-    func openNewTab() -> OpenNewTabButton
-    func toggleLibrary() -> ToggleLibraryButton
-    func showSpaceManager() -> ShowSpaceManagerButton
-    func showDownloads() -> ShowDownloadsButton
-    func sharePage() -> SharePageButton
-    func copyLink() -> CopyLinkButton
-    func showArchive() -> ShowArchiveButton
-    func showHistory() -> ShowHistoryButton
-    func listExtensions() -> ListExtensionsButton
+    func plain(_ command: BrowserCommand) -> PlainButton
+    func historyStep(_ command: BrowserCommand) -> HistoryStepButton
+    func reload(_ command: BrowserCommand) -> ReloadButton
+    func siteControls(_ command: BrowserCommand) -> SiteControlsButton
+    func library(_ command: BrowserCommand) -> LibraryButton
+    func downloads(_ command: BrowserCommand) -> DownloadsButton
+    func extensions(_ command: BrowserCommand) -> ExtensionsButton
 }
 
-extension LayoutCommand {
-    /// The button `drawer` draws for the command.
-    @MainActor @ViewBuilder func button<Drawer: BrowserLayoutCommandDrawing>(drawnBy drawer: Drawer) -> some View {
-        switch BrowserLayoutCommand(self) {
-        case .goBack: drawer.goBack()
-        case .goForward: drawer.goForward()
-        case .reloadOrStop: drawer.reloadOrStop()
-        case .toggleSidebar: drawer.toggleSidebar()
-        case .showSiteControls: drawer.showSiteControls()
-        case .openNewTab: drawer.openNewTab()
-        case .toggleLibrary: drawer.toggleLibrary()
-        case .showSpaceManager: drawer.showSpaceManager()
-        case .showDownloads: drawer.showDownloads()
-        case .sharePage: drawer.sharePage()
-        case .copyLink: drawer.copyLink()
-        case .showArchive: drawer.showArchive()
-        case .showHistory: drawer.showHistory()
-        case .listExtensions: drawer.listExtensions()
+extension BrowserCommand {
+    /// The button `drawer` draws for the command, or nothing for one that
+    /// never stands in a layout.
+    @MainActor @ViewBuilder func drawn<Drawer: BrowserLayoutCommandDrawing>(by drawer: Drawer) -> some View {
+        if let button {
+            switch BrowserLayoutButtonView(button.view) {
+            case .plain: drawer.plain(self)
+            case .historyStep: drawer.historyStep(self)
+            case .reload: drawer.reload(self)
+            case .siteControls: drawer.siteControls(self)
+            case .library: drawer.library(self)
+            case .downloads: drawer.downloads(self)
+            case .extensions: drawer.extensions(self)
+            }
         }
     }
 }

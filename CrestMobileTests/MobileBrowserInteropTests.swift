@@ -51,7 +51,7 @@ final class MobileBrowserInteropTests: XCTestCase {
             page.webKitPage.startDownload(download, isUserInitiated: true)
         }
 
-        try await waitUntil(timeout: 5) {
+        try await waitUntil(timeout: .seconds(5)) {
             pages.downloadRiskConfirmation.request != nil
         }
         let request = try XCTUnwrap(pages.downloadRiskConfirmation.request)
@@ -67,7 +67,7 @@ final class MobileBrowserInteropTests: XCTestCase {
 
         pages.downloadRiskConfirmation.cancel()
 
-        try await waitUntil(timeout: 5) {
+        try await waitUntil(timeout: .seconds(5)) {
             pages.downloadCenter.items.contains {
                 if case .canceled = $0.phase { return true }
                 return false
@@ -128,7 +128,7 @@ final class MobileBrowserInteropTests: XCTestCase {
         defer { server.stop() }
 
         page.webView.load(URLRequest(url: pageURL))
-        try await waitUntil(timeout: 5) {
+        try await waitUntil(timeout: .seconds(5)) {
             page.webView.backForwardList.currentItem?.url == pageURL && !page.webView.isLoading
         }
         // While this navigation becomes a download, the web view's URL is
@@ -138,24 +138,11 @@ final class MobileBrowserInteropTests: XCTestCase {
         // In the Simulator WebKit takes four to five seconds to hand a
         // navigation to another site over as a download.
         let center = downloads.center
-        try await waitUntil(timeout: 15) {
+        try await waitUntil(timeout: .seconds(15)) {
             center.items.contains { $0.phase != .preparing }
         }
         XCTAssertEqual(center.items.first?.phase, .blockedAutomaticDownload)
         await Self.removeDataStore(profileID)
-    }
-
-    private func waitUntil(
-        timeout: TimeInterval,
-        condition: @escaping @MainActor () async throws -> Bool
-    ) async throws {
-        let deadline = Date().addingTimeInterval(timeout)
-        while try await !condition() {
-            if Date() >= deadline {
-                throw MobileBrowserInteropTestError.timedOutWaitingForDownload
-            }
-            try await Task.sleep(for: .milliseconds(25))
-        }
     }
 
     private static func removeDataStore(_ identifier: UUID) async {
@@ -163,16 +150,9 @@ final class MobileBrowserInteropTests: XCTestCase {
             WKWebsiteDataStore.remove(forIdentifier: identifier) { _ in continuation.resume() }
         }
     }
-
-    // MARK: - Archived tab state
-
-    // MARK: - Idle unloading
-
-    // MARK: - Relocking a protected Space
 }
 
 private enum MobileBrowserInteropTestError: Error {
-    case timedOutWaitingForDownload
     case listenerFailed
 }
 

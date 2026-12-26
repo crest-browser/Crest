@@ -69,8 +69,9 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             isLocked: model.spaceAccess.isLocked(space),
             cards: model.browser.cards(in: space),
             hasEnteredSplitContent:
-                isSelectedSpace && model.sidebarInteraction.sidebarReorderState.hasEnteredSplitContent,
-            resolvedTarget: isSelectedSpace ? model.sidebarInteraction.sidebarReorderState.splitInsertionTarget : nil,
+                isSelectedSpace && model.sidebarInteraction.sidebarReorderState.picture.hasEnteredSplitContent,
+            resolvedTarget: isSelectedSpace
+                ? model.sidebarInteraction.sidebarReorderState.picture.splitInsertionTarget : nil,
             presentsTrailingPanel: isSelectedSpace && model.extensionSidePanel.panel != nil,
             // A lone page is a row of one card, so a card joining or leaving
             // it, or the address bar moving into the cards, only resizes and
@@ -103,6 +104,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             .environment(\.browserPagePresentationWindowID, model.windowState?.id)
             .environment(\.spaceContentIsInteractive, isInteractive)
             .environment(\.browserPagePresentation, pagePresentation)
+            .modifier(BrowserPagesAskForThemselves(model: model))
             .allowsHitTesting(isInteractive)
             .accessibilityHidden(!isInteractive)
             .browserSplitContentDropZone(
@@ -188,5 +190,15 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                 state: model.sidebarInteraction.sidebarReorderState
             )
         }
+    }
+}
+
+/// Tells a window's pages whether they ask for themselves, reading the
+/// layout's plan here so the pages stay as they are while the window resizes.
+private struct BrowserPagesAskForThemselves: ViewModifier {
+    let model: BrowserRootModel
+
+    func body(content: Content) -> some View {
+        content.environment(\.pagesAskForThemselves, model.windowPlan.pagesAskForThemselves)
     }
 }

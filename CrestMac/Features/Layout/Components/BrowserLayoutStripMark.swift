@@ -16,21 +16,20 @@ struct BrowserLayoutStripMark: ViewModifier {
     func body(content: Content) -> some View {
         let holder = holder
         let isActive = holder?.isActive == true
-        let offset = isActive ? holder?.state.markShift(of: key) ?? .zero : .zero
+        let offset = isActive ? holder?.state.picture.markShift(of: key) ?? .zero : .zero
         content
             .onGeometryChange(for: CGRect?.self) { proxy in
                 isActive ? proxy.frame(in: BrowserSidebarReorderSpace.globalSpace) : nil
             } action: { frame in
                 guard let holder else { return }
                 guard let frame else {
-                    holder.state.removeMark(key)
+                    holder.state.geometry.removeMark(key)
                     return
                 }
-                holder.state.register(mark: holder.mark(key, at: frame), scrollRegionID: holder.id)
+                holder.state.geometry.register(mark: holder.mark(key, at: frame), scrollRegionID: holder.id)
             }
-            .onDisappear { holder?.state.removeMark(key) }
+            .onDisappear { holder?.state.geometry.removeMark(key) }
             .offset(offset)
-            .animation(
-                Animation.spring(CrestMotion.dragReorderSpring).unlessReducingMotion(reduceMotion), value: offset)
+            .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: offset)
     }
 }

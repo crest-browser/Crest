@@ -14,7 +14,7 @@ struct BrowserPinnedTabsDropSection: View {
         ZStack {
             if showsDropZone {
                 BrowserPinnedTabsDropZone(
-                    tileHeight: BrowserSidebarDensity(BrowserDeviceAppearanceStore.shared.tabScale)
+                    tileHeight: BrowserSidebarDensity(BrowserDeviceAppearanceStore.shared.tabSize)
                         .pinHeight(touch: false)
                 )
                 .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
@@ -64,8 +64,6 @@ struct BrowserPinnedTabsDropSection: View {
 /// The pinned tabs the core lists, as a grid. It reads only the pinned list
 /// and the tabs it names; each tile reads the rest.
 private struct BrowserPinnedTabsGrid: View {
-    @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
-
     let context: BrowserSidebarListContext
 
     var body: some View {
@@ -77,10 +75,9 @@ private struct BrowserPinnedTabsGrid: View {
             window: context.window,
             select: { runtimeAssignment in
                 guard context.isCurrentAndUnlocked else { return }
-                context.select(runtimeAssignment.tabID)
+                context.press(runtimeAssignment.tabID)
             },
             context: context,
-            dragState: sidebarInteraction.tabDragState,
             siteThemeAccent: context.pageAccess.siteThemeIconAccent,
             promotionNamespace: context.promotionNamespace(for: .pinned),
             capabilities: context.capabilities

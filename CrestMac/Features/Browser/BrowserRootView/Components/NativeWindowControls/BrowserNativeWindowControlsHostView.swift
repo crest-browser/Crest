@@ -77,6 +77,18 @@ final class BrowserNativeWindowControlsHostView: NSView {
     /// until just after it slides away.
     private var fullScreenTitleBarObservation: NSKeyValueObservation?
 
+    /// Hears when the window starts to leave full screen, and when it has left
+    /// with its toolbar showing again.
+    var leavingFullScreenChanged: (Bool) -> Void = { _ in }
+    /// Whether the window is on its way out of full screen, as far as this
+    /// view has heard. One that is back in full screen, or that the view no
+    /// longer follows, isn't.
+    private var isLeavingFullScreen = false {
+        didSet {
+            if isLeavingFullScreen != oldValue { leavingFullScreenChanged(isLeavingFullScreen) }
+        }
+    }
+
     /// How far below AppKit's own place the close button stands now, partway
     /// through a move or wherever the last one left it.
     var windowControlsDrop: CGFloat {
@@ -423,6 +435,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
             positionWindowControls(atAppKitPlace: true)
             return
         case NSWindow.didEnterFullScreenNotification:
+            isLeavingFullScreen = false
             observeFullScreenTitleBar()
         case NSWindow.willExitFullScreenNotification:
             // The title bar returns to the window as it leaves fullscreen, so
@@ -430,6 +443,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
             stopObservingFullScreenTitleBar()
             showsStandardTitleBar = false
             if let window { applyTitleBar(to: window) }
+            isLeavingFullScreen = true
             return
         case NSWindow.didExitFullScreenNotification:
             showsStandardTitleBar = false
@@ -438,6 +452,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
         }
         DispatchQueue.main.async { [weak self] in
             self?.applyBrowserChrome()
+            if name == NSWindow.didExitFullScreenNotification { self?.isLeavingFullScreen = false }
         }
     }
 
@@ -473,6 +488,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
     }
 
     private func stopObservingWindow() {
+        isLeavingFullScreen = false
         stopObservingFullScreenTitleBar()
         titleObservation?.invalidate()
         titleObservation = nil

@@ -4,8 +4,8 @@ namespace CrestCore.Application;
 
 /// A list's tiles as a carry lays them out in the zone at `Bounds`: the tiles
 /// that stay, in order, with the slot opened for a carried tab, in as many
-/// columns as the zone's width and the person's choice allow, or in a bar's
-/// or rail's run.
+/// columns as the zone's width and the person's choice allow, in exactly as
+/// many as the list asks for, or in a bar's or rail's run.
 internal sealed class CarryTileLayout {
     #region Static Variables
 
@@ -40,6 +40,15 @@ internal sealed class CarryTileLayout {
     private readonly double tileSpacing;
     private readonly bool fillsLastLine;
 
+    /// A line holds as many tiles as the list asks for, however few there are,
+    /// as a list of cards draws it.
+    private readonly bool keepsColumns;
+
+    /// How far apart two tiles of a line stand, and two lines of tiles.
+    internal double Spacing => tileSpacing;
+
+    internal double LineSpacing => tiles.Run is { } run && run.Lines > 1 ? run.LineSpacing : tileSpacing;
+
     /// How tall the tiles stand, which is nothing for a list with no tile or
     /// place to show.
     internal double Height {
@@ -52,6 +61,17 @@ internal sealed class CarryTileLayout {
         }
     }
 
+    /// How wide the tiles stand: the zone's width, or as wide as a run across
+    /// takes for its tiles.
+    internal double Width =>
+        tiles.Run is { IsAcross: true } run ? (Columns * (run.TileWidth + tileSpacing)) - tileSpacing : Bounds.Width;
+
+    /// Whether the tiles stand in one line across that never wraps.
+    internal bool StandsInOneLine => tiles.Run is { IsAcross: true, Lines: 1 };
+
+    /// Whether every line holds a single tile.
+    internal bool StandsInOneColumn => !StandsInOneLine && Columns == 1;
+
     /// The most tiles one line holds in the list's width.
     private int LineCapacity {
         get {
@@ -63,8 +83,10 @@ internal sealed class CarryTileLayout {
         }
     }
 
-    /// The most tiles the list holds, or null for no limit.
-    private int? Capacity => tiles.Holds is { } holds && holds > 0 ? (tiles.Run is null ? holds * LineCapacity : holds) : null;
+    /// The most tiles the list holds, no more than a Space may pin, or null
+    /// for no limit.
+    private int? Capacity => tiles.Holds is { } holds && holds > 0
+        ? Math.Min(tiles.Run is null ? holds * LineCapacity : holds, TabPlacement.PinnedCapacity) : null;
 
     /// The places the list shows: its tiles and the slot it opens, every place
     /// it holds when it shows them, or a place more than its tiles when it
@@ -75,6 +97,7 @@ internal sealed class CarryTileLayout {
     private int Columns {
         get {
             if (tiles.Run is { } run) return RunColumns(run);
+            if (keepsColumns) return Math.Max(1, tiles.PreferredColumns);
             int capacity = LineCapacity;
             if (tiles.ShowsPlaces && tiles.Holds is not null) return capacity;
             if (Math.Clamp(tiles.PreferredColumns, 0, MostColumns) != 0) return Math.Min(Math.Max(slots.Count, 1), capacity);
@@ -84,17 +107,16 @@ internal sealed class CarryTileLayout {
         }
     }
 
-    private double LineSpacing => tiles.Run is { } run && run.Lines > 1 ? run.LineSpacing : tileSpacing;
-
     #endregion
 
     #region Constructors
 
     /// The tiles `ids` laid out as `tiles` says in the zone at `bounds`,
     /// which keeps `emptyHeight` with none, leaving out `lifted` and opening a
-    /// slot at `insertionIndex`.
+    /// slot at `insertionIndex`, each line holding as many tiles as the list
+    /// asks for when it `keepsColumns`.
     internal CarryTileLayout(IReadOnlyList<CarryRowId> ids, IReadOnlySet<CarryRowId> lifted, int? insertionIndex,
-        CarryTiles tiles, LayoutFrame bounds, double emptyHeight) {
+        CarryTiles tiles, LayoutFrame bounds, double emptyHeight, bool keepsColumns = false) {
         Bounds = bounds;
         EmptyHeight = emptyHeight;
         slots = [.. ids.Where(id => !lifted.Contains(id)).Select(id => (CarryRowId?)id)];
@@ -105,6 +127,7 @@ internal sealed class CarryTileLayout {
         tileHeight = tiles.Run?.TileHeight ?? tiles.TileHeight;
         tileSpacing = tiles.Run?.Spacing ?? tiles.TileSpacing;
         fillsLastLine = tiles.FillsLastLine && !tiles.ShowsPlaces && tiles.Run is null;
+        this.keepsColumns = keepsColumns;
     }
 
     #endregion
@@ -113,6 +136,11 @@ internal sealed class CarryTileLayout {
 
     /// Where the tile `id` stands, or null when the carry holds it.
     internal LayoutFrame? Frame(CarryRowId id) => slots.IndexOf(id) is >= 0 and var index ? Frame(index) : null;
+
+    /// Where every tile the carry leaves stands.
+    internal IReadOnlyDictionary<CarryRowId, LayoutFrame> Frames() =>
+        slots.Select((id, index) => (Id: id, Index: index)).Where(slot => slot.Id is not null)
+            .ToDictionary(slot => slot.Id!, slot => Frame(slot.Index));
 
     /// Where the slot the carry opens stands, or null when it opens none.
     internal LayoutFrame? GapFrame() => slots.IndexOf(null) is >= 0 and var index ? Frame(index) : null;

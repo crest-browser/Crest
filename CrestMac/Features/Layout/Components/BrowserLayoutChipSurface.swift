@@ -18,7 +18,7 @@ struct BrowserLayoutChipSurface: ViewModifier {
 
     /// The colour the selection wears, as the sidebar's tabs wear it.
     private var accent: Color {
-        (BrowserDeviceAppearanceStore.shared.tabs.color ?? space.settings.look.primaryColor).color
+        (BrowserDeviceAppearanceStore.shared.tabs.color ?? space.settings.paint.primary).color
     }
 
     // MARK: - Actions - Presentation

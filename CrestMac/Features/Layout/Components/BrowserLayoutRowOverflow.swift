@@ -19,10 +19,17 @@ struct BrowserLayoutRowOverflow: View {
 
     @Environment(\.browserWindowCommands) private var windowCommands
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
 
-    /// The folded pieces the menu has a row for.
+    /// The folded pieces the menu has a row for, a group's buttons each with
+    /// one of their own: those that work from a menu and aren't left out.
     private var acting: [LayoutPiece] {
-        folded.filter(\.kind.offersMenuRow)
+        folded.filter { context.plan.offeredInMore.contains($0.id) }.flatMap { piece in
+            guard piece.isGroup else { return [piece] }
+            return piece.buttons.filter { button in
+                button.part.command?.button?.view.worksFromMenu == true && hiddenButtons?.leavesOut(button) != true
+            }
+        }
     }
 
     // MARK: - Actions - Presentation
@@ -31,17 +38,19 @@ struct BrowserLayoutRowOverflow: View {
         Menu {
             Group {
                 ForEach(acting) { piece in
-                    item(for: piece.kind)
+                    item(for: piece.part)
                 }
             }
             .crestMenuActionLabelStyle()
         } label: {
             Label("More", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)
-                .frame(width: grid.column, height: BrowserLayoutGrid.plateHeight)
-                .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(
+            CrestChromeButtonStyle(
+                controlSize: CGSize(width: grid.column, height: BrowserLayoutGrid.plateHeight))
+        )
         .menuIndicator(.hidden)
         .fixedSize()
         .help(Text("More"))
@@ -50,19 +59,20 @@ struct BrowserLayoutRowOverflow: View {
         // width before the first piece folds.
         .opacity(acting.isEmpty ? 0 : 1)
         .allowsHitTesting(!acting.isEmpty)
+        .disabled(acting.isEmpty)
         .accessibilityHidden(acting.isEmpty)
     }
 
     // MARK: - Actions - Items
 
-    /// What the menu does for a folded piece of `kind`, as its component
+    /// What the menu does for a folded piece that is `part`, as its component
     /// says: a button runs its command, the field opens the palette, and the
     /// Space's pins and the ways between Spaces list what they hold.
-    private func item(for kind: LayoutPieceKind) -> some View {
+    private func item(for part: BrowserLayoutPart) -> some View {
         BrowserLayoutComponentRegistry(
-            kind,
+            part.kind,
             .foldedItem(
                 BrowserLayoutFoldedPiece(
-                    kind: kind, context: context, commands: windowCommands)))
+                    part: part, context: context, commands: windowCommands)))
     }
 }
