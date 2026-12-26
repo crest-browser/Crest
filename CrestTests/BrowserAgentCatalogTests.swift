@@ -58,24 +58,33 @@ final class BrowserAgentCatalogTests: XCTestCase {
         await fixture.assertRefused("open_private_window", ["url": .string("javascript:alert(1)")])
         XCTAssertEqual(fixture.application.stackedWindowIDs, before)
         let answer = try await fixture.invoke("open_private_window", ["url": .string("https://example.com/private")])
-        defer { fixture.application.closePrivateBrowsingWindow() }
-        XCTAssertNotNil(answer["windowID"])
+        defer { fixture.application.closeAllPrivateBrowsingWindows() }
+        let firstWindowID = try XCTUnwrap(answer["windowID"]?.decoded(as: UUID.self))
         XCTAssertNil(answer["tabID"])
         XCTAssertNil(answer["spaceID"])
-        let tab = try XCTUnwrap(fixture.application.privateBrowser.shownTab)
+        let firstPrivate = try XCTUnwrap(fixture.application.privateWindow(for: firstWindowID))
+        let tab = try XCTUnwrap(firstPrivate.browser.shownTab)
         XCTAssertEqual(tab.url, "https://example.com/private")
-        // Private browsing the person already has open never takes an agent's address.
-        let privateTabs = try XCTUnwrap(fixture.application.privateBrowser.shownSpace).tabs.models.count
-        await fixture.assertRefused("open_private_window", ["url": .string("https://example.com/second")])
-        _ = try await fixture.invoke("open_private_window")
-        XCTAssertEqual(try XCTUnwrap(fixture.application.privateBrowser.shownSpace).tabs.models.count, privateTabs)
+        // Opening another private window with an address creates a separate
+        // isolated Private Window and never modifies the first one.
+        let privateTabs = try XCTUnwrap(firstPrivate.browser.shownSpace).tabs.models.count
+        let secondAnswer = try await fixture.invoke(
+            "open_private_window", ["url": .string("https://example.com/second")])
+        let secondWindowID = try XCTUnwrap(secondAnswer["windowID"]?.decoded(as: UUID.self))
+        XCTAssertNotEqual(firstWindowID, secondWindowID)
+        XCTAssertEqual(try XCTUnwrap(firstPrivate.browser.shownSpace).tabs.models.count, privateTabs)
+        let secondPrivate = try XCTUnwrap(fixture.application.privateWindow(for: secondWindowID))
+        XCTAssertEqual(secondPrivate.browser.shownTab?.url, "https://example.com/second")
+        XCTAssertNotEqual(
+            firstPrivate.browser.shownSpace?.profileID,
+            secondPrivate.browser.shownSpace?.profileID)
         let listed = try await fixture.invoke("list_tabs")
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(listed), as: UTF8.self).contains(tab.id.uuidString))
         await fixture.assertRefused("show_tab", ["tab": .string(tab.id.uuidString)])
-        fixture.application.privateBrowser.seedVisit(
+        firstPrivate.browser.seedVisit(
             to: try XCTUnwrap(URL(string: "https://example.com/private")), titled: "Private history coverage")
         XCTAssertTrue(
-            try XCTUnwrap(fixture.application.privateBrowser.shownSpace).history.entries.contains {
+            try XCTUnwrap(firstPrivate.browser.shownSpace).history.entries.contains {
                 $0.url == "https://example.com/private"
             })
         let history = try await fixture.invoke("search_history", ["query": .string("example.com/private")])

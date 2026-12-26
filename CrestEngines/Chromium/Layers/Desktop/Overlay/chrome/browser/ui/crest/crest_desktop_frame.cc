@@ -5,6 +5,7 @@
 
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/timer/timer.h"
@@ -668,6 +669,13 @@ DesktopFrame::DesktopFrame(std::string window,
   web_view->LoadInitialURL(InterfaceURL(window_, kind_));
   web_view_ = widget_->SetClientContentsView(std::move(web_view));
   widget_->GetNativeWindow()->AddPreTargetHandler(this);
+}
+
+void DesktopFrame::SetPrivateNumber(int number) {
+  private_number_ = number;
+  SetTitle(number <= 1 ? TitleFor(WindowKind::kPrivate)
+                       : TitleFor(WindowKind::kPrivate) + u" " + base::NumberToString16(number));
+  if (widget_) widget_->UpdateWindowTitle();
 }
 
 bool DesktopFrame::BeginLinkPull(EnginePage& page, const GURL& url,

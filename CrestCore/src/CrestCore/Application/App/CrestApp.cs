@@ -40,6 +40,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     /// Erasing what every engine keeps for a profile.
     private readonly DataDeletions dataDeletions;
     private readonly Dictionary<Guid, Guid> privateWindowWorkspaces = [];
+    private readonly Dictionary<Guid, int> privateWorkspaceNumbers = [];
     private readonly HashSet<Guid> closedPrivateProfiles = [];
     /// Listing the sites that keep data in a profile's engines.
     private readonly SiteDataReads siteDataReads;

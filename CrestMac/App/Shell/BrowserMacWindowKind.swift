@@ -36,10 +36,10 @@ struct BrowserMacWindowKind: Hashable {
         minimumContentSize: browserMinimumContentSize,
         sizingOptions: [],
         hasWindowModel: true, hasPageRow: true)
-    /// The one private browsing window.
+    /// A private browsing window, each with its own ephemeral session.
     static let `private` = BrowserMacWindowKind(
         name: "private", title: String(localized: "Private Browsing"), styleMask: browsingStyle, hidesTitle: true,
-        contentSize: CGSize(width: 1200, height: 820), sizingOptions: [], hasPageRow: true, isSingleton: true)
+        contentSize: CGSize(width: 1200, height: 820), sizingOptions: [], hasPageRow: true)
     /// A Quick Window, which shows one page of a Space.
     static let quick = BrowserMacWindowKind(
         name: "quick", title: String(localized: "Quick Window"), styleMask: browsingStyle, hidesTitle: true,

@@ -224,12 +224,14 @@ final class BrowserMacWindows {
         return application.windowCoordinator.existingModel(for: controller.windowID)
     }
 
-    /// The stores of `window`, when it is a browser or the private window.
+    /// The stores of `window`, when it is a browser or a private window.
     private func context(showing window: NSWindow?) -> BrowserMacWindowContext? {
-        if controller(showing: window)?.kind == .private {
+        if let controller = controller(showing: window), controller.kind == .private,
+            let privateWindow = application.privateWindow(for: controller.windowID)
+        {
             return BrowserMacWindowContext(
-                browser: application.privateBrowser, pages: application.privatePages,
-                chrome: application.privateChrome, windowID: application.privatePages.windowID)
+                browser: privateWindow.browser, pages: privateWindow.pages,
+                chrome: privateWindow.chrome, windowID: privateWindow.id)
         }
         return windowModel(showing: window).map(Self.context(of:))
     }
@@ -389,26 +391,32 @@ final class BrowserMacWindows {
 
     // MARK: - Actions - Private window
 
-    func openPrivateWindow() {
-        guard !bringForwardOpenWindow(of: .private) else { return }
-        let privatePages = application.privatePages
-        // A Quick Window the private window's pages open, such as a sign-in
+    @discardableResult
+    func openPrivateWindow() -> BrowserMacPrivateWindow {
+        let privateWindow = application.makePrivateWindow()
+        let source = NSApp.orderedWindows.first { window in
+            window.isVisible && controllers.contains { $0.kind == .private && $0.window === window }
+        }
+        // A Quick Window a private window's pages open, such as a sign-in
         // popup, finds its page and workspace through the registry.
         application.pagePoolRegistry.register(
-            privatePages, browser: application.privateBrowser, for: privatePages.windowID)
+            privateWindow.pages, browser: privateWindow.browser, for: privateWindow.id)
         show(
-            .private, id: privatePages.windowID, closeGate: application.privateWindowCloseGate,
-            content: { _ in application.privateWindowContent },
+            .private, id: privateWindow.id, closeGate: privateWindow.closeGate,
+            cascadingFrom: source,
+            placing: { $0.title = privateWindow.title },
+            content: { _ in application.privateWindowContent(for: privateWindow) },
             closed: { [weak self] controller in self?.privateWindowClosed(controller) })
+        return privateWindow
     }
 
-    /// Opens `url` in a new tab of private browsing, whose window opens or
-    /// comes forward.
+    /// Opens `url` in a new Private Browsing window with its own isolated
+    /// ephemeral session.
     func openInPrivateWindow(_ url: URL) {
-        openPrivateWindow()
-        guard application.privateBrowser.openNewTab(url: url) != nil else { return }
-        application.privatePages.select()
-        application.privatePages.load(url)
+        let privateWindow = openPrivateWindow()
+        guard privateWindow.browser.openNewTab(url: url) != nil else { return }
+        privateWindow.pages.select()
+        privateWindow.pages.load(url)
     }
 
     /// Opens Settings at `destination` for `space`, in the browser window
@@ -419,16 +427,18 @@ final class BrowserMacWindows {
         application.openSettings(destination, for: space, in: windowID)
     }
 
-    /// Closing the private window ends private browsing: its Quick Windows
-    /// go with it, and the engine lets go of its profiles.
+    /// Closing a private window ends only its own ephemeral session: its Quick
+    /// Windows go with it, and the engine lets go of its profiles.
     private func privateWindowClosed(_ controller: BrowserMacWindowController) {
         forget(controller)
-        for (id, quick) in quickWindows where quick.model.browser.isPrivateBrowsing {
+        guard let privateWindow = application.privateWindow(for: controller.windowID) else { return }
+        let workspaceID = privateWindow.workspaceID
+        for (id, quick) in quickWindows where quick.model.browser.family.workspaceID == workspaceID {
             closeQuickWindowWithoutAsking(id)
         }
-        let profiles = application.privateBrowser.spaceModels.map(\.profileID)
-        application.pagePoolRegistry.unregister(application.privatePages, for: controller.windowID)
-        application.closePrivateBrowsingWindow()
+        let profiles = privateWindow.profileIDs
+        application.pagePoolRegistry.unregister(privateWindow.pages, for: controller.windowID)
+        application.closePrivateBrowsingWindow(controller.windowID)
         engineHost.windowClosed(controller.windowID, releasingProfiles: profiles)
     }
 

@@ -53,12 +53,22 @@ public sealed partial class CrestApp {
 
     /// The session a workspace of `kind` starts with when it keeps no file and
     /// has no seed: one Space of its kind's template, or the practice Space
-    /// for the practice, stamped as the session stores the time.
-    internal SessionState Template(WorkspaceKind kind) {
+    /// for the practice, stamped as the session stores the time. Each open
+    /// private workspace takes the lowest unused number (`Private 1`,
+    /// `Private 2`, ...).
+    internal SessionState Template(WorkspaceKind kind, Guid? workspaceId = null) {
         var now = StoredSessionCodec.Stamp(clock.Now);
         var template = kind.IsPractice ? SpaceTemplate.Practice : SpaceTemplate.For(kind.IsPrivate);
-        var space = template.Make(ids.Next(), ids.Next(), ids.Next, number: 1, now);
+        var number = kind.IsPrivate && workspaceId is { } id ? ClaimPrivateWorkspaceNumber(id) : 1;
+        var space = template.Make(ids.Next(), ids.Next(), ids.Next, number, now);
         return new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null);
+    }
+
+    private int ClaimPrivateWorkspaceNumber(Guid workspaceId) {
+        var number = 1;
+        while (privateWorkspaceNumbers.ContainsValue(number)) number++;
+        privateWorkspaceNumbers[workspaceId] = number;
+        return number;
     }
 
     /// Closes a workspace and, first, every workspace that borrows from it:
@@ -74,14 +84,13 @@ public sealed partial class CrestApp {
         PublishEngines(dropped.Publish);
         foreach (var change in dropped.Published) Announce(change);
         device.Detach(workspaceId);
+        privateWorkspaceNumbers.Remove(workspaceId);
         if (ReferenceEquals(session, storedSession)) storedSync?.Stop();
     }
 
-    /// The host has one private frame at a time. A new identity proves that
-    /// the previous frame went away, even when its renderer never confirmed close.
+    /// Each private desktop frame owns its own independent private workspace.
+    /// Reloading a frame under the same identity republishes its open workspace.
     internal void OpenPrivateWindowWorkspace(Guid windowId, CoreTurn turn) {
-        foreach (var previous in privateWindowWorkspaces.Keys.Where(id => id != windowId).ToArray())
-            ClosePrivateWindow(previous, turn);
         EraseClosedPrivateProfiles(turn);
         if (privateWindowWorkspaces.TryGetValue(windowId, out var existing) && device.Attached(existing) is { } opened) {
             Announce(opened.Opened());
@@ -89,7 +98,7 @@ public sealed partial class CrestApp {
         }
         var workspaceId = ids.Next();
         var kind = WorkspaceKind.Private;
-        device.Attach(new NativeSessionAuthority(kind, Template(kind)), workspaceId);
+        device.Attach(new NativeSessionAuthority(kind, Template(kind, workspaceId)), workspaceId);
         privateWindowWorkspaces[windowId] = workspaceId;
     }
 

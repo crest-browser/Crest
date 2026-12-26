@@ -166,13 +166,13 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* OpenWindow(std::optional<std::string> window = std::nullopt,
                            bool activates = true,
                            bool launches = false);
-  // Brings the one private window forward, or opens it, and has it open `url`
-  // in a new tab when one is given, as the Mac's openPrivateWindow and
-  // openInPrivateWindow do.
   DesktopFrame* OpenBlankWindow(std::string space, std::string profile);
   std::optional<DesktopFrame*> LocateTabDrop(DesktopFrame& source, gfx::Point point) const;
   DesktopFrame* OpenTabDropWindow(DesktopFrame& source, std::string space, std::string profile,
                                   gfx::Point point, gfx::Point anchor);
+  // Opens a new private window with its own ephemeral session, and has it open
+  // `url` in a new tab when one is given, as the Mac's openPrivateWindow and
+  // openInPrivateWindow do.
   DesktopFrame* OpenPrivateWindow(std::optional<std::string> url);
   // Opens a Quick Window for `request`, the interface's own description of
   // what it shows, which the window's interface reads back from `hello`. It
@@ -470,8 +470,6 @@ class DesktopHost : public EngineBinding::Shell {
   class PageSpelling;
   // Adds `frame` and shows it, in front of the others when `activates`.
   DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
-  // The private window, while it is open.
-  DesktopFrame* PrivateFrame() const;
   // The interface showing `frame`'s window, or nullptr before it loads.
   DesktopBridge* BridgeFor(const DesktopFrame* frame) const;
   // Where a Quick Window opens: centred over `requester`, or over `source`,
