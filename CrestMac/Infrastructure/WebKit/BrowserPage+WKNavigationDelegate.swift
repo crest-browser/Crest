@@ -45,6 +45,7 @@ extension BrowserPage: WKNavigationDelegate {
         linkHover?.didCommitNavigation()
         linkDrag?.didFinishNavigation()
         pictureInPicture?.navigationDidCommit()
+        BrowserPictureInPicturePresenter.navigationDidCommit(in: self)
         committedNavigationCount += 1
         // A new document drops the supplements that described the old one; a
         // return to history keeps the entries the person may go forward to.
