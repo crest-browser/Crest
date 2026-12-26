@@ -7,8 +7,8 @@ namespace CrestCore.Contracts;
 /// it. Every row and zone a platform registers for a carry says how the
 /// holder that drew it arranges it, so one list may run down a sidebar and
 /// across a bar at once. A sidebar arranges its pinned tabs as a `Grid` and
-/// every other list as a `ListDown`, or its open tabs as `Cards` or
-/// `CardsAcross`; a layout's strips arrange their pins in one line of tiles and
+/// every other list as a `ListDown`, or its open tabs as `Cards`,
+/// `CardsAcross` or a `Pile`; a layout's strips arrange their pins in one line of tiles and
 /// their open tabs as chips.
 ///
 /// An arrangement travels as its index in `All`, so `All` is append-only.
@@ -98,8 +98,17 @@ public sealed class CarryArrangement {
         restingShape: CarryShape.Row, axis: CarryAxis.Down, stepsAside: true, offersTabParts: true, partsAwaitRest: false,
         reachBeside: AimReach, partsEdge: CardEdge, precedes: StripAcross.precedes, passes: StripAcross.passes);
 
+    /// Cards in one pile, each over all but the top of the one before it, as a
+    /// sidebar draws its open tabs. What shows of each is a row of a
+    /// `ListDown` and takes a carry as one does. Every card is as tall as a
+    /// block of several rows, so a carried one passes the others where the
+    /// pointer is, never by its own edge.
+    public static readonly CarryArrangement Pile = new(name: "pile", runsAcross: false, givesWay: true,
+        restingShape: CarryShape.Row, axis: CarryAxis.Down, stepsAside: false, offersTabParts: true, partsAwaitRest: false,
+        reachBeside: 0, partsEdge: 0, precedes: ListDown.precedes, passes: ListDown.passes, passesByPointer: true);
+
     public static IReadOnlyList<CarryArrangement> All { get; } =
-        [ListDown, StripAcross, Grid, LineDown, ChipsAcross, ChipsDown, Cards, CardsAcross];
+        [ListDown, StripAcross, Grid, LineDown, ChipsAcross, ChipsDown, Cards, CardsAcross, Pile];
 
     #endregion
 
@@ -146,6 +155,10 @@ public sealed class CarryArrangement {
     /// parts open on it leave free, or nothing for rows that are no cards.
     internal double PartsEdge { get; }
 
+    /// A carried row passes the others where the pointer is, however tall it
+    /// is. In other lists a block of several rows passes them by its edge.
+    internal bool PassesByPointer { get; }
+
     /// The platform lays the rows out as tiles around the slot the core opens
     /// among them, as pinned tabs are.
     internal bool OpensTileSlot => !GivesWay && !StepsAside;
@@ -159,7 +172,7 @@ public sealed class CarryArrangement {
 
     private CarryArrangement(string name, bool runsAcross, bool givesWay, CarryShape restingShape, CarryAxis axis,
         bool stepsAside, bool offersTabParts, bool partsAwaitRest, double reachBeside, double partsEdge,
-        Func<LayoutFrame, LayoutFrame, bool> precedes, Func<CarryPoint, LayoutFrame, bool> passes) {
+        Func<LayoutFrame, LayoutFrame, bool> precedes, Func<CarryPoint, LayoutFrame, bool> passes, bool passesByPointer = false) {
         Name = name;
         RunsAcross = runsAcross;
         GivesWay = givesWay;
@@ -170,6 +183,7 @@ public sealed class CarryArrangement {
         PartsAwaitRest = partsAwaitRest;
         ReachBeside = reachBeside;
         PartsEdge = partsEdge;
+        PassesByPointer = passesByPointer || partsEdge > 0;
         this.precedes = precedes;
         this.passes = passes;
     }

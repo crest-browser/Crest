@@ -179,6 +179,27 @@ public sealed class CarryAimTests {
         Assert.Equal(new SidebarListGap(TabPlacement.Current, null, f.C1), To(2, 102).Place);
     }
 
+    /// A card of a pile is as tall as several rows, and what it lands on is
+    /// what the pointer is over: the way the pointer last moved changes
+    /// nothing.
+    [Fact]
+    public void ASplitCarriedInAPileKeepsThePartsUnderThePointerWhicheverWayItMoves() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        CarryRow Card(CarryRowId key, double y) => new(key, f.Space, new CarryTabsSection(TabPlacement.Current, null), new(0, y, 200, 100),
+            Parent: null, ScrollRegionId: null, Shown: true, Holder: null, CarryArrangement.Pile);
+        CarriedSplit split = new(f.Split, [f.A, f.B]);
+        var scene = Scene(f.Space, [Card(new(SidebarRowKind.Tab, f.C1), y: 100), Card(split.Row, y: 200)],
+            [Zone(f.Space, TabPlacement.Current, y: 100, height: 200)]);
+
+        foreach (var points in new CarryPoint[][] { [new(100, 250), new(100, 151), new(100, 150)], [new(100, 250), new(100, 150), new(100, 151)] }) {
+            var state = Carry(device, window, f.Space, split, Picking(f.A, f.B), scene, points);
+
+            Assert.Equal(new SidebarTabCentre(f.C1), state.Place);
+        }
+    }
+
     /// Cards in one line across move aside along it and never wrap, and the
     /// room beside the first of them aims into the line too.
     [Fact]
@@ -223,6 +244,7 @@ public sealed class CarryAimTests {
     [InlineData("lineDown")]
     [InlineData("chipsAcross")]
     [InlineData("chipsDown")]
+    [InlineData("pile")]
     public void ARowCarriedAlongALineThatReadsRightToLeftLandsUnderThePointer(string arranged) {
         var arrangement = CarryArrangement.All.Single(arrangement => arrangement.Name == arranged);
         var f = new OrderSpace();

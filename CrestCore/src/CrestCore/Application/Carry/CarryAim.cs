@@ -259,7 +259,7 @@ internal sealed class CarryAim {
     private CarryPoint SteadyProbe(IReadOnlyList<CarryRow> candidates) {
         if (layout?.GapFrame is not { } gap) return probe;
         double rowHeight = scene.Metrics.RowHeight;
-        var split = candidates.FirstOrDefault(row => row.Key.Kind.GroupsTabs && row.Arrangement.Axis == CarryAxis.Down
+        var split = candidates.FirstOrDefault(row => row.Key.Kind.GroupsTabs && !row.Arrangement.PassesByPointer && row.Arrangement.Axis == CarryAxis.Down
             && row.Frame.Height > rowHeight * TallRows && row.Frame.Contains(probe.X, probe.Y));
         if (split is null) return probe;
         double edge = EdgeBand(rowHeight);
