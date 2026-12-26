@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "locked-space-page-addresses",
+    "development": "mobile-space-start-page",
     "nightly": "layout-editor-settings-keyboard"
   }
 }
