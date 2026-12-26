@@ -521,28 +521,43 @@ final class BrowserMacWindows {
         return request.id
     }
 
-    /// Keeps the page in a window already showing the chosen Space, if one is
-    /// open in the same workspace. The core selects the tab in that window.
+    /// Keeps the page in the window the core names, which shows it: one already
+    /// showing the chosen Space first. When the Quick Window's own window has
+    /// closed and no other is open, a window opens to take the page.
     @discardableResult
     func promoteQuickWindow(_ id: UUID, to assignment: BrowserSpaceRuntimeAssignment) -> Bool {
         guard let quick = quickWindows[id] else { return false }
         let source = quick.model.browser
-        let query = FrontWindowShowing(spaceID: assignment.spaceID, windowIDs: application.stackedWindowIDs)
-        let windowID: UUID?
+        let coordinator = application.windowCoordinator
+        let placement: ReopenedWindow
         do {
-            windowID = try source.core.query(query).windowID
+            placement = try source.core.query(
+                WindowForKeptPage(
+                    spaceID: assignment.spaceID, fromWindowID: source.windowID,
+                    windowIDs: application.stackedWindowIDs))
         } catch {
             DiagnosticLog.popups.error("Could not resolve the Quick Window destination: \(error)")
             return false
         }
-        let target = windowID.flatMap { application.windowCoordinator.existingModel(for: $0) }.flatMap {
+        // A window that opens for the page takes it before it shows.
+        let request = BrowserMacWindowRequest.reopening(placement.windowID)
+        let window =
+            placement.opensWindow ? coordinator.model(for: request) : coordinator.existingModel(for: request.id)
+        let target = window.flatMap {
             $0.browser.family === source.family && $0.browser.spaceModel(matching: assignment) != nil ? $0 : nil
         }
         let destination = target.map {
             BrowserQuickWindowBrowsingContext(browser: $0.browser, pages: $0.pages, supportsLivePagePromotion: true)
         }
-        guard quick.model.promote(to: assignment, in: destination) else { return false }
-        showBrowserWindow(for: destination?.browser ?? source, copying: quick.request.value.targetWindowID)
+        guard quick.model.promote(to: assignment, in: destination) else {
+            if placement.opensWindow { coordinator.closeWindow(request.id) }
+            return false
+        }
+        if placement.opensWindow {
+            open(request, activation: .key)
+        } else {
+            showBrowserWindow(for: destination?.browser ?? source, copying: quick.request.value.targetWindowID)
+        }
         closeQuickWindowWithoutAsking(id)
         return true
     }

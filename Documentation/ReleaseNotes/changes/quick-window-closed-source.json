@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-closed-source",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Keeping a Quick Window's page now shows it even when the window it was opened from has closed."
+    }
+  ]
+}
