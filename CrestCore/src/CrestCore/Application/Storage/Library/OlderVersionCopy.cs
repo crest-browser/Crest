@@ -190,13 +190,18 @@ internal sealed class OlderVersionCopy {
         using (var target = SqliteConnection.Open(path, Sqlite.OpenReadWrite)) {
             target.InTransaction(() => {
                 target.CreateDeviceTables();
-                target.WriteDevice(device, null);
+                target.WriteDevice(Left(device), null);
             });
             foreach (var (table, digest) in DevicePart.All.SelectMany(target.DigestDevice)) parts[table] = digest;
         }
         var file = new FileInfo(path);
         return stamp with { Length = file.Length, ModifiedAt = file.LastWriteTimeUtc.Ticks, Parts = parts };
     }
+
+    /// `device` as an older version is to find it: that version never ended
+    /// while this one reopened its windows' pages, so it has nothing to ask
+    /// about, even when this one ends without closing the library.
+    private static DeviceRecords Left(DeviceRecords device) => device with { ReopeningPages = false };
 
     private void Write(SessionState session, NativeSyncJournal journal, DeviceRecords device, CloudTransportRecord? transport,
         IReadOnlyDictionary<string, byte[]> receipts) {
@@ -215,7 +220,7 @@ internal sealed class OlderVersionCopy {
             foreach (string gone in target.Parts().Where(part => !parts.ContainsKey(part)).ToArray()) target.Remove(gone);
             foreach (var (part, data) in parts)
                 if (target.Read(part) is not { } held || !held.AsSpan().SequenceEqual(data)) target.Write(part, data);
-            target.WriteDevice(device, null);
+            target.WriteDevice(Left(device), null);
             if (transport is not null) target.WriteCloudTransport(transport.Recovering());
             target.WriteCloudFields(clearing: true, [], []);
             target.Execute($"PRAGMA user_version={SessionStorage.StorageVersion}");

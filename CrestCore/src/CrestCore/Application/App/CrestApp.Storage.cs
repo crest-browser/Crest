@@ -62,10 +62,11 @@ public sealed partial class CrestApp {
             // A launch that cannot preserve a copy still opens the session it read.
         }
         SessionState repaired;
-        IReadOnlyList<NativeSessionMaintenance.TabOrigin> origins;
         try {
             var adopted = journal?.Adopting(stored, syncedFieldsVersion) ?? stored;
-            repaired = NativeSessionMaintenance.Repair(adopted, clock.Now, null, new SystemIdSource(), out origins);
+            repaired = NativeSessionMaintenance.Repair(adopted, clock.Now, null, new SystemIdSource(), out var origins);
+            // The origins say where each tab stands in this session, not in the one an older version's changes make of it.
+            repairedCopies = NativeSessionMaintenance.Copies(repaired, origins);
             if (older is not null && journal is not null) (repaired, journal) = TakeBack(older, repaired, journal);
         } catch (BrowserRuleException) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
@@ -73,7 +74,6 @@ public sealed partial class CrestApp {
         storedSession = new NativeSessionAuthority(repaired, target);
         storedSync = new NativeSyncAuthority(journal ?? NativeSyncJournal.Fresh(Guid.NewGuid()), clock);
         storedSelection = legacySelection;
-        repairedCopies = NativeSessionMaintenance.Copies(repaired, origins);
     }
 
     #endregion

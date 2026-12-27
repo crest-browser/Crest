@@ -2,6 +2,7 @@ using System.Text;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 using Xunit;
 
@@ -199,6 +200,84 @@ public sealed class LibraryTests {
         }
     }
 
+    [Fact]
+    public void WhatAnOlderVersionRemovedStaysRemovedAndTheSessionOpens() {
+        // What the person does in the older version: closes the last tab, the first one, every one, or one after opening another, or deletes a Space.
+        Func<SessionState, SessionState>[] edits = [
+            session => Closing(session, index => index == 1),
+            session => Closing(session, index => index == 0),
+            session => Closing(session, index => true),
+            session => Closing(Opening(session), index => index == 0),
+            session => session with { Spaces = [.. session.Spaces.Skip(1)], DefaultSpaceId = session.Spaces[1].Id },
+            session => session with { Spaces = [.. session.Spaces.SkipLast(1)], DefaultSpaceId = session.Spaces[0].Id }
+        ];
+        foreach (var edit in edits) {
+            using var directory = new StorageDirectory();
+            InstalledFile(directory);
+            // The first Space holds two open pages that sync.
+            Older(directory, session => Closing(session with {
+                Spaces = [
+                    session.Spaces[0] with {
+                        Tabs = [.. session.Spaces[0].Tabs.Select((tab, index) => tab with {
+                            Url = $"https://example.com/{index}", SavedUrl = null, Placement = TabPlacement.Current, FolderId = null, SplitGroupId = null
+                        })]
+                    },
+                    .. session.Spaces.Skip(1),
+                    SpaceTemplate.Ordinary.Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number: 9, DateTimeOffset.UtcNow)
+                ]
+            }, index => index > 1));
+            using (var app = Launch(directory)) {
+                _ = TestWorkspaces.OpenStored(app);
+                Assert.Equal(2, Session(app).Spaces[0].Tabs.Count);
+            }
+            SessionState left = null!;
+            Older(directory, session => left = edit(session));
+
+            for (int launch = 0; launch < 2; launch++) {
+                using var app = Launch(directory);
+                var held = Session(app);
+                Assert.Equal(left.Spaces.Select(space => space.Id).Order(), held.Spaces.Select(space => space.Id).Except(held.DeletingSpaceIds).Order());
+                // A merge gives a Space left with no tab a page of its own.
+                foreach (var space in left.Spaces.Where(space => space.Tabs.Count > 0))
+                    Assert.Equal(space.Tabs.Select(tab => tab.Id).Order(), held.Space(space.Id)!.Tabs.Select(tab => tab.Id).Order());
+                Assert.Empty(held.Spaces.SelectMany(space => space.Tabs.Select(tab => tab.Id)).Intersect(left.Spaces[0].ArchivedTabs.Select(archived => archived.Tab.Id)));
+                Assert.DoesNotContain(TestWorkspaces.OpenStored(app).Answer, change => change is TabCopied);
+            }
+        }
+
+        static SessionState Opening(SessionState session) => session with {
+            Spaces = [session.Spaces[0] with { Tabs = [.. session.Spaces[0].Tabs, session.Spaces[0].Tabs[0] with { Id = Guid.NewGuid() }] }, .. session.Spaces.Skip(1)]
+        };
+        static SessionState Closing(SessionState session, Func<int, bool> closes) {
+            var space = session.Spaces[0];
+            var closed = space.Tabs.Where((_, index) => closes(index)).ToArray();
+            return session with {
+                Spaces = [
+                    space with {
+                        Tabs = [.. space.Tabs.Except(closed)],
+                        ArchivedTabs = [.. closed.Select(tab => new ArchivedTabState(tab, DateTimeOffset.UtcNow, ArchiveReason.Closed)), .. space.ArchivedTabs]
+                    },
+                    .. session.Spaces.Skip(1)
+                ]
+            };
+        }
+    }
+
+    [Fact]
+    public void AnOlderVersionIsNotToldThatThisOneEndedWhileItReopenedItsPages() {
+        using var directory = new StorageDirectory();
+        InstalledFile(directory);
+        using (var app = Launch(directory)) {
+            _ = TestWorkspaces.OpenStored(app);
+            // The process ends before the pages settle, once the copy was written.
+            app.Send(new BeginReopeningPages());
+        }
+
+        using (var copy = SqliteConnection.OpenStored(directory.File)) Assert.False(copy.ReadDevice(WindowButtonsRule.Caption).ReopeningPages);
+        using var again = Launch(directory);
+        Assert.True(again.Query(new LaunchWindows(LaunchEnvironment.Installed)).QuitWhileReopening);
+    }
+
     #endregion
 
     #region Actions - Fixtures
@@ -221,6 +300,7 @@ public sealed class LibraryTests {
         var checkpoint = new NativeSessionCheckpoint(edited);
         file.InTransaction(() => {
             file.Write(StoragePart.Core.Name, checkpoint.Core());
+            foreach (var space in edited.Spaces) file.Write(StoragePart.History(space.Id).Name, checkpoint.History(space.Id));
             file.Write(StoragePart.Journal.Name, journal.Read());
         });
     }
