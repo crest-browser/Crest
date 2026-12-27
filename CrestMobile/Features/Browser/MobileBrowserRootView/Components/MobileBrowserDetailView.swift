@@ -76,6 +76,7 @@ struct MobileBrowserDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.mobileBrowserIsOnClosedDisplay) private var isOnClosedDisplay
     @Environment(\.scenePhase) private var scenePhase
     /// The page area's safe area, measured once here and handed as data to
     /// every page the area draws, the shown tab and the tabs the address
@@ -115,6 +116,7 @@ struct MobileBrowserDetailView: View {
                 slot, isMoving: isMoving, livePage: livePage, page: page, presentation: pagePresentation,
                 viewport: viewport)
         }
+        .clipShape(MobilePageBesideToolbar(strip: spaceStrip))
         // An edge to edge page slides by the display's whole width, not by the
         // part beside a side toolbar or the camera.
         .ignoresSafeArea(.container, edges: obscuresSystemSafeAreas ? .horizontal : [])
@@ -345,6 +347,9 @@ struct MobileBrowserDetailView: View {
             }
         }
         .safeAreaPadding(slotPage == nil ? surfaceInsets : EdgeInsets())
+        // The page's own color stays off the strip too, so none of it comes
+        // between two pages as a swipe slides them.
+        .clipShape(MobilePageBesideToolbar(strip: spaceStrip))
     }
 
     /// What the shown tab shows when it shows no live page.
@@ -524,6 +529,13 @@ struct MobileBrowserDetailView: View {
     /// for a page beside the toolbar.
     private var coveredSideInsets: EdgeInsets {
         controlPlacement.pageRunsUnderToolbar ? sideSafeAreaInsets : EdgeInsets()
+    }
+
+    /// The strip beside the page that a docked toolbar has on the closed iPhone
+    /// Duo, which shows the Space's theme from behind the page.
+    private var spaceStrip: EdgeInsets {
+        isCompact && isOnClosedDisplay && obscuresSystemSafeAreas && controlPlacement.pageStandsBesideToolbar
+            ? sideSafeAreaInsets : EdgeInsets()
     }
 
     /// How far past its safe area what dims an edge to edge page reaches: to
@@ -954,5 +966,32 @@ struct MobileBrowserDetailView: View {
         _ source: BrowserTabRuntimeAssignment
     ) -> Bool {
         browser.isPaletteSourceAvailable(source, accessController: spaceAccess)
+    }
+}
+
+/// The page area without the strip a toolbar beside the page has to itself. It
+/// runs on past the top and bottom, where a page lies under the bars.
+private struct MobilePageBesideToolbar: Shape {
+    // MARK: - Static Variables
+
+    private static let verticalReach: CGFloat = 1_000
+
+    // MARK: - Variables
+
+    var strip: EdgeInsets
+
+    var animatableData: EdgeInsets.AnimatableData {
+        get { strip.animatableData }
+        set { strip.animatableData = newValue }
+    }
+
+    // MARK: - Actions - Drawing
+
+    func path(in rect: CGRect) -> Path {
+        Path(
+            CGRect(
+                x: rect.minX + strip.leading, y: rect.minY - Self.verticalReach,
+                width: max(0, rect.width - strip.leading - strip.trailing),
+                height: rect.height + 2 * Self.verticalReach))
     }
 }

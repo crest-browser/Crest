@@ -26,6 +26,7 @@ struct MobileBarEditorLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.customizeLayout) private var customizeLayout
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.mobileBrowserIsOnClosedDisplay) private var isOnClosedDisplay
     @Environment(\.scenePhase) private var scenePhase
 
     // MARK: - Actions - Drawing
@@ -49,8 +50,12 @@ struct MobileBarEditorLayer: View {
                 bar.editing.stage = $0
             }
             .overlay {
+                // The veil keeps off the closed iPhone Duo's column, whose
+                // buttons stand on the Space's theme beside the page.
                 CrestBrandTheme.canvas
                     .opacity(Self.veilOpacity)
+                    .ignoresSafeArea(edges: isOnClosedDisplay ? .vertical : .all)
+                Color.clear
                     .contentShape(.rect)
                     .modifier(MobileBarTouches(bar: bar, stage: bar.editing.stage))
                     .ignoresSafeArea()
