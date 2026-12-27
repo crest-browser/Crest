@@ -27,27 +27,26 @@ the live status for each issue.
 
 #### Planned and in progress
 
-- [ ] [feature: Let me turn off the automatic move to WebKit for protected media](https://github.com/crest-browser/Crest/issues/855)
-- [ ] [bug: Pages turn white a second after loading in full screen](https://github.com/crest-browser/Crest/issues/934)
-- [ ] [bug: Client TLS certificate picker sometimes appears behind the window or not at all (Chromium engine, macOS)](https://github.com/crest-browser/Crest/issues/1198)
-- [ ] [bug: Built-in ad blocker (Balanced) blocks JW Player and jQuery, breaking embedded video players](https://github.com/crest-browser/Crest/issues/1330)
 - [ ] [bug: PDF printing behaviour different between Cmd + P and the "Printer" icon](https://github.com/crest-browser/Crest/issues/1352)
 - [ ] [Address suggestions show a US address as "97201 Portland" instead of "Portland, OR 97201"](https://github.com/crest-browser/Crest/issues/1598)
-- [ ] [bug: Chrome Web Store install button isn't adopted in German ("Hinzufügen"), install fails with "Image decode failed"](https://github.com/crest-browser/Crest/issues/1917)
-- [ ] [bug: menus on iPad show “No Menu Items”](https://github.com/crest-browser/Crest/issues/1918)
 - [ ] [bug: Agent page snapshot throws on Wikipedia pages](https://github.com/crest-browser/Crest/issues/1936)
 - [ ] [bug: Crest Studio's Edge hint sends you to Shape, which has no edge control](https://github.com/crest-browser/Crest/issues/1939)
 - [ ] [bug: Web Store install sheet says "Installed in 1 additional Spaces"](https://github.com/crest-browser/Crest/issues/1941)
 - [ ] [bug: on webkit, navigating back to the source tab of the current Player in Player crashes crest](https://github.com/crest-browser/Crest/issues/1947)
-- [ ] [feature: Ask before moving a page to WebKit for protected video](https://github.com/crest-browser/Crest/issues/1948)
-- [ ] [bug: Lax cookies dropped on cross-site redirect, breaks Sign in with GitHub on Resend](https://github.com/crest-browser/Crest/issues/1958)
-- [ ] [bug: keyup sometimes never reaches Chromium pages, so keys get stuck in games](https://github.com/crest-browser/Crest/issues/1965)
 - [ ] [bug: Laggy sidebar scrolling, crashes, and layout shifts on iPad](https://github.com/crest-browser/Crest/issues/2011)
 - [ ] [bug: HTML5 drag-and-drop (e.g. Gmail recipient chips) fails ~95%](https://github.com/crest-browser/Crest/issues/2013)
 
 #### Completed
 
 - [x] [Reveal the collapsed iPad sidebar on pointer hover](https://github.com/crest-browser/Crest/issues/176)
+- [x] [feature: Let me turn off the automatic move to WebKit for protected media](https://github.com/crest-browser/Crest/issues/855)
+- [x] [bug: Client TLS certificate picker sometimes appears behind the window or not at all (Chromium engine, macOS)](https://github.com/crest-browser/Crest/issues/1198)
+- [x] [bug: Built-in ad blocker (Balanced) blocks JW Player and jQuery, breaking embedded video players](https://github.com/crest-browser/Crest/issues/1330)
+- [x] [bug: Chrome Web Store install button isn't adopted in German ("Hinzufügen"), install fails with "Image decode failed"](https://github.com/crest-browser/Crest/issues/1917)
+- [x] [feature: Ask before moving a page to WebKit for protected video](https://github.com/crest-browser/Crest/issues/1948)
+- [x] [bug: Lax cookies dropped on cross-site redirect, breaks Sign in with GitHub on Resend](https://github.com/crest-browser/Crest/issues/1958)
+- [x] [bug: Open in Private from a private Quick Window also opens an ordinary window](https://github.com/crest-browser/Crest/issues/2059)
+- [x] [bug: A page kept from a Quick Window isn't shown if its original window was closed](https://github.com/crest-browser/Crest/issues/2062)
 
 ### [0.15](https://github.com/crest-browser/Crest/milestone/11)
 
@@ -66,8 +65,12 @@ the live status for each issue.
 - [ ] [feature: Add a minimal, borderless Space switcher appearance](https://github.com/crest-browser/Crest/issues/638)
 - [ ] [feature: allow configuring mouse + keydown combination for open in split view](https://github.com/crest-browser/Crest/issues/780)
 - [ ] [feature: use keyboard with a dot in location bar (iPhone)](https://github.com/crest-browser/Crest/issues/798)
-- [ ] [bug: black bars and video crop on resizing Picture in Picture](https://github.com/crest-browser/Crest/issues/1467)
+- [ ] [bug: Pages turn white a second after loading in full screen](https://github.com/crest-browser/Crest/issues/934)
+- [ ] [bug: blank screen when 2 windows share the same space](https://github.com/crest-browser/Crest/issues/1084)
+- [ ] [bug: Chromium tabs and internal Feature Flags stay blank while WebKit loads](https://github.com/crest-browser/Crest/issues/1116)
+- [ ] [bug: Archived tabs keep disappearing even with "forever" setting](https://github.com/crest-browser/Crest/issues/1320)
 - [ ] [feature: Add Arc-style Cmd-click behaviour for pinned tabs](https://github.com/crest-browser/Crest/issues/1476)
+- [ ] [bug: Crash when dragging extension installer onto "My Extensions" page](https://github.com/crest-browser/Crest/issues/1499)
 - [ ] [A Peek draws its page in only a small part of the Peek on Mac](https://github.com/crest-browser/Crest/issues/1600)
 - [ ] ["Open Page in" the other engine bounces back on a site with a remembered engine](https://github.com/crest-browser/Crest/issues/1604)
 - [ ] [Agent right and middle clicks report the wrong mouse buttons and send no auxclick on WebKit pages](https://github.com/crest-browser/Crest/issues/1606)
@@ -84,7 +87,15 @@ the live status for each issue.
 - [ ] [bug: Cancelling a site's sign-in prompt shows an unexpected-problem page, and the prompt returns on every visit to the tab](https://github.com/crest-browser/Crest/issues/1712)
 - [ ] [bug: Crest leaves a copy of itself in the temp folder after a crash or force quit](https://github.com/crest-browser/Crest/issues/1730)
 - [ ] [feature: Ask before sync closes a large number of tabs](https://github.com/crest-browser/Crest/issues/1807)
+- [ ] [bug: menus on iPad show “No Menu Items”](https://github.com/crest-browser/Crest/issues/1918)
+- [ ] [bug: Page stays black after exiting iframe element fullscreen until a tab or window visibility change (macOS, 0.12.0)](https://github.com/crest-browser/Crest/issues/1924)
 - [ ] [feature: Configure Tab Unloading aggressiveness](https://github.com/crest-browser/Crest/issues/1964)
+- [ ] [bug: keyup sometimes never reaches Chromium pages, so keys get stuck in games](https://github.com/crest-browser/Crest/issues/1965)
+- [ ] [iPhone: running out of memory while moving a large list between the core and the app stops Crest](https://github.com/crest-browser/Crest/issues/1973)
+
+#### Completed
+
+- [x] [bug: black bars and video crop on resizing Picture in Picture](https://github.com/crest-browser/Crest/issues/1467)
 
 ### [0.16](https://github.com/crest-browser/Crest/milestone/12)
 
