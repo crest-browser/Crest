@@ -21,6 +21,10 @@ internal sealed partial class SessionStorage {
 
     private readonly OlderVersionCopy olderCopy;
 
+    /// Held while the copy is written, by the worker or as the app leaves. It
+    /// is taken before the writer lock.
+    private readonly Lock copying = new();
+
     /// The copy as the library knows it, or null while it has none it can
     /// read. Guarded by the writer lock.
     private OlderVersionStamp? olderStamp;
@@ -67,27 +71,29 @@ internal sealed partial class SessionStorage {
     /// Answers whether it could. An older version never runs beside this one,
     /// so nothing else writes the copy meanwhile.
     private bool WriteOlderCopy() {
-        try {
-            LibraryLedger held;
-            DeviceRecords device;
-            CloudTransportRecord? transport;
-            Dictionary<string, byte[]> receipts;
-            long forgetting;
-            lock (writing) {
-                RequireOpen();
-                (held, device, transport, forgetting) = (ledger, writtenDevice ?? DeviceRecords.Empty, writtenTransport, forgettingSaves);
-                receipts = new(writtenReceipts, StringComparer.Ordinal);
+        lock (copying) {
+            try {
+                LibraryLedger held;
+                DeviceRecords device;
+                CloudTransportRecord? transport;
+                Dictionary<string, byte[]> receipts;
+                long forgetting;
+                lock (writing) {
+                    RequireOpen();
+                    (held, device, transport, forgetting) = (ledger, writtenDevice ?? DeviceRecords.Empty, writtenTransport, forgettingSaves);
+                    receipts = new(writtenReceipts, StringComparer.Ordinal);
+                }
+                if (held is not { Session: { } session, Journal: { } journal }) return true;
+                var stamp = olderCopy.Refresh(session, journal, device, transport, receipts, DateTimeOffset.UtcNow);
+                lock (writing) {
+                    RequireOpen();
+                    StampOlderCopy(stamp with { Owed = forgetting != forgettingSaves });
+                    copiedDevice = device;
+                }
+                return true;
+            } catch (Exception error) when (error is StorageException or IOException or UnauthorizedAccessException) {
+                return false;
             }
-            if (held is not { Session: { } session, Journal: { } journal }) return true;
-            var stamp = olderCopy.Refresh(session, journal, device, transport, receipts, DateTimeOffset.UtcNow);
-            lock (writing) {
-                RequireOpen();
-                StampOlderCopy(stamp with { Owed = forgetting != forgettingSaves });
-                copiedDevice = device;
-            }
-            return true;
-        } catch (Exception error) when (error is StorageException or IOException or UnauthorizedAccessException) {
-            return false;
         }
     }
 
@@ -98,19 +104,29 @@ internal sealed partial class SessionStorage {
         olderStamp = stamp;
     }
 
-    /// Leaves the copy ready for an older version as the library closes: what
-    /// the person removed is gone from it, and it holds this device's windows
-    /// and choices as they are now. The worker has stopped.
-    private void LeaveOlderCopy() {
-        if (olderStamp is not { } stamp) return;
-        if (stamp.Owed) {
-            WriteOlderCopy();
-            return;
+    /// Leaves the copy ready for an older version as the library closes, or as
+    /// the process ends without closing it: what the person removed is gone
+    /// from it, and it holds this device's windows and choices as they are now.
+    /// The caller holds no lock.
+    public void LeaveOlderCopy() {
+        lock (copying) {
+            OlderVersionStamp? left;
+            lock (writing) left = closed ? null : olderStamp;
+            if (left is not { } stamp) return;
+            if (stamp.Owed) WriteOlderCopy();
+            else LeaveDevice(stamp);
         }
+    }
+
+    /// Writes this device's windows and choices to the copy `stamp` describes,
+    /// if they changed since. The caller holds the copy's lock.
+    private void LeaveDevice(OlderVersionStamp stamp) {
         try {
             lock (writing) {
-                if (writtenDevice is { } device && !device.Equals(copiedDevice) && olderCopy.RefreshDevice(device, stamp) is { } refreshed)
+                if (writtenDevice is { } device && !device.Equals(copiedDevice) && olderCopy.RefreshDevice(device, stamp) is { } refreshed) {
                     StampOlderCopy(refreshed);
+                    copiedDevice = device;
+                }
             }
         } catch (Exception error) when (error is StorageException or IOException or UnauthorizedAccessException) {
             // The copy keeps the windows and choices it had.

@@ -164,6 +164,23 @@ public sealed class LibraryTests {
     }
 
     [Fact]
+    public void WhatThePersonRemovesLeavesTheCopyBeforeAProcessThatNeverClosesTheLibraryEnds() {
+        using var directory = new StorageDirectory();
+        InstalledFile(directory);
+        using var app = Launch(directory);
+        var (workspace, _) = TestWorkspaces.OpenStored(app);
+        var space = app.Workspace(workspace).Current.Spaces[0];
+        app.Send(new RemoveHistoryAddress(workspace, space.Id, space.History[0].Url));
+        app.StoredSync!.Flush();
+        Assert.True(SpinWait.SpinUntil(() => app.Query(new PendingSave()).Revision is null, TimeSpan.FromSeconds(10)));
+
+        app.Send(new LeaveLibrary());
+
+        var part = StoragePart.History(space.Id).Name;
+        Assert.Equal(StoredParts(directory)[part], StoredParts(directory.File)[part]);
+    }
+
+    [Fact]
     public void WhatAnOlderVersionChangedComesBackBesideWhatChangedHere() {
         using var directory = new StorageDirectory();
         InstalledFile(directory);

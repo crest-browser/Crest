@@ -365,6 +365,8 @@ says how much space it needs and changes nothing.
 The file stays as the copy an older version opens (`OlderVersionCopy`). The
 core refreshes it once a day, and within seconds once the person removes a
 visit, a closed tab or a Space, so what they delete doesn't stay behind in it.
+A host whose process ends without closing the core sends `LeaveLibrary` last,
+which finishes that before the app quits.
 The copy has a device identity of its own and asks for a full pull, as any
 restored copy does. When an older version changed it, the next launch of a
 version with a library merges those changes as it merges another device's, and
