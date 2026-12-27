@@ -108,6 +108,10 @@ struct MobileBrowserControlPlacement: Equatable, Sendable {
     /// Whether the page runs on under the side toolbar rather than beside it.
     let pageRunsUnderToolbar: Bool
 
+    /// Whether the page stands beside the side toolbar, which then has a strip
+    /// of the display to itself.
+    var pageStandsBesideToolbar: Bool { runsDownSide && !pageRunsUnderToolbar }
+
     /// Whether the page's tools show, rather than only their chevron.
     let showsPageTools: Bool
 
