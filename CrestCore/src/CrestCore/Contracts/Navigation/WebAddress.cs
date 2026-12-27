@@ -125,6 +125,14 @@ public readonly record struct WebAddress(string Spelling) {
     /// like two.
     public bool IsSamePage(WebAddress other) => Page == other.Page;
 
+    /// Whether both addresses are under one registrable domain, such as
+    /// `app.example.com` and `www.example.com`; see
+    /// `SiteDomain.RegistrableOf`. Two that name no host are on one site only
+    /// when they name one page.
+    public bool IsSameSite(WebAddress other) => Host is { } host && other.Host is { } otherHost
+        ? SiteDomain.RegistrableOf(host.ToLowerInvariant()) == SiteDomain.RegistrableOf(otherHost.ToLowerInvariant())
+        : IsSamePage(other);
+
     /// Whether this http or https address is the one `schemeless`, an
     /// address spelled without its scheme, names when read with this
     /// address's own scheme, ignoring case. A port it spells must be this

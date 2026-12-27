@@ -22,7 +22,8 @@ extension MobileBrowserRootContent {
             space: browser.shownSpace,
             spaces: browser.availableSpaces,
             showSidebar: showRegularSidebar,
-            restoreSidebar: restoreRegularSidebar,
+            // The layout editor has a button of its own for the sidebar.
+            restoreSidebar: model.windowLayout.editing.isActive ? nil : restoreRegularSidebar,
             commitSidebarWidth: commitRegularSidebarWidth,
             sidebarTakesTyping: sidebarInteraction.takesTyping,
             pageStaysForKeyboard: pageStaysForKeyboard,
@@ -132,8 +133,12 @@ extension MobileBrowserRootContent {
             if previous != half { sidebarInteraction.cancel() }
         }
         .onChange(of: model.windowLayout.editing.isActive) { _, isEditing in
-            navigation.docksSidebarWhileEditing = isEditing
+            navigation.sidebarWhileEditing = isEditing ? .docked : nil
             if isEditing { clearPageForEditor() }
+        }
+        .onChange(of: model.windowLayout.editing.hidesSidebar) { _, hidesSidebar in
+            guard model.windowLayout.editing.isActive else { return }
+            navigation.sidebarWhileEditing = hidesSidebar ? .collapsed : .docked
         }
         // The width a drag in the editor came to rest at is the window's own,
         // as one the sidebar's edge was dragged to is.
@@ -176,7 +181,13 @@ extension MobileBrowserRootContent {
     /// cover. Anything else, such as the Start Page, stands clear of the
     /// keyboard, and so does a split that shows Settings or another tab Crest
     /// draws itself, which can't scroll out from under it.
+    ///
+    /// A window that isn't active moves for no keyboard. The system hides the
+    /// keyboard as Crest leaves and counts it again just before it takes the
+    /// picture of the window it shows as Crest comes back, which would catch
+    /// the page part-way through a move.
     private var pageStaysForKeyboard: Bool {
+        if scenePhase != .active { return true }
         guard !Self.isPhone, !transientBrowsing.coversShownPage(in: browser) else { return false }
         let cards = browser.shownCards
         guard cards.count > 1 else {
@@ -213,7 +224,7 @@ extension MobileBrowserRootContent {
             openNewTab: beginNewTab,
             selectTab: selectTab,
             reopenClosedTab: reopenClosedTab,
-            selectSpace: { _ = model.selectSpaceFromCommand($0, beforeSynchronization: dismissAddressFocus) },
+            selectSpace: { _ = model.selectSpaceFromCommand($0, beforeSynchronization: prepareForSpaceSwitch) },
             toggleSidebar: toggleRegularSidebar,
             togglePrivateBrowsing: togglePrivateBrowsing
         )

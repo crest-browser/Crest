@@ -42,6 +42,7 @@ extension BrowserPage: WKNavigationDelegate {
         mediaSessionCoordinator?.willCommitDocument()
         if let url = webView.url { webKitAdapter?.reporter?.committed(url) }
         zoomSession.committed(webView.url)
+        externalSchemeCoordinator.pageCommitted(at: webView.url)
         linkHover?.didCommitNavigation()
         linkDrag?.didFinishNavigation()
         pictureInPicture?.navigationDidCommit()
