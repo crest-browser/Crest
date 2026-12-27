@@ -20,6 +20,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(\.layoutDirection) var layoutDirection
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.scenePhase) var scenePhase
     @Environment(\.browserShortcuts) private var shortcuts
     @Environment(\.commandKeysActHere) private var showsCommandKeys
     @Environment(\.mobileOpenInPrivateBrowsing) var openInPrivateBrowsing
