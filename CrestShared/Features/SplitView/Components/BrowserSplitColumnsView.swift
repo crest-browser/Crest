@@ -194,6 +194,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                     width: width(at: column.index, in: widths),
                     height: stackedHeight
                 )
+                .environment(\.browserSplitCardIsAtTop, stackedHeight == nil || column.index == 0)
                 .zIndex(cardZIndex(for: column.slot))
             }
         }
@@ -503,4 +504,7 @@ extension EnvironmentValues {
     /// Whether cards that don't fit side by side stand one under another,
     /// rather than running off the row's end.
     @Entry var browserSplitStacksCards = false
+    /// Whether a card reaches the row's top, which every card does but those
+    /// under the first of a stack.
+    @Entry var browserSplitCardIsAtTop = true
 }
