@@ -344,10 +344,10 @@ static int first_saves(const crest_buffer_t* buffer) {
     for (size_t index = 0; index < count; index++) assert(is_first_save(buffer, 1 + index * sizeof(first_save)));
     return (int)count;
 }
-/* The core opens and owns session.sqlite: an empty file holds no session to
- * open, the first session is adopted once, the save it starts wakes the host,
- * and the workspace that keeps the file opens once per launch. A directory
- * without a recovery checkpoint cannot be restored. */
+/* The core opens and owns the library's files: an empty library holds no
+ * session to open, the first session is adopted once, the save it starts wakes
+ * the host, and the workspace that keeps the files opens once per launch. A
+ * directory without a recovery checkpoint cannot be restored. */
 static void storage_boundary(void) {
     const uint8_t fingerprint[CREST_CONTRACTS_FINGERPRINT_LENGTH] = CREST_CONTRACTS_FINGERPRINT;
     /* The core creates the directory it is given. */
@@ -474,9 +474,9 @@ static void storage_boundary(void) {
     assert(crest_app_settle_sync(app) == CREST_OK);
     assert(crest_app_destroy(app) == CREST_OK);
 
-    /* A file that is not a session is refused with a rejection, untouched. */
+    /* A Spaces file that is not one is refused with a rejection, untouched. */
     char path[256];
-    snprintf(path, sizeof(path), "%s/session.sqlite", directory);
+    snprintf(path, sizeof(path), "%s/Library/spaces.sqlite", directory);
     FILE* file = fopen(path, "wb");
     assert(file != NULL && fputs("not a session", file) >= 0 && fclose(file) == 0);
     assert(crest_app_create(fingerprint, sizeof(fingerprint), configuration, configured, &app, &buffer) == CREST_REJECTED
