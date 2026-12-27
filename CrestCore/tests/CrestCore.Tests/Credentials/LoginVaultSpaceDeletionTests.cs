@@ -443,7 +443,7 @@ public sealed class LoginVaultSpaceDeletionTests {
         var source = Assert.Single(authority.Current.Spaces).Id;
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, false, null, source, [], RestoresTabs: true));
-        using var checkpoint = SqliteConnection.Open(Path.Combine(storage, Library.DirectoryName, LibraryFile.Spaces.FileName), Sqlite.OpenReadOnly);
+        using var checkpoint = SqliteConnection.OpenStored(Path.Combine(storage, Library.DirectoryName, LibraryFile.Spaces.FileName));
         var vault = new LoginVault(directory.Path, profile.Protection);
         var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
 

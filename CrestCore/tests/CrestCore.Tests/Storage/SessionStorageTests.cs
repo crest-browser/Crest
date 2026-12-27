@@ -180,7 +180,7 @@ public sealed unsafe class SessionStorageTests {
 
         var written = new List<string>();
         foreach (var file in files) {
-            using var connection = SqliteConnection.Open(directory.InLibrary(file), Sqlite.OpenReadOnly);
+            using var connection = SqliteConnection.OpenStored(directory.InLibrary(file));
             connection.Rows("SELECT part FROM written", statement => written.Add(Sqlite.ColumnText(statement, 0)));
         }
         Assert.Equal(["spaces.tab"], written);

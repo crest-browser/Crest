@@ -78,7 +78,7 @@ public sealed class LibraryTests {
         stored.Sync.Flush();
         var journal = stored.Sync.Snapshot.Read();
         CopyFolder(directory.Path, stopped.Path);
-        using (var archive = SqliteConnection.Open(stopped.InLibrary(LibraryFile.Archive), Sqlite.OpenReadOnly))
+        using (var archive = SqliteConnection.OpenStored(stopped.InLibrary(LibraryFile.Archive)))
             Assert.DoesNotContain(archive.ReadEntries(), entry => entry.Key == fixture.Tab.ToString("D").ToUpperInvariant());
         AcceptWrites(stopped, LibraryFile.Archive);
 
@@ -113,6 +113,8 @@ public sealed class LibraryTests {
                     if (!copied) Directory.Delete(directory.Library + ".recovery", recursive: true);
                     if (gone) File.Delete(directory.InLibrary(file));
                     else File.WriteAllText(directory.InLibrary(file), "not a library file");
+                    // SQLite on a Mac leaves the log beside a file it closes.
+                    bool left = SessionStorage.WithSidecars(directory.InLibrary(file)).Any(File.Exists);
 
                     using var mended = Launch(directory);
 
@@ -124,7 +126,7 @@ public sealed class LibraryTests {
                     Assert.True(!Encoding.UTF8.GetString(mended.StoredSync.Snapshot.Read()).Contains("explicitDelete", StringComparison.Ordinal), told);
                     Assert.True(file.HoldsSession == (identity != mended.StoredSync.Snapshot.DeviceId.ToString()), told);
                     Assert.True(File.Exists(directory.CloudRecovery), told);
-                    Assert.True(Directory.GetDirectories(directory.Path, "Recovery-*").Length == (gone ? 0 : 1), told);
+                    Assert.True(Directory.GetDirectories(directory.Path, "Recovery-*").Length == (left ? 1 : 0), told);
                     var window = mended.Send(new OpenWindow(Guid.NewGuid(), TestWorkspaces.OpenStored(mended).Workspace, Saved: true, null, null, [], RestoresTabs: true));
                     Assert.True(window.Concat(mended.Drain()).Contains(new NoticeDue(ToastNotice.LibraryRestored)), told);
                 }

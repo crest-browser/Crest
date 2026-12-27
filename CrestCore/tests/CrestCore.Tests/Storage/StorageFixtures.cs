@@ -59,7 +59,7 @@ internal static class StorageFixtures {
         var rows = new Dictionary<(string, string, string), LibraryEntry>();
         var owed = new List<LibraryHandOver>();
         foreach (var file in LibraryFile.All.Where(file => file.HoldsSession)) {
-            using var connection = SqliteConnection.Open(directory.InLibrary(file), Sqlite.OpenReadOnly);
+            using var connection = SqliteConnection.OpenStored(directory.InLibrary(file));
             var entries = connection.ReadEntries();
             if (file == LibraryFile.Spaces) owed = connection.ReadHandOvers();
             long taken = entries.FirstOrDefault(entry => entry.Kind == LibraryEntryKind.TakenOver)?.Place ?? 0;
