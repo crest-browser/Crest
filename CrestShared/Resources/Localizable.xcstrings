@@ -4644,6 +4644,9 @@
     "Crest Menu" : {
 
     },
+    "Crest needs %@ of free disk space to open your library in this version. Free some space, then retry." : {
+
+    },
     "Crest needs at least one Space." : {
 
     },
@@ -13988,6 +13991,9 @@
 
     },
     "Some of this browsing session can’t be synced." : {
+
+    },
+    "Some of your library was damaged, so Crest restored an earlier copy of it" : {
 
     },
     "Some sites may be missing." : {

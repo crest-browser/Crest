@@ -109,6 +109,8 @@ public sealed class WindowChromeLabel {
         text: "Your saved files are preserved. Browsing will stay stopped until your session can be opened.");
     public static readonly WindowChromeLabel SessionFromNewerApp = new(name: "sessionFromNewerApp",
         text: "This session was saved by a newer version of Crest. Update Crest before opening it.");
+    public static readonly WindowChromeLabel SessionNeedsSpace = new(name: "sessionNeedsSpace",
+        text: "Crest needs %@ of free disk space to open your library in this version. Free some space, then retry.");
     public static readonly WindowChromeLabel RecoveryCheckpointAvailable = new(name: "recoveryCheckpointAvailable",
         text: "A recovery checkpoint is available from %@.");
     public static readonly WindowChromeLabel NoRecoveryCheckpoint = new(name: "noRecoveryCheckpoint",
@@ -130,7 +132,7 @@ public sealed class WindowChromeLabel {
         GoBack, GoBackHint, ShowFailureDetails, HideFailureDetails, FailureSuggestions, FailureErrorCode,
         TechnicalDetails, FailureAddress, FailureErrorDomain, FailureErrorNumber, FailureLoadingStage,
         FailedBeforeContent, FailedAfterContent, HideInfoBarHint, DismissInfoBar, SessionNotOpened,
-        SessionFilesPreserved, SessionFromNewerApp, RecoveryCheckpointAvailable, NoRecoveryCheckpoint,
+        SessionFilesPreserved, SessionFromNewerApp, SessionNeedsSpace, RecoveryCheckpointAvailable, NoRecoveryCheckpoint,
         RestoreCheckpoint, RetrySession, ShowSavedFiles, RestoreCheckpointQuestion, RestoreCheckpointWarning,
         CheckpointNotRestored, FailingSite, DownloadFinished, OpenFinishedDownload
     ];

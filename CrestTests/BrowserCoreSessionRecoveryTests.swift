@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Crest
 
-/// The launch's side of the core's session file: the recovery screen restores
+/// The launch's side of the core's library: the recovery screen restores
 /// the checkpoint and launches again, a session from a newer release offers no
 /// rollback, the cloud cursor restarts from a full pull, and an upgrade hands
 /// the installed release's defaults to the core. The file-level contracts of
@@ -18,13 +18,13 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         original.defaultSpaceID = original.spaces[0].id
         // The journal of a device that staged the session.
         let staged = try await BrowserStoredSessionHarness.staged(seed: original)
-        let journalData = try XCTUnwrap(try staged.storedPart("journal"))
+        let journalData = try XCTUnwrap(try staged.storedJournalData())
         let journal = try StoredSyncJournal(journalData)
         do {
             let core = try CrestCore(configuration: AppConfiguration(storageDirectory: directory.path))
             try BrowserInstalledRelease.adopt(original, journalData: journalData, into: core)
         }
-        try Data("unreadable original".utf8).write(to: directory.appendingPathComponent("session.sqlite"))
+        try Data("unreadable original".utf8).write(to: BrowserStoredLibrary(directory: directory).url(of: .spaces))
         var successfulLaunches = 0
         let launch = BrowserApplicationLaunch {
             do {
@@ -53,7 +53,7 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         // opens the transport's state.
         XCTAssertTrue(
             FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent("session.sqlite.cloud-recovery").path))
+                atPath: BrowserStoredLibrary(directory: directory).cloudRecovery.path))
     }
 
     func testAnUnusableCheckpointReportsAnErrorAndANewerSessionOffersNoRollback() throws {
@@ -105,7 +105,7 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         await favicons.flushPendingWrites()
         // The journal of a device that staged the installed session.
         let staged = try await BrowserStoredSessionHarness.staged(seed: installed)
-        let journalData = try XCTUnwrap(try staged.storedPart("journal"))
+        let journalData = try XCTUnwrap(try staged.storedJournalData())
         let journal = try StoredSyncJournal(journalData)
         journalDefaults.set(journalData, forKey: BrowserLegacySessionDefaults.journalKey)
         let legacy = BrowserLegacySessionDefaults(defaults: defaults, journalDefaults: [journalDefaults, defaults])
