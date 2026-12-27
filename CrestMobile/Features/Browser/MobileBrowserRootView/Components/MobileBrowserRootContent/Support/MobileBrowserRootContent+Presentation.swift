@@ -80,8 +80,14 @@ extension MobileBrowserRootContent {
     /// The scheme a compact page's side toolbar draws in: the Space's where it
     /// stands over the Space's colors, or nil over a web page.
     var pageToolbarColorScheme: ColorScheme? {
-        guard showsStartPage || model.selectedPage == nil else { return nil }
+        guard showsStartPage || model.selectedPage == nil || toolbarStandsOnSpace else { return nil }
         return browser.shownSpace?.settings.paint.colorScheme(over: colorScheme)
+    }
+
+    /// Whether the closed iPhone Duo's toolbar stands beside the page, on the
+    /// Space's theme.
+    private var toolbarStandsOnSpace: Bool {
+        isOnClosedDisplay && (closedDisplayPlacement ?? .sideToolbar).pageStandsBesideToolbar
     }
 
     /// How the closed iPhone Duo lays out a page that fills it, or nil while
