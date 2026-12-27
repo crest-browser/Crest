@@ -115,13 +115,11 @@ final class BrowserTransientBrowsingCoordinator {
         Set(
             peeks.lazy
                 .filter { $0.phase == .committed && $0.motion?.returnsToSource != true }
-                .compactMap { peek in
-                    peek.request.sourceTabID.map { tabID in
-                        BrowserTabRuntimeAssignment(
-                            tabID: tabID,
-                            spaceID: peek.request.assignment.spaceID,
-                            profileID: peek.request.assignment.profileID)
-                    }
+                .map { peek in
+                    BrowserTabRuntimeAssignment(
+                        tabID: peek.request.sourceTabID,
+                        spaceID: peek.request.assignment.spaceID,
+                        profileID: peek.request.assignment.profileID)
                 })
     }
 
