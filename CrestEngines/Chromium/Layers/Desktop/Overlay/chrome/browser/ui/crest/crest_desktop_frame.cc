@@ -1,9 +1,11 @@
 #include "chrome/browser/ui/crest/crest_desktop_frame.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
@@ -73,6 +75,15 @@ constexpr std::string_view kPlacementPrefix = "crest-";
 std::string PlacementKey(std::string_view window) {
   return std::string(kPlacementPrefix) + std::string(window);
 }
+
+// A Quick Window's placement is one per display, not per window: the window
+// opens where the person left it on that display, so its identity names the
+// display.
+constexpr std::string_view kQuickPlacementPrefix = "crest-quick-";
+
+std::string QuickPlacementKey(int64_t display) {
+  return std::string(kQuickPlacementPrefix) + base::NumberToString(display);
+}
 #endif
 
 // The window a first launch opens, which fits a laptop's work area.
@@ -84,6 +95,11 @@ constexpr gfx::Size kMinimumSize(640, 420);
 constexpr gfx::Size kPrivateSize(1200, 820);
 constexpr gfx::Size kQuickSize(720, 460);
 constexpr gfx::Size kQuickMinimumSize(600, 400);
+// A Quick Window's share of the display's work area it opens on, with margins
+// around it, and the ceilings the Mac's BrowserQuickWindowLayout caps a
+// measured size with, so a wide display does not produce a giant window.
+constexpr int kQuickDisplaySharePercent = 80;
+constexpr gfx::Size kQuickMaximumSize(1440, 1000);
 // The band along the window's top edge that resizes it, which the system's
 // own border no longer covers once the title bar is the interface's, and how
 // far along that edge its corners reach.
@@ -585,6 +601,70 @@ gfx::Size DesktopFrame::MinimumSizeFor(WindowKind kind) {
   return kind == WindowKind::kQuick ? kQuickMinimumSize : kMinimumSize;
 }
 
+// static
+DesktopFrame::QuickPlacement DesktopFrame::QuickRequestPlacement(const std::string& request) {
+  QuickPlacement placement{double(kQuickDisplaySharePercent) / 100, false};
+
+  const auto parsed = base::JSONReader::Read(request, base::JSON_PARSE_RFC);
+  const base::DictValue* dict = parsed ? parsed->GetIfDict() : nullptr;
+
+  if (!dict) return placement;
+
+  if (const std::optional<double> share = dict->FindDouble("sizeShare"); share && *share > 0 && *share <= 1)
+    placement.share = *share;
+
+  if (const std::optional<bool> remembers = dict->FindBool("remembersPlacement"))
+    placement.remembers = *remembers;
+
+  return placement;
+}
+
+// static
+gfx::Size DesktopFrame::QuickSizeFor(const gfx::Rect& work_area, double share) {
+  gfx::Size size(std::lround(work_area.width() * share), std::lround(work_area.height() * share));
+  size.SetToMin(kQuickMaximumSize);
+  // A small display opens the window the fixed default sizes, as far as fits.
+  gfx::Size fixed = kQuickSize;
+  fixed.SetToMin(work_area.size());
+  size.SetToMax(fixed);
+  size.SetToMin(work_area.size());
+  return size;
+}
+
+// static
+std::optional<gfx::Rect> DesktopFrame::QuickSavedBounds(Profile* profile,
+                                                        int64_t display,
+                                                        const gfx::Rect& work_area) {
+#if BUILDFLAG(IS_WIN)
+  if (work_area.IsEmpty()) return std::nullopt;
+
+  const auto* saved =
+      profile->GetPrefs()->GetDict(prefs::kAppWindowPlacement).FindDict(QuickPlacementKey(display));
+
+  if (!saved) return std::nullopt;
+
+  const auto x = saved->FindInt("x");
+  const auto y = saved->FindInt("y");
+  const auto width = saved->FindInt("width");
+  const auto height = saved->FindInt("height");
+
+  if (!x || !y || !width || !height || *width <= 0 || *height <= 0) return std::nullopt;
+
+  // Keep the logical size and the work-area-relative place after a DPI,
+  // monitor arrangement or taskbar change, as a browser window's placement
+  // does, and fit the whole window on a usable display.
+  const gfx::Size minimum = MinimumSizeFor(WindowKind::kQuick);
+  const int fitted_width = std::min(std::max(*width, minimum.width()), work_area.width());
+  const int fitted_height = std::min(std::max(*height, minimum.height()), work_area.height());
+
+  return gfx::Rect(work_area.x() + std::clamp(*x, 0, work_area.width() - fitted_width),
+                   work_area.y() + std::clamp(*y, 0, work_area.height() - fitted_height),
+                   fitted_width, fitted_height);
+#else
+  return std::nullopt;
+#endif
+}
+
 // A page can leave the frame without another tab in its Browser becoming
 // active, for example when the person switches Spaces from the fullscreen sidebar.
 class DesktopFrame::FullscreenPageObserver : public content::WebContentsObserver {
@@ -616,7 +696,9 @@ DesktopFrame::DesktopFrame(std::string window,
                            bool launches,
                            std::optional<gfx::Rect> bounds,
                            std::string quick_request)
-    : window_(std::move(window)), kind_(kind), launches_(launches), quick_request_(std::move(quick_request)) {
+    : window_(std::move(window)), kind_(kind), launches_(launches),
+      keeps_placement_(kind == WindowKind::kQuick), quick_request_(std::move(quick_request)),
+      quick_placement_(QuickRequestPlacement(quick_request_)) {
   SetCanResize(true);
   SetCanMaximize(true);
   SetCanMinimize(true);
@@ -925,6 +1007,19 @@ void DesktopFrame::SaveBrowserPlacement() {
   const bool maximized = widget_->IsMinimized() ? was_maximized_ : widget_->IsMaximized();
   auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();
   ScopedDictPrefUpdate placements(prefs, prefs::kAppWindowPlacement);
+
+  if (kind_ == WindowKind::kQuick) {
+    if (!quick_placement_.remembers) return;
+    placements->Set(QuickPlacementKey(display.id()),
+                    base::DictValue()
+                        .Set("display", base::NumberToString(display.id()))
+                        .Set("x", bounds.x() - work_area.x())
+                        .Set("y", bounds.y() - work_area.y())
+                        .Set("width", bounds.width())
+                        .Set("height", bounds.height()));
+    return;
+  }
+
   placements->Set(PlacementKey(window_),
                   base::DictValue()
                       .Set("display", base::NumberToString(display.id()))
@@ -1003,7 +1098,7 @@ void DesktopFrame::Finish() {
   if (keeps_placement_) {
     // A completed close may have discarded this window. On timeout or
     // shutdown, the core's record can still keep it for the next launch.
-    if (DesktopHost::Get().RetainsBrowserPlacement(window_)) {
+    if (DesktopHost::Get().RetainsBrowserPlacement(window_) || kind_ == WindowKind::kQuick) {
       SaveBrowserPlacement();
     } else {
       auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();

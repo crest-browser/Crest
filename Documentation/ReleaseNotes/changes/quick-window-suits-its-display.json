@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-size-suits-its-display",
+      "category": "improved",
+      "message": "Quick Window size is now calculated proportinally to the display size it will open on.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "quick-window-size-and-position-remembered",
+      "category": "new",
+      "message": "Quick Window size and position now can be remembered per display.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "quick-window-size-and-position-settings",
+      "category": "new",
+      "message": "Settings offers how much of its display Quick Window takes, whether to remember Quick Window position, and a way to try it, in Links.",
+      "platforms": ["windows"]
+    }
+  ]
+}

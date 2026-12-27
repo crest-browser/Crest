@@ -16,6 +16,9 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
             ?? context.Spaces.FirstOrDefault(space => space.Id == context.SelectedSpaceId)?.Id
             ?? context.LaunchSpaceId ?? context.Spaces.FirstOrDefault()?.Id;
 
+    private static readonly Func<SettingsPageContext, bool> ChoosesQuickWindowSize = context =>
+        !context.Links.RemembersQuickWindowPlacement;
+
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.ExternalLinks, [
             new MenuChoiceRowDescription<ExternalLinkDestination>(SettingsItem.ExternalLinkDestination,
@@ -37,7 +40,13 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
                 isSelected: (context, policy) => context.Links.ArchivePolicy == policy,
                 title: policy => new SettingsArchivePolicyText(policy),
                 choosing: (_, policy) => new ChooseQuickWindowArchivePolicy(policy)),
-            new SwitchRowDescription(SettingsItem.RemembersSpaceBySite, LinkBehavior.RemembersSpaceBySite)
+            new SwitchRowDescription(SettingsItem.RemembersSpaceBySite, LinkBehavior.RemembersSpaceBySite),
+            new SwitchRowDescription(SettingsItem.RemembersQuickWindowPlacement, LinkBehavior.RemembersQuickWindowPlacement,
+                offered: context => context.Platform.QuickWindow.RemembersPlacement),
+            new NumberRowDescription(SettingsItem.QuickWindowSize, AppearanceNumber.QuickWindowSize, SettingsReadout.Percent,
+                offered: context => context.Platform.QuickWindow.SupportsSizing, enabled: ChoosesQuickWindowSize),
+            new ActionRowDescription(SettingsItem.TestQuickWindow, _ => new SettingsImmediateCommit(new ShowSampleQuickWindow()),
+                symbol: "macwindow.badge.plus", offered: context => context.Platform.QuickWindow.SupportsSample)
         ]),
         new(SettingsSection.Peek, [
             new SwitchRowDescription(SettingsItem.OpensPeekAutomatically, LinkBehavior.OpensPeekAutomatically),

@@ -1259,9 +1259,15 @@ DesktopFrame* DesktopHost::OpenQuickWindow(std::string request, DesktopFrame* re
   if (requester && requester->defers_browser()) requester = nullptr;
   const gfx::AcceleratedWidget source = from_app ? std::exchange(launch_source_, gfx::kNullAcceleratedWidget)
                                                  : gfx::kNullAcceleratedWidget;
+  const DesktopFrame::QuickPlacement placement = DesktopFrame::QuickRequestPlacement(request);
   auto opening =
       std::make_unique<DesktopFrame>(NewWindowName(), interface_profile_.get(), WindowKind::kQuick,
-                                     /*launches=*/false, QuickWindowBounds(requester, source), std::move(request));
+                                     /*launches=*/false,
+                                     QuickWindowBounds(requester,
+                                                       source,
+                                                       placement.share,
+                                                       placement.remembers),
+                                     std::move(request));
   opening->set_return_window(source);
   return AddFrame(std::move(opening), /*activates=*/true);
 }
@@ -1273,18 +1279,33 @@ DesktopFrame* DesktopHost::AddFrame(std::unique_ptr<DesktopFrame> frame, bool ac
   return added;
 }
 
-gfx::Rect DesktopHost::QuickWindowBounds(const DesktopFrame* requester, gfx::AcceleratedWidget source) const {
+gfx::Rect DesktopHost::QuickWindowBounds(const DesktopFrame* requester,
+                                         gfx::AcceleratedWidget source,
+                                         double share,
+                                         bool remembers) const {
   std::optional<gfx::Rect> over;
 #if BUILDFLAG(IS_WIN)
   over = ForeignWindowBounds(source);
 #endif
   if (!over && requester && requester->widget()) over = requester->widget()->GetWindowBoundsInScreen();
   display::Screen* screen = display::Screen::Get();
-  const gfx::Rect work_area = (over ? screen->GetDisplayMatching(*over) : screen->GetPrimaryDisplay()).work_area();
-  gfx::Size size = DesktopFrame::SizeFor(WindowKind::kQuick);
-  size.SetToMin(work_area.size());
-  const gfx::Point centre = over ? over->CenterPoint() : work_area.CenterPoint();
-  gfx::Rect bounds(centre - gfx::Vector2d(size.width() / 2, size.height() / 2), size);
+  const display::Display display = over ? screen->GetDisplayMatching(*over) : screen->GetPrimaryDisplay();
+  const gfx::Rect work_area = display.work_area();
+  std::optional<gfx::Rect> saved;
+
+  if (interface_profile_ && remembers)
+    saved = DesktopFrame::QuickSavedBounds(interface_profile_.get(), display.id(), work_area);
+
+  gfx::Rect bounds;
+
+  if (saved) {
+    bounds = *saved;
+  } else {
+    const gfx::Size size = DesktopFrame::QuickSizeFor(work_area, share);
+    const gfx::Point centre = over ? over->CenterPoint() : work_area.CenterPoint();
+    bounds = gfx::Rect(centre - gfx::Vector2d(size.width() / 2, size.height() / 2), size);
+  }
+
   bounds.AdjustToFit(work_area);
   for (int step = 0; step < kQuickCascadeLimit; ++step) {
     const bool taken = std::ranges::any_of(frames_, [&bounds](const auto& open) {

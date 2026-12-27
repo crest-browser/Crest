@@ -474,10 +474,15 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* PrivateFrame() const;
   // The interface showing `frame`'s window, or nullptr before it loads.
   DesktopBridge* BridgeFor(const DesktopFrame* frame) const;
-  // Where a Quick Window opens: centred over `requester`, or over `source`,
-  // another app's window, moved along from any Quick Window already there as
-  // the Mac cascades them, and kept on the display it opens on.
-  gfx::Rect QuickWindowBounds(const DesktopFrame* requester, gfx::AcceleratedWidget source) const;
+  // Where a Quick Window opens: at the place it keeps on the display while
+  // `remembers` holds, else centred over `requester`, or over `source`,
+  // another app's window, sized by `share`, moved along from any Quick
+  // Window already there as the Mac cascades them, and kept on the display
+  // it opens on.
+  gfx::Rect QuickWindowBounds(const DesktopFrame* requester,
+                              gfx::AcceleratedWidget source,
+                              double share,
+                              bool remembers) const;
   // The command `bridge`'s window binds `event`'s keys to, or nullptr.
   static const Shortcut* ShortcutFor(const DesktopBridge& bridge, const input::NativeWebKeyboardEvent& event);
 

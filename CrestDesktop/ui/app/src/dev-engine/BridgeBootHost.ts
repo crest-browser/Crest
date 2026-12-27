@@ -1,4 +1,10 @@
-import { type AppConfiguration, type Change, EngineCapability, EngineKind } from "@crest/contracts";
+import {
+    AdoptLinkPreferences,
+    type AppConfiguration,
+    type Change,
+    EngineCapability,
+    EngineKind,
+} from "@crest/contracts";
 import { type CoreTransport, CrestCore, DevSocketTransport, type EngineBindingHandler } from "@crest/core-client";
 
 import { BootHost } from "../BootHost";
@@ -78,6 +84,9 @@ export abstract class BridgeBootHost extends BootHost {
             },
             binding,
         );
+        // The device's link preferences reach the interface from launch, as
+        // the Mac's BrowserLinkPreferenceStore reads them.
+        await core.send(AdoptLinkPreferences({ preferences: null })).catch(() => undefined);
         return core;
     }
 

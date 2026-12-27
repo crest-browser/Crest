@@ -111,10 +111,15 @@ public sealed class AppearanceNumber {
         read: appearance => appearance.Address.Border,
         setting: (appearance, value) => appearance with { Address = appearance.Address with { Border = value } });
 
+    /// How much of the display's work area a Quick Window's will take.
+    public static readonly AppearanceNumber QuickWindowSize = new(name: "quickWindowSize", minimum: 0.6, maximum: 1, step: null,
+        standard: 0.8, read: appearance => appearance.QuickWindowSize,
+        setting: (appearance, value) => appearance with { QuickWindowSize = value });
+
     public static IReadOnlyList<AppearanceNumber> All { get; } = [
         CornerRadius, WindowBorderWidth, DarkSpaceDimming, SidebarRevealWidth, SidebarRevealDelay, SidebarSlideLength, TabSize,
         SpaceIconScale, PeekSize, PeekOpenLength, SelectedTabOpacity, PinFill, PinGlow, HoverFill, AddressFill, AddressBorder,
-        SpaceManagerOpenLength
+        SpaceManagerOpenLength, QuickWindowSize
     ];
 
     #endregion

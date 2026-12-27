@@ -59,6 +59,7 @@ export class PopupWindowPresentation {
             isPrivate,
             pageId: adopted.pageId,
             input: adopted.url,
+            ...QuickWindowRequest.placement(core.state),
         });
         // An ambiguous reply may still have opened the frame. Only the
         // destination claims the page, and the core expires offers it never sees.
