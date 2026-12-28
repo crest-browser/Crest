@@ -62,6 +62,13 @@ protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeletin
     /// Hosts `opened`, a page the core opened itself for `tab` in `space`, as
     /// the tab's resident page, and brings the tab forward when `shows`.
     func hostAdoptedPage(_ opened: Engines.OpenedPage, as tab: BrowserPageTab, in space: SpaceModel, shows: Bool)
+
+    /// The Peek the tab `assignment` names shows on its icon in this window.
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek?
+}
+
+extension BrowserPageOwner {
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? { nil }
 }
 
 // MARK: - Types

@@ -136,7 +136,7 @@ export class LayoutEdgeDrag implements PointerDragSource {
         if (!edge || !editor.element) return null;
         this.start = start;
         this.opens = !this.isOpen(edge);
-        this.from = this.opens ? LayoutEdgeDrag.gripDepth : this.depth(edge);
+        this.from = this.opens ? this.openingDepth(edge) : this.depth(edge);
         this.reach = this.from;
         this.stops = [];
         this.edge = edge;
@@ -239,6 +239,12 @@ export class LayoutEdgeDrag implements PointerDragSource {
                 most: isSidebar ? maximum : LayoutEdge.wideMaximumWidth,
             }),
         );
+    }
+
+    /** How deep a pull on a closed `edge` starts: at the title bar's own edge where one stands there, or at the opening grip. */
+    private openingDepth(edge: LayoutEdge): number {
+        const titleBar = this.editor.regions.find((region) => region.edge === edge);
+        return titleBar?.frame.height ?? LayoutEdgeDrag.gripDepth;
     }
 
     private depth(edge: LayoutEdge): number {

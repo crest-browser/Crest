@@ -107,6 +107,7 @@
         style:--selected-tab-fill={layout.customSelectedFill}
         style:--selected-paper-opacity={layout.appearance.tabs.selectedTabOpacity}
         style:--tab-scale={layout.appearance.tabSize}
+        style:--sidebar-corner-radius="{layout.appearance.cornerRadius}px"
         style:--tab-content-scale={layout.appearance.tabContentScale}
         style:--pin-spacing="{layout.appearance.pinSpacing}px"
         style:--sidebar-spacing={layout.appearance.sidebarSpacing.factor}
