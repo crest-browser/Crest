@@ -22,9 +22,9 @@ jobs:
       matrix:
         include:
           - version: before
-            ref: cc61662d332b5baaf1d3f4bc4bdafd5afe3076c6
+            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
           - version: after
-            ref: cc61662d332b5baaf1d3f4bc4bdafd5afe3076c6
+            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,8 +36,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/step2.patch
+      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step3' || 'step2' }}.patch
       - uses: ./.github/actions/prepare-apple-build
       - run: mise run --skip-tools package:mac-core
       - name: Build
@@ -60,9 +59,9 @@ jobs:
       matrix:
         include:
           - version: before
-            ref: cc61662d332b5baaf1d3f4bc4bdafd5afe3076c6
+            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
           - version: after
-            ref: cc61662d332b5baaf1d3f4bc4bdafd5afe3076c6
+            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,8 +73,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/step2.patch
+      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step3' || 'step2' }}.patch
       - uses: ./.github/actions/prepare-apple-build
       - name: Build
         shell: bash

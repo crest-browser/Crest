@@ -1,0 +1,3361 @@
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Choices/FilterLibraryWebsite.cs b/CrestCore/src/CrestCore/Application/Menus/Choices/FilterLibraryWebsite.cs
+index 5c845f8f..b27af84e 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Choices/FilterLibraryWebsite.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Choices/FilterLibraryWebsite.cs
+@@ -4,6 +4,21 @@ namespace CrestCore.Contracts;
+ 
+ /// Narrows the current Library section to a page's exact host, or excludes it.
+ public sealed record FilterLibraryWebsite(Guid WorkspaceId, Guid SpaceId, UtilitySurface Surface, string Host, bool Excluded) : MenuChoice {
++    #region Actions - Rows
++
++    /// The rows of a page or a download from `host` in the section `surface`,
++    /// or none when it came from no website.
++    internal static IReadOnlyList<MenuRow> Rows(MenuSpace scope, UtilitySurface surface, string? host) => host is null ? [] : [
++        Row(scope, surface, host, MenuLabel.OnlyWebsite, "globe", excluded: false),
++        Row(scope, surface, host, MenuLabel.ExcludeWebsite, "minus.circle", excluded: true)
++    ];
++
++    private static MenuActionRow Row(MenuSpace scope, UtilitySurface surface, string host, MenuLabel label, string symbol, bool excluded) =>
++        new(new MenuNamedTitle(label, host), new SymbolMenuIcon(symbol),
++            new FilterLibraryWebsite(scope.WorkspaceId, scope.Space.Id, surface, host, excluded));
++
++    #endregion
++
+     #region Actions - Choosing
+ 
+     internal override void Perform(CommandTurn turn) {
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Choices/RestoreSyncedRow.cs b/CrestCore/src/CrestCore/Application/Menus/Choices/RestoreSyncedRow.cs
+new file mode 100644
+index 00000000..9b208a51
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Menus/Choices/RestoreSyncedRow.cs
+@@ -0,0 +1,17 @@
++using CrestCore.Application;
++
++namespace CrestCore.Contracts;
++
++/// Restores every tab the incoming merge of an archived tab's row closed, and
++/// shows that tab.
++public sealed record RestoreSyncedRow(Guid WorkspaceId, Guid SpaceId, SyncedTabRestore Restore) : MenuChoice {
++    #region Actions - Choosing
++
++    internal override void Perform(CommandTurn turn) {
++        if (turn.WindowId is not { } windowId || MenuSpace.Unlocked(turn.App, WorkspaceId, windowId, SpaceId) is null) return;
++        if (turn.TryCommit(new RestoreSyncedTabs(WorkspaceId, windowId, SpaceId, Restore), announces: true))
++            turn.Request(new ShowRestoredTab(SpaceId, Restore.TabId));
++    }
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadFileMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadFileMenu.cs
+index ce2069a3..a00432c1 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadFileMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadFileMenu.cs
+@@ -3,7 +3,7 @@ using CrestCore.Application;
+ namespace CrestCore.Contracts;
+ 
+ /// The menu of a finished download's own button in the Downloads list of the
+-/// Space `SpaceId`, as the Mac's `BrowserDownloadFinishedAction` lists it:
++/// Space `SpaceId`:
+ /// where the file can go on this platform, in the platform's order. A locked
+ /// Space, a download that is gone or another profile's, or one whose file is
+ /// not saved yet, answers no rows.
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadRowMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadRowMenu.cs
+index f2fc1fca..12d02640 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadRowMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadRowMenu.cs
+@@ -3,12 +3,13 @@ using CrestCore.Application;
+ namespace CrestCore.Contracts;
+ 
+ /// The context menu of a download's row in the Downloads list of the Space
+-/// `SpaceId`, offering what the row's own controls offer, in the order the
+-/// Mac's `BrowserUtilityDownloadRow` lays them out: where a finished file can
++/// `SpaceId`, offering what the row's own controls offer, in this order: where a finished file can
+ /// go on this platform, then pause or recovery and the phase's own action,
+-/// then removing the record. A locked Space, or a download that is gone or
++/// then narrowing the Library's section `Surface` to the website it came from,
++/// where it is listed in one, then removing the record. A locked Space, or a download that is gone or
+ /// another profile's, answers no rows.
+-public sealed record DownloadRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid DownloadId) : Query<MenuAnswer> {
++public sealed record DownloadRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid DownloadId,
++    UtilitySurface? Surface = null) : Query<MenuAnswer> {
+     #region Actions - Answering
+ 
+     internal override MenuAnswer Answer(CrestApp app) {
+@@ -20,6 +21,8 @@ public sealed record DownloadRowMenu(Guid WorkspaceId, Guid WindowId, Guid Space
+             .Separator()
+             .Add(actions.Where(action => !action.IsDestructive).Select(action => action.Row(subject)))
+             .Separator()
++            .Add(Surface is null ? [] : FilterLibraryWebsite.Rows(subject.Scope, Surface, subject.Download.SourceHost))
++            .Separator()
+             .Add(actions.Where(action => action.IsDestructive).Select(action => action.Row(subject)))
+             .Build();
+     }
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryMenu.cs
+index 94c07c58..c1374a8d 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryMenu.cs
+@@ -2,16 +2,20 @@ using CrestCore.Application;
+ 
+ namespace CrestCore.Contracts;
+ 
+-/// The menu of the Library button of the Space `SpaceId`, as the Mac's
+-/// `BrowserSidebarLibraryButton` offers it: each of the Library's lists, which
+-/// opens it on its own. A locked Space answers no rows.
++/// The menu of the Library button of the Space `SpaceId`: each of the
++/// Library's lists, which opens it on its own. A compact shell's lists the
++/// Library's views as its picker does, everything first, since a bar that
++/// folds the button away leaves only this menu to open the Library. A locked
++/// Space answers no rows.
+ public sealed record LibraryMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId) : Query<MenuAnswer> {
+     #region Actions - Answering
+ 
+     internal override MenuAnswer Answer(CrestApp app) {
+         if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope) return new([]);
+         return new MenuBuilder()
+-            .Add(UtilitySurface.Lists.Select(surface => surface.LibraryMenuRow(scope)))
++            .Add(scope.Platform.SupportsCompactHeaderActions
++                ? UtilitySurface.Views.Select(surface => surface.LibraryViewRow(scope))
++                : UtilitySurface.Lists.Select(surface => surface.LibraryMenuRow(scope)))
+             .Build();
+     }
+ 
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryRowMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryRowMenu.cs
+index dc028d84..5f0b0ea2 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryRowMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/LibraryRowMenu.cs
+@@ -4,7 +4,8 @@ namespace CrestCore.Contracts;
+ 
+ /// A page in a Library list or grid. Only records attached to this row
+ /// appear, so a paired result can forget one without removing the other.
+-/// Removing its history takes every visit the row stands for, and no other.
++/// Removing its history takes every visit the row stands for, and no other. A
++/// tab a sync closed with others offers to restore them all.
+ public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, UtilitySurface Surface,
+     IReadOnlyList<LibraryRecord> History, LibraryRecord? Archive) : Query<MenuAnswer> {
+     #region Actions - Answering
+@@ -17,25 +18,22 @@ public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
+         var archive = Archive is not null && Surface.Includes(UtilitySurface.Archive)
+             ? scope.Space.ArchivedTabs.FirstOrDefault(entry => entry.Tab.Id == Archive.Id) : null;
+         var menu = new MenuBuilder();
+-        if ((history?.Url ?? archive?.Tab.Url) is { } url && new WebAddress(url).Host is { } host) {
+-            menu.Add(Website(host, MenuLabel.OnlyWebsite, false));
+-            menu.Add(Website(host, MenuLabel.ExcludeWebsite, true));
+-            menu.Separator();
+-        }
+-        if (history is not null) {
+-            menu.Add(new MenuActionRow(MenuLabel.RemoveHistoryEntry.Plain(), new SymbolMenuIcon(UtilitySurface.History.Symbol),
+-                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, History, [], [])), IsDestructive: true));
++        if (archive is not null && SyncedTabRestore.Of(archive, SyncedTabRestore.Counts(scope.Space)) is { } restore) {
++            menu.Add(new MenuActionRow(MenuLabel.RestoreSyncedTabs.Counting(restore.Count), new SymbolMenuIcon("arrow.uturn.backward"),
++                new RestoreSyncedRow(WorkspaceId, SpaceId, restore)));
+         }
++        if ((history?.Url ?? archive?.Tab.Url) is { } url) menu.Add(FilterLibraryWebsite.Rows(scope, Surface, new WebAddress(url).Host));
++        menu.Separator();
+         if (archive is not null && Archive is not null) {
+             menu.Add(new MenuActionRow(MenuLabel.RemoveArchivedTab.Plain(), new SymbolMenuIcon(UtilitySurface.Archive.Symbol),
+                 new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, [], [Archive], [])), IsDestructive: true));
+         }
++        if (history is not null) {
++            menu.Add(new MenuActionRow(MenuLabel.RemoveHistoryEntry.Plain(), new SymbolMenuIcon(UtilitySurface.History.Symbol),
++                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, History, [], [])), IsDestructive: true));
++        }
+         return menu.Build();
+     }
+ 
+-    private MenuActionRow Website(string host, MenuLabel label, bool excluded) =>
+-        new(new MenuNamedTitle(label, host), new SymbolMenuIcon(excluded ? "minus.circle" : "globe"),
+-            new FilterLibraryWebsite(WorkspaceId, SpaceId, Surface, host, excluded));
+-
+     #endregion
+ }
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/NavigationHistoryMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/NavigationHistoryMenu.cs
+index 5081c7cc..de500475 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/NavigationHistoryMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/NavigationHistoryMenu.cs
+@@ -2,15 +2,17 @@ using CrestCore.Application;
+ 
+ namespace CrestCore.Contracts;
+ 
+-/// The menu of a page's back or forward control in the window `WindowId`, as
+-/// the Mac's `BrowserNavigationHistoryMenuTriggerView` builds it: the pages
+-/// that way, nearest first, or a note that there are none, then the full
+-/// history.
+-public sealed record NavigationHistoryMenu(Guid WindowId, Guid PageId, HistoryMenuDirection Direction) : Query<MenuAnswer> {
++/// The menu of the back or forward control of the page `PageId`, or of none, in
++/// the window `WindowId`: the pages that way, nearest first, or a note that
++/// there are none, then the full history. A page outside any browser window,
++/// such as a Quick Window's, names none, and its full history always opens,
++/// since the platform brings a browser window forward for it.
++public sealed record NavigationHistoryMenu(Guid? WindowId, Guid? PageId, HistoryMenuDirection Direction) : Query<MenuAnswer> {
+     #region Static Variables
+ 
+     /// The most entries one direction of a page's history lists, nearest first,
+-    /// matching the Mac's `BrowserNavigationHistoryItem.listedLimit`.
++    /// as Chromium's back and forward menus do. Farther entries stay a Back or
++    /// Forward away, and History keeps every visit.
+     private const int ListedLimit = 12;
+ 
+     private static readonly MenuIcon PageIcon = new SymbolMenuIcon("globe");
+@@ -20,26 +22,32 @@ public sealed record NavigationHistoryMenu(Guid WindowId, Guid PageId, HistoryMe
+     #region Actions - Answering
+ 
+     internal override MenuAnswer Answer(CrestApp app) {
+-        var entries = Direction.Entries(new PageHistoryEntries(PageId).Answer(app))
++        var entries = Entries(app)
+             .Take(ListedLimit)
+             .Select(Listed)
+-            .OfType<(Guid Id, string Title)>()
++            .OfType<(Guid PageId, Guid Id, string Title, string Address)>()
+             .ToList();
+         var menu = new MenuBuilder();
+         if (entries.Count == 0) menu.Add(new MenuNoteRow(Direction.EmptyLabel.Plain(), PageIcon));
+         menu.Add(entries.Select(entry => new MenuActionRow(new MenuLiteralTitle(entry.Title), PageIcon,
+-            new HistoryEntryChoice(PageId, entry.Id))));
++            new HistoryEntryChoice(entry.PageId, entry.Id), Hint: entry.Address)));
+         var subject = new CommandMenuSubject(new(app, new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight)));
++        var full = subject.Row(BrowserCommand.ShowHistory, MenuLabel.ShowFullHistory.Plain());
+         return menu.Separator()
+-            .Add(subject.Row(BrowserCommand.ShowHistory, MenuLabel.ShowFullHistory.Plain()))
++            .Add(WindowId is null && full is MenuActionRow row ? row with { IsEnabled = true } : full)
+             .Build();
+     }
+ 
+-    private static (Guid Id, string Title)? Listed(PageHistoryEntry entry) {
++    /// The pages that way, nearest first, each with the page whose history it is.
++    private IEnumerable<(Guid PageId, PageHistoryEntry Entry)> Entries(CrestApp app) => PageId is { } pageId
++        ? Direction.Entries(new PageHistoryEntries(pageId).Answer(app)).Select(entry => (pageId, entry)) : [];
++
++    private static (Guid PageId, Guid Id, string Title, string Address)? Listed((Guid PageId, PageHistoryEntry Entry) listed) {
++        var (pageId, entry) = listed;
+         if (!Uri.TryCreate(entry.Url, UriKind.Absolute, out var uri)) return null;
+         var title = entry.Title.Trim();
+         var label = title.Length > 0 ? title : string.IsNullOrEmpty(uri.Host) ? uri.AbsoluteUri : uri.Host;
+-        return (entry.Id, label);
++        return (pageId, entry.Id, label, uri.AbsoluteUri);
+     }
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/SidebarBackgroundMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/SidebarBackgroundMenu.cs
+index 8165b10f..f6cebb82 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/SidebarBackgroundMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/SidebarBackgroundMenu.cs
+@@ -3,14 +3,15 @@ using CrestCore.Application;
+ namespace CrestCore.Contracts;
+ 
+ /// The menu of the empty area of a Space's sidebar in the window `Context`
+-/// names, as the Mac's `BrowserSidebarBackgroundAction` lists it: what the
+-/// Space offers, then the layout editor, which changes every window, where the
+-/// device has one. A locked Space answers no rows.
+-public sealed record SidebarBackgroundMenu(Guid WorkspaceId, Guid SpaceId, CommandContext Context) : Query<MenuAnswer> {
++/// names: what the Space offers, then the layout editor, which changes every
++/// window, where the device has one and `Surface` stands in a layout. A locked
++/// Space answers no rows.
++public sealed record SidebarBackgroundMenu(Guid WorkspaceId, Guid SpaceId, CommandContext Context, SidebarMenuSurface? Surface = null)
++    : Query<MenuAnswer> {
+     #region Actions - Answering
+ 
+     internal override MenuAnswer Answer(CrestApp app) {
+-        if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId) is not { } scope) return new([]);
++        if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId, Surface) is not { } scope) return new([]);
+         var subject = new CommandMenuSubject(new(app, Context));
+         return new MenuBuilder()
+             .Add(SpaceMenuAction.EditSpace.Row(scope))
+@@ -18,7 +19,7 @@ public sealed record SidebarBackgroundMenu(Guid WorkspaceId, Guid SpaceId, Comma
+             .Add(SpaceMenuAction.NewSpace.Row(scope))
+             .Add(SpaceMenuAction.NewSubSpaceHere.Row(scope))
+             .Separator()
+-            .Add(subject.Row(BrowserCommand.CustomizeLayout))
++            .Add(scope.Surface.CustomizesLayout ? subject.Row(BrowserCommand.CustomizeLayout) : null)
+             .Build();
+     }
+ 
+diff --git a/CrestCore/src/CrestCore/Contracts/Commands/PlatformActions.cs b/CrestCore/src/CrestCore/Contracts/Commands/PlatformActions.cs
+index a8f9fef1..c50cfe16 100644
+--- a/CrestCore/src/CrestCore/Contracts/Commands/PlatformActions.cs
++++ b/CrestCore/src/CrestCore/Contracts/Commands/PlatformActions.cs
+@@ -362,6 +362,9 @@ public sealed record CloseSidebarSelection() : PlatformAction;
+ /// collapsed folder brings the folder's row.
+ public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction;
+ 
++/// Brings on screen the tab `TabId` that a menu took out of the archive.
++public sealed record ShowRestoredTab(Guid SpaceId, Guid TabId) : PlatformAction;
++
+ /// Shows a hidden sidebar for a moment after a Space shortcut moved the window
+ /// to `SpaceId`, where the person's appearance settings ask for it.
+ public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs b/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
+index 77383e88..9dc69aea 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
+@@ -111,7 +111,7 @@ public sealed class MenuLabel {
+     public static readonly MenuLabel CloseSplit = new(name: "closeSplit", text: "Close Split");
+ 
+     // A Space's header and the sidebar's empty area (BrowserSpaceHeaderActionsMenu,
+-    // BrowserSidebarBackgroundAction).
++    // SidebarBackgroundMenu).
+     public static readonly MenuLabel TidyOpenTabs = new(name: "tidyOpenTabs", text: "Tidy Open Tabs");
+     public static readonly MenuLabel PasswordsOffInPrivateBrowsing = new(
+         name: "passwordsOffInPrivateBrowsing",
+@@ -233,6 +233,7 @@ public sealed class MenuLabel {
+     public static readonly MenuLabel ExcludeWebsite = new(name: "excludeWebsite", text: "Exclude %@");
+     public static readonly MenuLabel RemoveHistoryEntry = new(name: "removeHistoryEntry", text: "Remove from History");
+     public static readonly MenuLabel RemoveArchivedTab = new(name: "removeArchivedTab", text: "Remove from Archive");
++    public static readonly MenuLabel RestoreSyncedTabs = new(name: "restoreSyncedTabs", text: "Restore All %lld Tabs from This Sync");
+ 
+     public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
+ 
+@@ -305,7 +306,7 @@ public sealed class MenuLabel {
+         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
+         Select, SelectTabs, Save, Group, Move, Archive, More,
+         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
+-        StartSelectingTabs
++        StartSelectingTabs, RestoreSyncedTabs
+     ];
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs b/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs
+index 6e69383d..f55f3971 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs
+@@ -24,7 +24,8 @@ public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyLis
+ [ContractUnion(HasVisitor = true)]
+ public abstract record MenuRow;
+ 
+-/// An actionable menu row that performs `Choice` when selected.
++/// An actionable menu row that performs `Choice` when selected. `Hint` says
++/// more where the pointer rests on the row, such as a page's whole address.
+ public sealed record MenuActionRow(
+     MenuTitle Title,
+     MenuIcon Icon,
+@@ -32,7 +33,8 @@ public sealed record MenuActionRow(
+     bool IsEnabled = true,
+     bool IsDestructive = false,
+     KeyCombination? Keys = null,
+-    bool IsOptionAlternate = false) : MenuRow;
++    bool IsOptionAlternate = false,
++    string? Hint = null) : MenuRow;
+ 
+ /// A checkable menu row whose state is `IsChecked` and that performs `Choice`
+ /// when toggled.
+@@ -153,6 +155,10 @@ public sealed record MenuDownloadDestinationTitle(DownloadDestination Destinatio
+ [LocalizedSource(nameof(UtilitySurface.Title))]
+ public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
+ 
++/// A title naming a view of the Library, `UtilitySurface.LibraryViewTitle`.
++[LocalizedSource(nameof(UtilitySurface.LibraryViewTitle))]
++public sealed record MenuLibraryViewTitle(UtilitySurface Surface) : MenuTitle;
++
+ #endregion
+ 
+ #region Choices
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/SidebarMenuSurface.cs b/CrestCore/src/CrestCore/Contracts/Menus/SidebarMenuSurface.cs
+index c70c252f..d3594eb2 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/SidebarMenuSurface.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/SidebarMenuSurface.cs
+@@ -5,8 +5,11 @@ namespace CrestCore.Contracts;
+ /// sidebar's selection where the platform's menus select. One that
+ /// `PicksByTapping` picks them in a mode of its own, which a menu's Select
+ /// starts. One that `OpensTabs` keeps the rows that open one enabled; the Mac's
+-/// Space manager doesn't, since a new tab would leave it.
+-public sealed record SidebarMenuSurface(bool SelectsItems = true, bool PicksByTapping = false, bool OpensTabs = true) {
++/// Space manager doesn't, since a new tab would leave it. One that
++/// `CustomizesLayout` stands in the window's layout, whose menus offer the
++/// layout editor; a card of the Space manager stands in none.
++public sealed record SidebarMenuSurface(bool SelectsItems = true, bool PicksByTapping = false, bool OpensTabs = true,
++    bool CustomizesLayout = true) {
+     #region Static Variables
+ 
+     /// A surface that does everything, as a row or a choice that names none.
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Sidebar.cs b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Sidebar.cs
+index 7633c432..baf908cd 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Sidebar.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Sidebar.cs
+@@ -3,8 +3,7 @@ using CrestCore.Application;
+ namespace CrestCore.Contracts;
+ 
+ /// The rows a Space's header and the sidebar's empty area offer beside the
+-/// commands they show, as `BrowserSpaceHeaderActionsMenu` and
+-/// `BrowserSidebarBackgroundAction` offer them. A compact shell's header
++/// commands they show. A compact shell's header
+ /// carries its own window, password, private-tabs and settings entries,
+ /// which a desktop's shell offers elsewhere.
+ public sealed partial class SpaceMenuAction {
+@@ -54,10 +53,11 @@ public sealed partial class SpaceMenuAction {
+         scope => new OpenSpaceAppearance(scope.Space.Id), offers: Shows);
+ 
+     /// Makes a Space at the end, which the window shows, and opens its
+-    /// settings with its name ready to type.
++    /// settings with its name ready to type. A window that borrows its Space
++    /// makes none.
+     public static readonly SpaceMenuAction NewSpace = Committing(name: "newSpace", MenuLabel.NewSpace, symbol: "plus",
+         (scope, ids) => new CreateSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next()),
+-        offers: scope => Shows(scope) && scope.WindowId is not null,
++        offers: scope => MakesSpaces(scope),
+         then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
+ 
+     /// Makes a Sub-Space after this Space, sharing its sign-ins, which the
+@@ -65,7 +65,7 @@ public sealed partial class SpaceMenuAction {
+     public static readonly SpaceMenuAction NewSubSpaceHere = Committing(name: "newSubSpaceHere", MenuLabel.NewSubSpace,
+         symbol: "plus.square.on.square",
+         (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
+-        offers: scope => Shows(scope) && !scope.IsPrivate && scope.WindowId is not null, announces: true);
++        offers: scope => MakesSpaces(scope) && !scope.IsPrivate, announces: true);
+ 
+     #endregion
+ 
+@@ -79,6 +79,11 @@ public sealed partial class SpaceMenuAction {
+ 
+     #region Actions - Spaces
+ 
++    /// Whether the window that asked can add a Space beside this one, which a
++    /// workspace that borrows its Space can't.
++    private static bool MakesSpaces(MenuSpace scope) =>
++        Shows(scope) && scope.WindowId is not null && scope.Workspace.Kind.OwnsSpaces;
++
+     /// Opens the settings of the Space `spaceId` a row just made, on its
+     /// appearance page with its name ready to type.
+     private static void Opening(CommandTurn turn, Guid spaceId) {
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs
+index 55c6d0bf..c82235b9 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs
+@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
+ /// A row of a menu that acts on a whole Space: its header's actions, the
+ /// sidebar's empty area, its row and page in Settings, and its crest in a
+ /// group's row, as the Mac's `BrowserSpaceHeaderActionsMenu`,
+-/// `BrowserSidebarBackgroundAction`, `BrowserSettingsSpaceMenu`,
++/// `BrowserSettingsSpaceMenu`,
+ /// `BrowserSpaceGroupMenuItems` and `BrowserSpaceDeletionMenuItems` offer
+ /// them. Each row carries its label and symbol, whether it destroys what it
+ /// acts on, when the Space offers it, when it can run, its title, and what
+diff --git a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs b/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs
+index 9abbe318..d4586f15 100644
+--- a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs
++++ b/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs
+@@ -58,11 +58,9 @@ internal sealed class UtilityEntry {
+     #region Actions - Building
+ 
+     public static IReadOnlyList<UtilityEntry> FromArchive(SpaceState space) {
+-        var counts = space.ArchivedTabs.Where(entry => entry.Closure is not null)
+-            .CountBy(entry => entry.Closure!.EventId).ToDictionary();
++        var counts = SyncedTabRestore.Counts(space);
+         return [.. space.ArchivedTabs.Where(entry => entry.Tab.Surface != TabSurface.StartPage).Select(entry =>
+-            FromArchive(entry, entry.Closure is { } closure && counts[closure.EventId] > 1
+-                ? new(closure.EventId, entry.Tab.Id, counts[closure.EventId]) : null))];
++            FromArchive(entry, SyncedTabRestore.Of(entry, counts)))];
+     }
+ 
+     private static UtilityEntry FromArchive(ArchivedTabState archived, SyncedTabRestore? restoreGroup) {
+diff --git a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityListModels.cs b/CrestCore/src/CrestCore/Contracts/Utilities/UtilityListModels.cs
+index b71bf55e..54394dd5 100644
+--- a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityListModels.cs
++++ b/CrestCore/src/CrestCore/Contracts/Utilities/UtilityListModels.cs
+@@ -10,7 +10,20 @@ namespace CrestCore.Contracts;
+ public abstract record UtilityListRow(Guid Id, DateTimeOffset Date);
+ 
+ /// What an Archive row can restore together, before searching or filtering.
+-public sealed record SyncedTabRestore(Guid EventId, Guid TabId, int Count);
++public sealed record SyncedTabRestore(Guid EventId, Guid TabId, int Count) {
++    #region Actions - Reading
++
++    /// How many tabs of `space`'s archive each incoming merge closed.
++    internal static IReadOnlyDictionary<Guid, int> Counts(SpaceState space) =>
++        space.ArchivedTabs.Where(entry => entry.Closure is not null).CountBy(entry => entry.Closure!.EventId).ToDictionary();
++
++    /// What the row of `entry` restores together, or null for a tab closed on
++    /// its own. `counts` is its archive's `Counts`.
++    internal static SyncedTabRestore? Of(ArchivedTabState entry, IReadOnlyDictionary<Guid, int> counts) =>
++        entry.Closure is { } closure && counts[closure.EventId] is > 1 and var count ? new(closure.EventId, entry.Tab.Id, count) : null;
++
++    #endregion
++}
+ 
+ /// An archived tab in the Archive list or the Library, which restores the
+ /// tab: its title, why it was archived and from where, in the reason's symbol
+diff --git a/CrestCore/src/CrestCore/Contracts/Utilities/UtilitySurface.cs b/CrestCore/src/CrestCore/Contracts/Utilities/UtilitySurface.cs
+index 479e1e1b..a5580d8f 100644
+--- a/CrestCore/src/CrestCore/Contracts/Utilities/UtilitySurface.cs
++++ b/CrestCore/src/CrestCore/Contracts/Utilities/UtilitySurface.cs
+@@ -88,6 +88,9 @@ public sealed class UtilitySurface {
+     /// The lists the Library button's menu opens on their own, in its order.
+     internal static IReadOnlyList<UtilitySurface> Lists { get; } = [.. All.Where(surface => !surface.GathersLists)];
+ 
++    /// The Library and then its lists, in the order its picker offers them.
++    internal static IReadOnlyList<UtilitySurface> Views { get; } = [.. All.OrderBy(surface => surface.LibraryViewRank)];
++
+     #endregion
+ 
+     #region Variables
+@@ -192,10 +195,14 @@ public sealed class UtilitySurface {
+     #region Actions - Menus
+ 
+     /// The row of the Library button's menu in `scope`'s Space that opens
+-    /// this surface on its own, as the Mac's `BrowserSidebarLibraryButton`
+-    /// offers it.
+-    internal MenuRow LibraryMenuRow(MenuSpace scope) => new MenuActionRow(new MenuUtilitySurfaceTitle(this),
+-        new SymbolMenuIcon(Symbol), new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
++    /// this surface on its own, by its title.
++    internal MenuRow LibraryMenuRow(MenuSpace scope) => LibraryMenuRow(scope, new MenuUtilitySurfaceTitle(this));
++
++    /// The same row, called what the Library's picker calls this view.
++    internal MenuRow LibraryViewRow(MenuSpace scope) => LibraryMenuRow(scope, new MenuLibraryViewTitle(this));
++
++    private MenuActionRow LibraryMenuRow(MenuSpace scope, MenuTitle title) => new(title, new SymbolMenuIcon(Symbol),
++        new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
+ 
+     /// Asks the platform to open this surface on its own.
+     internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));
+diff --git a/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs b/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs
+index 008b869c..a2161723 100644
+--- a/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs
++++ b/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs
+@@ -190,6 +190,8 @@ public sealed class MenuTests {
+         ("preparing download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Preparing)),
+         ("blocked download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked)),
+         ("finished download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
++        ("listed download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished,
++            UtilitySurface.Downloads)),
+         ("finished file", fixture => new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
+         ("library", fixture => new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space))
+     ];
+diff --git a/CrestDesktop/ui/app/src/guide/PracticeActionPerformer.ts b/CrestDesktop/ui/app/src/guide/PracticeActionPerformer.ts
+index f14ef576..671bb204 100644
+--- a/CrestDesktop/ui/app/src/guide/PracticeActionPerformer.ts
++++ b/CrestDesktop/ui/app/src/guide/PracticeActionPerformer.ts
+@@ -163,6 +163,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
+ 
+     public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+ 
++    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
++
+     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
+ 
+     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
+diff --git a/CrestDesktop/ui/app/src/quick-window/QuickWindowActionPerformer.ts b/CrestDesktop/ui/app/src/quick-window/QuickWindowActionPerformer.ts
+index 63db465a..e9542f94 100644
+--- a/CrestDesktop/ui/app/src/quick-window/QuickWindowActionPerformer.ts
++++ b/CrestDesktop/ui/app/src/quick-window/QuickWindowActionPerformer.ts
+@@ -212,6 +212,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
+ 
+     public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+ 
++    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
++
+     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
+ 
+     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
+diff --git a/CrestDesktop/ui/app/src/shell/ContextMenu/MenuActionRowView.svelte b/CrestDesktop/ui/app/src/shell/ContextMenu/MenuActionRowView.svelte
+index fc3a9aa7..2be6e1a1 100644
+--- a/CrestDesktop/ui/app/src/shell/ContextMenu/MenuActionRowView.svelte
++++ b/CrestDesktop/ui/app/src/shell/ContextMenu/MenuActionRowView.svelte
+@@ -15,6 +15,6 @@
+ 
+ <MenuItemRow {panel} {index} {keyShortcuts} enabled={row.isEnabled}>
+     <MenuIconView icon={row.icon} />
+-    <span class="context-menu-title">{row.title}</span>
++    <span class="context-menu-title" title={row.hint}>{row.title}</span>
+     {#if keys}<span class="context-menu-keys" aria-hidden="true">{keys}</span>{/if}
+ </MenuItemRow>
+diff --git a/CrestDesktop/ui/app/src/shell/DownloadsPanel/DownloadRowMenus.ts b/CrestDesktop/ui/app/src/shell/DownloadsPanel/DownloadRowMenus.ts
+index 57122353..d9a74da5 100644
+--- a/CrestDesktop/ui/app/src/shell/DownloadsPanel/DownloadRowMenus.ts
++++ b/CrestDesktop/ui/app/src/shell/DownloadsPanel/DownloadRowMenus.ts
+@@ -7,6 +7,7 @@ import {
+     DownloadRowMenu,
+     type DownloadState,
+     type SpaceState,
++    type UtilitySurface,
+ } from "@crest/contracts";
+ 
+ import type { Session } from "../../Session";
+@@ -26,14 +27,23 @@ export class DownloadRowMenus {
+     private readonly space: SpaceState;
+     private readonly menus: CoreMenuPresenter;
+ 
++    /** The Library's list the rows stand in, whose section a menu can narrow, or null in the downloads corner. */
++    private readonly list: { readonly surface: UtilitySurface } | null;
++
+     // #endregion
+ 
+     // #region Constructors
+ 
+-    public constructor(session: Session, space: SpaceState, menus: CoreMenuPresenter) {
++    public constructor(
++        session: Session,
++        space: SpaceState,
++        menus: CoreMenuPresenter,
++        list: { readonly surface: UtilitySurface } | null = null,
++    ) {
+         this.session = session;
+         this.space = space;
+         this.menus = menus;
++        this.list = list;
+     }
+ 
+     // #endregion
+@@ -45,7 +55,13 @@ export class DownloadRowMenus {
+         const { workspaceId, windowId } = this.session;
+         this.menus.openAt(
+             event,
+-            DownloadRowMenu({ workspaceId, windowId, spaceId: this.space.id, downloadId: download.id }),
++            DownloadRowMenu({
++                workspaceId,
++                windowId,
++                spaceId: this.space.id,
++                downloadId: download.id,
++                surface: this.list?.surface ?? null,
++            }),
+         );
+     }
+ 
+diff --git a/CrestDesktop/ui/app/src/shell/Sidebar/SidebarMenus.ts b/CrestDesktop/ui/app/src/shell/Sidebar/SidebarMenus.ts
+index ac7dc77e..7c6edaf5 100644
+--- a/CrestDesktop/ui/app/src/shell/Sidebar/SidebarMenus.ts
++++ b/CrestDesktop/ui/app/src/shell/Sidebar/SidebarMenus.ts
+@@ -138,7 +138,7 @@ export class SidebarMenus {
+         if (event.target !== event.currentTarget) return;
+         const { workspaceId } = this.session;
+         const context = this.presenter.commandContext;
+-        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context }));
++        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context, surface: null }));
+     }
+ 
+     /**
+diff --git a/CrestDesktop/ui/app/src/shell/WindowActionPerformer.svelte.ts b/CrestDesktop/ui/app/src/shell/WindowActionPerformer.svelte.ts
+index eac8a377..e0d328f8 100644
+--- a/CrestDesktop/ui/app/src/shell/WindowActionPerformer.svelte.ts
++++ b/CrestDesktop/ui/app/src/shell/WindowActionPerformer.svelte.ts
+@@ -514,6 +514,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
+         void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
+     }
+ 
++    /** The window already shows the tab the core restored, whose page loads as any shown one does. */
++    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
++
+     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {
+         this.parts.sidebar.revealForSpaceShortcut();
+     }
+diff --git a/CrestDesktop/ui/app/src/utilities/Library/LibraryTileView.ts b/CrestDesktop/ui/app/src/utilities/Library/LibraryTileView.ts
+index eda883d8..27db67c7 100644
+--- a/CrestDesktop/ui/app/src/utilities/Library/LibraryTileView.ts
++++ b/CrestDesktop/ui/app/src/utilities/Library/LibraryTileView.ts
+@@ -74,7 +74,7 @@ export class LibraryTileView implements UtilityListRowVisitor<UtilityView> {
+             row,
+             session: this.session,
+             downloads: this.downloads,
+-            menus: new DownloadRowMenus(this.session, this.space, this.menus),
++            menus: new DownloadRowMenus(this.session, this.space, this.menus, this.list),
+         });
+     }
+ 
+diff --git a/CrestDesktop/ui/app/src/utilities/UtilityRowView.ts b/CrestDesktop/ui/app/src/utilities/UtilityRowView.ts
+index f78ac0ee..9e72c9ad 100644
+--- a/CrestDesktop/ui/app/src/utilities/UtilityRowView.ts
++++ b/CrestDesktop/ui/app/src/utilities/UtilityRowView.ts
+@@ -74,7 +74,7 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
+             row,
+             session: this.session,
+             downloads: this.downloads,
+-            menus: new DownloadRowMenus(this.session, this.space, this.menus),
++            menus: new DownloadRowMenus(this.session, this.space, this.menus, this.list),
+         });
+     }
+ 
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserRootPageSurface.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserRootPageSurface.swift
+index e6bf95e7..fe6f1db1 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserRootPageSurface.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserRootPageSurface.swift
+@@ -149,15 +149,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
+                     if model.spaceAccess.isLocked(space) {
+                         BrowserSpaceAccessView(
+                             space: space,
+-                            spaces: model.browser.availableSpaces,
+                             accessController: model.spaceAccess,
+-                            selectSpace: { assignment in
+-                                guard
+-                                    let candidate = model.browser.unlockedSpace(
+-                                        matching: assignment, accessController: model.spaceAccess)
+-                                else { return }
+-                                model.browser.selectSpace(candidate.id)
+-                            },
+                             presentation: .contentOverlay
+                         )
+                         .background {
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Sidebar/BrowserRootSidebarContextReader.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Sidebar/BrowserRootSidebarContextReader.swift
+index 2c55598b..2b83f8db 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/Sidebar/BrowserRootSidebarContextReader.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Sidebar/BrowserRootSidebarContextReader.swift
+@@ -45,10 +45,12 @@ struct BrowserRootSidebarContextReader<Content: View>: View {
+     }
+ 
+     private var chromeActions: BrowserSidebarChromeActions {
+-        let create: (() -> Void)? = model.browser.isTemporaryWorkspace ? nil : { createSpace() }
+-        return BrowserSidebarChromeActions(
++        BrowserSidebarChromeActions(
+             presentSpaceSettings: { presentSpaceSettings(for: $0) },
+-            createSpace: create
++            presentNewSpace: {
++                model.pages.select()
++                presentSpaceSettings(for: $0, intent: .newSpace)
++            }
+         )
+     }
+ 
+@@ -61,16 +63,4 @@ struct BrowserRootSidebarContextReader<Content: View>: View {
+         model.spaceManager.edit(assignment.spaceID, intent: intent)
+         model.browser.presentSpaceManager(true)
+     }
+-
+-    private func createSpace() {
+-        do throws(Rejection) {
+-            try model.browser.addSpace()
+-        } catch {
+-            BrowserNoticeCenter.shared.post(.failure(error.explanation))
+-            return
+-        }
+-        guard let space = model.browser.shownSpace else { return }
+-        model.pages.select()
+-        presentSpaceSettings(for: BrowserSpaceRuntimeAssignment(space: space), intent: .newSpace)
+-    }
+ }
+diff --git a/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift b/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
+index 27cee7f8..488af550 100644
+--- a/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
++++ b/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
+@@ -192,6 +192,20 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
+         if browser.showsSpaceManager { browser.presentSpaceManager(false) }
+     }
+ 
++    // MARK: - Actions - Library
++
++    func showRestoredTab(_ value: ShowRestoredTab) {
++        guard browser.selectedSpaceID == value.spaceID else { return }
++        browser.selectTab(value.tabID)
++        pages.select()
++    }
++
++    func openDownload(_ id: UUID, in destination: DownloadDestination) {
++        guard let download = pages.downloadCenter.item(id), download.phase.isComplete, let url = download.destinationURL
++        else { return }
++        destination.send(url, to: BrowserWorkspaceFileOpener())
++    }
++
+     // MARK: - Actions - Page
+ 
+     /// Shows the tab again, whose page comes back at where it was.
+diff --git a/CrestMac/Features/Layout/Components/Renderers/BrowserLayoutCommandRenderer.swift b/CrestMac/Features/Layout/Components/Renderers/BrowserLayoutCommandRenderer.swift
+index b2d29fb4..a1025198 100644
+--- a/CrestMac/Features/Layout/Components/Renderers/BrowserLayoutCommandRenderer.swift
++++ b/CrestMac/Features/Layout/Components/Renderers/BrowserLayoutCommandRenderer.swift
+@@ -184,7 +184,9 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
+         let pages = model.pages
+         let showHistory = { model.chrome.presentUtility(.history) }
+         guard pages.peekPage == nil else {
+-            return BrowserSidebarNavigationPort(page: { pages.peekPage }, showHistory: showHistory)
++            return BrowserSidebarNavigationPort(
++                page: { pages.peekPage }, browser: model.browser, windowID: model.browser.windowID,
++                showHistory: showHistory)
+         }
+         return BrowserSidebarNavigationPort(pages: pages, browser: model.browser, showHistory: showHistory)
+     }
+diff --git a/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift b/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift
+index 2b2219d1..54daeecb 100644
+--- a/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift
++++ b/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift
+@@ -86,8 +86,7 @@ struct BrowserSpaceBoardCard: View {
+         .overlay {
+             if isLocked {
+                 BrowserSpaceAccessView(
+-                    space: space, spaces: [], accessController: context.spaceAccess, selectSpace: { _ in },
+-                    presentation: .contentOverlay)
++                    space: space, accessController: context.spaceAccess, presentation: .contentOverlay)
+             }
+         }
+         .overlay(alignment: .bottom) {
+diff --git a/CrestMac/Features/Library/SpaceBoard/Stage/BrowserSpaceManagerStage.swift b/CrestMac/Features/Library/SpaceBoard/Stage/BrowserSpaceManagerStage.swift
+index 98fed318..39f45f21 100644
+--- a/CrestMac/Features/Library/SpaceBoard/Stage/BrowserSpaceManagerStage.swift
++++ b/CrestMac/Features/Library/SpaceBoard/Stage/BrowserSpaceManagerStage.swift
+@@ -118,10 +118,12 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
+         capabilities.movesWindowFromEmptySpace = false
+         // A new tab would take the person out of the Space manager.
+         capabilities.opensNewTabs = false
+-        let createSpace: (() -> Void)? = browser.isTemporaryWorkspace ? nil : { actions.addSpace() }
+         let chromeActions = BrowserSidebarChromeActions(
+             presentSpaceSettings: { actions.openSettings(for: $0.spaceID) },
+-            createSpace: createSpace)
++            presentNewSpace: { [model] in
++                model.pages.select()
++                actions.openSettings(for: $0.spaceID, intent: .newSpace)
++            })
+         let utilityActions = BrowserSidebarUtilityCoordinator(
+             browser: browser, pages: model.pages, spaceAccess: model.spaceAccess
+         ).actions
+diff --git a/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowContent.swift b/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowContent.swift
+index 386c9245..7fcbea66 100644
+--- a/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowContent.swift
++++ b/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowContent.swift
+@@ -13,9 +13,9 @@ struct BrowserQuickWindowContent: View {
+             {
+                 BrowserSpaceAccessView(
+                     space: space,
+-                    spaces: model.availableSpaceModels,
+                     accessController: spaceAccess,
+-                    selectSpace: selectLockedSpace
++                    otherSpaces: BrowserTransientSpaceMenuRows(
++                        browser: model.browser, select: { model.selectSpace($0) })
+                 )
+             } else if model.spaceModel != nil {
+                 BrowserQuickWindowUnlockedContent(
+@@ -37,10 +37,4 @@ struct BrowserQuickWindowContent: View {
+             }
+         }
+     }
+-
+-    private func selectLockedSpace(
+-        _ assignment: BrowserSpaceRuntimeAssignment
+-    ) {
+-        model.selectSpace(assignment)
+-    }
+ }
+diff --git a/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowToolbar/BrowserQuickWindowToolbar.swift b/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowToolbar/BrowserQuickWindowToolbar.swift
+index b3a743cf..dda13c0b 100644
+--- a/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowToolbar/BrowserQuickWindowToolbar.swift
++++ b/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Components/BrowserQuickWindowToolbar/BrowserQuickWindowToolbar.swift
+@@ -37,7 +37,7 @@ struct BrowserQuickWindowToolbar: View {
+             // Names the Space while there is room, and is cut short before
+             // the address field gives up its minimum.
+             BrowserPeekDestinationControl(
+-                spaces: model.availableSpaceModels.map(\.identity),
++                browser: model.browser,
+                 selectedSpaceID: model.selectedAssignment.spaceID,
+                 style: .toolbar,
+                 openInSpace: promote
+@@ -47,7 +47,7 @@ struct BrowserQuickWindowToolbar: View {
+ 
+     private var port: BrowserSidebarNavigationPort {
+         BrowserSidebarNavigationPort(
+-            page: { [model] in model.page },
++            page: { [model] in model.page }, browser: model.browser, windowID: nil,
+             recordActivity: { [model] in model.recordUserActivity() },
+             showHistory: showHistory
+         )
+diff --git a/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarLibraryButton/BrowserSidebarLibraryButton.swift b/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarLibraryButton/BrowserSidebarLibraryButton.swift
+index 55d15df5..53db7a92 100644
+--- a/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarLibraryButton/BrowserSidebarLibraryButton.swift
++++ b/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarLibraryButton/BrowserSidebarLibraryButton.swift
+@@ -19,6 +19,7 @@ import SwiftUI
+ struct BrowserSidebarLibraryButton: View {
+     // MARK: - Variables
+ 
++    let browser: BrowserStore
+     let isOpen: Bool
+     let newDownloads: [DownloadState]
+     /// The finished files nobody has looked at, newest first.
+@@ -26,8 +27,6 @@ struct BrowserSidebarLibraryButton: View {
+     /// Whether the button has downloads to list when the pointer rests on it.
+     let listsDownloads: Bool
+     let toggle: () -> Void
+-    /// Opens the Library on one of its lists.
+-    let open: (BrowserUtilitySurface) -> Void
+     /// What the hand does with the pile's top file.
+     let topHand: BrowserDownloadFilePickUp.Hand
+     /// Reports where the button lies, so a finished download flies to it.
+@@ -53,17 +52,16 @@ struct BrowserSidebarLibraryButton: View {
+     // MARK: - Initializers
+ 
+     init(
+-        isOpen: Bool, newDownloads: [DownloadState], stacked: [DownloadRowPresentation], listsDownloads: Bool,
+-        toggle: @escaping () -> Void,
+-        open: @escaping (BrowserUtilitySurface) -> Void, topHand: BrowserDownloadFilePickUp.Hand,
++        browser: BrowserStore, isOpen: Bool, newDownloads: [DownloadState], stacked: [DownloadRowPresentation],
++        listsDownloads: Bool, toggle: @escaping () -> Void, topHand: BrowserDownloadFilePickUp.Hand,
+         recordFrame: @escaping (CGRect) -> Void, flyout: BrowserSidebarLibraryFlyoutPresentation
+     ) {
++        self.browser = browser
+         self.isOpen = isOpen
+         self.newDownloads = newDownloads
+         self.stacked = stacked
+         self.listsDownloads = listsDownloads
+         self.toggle = toggle
+-        self.open = open
+         self.topHand = topHand
+         self.recordFrame = recordFrame
+         self.flyout = flyout
+@@ -85,6 +83,7 @@ struct BrowserSidebarLibraryButton: View {
+         let utility = context.utilityPresentation
+         let stacked = carriesDownloads ? corner.stacked : []
+         self.init(
++            browser: context.browser,
+             isOpen: surface == .library ? utility.surface != nil : utility.surface == surface,
+             newDownloads: carriesDownloads
+                 ? space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [] : [],
+@@ -93,7 +92,6 @@ struct BrowserSidebarLibraryButton: View {
+             toggle: surface == .library
+                 ? utility.toggleLibrary
+                 : { utility.surface == surface ? utility.dismiss(surface) : utility.present(surface) },
+-            open: utility.present,
+             topHand: stacked.first.map { corner.hand(for: $0.download, presentation: flyout) }
+                 ?? BrowserDownloadFilePickUp.Hand(),
+             recordFrame: carriesDownloads ? utility.recordTriggerFrame : { _ in },
+@@ -111,14 +109,9 @@ struct BrowserSidebarLibraryButton: View {
+         face
+             .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: stacked.isEmpty)
+             .contextMenu {
+-                Group {
+-                    ForEach(BrowserUtilitySurface.all) { surface in
+-                        Button(String(localized: surface.title), systemImage: surface.systemImage) {
+-                            open(surface)
+-                        }
+-                    }
++                if let space = browser.shownSpace {
++                    BrowserLibraryMenuRows(browser: browser, assignment: BrowserSpaceRuntimeAssignment(space: space))
+                 }
+-                .crestMenuActionLabelStyle()
+             }
+             .accessibilityValue(accessibilityValue)
+             .accessibilityIdentifier("library-button")
+diff --git a/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarSpacePage.swift b/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarSpacePage.swift
+index 1a2ccc9e..2a256389 100644
+--- a/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarSpacePage.swift
++++ b/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarSpacePage.swift
+@@ -75,10 +75,6 @@ struct BrowserSidebarSpacePage: View {
+ 
+     private func content(for space: SpaceModel) -> some View {
+         let isLocked = spaceAccess.isLocked(space)
+-        // These callbacks use the page and their action owners, independently
+-        // of the selected role that changes on the surrounding native host.
+-        let pageSpace = space
+-        let actions = chromeActions
+         return SpaceSidebarContent(
+             space: space,
+             browser: browser,
+@@ -88,8 +84,7 @@ struct BrowserSidebarSpacePage: View {
+             openNewTab: openNewTab,
+             commandSurfaceNamespace: commandSurfaceNamespace,
+             tabPromotionNamespace: tabPromotionNamespace,
+-            editSpace: { actions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: pageSpace)) },
+-            createSpace: actions.createSpace,
++            chromeActions: chromeActions,
+             utilitySurface: utilityPresentation.surface,
+             utilitySearchText: utilitySearchText,
+             downloadCenter: downloadCenter,
+diff --git a/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/Components/BrowserSidebarBackgroundInteractionView.swift b/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/Components/BrowserSidebarBackgroundInteractionView.swift
+index 8012aa27..94344c32 100644
+--- a/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/Components/BrowserSidebarBackgroundInteractionView.swift
++++ b/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/Components/BrowserSidebarBackgroundInteractionView.swift
+@@ -1,26 +1,26 @@
+ import SwiftUI
+ 
++/// The empty area of a Space's sidebar: it moves the window where the shell
++/// lets it, and its context menu is the core's.
+ struct BrowserSidebarBackgroundInteractionView: View {
+-    let editSpace: () -> Void
+-    /// Collapses every open folder of the sidebar's Space.
+-    let collapseAllFolders: () -> Void
+-    /// Whether the Space has a folder open to collapse.
+-    let canCollapseAllFolders: () -> Bool
+-    let createSpace: (() -> Void)?
+-    /// Adds a Sub-Space after the sidebar's Space, where its window may.
+-    let createSubSpace: (() -> Void)?
+-
+-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
++    // MARK: - Variables
++
++    let browser: BrowserStore
++    let assignment: BrowserSpaceRuntimeAssignment
++    let chromeActions: BrowserSidebarChromeActions
++
+     @Environment(\.browserInteractionCapabilities) private var capabilities
+     @Environment(\.browserLayoutSpaceParts) private var layoutParts
+-    @Environment(\.browserWindowCommands) private var windowCommands
+ 
+-    /// What customizes the layout the sidebar stands in; nil where it stands
+-    /// in none, as on the Space manager's cards.
+-    var layoutCommands: BrowserCommandActions? {
+-        layoutParts == nil ? nil : windowCommands?.actions
++    /// The Space manager's cards stand in no layout to customize.
++    private var surface: SidebarMenuSurface {
++        SidebarMenuSurface(
++            selectsItems: true, picksByTapping: capabilities.picksByTapping, opensTabs: capabilities.opensNewTabs,
++            customizesLayout: layoutParts != nil)
+     }
+ 
++    // MARK: - Actions - Presentation
++
+     var body: some View {
+         // Dragging the empty sidebar moves the window, where the shell lets
+         // it. Its double-click opens a new tab
+@@ -31,24 +31,30 @@ struct BrowserSidebarBackgroundInteractionView: View {
+             .gesture(WindowDragGesture(), isEnabled: capabilities.movesWindowFromEmptySpace)
+             .allowsWindowActivationEvents()
+             .contextMenu {
+-                ForEach(BrowserSidebarBackgroundAction.all.filter { $0.isOffered(on: self) }) { action in
+-                    if action.startsGroup {
+-                        Divider()
+-                    }
+-                    Button(action.title, systemImage: action.symbol) {
+-                        withAnimation(
+-                            action.animatesSidebar ? CrestMotion.disclosure.unlessReducingMotion(reduceMotion) : nil
+-                        ) {
+-                            action.perform(on: self)
+-                        }
+-                    }
+-                    .disabled(!action.isEnabled(on: self))
++                CoreMenuContent(browser: browser, assignment: assignment, surface: surface, follow: follow) { context in
++                    SidebarBackgroundMenu(
++                        workspaceID: browser.family.workspaceID, spaceID: assignment.spaceID, context: context,
++                        surface: surface)
+                 }
+-                .crestMenuActionLabelStyle()
+             }
+             .accessibilityLabel("Sidebar background")
+             .accessibilityHint(
+                 capabilities.movesWindowFromEmptySpace
+                     ? "Drag to move the window or open Space actions" : "Open Space actions")
+     }
++
++    // MARK: - Actions - Following
++
++    /// Opens a Space's settings where this sidebar shows them.
++    private func follow(_ action: PlatformAction) {
++        switch action {
++        case .beginSpaceRename(let made):
++            guard let space = browser.spaceModel(made.spaceID) else { return }
++            chromeActions.presentNewSpace?(BrowserSpaceRuntimeAssignment(space: space))
++        case .openSpaceAppearance(let asked):
++            guard let space = browser.spaceModel(asked.spaceID) else { return }
++            chromeActions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: space))
++        default: break
++        }
++    }
+ }
+diff --git a/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarBrowsingContent.swift b/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarBrowsingContent.swift
+index b3a8be77..a795029d 100644
+--- a/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarBrowsingContent.swift
++++ b/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarBrowsingContent.swift
+@@ -25,8 +25,7 @@ struct SpaceSidebarBrowsingContent: View {
+     let toggleSavedTabs: () -> Void
+     let openNewTab: () -> Void
+     let tabPromotionNamespace: Namespace.ID
+-    let editSpace: () -> Void
+-    let createSpace: (() -> Void)?
++    let chromeActions: BrowserSidebarChromeActions
+ 
+     /// The clear-current-tabs control appears while a pointer rests anywhere
+     /// over the list. Kept in an observable leaf box so pointer entry/exit
+@@ -198,20 +197,7 @@ struct SpaceSidebarBrowsingContent: View {
+             context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
+         ) {
+             BrowserSidebarBackgroundInteractionView(
+-                editSpace: editSpace,
+-                collapseAllFolders: { _ = tabActions.collapseAllFolders() },
+-                canCollapseAllFolders: { tabActions.canCollapseAllFolders },
+-                createSpace: createSpace,
+-                createSubSpace: browser.isPrivateBrowsing
+-                    ? nil
+-                    : { [space = listContext.space.id] in
+-                        do throws(Rejection) {
+-                            try browser.addSubSpace(after: space)
+-                            BrowserSpaceGroupUpdateNotice.showIfDue()
+-                        } catch {
+-                            BrowserNoticeCenter.shared.post(.failure(error.explanation))
+-                        }
+-                    }
++                browser: browser, assignment: tabActions.assignment, chromeActions: chromeActions
+             )
+             .modifier(
+                 BrowserSidebarEmptySpaceNewTabGesture(
+diff --git a/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarContent.swift b/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarContent.swift
+index cede0b96..be6dc6ef 100644
+--- a/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarContent.swift
++++ b/CrestMac/Features/Sidebar/BrowserSidebar/Components/SpaceSidebarContent/SpaceSidebarContent.swift
+@@ -10,8 +10,7 @@ struct SpaceSidebarContent: View {
+     let openNewTab: () -> Void
+     let commandSurfaceNamespace: Namespace.ID
+     let tabPromotionNamespace: Namespace.ID
+-    let editSpace: () -> Void
+-    let createSpace: (() -> Void)?
++    let chromeActions: BrowserSidebarChromeActions
+     let utilitySurface: BrowserUtilitySurface?
+     @Binding var utilitySearchText: String
+     let downloadCenter: BrowserDownloadCenter
+@@ -117,8 +116,7 @@ struct SpaceSidebarContent: View {
+                 toggleSavedTabs: toggleSavedTabs,
+                 openNewTab: openNewTab,
+                 tabPromotionNamespace: tabPromotionNamespace,
+-                editSpace: editSpace,
+-                createSpace: createSpace
++                chromeActions: chromeActions
+             )
+         }
+         .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
+diff --git a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTrigger.swift b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTrigger.swift
+index 0568dd31..a8a56272 100644
+--- a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTrigger.swift
++++ b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTrigger.swift
+@@ -4,10 +4,8 @@ import SwiftUI
+ /// keeps it reading the control's current history and actions.
+ struct BrowserNavigationHistoryMenuTrigger: NSViewRepresentable {
+     let anchor: BrowserNavigationHistoryMenuAnchor
+-    let items: () -> [BrowserNavigationHistoryItem]
+-    let emptyTitle: LocalizedStringResource
+-    let choose: (BrowserNavigationHistoryItem) -> Void
+-    let showFullHistory: () -> Void
++    let direction: BrowserSidebarNavigationControl
++    let port: BrowserSidebarNavigationPort
+ 
+     func makeNSView(context: Context) -> BrowserNavigationHistoryMenuTriggerView {
+         let view = BrowserNavigationHistoryMenuTriggerView()
+@@ -20,10 +18,8 @@ struct BrowserNavigationHistoryMenuTrigger: NSViewRepresentable {
+     }
+ 
+     private func attach(to view: BrowserNavigationHistoryMenuTriggerView, in context: Context) {
+-        view.items = items
+-        view.emptyTitle = emptyTitle
+-        view.choose = choose
+-        view.showFullHistory = showFullHistory
++        view.rows = { port.historyMenu(direction.menu) }
++        view.choose = port.choose
+         view.windowCommands =
+             context.environment.commandKeysActHere ? context.environment.browserWindowCommands : nil
+         anchor.view = view
+diff --git a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift
+index da563176..206c1f72 100644
+--- a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift
++++ b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift
+@@ -21,11 +21,9 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
+ 
+     // MARK: - Variables
+ 
+-    /// The entries the menu lists, nearest first, read when it opens.
+-    var items: () -> [BrowserNavigationHistoryItem] = { [] }
+-    var emptyTitle: LocalizedStringResource = ""
+-    var choose: (BrowserNavigationHistoryItem) -> Void = { _ in }
+-    var showFullHistory: () -> Void = {}
++    /// The core's rows, read when the menu opens.
++    var rows: () -> [MenuRow] = { [] }
++    var choose: (MenuChoice) -> Void = { _ in }
+     /// The commands of the window the control is in, or nil where they leave
+     /// it alone, as in a Quick Window or on another Space's card.
+     var windowCommands: BrowserWindowCommands?
+@@ -39,11 +37,12 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
+     /// Runs while that press may still be held long enough to open the menu.
+     private var holdTimer: Timer?
+ 
+-    /// The keys that show the full history as the menu's row does: Show
+-    /// History's, which put the History away while it shows.
+-    private var fullHistoryKeys: BrowserShortcut? {
+-        guard let windowCommands, !windowCommands.actions.showsUtility(.history) else { return nil }
+-        return windowCommands.menuKeys(of: .showHistory)
++    /// Whether the menu has pages to list, rather than a note that there are
++    /// none.
++    private var listsPages: Bool {
++        rows().contains { row in
++            if case .menuActionRow(let value) = row, case .historyEntryChoice = value.choice { true } else { false }
++        }
+     }
+ 
+     // MARK: - Actions - Mouse
+@@ -109,7 +108,7 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
+     private func holdElapsed() {
+         endHold()
+         guard let window, NSEvent.pressedMouseButtons & 1 != 0, Self.primaryPresses == pressCount,
+-            bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)), !items().isEmpty
++            bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)), listsPages
+         else { return }
+         cancelPress(in: window)
+         presentMenuBelowControl()
+@@ -143,36 +142,51 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
+     private func makeMenu() -> NSMenu {
+         let menu = NSMenu()
+         menu.autoenablesItems = false
+-        let entries = items()
+-        if entries.isEmpty {
+-            let empty = NSMenuItem(title: String(localized: emptyTitle), action: nil, keyEquivalent: "")
+-            empty.isEnabled = false
+-            menu.addItem(empty)
+-        }
+-        for entry in entries {
+-            let item = NSMenuItem(title: entry.title, action: #selector(chooseEntry(_:)), keyEquivalent: "")
+-            item.target = self
+-            item.show(symbol: "globe")
+-            item.toolTip = entry.url.absoluteString
+-            item.representedObject = entry
+-            menu.addItem(item)
++        for row in rows() {
++            switch row {
++            case .menuActionRow(let value): menu.addItem(item(for: value))
++            case .menuNoteRow(let value): menu.addItem(item(for: value))
++            case .menuSeparatorRow: menu.addItem(.separator())
++            // A history menu has none of these.
++            case .menuSectionHeaderRow, .menuSubmenuRow, .menuToggleRow: break
++            }
+         }
+-        menu.addItem(.separator())
+-        let fullHistory = NSMenuItem(
+-            title: String(localized: "Show Full History"), action: #selector(showHistory(_:)), keyEquivalent: "")
+-        fullHistory.target = self
+-        fullHistory.setKeys(fullHistoryKeys)
+-        fullHistory.show(symbol: BrowserCommand.showHistory.symbol)
+-        menu.addItem(fullHistory)
+         return menu
+     }
+ 
+-    @objc private func chooseEntry(_ sender: NSMenuItem) {
+-        guard let entry = sender.representedObject as? BrowserNavigationHistoryItem else { return }
+-        choose(entry)
++    private func item(for row: MenuActionRow) -> NSMenuItem {
++        let item = NSMenuItem(title: row.title, action: #selector(chooseRow(_:)), keyEquivalent: "")
++        item.target = self
++        item.isEnabled = row.isEnabled
++        item.toolTip = row.hint
++        item.representedObject = row.choice
++        item.setKeys(keys(of: row.choice))
++        show(row.icon, on: item)
++        return item
++    }
++
++    private func item(for row: MenuNoteRow) -> NSMenuItem {
++        let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
++        item.isEnabled = false
++        show(row.icon, on: item)
++        return item
++    }
++
++    private func show(_ icon: MenuIcon, on item: NSMenuItem) {
++        if case .symbolMenuIcon(let value) = icon { item.show(symbol: value.symbol) }
++    }
++
++    /// The keys that do what a command's row does. Show History's put the
++    /// History away while it shows, so its row has none then.
++    private func keys(of choice: MenuChoice) -> BrowserShortcut? {
++        guard case .menuCommandChoice(let row) = choice, let windowCommands,
++            !windowCommands.actions.showsUtility(.history)
++        else { return nil }
++        return windowCommands.menuKeys(of: row.command)
+     }
+ 
+-    @objc private func showHistory(_ sender: NSMenuItem) {
+-        showFullHistory()
++    @objc private func chooseRow(_ sender: NSMenuItem) {
++        guard let choice = sender.representedObject as? MenuChoice else { return }
++        choose(choice)
+     }
+ }
+diff --git a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
+index a1ef35d6..612677d7 100644
+--- a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
++++ b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
+@@ -13,22 +13,16 @@ final class BrowserNavigationHistoryMenuAnchor {
+ /// (`BrowserNavigationHistoryMenuTriggerView` says why). Show Menu still opens
+ /// it for an accessibility client.
+ struct BrowserPlatformNavigationHistoryMenuModifier: ViewModifier {
+-    /// The entries the menu lists, nearest first, read when it opens.
+-    let items: () -> [BrowserNavigationHistoryItem]
+-    let emptyTitle: LocalizedStringResource
+-    let choose: (BrowserNavigationHistoryItem) -> Void
+-    let showFullHistory: () -> Void
++    let direction: BrowserSidebarNavigationControl
++    let port: BrowserSidebarNavigationPort
+ 
+     @State private var anchor = BrowserNavigationHistoryMenuAnchor()
+ 
+     func body(content: Content) -> some View {
+         content
+             .overlay {
+-                BrowserNavigationHistoryMenuTrigger(
+-                    anchor: anchor, items: items, emptyTitle: emptyTitle, choose: choose,
+-                    showFullHistory: showFullHistory
+-                )
+-                .accessibilityHidden(true)
++                BrowserNavigationHistoryMenuTrigger(anchor: anchor, direction: direction, port: port)
++                    .accessibilityHidden(true)
+             }
+             .accessibilityAction(.showMenu) { anchor.view?.presentMenuBelowControl() }
+     }
+diff --git a/CrestMac/Features/Sidebar/Models/BrowserSidebarBackgroundAction.swift b/CrestMac/Features/Sidebar/Models/BrowserSidebarBackgroundAction.swift
+deleted file mode 100644
+index 097ad9d1..00000000
+--- a/CrestMac/Features/Sidebar/Models/BrowserSidebarBackgroundAction.swift
++++ /dev/null
+@@ -1,100 +0,0 @@
+-import Foundation
+-
+-/// What the empty sidebar's context menu offers.
+-struct BrowserSidebarBackgroundAction: Hashable, Identifiable, Sendable {
+-    // MARK: - Static Variables
+-
+-    static let editSpace = BrowserSidebarBackgroundAction(
+-        name: "editSpace", title: "Edit Space…", symbol: "pencil"
+-    ) { $0.editSpace() }
+-    static let collapseAllFolders = BrowserSidebarBackgroundAction(
+-        name: "collapseAllFolders", title: BrowserCommand.collapseAllFolders.title,
+-        symbol: BrowserCommand.collapseAllFolders.symbol,
+-        isEnabled: { $0.canCollapseAllFolders() }, animatesSidebar: true, perform: { $0.collapseAllFolders() })
+-    static let newSpace = BrowserSidebarBackgroundAction(
+-        name: "newSpace", title: "New Space…", symbol: "plus",
+-        isOffered: { $0.createSpace != nil }, perform: { $0.createSpace?() })
+-    static let newSubSpace = BrowserSidebarBackgroundAction(
+-        name: "newSubSpace", title: "New Sub-Space", symbol: "plus.square.on.square",
+-        isOffered: { $0.createSpace != nil && $0.createSubSpace != nil }, perform: { $0.createSubSpace?() })
+-    static let customizeLayout = BrowserSidebarBackgroundAction(
+-        name: "customizeLayout",
+-        title: BrowserCommand.customizeLayout.menuTitle ?? BrowserCommand.customizeLayout.title,
+-        symbol: BrowserCommand.customizeLayout.symbol, isOffered: { $0.layoutCommands != nil },
+-        isEnabled: { $0.layoutCommands?.canPerform(.customizeLayout) == true }, startsGroup: true,
+-        perform: { $0.layoutCommands?.perform(.customizeLayout) })
+-
+-    /// Every action, in menu order.
+-    static let all: [BrowserSidebarBackgroundAction] = [
+-        editSpace, collapseAllFolders, newSpace, newSubSpace, customizeLayout,
+-    ]
+-
+-    // MARK: - Variables
+-
+-    let name: String
+-    let title: LocalizedStringResource
+-    let symbol: String
+-
+-    /// Whether what it changes in the sidebar moves with the sidebar's
+-    /// disclosure motion.
+-    let animatesSidebar: Bool
+-    /// Whether a divider stands before the action, which acts on the window
+-    /// rather than its Space.
+-    let startsGroup: Bool
+-    private let offering: @MainActor @Sendable (BrowserSidebarBackgroundInteractionView) -> Bool
+-    private let enablement: @MainActor @Sendable (BrowserSidebarBackgroundInteractionView) -> Bool
+-    private let performance: @MainActor @Sendable (BrowserSidebarBackgroundInteractionView) -> Void
+-
+-    var id: String { name }
+-
+-    // MARK: - Initializers
+-
+-    private init(
+-        name: String, title: LocalizedStringResource, symbol: String,
+-        isOffered: @escaping @MainActor @Sendable (BrowserSidebarBackgroundInteractionView) -> Bool = { _ in true },
+-        isEnabled: @escaping @MainActor @Sendable (BrowserSidebarBackgroundInteractionView) -> Bool = { _ in true },
+-        animatesSidebar: Bool = false, startsGroup: Bool = false,
+-        perform: @escaping @MainActor @Sendable (BrowserSidebarBackgroundInteractionView) -> Void
+-    ) {
+-        self.name = name
+-        self.title = title
+-        self.symbol = symbol
+-        self.animatesSidebar = animatesSidebar
+-        self.startsGroup = startsGroup
+-        offering = isOffered
+-        enablement = isEnabled
+-        performance = perform
+-    }
+-
+-    // MARK: - Actions - Performing
+-
+-    /// Whether the menu of the sidebar background `view` offers the action.
+-    @MainActor
+-    func isOffered(on view: BrowserSidebarBackgroundInteractionView) -> Bool {
+-        offering(view)
+-    }
+-
+-    /// Whether the action can run now through the sidebar background `view`,
+-    /// asked as the menu opens.
+-    @MainActor
+-    func isEnabled(on view: BrowserSidebarBackgroundInteractionView) -> Bool {
+-        enablement(view)
+-    }
+-
+-    /// Performs the action through the sidebar background `view` it was
+-    /// chosen on.
+-    @MainActor
+-    func perform(on view: BrowserSidebarBackgroundInteractionView) {
+-        performance(view)
+-    }
+-
+-    // MARK: - Actions - Identity
+-
+-    static func == (lhs: BrowserSidebarBackgroundAction, rhs: BrowserSidebarBackgroundAction) -> Bool {
+-        lhs.name == rhs.name
+-    }
+-
+-    func hash(into hasher: inout Hasher) {
+-        hasher.combine(name)
+-    }
+-}
+diff --git a/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+Page.swift b/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+Page.swift
+index 0668b874..dc6efc56 100644
+--- a/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+Page.swift
++++ b/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+Page.swift
+@@ -4,16 +4,17 @@ extension BrowserSidebarNavigationPort {
+     /// Binds the navigation controls to the one page `page` answers at call
+     /// time, such as a Peek, or the one a Quick Window shows: it trades its
+     /// page for another when it changes Space, so the page is read, never
+-    /// captured. Every navigation first runs `recordActivity`.
++    /// captured. `windowID` is the browser window it lies in, or nil for
++    /// a Quick Window. Every navigation first runs `recordActivity`.
+     init(
+-        page: @escaping () -> BrowserPage?, recordActivity: @escaping () -> Void = {},
++        page: @escaping () -> BrowserPage?, browser: BrowserStore, windowID: UUID?,
++        recordActivity: @escaping () -> Void = {},
+         showHistory: @escaping () -> Void
+     ) {
+         self.init(
+             canGoBack: { page()?.live.canGoBack == true },
+             canGoForward: { page()?.live.canGoForward == true },
+-            backHistory: { page()?.backHistory ?? [] },
+-            forwardHistory: { page()?.forwardHistory ?? [] },
++            historyMenu: { browser.historyMenu($0, of: page(), in: windowID) },
+             goBack: {
+                 recordActivity()
+                 page()?.goBack()
+@@ -22,13 +23,9 @@ extension BrowserSidebarNavigationPort {
+                 recordActivity()
+                 page()?.goForward()
+             },
+-            goBackToHistoryItem: { item in
++            goToHistoryEntry: { entry in
+                 recordActivity()
+-                page()?.goToHistory(item)
+-            },
+-            goForwardToHistoryItem: { item in
+-                recordActivity()
+-                page()?.goToHistory(item)
++                browser.goToHistoryEntry(entry, in: windowID)
+             },
+             showHistory: showHistory,
+             isLoading: { page()?.live.isLoading == true },
+diff --git a/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+PagePool.swift b/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+PagePool.swift
+index b19c94c0..b4b2b9ab 100644
+--- a/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+PagePool.swift
++++ b/CrestMac/Features/Sidebar/Support/BrowserSidebarNavigationPort+PagePool.swift
+@@ -5,19 +5,16 @@ extension BrowserSidebarNavigationPort {
+     ///
+     /// The pool and the store are captured rather than read once: every closure
+     /// goes back to them at call time, which is what keeps the strip's disabled
+-    /// states and its reload glyph inside Observation's tracking. Reload is the
+-    /// one thing the pool cannot answer alone — it reloads *the session's*
+-    /// selected page — so the store rides along for that.
++    /// states and its reload glyph inside Observation's tracking. The store
++    /// asks the core for the history menus.
+     init(pages: BrowserPagePool, browser: BrowserStore, showHistory: @escaping () -> Void) {
+         self.init(
+             canGoBack: { pages.canGoBack },
+             canGoForward: { pages.canGoForward },
+-            backHistory: { pages.backHistory },
+-            forwardHistory: { pages.forwardHistory },
++            historyMenu: { browser.historyMenu($0, of: pages.activePage, in: browser.windowID) },
+             goBack: { pages.goBack() },
+             goForward: { pages.goForward() },
+-            goBackToHistoryItem: { item in pages.goBack(to: item) },
+-            goForwardToHistoryItem: { item in pages.goForward(to: item) },
++            goToHistoryEntry: { browser.goToHistoryEntry($0, in: browser.windowID) },
+             showHistory: showHistory,
+             isLoading: { pages.activePage?.live.isLoading == true },
+             hasActivePage: { pages.activePage != nil },
+diff --git a/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift b/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift
+index 96ccb529..950e51c7 100644
+--- a/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift
++++ b/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift
+@@ -4,8 +4,8 @@ extension BrowserSidebarUtilityCoordinator {
+     /// Binds the sidebar's utility surfaces to the window's card pool.
+     ///
+     /// The windowed shell answers every utility action in place: history opens
+-    /// a tab in the Space the reader is looking at, a restored tab takes the
+-    /// selection, and a finished file goes to Finder. The pool is captured
++    /// a tab in the Space the reader is looking at, and a restored tab takes the
++    /// selection. The pool is captured
+     /// rather than read once, so each closure works against the session as it
+     /// stands when the reader taps.
+     init(
+@@ -28,12 +28,6 @@ extension BrowserSidebarUtilityCoordinator {
+                 selectRestoredTab: { tabID in
+                     browser.selectTab(tabID)
+                     pages.select()
+-                },
+-                openFinishedDownload: { item, destination in
+-                    guard item.phase.isComplete,
+-                        let destinationURL = item.destinationURL
+-                    else { return }
+-                    destination.send(destinationURL, to: BrowserWorkspaceFileOpener())
+                 }
+             ),
+             showsUtilityPane: showsUtilityPane
+diff --git a/CrestMac/Features/TransientBrowsing/BrowserPeekOverlay.swift b/CrestMac/Features/TransientBrowsing/BrowserPeekOverlay.swift
+index ef98b621..df54da0a 100644
+--- a/CrestMac/Features/TransientBrowsing/BrowserPeekOverlay.swift
++++ b/CrestMac/Features/TransientBrowsing/BrowserPeekOverlay.swift
+@@ -51,7 +51,7 @@ struct BrowserPeekOverlay: View {
+         BrowserTransientOverlayContent(
+             requestID: model.request.id,
+             space: model.spaceModel,
+-            spaces: model.availableSpaceModels,
++            browser: model.browser,
+             spaceAccess: spaceAccess,
+             unavailableSpacePresentation: BrowserPeekVocabulary.unavailableSpace,
+             selectSpace: model.selectLockedSpace,
+diff --git a/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift b/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
+index 880c1981..ea80f506 100644
+--- a/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
++++ b/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
+@@ -33,7 +33,7 @@ struct BrowserPeekUnlockedContent: View {
+         BrowserTransientSurface(
+             state: presentationState,
+             pageStatus: pageStatus,
+-            spaces: model.availableSpaceModels.map(\.identity),
++            browser: model.browser,
+             selectedSpaceID: model.request.spaceID,
+             vocabulary: .peek,
+             actions: actions,
+diff --git a/CrestMac/Features/TransientBrowsing/Models/BrowserPeekModel.swift b/CrestMac/Features/TransientBrowsing/Models/BrowserPeekModel.swift
+index ba71d324..98de4184 100644
+--- a/CrestMac/Features/TransientBrowsing/Models/BrowserPeekModel.swift
++++ b/CrestMac/Features/TransientBrowsing/Models/BrowserPeekModel.swift
+@@ -49,12 +49,6 @@ final class BrowserPeekModel {
+         browser.spaceModel(matching: request.assignment)
+     }
+ 
+-    /// The Spaces the Peek may move to or unlock: none being deleted, and
+-    /// none locked but its own.
+-    var availableSpaceModels: [SpaceModel] {
+-        browser.transientSpaces(forRequestIn: request.spaceID, isLocked: spaceAccess.isLocked)
+-    }
+-
+     var page: BrowserPage? {
+         pageLease?.page
+     }
+diff --git a/CrestMobile/Features/Bar/Components/MobileBarPieceView.swift b/CrestMobile/Features/Bar/Components/MobileBarPieceView.swift
+index ac80a374..c04d8468 100644
+--- a/CrestMobile/Features/Bar/Components/MobileBarPieceView.swift
++++ b/CrestMobile/Features/Bar/Components/MobileBarPieceView.swift
+@@ -80,13 +80,8 @@ struct MobileBarPieceView: View {
+                 Button(piece.title, systemImage: piece.symbol) { direction.navigate(port) }
+                     .disabled(!direction.isAvailable(port) && !isArranging)
+                     .contextMenu {
+-                        BrowserNavigationHistoryMenu(
+-                            items: direction.history(port),
+-                            emptyTitle: direction.emptyHistoryTitle,
+-                            action: { direction.navigateToItem(port, $0) },
+-                            showFullHistory: port.showHistory
+-                        )
+-                        .tint(.primary)
++                        BrowserNavigationHistoryMenu(direction: direction, port: port)
++                            .tint(.primary)
+                     }
+                     .accessibilityIdentifier(direction.accessibilityIdentifier)
+             }
+diff --git a/CrestMobile/Features/Bar/Models/MobileBarContext.swift b/CrestMobile/Features/Bar/Models/MobileBarContext.swift
+index 096906a4..d7c82f5a 100644
+--- a/CrestMobile/Features/Bar/Models/MobileBarContext.swift
++++ b/CrestMobile/Features/Bar/Models/MobileBarContext.swift
+@@ -68,7 +68,7 @@ struct MobileBarContext {
+ 
+     /// The history the shown page walks.
+     var historyPort: BrowserSidebarNavigationPort {
+-        BrowserSidebarNavigationPort(pageActions: pageActions, showHistory: { run(showHistory) })
++        BrowserSidebarNavigationPort(pageActions: pageActions, browser: browser, showHistory: { run(showHistory) })
+     }
+ 
+     /// Opens the tab list from the address, or nil where a button on screen
+diff --git a/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileBrowserRootContent/MobileBrowserRootContent.swift b/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileBrowserRootContent/MobileBrowserRootContent.swift
+index 206e68be..6f4ffc12 100644
+--- a/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileBrowserRootContent/MobileBrowserRootContent.swift
++++ b/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileBrowserRootContent/MobileBrowserRootContent.swift
+@@ -175,7 +175,6 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
+         .environment(\.spacePagerPresentation, spacePagerPresentation)
+         .focusedSceneValue(\.mobileCommands, commands)
+         .environment(\.mobileCommands, commands)
+-        .environment(\.browserCommandRunner, commands)
+         .onAppear { model.performer.work(in: self) }
+         .onDisappear { model.leaveCommands() }
+         // The sidebar stays in reach beside a Peek or a Quick Window, which
+@@ -194,7 +193,9 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
+         }
+         .sheet(item: listSheet(overPage: false)) { listSheetContent($0) }
+         .sheet(item: siteControlsSheet(overPage: false)) { siteControlsSheetContent($0) }
+-        // Below the sheets, which get it too: Settings opens the editor.
++        // Below the sheets, which get these too: a list's rows have menus, and
++        // Settings opens the editor.
++        .environment(\.browserCommandRunner, commands)
+         .environment(
+             \.customizeLayout,
+             MobileCustomizeLayoutAction(
+diff --git a/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileHistoryToolbarControl.swift b/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileHistoryToolbarControl.swift
+index 9069b249..18305c8c 100644
+--- a/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileHistoryToolbarControl.swift
++++ b/CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileHistoryToolbarControl.swift
+@@ -15,12 +15,7 @@ struct MobileHistoryToolbarControl: View {
+ 
+     var body: some View {
+         Menu {
+-            BrowserNavigationHistoryMenu(
+-                items: direction.history(port),
+-                emptyTitle: direction.emptyHistoryTitle,
+-                action: { direction.navigateToItem(port, $0) },
+-                showFullHistory: port.showHistory
+-            )
++            BrowserNavigationHistoryMenu(direction: direction, port: port)
+             ending
+         } label: {
+             Label {
+diff --git a/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift b/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift
+index 70aded5d..ed809035 100644
+--- a/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift
++++ b/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift
+@@ -1,37 +1,21 @@
+ import SwiftUI
+ 
+-/// One page's back or forward stack, as context-menu items, ending with the way
+-/// to History.
++/// The rows of one direction of a page's history, as the core lists them,
++/// ending with the way to History.
+ ///
+ /// Every iOS and iPadOS chrome that hangs history off a navigation control
+ /// uses it: the sidebar strip and the compact shell's floating history capsule.
+-/// macOS builds the same menu in AppKit (`BrowserNavigationHistoryMenuTriggerView`).
+-/// The engines hand over only the nearest entries, so the menu stays short
+-/// however long the page's own history grows.
++/// macOS shows the same rows in an AppKit menu
++/// (`BrowserNavigationHistoryMenuTriggerView`).
+ struct BrowserNavigationHistoryMenu: View {
+-    let items: [BrowserNavigationHistoryItem]
+-    let emptyTitle: LocalizedStringResource
+-    let action: (BrowserNavigationHistoryItem) -> Void
++    // MARK: - Variables
+ 
+-    /// Opens History, which keeps every visit the menu leaves out.
+-    let showFullHistory: () -> Void
++    let direction: BrowserSidebarNavigationControl
++    let port: BrowserSidebarNavigationPort
++
++    // MARK: - Actions - Presentation
+ 
+     var body: some View {
+-        Group {
+-            if items.isEmpty {
+-                Text(emptyTitle)
+-            } else {
+-                ForEach(items) { item in
+-                    Button {
+-                        action(item)
+-                    } label: {
+-                        Label(item.title, systemImage: "globe")
+-                    }
+-                }
+-            }
+-            Divider()
+-            Button("Show Full History", systemImage: BrowserCommand.showHistory.symbol, action: showFullHistory)
+-        }
+-        .crestMenuActionLabelStyle()
++        CoreMenuRows(rows: port.historyMenu(direction.menu), space: { _ in nil }, choose: port.choose)
+     }
+ }
+diff --git a/CrestMobile/Features/Chrome/Components/MobilePageActions/Services/MobileSelectedPageActionPort.swift b/CrestMobile/Features/Chrome/Components/MobilePageActions/Services/MobileSelectedPageActionPort.swift
+index 6c79d513..1420e19f 100644
+--- a/CrestMobile/Features/Chrome/Components/MobilePageActions/Services/MobileSelectedPageActionPort.swift
++++ b/CrestMobile/Features/Chrome/Components/MobilePageActions/Services/MobileSelectedPageActionPort.swift
+@@ -59,14 +59,6 @@ struct MobileSelectedPageActionPort {
+         activePage?.live.canGoForward == true
+     }
+ 
+-    var backHistory: [BrowserNavigationHistoryItem] {
+-        activePage?.backHistory ?? []
+-    }
+-
+-    var forwardHistory: [BrowserNavigationHistoryItem] {
+-        activePage?.forwardHistory ?? []
+-    }
+-
+     var blockedPopupNotice: BrowserBlockedPopupNotice? {
+         activePage?.blockedPopupNotice
+     }
+@@ -83,14 +75,6 @@ struct MobileSelectedPageActionPort {
+         activePage?.goForward()
+     }
+ 
+-    func goBack(to item: BrowserNavigationHistoryItem) {
+-        activePage?.goToHistory(item)
+-    }
+-
+-    func goForward(to item: BrowserNavigationHistoryItem) {
+-        activePage?.goToHistory(item)
+-    }
+-
+     func reloadOrStop() {
+         activePage?.reloadOrStop()
+     }
+diff --git a/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift b/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift
+index 6feb647d..15c8d929 100644
+--- a/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift
++++ b/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift
+@@ -159,6 +159,17 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
+         content?.model.openSettings()
+     }
+ 
++    // MARK: - Actions - Library
++
++    func showRestoredTab(_ value: ShowRestoredTab) {
++        guard browser.selectedSpaceID == value.spaceID else { return }
++        content?.selectTab(value.tabID)
++    }
++
++    func openDownload(_ id: UUID, in destination: DownloadDestination) {
++        pages.openDownload(id, in: destination)
++    }
++
+     // MARK: - Actions - Page
+ 
+     /// Shows the tab again, whose page comes back at where it was.
+diff --git a/CrestMobile/Features/Layout/Components/MobileLayoutHistoryButton.swift b/CrestMobile/Features/Layout/Components/MobileLayoutHistoryButton.swift
+index fe662982..b643ba4e 100644
+--- a/CrestMobile/Features/Layout/Components/MobileLayoutHistoryButton.swift
++++ b/CrestMobile/Features/Layout/Components/MobileLayoutHistoryButton.swift
+@@ -51,11 +51,8 @@ struct MobileLayoutHistoryButton: View {
+     @ViewBuilder private func menu(
+         _ direction: BrowserSidebarNavigationControl, _ port: BrowserSidebarNavigationPort
+     ) -> some View {
+-        BrowserNavigationHistoryMenu(
+-            items: direction.history(port), emptyTitle: direction.emptyHistoryTitle,
+-            action: { direction.navigateToItem(port, $0) }, showFullHistory: port.showHistory
+-        )
+-        .tint(.primary)
++        BrowserNavigationHistoryMenu(direction: direction, port: port)
++            .tint(.primary)
+         MobileLayoutMenuEnding(context: context)
+     }
+ }
+diff --git a/CrestMobile/Features/Layout/Components/MobileLayoutLibraryButton.swift b/CrestMobile/Features/Layout/Components/MobileLayoutLibraryButton.swift
+index 0bd2c333..803ef4f4 100644
+--- a/CrestMobile/Features/Layout/Components/MobileLayoutLibraryButton.swift
++++ b/CrestMobile/Features/Layout/Components/MobileLayoutLibraryButton.swift
+@@ -15,10 +15,9 @@ struct MobileLayoutLibraryButton: View {
+             let profileID = context.browser.shownSpace?.profileID
+             let downloads = profileID.map { context.pages.downloadCenter.items(for: $0) } ?? []
+             MobileSpaceLibraryButton(
+-                isOpen: context.libraryIsOpen, downloads: downloads,
++                browser: context.browser, isOpen: context.libraryIsOpen, downloads: downloads,
+                 newDownloads: profileID.map { context.pages.downloadCenter.unacknowledgedItems(for: $0) } ?? [],
+                 badgeColor: downloads.badgeTint(otherwise: context.accent), toggle: context.toggleLibrary,
+-                open: context.openLibraryList,
+                 recordFrame: context.model.navigation.utilityPresentation.recordTriggerFrame,
+                 ending: MobileLayoutMenuEnding(context: context)
+             )
+diff --git a/CrestMobile/Features/Layout/Models/MobileLayoutPieceContext.swift b/CrestMobile/Features/Layout/Models/MobileLayoutPieceContext.swift
+index 5ed7268d..b444bf7a 100644
+--- a/CrestMobile/Features/Layout/Models/MobileLayoutPieceContext.swift
++++ b/CrestMobile/Features/Layout/Models/MobileLayoutPieceContext.swift
+@@ -79,7 +79,9 @@ struct MobileLayoutPieceContext {
+     }
+ 
+     var navigationPort: BrowserSidebarNavigationPort {
+-        BrowserSidebarNavigationPort(pageActions: pageActions) { [openLibraryList] in openLibraryList(.history) }
++        BrowserSidebarNavigationPort(pageActions: pageActions, browser: browser) { [openLibraryList] in
++            openLibraryList(.history)
++        }
+     }
+ 
+     /// The end of the window's top edge that holds its own buttons, which the
+diff --git a/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift b/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
+index ccfa86f8..33d19597 100644
+--- a/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
++++ b/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
+@@ -3,17 +3,12 @@ import SwiftUI
+ /// iPadOS and iPhone keep a history control's menu as a SwiftUI context menu,
+ /// which UIKit presents from a long press or a secondary click.
+ struct BrowserPlatformNavigationHistoryMenuModifier: ViewModifier {
+-    /// The entries the menu lists, nearest first.
+-    let items: () -> [BrowserNavigationHistoryItem]
+-    let emptyTitle: LocalizedStringResource
+-    let choose: (BrowserNavigationHistoryItem) -> Void
+-    let showFullHistory: () -> Void
++    let direction: BrowserSidebarNavigationControl
++    let port: BrowserSidebarNavigationPort
+ 
+     func body(content: Content) -> some View {
+         content.contextMenu {
+-            BrowserNavigationHistoryMenu(
+-                items: items(), emptyTitle: emptyTitle, action: choose, showFullHistory: showFullHistory
+-            )
++            BrowserNavigationHistoryMenu(direction: direction, port: port)
+         }
+     }
+ }
+diff --git a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarSpaceSurface.swift b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarSpaceSurface.swift
+index 8c4e1c91..dfd390b8 100644
+--- a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarSpaceSurface.swift
++++ b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarSpaceSurface.swift
+@@ -27,9 +27,7 @@ struct MobileBrowserSidebarSpaceSurface: View {
+             if isLocked {
+                 BrowserSpaceAccessView(
+                     space: space,
+-                    spaces: configuration.context.availableSpaces,
+                     accessController: configuration.context.spaceAccess,
+-                    selectSpace: selectUnlockedSpace,
+                     presentation: .contentOverlay
+                 )
+             }
+@@ -49,12 +47,4 @@ struct MobileBrowserSidebarSpaceSurface: View {
+     private var spaceColorScheme: ColorScheme {
+         space.settings.paint.colorScheme(over: colorScheme)
+     }
+-
+-    private func selectUnlockedSpace(_ assignment: BrowserSpaceRuntimeAssignment) {
+-        guard
+-            let candidate = configuration.context.browser.spaceModel(matching: assignment),
+-            !configuration.context.spaceAccess.isLocked(candidate)
+-        else { return }
+-        configuration.context.selectSpace(assignment.spaceID)
+-    }
+ }
+diff --git a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarTopChrome.swift b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarTopChrome.swift
+index 755c7477..e627691f 100644
+--- a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarTopChrome.swift
++++ b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileBrowserSidebarContent/Components/MobileBrowserSidebarTopChrome.swift
+@@ -125,6 +125,7 @@ struct MobileBrowserSidebarTopChrome: View {
+     private var navigationPort: BrowserSidebarNavigationPort {
+         BrowserSidebarNavigationPort(
+             pageActions: selectedPageActions,
++            browser: configuration.context.browser,
+             showHistory: { [context = configuration.context] in
+                 guard let space = context.browser.shownSpace else { return }
+                 context.chromeActions.presentHistory?(BrowserSpaceRuntimeAssignment(space: space))
+diff --git a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceActionButtons.swift b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceActionButtons.swift
+index d4d92870..b8976136 100644
+--- a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceActionButtons.swift
++++ b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceActionButtons.swift
+@@ -35,12 +35,12 @@ struct MobileSpaceActionButtons: View {
+ 
+     private var libraryButton: some View {
+         MobileSpaceLibraryButton(
++            browser: browser,
+             isOpen: configuration.libraryIsOpen,
+             downloads: downloads,
+             newDownloads: newDownloads,
+             badgeColor: downloadBadgeColor,
+             toggle: configuration.toggleLibrary,
+-            open: configuration.openLibraryList,
+             recordFrame: configuration.recordLibraryButtonFrame
+         )
+     }
+diff --git a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceLibraryButton.swift b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceLibraryButton.swift
+index 28954bfd..6c0ffdc1 100644
+--- a/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceLibraryButton.swift
++++ b/CrestMobile/Features/Sidebar/MobileBrowserSidebar/Components/MobileSpaceActions/Components/MobileSpaceLibraryButton.swift
+@@ -6,22 +6,20 @@ import SwiftUI
+ ///
+ /// A badge counts downloads nobody has looked at, ringed while any runs, and
+ /// stays up with a download's arrow while one runs that has been seen. The
+-/// button bounces as a download lands. Held, it lists
+-/// the Library's views in its picker's order and opens the one chosen, as a
+-/// bar's back button lists history: a menu with a primary action, since a
+-/// bar item would turn a context menu into the menu a tap opens. All leads
++/// button bounces as a download lands. Held, it lists the Library's views, as
++/// the core lays them out for the device, the way a bar's back button lists
++/// history: a menu with a primary action, since a bar item would turn a context menu into the menu a tap opens. All leads
+ /// the list, so a bar that folds the button into its overflow menu, where
+ /// only the list is left, still opens the Library on everything.
+ struct MobileSpaceLibraryButton: View {
+     // MARK: - Variables
+ 
++    let browser: BrowserStore
+     let isOpen: Bool
+     let downloads: [DownloadState]
+     let newDownloads: [DownloadState]
+     let badgeColor: Color
+     let toggle: () -> Void
+-    /// Opens the Library on one of its views.
+-    let open: (BrowserUtilitySurface) -> Void
+     /// Reports where the button lies, so a finished download flies to it.
+     let recordFrame: (CGRect) -> Void
+     /// The rows the menu ends with where the button is a piece of the window's
+@@ -33,10 +31,8 @@ struct MobileSpaceLibraryButton: View {
+     var body: some View {
+         Menu {
+             Group {
+-                ForEach(BrowserUtilitySurface.libraryViews) { view in
+-                    Button(String(localized: view.libraryViewTitle), systemImage: view.systemImage) {
+-                        open(view)
+-                    }
++                if let space = browser.shownSpace {
++                    BrowserLibraryMenuRows(browser: browser, assignment: BrowserSpaceRuntimeAssignment(space: space))
+                 }
+                 if let ending { ending } else { MobileWindowCustomizeMenuRow() }
+             }
+@@ -90,9 +86,9 @@ struct MobileSpaceLibraryButton: View {
+             ForEach(states.indices, id: \.self) { index in
+                 let state = states[index]
+                 MobileSpaceLibraryButton(
+-                    isOpen: isOpen, downloads: state.downloads, newDownloads: state.new,
++                    browser: .preview(), isOpen: isOpen, downloads: state.downloads, newDownloads: state.new,
+                     badgeColor: state.downloads.badgeTint(otherwise: SpaceBranding.fallbackColor.color),
+-                    toggle: { isOpen.toggle() }, open: { _ in }, recordFrame: { _ in }
++                    toggle: { isOpen.toggle() }, recordFrame: { _ in }
+                 )
+             }
+         }
+diff --git a/CrestMobile/Features/Sidebar/Support/BrowserSidebarNavigationPort+PageActions.swift b/CrestMobile/Features/Sidebar/Support/BrowserSidebarNavigationPort+PageActions.swift
+index 40927ff0..54333b53 100644
+--- a/CrestMobile/Features/Sidebar/Support/BrowserSidebarNavigationPort+PageActions.swift
++++ b/CrestMobile/Features/Sidebar/Support/BrowserSidebarNavigationPort+PageActions.swift
+@@ -5,23 +5,22 @@ extension BrowserSidebarNavigationPort {
+     /// actions.
+     ///
+     /// The compact shell's page port serves the whole compact chrome, and the
+-    /// strip is only one of its readers. This narrows it to the eleven questions the strip
++    /// strip is only one of its readers. This narrows it to the few questions the strip
+     /// actually asks, so the shared strip never sees the rest.
+     ///
+     /// The actions are optional because the compact shell has no page at all
+     /// between tabs. Absent, every question answers the way an empty strip
+     /// needs it to.
+-    init(pageActions: MobileSelectedPageActionPort?, showHistory: @escaping () -> Void) {
++    init(pageActions: MobileSelectedPageActionPort?, browser: BrowserStore, showHistory: @escaping () -> Void) {
+         self.init(
+             canGoBack: { pageActions?.canGoBack == true },
+             canGoForward: { pageActions?.canGoForward == true },
+-            backHistory: { pageActions?.backHistory ?? [] },
+-            forwardHistory: { pageActions?.forwardHistory ?? [] },
++            historyMenu: { browser.historyMenu($0, of: pageActions?.activePage, in: browser.windowID) },
+             goBack: { pageActions?.goBack() },
+             goForward: { pageActions?.goForward() },
+-            goBackToHistoryItem: { item in pageActions?.goBack(to: item) },
+-            goForwardToHistoryItem: { item in
+-                pageActions?.goForward(to: item)
++            goToHistoryEntry: { entry in
++                guard pageActions?.activePage?.corePage.id == entry.pageID else { return }
++                browser.goToHistoryEntry(entry, in: browser.windowID)
+             },
+             showHistory: showHistory,
+             isLoading: { pageActions?.activePage?.live.isLoading == true },
+diff --git a/CrestMobile/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PageStore.swift b/CrestMobile/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PageStore.swift
+index 84cbab27..c5093100 100644
+--- a/CrestMobile/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PageStore.swift
++++ b/CrestMobile/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PageStore.swift
+@@ -5,8 +5,7 @@ extension BrowserSidebarUtilityCoordinator {
+     ///
+     /// The compact shell has one page and a navigation stack around it, so a
+     /// history entry is routed rather than opened in place and a restored tab
+-    /// goes through the shell's own selection. Finished files open in Quick
+-    /// Look or leave through the share sheet or the Files picker.
++    /// goes through the shell's own selection.
+     init(
+         browser: BrowserStore,
+         pages: MobileBrowserPageStore,
+@@ -20,10 +19,7 @@ extension BrowserSidebarUtilityCoordinator {
+             spaceAccess: spaceAccess,
+             platformActions: BrowserSidebarUtilityPlatformActions(
+                 openHistoryEntry: { url, _ in openURL(url) },
+-                selectRestoredTab: selectTab,
+-                openFinishedDownload: { item, destination in
+-                    pages.openDownload(item.id, in: destination)
+-                }
++                selectRestoredTab: selectTab
+             )
+         )
+     }
+diff --git a/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientOverlaySurface.swift b/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientOverlaySurface.swift
+index 7bbdada8..4f8ae6a9 100644
+--- a/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientOverlaySurface.swift
++++ b/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientOverlaySurface.swift
+@@ -9,7 +9,7 @@ struct MobileBrowserTransientOverlaySurface: View {
+         BrowserTransientOverlayContent(
+             requestID: model.request.id,
+             space: model.spaceModel,
+-            spaces: model.availableSpaceModels,
++            browser: model.browser,
+             spaceAccess: spaceAccess,
+             // The overlay is the whole screen here, so a Space disappearing
+             // under it leaves nothing to explain the loss against.
+diff --git a/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientUnlockedContent.swift b/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientUnlockedContent.swift
+index 18c2b69d..362394a5 100644
+--- a/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientUnlockedContent.swift
++++ b/CrestMobile/Features/TransientBrowsing/Components/MobileBrowserTransientUnlockedContent.swift
+@@ -26,7 +26,7 @@ struct MobileBrowserTransientUnlockedContent: View {
+         BrowserTransientSurface(
+             state: presentationState,
+             pageStatus: pageStatus,
+-            spaces: model.availableSpaceModels.map(\.identity),
++            browser: model.browser,
+             selectedSpaceID: model.request.spaceID,
+             vocabulary: model.request.overlayVocabulary,
+             actions: actions
+diff --git a/CrestMobile/Features/TransientBrowsing/Models/MobileBrowserTransientOverlayModel.swift b/CrestMobile/Features/TransientBrowsing/Models/MobileBrowserTransientOverlayModel.swift
+index f97e082b..f94031a8 100644
+--- a/CrestMobile/Features/TransientBrowsing/Models/MobileBrowserTransientOverlayModel.swift
++++ b/CrestMobile/Features/TransientBrowsing/Models/MobileBrowserTransientOverlayModel.swift
+@@ -49,12 +49,6 @@ final class MobileBrowserTransientOverlayModel {
+         browser.spaceModel(matching: request.spaceAssignment)
+     }
+ 
+-    /// The Spaces the overlay may move to or unlock: none being deleted, and
+-    /// none locked but its own.
+-    var availableSpaceModels: [SpaceModel] {
+-        browser.transientSpaces(forRequestIn: request.spaceID, isLocked: spaceAccess.isLocked)
+-    }
+-
+     var page: MobileBrowserPage? {
+         pageLease?.page
+     }
+diff --git a/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift b/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
+index 4a062f23..05b541cc 100644
+--- a/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
++++ b/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
+@@ -14,6 +14,8 @@ protocol ApplePlatformActionPerformer: AnyObject, PlatformActionPerformer {
+ 
+     /// The loaded page the core calls `id`, while the place shows it.
+     func page(_ id: UUID) -> BrowserPlatformPage?
++    /// Hands the finished file of the download `id` to `destination`.
++    func openDownload(_ id: UUID, in destination: DownloadDestination)
+     /// Says `notice` where the person asked.
+     func show(_ notice: BrowserNotice)
+ }
+@@ -110,6 +112,16 @@ extension ApplePlatformActionPerformer {
+     }
+ }
+ 
++// MARK: - Actions - Downloads
++
++extension ApplePlatformActionPerformer {
++    func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles) { openDownload(value.downloadID, in: .files) }
++    func beginDownloadShare(_ value: BeginDownloadShare) { openDownload(value.downloadID, in: .share) }
++    func openDownloadFile(_ value: OpenDownloadFile) { openDownload(value.downloadID, in: .open) }
++    func revealDownloadInFolder(_ value: RevealDownloadInFolder) { openDownload(value.downloadID, in: .revealInFinder) }
++    func showDownloadPreview(_ value: ShowDownloadPreview) { openDownload(value.downloadID, in: .quickLook) }
++}
++
+ // MARK: - Actions - Picking
+ 
+ extension ApplePlatformActionPerformer {
+@@ -143,6 +155,12 @@ extension ApplePlatformActionPerformer {
+     /// `BrowserSpaceHeaderActionsMenu` does these on the sidebar it is in.
+     func showPasswords(_ value: ShowPasswords) {}
+     func tidyOpenTabs(_ value: TidyOpenTabs) {}
++    /// `BrowserSidebarBackgroundInteractionView` does these on the sidebar it is
++    /// in.
++    func beginSpaceRename(_ value: BeginSpaceRename) {}
++    func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
++    /// `BrowserLibraryRowMenu` filters the list it is in.
++    func chooseUtilityFilter(_ value: ChooseUtilityFilter) {}
+ }
+ 
+ // MARK: - Actions - What the window's own parts follow
+@@ -169,35 +187,27 @@ extension ApplePlatformActionPerformer {
+ // for these. Windows and Linux show those; the Mac, iPhone and iPad draw
+ // their own, which do the work where they are.
+ extension ApplePlatformActionPerformer {
+-    func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles) { neverAsked(value) }
+-    func beginDownloadShare(_ value: BeginDownloadShare) { neverAsked(value) }
+     func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) { neverAsked(value) }
+-    func beginSpaceRename(_ value: BeginSpaceRename) { neverAsked(value) }
+     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
+-    func chooseUtilityFilter(_ value: ChooseUtilityFilter) { neverAsked(value) }
+     func confirmDeleteSpace(_ value: ConfirmDeleteSpace) { neverAsked(value) }
+     func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) { neverAsked(value) }
+     func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) { neverAsked(value) }
+     func confirmRemoveExtension(_ value: ConfirmRemoveExtension) { neverAsked(value) }
+     func confirmSeparateSpace(_ value: ConfirmSeparateSpace) { neverAsked(value) }
+     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
+-    func openDownloadFile(_ value: OpenDownloadFile) { neverAsked(value) }
+     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
+     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
+     func openLinkInPeek(_ value: OpenLinkInPeek) { neverAsked(value) }
+-    func openSpaceAppearance(_ value: OpenSpaceAppearance) { neverAsked(value) }
+     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
+     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
+     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }
+     func presentSetup(_ value: PresentSetup) { neverAsked(value) }
+     func promotePeekToSpace(_ value: PromotePeekToSpace) { neverAsked(value) }
+     func refreshExtensionActions(_ value: RefreshExtensionActions) { neverAsked(value) }
+-    func revealDownloadInFolder(_ value: RevealDownloadInFolder) { neverAsked(value) }
+     func savePortraitCapture(_ value: SavePortraitCapture) { neverAsked(value) }
+     func selectDeveloperViewport(_ value: SelectDeveloperViewport) { neverAsked(value) }
+     func showAbout(_ value: ShowAbout) { neverAsked(value) }
+     func showArtworkCredits(_ value: ShowArtworkCredits) { neverAsked(value) }
+-    func showDownloadPreview(_ value: ShowDownloadPreview) { neverAsked(value) }
+     func showWebInspectorPanel(_ value: ShowWebInspectorPanel) { neverAsked(value) }
+     func translateHostPage(_ value: TranslateHostPage) { neverAsked(value) }
+     func verifySpaceProtection(_ value: VerifySpaceProtection) { neverAsked(value) }
+diff --git a/CrestShared/Application/BrowserStore/BrowserStore+History.swift b/CrestShared/Application/BrowserStore/BrowserStore+History.swift
+index 99b7a551..1d5d93d8 100644
+--- a/CrestShared/Application/BrowserStore/BrowserStore+History.swift
++++ b/CrestShared/Application/BrowserStore/BrowserStore+History.swift
+@@ -101,19 +101,6 @@ extension BrowserStore {
+                 tabID: id))
+     }
+ 
+-    /// Reopens the tabs one incoming merge closed. The core checks the
+-    /// row and the number the menu offered again before restoring anything.
+-    func restoreSyncedTabs(_ restore: SyncedTabRestore, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+-        guard let space = spaceModel(matching: assignment),
+-            selectedSpaceID == assignment.spaceID,
+-            space.archive.contains(tabID: restore.tabID)
+-        else { return false }
+-        return sendRecords(
+-            RestoreSyncedTabs(
+-                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
+-                restore: restore))
+-    }
+-
+     /// Runs a history, archive or retention intent from this window, and
+     /// answers whether it changed the session.
+     @discardableResult
+diff --git a/CrestShared/Application/BrowserStore/BrowserStore+HistoryMenus.swift b/CrestShared/Application/BrowserStore/BrowserStore+HistoryMenus.swift
+new file mode 100644
+index 00000000..8e381bfb
+--- /dev/null
++++ b/CrestShared/Application/BrowserStore/BrowserStore+HistoryMenus.swift
+@@ -0,0 +1,23 @@
++import Foundation
++
++/// The menus of a page's back and forward controls, which the core lays out.
++extension BrowserStore {
++    // MARK: - Actions - Reading
++
++    /// The menu of the pages `direction` of `page`, or of no page, in the
++    /// browser window `windowID`, or outside any.
++    func historyMenu(
++        _ direction: HistoryMenuDirection, of page: BrowserPlatformPage?, in windowID: UUID?
++    ) -> [MenuRow] {
++        let menu = NavigationHistoryMenu(windowID: windowID, pageID: page?.corePage.id, direction: direction)
++        return (try? core.query(menu).rows) ?? []
++    }
++
++    // MARK: - Actions - Choosing
++
++    /// Takes the page `entry` belongs to there.
++    func goToHistoryEntry(_ entry: HistoryEntryChoice, in windowID: UUID?) {
++        let context = CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false)
++        _ = try? core.send(ChooseMenuEntry(choice: .historyEntryChoice(entry), context: context, surface: nil))
++    }
++}
+diff --git a/CrestShared/Application/BrowserStore/BrowserStore+MenuChoices.swift b/CrestShared/Application/BrowserStore/BrowserStore+MenuChoices.swift
+index 6fceafb5..a2ae8dc2 100644
+--- a/CrestShared/Application/BrowserStore/BrowserStore+MenuChoices.swift
++++ b/CrestShared/Application/BrowserStore/BrowserStore+MenuChoices.swift
+@@ -8,7 +8,8 @@ extension BrowserStore {
+     /// Runs the row `choice` on the Space `assignment` names, over the
+     /// selection as it stands, and prepares the pages of the copies it made.
+     /// Answers what the core asked of the platform before this returned; a
+-    /// row that closes tabs goes on later once their pages answered.
++    /// row that closes tabs goes on later once their pages answered. A row that
++    /// put a Space in a group says once what other devices need.
+     @discardableResult
+     func choose(
+         _ choice: MenuChoice, matching assignment: BrowserSpaceRuntimeAssignment,
+@@ -20,7 +21,10 @@ extension BrowserStore {
+             selectionRevision: tabMultiSelection.interactionRevision,
+             folderTitles: NewFolderTitles(folder: Self.newFolderTitle, group: Self.newGroupTitle),
+             fromKeys: false)
+-        return run(ChooseMenuEntry(choice: choice, context: context, surface: surface), in: space)
++        let subSpaces = spaceModels.filter(isSubSpace).count
++        let requested = run(ChooseMenuEntry(choice: choice, context: context, surface: surface), in: space)
++        if spaceModels.filter(isSubSpace).count > subSpaces { BrowserSpaceGroupUpdateNotice.showIfDue() }
++        return requested
+     }
+ 
+     /// Runs `command` in this window through the core, behind what `inFront`
+diff --git a/CrestShared/Application/BrowserStore/BrowserStore+Spaces.swift b/CrestShared/Application/BrowserStore/BrowserStore+Spaces.swift
+index 0a2efc0b..1ea9b86a 100644
+--- a/CrestShared/Application/BrowserStore/BrowserStore+Spaces.swift
++++ b/CrestShared/Application/BrowserStore/BrowserStore+Spaces.swift
+@@ -284,15 +284,6 @@ extension BrowserStore {
+         }
+     }
+ 
+-    /// Collapses every open folder of the Space, however deep, as the core's
+-    /// rule says; groups keep their state and every tab stays where it is.
+-    @discardableResult
+-    func collapseAllFolders(matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+-        guard spaceModel(matching: assignment) != nil else { return false }
+-        return family.send(
+-            CollapseAllFolders(workspaceID: family.workspaceID, spaceID: assignment.spaceID), from: self)
+-    }
+-
+     /// Deletes a folder and everything inside it, its tabs into the archive.
+     @discardableResult
+     func deleteFolderAndContents(_ folderID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+diff --git a/CrestShared/DesignSystem/Components/CoreMenu/CoreMenu.swift b/CrestShared/DesignSystem/Components/CoreMenu/CoreMenu.swift
+index 4cd97535..f4eac883 100644
+--- a/CrestShared/DesignSystem/Components/CoreMenu/CoreMenu.swift
++++ b/CrestShared/DesignSystem/Components/CoreMenu/CoreMenu.swift
+@@ -21,7 +21,7 @@ struct CoreMenu<Question: Query, Face: View>: View where Question.Answer == Menu
+ 
+     var body: some View {
+         Menu {
+-            CoreMenuAnswer(
++            CoreMenuContent(
+                 browser: browser, assignment: assignment, surface: surface, follow: follow, question: question)
+         } label: {
+             face()
+@@ -29,15 +29,19 @@ struct CoreMenu<Question: Query, Face: View>: View where Question.Answer == Menu
+     }
+ }
+ 
+-/// The rows of the open menu. They are a view of their own so that the core is
+-/// asked as the menu opens, not whenever its button is drawn.
+-private struct CoreMenuAnswer<Question: Query>: View where Question.Answer == MenuAnswer {
++/// The rows of an open menu the core lays out for one Space, in a `Menu` or a
++/// `contextMenu`. They are a view of their own so that the core is asked as the
++/// menu opens, not whenever what it opens from is drawn.
++struct CoreMenuContent<Question: Query>: View where Question.Answer == MenuAnswer {
+     // MARK: - Variables
+ 
+     let browser: BrowserStore
++    /// The Space the menu was drawn for, so a row can never act on another.
+     let assignment: BrowserSpaceRuntimeAssignment
+-    let surface: SidebarMenuSurface
+-    let follow: (PlatformAction) -> Void
++    /// What the core leaves out or dims because this surface can't do it.
++    var surface: SidebarMenuSurface?
++    /// Does what only the view with the menu can of what a row asks for.
++    var follow: (PlatformAction) -> Void = { _ in }
+     let question: (CommandContext) -> Question
+ 
+     @Environment(\.browserCommandRunner) private var commands
+diff --git a/CrestShared/Features/Settings/BrowserSpaceAccessView.swift b/CrestShared/Features/Settings/BrowserSpaceAccessView.swift
+index dfb49744..aaee2ffd 100644
+--- a/CrestShared/Features/Settings/BrowserSpaceAccessView.swift
++++ b/CrestShared/Features/Settings/BrowserSpaceAccessView.swift
+@@ -2,24 +2,24 @@ import SwiftUI
+ 
+ struct BrowserSpaceAccessView: View {
+     let space: BrowserSpaceIdentity
+-    let spaces: [BrowserSpaceIdentity]
+     let accessController: BrowserSpaceAccessController
+-    let selectSpace: (BrowserSpaceRuntimeAssignment) -> Void
+-    var presentation: BrowserSpaceAccessPresentation = .standalone
++    let presentation: BrowserSpaceAccessPresentation
++    /// The other Spaces a Peek or Quick Window may go to, or nil in a window,
++    /// whose sidebar switches Spaces.
++    let otherSpaces: BrowserTransientSpaceMenuRows?
+ 
+     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+ 
+     init(
+-        space: SpaceModel, spaces: [SpaceModel], accessController: BrowserSpaceAccessController,
+-        selectSpace: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
+-        presentation: BrowserSpaceAccessPresentation = .standalone
++        space: SpaceModel, accessController: BrowserSpaceAccessController,
++        presentation: BrowserSpaceAccessPresentation = .standalone,
++        otherSpaces: BrowserTransientSpaceMenuRows? = nil
+     ) {
+         self.space = BrowserSpaceIdentity(space: space)
+-        self.spaces = spaces.map(BrowserSpaceIdentity.init(space:))
+         self.accessController = accessController
+-        self.selectSpace = selectSpace
+         self.presentation = presentation
++        self.otherSpaces = otherSpaces
+     }
+ 
+     var body: some View {
+@@ -105,16 +105,9 @@ struct BrowserSpaceAccessView: View {
+                 .multilineTextAlignment(.center)
+                 .fixedSize(horizontal: false, vertical: true)
+ 
+-                if presentation.showsSpaceMenu, spaces.count > 1 {
++                if let otherSpaces, !otherSpaces.rows.isEmpty {
+                     Menu {
+-                        ForEach(spaces.filter { $0.id != space.id }) { candidate in
+-                            Button {
+-                                selectSpace(candidate.assignment)
+-                            } label: {
+-                                BrowserSpaceIdentityLabel(identity: candidate)
+-                            }
+-                        }
+-                        .crestMenuActionLabelStyle()
++                        otherSpaces
+                     } label: {
+                         Label("Switch Space", systemImage: "square.grid.2x2")
+                     }
+diff --git a/CrestShared/Features/Settings/Models/BrowserSpaceAccessPresentation.swift b/CrestShared/Features/Settings/Models/BrowserSpaceAccessPresentation.swift
+index 0dcbb7c2..77b2b0a8 100644
+--- a/CrestShared/Features/Settings/Models/BrowserSpaceAccessPresentation.swift
++++ b/CrestShared/Features/Settings/Models/BrowserSpaceAccessPresentation.swift
+@@ -3,8 +3,4 @@ import SwiftUI
+ enum BrowserSpaceAccessPresentation: Equatable {
+     case standalone
+     case contentOverlay
+-
+-    var showsSpaceMenu: Bool {
+-        self == .standalone
+-    }
+ }
+diff --git a/CrestShared/Features/Sidebar/BrowserSidebar/Support/BrowserSidebarPreviewFixture.swift b/CrestShared/Features/Sidebar/BrowserSidebar/Support/BrowserSidebarPreviewFixture.swift
+index 2ea13281..1180de74 100644
+--- a/CrestShared/Features/Sidebar/BrowserSidebar/Support/BrowserSidebarPreviewFixture.swift
++++ b/CrestShared/Features/Sidebar/BrowserSidebar/Support/BrowserSidebarPreviewFixture.swift
+@@ -110,8 +110,7 @@ enum BrowserSidebarPreviewFixture {
+             spaceAccess: spaceAccess,
+             platformActions: BrowserSidebarUtilityPlatformActions(
+                 openHistoryEntry: { _, _ in },
+-                selectRestoredTab: { _ in },
+-                openFinishedDownload: { _, _ in }
++                selectRestoredTab: { _ in }
+             )
+         )
+     }
+@@ -122,7 +121,7 @@ enum BrowserSidebarPreviewFixture {
+             presentSpaceSettings: { _ in },
+             presentHistory: { _ in },
+             presentPasswords: {},
+-            createSpace: {}
++            presentNewSpace: { _ in }
+         )
+     }
+ 
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift b/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
+index 6b0fffe2..3d6e3d6c 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
+@@ -43,7 +43,9 @@ struct BrowserSidebarMenuHost {
+ 
+     /// What the core leaves out or dims because this surface can't do it.
+     var surface: SidebarMenuSurface {
+-        SidebarMenuSurface(selectsItems: allowsMultiSelection, picksByTapping: picksByTapping, opensTabs: true)
++        SidebarMenuSurface(
++            selectsItems: allowsMultiSelection, picksByTapping: picksByTapping, opensTabs: true,
++            customizesLayout: true)
+     }
+ 
+     /// The menu of `subject`, or of the window's selection while it holds it.
+@@ -79,11 +81,12 @@ struct BrowserSidebarMenuHost {
+ }
+ 
+ extension MenuChoice {
+-    /// The Space the choice moves a tab, folder or selection to, or nil for a
+-    /// choice that names none.
++    /// The Space the choice moves a tab, folder, selection or page to, or nil
++    /// for a choice that names none.
+     var destinationSpaceID: UUID? {
+         switch self {
+         case .folderToSpaceChoice(let choice): choice.destinationSpaceID
++        case .peekDestinationChoice(let choice): choice.spaceID
+         case .selectionToSpaceChoice(let choice): choice.destinationSpaceID
+         case .tabToSpaceChoice(let choice): choice.destinationSpaceID
+         default: nil
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Components/BrowserSidebarNavigationHistoryControl.swift b/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Components/BrowserSidebarNavigationHistoryControl.swift
+index 2797cd4f..57a2078f 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Components/BrowserSidebarNavigationHistoryControl.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Components/BrowserSidebarNavigationHistoryControl.swift
+@@ -15,21 +15,10 @@ struct BrowserSidebarNavigationHistoryControl: View {
+         .accessibilityIdentifier(direction.accessibilityIdentifier)
+         .disabled(!direction.isAvailable(port))
+         .commandHelp(direction.command)
+-        .modifier(
+-            BrowserPlatformNavigationHistoryMenuModifier(
+-                items: { direction.history(port) },
+-                emptyTitle: direction.emptyHistoryTitle,
+-                choose: navigate(to:),
+-                showFullHistory: port.showHistory
+-            )
+-        )
++        .modifier(BrowserPlatformNavigationHistoryMenuModifier(direction: direction, port: port))
+     }
+ 
+     private func navigate() {
+         direction.navigate(port)
+     }
+-
+-    private func navigate(to item: BrowserNavigationHistoryItem) {
+-        direction.navigateToItem(port, item)
+-    }
+ }
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Models/BrowserSidebarNavigationControl.swift b/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Models/BrowserSidebarNavigationControl.swift
+index d96fffa1..05832f69 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Models/BrowserSidebarNavigationControl.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Models/BrowserSidebarNavigationControl.swift
+@@ -8,15 +8,12 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
+ 
+     static let back = BrowserSidebarNavigationControl(
+         name: "back", systemImage: "chevron.backward", accessibilityLabel: "Back",
+-        accessibilityIdentifier: "browser-back-control", command: .back, emptyHistoryTitle: "No Earlier Pages",
+-        isAvailable: { $0.canGoBack() }, history: { $0.backHistory() }, navigate: { $0.goBack() },
+-        navigateToItem: { $0.goBackToHistoryItem($1) })
++        accessibilityIdentifier: "browser-back-control", command: .back, menu: .back,
++        isAvailable: { $0.canGoBack() }, navigate: { $0.goBack() })
+     static let forward = BrowserSidebarNavigationControl(
+         name: "forward", systemImage: "chevron.forward", accessibilityLabel: "Forward",
+-        accessibilityIdentifier: "browser-forward-control", command: .forward,
+-        emptyHistoryTitle: "No Later Pages",
+-        isAvailable: { $0.canGoForward() }, history: { $0.forwardHistory() }, navigate: { $0.goForward() },
+-        navigateToItem: { $0.goForwardToHistoryItem($1) })
++        accessibilityIdentifier: "browser-forward-control", command: .forward, menu: .forward,
++        isAvailable: { $0.canGoForward() }, navigate: { $0.goForward() })
+ 
+     let name: String
+     let systemImage: String
+@@ -27,19 +24,14 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
+     /// shows.
+     let command: BrowserCommand
+ 
+-    let emptyHistoryTitle: LocalizedStringResource
++    /// Which of the core's history menus lists the pages in this direction.
++    let menu: HistoryMenuDirection
+ 
+     /// Whether there is anywhere to go in this direction.
+     let isAvailable: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Bool
+ 
+-    /// The pages in this direction, nearest first.
+-    let history: @MainActor @Sendable (BrowserSidebarNavigationPort) -> [BrowserNavigationHistoryItem]
+-
+     let navigate: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Void
+ 
+-    /// Jumps straight to one entry in this direction.
+-    let navigateToItem: @MainActor @Sendable (BrowserSidebarNavigationPort, BrowserNavigationHistoryItem) -> Void
+-
+     // MARK: - Actions - Identity
+ 
+     static func == (lhs: BrowserSidebarNavigationControl, rhs: BrowserSidebarNavigationControl) -> Bool {
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSpaceHeader/Components/BrowserSpaceHeaderActionsMenu.swift b/CrestShared/Features/Sidebar/Components/BrowserSpaceHeader/Components/BrowserSpaceHeaderActionsMenu.swift
+index de987c52..50562c61 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSpaceHeader/Components/BrowserSpaceHeaderActionsMenu.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSpaceHeader/Components/BrowserSpaceHeaderActionsMenu.swift
+@@ -21,7 +21,8 @@ struct BrowserSpaceHeaderActionsMenu: View {
+ 
+     private var surface: SidebarMenuSurface {
+         SidebarMenuSurface(
+-            selectsItems: true, picksByTapping: capabilities.picksByTapping, opensTabs: capabilities.opensNewTabs)
++            selectsItems: true, picksByTapping: capabilities.picksByTapping, opensTabs: capabilities.opensNewTabs,
++            customizesLayout: true)
+     }
+ 
+     // MARK: - Actions - Presentation
+diff --git a/CrestShared/Features/Sidebar/Services/BrowserSidebarChromeActions.swift b/CrestShared/Features/Sidebar/Services/BrowserSidebarChromeActions.swift
+index 10ab286a..59712dc3 100644
+--- a/CrestShared/Features/Sidebar/Services/BrowserSidebarChromeActions.swift
++++ b/CrestShared/Features/Sidebar/Services/BrowserSidebarChromeActions.swift
+@@ -15,19 +15,19 @@ struct BrowserSidebarChromeActions {
+     /// it and the reader reaches passwords through settings instead.
+     let presentPasswords: (() -> Void)?
+ 
+-    /// Adds a Space and opens it for editing. Absent where the sidebar offers
+-    /// no create affordance of its own.
+-    let createSpace: (() -> Void)?
++    /// Opens the settings of a Space just made, its name ready to type. Absent
++    /// where the sidebar makes none.
++    let presentNewSpace: ((BrowserSpaceRuntimeAssignment) -> Void)?
+ 
+     init(
+         presentSpaceSettings: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
+         presentHistory: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil,
+         presentPasswords: (() -> Void)? = nil,
+-        createSpace: (() -> Void)? = nil
++        presentNewSpace: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil
+     ) {
+         self.presentSpaceSettings = presentSpaceSettings
+         self.presentHistory = presentHistory
+         self.presentPasswords = presentPasswords
+-        self.createSpace = createSpace
++        self.presentNewSpace = presentNewSpace
+     }
+ }
+diff --git a/CrestShared/Features/Sidebar/Services/BrowserSidebarNavigationPort.swift b/CrestShared/Features/Sidebar/Services/BrowserSidebarNavigationPort.swift
+index 98fb2c84..7047e202 100644
+--- a/CrestShared/Features/Sidebar/Services/BrowserSidebarNavigationPort.swift
++++ b/CrestShared/Features/Sidebar/Services/BrowserSidebarNavigationPort.swift
+@@ -5,7 +5,7 @@ import Foundation
+ ///
+ /// The two shells reach different things — one drives a pool of windowed pages
+ /// through a session, the other a single compact page through its selected-page port
+-/// — but the back, forward, and reload controls only ever ask the same eleven
++/// — but the back, forward, and reload controls only ever ask the same few
+ /// questions. Those live here as closures rather than behind a protocol, for the
+ /// same reason `BrowserSidebarPageAccess` does: there is no third implementation
+ /// to swap in, only two concrete surfaces each shell binds in its own
+@@ -28,22 +28,15 @@ struct BrowserSidebarNavigationPort {
+     /// Whether there is anywhere to go forward to.
+     let canGoForward: () -> Bool
+ 
+-    /// The pages behind the current one, nearest first.
+-    let backHistory: () -> [BrowserNavigationHistoryItem]
+-
+-    /// The pages ahead of the current one, nearest first.
+-    let forwardHistory: () -> [BrowserNavigationHistoryItem]
++    /// The core's menu of the pages one way from the current one.
++    let historyMenu: (HistoryMenuDirection) -> [MenuRow]
+ 
+     let goBack: () -> Void
+ 
+     let goForward: () -> Void
+ 
+-    /// Jumps straight to one entry behind the current page. Spelled apart from
+-    /// `goBack` because a stored closure cannot be overloaded on its argument
+-    /// the way the two methods it binds are.
+-    let goBackToHistoryItem: (BrowserNavigationHistoryItem) -> Void
+-
+-    let goForwardToHistoryItem: (BrowserNavigationHistoryItem) -> Void
++    /// Goes to the page a history menu's row names.
++    let goToHistoryEntry: (HistoryEntryChoice) -> Void
+ 
+     /// Opens History, which keeps every visit the history menus leave out.
+     let showHistory: () -> Void
+@@ -71,4 +64,12 @@ struct BrowserSidebarNavigationPort {
+ 
+     /// Clears the site's cookies and storage, reloads it, and says how it went.
+     let clearCookiesAndReload: () async -> Void
++
++    // MARK: - Actions - History
++
++    /// Does what a history menu's row says: goes to its page, or opens
++    /// History, where this place shows it.
++    func choose(_ choice: MenuChoice) {
++        if case .historyEntryChoice(let entry) = choice { goToHistoryEntry(entry) } else { showHistory() }
++    }
+ }
+diff --git a/CrestShared/Features/Sidebar/Services/BrowserSidebarTabActions.swift b/CrestShared/Features/Sidebar/Services/BrowserSidebarTabActions.swift
+index 16619a19..381da2e9 100644
+--- a/CrestShared/Features/Sidebar/Services/BrowserSidebarTabActions.swift
++++ b/CrestShared/Features/Sidebar/Services/BrowserSidebarTabActions.swift
+@@ -122,20 +122,6 @@ struct BrowserSidebarTabActions {
+         syncPagesAfterMutation()
+     }
+ 
+-    /// Whether the actions may act on the Space and it has a folder open to
+-    /// collapse.
+-    var canCollapseAllFolders: Bool {
+-        actingSpace?.folders.models.contains(where: \.collapsesWithAll) == true
+-    }
+-
+-    /// Collapses every open folder of the Space, however deep, leaving its
+-    /// tabs be.
+-    @discardableResult
+-    func collapseAllFolders() -> Bool {
+-        actingSpace != nil
+-            && browser.collapseAllFolders(matching: assignment)
+-    }
+-
+     /// Routes an empty-background gesture through the host's existing New Tab
+     /// command. Recheck ownership when the gesture ends, after any Space change.
+     @discardableResult
+diff --git a/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityCoordinator.swift b/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityCoordinator.swift
+index 41fb6103..832ffe26 100644
+--- a/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityCoordinator.swift
++++ b/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityCoordinator.swift
+@@ -27,7 +27,6 @@ struct BrowserSidebarUtilityCoordinator {
+     var actions: BrowserUtilityListActions {
+         BrowserUtilityListActions(
+             restoreArchivedTab: restoreArchivedTab,
+-            restoreSyncedTabs: restoreSyncedTabs,
+             openHistoryEntry: openHistoryEntry,
+             openDownload: openDownload,
+             performDownloadAction: performDownloadAction
+@@ -54,17 +53,6 @@ struct BrowserSidebarUtilityCoordinator {
+         platformActions.selectRestoredTab(tabID)
+     }
+ 
+-    private func restoreSyncedTabs(
+-        _ restore: SyncedTabRestore,
+-        matching assignment: BrowserSpaceRuntimeAssignment
+-    ) {
+-        guard
+-            browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
+-            browser.restoreSyncedTabs(restore, matching: assignment)
+-        else { return }
+-        platformActions.selectRestoredTab(restore.tabID)
+-    }
+-
+     private func openHistoryEntry(
+         _ entry: HistoryEntryState,
+         matching assignment: BrowserSpaceRuntimeAssignment
+@@ -76,15 +64,16 @@ struct BrowserSidebarUtilityCoordinator {
+         platformActions.openHistoryEntry(url, assignment)
+     }
+ 
+-    /// Hands the finished file of the download `downloadID` to `destination`,
+-    /// while the shown Space's profile still holds it.
++    /// Has the core send the finished file of the download `downloadID` to
++    /// `destination`, unless the Space may not show it.
+     private func openDownload(
+         _ downloadID: UUID, in destination: DownloadDestination, matching assignment: BrowserSpaceRuntimeAssignment
+     ) {
+-        guard let space = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess),
+-            let download = downloadCenter.item(downloadID), download.profileID == space.profileID
+-        else { return }
+-        platformActions.openFinishedDownload(download, destination)
++        guard browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil else { return }
++        let choice = DownloadDestinationChoice(
++            workspaceID: browser.family.workspaceID, spaceID: assignment.spaceID, downloadID: downloadID,
++            destination: destination)
++        browser.choose(.downloadDestinationChoice(choice), matching: assignment)
+     }
+ 
+     /// Has the core carry `action` out on the download `downloadID`, unless
+diff --git a/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityPlatformActions.swift b/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityPlatformActions.swift
+index f44bd6ba..8b809c2f 100644
+--- a/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityPlatformActions.swift
++++ b/CrestShared/Features/Sidebar/Services/BrowserSidebarUtilityPlatformActions.swift
+@@ -5,9 +5,8 @@ import Foundation
+ /// The guards, a download row's own actions, and the acknowledge and items
+ /// plumbing are the same on both sides and stay in
+ /// `BrowserSidebarUtilityCoordinator`. What differs is only where a page ends
+-/// up: the windowed shell opens a tab in place and hands finished files to
+-/// Finder, while the compact shell routes a URL through its navigation and
+-/// hands files to the share sheet. Those arrive here as closures rather than
++/// up: the windowed shell opens a tab in place, while the compact shell routes
++/// a URL through its navigation. Those arrive here as closures rather than
+ /// behind a protocol, since there is no third shell to swap in, only two
+ /// bindings each platform makes in its own extension.
+ ///
+@@ -23,8 +22,4 @@ struct BrowserSidebarUtilityPlatformActions {
+ 
+     /// Brings a tab the coordinator just pulled out of the archive on screen.
+     let selectRestoredTab: (UUID) -> Void
+-
+-    /// Hands a finished download to the destination the reader picked. Each
+-    /// shell checks that the file is really there in its own way.
+-    let openFinishedDownload: (DownloadState, DownloadDestination) -> Void
+ }
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift
+index e8772b8d..38c63ed6 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift
+@@ -17,7 +17,7 @@ struct BrowserPeekActionBar: View {
+ 
+     // MARK: - Variables
+ 
+-    let spaces: [BrowserSpaceIdentity]
++    let browser: BrowserStore
+     let selectedSpaceID: UUID
+     let closeAccessibilityLabel: LocalizedStringResource
+     let dismiss: () -> Void
+@@ -36,7 +36,7 @@ struct BrowserPeekActionBar: View {
+                 )
+ 
+                 BrowserPeekDestinationControl(
+-                    spaces: spaces,
++                    browser: browser,
+                     selectedSpaceID: selectedSpaceID,
+                     openInSpace: openInSpace
+                 )
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationControl.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationControl.swift
+index 0af5cc81..5bc570ea 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationControl.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationControl.swift
+@@ -9,13 +9,13 @@ struct BrowserPeekDestinationControl: View {
+ 
+     // MARK: - Variables
+ 
+-    let spaces: [BrowserSpaceIdentity]
++    let browser: BrowserStore
+     let selectedSpaceID: UUID
+     var style = BrowserPeekControlStyle.actionBar
+     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
+ 
+     private var selectedSpace: BrowserSpaceIdentity? {
+-        spaces.first { $0.id == selectedSpaceID }
++        browser.spaceModel(selectedSpaceID)?.identity
+     }
+ 
+     private var spaceTint: Color {
+@@ -40,7 +40,7 @@ struct BrowserPeekDestinationControl: View {
+                 .accessibilityHidden(true)
+ 
+             BrowserPeekDestinationMenu(
+-                spaces: spaces,
++                browser: browser,
+                 selectedSpace: selectedSpace,
+                 style: style,
+                 openInSpace: openInSpace
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationMenu.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationMenu.swift
+index 1470077a..60c41940 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationMenu.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/Components/BrowserPeekDestinationMenu.swift
+@@ -3,24 +3,14 @@ import SwiftUI
+ struct BrowserPeekDestinationMenu: View {
+     // MARK: - Variables
+ 
+-    let spaces: [BrowserSpaceIdentity]
++    let browser: BrowserStore
+     let selectedSpace: BrowserSpaceIdentity?
+     var style = BrowserPeekControlStyle.actionBar
+     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
+ 
+     var body: some View {
+         Menu {
+-            ForEach(spaces) { candidate in
+-                Button {
+-                    openInSpace(candidate.assignment)
+-                } label: {
+-                    BrowserSpaceIdentityLabel(
+-                        identity: candidate,
+-                        title: candidate.name
+-                    )
+-                }
+-            }
+-            .crestMenuActionLabelStyle()
++            BrowserTransientSpaceMenuRows(browser: browser, select: openInSpace)
+         } label: {
+             Image(systemName: "chevron.down")
+                 .font(.caption2.weight(.semibold))
+@@ -39,7 +29,8 @@ struct BrowserPeekDestinationMenu: View {
+ 
+ #if DEBUG
+     #Preview("Component") {
+-        let spaces = SpaceModel.previewSpaces.map(\.identity)
+-        BrowserPeekDestinationMenu(spaces: spaces, selectedSpace: spaces[0], openInSpace: { _ in }).padding()
++        let browser = BrowserStore.preview()
++        BrowserPeekDestinationMenu(browser: browser, selectedSpace: browser.shownSpace?.identity, openInSpace: { _ in })
++            .padding()
+     }
+ #endif
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientOverlayContent.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientOverlayContent.swift
+index b0f0a5e6..98ed87eb 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientOverlayContent.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientOverlayContent.swift
+@@ -10,7 +10,7 @@ import SwiftUI
+ struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
+     let requestID: UUID
+     let space: SpaceModel?
+-    let spaces: [SpaceModel]
++    let browser: BrowserStore
+     let spaceAccess: BrowserSpaceAccessController
+     let unavailableSpacePresentation: BrowserTransientUnavailableSpacePresentation
+     let selectSpace: (BrowserSpaceRuntimeAssignment) -> Void
+@@ -20,7 +20,7 @@ struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
+     init(
+         requestID: UUID,
+         space: SpaceModel?,
+-        spaces: [SpaceModel],
++        browser: BrowserStore,
+         spaceAccess: BrowserSpaceAccessController,
+         unavailableSpacePresentation: BrowserTransientUnavailableSpacePresentation,
+         selectSpace: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
+@@ -29,7 +29,7 @@ struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
+     ) {
+         self.requestID = requestID
+         self.space = space
+-        self.spaces = spaces
++        self.browser = browser
+         self.spaceAccess = spaceAccess
+         self.unavailableSpacePresentation = unavailableSpacePresentation
+         self.selectSpace = selectSpace
+@@ -42,9 +42,8 @@ struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
+             if spaceAccess.isLocked(space) {
+                 BrowserSpaceAccessView(
+                     space: space,
+-                    spaces: spaces,
+                     accessController: spaceAccess,
+-                    selectSpace: selectSpace
++                    otherSpaces: BrowserTransientSpaceMenuRows(browser: browser, select: selectSpace)
+                 )
+             } else {
+                 unlockedContent
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSpaceMenuRows.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSpaceMenuRows.swift
+new file mode 100644
+index 00000000..9c990f59
+--- /dev/null
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSpaceMenuRows.swift
+@@ -0,0 +1,35 @@
++import SwiftUI
++
++/// The Spaces a Peek or Quick Window may go to, as the core lists them: every
++/// unlocked one that stays. What holds the page takes it to the one chosen,
++/// since the page is its own.
++struct BrowserTransientSpaceMenuRows: View {
++    // MARK: - Variables
++
++    let browser: BrowserStore
++    let select: (BrowserSpaceRuntimeAssignment) -> Void
++
++    /// The core's answer is a value, so the menu observes the session it was
++    /// made from.
++    var rows: [MenuRow] {
++        _ = browser.sessionRevision
++        return (try? browser.core.query(PeekDestinationMenu(workspaceID: browser.family.workspaceID)).rows) ?? []
++    }
++
++    // MARK: - Actions - Presentation
++
++    var body: some View {
++        CoreMenuRows(
++            rows: rows, space: { space(of: $0)?.identity },
++            choose: { choice in
++                guard let space = space(of: choice) else { return }
++                select(BrowserSpaceRuntimeAssignment(space: space))
++            })
++    }
++
++    // MARK: - Actions - Reading
++
++    private func space(of choice: MenuChoice) -> SpaceModel? {
++        choice.destinationSpaceID.flatMap(browser.spaceModel)
++    }
++}
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
+index 166c49af..93323932 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
+@@ -5,7 +5,7 @@ import SwiftUI
+ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: BrowserTransientStage>: View {
+     let state: BrowserTransientPresentationState
+     let pageStatus: BrowserTransientPageStatus
+-    let spaces: [BrowserSpaceIdentity]
++    let browser: BrowserStore
+     let selectedSpaceID: UUID
+     let vocabulary: BrowserTransientOverlayVocabulary
+     let actions: BrowserTransientCardActions
+@@ -50,7 +50,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: Br
+                 BrowserTransientCardStack(
+                     state: state,
+                     pageStatus: pageStatus,
+-                    spaces: spaces,
++                    browser: browser,
+                     selectedSpaceID: selectedSpaceID,
+                     vocabulary: vocabulary,
+                     availableSize: proxy.size,
+@@ -84,7 +84,7 @@ extension BrowserTransientSurface where Stage == BrowserTransientSwiftUIStage {
+     init(
+         state: BrowserTransientPresentationState,
+         pageStatus: BrowserTransientPageStatus,
+-        spaces: [BrowserSpaceIdentity],
++        browser: BrowserStore,
+         selectedSpaceID: UUID,
+         vocabulary: BrowserTransientOverlayVocabulary,
+         actions: BrowserTransientCardActions,
+@@ -92,7 +92,7 @@ extension BrowserTransientSurface where Stage == BrowserTransientSwiftUIStage {
+         @ViewBuilder linkMenuAnchor: @escaping (BrowserPeekLinkMenuPresentation) -> LinkMenuAnchor
+     ) {
+         self.init(
+-            state: state, pageStatus: pageStatus, spaces: spaces, selectedSpaceID: selectedSpaceID,
++            state: state, pageStatus: pageStatus, browser: browser, selectedSpaceID: selectedSpaceID,
+             vocabulary: vocabulary, actions: actions, stage: BrowserTransientSwiftUIStage(), webContent: webContent,
+             linkMenuAnchor: linkMenuAnchor)
+     }
+@@ -103,7 +103,7 @@ extension BrowserTransientSurface where LinkMenuAnchor == EmptyView {
+     init(
+         state: BrowserTransientPresentationState,
+         pageStatus: BrowserTransientPageStatus,
+-        spaces: [BrowserSpaceIdentity],
++        browser: BrowserStore,
+         selectedSpaceID: UUID,
+         vocabulary: BrowserTransientOverlayVocabulary,
+         actions: BrowserTransientCardActions,
+@@ -111,7 +111,7 @@ extension BrowserTransientSurface where LinkMenuAnchor == EmptyView {
+         @ViewBuilder webContent: @escaping () -> WebContent
+     ) {
+         self.init(
+-            state: state, pageStatus: pageStatus, spaces: spaces, selectedSpaceID: selectedSpaceID,
++            state: state, pageStatus: pageStatus, browser: browser, selectedSpaceID: selectedSpaceID,
+             vocabulary: vocabulary, actions: actions, stage: stage, webContent: webContent,
+             linkMenuAnchor: { _ in EmptyView() })
+     }
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/Components/BrowserTransientCardStack.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/Components/BrowserTransientCardStack.swift
+index 53d6fdba..ba8062d2 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/Components/BrowserTransientCardStack.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/Components/BrowserTransientCardStack.swift
+@@ -23,7 +23,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage:
+ 
+     let state: BrowserTransientPresentationState
+     let pageStatus: BrowserTransientPageStatus
+-    let spaces: [BrowserSpaceIdentity]
++    let browser: BrowserStore
+     let selectedSpaceID: UUID
+     let vocabulary: BrowserTransientOverlayVocabulary
+     let availableSize: CGSize
+@@ -92,7 +92,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage:
+ 
+     private var actionBar: some View {
+         BrowserPeekActionBar(
+-            spaces: spaces,
++            browser: browser,
+             selectedSpaceID: selectedSpaceID,
+             closeAccessibilityLabel: vocabulary.closeAccessibilityLabel,
+             dismiss: actions.dismiss,
+diff --git a/CrestShared/Features/Utilities/BrowserLibraryControls/BrowserLibraryMenuRows.swift b/CrestShared/Features/Utilities/BrowserLibraryControls/BrowserLibraryMenuRows.swift
+new file mode 100644
+index 00000000..e065b51e
+--- /dev/null
++++ b/CrestShared/Features/Utilities/BrowserLibraryControls/BrowserLibraryMenuRows.swift
+@@ -0,0 +1,19 @@
++import SwiftUI
++
++/// The rows of a Space's Library button's menu, which the core lays out for
++/// the device: the lists it opens on their own.
++struct BrowserLibraryMenuRows: View {
++    // MARK: - Variables
++
++    let browser: BrowserStore
++    let assignment: BrowserSpaceRuntimeAssignment
++
++    // MARK: - Actions - Presentation
++
++    var body: some View {
++        CoreMenuContent(browser: browser, assignment: assignment) { [browser, assignment] _ in
++            LibraryMenu(
++                workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: assignment.spaceID)
++        }
++    }
++}
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent.swift
+index 8c67f95f..ba539425 100644
+--- a/CrestShared/Features/Utilities/BrowserUtilityListContent.swift
++++ b/CrestShared/Features/Utilities/BrowserUtilityListContent.swift
+@@ -102,7 +102,7 @@ struct BrowserUtilityListContent: View {
+                     current == nil
+                         ? nil
+                         : BrowserLibraryRowActions(
+-                            assignment: currentRequest.assignment, surface: shown, remove: remove,
++                            browser: browser, assignment: currentRequest.assignment, surface: shown,
+                             filter: filterWebsite)
+                 )
+             }
+@@ -167,10 +167,11 @@ struct BrowserUtilityListContent: View {
+ 
+     // MARK: - Actions - Library
+ 
+-    private func filterWebsite(_ host: String, excluded: Bool) {
++    /// Filters by `website`: showing only one takes the others away.
++    private func filterWebsite(_ website: LibraryChip) {
+         var chips = filters[shown, default: []]
+-        chips.removeAll { $0.field.suggestsHosts && (!excluded || $0.value == host) }
+-        chips.append(LibraryChip(field: .website, choice: nil, value: host, excluded: excluded, start: nil, until: nil))
++        chips.removeAll { $0.field.suggestsHosts && (!website.excluded || $0.value == website.value) }
++        chips.append(website)
+         filters[shown] = chips
+     }
+ 
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserArchiveRestoreMenu.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserArchiveRestoreMenu.swift
+deleted file mode 100644
+index 287eff00..00000000
+--- a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserArchiveRestoreMenu.swift
++++ /dev/null
+@@ -1,87 +0,0 @@
+-import SwiftUI
+-
+-// MARK: - Types
+-
+-/// Recycled rows can move between lists. Refresh their menu actions only
+-/// when their owner changes or a pending query makes the actions unavailable.
+-struct BrowserLibraryRowActions: Equatable {
+-    let assignment: BrowserSpaceRuntimeAssignment
+-    let surface: BrowserUtilitySurface
+-    let remove: @MainActor (LibrarySelection) -> Void
+-    let filter: @MainActor (String, Bool) -> Void
+-
+-    static func == (lhs: Self, rhs: Self) -> Bool {
+-        lhs.assignment == rhs.assignment && lhs.surface == rhs.surface
+-    }
+-}
+-
+-extension EnvironmentValues {
+-    @Entry var libraryRowActions: BrowserLibraryRowActions?
+-}
+-
+-/// A combined row still restores the archived tab. Each of its records has
+-/// a separate removal action. Keep the download's native file actions.
+-struct BrowserArchiveRestoreMenu: ViewModifier {
+-    let item: BrowserUtilityListItem
+-    let assignment: BrowserSpaceRuntimeAssignment
+-    let actions: BrowserUtilityListActions
+-
+-    @Environment(\.libraryRowActions) private var library
+-
+-    func body(content: Content) -> some View {
+-        content.contextMenu {
+-            Group {
+-                if case .archive(_, let restore?, _, _) = item {
+-                    Button(
+-                        String(localized: "Restore All \(restore.count) Tabs from This Sync"),
+-                        systemImage: "arrow.uturn.backward"
+-                    ) {
+-                        actions.restoreSyncedTabs(restore, assignment)
+-                    }
+-                }
+-                if let host {
+-                    Button("Only \(host)", systemImage: "globe") { library?.filter(host, false) }
+-                    Button("Exclude \(host)", systemImage: "minus.circle") { library?.filter(host, true) }
+-                }
+-                Divider()
+-                switch item {
+-                case .archive(let entry, _, let history, let visits):
+-                    Button("Remove from Archive", systemImage: "archivebox", role: .destructive) {
+-                        clear(archive: [LibraryRecord(id: entry.tab.id, date: entry.archivedAt)])
+-                    }
+-                    if history != nil { removeHistory(visits) }
+-                case .history(let entry):
+-                    removeHistory([LibraryRecord(id: entry.id, date: entry.lastVisitedAt)])
+-                case .download(let row):
+-                    if !row.download.phase.isLive {
+-                        Button("Remove from Downloads", systemImage: "trash", role: .destructive) {
+-                            actions.performDownloadAction(row.download.id, .remove, assignment)
+-                        }
+-                    }
+-                }
+-            }
+-            .crestMenuActionLabelStyle()
+-        }
+-    }
+-
+-    private var host: String? {
+-        switch item {
+-        case .history(let visit): URL(string: visit.url)?.host
+-        case .archive(let archived, _, _, _): archived.tab.url.flatMap { URL(string: $0)?.host }
+-        case .download(let row): row.download.sourceHost
+-        }
+-    }
+-
+-    /// Removes every visit a row stands for: in All, an archived page's row
+-    /// holds each visit that joined it.
+-    private func removeHistory(_ visits: [LibraryRecord]) -> some View {
+-        Button("Remove from History", systemImage: "clock.arrow.circlepath", role: .destructive) {
+-            clear(history: visits)
+-        }
+-    }
+-
+-    private func clear(history: [LibraryRecord] = [], archive: [LibraryRecord] = []) {
+-        library?.remove(
+-            LibrarySelection(profileID: assignment.profileID, history: history, archive: archive, downloads: []))
+-    }
+-}
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/BrowserDownloadRowAction.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/BrowserDownloadRowAction.swift
+index f3025e7a..e4c69971 100644
+--- a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/BrowserDownloadRowAction.swift
++++ b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/BrowserDownloadRowAction.swift
+@@ -10,8 +10,8 @@ struct BrowserDownloadRowAction: View {
+     var body: some View {
+         if let action = row.secondaryAction { button(for: action) }
+         if row.primaryAction.opensDestinations {
+-            BrowserDownloadFinishedAction(action: row.primaryAction, destinations: row.finishedDestinations) {
+-                actions.openDownload(row.download.id, $0, assignment)
++            if !row.finishedDestinations.isEmpty {
++                BrowserDownloadFinishedAction(action: row.primaryAction, downloadID: row.download.id)
+             }
+         } else {
+             button(for: row.primaryAction)
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/Components/BrowserDownloadFinishedAction.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/Components/BrowserDownloadFinishedAction.swift
+index e6ba9622..445453f6 100644
+--- a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/Components/BrowserDownloadFinishedAction.swift
++++ b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserDownloadRowAction/Components/BrowserDownloadFinishedAction.swift
+@@ -1,47 +1,54 @@
+-import Foundation
+ import SwiftUI
+ 
++/// The button of a finished download's row, whose menu lists where the core
++/// says the file can go on this device.
+ struct BrowserDownloadFinishedAction: View {
++    // MARK: - Variables
++
+     let action: DownloadRowAction
+-    let destinations: [DownloadDestination]
+-    let open: (DownloadDestination) -> Void
++    let downloadID: UUID
++
++    @Environment(\.libraryRowActions) private var library
++
++    // MARK: - Actions - Presentation
+ 
+     var body: some View {
+-        if !destinations.isEmpty {
+-            ZStack {
+-                Image(systemName: action.symbol)
+-                    .accessibilityHidden(true)
++        ZStack {
++            Image(systemName: action.symbol)
++                .accessibilityHidden(true)
+ 
+-                Menu {
+-                    ForEach(destinations, id: \.self) { destination in
+-                        Button(destination.title, systemImage: destination.symbol) {
+-                            open(destination)
+-                        }
+-                    }
+-                    .crestMenuActionLabelStyle()
+-                } label: {
+-                    Color.clear
+-                        .frame(
+-                            width: BrowserUtilitySwitcherLayout.buttonSize,
+-                            height: BrowserUtilitySwitcherLayout.buttonSize
+-                        )
+-                        .contentShape(.rect)
+-                }
+-                .labelStyle(.titleAndIcon)
+-                .menuIndicator(.hidden)
+-                .modifier(BrowserPlatformUtilityFilterMenuStyle())
+-                .frame(
+-                    width: BrowserUtilitySwitcherLayout.buttonSize,
+-                    height: BrowserUtilitySwitcherLayout.buttonSize
+-                )
+-                .clipped()
+-                .accessibilityLabel(Text(action.title))
++            Menu {
++                if let library { destinations(in: library) }
++            } label: {
++                Color.clear
++                    .frame(
++                        width: BrowserUtilitySwitcherLayout.buttonSize,
++                        height: BrowserUtilitySwitcherLayout.buttonSize
++                    )
++                    .contentShape(.rect)
+             }
++            .labelStyle(.titleAndIcon)
++            .menuIndicator(.hidden)
++            .modifier(BrowserPlatformUtilityFilterMenuStyle())
+             .frame(
+                 width: BrowserUtilitySwitcherLayout.buttonSize,
+                 height: BrowserUtilitySwitcherLayout.buttonSize
+             )
+-            .help(Text(action.title))
++            .clipped()
++            .accessibilityLabel(Text(action.title))
++        }
++        .frame(
++            width: BrowserUtilitySwitcherLayout.buttonSize,
++            height: BrowserUtilitySwitcherLayout.buttonSize
++        )
++        .help(Text(action.title))
++    }
++
++    private func destinations(in library: BrowserLibraryRowActions) -> some View {
++        CoreMenuContent(browser: library.browser, assignment: library.assignment) { _ in
++            DownloadFileMenu(
++                workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
++                spaceID: library.assignment.spaceID, downloadID: downloadID)
+         }
+     }
+ }
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserLibraryRowMenu.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserLibraryRowMenu.swift
+new file mode 100644
+index 00000000..aa420283
+--- /dev/null
++++ b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserLibraryRowMenu.swift
+@@ -0,0 +1,75 @@
++import SwiftUI
++
++// MARK: - Types
++
++/// What the menus of a Library list's rows act on. Recycled rows can move
++/// between lists, so this changes only when their owner does or a pending
++/// query makes the menus unavailable.
++struct BrowserLibraryRowActions: Equatable {
++    let browser: BrowserStore
++    let assignment: BrowserSpaceRuntimeAssignment
++    let surface: BrowserUtilitySurface
++    /// Narrows the list to a website, or leaves the website out.
++    let filter: @MainActor (LibraryChip) -> Void
++
++    static func == (lhs: Self, rhs: Self) -> Bool {
++        lhs.browser === rhs.browser && lhs.assignment == rhs.assignment && lhs.surface == rhs.surface
++    }
++}
++
++extension EnvironmentValues {
++    @Entry var libraryRowActions: BrowserLibraryRowActions?
++}
++
++/// The context menu of a row or tile of the Library, which the core lays out
++/// for the records the row holds and the list it stands in.
++struct BrowserLibraryRowMenu: ViewModifier {
++    // MARK: - Variables
++
++    let item: BrowserUtilityListItem
++
++    @Environment(\.libraryRowActions) private var library
++
++    // MARK: - Actions - Presentation
++
++    func body(content: Content) -> some View {
++        content.contextMenu {
++            if let library { rows(in: library) }
++        }
++    }
++
++    @ViewBuilder private func rows(in library: BrowserLibraryRowActions) -> some View {
++        switch item {
++        case .archive(let entry, _, _, let visits):
++            page(history: visits, archive: LibraryRecord(id: entry.tab.id, date: entry.archivedAt), in: library)
++        case .history(let entry):
++            page(history: [LibraryRecord(id: entry.id, date: entry.lastVisitedAt)], archive: nil, in: library)
++        case .download(let row):
++            CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
++                DownloadRowMenu(
++                    workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
++                    spaceID: library.assignment.spaceID, downloadID: row.download.id, surface: library.surface.core)
++            }
++        }
++    }
++
++    /// The menu of a page's row, which in All can hold an archived tab and
++    /// every visit that joined it.
++    private func page(
++        history: [LibraryRecord], archive: LibraryRecord?, in library: BrowserLibraryRowActions
++    ) -> some View {
++        CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
++            LibraryRowMenu(
++                workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
++                spaceID: library.assignment.spaceID, surface: library.surface.core, history: history,
++                archive: archive)
++        }
++    }
++
++    // MARK: - Actions - Following
++
++    /// Filters the list the row stands in, which holds its own filters.
++    private func follow(_ action: PlatformAction) {
++        if case .chooseUtilityFilter(let chosen) = action, let website = chosen.website { library?.filter(website) }
++    }
++}
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityGridTile/BrowserUtilityGridTile.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityGridTile/BrowserUtilityGridTile.swift
+index 4af8d2ed..697eb0fb 100644
+--- a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityGridTile/BrowserUtilityGridTile.swift
++++ b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityGridTile/BrowserUtilityGridTile.swift
+@@ -38,7 +38,7 @@ struct BrowserUtilityGridTile: View {
+             .accessibilityLabel("Restore \(archived.tab.shownTitle)")
+             .accessibilityValue(visit == nil ? Text("") : Text(BrowserUtilitySurface.history.title))
+             .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
+-            .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
++            .modifier(BrowserLibraryRowMenu(item: item))
+ 
+         case .history(let entry):
+             Button {
+@@ -60,11 +60,11 @@ struct BrowserUtilityGridTile: View {
+             .buttonStyle(Self.tileStyle)
+             .accessibilityLabel("Open \(entry.title)")
+             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
+-            .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
++            .modifier(BrowserLibraryRowMenu(item: item))
+ 
+         case .download(let row):
+             BrowserUtilityDownloadTile(row: row, assignment: assignment, actions: actions)
+-                .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
++                .modifier(BrowserLibraryRowMenu(item: item))
+         }
+     }
+ 
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityListRow/BrowserUtilityListRow.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityListRow/BrowserUtilityListRow.swift
+index 6cbccdab..d30907d3 100644
+--- a/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityListRow/BrowserUtilityListRow.swift
++++ b/CrestShared/Features/Utilities/BrowserUtilityListContent/Components/BrowserUtilityListRow/BrowserUtilityListRow.swift
+@@ -19,7 +19,7 @@ struct BrowserUtilityListRow: View {
+                     assignment: assignment,
+                     actions: actions
+                 )
+-                .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
++                .modifier(BrowserLibraryRowMenu(item: item))
+             } else if let page = PageRowItem(item) {
+                 pageRow(for: page)
+             }
+@@ -104,7 +104,7 @@ struct BrowserUtilityListRow: View {
+         .buttonStyle(.plain)
+         .accessibilityLabel(accessibilityLabel)
+         .accessibilityIdentifier(accessibilityID)
+-        .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
++        .modifier(BrowserLibraryRowMenu(item: item))
+     }
+ 
+     /// Why the tab was archived, in the row's own ink so it reads on every
+diff --git a/CrestShared/Features/Utilities/BrowserUtilityListContent/Models/BrowserUtilityListActions.swift b/CrestShared/Features/Utilities/BrowserUtilityListContent/Models/BrowserUtilityListActions.swift
+index 73b9fad0..22512161 100644
+--- a/CrestShared/Features/Utilities/BrowserUtilityListContent/Models/BrowserUtilityListActions.swift
++++ b/CrestShared/Features/Utilities/BrowserUtilityListContent/Models/BrowserUtilityListActions.swift
+@@ -2,7 +2,6 @@ import Foundation
+ 
+ struct BrowserUtilityListActions {
+     var restoreArchivedTab: (UUID, BrowserSpaceRuntimeAssignment) -> Void = { _, _ in }
+-    var restoreSyncedTabs: (SyncedTabRestore, BrowserSpaceRuntimeAssignment) -> Void = { _, _ in }
+     var openHistoryEntry: (HistoryEntryState, BrowserSpaceRuntimeAssignment) -> Void = { _, _ in }
+     var openDownload: (UUID, DownloadDestination, BrowserSpaceRuntimeAssignment) -> Void = { _, _, _ in }
+     var performDownloadAction: (UUID, DownloadRowAction, BrowserSpaceRuntimeAssignment) -> Void = { _, _, _ in }
+diff --git a/CrestShared/Infrastructure/Engines/CorePage.swift b/CrestShared/Infrastructure/Engines/CorePage.swift
+index f49c0c0c..dd5c8447 100644
+--- a/CrestShared/Infrastructure/Engines/CorePage.swift
++++ b/CrestShared/Infrastructure/Engines/CorePage.swift
+@@ -253,14 +253,6 @@ final class CorePage {
+         _ = try? core.send(StepHistory(pageID: id, offset: offset))
+     }
+ 
+-    /// Moves the page to the history entry `entryID` names, as a menu offered it.
+-    func showHistoryEntry(_ entryID: UUID) {
+-        guard !isReleased, let core else { return }
+-        let interval = Self.historySignposter.beginInterval("Show History Entry")
+-        defer { Self.historySignposter.endInterval("Show History Entry", interval) }
+-        _ = try? core.send(ShowHistoryEntry(pageID: id, entryID: entryID))
+-    }
+-
+     // MARK: - Actions - Engines
+ 
+     /// The engines this device registered, as the core last published them,
+diff --git a/CrestShared/Infrastructure/PageActions/NavigationHistoryItem.swift b/CrestShared/Infrastructure/PageActions/NavigationHistoryItem.swift
+deleted file mode 100644
+index abcaa466..00000000
+--- a/CrestShared/Infrastructure/PageActions/NavigationHistoryItem.swift
++++ /dev/null
+@@ -1,37 +0,0 @@
+-import Foundation
+-
+-/// One entry of a page's back or forward menu: the core's history entry it
+-/// returns to, and what the menu shows for it.
+-struct BrowserNavigationHistoryItem: Identifiable, Equatable, Sendable {
+-    // MARK: - Static Variables
+-
+-    /// The most entries one direction of a page's history lists, nearest first,
+-    /// as Chromium's back and forward menus do. Farther entries stay a Back or
+-    /// Forward away, and History keeps every visit.
+-    static let listedLimit = 12
+-
+-    // MARK: - Variables
+-
+-    /// The history entry the item returns to, as the core names it.
+-    let id: UUID
+-    let title: String
+-    let url: URL
+-
+-    // MARK: - Initializers
+-
+-    /// The item for `entry`, titled by its host when the page gave it no
+-    /// title; nil for an entry whose address is not a URL.
+-    init?(_ entry: PageHistoryEntry) {
+-        guard let url = URL(address: entry.url) else { return nil }
+-        let title = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
+-        id = entry.id
+-        self.title = title.isEmpty ? url.host() ?? url.absoluteString : title
+-        self.url = url
+-    }
+-
+-    /// The items of `entries`, nearest first, as one direction of a menu
+-    /// lists them.
+-    static func listed(_ entries: [PageHistoryEntry]) -> [Self] {
+-        entries.prefix(listedLimit).compactMap(Self.init)
+-    }
+-}
+diff --git a/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift b/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
+index f5efb727..e02e1e85 100644
+--- a/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
++++ b/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
+@@ -374,8 +374,6 @@ extension BrowserPageOwner {
+ extension BrowserPageOwner {
+     var canGoBack: Bool { activePage?.live.canGoBack == true }
+     var canGoForward: Bool { activePage?.live.canGoForward == true }
+-    var backHistory: [BrowserNavigationHistoryItem] { activePage?.backHistory ?? [] }
+-    var forwardHistory: [BrowserNavigationHistoryItem] { activePage?.forwardHistory ?? [] }
+ 
+     var pageZoomLabel: String {
+         (activePage?.pageZoom ?? 1).pageZoomPercentage
+@@ -383,8 +381,6 @@ extension BrowserPageOwner {
+ 
+     func goBack() { activePage?.goBack() }
+     func goForward() { activePage?.goForward() }
+-    func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
+-    func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
+ 
+     /// Gives every page the host keeps the new default zoom.
+     func defaultPageZoomDidChange(to zoom: CGFloat) {
+diff --git a/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift b/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
+index 33c306e9..da10f3fe 100644
+--- a/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
++++ b/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
+@@ -29,16 +29,6 @@ extension BrowserPlatformPage {
+         corePage.stepHistory(by: 1)
+     }
+ 
+-    /// The entries the page's back and forward menus list, nearest first, as
+-    /// the core keeps its history.
+-    var backHistory: [BrowserNavigationHistoryItem] { BrowserNavigationHistoryItem.listed(corePage.history.back) }
+-    var forwardHistory: [BrowserNavigationHistoryItem] { BrowserNavigationHistoryItem.listed(corePage.history.forward) }
+-
+-    /// Returns to the entry a history menu offered.
+-    func goToHistory(_ item: BrowserNavigationHistoryItem) {
+-        corePage.showHistoryEntry(item.id)
+-    }
+-
+     /// Intercepted, same-document navigations have no didFinish callback.
+     /// Retire their pending destination once the engine publishes that URL, and
+     /// publish history from the same observation path as the address bar.

@@ -1,7 +1,7 @@
-lib launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;menu=a;shot=a
-lib-all launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=All;wait=2;dump=a;shot=a
-lib-history launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=History;wait=2;dump=a;shot=a
-lib-archive launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Archive;wait=2;dump=a;shot=a
-lib-downloads launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;dump=a;shot=a
-lib-private launch=CREST_SHOWCASE_SESSION;tap=private-browsing-toggle;wait=2;at=0.92,0.92;wait=2;hold=library-button,0.3,0.6;menu=private;shot=a
-peek launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;dump=new;type=example.com@@;wait=7;dump=page;shot=page;press=Learn more;wait=5;dump=peek;shot=peek;tap=peek-space-picker;menu=a;shot=menu;tap=Personal;wait=5;dump=moved;shot=moved
+arch launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Archive;wait=2;press=Restore Remote launch brief;menu=a;shot=a;tap=Remove from Archive;wait=2;dump=a;shot=b
+hist launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=History;wait=2;press=Open Atlas research summary;menu=a;shot=a;tap=Remove from History;wait=2;dump=a
+all launch=CREST_SHOWCASE_SESSION;tap=library-button;wait=2;dump=open;press=Restore Completed design review;menu=a;shot=a
+down launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;press=Quick Look;menu=a;shot=a;tap=Remove Download;wait=2;dump=a
+file launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;tap=Download Actions;menu=a;shot=a;tap=Quick Look;wait=3;dump=a;shot=b
+share launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;tap=Download Actions;tap=Share…;wait=3;shot=a
+back launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Learn more;wait=6;dump=page;press=browser-back-control;menu=back;shot=a;tap=Example Domain;wait=4;shot=b;press=browser-forward-control;menu=forward;shot=c;tap=Show Full History;wait=3;dump=history;shot=d
