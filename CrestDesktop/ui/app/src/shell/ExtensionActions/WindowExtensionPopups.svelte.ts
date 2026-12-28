@@ -14,6 +14,7 @@ import { FollowedStore } from "../../core/FollowedStore";
 import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
+import { SiteExtensions } from "./SiteExtensions.svelte";
 
 // #region Types
 
@@ -152,9 +153,13 @@ export class WindowExtensionPopups {
             core.request(PinnedExtensions({ profileId })),
             pageId ? core.request(PageExtensions({ pageId })) : Promise.resolve({ actions: [] }),
         ]);
+        const orderedPage = SiteExtensions.ordering(
+            page.actions,
+            this.session.state.siteControlExtensionOrder.extensionIds,
+        );
         return [
             pinned.actions.map((action) => ({ ...action, icon: null })),
-            page.actions.map((action) => ({ ...action, icon: null })),
+            orderedPage.map((action) => ({ ...action, icon: null })),
         ];
     }
 

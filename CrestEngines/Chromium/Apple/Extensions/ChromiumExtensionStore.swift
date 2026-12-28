@@ -291,13 +291,13 @@ final class ChromiumExtensionStore {
 
     /// The extensions Open Next Extension steps through in `space` with
     /// `page` in front: the pinned ones in the strip's order, then the others
-    /// the page offers, each only while running it opens its popup. A pin a
-    /// policy keeps is not in the strip, so it comes with the others.
+    /// in Site Controls order. Each participates only while it can open its
+    /// popup. Pins kept by policy participate in Site Controls order.
     func popupCycle(for space: BrowserSpaceIdentity, page: ChromiumNativePage?) -> BrowserExtensionPopupCycle {
         let opensPopup: (BrowserExtensionActionPresentation) -> Bool = { $0.isEnabled && $0.hasPopup && !$0.isLoading }
         return BrowserExtensionPopupCycle(
             pinned: pinnedActions(for: space, page: page).filter(opensPopup).map(\.id),
-            others: page.map { actions(for: $0).filter(opensPopup).map(\.id) } ?? [])
+            others: page.map { siteControlActions(for: $0).filter(opensPopup).map(\.id) } ?? [])
     }
 
     /// Opens the popup of the action after the one whose popup shows in
