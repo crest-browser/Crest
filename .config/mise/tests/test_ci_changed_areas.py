@@ -28,6 +28,7 @@ class ChangedAreasTests(unittest.TestCase):
             (("CrestCore/src/CrestCore/Application/App/CrestApp.cs",), {"mac", "ios", "desktop"}),
             (("CrestContracts/include/crest_engine_contract.h",), {"mac", "ios", "desktop"}),
             (("CrestMac/Browser.swift", "CrestDesktop/ui/app/src/menu.ts"), {"mac", "desktop"}),
+            ((".config/mise/mise.lock",), {"mac", "ios", "desktop"}),
         )
         for paths, expected in cases:
             with self.subTest(paths=paths):
@@ -79,6 +80,9 @@ class ChangedAreasTests(unittest.TestCase):
             (".github/workflows/windows-release.yml", {"desktop"}),
             (".github/workflows/ci.yml", {"mac", "ios", "desktop"}),
             ("CrestCore/tests/CrestCore.Tests/AppTests.cs", {"mac", "ios", "desktop"}),
+            (".github/actions/setup-mise/action.yml", {"mac", "ios", "desktop"}),
+            (".config/mise/tasks/test/core.sh", {"desktop"}),
+            (".config/mise/tasks/desktop/parity.swift", {"mac", "ios"}),
         )
         for path, expected in cases:
             with self.subTest(path=path):

@@ -70,6 +70,7 @@ jobs:
     concurrency:
       group: crest-chromium-windows-engine
       cancel-in-progress: false
+      queue: max
     env:
       PYTHONUTF8: "1"
       JOBS: ${{ vars.CHROMIUM_BUILD_JOBS || '8' }}
