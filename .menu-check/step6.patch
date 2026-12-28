@@ -47,6 +47,68 @@ index 00000000..9b208a51
 +
 +    #endregion
 +}
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperCaptureMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperCaptureMenu.cs
+index 2a3aa136..db938ec0 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperCaptureMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperCaptureMenu.cs
+@@ -13,7 +13,7 @@ public sealed record DeveloperCaptureControl(string Title, string Symbol);
+ public sealed record DeveloperCaptureMenu(CommandContext Context, bool OffersImageClipboard) : Query<MenuAnswer> {
+     #region Static Variables
+ 
+-    private static readonly DeveloperCaptureControl Window = new("Capture Window", "rectangle.inset.filled");
++    private static readonly DeveloperCaptureControl Window = new(MenuLabel.CaptureWindow.Text, "rectangle.inset.filled");
+ 
+     #endregion
+ 
+@@ -28,7 +28,7 @@ public sealed record DeveloperCaptureMenu(CommandContext Context, bool OffersIma
+     internal static MenuSubmenuRow? Submenu(CommandPlace place, bool offersImageClipboard) {
+         if (Control(place.App.Device.Platform) is not { } control) return null;
+         var rows = Rows(place, offersImageClipboard);
+-        return new(new MenuLiteralTitle(control.Title), new SymbolMenuIcon(control.Symbol), rows,
++        return new(MenuLabel.CaptureWindow.Plain(), new SymbolMenuIcon(control.Symbol), rows,
+             IsEnabled: rows.Any(row => row.IsEnabled));
+     }
+ 
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperToolsMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperToolsMenu.cs
+index cec7f401..d2155092 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperToolsMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperToolsMenu.cs
+@@ -12,15 +12,14 @@ public sealed record DeveloperToolsMenu(CommandContext Context, bool OffersImage
+         var place = subject.Place;
+         if (!platform.SupportsDeveloperToolbar || place.CommandPage is not { } page) return new([]);
+ 
+-        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.CopyPageLink,
+-            new MenuLiteralTitle(SiteControlAction.CopyLink.Title)));
++        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.CopyPageLink));
+         menu.Add(DeveloperCaptureMenu.Submenu(place, OffersImageClipboard));
+         if (OffersImageClipboard) menu.Add(subject.Row(BrowserCommand.CapturePage,
+-            new MenuLiteralTitle(SiteControlAction.CapturePage.ShortTitle)));
++            new MenuSiteControlActionShortTitle(SiteControlAction.CapturePage)));
+ 
+         menu.Separator().Add(InspectorControls(platform).Select(control => control.Action)
+             .Where(action => action.IsOffered(platform, page.Supports))
+-            .Select(action => new MenuActionRow(new MenuLiteralTitle(action.Title),
++            .Select(action => new MenuActionRow(new MenuSiteControlActionTitle(action),
+                 new SymbolMenuIcon(action.Symbol), new DeveloperInspectorChoice(action), place.Allows(action))));
+         return menu.Build();
+     }
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperViewportMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperViewportMenu.cs
+index bae4e69f..651125f8 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperViewportMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/DeveloperViewportMenu.cs
+@@ -13,9 +13,9 @@ public sealed record DeveloperViewportMenu(Guid PageId, DeveloperViewportPreset
+     }
+ 
+     private MenuRow Row(DeveloperViewportPreset preset) {
+-        var size = preset.Size;
+-        string title = size is null ? preset.Title : $"{preset.Title} — {size.Width} × {size.Height}";
+-        return new MenuToggleRow(new MenuLiteralTitle(title), new SymbolMenuIcon(preset.Symbol),
++        var name = new MenuDeveloperViewportTitle(preset);
++        var title = preset.Size is { } size ? MenuLabel.ViewportWithSize.WithPair(name, $"{size.Width} × {size.Height}") : name;
++        return new MenuToggleRow(title, new SymbolMenuIcon(preset.Symbol),
+             new DeveloperViewportChoice(PageId, preset), IsChecked: preset == Selected);
+     }
+ 
 diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadFileMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadFileMenu.cs
 index ce2069a3..a00432c1 100644
 --- a/CrestCore/src/CrestCore/Application/Menus/Queries/DownloadFileMenu.cs
@@ -270,6 +332,85 @@ index 8165b10f..f6cebb82 100644
              .Build();
      }
  
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/SpaceSettingsMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/SpaceSettingsMenu.cs
+index c9c350be..cd14e686 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/SpaceSettingsMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/SpaceSettingsMenu.cs
+@@ -2,8 +2,8 @@ using CrestCore.Application;
+ 
+ namespace CrestCore.Contracts;
+ 
+-/// The menu of a Space's row in Settings' list of Spaces, as the Mac's
+-/// `BrowserSettingsSpaceMenu` lays it out. A locked Space keeps the rows that
++/// The menu of a Space's row in Settings' list of Spaces. A
++/// locked Space keeps the rows that
+ /// do not need it unlocked, such as turning its lock off and deleting it.
+ /// `WindowId` is the window Settings shows in, when it shows in one.
+ public sealed record SpaceSettingsMenu(Guid WorkspaceId, Guid? WindowId, Guid SpaceId) : Query<MenuAnswer> {
+@@ -34,14 +34,13 @@ public sealed record SpaceSettingsMenu(Guid WorkspaceId, Guid? WindowId, Guid Sp
+     }
+ 
+     /// The rows that start a Sub-Space of `scope`'s Space, or move it into or
+-    /// out of a group, as the Mac's `BrowserSpaceGroupMenuItems` lists them.
++    /// out of a group.
+     internal static void GroupRows(MenuBuilder menu, MenuSpace scope) => menu
+         .Add(SpaceMenuAction.NewSubSpace.Row(scope))
+         .Add(SpaceMenuAction.SeparateFromPrimary.Row(scope))
+         .Submenu(MenuLabel.MakeSubSpaceOf, "square.on.square", groups => groups.Add(JoinSpaceGroupChoice.Rows(scope)));
+ 
+-    /// The rows that delete `scope`'s Space, or a primary with its Sub-Spaces,
+-    /// as the Mac's `BrowserSpaceDeletionMenuItems` lists them.
++    /// The rows that delete `scope`'s Space, or a primary with its Sub-Spaces.
+     internal static void DeletionRows(MenuBuilder menu, MenuSpace scope) => menu
+         .Add(SpaceMenuAction.Delete.Row(scope))
+         .Add(SpaceMenuAction.DeleteWithSubSpaces.Row(scope));
+diff --git a/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSlotMenu.cs b/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSlotMenu.cs
+index 0993add1..98ac704b 100644
+--- a/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSlotMenu.cs
++++ b/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSlotMenu.cs
+@@ -12,16 +12,16 @@ public sealed record SiteControlSlotMenu(SiteControlTarget Target, int Slot, Sit
+         if (Target.Current(app) is not { SiteControlShowsError: false } page || top.ElementAtOrDefault(Slot) != Expected)
+             return menu.Build();
+         var replacements = new MenuBuilder();
+-        var offered = SiteControlAction.All.Where(action => action.IsOffered(app.Device.Platform, page.Engine.Supports));
++        var offered = SiteControlAction.All.Where(action => action.IsOffered(app, page));
+         foreach (var group in offered.GroupBy(action => action.Group)) {
+-            replacements.Separator().Add(new MenuSectionHeaderRow(new MenuLiteralTitle(group.Key.Title)));
++            replacements.Separator().Add(new MenuSectionHeaderRow(new MenuSiteControlGroupTitle(group.Key)));
+             foreach (var action in group)
+-                replacements.Add(new MenuActionRow(new MenuLiteralTitle(action.Title), new SymbolMenuIcon(action.Symbol),
++                replacements.Add(new MenuActionRow(new MenuSiteControlActionTitle(action), new SymbolMenuIcon(action.Symbol),
+                     new SiteControlSlotChoice(Target, Slot, Expected, SiteControlSlotEdit.Replace, action)));
+         }
+         var replace = SiteControlSlotEdit.Replace;
+         if (!replacements.IsEmpty)
+-            menu.Add(new MenuSubmenuRow(new MenuLiteralTitle(replace.Label.Text), new SymbolMenuIcon(replace.Symbol),
++            menu.Add(new MenuSubmenuRow(new MenuSiteControlLabelTitle(replace.Label), new SymbolMenuIcon(replace.Symbol),
+                 replacements.Build().Rows));
+         menu.Add(Row(SiteControlSlotEdit.MoveLeft, Slot > 0));
+         menu.Add(Row(SiteControlSlotEdit.MoveRight, Slot + 1 < top.Count));
+@@ -31,7 +31,7 @@ public sealed record SiteControlSlotMenu(SiteControlTarget Target, int Slot, Sit
+     }
+ 
+     private MenuActionRow Row(SiteControlSlotEdit edit, bool isEnabled = true) =>
+-        new(new MenuLiteralTitle(edit.Label.Text), new SymbolMenuIcon(edit.Symbol),
++        new(new MenuSiteControlLabelTitle(edit.Label), new SymbolMenuIcon(edit.Symbol),
+             new SiteControlSlotChoice(Target, Slot, Expected, edit), IsEnabled: isEnabled);
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSpaceMenu.cs b/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSpaceMenu.cs
+index f497fdf3..3e630ee2 100644
+--- a/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSpaceMenu.cs
++++ b/CrestCore/src/CrestCore/Application/SiteControls/SiteControlSpaceMenu.cs
+@@ -10,7 +10,7 @@ public sealed record SiteControlSpaceMenu(SiteControlTarget Target) : Query<Menu
+         var groups = Destinations(app);
+         var menu = new MenuBuilder();
+         if (groups.Count == 0) return menu.Build();
+-        menu.Add(new MenuSectionHeaderRow(new MenuLiteralTitle(SiteControlLabel.OpenThisPageIn.Text)));
++        menu.Add(new MenuSectionHeaderRow(new MenuSiteControlLabelTitle(SiteControlLabel.OpenThisPageIn)));
+         foreach (var group in groups) {
+             foreach (var space in group) {
+                 menu.Add(new MenuActionRow(new MenuLiteralTitle(space.Settings.Name), space.MenuIcon,
 diff --git a/CrestCore/src/CrestCore/Contracts/Commands/PlatformActions.cs b/CrestCore/src/CrestCore/Contracts/Commands/PlatformActions.cs
 index a8f9fef1..c50cfe16 100644
 --- a/CrestCore/src/CrestCore/Contracts/Commands/PlatformActions.cs
@@ -285,7 +426,7 @@ index a8f9fef1..c50cfe16 100644
  /// to `SpaceId`, where the person's appearance settings ask for it.
  public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
 diff --git a/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs b/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
-index 77383e88..9dc69aea 100644
+index 77383e88..2fd4fbb8 100644
 --- a/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
 +++ b/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
 @@ -111,7 +111,7 @@ public sealed class MenuLabel {
@@ -297,7 +438,17 @@ index 77383e88..9dc69aea 100644
      public static readonly MenuLabel TidyOpenTabs = new(name: "tidyOpenTabs", text: "Tidy Open Tabs");
      public static readonly MenuLabel PasswordsOffInPrivateBrowsing = new(
          name: "passwordsOffInPrivateBrowsing",
-@@ -233,6 +233,7 @@ public sealed class MenuLabel {
+@@ -126,8 +126,7 @@ public sealed class MenuLabel {
+     public static readonly MenuLabel NewSpace = new(name: "newSpace", text: "New Space…");
+     public static readonly MenuLabel NewSubSpace = new(name: "newSubSpace", text: "New Sub-Space");
+ 
+-    // A Space's menus in Settings (BrowserSettingsSpaceMenu, BrowserSettingsSpacePage,
+-    // BrowserSpaceGroupMenuItems, BrowserSpaceDeletionMenuItems, BrowserSpaceGroupCrestRow).
++    // A Space's menus in Settings (SpaceSettingsMenu, SpacePageMenu, SpaceGroupCrestMenu).
+     public static readonly MenuLabel Rename = new(name: "rename", text: "Rename");
+     public static readonly MenuLabel EditCrest = new(name: "editCrest", text: "Edit Crest…");
+     public static readonly MenuLabel MoveUp = new(name: "moveUp", text: "Move Up");
+@@ -233,6 +232,7 @@ public sealed class MenuLabel {
      public static readonly MenuLabel ExcludeWebsite = new(name: "excludeWebsite", text: "Exclude %@");
      public static readonly MenuLabel RemoveHistoryEntry = new(name: "removeHistoryEntry", text: "Remove from History");
      public static readonly MenuLabel RemoveArchivedTab = new(name: "removeArchivedTab", text: "Remove from Archive");
@@ -305,17 +456,31 @@ index 77383e88..9dc69aea 100644
  
      public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
  
-@@ -305,7 +306,7 @@ public sealed class MenuLabel {
+@@ -274,6 +274,13 @@ public sealed class MenuLabel {
+     public static readonly MenuLabel Archive = new(name: "archive", text: "Archive");
+     public static readonly MenuLabel More = new(name: "more", text: "More");
+ 
++    // The developer toolbar's menus.
++    public static readonly MenuLabel CaptureWindow = new(name: "captureWindow", text: "Capture Window");
++    public static readonly MenuLabel ViewportWithSize = new(
++        name: "viewportWithSize",
++        text: "%@ — %@",
++        textComment: "A viewport preview in a menu: its name, then its width and height in pixels.");
++
+     public static IReadOnlyList<MenuLabel> All { get; } = [
+         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
+         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
+@@ -305,7 +312,7 @@ public sealed class MenuLabel {
          TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
          Select, SelectTabs, Save, Group, Move, Archive, More,
          ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
 -        StartSelectingTabs
-+        StartSelectingTabs, RestoreSyncedTabs
++        StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize
      ];
  
      #endregion
 diff --git a/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs b/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs
-index 6e69383d..f55f3971 100644
+index 6e69383d..cd982c10 100644
 --- a/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs
 +++ b/CrestCore/src/CrestCore/Contracts/Menus/MenuMessages.cs
 @@ -24,7 +24,8 @@ public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyLis
@@ -338,7 +503,37 @@ index 6e69383d..f55f3971 100644
  
  /// A checkable menu row whose state is `IsChecked` and that performs `Choice`
  /// when toggled.
-@@ -153,6 +155,10 @@ public sealed record MenuDownloadDestinationTitle(DownloadDestination Destinatio
+@@ -140,6 +142,29 @@ public sealed record MenuShortcutPreferenceTitle(ShortcutPreference Preference)
+ [LocalizedSource(nameof(SitePermission.AskChoiceTitle))]
+ public sealed record MenuSitePermissionAskTitle(SitePermission Permission) : MenuTitle;
+ 
++/// A title taken from a `SiteControlLabel`.
++public sealed record MenuSiteControlLabelTitle(SiteControlLabel Label) : MenuTitle;
++
++/// A title naming a Site Controls action, `SiteControlAction.Title`.
++[LocalizedSource(nameof(SiteControlAction.Title))]
++public sealed record MenuSiteControlActionTitle(SiteControlAction Action) : MenuTitle;
++
++/// A title naming a Site Controls action where there is little room,
++/// `SiteControlAction.ShortTitle`.
++[LocalizedSource(nameof(SiteControlAction.ShortTitle))]
++public sealed record MenuSiteControlActionShortTitle(SiteControlAction Action) : MenuTitle;
++
++/// A title naming a group of Site Controls actions.
++public sealed record MenuSiteControlGroupTitle(SiteControlActionGroup Group) : MenuTitle;
++
++/// A title naming a full-page developer capture, `DeveloperCaptureAction.Title`.
++[LocalizedSource(nameof(DeveloperCaptureAction.Title))]
++public sealed record MenuDeveloperCaptureTitle(DeveloperCaptureAction Action) : MenuTitle;
++
++/// A title naming a viewport preview, `DeveloperViewportPreset.Title`.
++[LocalizedSource(nameof(DeveloperViewportPreset.Title))]
++public sealed record MenuDeveloperViewportTitle(DeveloperViewportPreset Preset) : MenuTitle;
++
+ /// A title naming what a download's row does, `DownloadRowAction.Title`.
+ [LocalizedSource(nameof(DownloadRowAction.Title))]
+ public sealed record MenuDownloadActionTitle(DownloadRowAction Action) : MenuTitle;
+@@ -153,6 +178,10 @@ public sealed record MenuDownloadDestinationTitle(DownloadDestination Destinatio
  [LocalizedSource(nameof(UtilitySurface.Title))]
  public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
  
@@ -367,6 +562,79 @@ index c70c252f..d3594eb2 100644
      #region Static Variables
  
      /// A surface that does everything, as a row or a choice that names none.
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/SitePermissionMenuAction.cs b/CrestCore/src/CrestCore/Contracts/Menus/SitePermissionMenuAction.cs
+index 5f48f8c2..5905f44b 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/SitePermissionMenuAction.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/SitePermissionMenuAction.cs
+@@ -21,7 +21,8 @@ public sealed class SitePermissionMenuAction {
+     /// Returns the capability to Ask, titled as the capability names that
+     /// choice, such as "Default (Block)" for automatic pop-ups.
+     public static readonly SitePermissionMenuAction Ask = new(name: "ask", MenuLabel.Ask, symbol: "questionmark.circle",
+-        SitePermissionDecision.Ask, offers: _ => true, title: subject => new MenuSitePermissionAskTitle(subject.Permission));
++        SitePermissionDecision.Ask, offers: _ => true, title: subject => new MenuSitePermissionAskTitle(subject.Permission),
++        appSettingsSymbol: "gearshape");
+ 
+     public static readonly SitePermissionMenuAction Allow = new(name: "allow", MenuLabel.Allow, symbol: "checkmark.circle",
+         SitePermissionDecision.GrantPersistently, offers: subject => !subject.Permission.IsAskedBySystem && !subject.Permission.FollowsAppSettings,
+@@ -46,6 +47,10 @@ public sealed class SitePermissionMenuAction {
+     /// The SF Symbol beside the row.
+     public string Symbol { get; }
+ 
++    /// The SF Symbol beside the row where a capability follows the app's own
++    /// setting, or null when it keeps `Symbol`.
++    private readonly string? appSettingsSymbol;
++
+     /// The decision choosing the row records.
+     public SitePermissionDecision Decision { get; }
+ 
+@@ -60,13 +65,15 @@ public sealed class SitePermissionMenuAction {
+     #region Constructors
+ 
+     private SitePermissionMenuAction(string name, MenuLabel label, string symbol, SitePermissionDecision decision,
+-        Func<SitePermissionMenuSubject, bool> offers, Func<SitePermissionMenuSubject, MenuTitle> title) {
++        Func<SitePermissionMenuSubject, bool> offers, Func<SitePermissionMenuSubject, MenuTitle> title,
++        string? appSettingsSymbol = null) {
+         Name = name;
+         Label = label;
+         Symbol = symbol;
+         Decision = decision;
+         this.offers = offers;
+         this.title = title;
++        this.appSettingsSymbol = appSettingsSymbol;
+     }
+ 
+     #endregion
+@@ -81,10 +88,13 @@ public sealed class SitePermissionMenuAction {
+ 
+     /// The row for `subject`, or null when its menu does not hold it.
+     internal MenuRow? Row(SitePermissionMenuSubject subject) => offers(subject)
+-        ? new MenuActionRow(title(subject), new SymbolMenuIcon(Symbol),
++        ? new MenuActionRow(title(subject), new SymbolMenuIcon(SymbolFor(subject.Permission)),
+             new SitePermissionChoice(subject.SpaceId, subject.Origin, subject.Permission, subject.Detail, this))
+         : null;
+ 
++    private string SymbolFor(SitePermission permission) =>
++        permission.FollowsAppSettings ? appSettingsSymbol ?? Symbol : Symbol;
++
+     /// Records the row's decision, when `subject`'s menu still holds it.
+     internal void Run(SitePermissionMenuSubject subject, CommandTurn turn) {
+         if (offers(subject))
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Settings.cs b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Settings.cs
+index 5fa781c3..56fc35f5 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Settings.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Settings.cs
+@@ -5,10 +5,7 @@ namespace CrestCore.Contracts;
+ /// The rows a Space's row and page in Settings, and its crest in a group's
+ /// row, offer: renaming and restyling it, moving it in the workspace's order,
+ /// starting a Sub-Space or moving it into or out of a group, locking it, and
+-/// deleting it, as `BrowserSettingsSpaceMenu`, `BrowserSettingsSpacePage`,
+-/// `BrowserSpaceGroupMenuItems`, `BrowserSpaceDeletionMenuItems` and
+-/// `BrowserSpaceGroupCrestRow` offer them. A locked Space offers only what
+-/// does not need it unlocked.
++/// deleting it. A locked Space offers only what does not need it unlocked.
+ public sealed partial class SpaceMenuAction {
+     #region Static Variables
+ 
 diff --git a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Sidebar.cs b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Sidebar.cs
 index 7633c432..baf908cd 100644
 --- a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.Sidebar.cs
@@ -417,18 +685,155 @@ index 7633c432..baf908cd 100644
      /// appearance page with its name ready to type.
      private static void Opening(CommandTurn turn, Guid spaceId) {
 diff --git a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs
-index 55c6d0bf..c82235b9 100644
+index 55c6d0bf..1489d620 100644
 --- a/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs
 +++ b/CrestCore/src/CrestCore/Contracts/Menus/SpaceMenuAction.cs
-@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
+@@ -5,10 +5,7 @@ namespace CrestCore.Contracts;
+ 
  /// A row of a menu that acts on a whole Space: its header's actions, the
  /// sidebar's empty area, its row and page in Settings, and its crest in a
- /// group's row, as the Mac's `BrowserSpaceHeaderActionsMenu`,
+-/// group's row, as the Mac's `BrowserSpaceHeaderActionsMenu`,
 -/// `BrowserSidebarBackgroundAction`, `BrowserSettingsSpaceMenu`,
-+/// `BrowserSettingsSpaceMenu`,
- /// `BrowserSpaceGroupMenuItems` and `BrowserSpaceDeletionMenuItems` offer
- /// them. Each row carries its label and symbol, whether it destroys what it
+-/// `BrowserSpaceGroupMenuItems` and `BrowserSpaceDeletionMenuItems` offer
+-/// them. Each row carries its label and symbol, whether it destroys what it
++/// group's row. Each row carries its label and symbol, whether it destroys what it
  /// acts on, when the Space offers it, when it can run, its title, and what
+ /// choosing it does; a row that commits an intent is enabled exactly when the
+ /// session would take it. `All` is append-only, since a row travels as its
+diff --git a/CrestCore/src/CrestCore/Contracts/Pages/DeveloperCaptureAction.cs b/CrestCore/src/CrestCore/Contracts/Pages/DeveloperCaptureAction.cs
+index c2549f94..ba473a95 100644
+--- a/CrestCore/src/CrestCore/Contracts/Pages/DeveloperCaptureAction.cs
++++ b/CrestCore/src/CrestCore/Contracts/Pages/DeveloperCaptureAction.cs
+@@ -46,7 +46,7 @@ public sealed class DeveloperCaptureAction {
+     internal bool IsOffered(bool offersImageClipboard) => !needsImageClipboard || offersImageClipboard;
+ 
+     internal MenuActionRow Row(bool isEnabled) =>
+-        new(new MenuLiteralTitle(Title), new SymbolMenuIcon(Symbol), new DeveloperCaptureChoice(this), isEnabled);
++        new(new MenuDeveloperCaptureTitle(this), new SymbolMenuIcon(Symbol), new DeveloperCaptureChoice(this), isEnabled);
+ 
+     internal PlatformAction RequestFor(Guid pageId) => request(pageId);
+ 
+diff --git a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlAction.cs b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlAction.cs
+index ba003768..cb8b3729 100644
+--- a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlAction.cs
++++ b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlAction.cs
+@@ -64,7 +64,7 @@ public sealed class SiteControlAction {
+     // Each platform names the engine the page would move to.
+     public static readonly SiteControlAction OpenInOtherEngine = new(name: "openInOtherEngine", SiteControlActionGroup.Page,
+         title: "Open Page in Other Engine", shortTitle: "Other Engine", symbol: "arrow.triangle.swap",
+-        supportedOn: platform => platform.SupportsMultipleEngines,
++        supportedOn: platform => platform.SupportsMultipleEngines, needsAnotherEngine: true,
+         perform: OpenShownPageInOtherEngine);
+     public static readonly SiteControlAction ShowTranslationControls = new(name: "showTranslationControls",
+         SiteControlActionGroup.Page, title: "Show Translation Controls", shortTitle: "Translate Bar", symbol: "translate",
+@@ -197,6 +197,9 @@ public sealed class SiteControlAction {
+ 
+     internal InspectorPanel? InspectorPanelToOpen { get; }
+ 
++    /// Whether the action is offered only while another engine is registered
++    /// to move the page to.
++    private readonly bool needsAnotherEngine;
+     private readonly Func<DevicePlatform, bool> supportedOn;
+     private readonly Action<CommandTurn> perform;
+     private readonly Func<CommandPlace, bool> isAvailable;
+@@ -210,7 +213,7 @@ public sealed class SiteControlAction {
+         TabPlacement? onWhileTabIs = null, EngineCapability? requiredCapability = null,
+         Func<DevicePlatform, bool>? supportedOn = null, Action<CommandTurn>? perform = null,
+         bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandPlace, bool>? isAvailable = null,
+-        InspectorPanel? inspectorPanel = null) {
++        InspectorPanel? inspectorPanel = null, bool needsAnotherEngine = false) {
+         Name = name;
+         Group = group;
+         Title = title;
+@@ -227,6 +230,7 @@ public sealed class SiteControlAction {
+         Platforms = [.. DevicePlatform.All.Where(this.supportedOn)];
+         KeepsSiteControlsOpen = keepsSiteControlsOpen;
+         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
++        this.needsAnotherEngine = needsAnotherEngine;
+         this.isAvailable = isAvailable ?? (place => place.CommandPage is { HasDocument: true });
+         this.perform = perform ?? (command is not null ? turn => turn.Perform(new CommandCall(command))
+             : inspectorPanel is { } panel ? turn => ShowInspector(turn, panel)
+@@ -253,6 +257,10 @@ public sealed class SiteControlAction {
+             && (RequiredCapability is not { } required || supports(required));
+     }
+ 
++    /// Whether the device offers the action for `page` as its engines stand now.
++    internal bool IsOffered(CrestApp app, Page page) => IsOffered(app.Device.Platform, page.Engine.Supports)
++        && (!needsAnotherEngine || OtherEngine(app, page) is not null);
++
+     internal bool IsAvailable(CommandPlace place) => isAvailable(place);
+ 
+     /// Performs the action in `turn`.
+@@ -268,13 +276,15 @@ public sealed class SiteControlAction {
+             || turn.App.ClosePreparations.Underway is not null) {
+             return;
+         }
+-        var other = EngineKind.All
+-            .Select(kind => turn.App.Engines.Registered(kind))
+-            .FirstOrDefault(engine => engine is not null && !ReferenceEquals(engine, page.Engine));
+-        if (other is null) return;
++        if (OtherEngine(turn.App, page.Page) is not { } other) return;
+         turn.Commit(new RehostPage(page.Id, other.Kind, RemembersSite: false));
+     }
+ 
++    /// The first registered engine other than `page`'s own, or null.
++    private static Engine? OtherEngine(CrestApp app, Page page) => EngineKind.All
++        .Select(kind => app.Engines.Registered(kind))
++        .FirstOrDefault(engine => engine is not null && !ReferenceEquals(engine, page.Engine));
++
+     /// Requests opening or toggling the web inspector on `panel` for the shown
+     /// page.
+     private static void ShowInspector(CommandTurn turn, InspectorPanel panel) {
+diff --git a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs
+index d8b7b04c..01d818eb 100644
+--- a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs
++++ b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs
+@@ -78,6 +78,10 @@ public sealed class SiteControlLabel {
+     public static readonly SiteControlLabel Downloads = new(name: "downloads", text: "Downloads");
+     public static readonly SiteControlLabel MoreActions = new(name: "moreActions", text: "More Actions");
+     public static readonly SiteControlLabel EditActions = new(name: "editActions", text: "Edit Actions");
++
++    /// The menu row that opens the actions editor, whose page `EditActions` names.
++    public static readonly SiteControlLabel OpenActionsEditor = new(name: "openActionsEditor", text: "Edit Actions…");
++
+     public static readonly SiteControlLabel ResetActions = new(name: "resetActions", text: "Reset to Default");
+     public static readonly SiteControlLabel SavedOnDevice = new(name: "savedOnDevice", text: "Saved on this device.");
+     public static readonly SiteControlLabel ShowAllDownloads = new(name: "showAllDownloads", text: "Show All Downloads");
+@@ -137,7 +141,7 @@ public sealed class SiteControlLabel {
+         Controls, Permissions, PermissionSelection, Blocking, TurnOffBlocking, TurnOnBlocking, ReviewCertificate, Certificate,
+         ConnectionSecure, ConnectionNotSecure, ConnectionUnconfirmed, InstallExtension, Allow, AllowPopups, AllowPopupsHint, NoticeAndControls,
+         Extensions, ManageExtensions, NoExtensionActions, PinExtension, UnpinExtension, PermissionWaiting, Connection, SiteData, Downloads, MoreActions,
+-        EditActions, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
++        EditActions, OpenActionsEditor, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
+         OpenInAnotherSpace, Zoom, PageZoom, Back, SelectSlot, InSlot, PutInSlot, RemoveAction, BlockingLevel, BlockingInSpace, ClearsSignIn,
+         Actions, Edit, EditTopActions, EditActionsHint, SpaceChip, MoveLeft, MoveRight, RemoveFromActions, ReplaceWith,
+         Custom, HiddenByYou, BlockedOn, AllowedOn, Allowed, Blocked, Done, OffForSite, OffInSpace, OnThisPage,
+diff --git a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlNavigation.cs b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlNavigation.cs
+index 99e1ef16..61d72484 100644
+--- a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlNavigation.cs
++++ b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlNavigation.cs
+@@ -53,7 +53,7 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
+         var platform = app.Device.Platform;
+         var top = app.Device.SiteControlTopActions.Actions;
+         var shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(app.RegisteredEngines(), app.Device)).Bindings;
+-        var offered = SiteControlAction.All.Where(action => action.IsOffered(platform, page.Engine.Supports))
++        var offered = SiteControlAction.All.Where(action => action.IsOffered(app, page))
+             .Select(action => ReadAction(action, place, shortcuts)).ToArray();
+         var more = offered.Where(row => !top.Contains(row.Action)).ToArray();
+         var editor = Sections(offered);
+diff --git a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs
+index 2a13bc2a..7c0e8c22 100644
+--- a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs
++++ b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs
+@@ -21,7 +21,7 @@ public sealed class SiteControlSlotEdit {
+         symbol: "minus.circle", apply: (turn, choice) =>
+             new RemoveSiteControlTopAction(choice.Expected).Apply(turn.App.Device, turn.Turn));
+ 
+-    public static readonly SiteControlSlotEdit Edit = new(name: "edit", label: SiteControlLabel.EditActions,
++    public static readonly SiteControlSlotEdit Edit = new(name: "edit", label: SiteControlLabel.OpenActionsEditor,
+         symbol: "pencil", opensEditor: true, apply: (_, _) => { });
+ 
+     public static readonly SiteControlSlotEdit Reset = new(name: "reset", label: SiteControlLabel.ResetActions,
 diff --git a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs b/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs
 index 9abbe318..d4586f15 100644
 --- a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs
@@ -662,6 +1067,117 @@ index f78ac0ee..9e72c9ad 100644
          });
      }
  
+diff --git a/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift b/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift
+new file mode 100644
+index 00000000..335bdc18
+--- /dev/null
++++ b/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift
+@@ -0,0 +1,105 @@
++import AppKit
++
++/// An AppKit menu of rows the core answered, for a view that opens its menu
++/// itself. It is made as it opens and hands the chosen row to `choose`.
++@MainActor
++struct CoreAppKitMenu {
++    // MARK: - Variables
++
++    let rows: [MenuRow]
++    /// The keys an item shows, where they aren't the row's own.
++    var keys: ((MenuActionRow) -> BrowserShortcut?)?
++    let choose: (MenuChoice) -> Void
++
++    // MARK: - Actions - Making
++
++    func make() -> NSMenu {
++        let menu = NSMenu()
++        menu.autoenablesItems = false
++        for row in rows { menu.addItem(item(for: row)) }
++        return menu
++    }
++
++    private func item(for row: MenuRow) -> NSMenuItem {
++        switch row {
++        case .menuActionRow(let value): action(value)
++        case .menuNoteRow(let value): note(value)
++        case .menuSectionHeaderRow(let value): .sectionHeader(title: value.title)
++        case .menuSeparatorRow: .separator()
++        case .menuSubmenuRow(let value): submenu(value)
++        case .menuToggleRow(let value): toggle(value)
++        }
++    }
++
++    private func action(_ row: MenuActionRow) -> NSMenuItem {
++        let item = CoreAppKitMenuItem(title: row.title) { choose(row.choice) }
++        item.isEnabled = row.isEnabled
++        item.toolTip = row.hint
++        item.setKeys(keys.map { $0(row) } ?? row.keys.flatMap(BrowserShortcut.init(boundKeys:)))
++        item.show(symbol: row.icon.symbol)
++        return item
++    }
++
++    private func note(_ row: MenuNoteRow) -> NSMenuItem {
++        let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
++        item.isEnabled = false
++        item.show(symbol: row.icon.symbol)
++        return item
++    }
++
++    private func submenu(_ row: MenuSubmenuRow) -> NSMenuItem {
++        let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
++        item.isEnabled = row.isEnabled
++        item.show(symbol: row.icon.symbol)
++        item.submenu = CoreAppKitMenu(rows: row.items, keys: keys, choose: choose).make()
++        return item
++    }
++
++    private func toggle(_ row: MenuToggleRow) -> NSMenuItem {
++        let item = CoreAppKitMenuItem(title: row.title) { choose(row.choice) }
++        item.isEnabled = row.isEnabled
++        item.state = row.isChecked ? .on : .off
++        item.setKeys(row.keys.flatMap(BrowserShortcut.init(boundKeys:)))
++        item.show(symbol: row.icon.symbol)
++        return item
++    }
++}
++
++/// A menu item that runs a closure.
++@MainActor
++private final class CoreAppKitMenuItem: NSMenuItem {
++    // MARK: - Variables
++
++    private let handler: @MainActor () -> Void
++
++    // MARK: - Initializers
++
++    init(title: String, handler: @escaping @MainActor () -> Void) {
++        self.handler = handler
++        super.init(title: title, action: #selector(choose), keyEquivalent: "")
++        target = self
++    }
++
++    @available(*, unavailable)
++    required init(coder: NSCoder) {
++        fatalError("init(coder:) has not been implemented")
++    }
++
++    // MARK: - Actions - Choosing
++
++    @objc private func choose() {
++        handler()
++    }
++}
++
++extension MenuIcon {
++    /// The SF Symbol an AppKit menu shows for the icon.
++    fileprivate var symbol: String {
++        switch self {
++        case .folderMenuIcon(let value): value.symbol
++        case .spaceCrestMenuIcon(let value): value.symbol
++        case .symbolMenuIcon(let value): value.symbol
++        case .tintedSymbolMenuIcon(let value): value.symbol
++        }
++    }
++}
 diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserRootPageSurface.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserRootPageSurface.swift
 index e6bf95e7..fe6f1db1 100644
 --- a/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserRootPageSurface.swift
@@ -719,11 +1235,290 @@ index 2c55598b..2b83f8db 100644
 -        presentSpaceSettings(for: BrowserSpaceRuntimeAssignment(space: space), intent: .newSpace)
 -    }
  }
+diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift
+index ba1cdbdc..c2d8c136 100644
+--- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift
++++ b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift
+@@ -153,7 +153,7 @@ private struct BrowserDeveloperCaptureOptions: View {
+                 "Capture in Portrait Mode",
+                 systemImage: "rectangle.portrait.on.rectangle.portrait"
+             ) {
+-                page.savePortraitCapture()
++                page.savePortraitCapture(width: 720)
+             }
+             .buttonStyle(.borderedProminent)
+             .frame(maxWidth: .infinity)
+diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCustomViewportFields.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCustomViewportFields.swift
+index fbf533a4..c836b341 100644
+--- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCustomViewportFields.swift
++++ b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCustomViewportFields.swift
+@@ -3,6 +3,8 @@ import SwiftUI
+ struct BrowserDeveloperCustomViewportFields: View {
+     @Binding var width: String
+     @Binding var height: String
++    /// Whether what the fields say is a size a page can be shown at.
++    let isValid: Bool
+     let apply: @MainActor () -> Void
+ 
+     var body: some View {
+@@ -21,7 +23,7 @@ struct BrowserDeveloperCustomViewportFields: View {
+                 systemImage: "checkmark",
+                 action: apply
+             )
+-            .disabled(BrowserDeveloperViewport.customSize(width: width, height: height) == nil)
++            .disabled(!isValid)
+             .accessibilityIdentifier("developer-viewport-apply")
+         }
+         .textFieldStyle(.roundedBorder)
+diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift
+index 6fdd0b4f..878c7d4b 100644
+--- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift
++++ b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift
+@@ -7,6 +7,9 @@ struct BrowserDeveloperToolbar: View {
+     let browser: BrowserStore
+     let pages: BrowserPagePool
+     let permissionCenter: BrowserSitePermissionCenter
++    /// The browser window that shows the page, or nil in a Quick Window, which
++    /// the core knows by its page alone.
++    let windowID: UUID?
+ 
+     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+     @State private var address = ""
+@@ -33,7 +36,7 @@ struct BrowserDeveloperToolbar: View {
+ 
+     private var controls: some View {
+         HStack(spacing: BrowserDeveloperToolbarMetrics.itemSpacing) {
+-            BrowserDeveloperViewportMenu(page: page)
++            BrowserDeveloperViewportMenu(page: page, core: browser.core, choose: choose)
+             BrowserDeveloperToolbarDivider()
+             BrowserDeveloperSiteSettingsControl(
+                 page: page,
+@@ -69,28 +72,9 @@ struct BrowserDeveloperToolbar: View {
+ 
+     private var overflowMenu: some View {
+         Menu {
+-            Group {
+-                Button("Copy Page Link", systemImage: "link", action: page.copyDeveloperPageLink)
+-                Menu("Capture Window", systemImage: "rectangle.inset.filled") {
+-                    Group {
+-                        Button("Capture in Portrait Mode", systemImage: "rectangle.portrait.on.rectangle.portrait") {
+-                            page.savePortraitCapture()
+-                        }
+-                        Button("Copy Full Page Capture", systemImage: "doc.on.clipboard") {
+-                            page.copyFullPageCapture()
+-                        }
+-                    }
+-                    .crestMenuActionLabelStyle()
+-                }
+-                .disabled(!page.pageEngine.registration.supports(.fullPageCapture))
+-                Button("Capture", systemImage: "camera", action: page.beginRegionCapture)
+-                    .disabled(!page.canCapture)
+-                Divider()
+-                Button("Toggle Console", systemImage: "apple.terminal") { page.toggleDeveloperPanel(.console) }
+-                Button("Toggle Network Panel", systemImage: "network") { page.toggleDeveloperPanel(.network) }
+-                Button("Inspect Element", systemImage: "scope") { page.toggleDeveloperPanel(.elements) }
+-            }
+-            .crestMenuActionLabelStyle()
++            CoreMenuAnswerRows(
++                core: browser.core, question: DeveloperToolsMenu(context: context, offersImageClipboard: true),
++                choose: choose)
+         } label: {
+             Image(systemName: "ellipsis")
+                 .frame(
+@@ -104,6 +88,28 @@ struct BrowserDeveloperToolbar: View {
+         .help("Developer Tools")
+     }
+ 
++    // MARK: - Actions - Menus
++
++    /// Where the toolbar's menus act: on the page it stands over, which needn't
++    /// be the one the window's commands act on.
++    private var context: CommandContext {
++        CommandContext(
++            windowID: windowID, pageID: page.corePage.id, layoutDirection: .leftToRight,
++            pageFacts: CommandPageFacts(
++                hasDocument: page.live.documentURL != nil, currentZoom: Double(page.pageZoom),
++                canToggleReaderMode: page.readerModeState.canToggle,
++                isReaderModeActive: page.readerModeState.isActive, canFindAgain: page.canFindAgain,
++                hasDeveloperViewport: page.developerViewport != nil,
++                isDeveloperModeEnabled: page.isDeveloperModeEnabled, canCapture: page.canCapture,
++                canOpenNextExtension: false, canAddToHomeScreen: false, canHideToolbar: false,
++                lacksToolbarRoom: false),
++            fromKeys: false)
++    }
++
++    private func choose(_ choice: MenuChoice) {
++        browser.core.choose(choice, in: context)
++    }
++
+     // MARK: - Actions - Address
+ 
+     private func synchronizeAddress() {
+diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperViewportMenu.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperViewportMenu.swift
+index bfad9eb4..7208f1ea 100644
+--- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperViewportMenu.swift
++++ b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperViewportMenu.swift
+@@ -1,78 +1,41 @@
+ import SwiftUI
+ 
++/// The viewports the page can be previewed at, which the core lists, and the
++/// fields of one the person sizes.
+ struct BrowserDeveloperViewportMenu: View {
+-    let page: BrowserPage
+-    @State private var showsCustomSize = false
+-    @State private var showsCustomSizeEditor = false
++    // MARK: - Variables
++
++    @Bindable var page: BrowserPage
++    let core: CrestCore
++    let choose: (MenuChoice) -> Void
++
+     @State private var width = ""
+     @State private var height = ""
+ 
+-    /// A choice in the viewport picker, which is also the picker's tag.
+-    private enum Selection: Hashable {
+-        case normal
+-        case preset(BrowserDeveloperViewport)
+-        case custom
+-
+-        /// Shows the choice on the menu's page.
+-        @MainActor
+-        func apply(to menu: BrowserDeveloperViewportMenu) {
+-            switch self {
+-            case .normal:
+-                menu.showsCustomSize = false
+-                menu.page.developerViewport = nil
+-            case .preset(let viewport):
+-                menu.showsCustomSize = false
+-                menu.page.developerViewport = viewport
+-            case .custom:
+-                if !menu.showsCustomSize { menu.populateCustomSize() }
+-                menu.showsCustomSize = true
+-                menu.showsCustomSizeEditor = true
+-            }
+-        }
+-    }
++    // MARK: - Actions - Drawing
+ 
+     var body: some View {
+         viewportMenu
+-            .crestPopover(isPresented: $showsCustomSizeEditor, arrowEdge: .top) {
+-                BrowserDeveloperCustomViewportFields(width: $width, height: $height) {
+-                    guard let viewport = BrowserDeveloperViewport.customSize(width: width, height: height) else {
+-                        return
+-                    }
+-                    page.developerViewport = viewport
++            .crestPopover(isPresented: $page.isCustomViewportEditorPresented, arrowEdge: .top) {
++                BrowserDeveloperCustomViewportFields(width: $width, height: $height, isValid: customSize != nil) {
++                    guard let customSize else { return }
++                    page.developerViewport = BrowserDeveloperViewport(.custom, size: customSize)
+                 }
+                 .padding(12)
+             }
+-            .onAppear(perform: synchronizeCustomSize)
+-            .onChange(of: page.developerViewport) { _, _ in
+-                synchronizeCustomSize()
++            .onAppear {
++                if page.choosesCustomViewport { populateCustomSize() }
++            }
++            .onChange(of: page.choosesCustomViewport) { _, isCustom in
++                if isCustom { populateCustomSize() }
+             }
+     }
+ 
+     private var viewportMenu: some View {
+         Menu {
+-            Picker(
+-                "Viewport",
+-                selection: Binding(
+-                    get: {
+-                        if showsCustomSize { return Selection.custom }
+-                        return page.developerViewport.map(Selection.preset) ?? .normal
+-                    },
+-                    set: { selection in
+-                        selection.apply(to: self)
+-                    }
+-                )
+-            ) {
+-                Label("Normal — Preview Off", systemImage: "rectangle")
+-                    .tag(Selection.normal)
+-                ForEach(BrowserDeveloperViewport.presets) { viewport in
+-                    Label("\(viewport.title) — \(viewport.dimensions)", systemImage: viewport.symbol)
+-                        .tag(Selection.preset(viewport))
+-                }
+-                Label("Custom", systemImage: "ruler")
+-                    .tag(Selection.custom)
+-            }
+-            .pickerStyle(.inline)
+-            .crestMenuActionLabelStyle()
++            CoreMenuAnswerRows(
++                core: core, question: DeveloperViewportMenu(pageID: page.corePage.id, selected: selected),
++                choose: choose)
+         } label: {
+             Label("Viewport Preview", systemImage: "macbook.and.iphone")
+                 .labelStyle(.iconOnly)
+@@ -84,16 +47,20 @@ struct BrowserDeveloperViewportMenu: View {
+         .help("Viewport Preview")
+         .accessibilityLabel("Viewport Preview")
+         .accessibilityValue(
+-            showsCustomSize
+-                ? String(localized: "Custom")
+-                : page.developerViewport.map { String(localized: $0.title) } ?? String(localized: "Off")
++            selected == .normal ? String(localized: "Off") : String(localized: selected.title)
+         )
+         .accessibilityIdentifier("developer-viewport-menu")
+     }
+ 
+-    private func synchronizeCustomSize() {
+-        showsCustomSize = page.developerViewport?.isCustom == true
+-        if showsCustomSize { populateCustomSize() }
++    // MARK: - Actions - Size
++
++    private var selected: DeveloperViewportPreset {
++        page.choosesCustomViewport ? .custom : page.developerViewport?.preset ?? .normal
++    }
++
++    /// The size the fields say, or nil where the core takes no page that size.
++    private var customSize: DeveloperViewportSize? {
++        try? core.query(CustomDeveloperViewport(width: width, height: height)).size
+     }
+ 
+     private func populateCustomSize() {
+diff --git a/CrestMac/Features/Browser/Components/BrowserWebContentView.swift b/CrestMac/Features/Browser/Components/BrowserWebContentView.swift
+index bae19834..8be0f2ae 100644
+--- a/CrestMac/Features/Browser/Components/BrowserWebContentView.swift
++++ b/CrestMac/Features/Browser/Components/BrowserWebContentView.swift
+@@ -50,7 +50,8 @@ struct BrowserWebContentView: View {
+                 if page.isDeveloperModeEnabled {
+                     BrowserDeveloperToolbar(
+                         page: page, browser: browser, pages: pages,
+-                        permissionCenter: pages.permissionCenter
++                        permissionCenter: pages.permissionCenter,
++                        windowID: isQuickWindowPage ? nil : browser.windowID
+                     )
+                 }
+             }
 diff --git a/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift b/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
-index 27cee7f8..488af550 100644
+index 27cee7f8..06caefd7 100644
 --- a/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
 +++ b/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
-@@ -192,6 +192,20 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
+@@ -71,8 +71,13 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
+ 
+     func openQuickWindow(_ value: OpenQuickWindow) {
+         guard let space = value.spaceID.flatMap { browser.spaceModel($0) } ?? browser.shownSpace else { return }
++        let assignment = BrowserSpaceRuntimeAssignment(space: space)
++        guard let url = value.initialURL.flatMap(URL.init(string:)), ExternalWebLink.accepts(url) else {
++            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: sourceWindowID))
++            return
++        }
+         windows?.openQuickWindow(
+-            .empty(spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: sourceWindowID))
++            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: sourceWindowID))
+     }
+ 
+     func openPrivateWindow(_ value: OpenPrivateWindow) {
+@@ -192,6 +197,20 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
          if browser.showsSpaceManager { browser.presentSpaceManager(false) }
      }
  
@@ -744,6 +1539,29 @@ index 27cee7f8..488af550 100644
      // MARK: - Actions - Page
  
      /// Shows the tab again, whose page comes back at where it was.
+@@ -246,6 +265,22 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
+         page(value.pageID)?.showWebInspector()
+     }
+ 
++    func showWebInspectorPanel(_ value: ShowWebInspectorPanel) {
++        page(value.pageID)?.toggleDeveloperPanel(value.panel)
++    }
++
++    func selectDeveloperViewport(_ value: SelectDeveloperViewport) {
++        page(value.pageID)?.showViewport(value.preset)
++    }
++
++    func copyFullPageCapture(_ value: CopyFullPageCapture) {
++        page(value.pageID)?.copyFullPageCapture()
++    }
++
++    func savePortraitCapture(_ value: SavePortraitCapture) {
++        page(value.pageID)?.savePortraitCapture(width: value.width)
++    }
++
+     func togglePageCapture(_ value: TogglePageCapture) {
+         page(value.pageID)?.toggleRegionCapture()
+     }
 diff --git a/CrestMac/Features/Layout/Components/Renderers/BrowserLayoutCommandRenderer.swift b/CrestMac/Features/Layout/Components/Renderers/BrowserLayoutCommandRenderer.swift
 index b2d29fb4..a1025198 100644
 --- a/CrestMac/Features/Layout/Components/Renderers/BrowserLayoutCommandRenderer.swift
@@ -760,7 +1578,7 @@ index b2d29fb4..a1025198 100644
          return BrowserSidebarNavigationPort(pages: pages, browser: model.browser, showHistory: showHistory)
      }
 diff --git a/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift b/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift
-index 2b2219d1..54daeecb 100644
+index 2b2219d1..e286267b 100644
 --- a/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift
 +++ b/CrestMac/Features/Library/SpaceBoard/Components/BrowserSpaceBoardCard.swift
 @@ -86,8 +86,7 @@ struct BrowserSpaceBoardCard: View {
@@ -773,6 +1591,25 @@ index 2b2219d1..54daeecb 100644
              }
          }
          .overlay(alignment: .bottom) {
+@@ -158,12 +157,12 @@ struct BrowserSpaceBoardCard: View {
+     private var menu: some View {
+         let actions = context.actions
+         let drag = context.drag
+-        return BrowserSettingsSpaceMenu(
+-            browser: context.browser, space: space, spaceAccess: context.spaceAccess, openSpace: actions.openSpace,
+-            addSubSpace: actions.addSubSpace(after:), requestDeletion: actions.requestDeletion,
+-            requestGroupChange: { drag.pendingGroupChange = $0 }
+-        )
+-        .crestMenuActionLabelStyle()
++        let follower = BrowserSpaceMenuFollower(
++            browser: context.browser, spaceAccess: context.spaceAccess, openSpace: actions.openSpace,
++            requestGroupChange: { drag.pendingGroupChange = $0 }, requestDeletion: actions.requestDeletion)
++        return BrowserSpaceSettingsMenuRows(space: space, follower: follower) {
++            SpaceSettingsMenu(workspaceID: $0, windowID: $1, spaceID: $2)
++        }
+     }
+ 
+     // MARK: - Actions - Dragging
 diff --git a/CrestMac/Features/Library/SpaceBoard/Stage/BrowserSpaceManagerStage.swift b/CrestMac/Features/Library/SpaceBoard/Stage/BrowserSpaceManagerStage.swift
 index 98fed318..39f45f21 100644
 --- a/CrestMac/Features/Library/SpaceBoard/Stage/BrowserSpaceManagerStage.swift
@@ -841,6 +1678,256 @@ index b3a743cf..dda13c0b 100644
              recordActivity: { [model] in model.recordUserActivity() },
              showHistory: showHistory
          )
+diff --git a/CrestMac/Features/Settings/BrowserShortcutSettingsView/BrowserShortcutRowMenu.swift b/CrestMac/Features/Settings/BrowserShortcutSettingsView/BrowserShortcutRowMenu.swift
+index d07fe2dd..6de44aac 100644
+--- a/CrestMac/Features/Settings/BrowserShortcutSettingsView/BrowserShortcutRowMenu.swift
++++ b/CrestMac/Features/Settings/BrowserShortcutSettingsView/BrowserShortcutRowMenu.swift
+@@ -1,7 +1,7 @@
+ import AppKit
+ 
+-/// What else a person can do with a row's keys. It is made as it opens, so a
+-/// page of rows brings no menus of its own.
++/// What else a person can do with a row's keys, as the core lays it out. It is
++/// made as it opens, so a page of rows brings no menus of its own.
+ @MainActor
+ struct BrowserShortcutRowMenu {
+     // MARK: - Variables
+@@ -13,98 +13,12 @@ struct BrowserShortcutRowMenu {
+ 
+     /// Opens the menu where the pointer pressed.
+     func present() {
+-        guard let window = NSApp.keyWindow, let view = window.contentView, let menu = menu() else { return }
++        let rows = model.menuRows(for: row)
++        guard !rows.isEmpty, let window = NSApp.keyWindow, let view = window.contentView else { return }
++        let menu = CoreAppKitMenu(rows: rows) { model.choose($0, in: row) }.make()
+         let location =
+             NSApp.currentEvent.map { view.convert($0.locationInWindow, from: nil) }
+             ?? NSPoint(x: view.bounds.midX, y: view.bounds.midY)
+         menu.popUp(positioning: nil, at: location, in: view)
+     }
+-
+-    private func menu() -> NSMenu? {
+-        guard let options = model.options(for: row) else { return nil }
+-        let menu = NSMenu()
+-        menu.autoenablesItems = false
+-        if !options.numbers.isEmpty { menu.addItem(numbers(options.numbers)) }
+-        menu.addItem(
+-            BrowserShortcutMenuItem(
+-                MenuLabel.clearShortcut.text, symbol: "delete.left",
+-                isEnabled: !row.caps.isEmpty || row.differs
+-            ) { model.clear(row) })
+-        menu.addItem(
+-            BrowserShortcutMenuItem(
+-                MenuLabel.resetToDefault.text, symbol: "arrow.counterclockwise",
+-                isEnabled: row.isCustomized
+-            ) { model.reset(row) })
+-        menu.addItem(.separator())
+-        menu.addItem(
+-            BrowserShortcutMenuItem(
+-                MenuLabel.repeatWhileHeld.text, symbol: "repeat", isOn: options.repeatsWhileHeld
+-            ) {
+-                model.choose(repeatsWhileHeld: !options.repeatsWhileHeld, for: row)
+-            })
+-        guard options.choosesPreference else { return menu }
+-        menu.addItem(.separator())
+-        menu.addItem(
+-            .sectionHeader(title: String(localized: MenuLabel.whenWebsiteUsesTheseKeys.text)))
+-        for preference in ShortcutPreference.all {
+-            menu.addItem(
+-                BrowserShortcutMenuItem(
+-                    preference.title, symbol: preference.symbol, isOn: preference == options.preference
+-                ) { model.choose(preference, for: row) })
+-        }
+-        return menu
+-    }
+-
+-    /// Each number of the row with its own keys, which picking it changes.
+-    private func numbers(_ bindings: [ShortcutBinding]) -> NSMenuItem {
+-        let item = NSMenuItem(
+-            title: String(localized: MenuLabel.changeOneNumber.text), action: nil, keyEquivalent: "")
+-        item.show(symbol: "number")
+-        let submenu = NSMenu()
+-        submenu.autoenablesItems = false
+-        for binding in bindings {
+-            let number = BrowserShortcutMenuItem(binding.command.title, symbol: binding.command.symbol) {
+-                model.beginRecording(binding.command, in: row.id)
+-            }
+-            number.subtitle =
+-                binding.caps.isEmpty
+-                ? String(localized: SettingsLabel.noKeys.text) : binding.caps.displayString()
+-            submenu.addItem(number)
+-        }
+-        item.submenu = submenu
+-        return item
+-    }
+-}
+-
+-/// A menu item that runs a closure.
+-@MainActor
+-private final class BrowserShortcutMenuItem: NSMenuItem {
+-    // MARK: - Variables
+-
+-    private let handler: @MainActor () -> Void
+-
+-    // MARK: - Initializers
+-
+-    init(
+-        _ title: LocalizedStringResource, symbol: String, isEnabled: Bool = true, isOn: Bool = false,
+-        handler: @escaping @MainActor () -> Void
+-    ) {
+-        self.handler = handler
+-        super.init(title: String(localized: title), action: #selector(choose), keyEquivalent: "")
+-        target = self
+-        self.isEnabled = isEnabled
+-        state = isOn ? .on : .off
+-        show(symbol: symbol)
+-    }
+-
+-    @available(*, unavailable)
+-    required init(coder: NSCoder) {
+-        fatalError("init(coder:) has not been implemented")
+-    }
+-
+-    // MARK: - Actions - Choosing
+-
+-    @objc private func choose() {
+-        handler()
+-    }
+ }
+diff --git a/CrestMac/Features/Settings/BrowserSystemPrivacySettingsPane.swift b/CrestMac/Features/Settings/BrowserSystemPrivacySettingsPane.swift
+index b14cd78e..cf6f8a1e 100644
+--- a/CrestMac/Features/Settings/BrowserSystemPrivacySettingsPane.swift
++++ b/CrestMac/Features/Settings/BrowserSystemPrivacySettingsPane.swift
+@@ -31,6 +31,26 @@ struct BrowserSettingsOpenSpaceAction {
+     }
+ }
+ 
++extension BrowserSpaceMenuFollower {
++    // MARK: - Initializers
++
++    /// What a menu leaves to a page that opens a Space's settings as
++    /// `openSpace` does.
++    init(
++        browser: BrowserStore, spaceAccess: BrowserSpaceAccessController, openSpace: BrowserSettingsOpenSpaceAction,
++        requestGroupChange: @escaping (BrowserSpaceGroupChange) -> Void,
++        requestDeletion: @escaping (BrowserSpaceDeletionRequest) -> Void,
++        showArtworkCredits: @escaping () -> Void = {}
++    ) {
++        self.init(
++            browser: browser, spaceAccess: spaceAccess, rename: { openSpace($0, intent: .rename) },
++            editAppearance: { openSpace($0, tab: .appearance) },
++            showAddedSubSpace: { openSpace($0, tab: .appearance, intent: .newSpace) },
++            requestGroupChange: requestGroupChange, requestDeletion: requestDeletion,
++            showArtworkCredits: showArtworkCredits)
++    }
++}
++
+ private struct BrowserSettingsOpenSpaceKey: EnvironmentKey {
+     static let defaultValue: BrowserSettingsOpenSpaceAction? = nil
+ }
+diff --git a/CrestMac/Features/Settings/Components/BrowserSettingsSpacePage.swift b/CrestMac/Features/Settings/Components/BrowserSettingsSpacePage.swift
+index dac12c50..e00bf155 100644
+--- a/CrestMac/Features/Settings/Components/BrowserSettingsSpacePage.swift
++++ b/CrestMac/Features/Settings/Components/BrowserSettingsSpacePage.swift
+@@ -25,9 +25,8 @@ struct BrowserSettingsSpacePage: View {
+             header
+             if !browser.isPrivateBrowsing {
+                 BrowserSpaceGroupCrestRow(
+-                    browser: browser, space: space, draggedSpaceID: $tabState.draggedSpaceID,
+-                    select: { openSpace($0) }, addSubSpace: addSubSpace,
+-                    requestGroupChange: { pendingGroupChange = $0 }, requestDeletion: { pendingDeletion = $0 }
++                    follower: menuFollower, space: space, draggedSpaceID: $tabState.draggedSpaceID,
++                    select: { openSpace($0) }, addSubSpace: addSubSpace
+                 )
+                 .frame(maxWidth: .infinity, alignment: .leading)
+                 .padding(.horizontal, 20)
+@@ -61,14 +60,12 @@ struct BrowserSettingsSpacePage: View {
+         }
+     }
+ 
+-    /// The look this Space started from, as its house or scheme draws it.
+-    private var startingAppearance: SpaceBranding? {
+-        space.settings.look.choices.startingLook
+-    }
+-
+-    private func resetAppearance() {
+-        guard let startingAppearance else { return }
+-        browser.spaceBrandingBinding(in: space).wrappedValue = startingAppearance
++    /// What the menus of the Space and of its group's crests leave to the page.
++    private var menuFollower: BrowserSpaceMenuFollower {
++        BrowserSpaceMenuFollower(
++            browser: browser, spaceAccess: spaceAccess, openSpace: openSpace,
++            requestGroupChange: { pendingGroupChange = $0 }, requestDeletion: { pendingDeletion = $0 },
++            showArtworkCredits: { showsArtworkCredits = true })
+     }
+ 
+     // MARK: - Header
+@@ -84,17 +81,9 @@ struct BrowserSettingsSpacePage: View {
+             )
+             .disabled(spaceAccess.isLocked(space))
+             Menu {
+-                Group {
+-                    BrowserSettingsSpaceMenu(
+-                        browser: browser, space: space, spaceAccess: spaceAccess, openSpace: openSpace,
+-                        addSubSpace: addSubSpace, requestDeletion: { pendingDeletion = $0 },
+-                        requestGroupChange: { pendingGroupChange = $0 })
+-                    Divider()
+-                    Button("Reset Appearance", systemImage: "arrow.counterclockwise") { resetAppearance() }
+-                        .disabled(startingAppearance == nil || startingAppearance == space.settings.look)
+-                    Button("Artwork Credits", systemImage: "info.circle") { showsArtworkCredits = true }
++                BrowserSpaceSettingsMenuRows(space: space, follower: menuFollower) {
++                    SpacePageMenu(workspaceID: $0, windowID: $1, spaceID: $2)
+                 }
+-                .crestMenuActionLabelStyle()
+             } label: {
+                 Image(systemName: "ellipsis.circle")
+             }
+@@ -218,45 +207,3 @@ private struct BrowserCrestArtworkCredits: View {
+         .frame(width: 420, height: 360)
+     }
+ }
+-
+-/// What can be done to a Space from its sidebar row or its page, including
+-/// moving it into or out of a group, each after a confirmation.
+-struct BrowserSettingsSpaceMenu: View {
+-    let browser: BrowserStore
+-    let space: SpaceModel
+-    let spaceAccess: BrowserSpaceAccessController
+-    let openSpace: BrowserSettingsOpenSpaceAction
+-    let addSubSpace: (UUID) -> Void
+-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
+-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
+-
+-    var body: some View {
+-        let order = BrowserSpaceOrderActions(browser: browser, spaceID: space.id)
+-        Button("Rename", systemImage: "pencil") { openSpace(space.id, intent: .rename) }
+-        Button("Edit Crest…", systemImage: "paintpalette") { openSpace(space.id, tab: .appearance) }
+-        Divider()
+-        Button("Move Up", systemImage: "arrow.up", action: order.moveUp).disabled(!order.canMoveUp)
+-        Button("Move Down", systemImage: "arrow.down", action: order.moveDown).disabled(!order.canMoveDown)
+-        Divider()
+-        BrowserSpaceGroupMenuItems(
+-            browser: browser, space: space, requestGroupChange: requestGroupChange, addSubSpace: addSubSpace)
+-        Divider()
+-        Toggle("Lock Space", systemImage: "lock", isOn: lock)
+-        Divider()
+-        BrowserSpaceDeletionMenuItems(browser: browser, space: space, requestDeletion: requestDeletion)
+-    }
+-
+-    private var lock: Binding<Bool> {
+-        Binding {
+-            space.settings.requiresAuthentication
+-        } set: { isRequired in
+-            Task {
+-                await spaceAccess.updatePolicy(
+-                    isRequired ? .deviceOwnerAuthentication : .open,
+-                    matching: BrowserSpaceRuntimeAssignment(space: space),
+-                    in: browser
+-                )
+-            }
+-        }
+-    }
+-}
 diff --git a/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarLibraryButton/BrowserSidebarLibraryButton.swift b/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarLibraryButton/BrowserSidebarLibraryButton.swift
 index 55d15df5..53db7a92 100644
 --- a/CrestMac/Features/Sidebar/BrowserSidebar/Components/BrowserSidebarLibraryButton/BrowserSidebarLibraryButton.swift
@@ -1091,6 +2178,42 @@ index cede0b96..be6dc6ef 100644
              )
          }
          .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
+diff --git a/CrestMac/Features/Sidebar/BrowserSiteControlButton/Models/BrowserMacSiteControls.swift b/CrestMac/Features/Sidebar/BrowserSiteControlButton/Models/BrowserMacSiteControls.swift
+index 52131fb4..f6dd0951 100644
+--- a/CrestMac/Features/Sidebar/BrowserSiteControlButton/Models/BrowserMacSiteControls.swift
++++ b/CrestMac/Features/Sidebar/BrowserSiteControlButton/Models/BrowserMacSiteControls.swift
+@@ -18,7 +18,6 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
+     var core: CrestCore { actions.browser.core }
+     var space: SpaceModel? { configuration.space }
+     var tab: TabStateModel? { configuration.selectedTabID.flatMap(configuration.space.shownTab) }
+-    var otherSpaceGroups: [[SpaceModel]] { configuration.page.otherSpaceGroups }
+     var offersCertificates: Bool { true }
+     var requestsDesktopSite: Bool? { nil }
+ 
+@@ -92,10 +91,7 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
+ 
+     // MARK: - Actions - Page
+ 
+-    func openPage(in space: SpaceModel) {
+-        guard let url = configuration.page.live.documentURL, ExternalWebLink.accepts(url) else { return }
+-        configuration.page.openInQuickWindow(url, in: space)
+-    }
++    func space(_ id: UUID) -> SpaceModel? { actions.browser.spaceModel(id) }
+ 
+     func toggleDesktopSite() {}
+ 
+@@ -108,6 +104,11 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
+     func dismiss() {
+         close()
+     }
++
++    func dismiss(then work: @escaping @MainActor () -> Void) {
++        close()
++        work()
++    }
+ }
+ 
+ extension BrowserMacSiteControls {
 diff --git a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTrigger.swift b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTrigger.swift
 index 0568dd31..a8a56272 100644
 --- a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTrigger.swift
@@ -1122,7 +2245,7 @@ index 0568dd31..a8a56272 100644
              context.environment.commandKeysActHere ? context.environment.browserWindowCommands : nil
          anchor.view = view
 diff --git a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift
-index da563176..206c1f72 100644
+index da563176..9cb14001 100644
 --- a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift
 +++ b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserNavigationHistoryMenuTriggerView.swift
 @@ -21,11 +21,9 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
@@ -1167,10 +2290,12 @@ index da563176..206c1f72 100644
          else { return }
          cancelPress(in: window)
          presentMenuBelowControl()
-@@ -143,36 +142,51 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
+@@ -141,38 +140,15 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
+     }
+ 
      private func makeMenu() -> NSMenu {
-         let menu = NSMenu()
-         menu.autoenablesItems = false
+-        let menu = NSMenu()
+-        menu.autoenablesItems = false
 -        let entries = items()
 -        if entries.isEmpty {
 -            let empty = NSMenuItem(title: String(localized: emptyTitle), action: nil, keyEquivalent: "")
@@ -1184,15 +2309,7 @@ index da563176..206c1f72 100644
 -            item.toolTip = entry.url.absoluteString
 -            item.representedObject = entry
 -            menu.addItem(item)
-+        for row in rows() {
-+            switch row {
-+            case .menuActionRow(let value): menu.addItem(item(for: value))
-+            case .menuNoteRow(let value): menu.addItem(item(for: value))
-+            case .menuSeparatorRow: menu.addItem(.separator())
-+            // A history menu has none of these.
-+            case .menuSectionHeaderRow, .menuSubmenuRow, .menuToggleRow: break
-+            }
-         }
+-        }
 -        menu.addItem(.separator())
 -        let fullHistory = NSMenuItem(
 -            title: String(localized: "Show Full History"), action: #selector(showHistory(_:)), keyEquivalent: "")
@@ -1200,34 +2317,17 @@ index da563176..206c1f72 100644
 -        fullHistory.setKeys(fullHistoryKeys)
 -        fullHistory.show(symbol: BrowserCommand.showHistory.symbol)
 -        menu.addItem(fullHistory)
-         return menu
-     }
- 
+-        return menu
+-    }
+-
 -    @objc private func chooseEntry(_ sender: NSMenuItem) {
 -        guard let entry = sender.representedObject as? BrowserNavigationHistoryItem else { return }
 -        choose(entry)
-+    private func item(for row: MenuActionRow) -> NSMenuItem {
-+        let item = NSMenuItem(title: row.title, action: #selector(chooseRow(_:)), keyEquivalent: "")
-+        item.target = self
-+        item.isEnabled = row.isEnabled
-+        item.toolTip = row.hint
-+        item.representedObject = row.choice
-+        item.setKeys(keys(of: row.choice))
-+        show(row.icon, on: item)
-+        return item
-+    }
-+
-+    private func item(for row: MenuNoteRow) -> NSMenuItem {
-+        let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
-+        item.isEnabled = false
-+        show(row.icon, on: item)
-+        return item
-+    }
-+
-+    private func show(_ icon: MenuIcon, on item: NSMenuItem) {
-+        if case .symbolMenuIcon(let value) = icon { item.show(symbol: value.symbol) }
-+    }
-+
++        CoreAppKitMenu(rows: rows(), keys: { [weak self] in self?.keys(of: $0.choice) }, choose: choose).make()
+     }
+ 
+-    @objc private func showHistory(_ sender: NSMenuItem) {
+-        showFullHistory()
 +    /// The keys that do what a command's row does. Show History's put the
 +    /// History away while it shows, so its row has none then.
 +    private func keys(of choice: MenuChoice) -> BrowserShortcut? {
@@ -1235,13 +2335,6 @@ index da563176..206c1f72 100644
 +            !windowCommands.actions.showsUtility(.history)
 +        else { return nil }
 +        return windowCommands.menuKeys(of: row.command)
-     }
- 
--    @objc private func showHistory(_ sender: NSMenuItem) {
--        showFullHistory()
-+    @objc private func chooseRow(_ sender: NSMenuItem) {
-+        guard let choice = sender.representedObject as? MenuChoice else { return }
-+        choose(choice)
      }
  }
 diff --git a/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift b/CrestMac/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
@@ -1479,6 +2572,51 @@ index 96ccb529..950e51c7 100644
                  }
              ),
              showsUtilityPane: showsUtilityPane
+diff --git a/CrestMac/Features/SiteSettings/Components/BrowserSitePermissionRow.swift b/CrestMac/Features/SiteSettings/Components/BrowserSitePermissionRow.swift
+index 7a7ac249..0cba1fe7 100644
+--- a/CrestMac/Features/SiteSettings/Components/BrowserSitePermissionRow.swift
++++ b/CrestMac/Features/SiteSettings/Components/BrowserSitePermissionRow.swift
+@@ -20,22 +20,10 @@ struct BrowserSitePermissionRow: View {
+             .font(.caption)
+             Spacer(minLength: CrestSpacing.small)
+             Menu(permission.title(for: currentDecision)) {
+-                Group {
+-                    Button(permission.askChoiceTitle, systemImage: "questionmark.circle") {
+-                        setDecision(.ask)
+-                    }
+-                    // The system asks each time for some capabilities, so
+-                    // nothing allows a site ahead of that question.
+-                    if !permission.isAskedBySystem {
+-                        Button("Allow", systemImage: "checkmark.circle") {
+-                            setDecision(.grantPersistently)
+-                        }
+-                    }
+-                    Button("Block", systemImage: "nosign") {
+-                        setDecision(.denyPersistently)
+-                    }
+-                }
+-                .crestMenuActionLabelStyle()
++                CoreMenuAnswerRows(
++                    core: permissionCenter.core,
++                    question: SitePermissionMenu(spaceID: spaceID, origin: origin, permission: permission),
++                    choose: { permissionCenter.core.choose($0) })
+             }
+             .menuStyle(.borderlessButton)
+             .labelStyle(.titleAndIcon)
+@@ -50,13 +38,4 @@ struct BrowserSitePermissionRow: View {
+             in: spaceID
+         )
+     }
+-
+-    private func setDecision(_ decision: SitePermissionDecision) {
+-        permissionCenter.setDecision(
+-            decision,
+-            for: permission,
+-            origin: origin,
+-            in: spaceID
+-        )
+-    }
+ }
 diff --git a/CrestMac/Features/TransientBrowsing/BrowserPeekOverlay.swift b/CrestMac/Features/TransientBrowsing/BrowserPeekOverlay.swift
 index ef98b621..df54da0a 100644
 --- a/CrestMac/Features/TransientBrowsing/BrowserPeekOverlay.swift
@@ -1522,6 +2660,178 @@ index ba71d324..98de4184 100644
      var page: BrowserPage? {
          pageLease?.page
      }
+diff --git a/CrestMac/Infrastructure/Pages/BrowserDeveloperViewport.swift b/CrestMac/Infrastructure/Pages/BrowserDeveloperViewport.swift
+index 537bba0d..ba818bd9 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserDeveloperViewport.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserDeveloperViewport.swift
+@@ -1,80 +1,23 @@
+ import CoreGraphics
+-import Foundation
+-
+-/// CSS viewport presets, not hardware or user-agent emulation.
+-struct BrowserDeveloperViewport: Hashable, Identifiable, Sendable {
+-    // MARK: - Static Variables
+-
+-    static let compactPhone = BrowserDeveloperViewport(
+-        name: "compactPhone", title: "Compact Phone", symbol: "iphone", width: 375, height: 667)
+-    static let phone = BrowserDeveloperViewport(
+-        name: "phone", title: "Phone", symbol: "iphone", width: 390, height: 844)
+-    static let largePhone = BrowserDeveloperViewport(
+-        name: "largePhone", title: "Large Phone", symbol: "iphone", width: 430, height: 932)
+-    static let desktop = BrowserDeveloperViewport(
+-        name: "desktop", title: "Desktop", symbol: "laptopcomputer", width: 1280, height: 800)
+-    static let wideDesktop = BrowserDeveloperViewport(
+-        name: "wideDesktop", title: "Wide Desktop", symbol: "display", width: 1920, height: 1080)
+-    static let ultrawide = BrowserDeveloperViewport(
+-        name: "ultrawide", title: "Ultrawide", symbol: "display", width: 2560, height: 1080)
+-
+-    /// Every preset, smallest first.
+-    static let presets: [BrowserDeveloperViewport] = [
+-        compactPhone, phone, largePhone, desktop, wideDesktop, ultrawide,
+-    ]
+ 
++/// The size a page is previewed at, one of the core's CSS viewports, not
++/// hardware or user-agent emulation.
++struct BrowserDeveloperViewport: Equatable, Sendable {
+     // MARK: - Variables
+ 
+-    let name: String
+-    let title: LocalizedStringResource
+-    let symbol: String
++    let preset: DeveloperViewportPreset
+     let size: CGSize
+ 
+     /// Whether the person typed the size in rather than choosing a preset.
+-    let isCustom: Bool
+-
+-    var id: String { name }
+-
+-    var dimensions: String { "\(Int(size.width)) × \(Int(size.height))" }
++    var isCustom: Bool { preset.editsSize }
+ 
+     // MARK: - Initializers
+ 
+-    private init(
+-        name: String, title: LocalizedStringResource, symbol: String, width: Int, height: Int, isCustom: Bool = false
+-    ) {
+-        self.name = name
+-        self.title = title
+-        self.symbol = symbol
+-        self.size = CGSize(width: width, height: height)
+-        self.isCustom = isCustom
+-    }
+-
+-    // MARK: - Actions - Building
+-
+-    static func custom(width: Int, height: Int) -> BrowserDeveloperViewport {
+-        BrowserDeveloperViewport(
+-            name: "custom", title: "Custom", symbol: "ruler", width: width, height: height, isCustom: true)
+-    }
+-
+-    static func customSize(width: String, height: String) -> BrowserDeveloperViewport? {
+-        guard let width = Int(width.trimmingCharacters(in: .whitespacesAndNewlines)),
+-            let height = Int(height.trimmingCharacters(in: .whitespacesAndNewlines)),
+-            (1...8192).contains(width), (1...8192).contains(height)
+-        else { return nil }
+-        return .custom(width: width, height: height)
+-    }
+-
+-    // MARK: - Actions - Identity
+-
+-    /// A custom viewport is equal to another only at the same size.
+-    static func == (lhs: BrowserDeveloperViewport, rhs: BrowserDeveloperViewport) -> Bool {
+-        lhs.name == rhs.name && lhs.size == rhs.size
+-    }
+-
+-    func hash(into hasher: inout Hasher) {
+-        hasher.combine(name)
+-        hasher.combine(size.width)
+-        hasher.combine(size.height)
++    /// The preview at `size`, or at the size `preset` names; nil without one.
++    init?(_ preset: DeveloperViewportPreset, size: DeveloperViewportSize? = nil) {
++        guard let size = size ?? preset.size else { return nil }
++        self.preset = preset
++        self.size = CGSize(width: size.width, height: size.height)
+     }
+ }
+ 
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift b/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift
+index d0522810..28e773e4 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift
+@@ -12,16 +12,6 @@ extension BrowserPage {
+         _ = splitLinkHost.openLink(url, context.tabID, context.assignment)
+     }
+ 
+-    /// The other Spaces of this page's window that a link or the page itself
+-    /// can open in, in picker order and split where one group ends and the
+-    /// next begins; none while the page shows no tab.
+-    var otherSpaceGroups: [[SpaceModel]] {
+-        guard let context = linkNavigationContext else { return [] }
+-        return linkDestinationHost.otherSpaceGroups(
+-            from: BrowserTabRuntimeAssignment(
+-                tabID: context.tabID, spaceID: context.spaceID, profileID: context.assignment.profileID))
+-    }
+-
+     /// Opens `url` in a Quick Window over this page's window, in the session
+     /// of `space`, whose crest and color the Quick Window wears. Keep moves it
+     /// into that Space as a tab.
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPage.swift b/CrestMac/Infrastructure/Pages/BrowserPage.swift
+index 72d82352..c53841c2 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserPage.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserPage.swift
+@@ -307,8 +307,16 @@ final class BrowserPage: NSObject {
+     // Session-only presentation state belongs to the live page, including in splits.
+     private var developerToolbarVisibilityOverride: Bool?
+     var developerViewport: BrowserDeveloperViewport? {
+-        didSet { enginePage.zoom(to: renderedPageZoom) }
++        didSet {
++            enginePage.zoom(to: renderedPageZoom)
++            choosesCustomViewport = developerViewport?.isCustom == true
++        }
+     }
++    /// Whether Custom is the chosen viewport, which shows no size of its own
++    /// until the person applies one.
++    private(set) var choosesCustomViewport = false
++    /// Whether the fields of a custom viewport's size are open.
++    var isCustomViewportEditorPresented = false
+ 
+     var renderedPageZoom: CGFloat { developerViewport == nil ? pageZoom : 1 }
+ 
+@@ -707,6 +715,17 @@ final class BrowserPage: NSObject {
+         if !visible { developerViewport = nil }
+     }
+ 
++    /// Previews the page at the size `preset` names, at its own for one that
++    /// names none, or opens the fields of one the person sizes.
++    func showViewport(_ preset: DeveloperViewportPreset) {
++        if preset.editsSize {
++            choosesCustomViewport = true
++            isCustomViewportEditorPresented = true
++        } else {
++            developerViewport = BrowserDeveloperViewport(preset)
++        }
++    }
++
+     func presentFind() {
+         findSession.present(hasLoadedPage: live.url != nil)
+     }
+@@ -797,11 +816,13 @@ final class BrowserPage: NSObject {
+         }
+     }
+ 
+-    func savePortraitCapture() {
++    /// Pictures the page `width` points wide in a frame of its own and asks
++    /// where to save it.
++    func savePortraitCapture(width: Double) {
+         Task { [weak self] in
+             guard let self, let window = nativeView.window else { return }
+             do {
+-                let snapshot = try await fullPageSnapshot(snapshotWidth: 720)
++                let snapshot = try await fullPageSnapshot(snapshotWidth: width)
+                 let portrait = Self.portraitImage(from: snapshot)
+                 guard let data = Self.pngData(from: portrait) else {
+                     throw BrowserDeveloperCaptureError.encodingFailed
 diff --git a/CrestMobile/Features/Bar/Components/MobileBarPieceView.swift b/CrestMobile/Features/Bar/Components/MobileBarPieceView.swift
 index ac80a374..c04d8468 100644
 --- a/CrestMobile/Features/Bar/Components/MobileBarPieceView.swift
@@ -1682,11 +2992,81 @@ index 6c79d513..1420e19f 100644
      func reloadOrStop() {
          activePage?.reloadOrStop()
      }
+diff --git a/CrestMobile/Features/Chrome/Components/MobileSiteControls/Models/MobileSiteControls.swift b/CrestMobile/Features/Chrome/Components/MobileSiteControls/Models/MobileSiteControls.swift
+index d11fb33e..66b6c38b 100644
+--- a/CrestMobile/Features/Chrome/Components/MobileSiteControls/Models/MobileSiteControls.swift
++++ b/CrestMobile/Features/Chrome/Components/MobileSiteControls/Models/MobileSiteControls.swift
+@@ -39,10 +39,6 @@ final class MobileSiteControls: SiteControlsPlatform {
+     var core: CrestCore { browser.core }
+     var space: SpaceModel? { browser.shownSpace }
+     var tab: TabStateModel? { pages.pageAssignment.flatMap { browser.shownSpace?.shownTab($0.tabID) } }
+-    var otherSpaceGroups: [[SpaceModel]] {
+-        let others = browser.spaceModels.filter { $0.id != mobilePage.spaceID }
+-        return others.isEmpty ? [] : [others]
+-    }
+     var offersCertificates: Bool { false }
+     var certificateReview: (@MainActor () -> Void)? { nil }
+     var developerMode: SiteControlsDeveloperMode? { nil }
+@@ -106,10 +102,7 @@ final class MobileSiteControls: SiteControlsPlatform {
+ 
+     // MARK: - Actions - Page
+ 
+-    func openPage(in space: SpaceModel) {
+-        guard let commands else { return }
+-        afterDismissal { commands.openPage(inSpace: space.id) }
+-    }
++    func space(_ id: UUID) -> SpaceModel? { browser.spaceModel(id) }
+ 
+     func toggleDesktopSite() {
+         pages.togglePreferredContentMode()
+@@ -137,6 +130,11 @@ final class MobileSiteControls: SiteControlsPlatform {
+         close()
+     }
+ 
++    func dismiss(then work: @escaping @MainActor () -> Void) {
++        dismiss()
++        afterDismissal(work)
++    }
++
+     var showsDownloads: (@MainActor () -> Void)? {
+         guard let open = downloadsAccess?.open else { return nil }
+         return { [weak self] in self?.afterDismissal(open) }
+diff --git a/CrestMobile/Features/Commands/Models/MobileCommandActions.swift b/CrestMobile/Features/Commands/Models/MobileCommandActions.swift
+index 662756a9..2dd22c0d 100644
+--- a/CrestMobile/Features/Commands/Models/MobileCommandActions.swift
++++ b/CrestMobile/Features/Commands/Models/MobileCommandActions.swift
+@@ -107,12 +107,6 @@ struct MobileCommandActions {
+     func openSettings(_ destination: BrowserSettingsDestination) {
+         content?.model.settings.open(at: destination)
+     }
+-
+-    /// Opens the shown page's address as a new tab in the Space `spaceID`,
+-    /// unlocking it first.
+-    func openPage(inSpace spaceID: UUID) {
+-        content?.model.openPage(content?.model.selectedPage?.live.documentURL, inSpace: spaceID)
+-    }
+ }
+ 
+ extension MobileCommandActions: BrowserCommandRunner {
 diff --git a/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift b/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift
-index 6feb647d..15c8d929 100644
+index 6feb647d..3b219d81 100644
 --- a/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift
 +++ b/CrestMobile/Features/Commands/Services/MobileActionPerformer.swift
-@@ -159,6 +159,17 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
+@@ -63,6 +63,13 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
+         content?.openWindow(value: MobileWindowRequest())
+     }
+ 
++    /// Opens the address as a new tab in the Space, unlocking it first, since
++    /// Quick Windows are the Mac's.
++    func openQuickWindow(_ value: OpenQuickWindow) {
++        guard let spaceID = value.spaceID, let url = value.initialURL.flatMap(URL.init(string:)) else { return }
++        content?.model.openPage(url, inSpace: spaceID)
++    }
++
+     /// Takes the window into private browsing and back, or opens the page
+     /// there.
+     func openPrivateWindow(_ value: OpenPrivateWindow) {
+@@ -159,6 +166,17 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
          content?.model.openSettings()
      }
  
@@ -1704,6 +3084,14 @@ index 6feb647d..15c8d929 100644
      // MARK: - Actions - Page
  
      /// Shows the tab again, whose page comes back at where it was.
+@@ -254,7 +272,6 @@ extension MobileActionPerformer {
+     func closeSidebarSelection(_ value: CloseSidebarSelection) { neverAsked(value) }
+     func openBlankWindow(_ value: OpenBlankWindow) { neverAsked(value) }
+     func openNextExtension(_ value: OpenNextExtension) { neverAsked(value) }
+-    func openQuickWindow(_ value: OpenQuickWindow) { neverAsked(value) }
+     func presentExtensions(_ value: PresentExtensions) { neverAsked(value) }
+     func presentLayoutEditor(_ value: PresentLayoutEditor) { neverAsked(value) }
+     func showSpaceForShortcut(_ value: ShowSpaceForShortcut) { neverAsked(value) }
 diff --git a/CrestMobile/Features/Layout/Components/MobileLayoutHistoryButton.swift b/CrestMobile/Features/Layout/Components/MobileLayoutHistoryButton.swift
 index fe662982..b643ba4e 100644
 --- a/CrestMobile/Features/Layout/Components/MobileLayoutHistoryButton.swift
@@ -1753,6 +3141,138 @@ index 5ed7268d..b444bf7a 100644
      }
  
      /// The end of the window's top edge that holds its own buttons, which the
+diff --git a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSelectionSection.swift b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSelectionSection.swift
+index aede2f96..0a0619b4 100644
+--- a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSelectionSection.swift
++++ b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSelectionSection.swift
+@@ -7,9 +7,7 @@ import SwiftUI
+ struct MobileSpaceSelectionSection: View {
+     let browser: BrowserStore
+     @Binding var selectedSpaceID: UUID?
+-    let addSubSpace: (UUID) -> Void
+-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
+-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
++    let follower: BrowserSpaceMenuFollower
+ 
+     var body: some View {
+         Section {
+@@ -57,17 +55,9 @@ struct MobileSpaceSelectionSection: View {
+         .accessibilityAddTraits(isSelected ? .isSelected : [])
+         .accessibilityIdentifier(BrowserMobileAccessibilityID.spaceSettingsRow(space.id))
+         .contextMenu {
+-            Group {
+-                let order = BrowserSpaceOrderActions(browser: browser, spaceID: space.id)
+-                Button("Move Up", systemImage: "arrow.up", action: order.moveUp).disabled(!order.canMoveUp)
+-                Button("Move Down", systemImage: "arrow.down", action: order.moveDown).disabled(!order.canMoveDown)
+-                Divider()
+-                BrowserSpaceGroupMenuItems(
+-                    browser: browser, space: space, requestGroupChange: requestGroupChange, addSubSpace: addSubSpace)
+-                Divider()
+-                BrowserSpaceDeletionMenuItems(browser: browser, space: space, requestDeletion: requestDeletion)
++            BrowserSpaceSettingsMenuRows(space: space, follower: follower) {
++                SpaceSettingsMenu(workspaceID: $0, windowID: $1, spaceID: $2)
+             }
+-            .crestMenuActionLabelStyle()
+         }
+     }
+ }
+diff --git a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSettingsWorkspaceToolbar.swift b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSettingsWorkspaceToolbar.swift
+index d98f391b..d10c85df 100644
+--- a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSettingsWorkspaceToolbar.swift
++++ b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/Components/MobileSpaceSettingsWorkspaceToolbar.swift
+@@ -10,9 +10,7 @@ struct MobileSpaceSettingsWorkspaceToolbar: View {
+     let browser: BrowserStore
+     @Binding var selectedSpaceID: UUID?
+     @Binding var section: BrowserSpaceEditorSection
+-    let addSubSpace: (UUID) -> Void
+-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
+-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
++    let follower: BrowserSpaceMenuFollower
+ 
+     var body: some View {
+         ViewThatFits(in: .horizontal) {
+@@ -104,19 +102,14 @@ struct MobileSpaceSettingsWorkspaceToolbar: View {
+         .accessibilityIdentifier(BrowserMobileAccessibilityID.spaceSettingsSectionPicker)
+     }
+ 
+-    /// What can be done to the selected Space's group: a new Sub-Space,
+-    /// joining or leaving a group, and deleting it.
++    /// Everything that can be done to the selected Space, as its row in the
++    /// list of a compact window offers it.
+     private var spaceActions: some View {
+         Menu {
+             if let space = selectedSpaceID.flatMap({ browser.spaceModel($0) }) {
+-                Group {
+-                    BrowserSpaceGroupMenuItems(
+-                        browser: browser, space: space, requestGroupChange: requestGroupChange,
+-                        addSubSpace: addSubSpace)
+-                    Divider()
+-                    BrowserSpaceDeletionMenuItems(browser: browser, space: space, requestDeletion: requestDeletion)
++                BrowserSpaceSettingsMenuRows(space: space, follower: follower) {
++                    SpaceSettingsMenu(workspaceID: $0, windowID: $1, spaceID: $2)
+                 }
+-                .crestMenuActionLabelStyle()
+             }
+         } label: {
+             Label("Space Actions", systemImage: "ellipsis")
+diff --git a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift
+index e681695c..79f01c02 100644
+--- a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift
++++ b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift
+@@ -52,9 +52,7 @@ struct MobileSpaceSettingsView: View {
+             MobileSpaceSelectionSection(
+                 browser: browser,
+                 selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
+-                addSubSpace: addSubSpace,
+-                requestGroupChange: { pendingGroupChange = $0 },
+-                requestDeletion: { pendingDeletion = $0 }
++                follower: menuFollower
+             )
+ 
+             if let space, !browser.isPrivateBrowsing {
+@@ -86,9 +84,7 @@ struct MobileSpaceSettingsView: View {
+                 browser: browser,
+                 selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
+                 section: $editorSection,
+-                addSubSpace: addSubSpace,
+-                requestGroupChange: { pendingGroupChange = $0 },
+-                requestDeletion: { pendingDeletion = $0 })
++                follower: menuFollower)
+             if let space, !browser.isPrivateBrowsing {
+                 groupCrestRow(for: space)
+                     .frame(maxWidth: .infinity, alignment: .leading)
+@@ -132,9 +128,28 @@ struct MobileSpaceSettingsView: View {
+     /// edit, start a Sub-Space and, from each crest's menu, change the group.
+     private func groupCrestRow(for space: SpaceModel) -> some View {
+         BrowserSpaceGroupCrestRow(
+-            browser: browser, space: space, style: .touch, metrics: .touch, draggedSpaceID: .constant(nil),
+-            select: { selectEditedSpace($0) }, addSubSpace: addSubSpace,
+-            requestGroupChange: { pendingGroupChange = $0 }, requestDeletion: { pendingDeletion = $0 })
++            follower: menuFollower, space: space, style: .touch, metrics: .touch, draggedSpaceID: .constant(nil),
++            select: { selectEditedSpace($0) }, addSubSpace: addSubSpace)
++    }
++
++    /// What the menus of the Spaces and of the group's crests leave to these
++    /// settings.
++    private var menuFollower: BrowserSpaceMenuFollower {
++        BrowserSpaceMenuFollower(
++            browser: browser, spaceAccess: spaceAccess, rename: editAppearance(of:),
++            editAppearance: editAppearance(of:),
++            showAddedSubSpace: { selectEditedSpace($0) }, requestGroupChange: { pendingGroupChange = $0 },
++            requestDeletion: { pendingDeletion = $0 })
++    }
++
++    /// Edits the look of the Space `id`, over which its name is typed too.
++    private func editAppearance(of id: UUID) {
++        selectEditedSpace(id)
++        if usesLiveSidebar {
++            editorSection = .appearance
++        } else {
++            editingAppearanceSpace = browser.spaceModel(id)
++        }
+     }
+ 
+     /// Starts a Sub-Space after `spaceID`, in its group, and edits it.
 diff --git a/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift b/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
 index ccfa86f8..33d19597 100644
 --- a/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
@@ -1995,7 +3515,7 @@ index f97e082b..f94031a8 100644
          pageLease?.page
      }
 diff --git a/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift b/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
-index 4a062f23..05b541cc 100644
+index 4a062f23..73967bdb 100644
 --- a/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
 +++ b/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
 @@ -14,6 +14,8 @@ protocol ApplePlatformActionPerformer: AnyObject, PlatformActionPerformer {
@@ -2024,7 +3544,7 @@ index 4a062f23..05b541cc 100644
  // MARK: - Actions - Picking
  
  extension ApplePlatformActionPerformer {
-@@ -143,6 +155,12 @@ extension ApplePlatformActionPerformer {
+@@ -143,6 +155,19 @@ extension ApplePlatformActionPerformer {
      /// `BrowserSpaceHeaderActionsMenu` does these on the sidebar it is in.
      func showPasswords(_ value: ShowPasswords) {}
      func tidyOpenTabs(_ value: TidyOpenTabs) {}
@@ -2032,26 +3552,33 @@ index 4a062f23..05b541cc 100644
 +    /// in.
 +    func beginSpaceRename(_ value: BeginSpaceRename) {}
 +    func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
++    /// `BrowserSpaceMenuFollower` does these on the Settings page it is in.
++    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) {}
++    func confirmDeleteSpace(_ value: ConfirmDeleteSpace) {}
++    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) {}
++    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) {}
++    func confirmSeparateSpace(_ value: ConfirmSeparateSpace) {}
++    func showArtworkCredits(_ value: ShowArtworkCredits) {}
 +    /// `BrowserLibraryRowMenu` filters the list it is in.
 +    func chooseUtilityFilter(_ value: ChooseUtilityFilter) {}
  }
  
  // MARK: - Actions - What the window's own parts follow
-@@ -169,35 +187,27 @@ extension ApplePlatformActionPerformer {
+@@ -169,35 +194,21 @@ extension ApplePlatformActionPerformer {
  // for these. Windows and Linux show those; the Mac, iPhone and iPad draw
  // their own, which do the work where they are.
  extension ApplePlatformActionPerformer {
 -    func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles) { neverAsked(value) }
 -    func beginDownloadShare(_ value: BeginDownloadShare) { neverAsked(value) }
-     func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) { neverAsked(value) }
+-    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) { neverAsked(value) }
 -    func beginSpaceRename(_ value: BeginSpaceRename) { neverAsked(value) }
      func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
 -    func chooseUtilityFilter(_ value: ChooseUtilityFilter) { neverAsked(value) }
-     func confirmDeleteSpace(_ value: ConfirmDeleteSpace) { neverAsked(value) }
-     func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) { neverAsked(value) }
-     func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) { neverAsked(value) }
+-    func confirmDeleteSpace(_ value: ConfirmDeleteSpace) { neverAsked(value) }
+-    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) { neverAsked(value) }
+-    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) { neverAsked(value) }
      func confirmRemoveExtension(_ value: ConfirmRemoveExtension) { neverAsked(value) }
-     func confirmSeparateSpace(_ value: ConfirmSeparateSpace) { neverAsked(value) }
+-    func confirmSeparateSpace(_ value: ConfirmSeparateSpace) { neverAsked(value) }
      func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
 -    func openDownloadFile(_ value: OpenDownloadFile) { neverAsked(value) }
      func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
@@ -2068,11 +3595,201 @@ index 4a062f23..05b541cc 100644
      func savePortraitCapture(_ value: SavePortraitCapture) { neverAsked(value) }
      func selectDeveloperViewport(_ value: SelectDeveloperViewport) { neverAsked(value) }
      func showAbout(_ value: ShowAbout) { neverAsked(value) }
-     func showArtworkCredits(_ value: ShowArtworkCredits) { neverAsked(value) }
+-    func showArtworkCredits(_ value: ShowArtworkCredits) { neverAsked(value) }
 -    func showDownloadPreview(_ value: ShowDownloadPreview) { neverAsked(value) }
      func showWebInspectorPanel(_ value: ShowWebInspectorPanel) { neverAsked(value) }
      func translateHostPage(_ value: TranslateHostPage) { neverAsked(value) }
      func verifySpaceProtection(_ value: VerifySpaceProtection) { neverAsked(value) }
+diff --git a/CrestShared/Application/BrowserShortcuts/BrowserShortcutStore.swift b/CrestShared/Application/BrowserShortcuts/BrowserShortcutStore.swift
+index b4670b06..e545c8fb 100644
+--- a/CrestShared/Application/BrowserShortcuts/BrowserShortcutStore.swift
++++ b/CrestShared/Application/BrowserShortcuts/BrowserShortcutStore.swift
+@@ -150,6 +150,17 @@ final class BrowserShortcutStore {
+         return core.state.shortcutBindings.filter { $0.keys == keys }.map(\.command)
+     }
+ 
++    // MARK: - Actions - Menu
++
++    /// The rows of the menu of the shortcut settings' row that holds
++    /// `command`.
++    func menuRows(for command: BrowserCommand) -> [MenuRow] {
++        (try? core.query(ShortcutRowMenu(command: command)).rows) ?? []
++    }
++
++    /// Runs a row of that menu.
++    func choose(_ choice: MenuChoice) { core.choose(choice) }
++
+     // MARK: - Actions - Changes
+ 
+     /// Binds `shortcut` to `command` unless another command holds it.
+@@ -162,17 +173,6 @@ final class BrowserShortcutStore {
+         answer(ReassignShortcut(command: command, keys: shortcut.keys))
+     }
+ 
+-    /// Makes `preference` answer `command`'s keys while a focused page uses
+-    /// them too.
+-    func choose(_ preference: ShortcutPreference, for command: BrowserCommand) {
+-        _ = answer(ChooseShortcutPreference(command: command, preference: preference))
+-    }
+-
+-    /// Whether holding `command`'s keys keeps running it, from now on.
+-    func choose(repeatsWhileHeld repeats: Bool, for command: BrowserCommand) {
+-        _ = answer(ChooseShortcutRepeat(command: command, repeatsWhileHeld: repeats))
+-    }
+-
+     func clearShortcut(for command: BrowserCommand) {
+         _ = answer(UnassignShortcut(command: command))
+     }
+diff --git a/CrestShared/Application/BrowserShortcuts/Settings/BrowserShortcutSettingsModel.swift b/CrestShared/Application/BrowserShortcuts/Settings/BrowserShortcutSettingsModel.swift
+index 5f1bd9c8..77c5649e 100644
+--- a/CrestShared/Application/BrowserShortcuts/Settings/BrowserShortcutSettingsModel.swift
++++ b/CrestShared/Application/BrowserShortcuts/Settings/BrowserShortcutSettingsModel.swift
+@@ -241,32 +241,26 @@ final class BrowserShortcutSettingsModel {
+         question = nil
+     }
+ 
+-    // MARK: - Actions - Options
+-
+-    func options(for row: BrowserShortcutRow) -> BrowserShortcutRowOptions? {
+-        guard let bindings = bindings(of: row), let first = bindings.first else { return nil }
+-        return BrowserShortcutRowOptions(
+-            repeatsWhileHeld: bindings.allSatisfy(\.repeatsWhileHeld),
+-            choosesPreference: bindings.contains(where: \.choosesPreference),
+-            preference: bindings.allSatisfy { $0.preference == first.preference } ? first.preference : nil,
+-            numbers: bindings.count > 1 ? bindings : [])
+-    }
++    // MARK: - Actions - Menu
+ 
+-    func choose(_ preference: ShortcutPreference, for row: BrowserShortcutRow) {
+-        for binding in bindings(of: row) ?? [] where binding.choosesPreference {
+-            shortcuts.choose(preference, for: binding.command)
+-        }
++    /// The rows of the menu of `row`, none for a row of the system's keys.
++    func menuRows(for row: BrowserShortcutRow) -> [MenuRow] {
++        guard let command = row.subject?.commands(in: shortcuts).first else { return [] }
++        return shortcuts.menuRows(for: command)
+     }
+ 
+-    func choose(repeatsWhileHeld repeats: Bool, for row: BrowserShortcutRow) {
+-        for binding in bindings(of: row) ?? [] {
+-            shortcuts.choose(repeatsWhileHeld: repeats, for: binding.command)
++    /// Runs a row of the menu of `row`. The page waits for the keys of the
++    /// number the person picked, and the row asks before its default keys are
++    /// taken from another; the core does the rest.
++    func choose(_ choice: MenuChoice, in row: BrowserShortcutRow) {
++        switch choice {
++        case .recordShortcutChoice(let picked):
++            beginRecording(picked.recorded, in: row.id)
++        case .shortcutMenuChoice(let change) where change.action == .resetToDefault: reset(row)
++        case .shortcutMenuChoice: clear(row)
++        default: shortcuts.choose(choice)
+         }
+     }
+-
+-    private func bindings(of row: BrowserShortcutRow) -> [ShortcutBinding]? {
+-        row.subject?.commands(in: shortcuts).compactMap(shortcuts.binding(for:))
+-    }
+ }
+ 
+ /// What the page says aloud as it answers: a new one each time, so the same
+diff --git a/CrestShared/Application/BrowserShortcuts/Settings/Models/BrowserShortcutRow.swift b/CrestShared/Application/BrowserShortcuts/Settings/Models/BrowserShortcutRow.swift
+index edb6d70b..f0972a87 100644
+--- a/CrestShared/Application/BrowserShortcuts/Settings/Models/BrowserShortcutRow.swift
++++ b/CrestShared/Application/BrowserShortcuts/Settings/Models/BrowserShortcutRow.swift
+@@ -99,16 +99,3 @@ struct BrowserShortcutRecording: Sendable {
+     let rowID: BrowserShortcutRow.ID
+     let subject: any BrowserShortcutSubject
+ }
+-
+-/// What a row's menu shows of its commands besides their keys.
+-struct BrowserShortcutRowOptions {
+-    /// Whether holding the keys repeats every one of them.
+-    let repeatsWhileHeld: Bool
+-    /// Whether a person may choose who answers the keys on a page that uses
+-    /// them too.
+-    let choosesPreference: Bool
+-    /// Who answers them there, or nil where the numbers of a row disagree.
+-    let preference: ShortcutPreference?
+-    /// Each number of a row that stands for several, with its own keys.
+-    let numbers: [ShortcutBinding]
+-}
+diff --git a/CrestShared/Application/BrowserSitePermissions/BrowserSitePermissionCenter.swift b/CrestShared/Application/BrowserSitePermissions/BrowserSitePermissionCenter.swift
+index 35f8fa30..702eb384 100644
+--- a/CrestShared/Application/BrowserSitePermissions/BrowserSitePermissionCenter.swift
++++ b/CrestShared/Application/BrowserSitePermissions/BrowserSitePermissionCenter.swift
+@@ -43,7 +43,7 @@ final class BrowserSitePermissionCenter {
+ 
+     // MARK: - Variables
+ 
+-    private let core: CrestCore
++    let core: CrestCore
+     private var observers: [Observer] = []
+ 
+     // MARK: - Initializers
+@@ -149,10 +149,6 @@ final class BrowserSitePermissionCenter {
+                 decision: decision))
+     }
+ 
+-    func reset(recordID: UUID) {
+-        send(ResetSitePermission(recordID: recordID))
+-    }
+-
+     func reset(spaceID: UUID) {
+         send(ResetSpacePermissions(spaceID: spaceID))
+     }
+diff --git a/CrestShared/Application/BrowserStore/BrowserStore+Groups.swift b/CrestShared/Application/BrowserStore/BrowserStore+Groups.swift
+index e4c81274..dea7c29b 100644
+--- a/CrestShared/Application/BrowserStore/BrowserStore+Groups.swift
++++ b/CrestShared/Application/BrowserStore/BrowserStore+Groups.swift
+@@ -14,27 +14,11 @@ extension BrowserStore {
+         space.membership?.primaryID.flatMap(spaceModel) ?? space
+     }
+ 
+-    /// Whether `space` leads Sub-Spaces that stay.
+-    func leadsGroup(_ space: SpaceModel) -> Bool {
+-        space.group.map { $0.primaryID == space.id && $0.members.count > 1 } ?? false
+-    }
+-
+     /// Whether `space` is a Sub-Space: it joined another Space's session.
+     func isSubSpace(_ space: SpaceModel) -> Bool {
+         space.membership?.primaryID != nil
+     }
+ 
+-    /// Whether `space` may become a Sub-Space of another group.
+-    func canJoinGroup(_ space: SpaceModel) -> Bool {
+-        space.group?.members.contains { $0.spaceID == space.id && $0.mayJoinAnother } == true
+-    }
+-
+-    /// The groups `space` may join, by the Space each is shown as, its
+-    /// primary: every other group of the workspace.
+-    func joinableGroups(for space: SpaceModel) -> [SpaceModel] {
+-        spaceGroups.map { $0[0] }.filter { !isDeleting($0.id) && $0 !== primary(of: space) }
+-    }
+-
+     /// The Spaces of this window's workspace grouped as the picker and the
+     /// Settings list show them, each group its primary then its Sub-Spaces.
+     var spaceGroups: [[SpaceModel]] {
+@@ -43,20 +27,6 @@ extension BrowserStore {
+             .filter { !$0.isEmpty }
+     }
+ 
+-    /// `spaces`, in their order, split where one group ends and the next
+-    /// begins, as menus that list Spaces separate them.
+-    func grouped(_ spaces: [SpaceModel]) -> [[SpaceModel]] {
+-        var groups: [[SpaceModel]] = []
+-        for space in spaces {
+-            if let last = groups.last?.last, primary(of: last) === primary(of: space) {
+-                groups[groups.count - 1].append(space)
+-            } else {
+-                groups.append([space])
+-            }
+-        }
+-        return groups
+-    }
+-
+     // MARK: - Actions - Changing groups
+ 
+     /// Adds a Sub-Space right after `spaceID`, which joins that Space's group,
 diff --git a/CrestShared/Application/BrowserStore/BrowserStore+History.swift b/CrestShared/Application/BrowserStore/BrowserStore+History.swift
 index 99b7a551..1d5d93d8 100644
 --- a/CrestShared/Application/BrowserStore/BrowserStore+History.swift
@@ -2099,10 +3816,10 @@ index 99b7a551..1d5d93d8 100644
      @discardableResult
 diff --git a/CrestShared/Application/BrowserStore/BrowserStore+HistoryMenus.swift b/CrestShared/Application/BrowserStore/BrowserStore+HistoryMenus.swift
 new file mode 100644
-index 00000000..8e381bfb
+index 00000000..47437156
 --- /dev/null
 +++ b/CrestShared/Application/BrowserStore/BrowserStore+HistoryMenus.swift
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,22 @@
 +import Foundation
 +
 +/// The menus of a page's back and forward controls, which the core lays out.
@@ -2122,8 +3839,7 @@ index 00000000..8e381bfb
 +
 +    /// Takes the page `entry` belongs to there.
 +    func goToHistoryEntry(_ entry: HistoryEntryChoice, in windowID: UUID?) {
-+        let context = CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false)
-+        _ = try? core.send(ChooseMenuEntry(choice: .historyEntryChoice(entry), context: context, surface: nil))
++        core.choose(.historyEntryChoice(entry), in: windowID)
 +    }
 +}
 diff --git a/CrestShared/Application/BrowserStore/BrowserStore+MenuChoices.swift b/CrestShared/Application/BrowserStore/BrowserStore+MenuChoices.swift
@@ -2210,6 +3926,227 @@ index 4cd97535..f4eac883 100644
      let question: (CommandContext) -> Question
  
      @Environment(\.browserCommandRunner) private var commands
+diff --git a/CrestShared/DesignSystem/Components/CoreMenu/CoreMenuAnswerRows.swift b/CrestShared/DesignSystem/Components/CoreMenu/CoreMenuAnswerRows.swift
+new file mode 100644
+index 00000000..e3923946
+--- /dev/null
++++ b/CrestShared/DesignSystem/Components/CoreMenu/CoreMenuAnswerRows.swift
+@@ -0,0 +1,37 @@
++import SwiftUI
++
++/// The rows of an open menu the core lays out for something other than a
++/// window's Space, such as the site of a page. They are a view of their own so
++/// that the core is asked as the menu opens, not whenever what it opens from is
++/// drawn.
++struct CoreMenuAnswerRows<Question: Query>: View where Question.Answer == MenuAnswer {
++    // MARK: - Variables
++
++    let core: CrestCore
++    /// The menu to ask for, or nil while there is nothing to ask about.
++    let question: Question?
++    /// The Space a choice leads to, whose crest its row draws.
++    var space: (MenuChoice) -> BrowserSpaceIdentity? = { _ in nil }
++    let choose: (MenuChoice) -> Void
++
++    // MARK: - Actions - Presentation
++
++    var body: some View {
++        CoreMenuRows(rows: question.flatMap { try? core.query($0).rows } ?? [], space: space, choose: choose)
++    }
++}
++
++extension CrestCore {
++    // MARK: - Actions - Choosing
++
++    /// Runs the row `choice` of a menu in the window `windowID`, or outside
++    /// any. A row whose subject is gone by now does nothing.
++    func choose(_ choice: MenuChoice, in windowID: UUID? = nil) {
++        choose(choice, in: CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false))
++    }
++
++    /// Runs the row `choice` of a menu opened where `context` says.
++    func choose(_ choice: MenuChoice, in context: CommandContext) {
++        _ = try? send(ChooseMenuEntry(choice: choice, context: context, surface: nil))
++    }
++}
+diff --git a/CrestShared/Features/Onboarding/BrowserManualSetupView/Models/BrowserManualSetupModel/BrowserManualSetupModel.swift b/CrestShared/Features/Onboarding/BrowserManualSetupView/Models/BrowserManualSetupModel/BrowserManualSetupModel.swift
+index 01291b08..66fbf210 100644
+--- a/CrestShared/Features/Onboarding/BrowserManualSetupView/Models/BrowserManualSetupModel/BrowserManualSetupModel.swift
++++ b/CrestShared/Features/Onboarding/BrowserManualSetupView/Models/BrowserManualSetupModel/BrowserManualSetupModel.swift
+@@ -47,14 +47,10 @@ final class BrowserManualSetupModel {
+         return space(addedID)?.spaceID
+     }
+ 
+-    /// Takes the new Space `spaceID` out of the setup.
+-    func removeSpace(_ spaceID: UUID) {
+-        send(RemoveSetupSpace(spaceID: spaceID))
+-    }
+-
+-    /// Moves `spaceID` to where `targetID` is in the setup's order.
+-    func moveSpace(_ spaceID: UUID, to targetID: UUID) {
+-        send(MoveSetupSpace(spaceID: spaceID, targetSpaceID: targetID))
++    /// The menu that moves the Space `spaceID` among the setup's or takes it
++    /// out, or nil before the setup starts.
++    func menu(of spaceID: UUID) -> SetupSpaceMenu? {
++        draft.map { SetupSpaceMenu(workspaceID: $0.workspaceID, spaceID: spaceID) }
+     }
+ 
+     /// The setup's Space `spaceID`, or nil when the setup no longer holds it.
+diff --git a/CrestShared/Features/Onboarding/BrowserSetup/Pages/BrowserSetupSpacesPage.swift b/CrestShared/Features/Onboarding/BrowserSetup/Pages/BrowserSetupSpacesPage.swift
+index 8dee6191..6707c5b3 100644
+--- a/CrestShared/Features/Onboarding/BrowserSetup/Pages/BrowserSetupSpacesPage.swift
++++ b/CrestShared/Features/Onboarding/BrowserSetup/Pages/BrowserSetupSpacesPage.swift
+@@ -105,28 +105,10 @@ struct BrowserSetupSpacesPage: View {
+         }
+         .buttonStyle(.crestFormRow)
+         .accessibilityLabel(isSubSpace ? Text("\(space.name), Sub-Space") : Text(space.name))
+-        .contextMenu { arrangeMenu(for: space.id, isSubSpace: isSubSpace) }
+-    }
+-
+-    /// Moving a Space of the setup up or down among the Spaces, and taking
+-    /// out one setup made.
+-    @ViewBuilder
+-    private func arrangeMenu(for spaceID: UUID, isSubSpace: Bool) -> some View {
+-        let order = groups.map(\.id)
+-        Group {
+-            if !isSubSpace, let index = order.firstIndex(of: spaceID), setup.space(spaceID) != nil {
+-                if index > 0, setup.space(order[index - 1]) != nil {
+-                    Button("Move Up", systemImage: "arrow.up") { setup.moveSpace(spaceID, to: order[index - 1]) }
+-                }
+-                if index < order.count - 1, setup.space(order[index + 1]) != nil {
+-                    Button("Move Down", systemImage: "arrow.down") { setup.moveSpace(spaceID, to: order[index + 1]) }
+-                }
+-            }
+-            if setup.space(spaceID)?.isNew == true {
+-                Button("Remove Space", systemImage: "trash", role: .destructive) { setup.removeSpace(spaceID) }
+-            }
++        .contextMenu {
++            CoreMenuAnswerRows(
++                core: setup.core, question: setup.menu(of: space.id), choose: { setup.core.choose($0) })
+         }
+-        .crestMenuActionLabelStyle()
+     }
+ 
+     // MARK: - Actions - Reading
+diff --git a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserSitePermissionRecordRow.swift b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserSitePermissionRecordRow.swift
+index 9e6f0259..eedc6fe1 100644
+--- a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserSitePermissionRecordRow.swift
++++ b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserSitePermissionRecordRow.swift
+@@ -23,26 +23,10 @@ struct BrowserSitePermissionRecordRow: View {
+             Spacer(minLength: CrestSpacing.small)
+ 
+             Menu(record.decision.title) {
+-                Group {
+-                    if !record.permission.isAskedBySystem && record.permission != .automaticPictureInPicture {
+-                        Button("Allow", systemImage: "checkmark.circle") {
+-                            set(.grantPersistently)
+-                        }
+-                    }
+-                    Button("Block", systemImage: "nosign") {
+-                        set(.denyPersistently)
+-                    }
+-                    Divider()
+-                    Button(
+-                        record.permission == .automaticPictureInPicture
+-                            ? LocalizedStringKey("Use App Settings") : LocalizedStringKey("Ask Again"),
+-                        systemImage: "arrow.counterclockwise",
+-                        role: .destructive
+-                    ) {
+-                        permissionCenter.reset(recordID: record.id)
+-                    }
+-                }
+-                .crestMenuActionLabelStyle()
++                CoreMenuAnswerRows(
++                    core: permissionCenter.core,
++                    question: SitePermissionRecordMenu(spaceID: record.spaceID, recordID: record.id),
++                    choose: { permissionCenter.core.choose($0) })
+             }
+             .labelStyle(.titleAndIcon)
+             #if os(macOS)
+@@ -56,14 +40,4 @@ struct BrowserSitePermissionRecordRow: View {
+         }
+         .frame(minHeight: CrestFormRowMetrics.minimumHeight)
+     }
+-
+-    private func set(_ decision: SitePermissionDecision) {
+-        permissionCenter.setDecision(
+-            decision,
+-            for: record.permission,
+-            origin: record.origin,
+-            detail: record.detail,
+-            in: record.spaceID
+-        )
+-    }
+ }
+diff --git a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataRow.swift b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataRow.swift
+index 5840a766..836b3f98 100644
+--- a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataRow.swift
++++ b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataRow.swift
+@@ -3,7 +3,7 @@ import SwiftUI
+ /// One site that keeps data in a Space: its name, what it keeps, and Remove.
+ struct BrowserWebsiteDataRow: View {
+     let site: StoredSite
+-    let isRemoving: Bool
++    let list: BrowserWebsiteDataList
+     let remove: () -> Void
+ 
+     var body: some View {
+@@ -18,14 +18,14 @@ struct BrowserWebsiteDataRow: View {
+             }
+             Spacer(minLength: CrestSpacing.small)
+             Button("Remove", action: remove)
+-                .disabled(isRemoving)
++                .disabled(list.isRemoving)
+                 .accessibilityLabel("Remove data for \(site.site)")
+         }
+         .crestFormRowButtons()
+         .frame(minHeight: CrestFormRowMetrics.minimumHeight)
+         .contextMenu {
+-            Button("Remove", systemImage: "trash", role: .destructive, action: remove)
+-                .crestMenuActionLabelStyle()
++            // The list removes it, so it can show the sites again once it is done.
++            CoreMenuAnswerRows(core: list.core, question: list.menu(of: site), choose: { _ in remove() })
+         }
+     }
+ 
+diff --git a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataSection.swift b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataSection.swift
+index a28ded90..dee0b6a9 100644
+--- a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataSection.swift
++++ b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Components/BrowserWebsiteDataSection.swift
+@@ -23,7 +23,7 @@ struct BrowserWebsiteDataSection: View {
+                         CrestSearchField("Search Websites", text: $query)
+                             .accessibilityIdentifier("website-data-search")
+                         CrestFormRows(list.sites(matching: query), id: \.site) { site in
+-                            BrowserWebsiteDataRow(site: site, isRemoving: list.isRemoving) {
++                            BrowserWebsiteDataRow(site: site, list: list) {
+                                 Task { await list.remove([site]) }
+                             }
+                         }
+diff --git a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Models/BrowserWebsiteDataList.swift b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Models/BrowserWebsiteDataList.swift
+index e1667f28..48816913 100644
+--- a/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Models/BrowserWebsiteDataList.swift
++++ b/CrestShared/Features/Settings/BrowserPrivacySettingsPane/Models/BrowserWebsiteDataList.swift
+@@ -7,7 +7,7 @@ import Foundation
+ final class BrowserWebsiteDataList {
+     // MARK: - Variables
+ 
+-    @ObservationIgnored private let core: CrestCore
++    @ObservationIgnored let core: CrestCore
+     /// The Space's profile, whose stores the engines list.
+     let profileID: UUID
+     /// The profile keeps its data only in memory, as a private window's does.
+@@ -46,6 +46,11 @@ final class BrowserWebsiteDataList {
+         return (sites ?? []).filter { $0.site.localizedStandardContains(query) }
+     }
+ 
++    /// The menu of `site`'s row.
++    func menu(of site: StoredSite) -> WebsiteDataMenu {
++        WebsiteDataMenu(profileID: profileID, ephemeral: ephemeral, site: site.site)
++    }
++
+     // MARK: - Actions - Removing
+ 
+     /// Removes everything `sites` keep in the Space, cookies, storage and
 diff --git a/CrestShared/Features/Settings/BrowserSpaceAccessView.swift b/CrestShared/Features/Settings/BrowserSpaceAccessView.swift
 index dfb49744..aaee2ffd 100644
 --- a/CrestShared/Features/Settings/BrowserSpaceAccessView.swift
@@ -2266,6 +4203,257 @@ index dfb49744..aaee2ffd 100644
                      } label: {
                          Label("Switch Space", systemImage: "square.grid.2x2")
                      }
+diff --git a/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceGroupCrestRow.swift b/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceGroupCrestRow.swift
+index ccd0de19..f60fe30d 100644
+--- a/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceGroupCrestRow.swift
++++ b/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceGroupCrestRow.swift
+@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
+ struct BrowserSpaceGroupCrestRow: View {
+     // MARK: - Variables
+ 
+-    let browser: BrowserStore
++    let follower: BrowserSpaceMenuFollower
+     /// The Space the page edits.
+     let space: SpaceModel
+     var style: CrestSpaceIconPickerStyle = .compact
+@@ -23,12 +23,11 @@ struct BrowserSpaceGroupCrestRow: View {
+     @Binding var draggedSpaceID: UUID?
+     let select: (UUID) -> Void
+     let addSubSpace: (UUID) -> Void
+-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
+-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
+ 
+     @State private var dropTargetID: UUID?
+     @Environment(\.colorScheme) private var colorScheme
+ 
++    private var browser: BrowserStore { follower.browser }
+     private var tone: CrestSpaceIconPickerTone { .over(colorScheme) }
+ 
+     /// The row's style with corners as round as the tabs' and pins'.
+@@ -86,7 +85,11 @@ struct BrowserSpaceGroupCrestRow: View {
+         .accessibilityLabel(Text(verbatim: member.settings.name))
+         .accessibilityAddTraits(isSelected ? .isSelected : [])
+         .accessibilityIdentifier("space-group-crest-\(member.id)")
+-        .contextMenu { menu(member).crestMenuActionLabelStyle() }
++        .contextMenu {
++            BrowserSpaceSettingsMenuRows(space: member, follower: follower) {
++                SpaceGroupCrestMenu(workspaceID: $0, windowID: $1, spaceID: $2)
++            }
++        }
+         #if os(macOS)
+             .onDrag {
+                 draggedSpaceID = member.id
+@@ -96,24 +99,9 @@ struct BrowserSpaceGroupCrestRow: View {
+                 of: [.plainText],
+                 delegate: CrestDrop(
+                     target: member, browser: browser, draggedSpaceID: $draggedSpaceID, dropTargetID: $dropTargetID,
+-                    requestGroupChange: requestGroupChange))
++                    requestGroupChange: follower.requestGroupChange))
+         #endif
+     }
+-
+-    @ViewBuilder
+-    private func menu(_ member: SpaceModel) -> some View {
+-        // The primary leads its group; a Sub-Space moves among the others.
+-        if browser.isSubSpace(member) {
+-            let order = BrowserSpaceOrderActions(browser: browser, spaceID: member.id)
+-            Button("Move Left", systemImage: "arrow.left", action: order.moveUp).disabled(!order.canMoveUp)
+-            Button("Move Right", systemImage: "arrow.right", action: order.moveDown).disabled(!order.canMoveDown)
+-            Divider()
+-        }
+-        BrowserSpaceGroupMenuItems(
+-            browser: browser, space: member, requestGroupChange: requestGroupChange, addSubSpace: addSubSpace)
+-        Divider()
+-        BrowserSpaceDeletionMenuItems(browser: browser, space: member, requestDeletion: requestDeletion)
+-    }
+ }
+ 
+ #if os(macOS)
+diff --git a/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceGroupMenuItems.swift b/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceGroupMenuItems.swift
+deleted file mode 100644
+index 7e478263..00000000
+--- a/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceGroupMenuItems.swift
++++ /dev/null
+@@ -1,77 +0,0 @@
+-import SwiftUI
+-
+-/// The menu items that start a Sub-Space of a Space, or move the Space into or
+-/// out of a group, each after the confirmation its change carries. Each group
+-/// it may join is listed by its primary, with that Space's crest.
+-struct BrowserSpaceGroupMenuItems: View {
+-    let browser: BrowserStore
+-    let space: SpaceModel
+-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
+-    /// Starts a Sub-Space after the Space named, where Settings opens it on
+-    /// its own page; elsewhere the window shows it.
+-    var addSubSpace: ((UUID) -> Void)? = nil
+-
+-    var body: some View {
+-        if !browser.isPrivateBrowsing {
+-            Button("New Sub-Space", systemImage: "plus.square.on.square") {
+-                if let addSubSpace {
+-                    addSubSpace(space.id)
+-                } else {
+-                    do throws(Rejection) {
+-                        try browser.addSubSpace(after: space.id)
+-                        BrowserSpaceGroupUpdateNotice.showIfDue()
+-                    } catch {
+-                        BrowserNoticeCenter.shared.post(.failure(error.explanation))
+-                    }
+-                }
+-            }
+-            .disabled(browser.isDeleting(space.id))
+-        }
+-        if browser.isSubSpace(space) {
+-            Button(
+-                "Separate from “\(browser.primary(of: space).settings.name)”…",
+-                systemImage: "rectangle.portrait.and.arrow.right"
+-            ) {
+-                if let separation = BrowserSpaceGroupChange.separating(space, in: browser) {
+-                    requestGroupChange(separation)
+-                }
+-            }
+-            .disabled(browser.isDeleting(space.id))
+-        }
+-        if browser.canJoinGroup(space), !browser.joinableGroups(for: space).isEmpty {
+-            Menu("Make Sub-Space of", systemImage: "square.on.square") {
+-                ForEach(browser.joinableGroups(for: space)) { group in
+-                    Button {
+-                        if let join = BrowserSpaceGroupChange.joining(space, into: group, in: browser) {
+-                            requestGroupChange(join)
+-                        }
+-                    } label: {
+-                        BrowserSpaceIdentityLabel(space: group)
+-                    }
+-                }
+-                .crestMenuActionLabelStyle()
+-            }
+-        }
+-    }
+-}
+-
+-/// The menu items that delete a Space, or a primary with its Sub-Spaces, each
+-/// after the confirmation its request asks for.
+-struct BrowserSpaceDeletionMenuItems: View {
+-    let browser: BrowserStore
+-    let space: SpaceModel
+-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
+-
+-    var body: some View {
+-        Button("Delete “\(space.settings.name)”…", systemImage: "trash", role: .destructive) {
+-            requestDeletion(BrowserSpaceDeletionRequest(spaceID: space.id))
+-        }
+-        .disabled(browser.spaceModels.count <= 1 || browser.isDeleting(space.id))
+-        if browser.leadsGroup(space) {
+-            Button("Delete “\(space.settings.name)” and Its Sub-Spaces…", systemImage: "trash", role: .destructive) {
+-                requestDeletion(BrowserSpaceDeletionRequest(spaceID: space.id, includesSubSpaces: true))
+-            }
+-            .disabled(space.groupMembers.count >= browser.spaceModels.count)
+-        }
+-    }
+-}
+diff --git a/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceSettingsMenuRows.swift b/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceSettingsMenuRows.swift
+new file mode 100644
+index 00000000..262a6572
+--- /dev/null
++++ b/CrestShared/Features/Settings/BrowserSpaceGroups/BrowserSpaceSettingsMenuRows.swift
+@@ -0,0 +1,96 @@
++import SwiftUI
++
++// MARK: - Types
++
++/// What a Settings page does for the menus of its Spaces: what a chosen row
++/// asks for that only the page can show, such as another Space's page or the
++/// question a change asks first.
++@MainActor
++struct BrowserSpaceMenuFollower {
++    // MARK: - Variables
++
++    let browser: BrowserStore
++    let spaceAccess: BrowserSpaceAccessController
++    let rename: (UUID) -> Void
++    let editAppearance: (UUID) -> Void
++    /// Opens a Sub-Space a row just started, to name it.
++    let showAddedSubSpace: (UUID) -> Void
++    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
++    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
++    var showArtworkCredits: () -> Void = {}
++
++    // MARK: - Actions - Following
++
++    /// Does what the row chosen in the menu of `space` asked for. A row that
++    /// starts a Sub-Space asks for its look and its name together, which is
++    /// one page here.
++    func follow(_ actions: [PlatformAction], from space: SpaceModel) {
++        let opened = actions.lazy.compactMap { action -> UUID? in
++            if case .openSpaceAppearance(let asked) = action { asked.spaceID } else { nil }
++        }.first
++        let renamed = actions.lazy.compactMap { action -> UUID? in
++            if case .beginSpaceRename(let asked) = action { asked.spaceID } else { nil }
++        }.first
++        switch (opened, renamed) {
++        case (let added?, .some): showAddedSubSpace(added)
++        case (let opened?, nil): editAppearance(opened)
++        case (nil, let renamed?): rename(renamed)
++        case (nil, nil): for action in actions { ask(action, about: space) }
++        }
++    }
++
++    private func ask(_ action: PlatformAction, about space: SpaceModel) {
++        switch action {
++        case .confirmJoinSpaceGroup(let asked):
++            requestGroupChange(
++                BrowserSpaceGroupChange(
++                    unlockingSpaceIDs: asked.unlockingSpaceIDs, question: asked.question, formsGroup: true))
++        case .confirmSeparateSpace(let asked):
++            requestGroupChange(
++                BrowserSpaceGroupChange(
++                    unlockingSpaceIDs: asked.unlockingSpaceIDs, question: asked.question, formsGroup: false))
++        case .confirmDeleteSpace(let asked):
++            requestDeletion(BrowserSpaceDeletionRequest(spaceID: asked.spaceID))
++        case .confirmDeleteSpaceWithSubSpaces(let asked):
++            requestDeletion(BrowserSpaceDeletionRequest(spaceID: asked.spaceID, includesSubSpaces: true))
++        case .beginSpaceLockRemoval:
++            let assignment = BrowserSpaceRuntimeAssignment(space: space)
++            Task { await spaceAccess.updatePolicy(.open, matching: assignment, in: browser) }
++        case .showArtworkCredits: showArtworkCredits()
++        default: break
++        }
++    }
++}
++
++/// The rows of a menu Settings and the Space manager open for a Space, which
++/// the core lays out, a locked Space's too.
++struct BrowserSpaceSettingsMenuRows<Question: Query>: View where Question.Answer == MenuAnswer {
++    // MARK: - Variables
++
++    let space: SpaceModel
++    let follower: BrowserSpaceMenuFollower
++    /// The menu to ask for, of the workspace, window and Space it is given.
++    let question: (UUID, UUID, UUID) -> Question
++
++    private var browser: BrowserStore { follower.browser }
++
++    /// The core's answer is a value, so the menu observes the session and the
++    /// lock it was made from.
++    private var rows: [MenuRow] {
++        _ = browser.sessionRevision
++        _ = follower.spaceAccess.isLocked(space)
++        let asked = question(browser.family.workspaceID, browser.windowID, space.id)
++        return (try? browser.core.query(asked).rows) ?? []
++    }
++
++    // MARK: - Actions - Presentation
++
++    var body: some View {
++        CoreMenuRows(
++            rows: rows, space: { $0.destinationSpaceID.flatMap { browser.spaceModel($0)?.identity } },
++            choose: { choice in
++                let assignment = BrowserSpaceRuntimeAssignment(space: space)
++                follower.follow(browser.choose(choice, matching: assignment), from: space)
++            })
++    }
++}
 diff --git a/CrestShared/Features/Settings/Models/BrowserSpaceAccessPresentation.swift b/CrestShared/Features/Settings/Models/BrowserSpaceAccessPresentation.swift
 index 0dcbb7c2..77b2b0a8 100644
 --- a/CrestShared/Features/Settings/Models/BrowserSpaceAccessPresentation.swift
@@ -2303,7 +4491,7 @@ index 2ea13281..1180de74 100644
      }
  
 diff --git a/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift b/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
-index 6b0fffe2..3d6e3d6c 100644
+index 6b0fffe2..d23d8cb8 100644
 --- a/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
 +++ b/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
 @@ -43,7 +43,9 @@ struct BrowserSidebarMenuHost {
@@ -2317,21 +4505,24 @@ index 6b0fffe2..3d6e3d6c 100644
      }
  
      /// The menu of `subject`, or of the window's selection while it holds it.
-@@ -79,11 +81,12 @@ struct BrowserSidebarMenuHost {
+@@ -79,12 +81,15 @@ struct BrowserSidebarMenuHost {
  }
  
  extension MenuChoice {
 -    /// The Space the choice moves a tab, folder or selection to, or nil for a
 -    /// choice that names none.
-+    /// The Space the choice moves a tab, folder, selection or page to, or nil
++    /// The Space the choice moves a tab, folder, selection, page or Space to, or nil
 +    /// for a choice that names none.
      var destinationSpaceID: UUID? {
          switch self {
          case .folderToSpaceChoice(let choice): choice.destinationSpaceID
++        case .joinSpaceGroupChoice(let choice): choice.primaryID
 +        case .peekDestinationChoice(let choice): choice.spaceID
          case .selectionToSpaceChoice(let choice): choice.destinationSpaceID
++        case .siteControlSpaceChoice(let choice): choice.spaceID
          case .tabToSpaceChoice(let choice): choice.destinationSpaceID
          default: nil
+         }
 diff --git a/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Components/BrowserSidebarNavigationHistoryControl.swift b/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Components/BrowserSidebarNavigationHistoryControl.swift
 index 2797cd4f..57a2078f 100644
 --- a/CrestShared/Features/Sidebar/Components/BrowserSidebarNavigationControls/Components/BrowserSidebarNavigationHistoryControl.swift
@@ -2604,6 +4795,276 @@ index f44bd6ba..8b809c2f 100644
 -    /// shell checks that the file is really there in its own way.
 -    let openFinishedDownload: (DownloadState, DownloadDestination) -> Void
  }
+diff --git a/CrestShared/Features/SiteControls/Components/SiteControlsActionRow.swift b/CrestShared/Features/SiteControls/Components/SiteControlsActionRow.swift
+index e11fe4fb..028677d3 100644
+--- a/CrestShared/Features/SiteControls/Components/SiteControlsActionRow.swift
++++ b/CrestShared/Features/SiteControls/Components/SiteControlsActionRow.swift
+@@ -192,7 +192,13 @@ private struct SiteControlsTileMenuModifier: ViewModifier {
+ 
+     func body(content: Content) -> some View {
+         if isEnabled {
+-            content.contextMenu { SiteControlsTileMenu(model: model, slot: slot) }
++            content.contextMenu {
++                SiteControlsMenuRows(model: model) { target in
++                    let actions = model.core.state.siteControlTopActions.actions
++                    return actions.indices.contains(slot)
++                        ? SiteControlSlotMenu(target: target, slot: slot, expected: actions[slot]) : nil
++                }
++            }
+         } else {
+             content
+         }
+diff --git a/CrestShared/Features/SiteControls/Components/SiteControlsActionTiles.swift b/CrestShared/Features/SiteControls/Components/SiteControlsActionTiles.swift
+index 9a8e15d5..96d62b19 100644
+--- a/CrestShared/Features/SiteControls/Components/SiteControlsActionTiles.swift
++++ b/CrestShared/Features/SiteControls/Components/SiteControlsActionTiles.swift
+@@ -51,61 +51,3 @@ struct SiteControlsActionTile: View {
+         .accessibilityAddTraits(item.isOn ? .isSelected : [])
+     }
+ }
+-
+-/// What a tile's context menu offers: another action in its place, a move
+-/// to either side, leaving the row, the editor, and the default four.
+-struct SiteControlsTileMenu: View {
+-    let model: SiteControlsModel
+-    let slot: Int
+-
+-    var body: some View {
+-        Group {
+-            Menu {
+-                ForEach(SiteControlActionGroup.all, id: \.self) { group in
+-                    let actions = model.offeredActions.filter { $0.group == group }
+-                    if !actions.isEmpty {
+-                        Section {
+-                            ForEach(actions) { action in
+-                                Button {
+-                                    model.place(action, in: slot)
+-                                } label: {
+-                                    Label {
+-                                        Text(action.title)
+-                                    } icon: {
+-                                        Image(systemName: action.symbol)
+-                                    }
+-                                }
+-                            }
+-                        } header: {
+-                            Text(group.title)
+-                        }
+-                    }
+-                }
+-                .crestMenuActionLabelStyle()
+-            } label: {
+-                Label("Replace With", systemImage: "arrow.left.arrow.right")
+-            }
+-            Button("Move Left", systemImage: "arrow.left") { move(by: -1) }
+-                .disabled(slot == 0)
+-            Button("Move Right", systemImage: "arrow.right") { move(by: 1) }
+-                .disabled(slot >= model.topActions.count - 1)
+-            Button("Remove from Actions", systemImage: "minus.circle") {
+-                guard model.topActions.indices.contains(slot) else { return }
+-                model.remove(model.topActions[slot].action)
+-            }
+-            .disabled(model.topActions.count < 2)
+-            Divider()
+-            Button("Edit Actions…", systemImage: "pencil") { model.editActions(selecting: slot) }
+-            Button("Reset to Default", systemImage: "arrow.uturn.backward") { model.resetActions() }
+-        }
+-        .crestMenuActionLabelStyle()
+-    }
+-
+-    /// Moves the tile one slot along, its neighbor taking its place.
+-    private func move(by offset: Int) {
+-        let actions = model.core.state.siteControlTopActions.actions
+-        let target = slot + offset
+-        guard actions.indices.contains(target) else { return }
+-        model.move(actions[slot], to: target)
+-    }
+-}
+diff --git a/CrestShared/Features/SiteControls/Components/SiteControlsHeader.swift b/CrestShared/Features/SiteControls/Components/SiteControlsHeader.swift
+index 1e353e99..d5b499a5 100644
+--- a/CrestShared/Features/SiteControls/Components/SiteControlsHeader.swift
++++ b/CrestShared/Features/SiteControls/Components/SiteControlsHeader.swift
+@@ -93,23 +93,9 @@ private struct SiteControlsSpaceChip: View {
+     @Environment(\.siteControlsMetrics) private var metrics
+ 
+     var body: some View {
+-        let groups = model.platform.otherSpaceGroups
+-        let opens = model.page.live.documentURL.map { ExternalWebLink.accepts($0) } == true && !groups.isEmpty
++        let opens = model.prepared?.navigation.space?.menu != nil
+         Menu {
+-            Section("Open This Page in") {
+-                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+-                    if index > 0 { Divider() }
+-                    ForEach(group) { other in
+-                        Button {
+-                            model.platform.dismiss()
+-                            model.platform.openPage(in: other)
+-                        } label: {
+-                            BrowserSpaceIdentityLabel(space: other)
+-                        }
+-                    }
+-                }
+-            }
+-            .crestMenuActionLabelStyle()
++            SiteControlsMenuRows(model: model) { SiteControlSpaceMenu(target: $0) }
+         } label: {
+             HStack(spacing: 5) {
+                 BrowserSpaceIdentityLabel(space: space, iconSize: metrics.chipHeight * 0.62)
+diff --git a/CrestShared/Features/SiteControls/Components/SiteControlsMenuRows.swift b/CrestShared/Features/SiteControls/Components/SiteControlsMenuRows.swift
+new file mode 100644
+index 00000000..dd95a641
+--- /dev/null
++++ b/CrestShared/Features/SiteControls/Components/SiteControlsMenuRows.swift
+@@ -0,0 +1,18 @@
++import SwiftUI
++
++/// The rows of one of Site Controls' menus, which the core lays out for the
++/// document they were opened on.
++struct SiteControlsMenuRows<Question: Query>: View where Question.Answer == MenuAnswer {
++    // MARK: - Variables
++
++    let model: SiteControlsModel
++    let question: (SiteControlTarget) -> Question?
++
++    // MARK: - Actions - Presentation
++
++    var body: some View {
++        CoreMenuAnswerRows(
++            core: model.core, question: model.prepared.flatMap { question($0.target) },
++            space: { model.space(of: $0)?.identity }, choose: model.choose)
++    }
++}
+diff --git a/CrestShared/Features/SiteControls/Models/SiteControlsModel.swift b/CrestShared/Features/SiteControls/Models/SiteControlsModel.swift
+index 783383a8..900cfcb2 100644
+--- a/CrestShared/Features/SiteControls/Models/SiteControlsModel.swift
++++ b/CrestShared/Features/SiteControls/Models/SiteControlsModel.swift
+@@ -285,6 +285,29 @@ final class SiteControlsModel {
+         selectedSlot = 0
+     }
+ 
++    // MARK: - Actions - Menus
++
++    /// The Space the row `choice` opens the page in, or nil when it opens none.
++    func space(of choice: MenuChoice) -> SpaceModel? {
++        choice.destinationSpaceID.flatMap(platform.space(_:))
++    }
++
++    /// Runs the row `choice` of one of the core's menus. A row that leads to
++    /// another Space puts Site Controls away first, and one that edits the row
++    /// on top opens the editor at its slot.
++    func choose(_ choice: MenuChoice) {
++        guard let windowID = prepared?.target.windowID else { return }
++        let core = core
++        if case .siteControlSpaceChoice = choice {
++            platform.dismiss { core.choose(choice, in: windowID) }
++            return
++        }
++        core.choose(choice, in: windowID)
++        guard case .siteControlSlotChoice(let edit) = choice else { return }
++        selectedSlot = min(selectedSlot, max(core.state.siteControlTopActions.actions.count - 1, 0))
++        if edit.edit.opensEditor { editActions(selecting: edit.slot) }
++    }
++
+     // MARK: - Actions - Dragging
+ 
+     /// Picks `drag`'s action up, unless one is already being dragged.
+@@ -433,11 +456,6 @@ final class SiteControlsModel {
+         return selection
+     }
+ 
+-    func setDecision(_ decision: SitePermissionDecision, for permission: SitePermission) {
+-        guard let origin else { return }
+-        page.permissionCenter.setDecision(decision, for: permission, origin: origin, in: page.spaceID)
+-    }
+-
+     /// What the Permissions row says where it has no room for a capability's
+     /// name: how many are allowed or blocked, or Ask.
+     var compactPermissionSummary: String {
+diff --git a/CrestShared/Features/SiteControls/Models/SiteControlsPlatform.swift b/CrestShared/Features/SiteControls/Models/SiteControlsPlatform.swift
+index dfb8de7f..61644006 100644
+--- a/CrestShared/Features/SiteControls/Models/SiteControlsPlatform.swift
++++ b/CrestShared/Features/SiteControls/Models/SiteControlsPlatform.swift
+@@ -62,9 +62,8 @@ protocol SiteControlsPlatform: AnyObject {
+     /// The page's tab, whose icon leads the header; nil for a page no tab
+     /// holds, such as a Quick Window's.
+     var tab: TabStateModel? { get }
+-    /// The window's other Spaces the page can open in, in the groups the menu
+-    /// separates.
+-    var otherSpaceGroups: [[SpaceModel]] { get }
++    /// The Space `id` names, whose crest a menu that leads there draws.
++    func space(_ id: UUID) -> SpaceModel?
+ 
+     /// How `action` stands for the page now.
+     func state(of action: SiteControlAction) -> SiteControlActionState
+@@ -75,8 +74,6 @@ protocol SiteControlsPlatform: AnyObject {
+     /// Runs `command` on the page, as its menu item or keys do.
+     func run(_ command: BrowserCommand)
+ 
+-    /// Opens the page's address in `space`, as a Quick Window there.
+-    func openPage(in space: SpaceModel)
+     /// Whether the platform shows a secure page's certificate, so a secure
+     /// page without one to show is not called secure.
+     var offersCertificates: Bool { get }
+@@ -100,6 +97,8 @@ protocol SiteControlsPlatform: AnyObject {
+     func openSettings(_ destination: BrowserSettingsDestination)
+     /// Puts Site Controls away.
+     func dismiss()
++    /// Puts Site Controls away and then runs `work`, which leads elsewhere.
++    func dismiss(then work: @escaping @MainActor () -> Void)
+     /// Shows the device's own downloads list in place of the Downloads page,
+     /// where the platform has one that also marks new downloads seen; nil for
+     /// the page.
+diff --git a/CrestShared/Features/SiteControls/Pages/SiteControlsPageRouter.swift b/CrestShared/Features/SiteControls/Pages/SiteControlsPageRouter.swift
+index cb80e919..32432b8d 100644
+--- a/CrestShared/Features/SiteControls/Pages/SiteControlsPageRouter.swift
++++ b/CrestShared/Features/SiteControls/Pages/SiteControlsPageRouter.swift
+@@ -17,15 +17,9 @@ struct SiteControlsPageRouter<ExtensionsPage: View>: View {
+             SiteControlsPageSection {
+                 SiteControlsRowLabel(title: Text("Automatic Picture in Picture"), symbol: "pip") {
+                     Menu {
+-                        Group {
+-                            Button("Use App Settings", systemImage: "gearshape") {
+-                                model.setDecision(.ask, for: .automaticPictureInPicture)
+-                            }
+-                            Button("Block", systemImage: "nosign") {
+-                                model.setDecision(.denyPersistently, for: .automaticPictureInPicture)
+-                            }
++                        SiteControlsMenuRows(model: model) {
++                            SiteControlsPermissionMenu(target: $0, permission: .automaticPictureInPicture)
+                         }
+-                        .crestMenuActionLabelStyle()
+                     } label: {
+                         HStack(spacing: 4) {
+                             Text(
+diff --git a/CrestShared/Features/SiteControls/Pages/SiteControlsPermissionsPage.swift b/CrestShared/Features/SiteControls/Pages/SiteControlsPermissionsPage.swift
+index c0e78450..a5527833 100644
+--- a/CrestShared/Features/SiteControls/Pages/SiteControlsPermissionsPage.swift
++++ b/CrestShared/Features/SiteControls/Pages/SiteControlsPermissionsPage.swift
+@@ -33,22 +33,9 @@ struct SiteControlsPermissionsPage: View {
+             ?? Text(permission.title(for: decision))
+         return SiteControlsRowLabel(title: Text(permission.title), symbol: permission.symbol) {
+             Menu {
+-                Group {
+-                    Button(String(localized: permission.askChoiceTitle), systemImage: "questionmark.circle") {
+-                        model.setDecision(.ask, for: permission)
+-                    }
+-                    // The system asks each time for some capabilities, so
+-                    // nothing allows a site ahead of that question.
+-                    if !permission.isAskedBySystem {
+-                        Button("Allow", systemImage: "checkmark.circle") {
+-                            model.setDecision(.grantPersistently, for: permission)
+-                        }
+-                    }
+-                    Button("Block", systemImage: "nosign") {
+-                        model.setDecision(.denyPersistently, for: permission)
+-                    }
++                SiteControlsMenuRows(model: model) {
++                    SiteControlsPermissionMenu(target: $0, permission: permission)
+                 }
+-                .crestMenuActionLabelStyle()
+             } label: {
+                 HStack(spacing: 4) {
+                     selection
 diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift
 index e8772b8d..38c63ed6 100644
 --- a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift
@@ -3273,6 +5734,23 @@ index f49c0c0c..dd5c8447 100644
      // MARK: - Actions - Engines
  
      /// The engines this device registered, as the core last published them,
+diff --git a/CrestShared/Infrastructure/Links/LinkDestinationHost.swift b/CrestShared/Infrastructure/Links/LinkDestinationHost.swift
+index 2fffdf16..87d3d54c 100644
+--- a/CrestShared/Infrastructure/Links/LinkDestinationHost.swift
++++ b/CrestShared/Infrastructure/Links/LinkDestinationHost.swift
+@@ -32,12 +32,6 @@ struct BrowserLinkDestinationHost {
+             ), accessController: spaceAccess)
+     }
+ 
+-    /// The other Spaces a link from `source` opens in, split where one group
+-    /// ends and the next begins, as menus that list Spaces separate them.
+-    func otherSpaceGroups(from source: BrowserTabRuntimeAssignment) -> [[SpaceModel]] {
+-        browser?.grouped(otherSpaces(from: source)) ?? []
+-    }
+-
+     func selectionSearch(
+         for text: String,
+         from source: BrowserTabRuntimeAssignment
 diff --git a/CrestShared/Infrastructure/PageActions/NavigationHistoryItem.swift b/CrestShared/Infrastructure/PageActions/NavigationHistoryItem.swift
 deleted file mode 100644
 index abcaa466..00000000
@@ -3359,3 +5837,73 @@ index 33c306e9..da10f3fe 100644
      /// Intercepted, same-document navigations have no didFinish callback.
      /// Retire their pending destination once the engine publishes that URL, and
      /// publish history from the same observation path as the address bar.
+diff --git a/Documentation/ReleaseNotes/changes/developer-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/developer-menus-from-the-core.json
+new file mode 100644
+index 00000000..957d69dd
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/developer-menus-from-the-core.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "developer-menus-from-the-core",
++      "category": "internal",
++      "message": "The developer toolbar's menus come from the shared core on the Mac too.",
++      "platforms": ["mac"]
++    }
++  ]
++}
+diff --git a/Documentation/ReleaseNotes/changes/library-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/library-menus-from-the-core.json
+new file mode 100644
+index 00000000..c5d24cb7
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/library-menus-from-the-core.json
+@@ -0,0 +1,16 @@
++{
++  "entries": [
++    {
++      "id": "download-menu-file-actions",
++      "category": "improved",
++      "message": "The menu of a download in the Library also opens or shares the finished file, and cancels one that is still running.",
++      "platforms": ["mac", "ios"]
++    },
++    {
++      "id": "library-download-website-filter",
++      "category": "improved",
++      "message": "The menu of a download in the Library narrows the list to the website it came from, or leaves that website out.",
++      "platforms": ["windows", "linux"]
++    }
++  ]
++}
+diff --git a/Documentation/ReleaseNotes/changes/settings-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/settings-menus-from-the-core.json
+new file mode 100644
+index 00000000..27af4bb0
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/settings-menus-from-the-core.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "mobile-space-settings-menu",
++      "category": "improved",
++      "message": "On iPhone and iPad, the menu of a Space in Settings also renames it, edits its crest and locks it.",
++      "platforms": ["ios"]
++    }
++  ]
++}
+diff --git a/Documentation/ReleaseNotes/changes/site-controls-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/site-controls-menus-from-the-core.json
+new file mode 100644
+index 00000000..3d702a15
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/site-controls-menus-from-the-core.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "site-controls-menus-from-the-core",
++      "category": "internal",
++      "message": "The menus in Site Controls come from the shared core on every platform.",
++      "platforms": ["mac", "ios"]
++    }
++  ]
++}

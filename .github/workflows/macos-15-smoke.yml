@@ -36,7 +36,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step4' || 'step3' }}.patch
+      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step6' || 'step5' }}.patch
       - uses: ./.github/actions/prepare-apple-build
       - run: mise run --skip-tools package:mac-core
       - name: Build
@@ -73,7 +73,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
-      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step4' || 'step3' }}.patch
+      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step6' || 'step5' }}.patch
       - uses: ./.github/actions/prepare-apple-build
       - name: Build
         shell: bash
