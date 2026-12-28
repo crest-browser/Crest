@@ -1,1 +1,1 @@
-list launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;dump=open;shot=a;press=Personal;menu=a;shot=b;tap=Edit Crest…;wait=2;dump=crest;shot=c
+list launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;dump=open;shot=a;press=Personal;menu=a;shot=b;tap=Edit Crest…;wait=2;dump=crest;shot=c
