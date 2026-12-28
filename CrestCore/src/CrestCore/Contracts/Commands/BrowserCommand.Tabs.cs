@@ -11,12 +11,14 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand NewTab = new(Kinds.NewTab, name: "newTab", CommandSection.Tabs,
         title: "New Tab", symbol: "plus", shortcuts: Everywhere(Character("t", Command)), offersInPalette: false,
         reservedFromPages: true, managesPalette: true, summary: "Opens a new tab in this Space.",
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new OpenNewTabPalette()));
 
     public static readonly BrowserCommand CloseTabOrWindow = new(Kinds.CloseTabOrWindow, name: "closeTabOrWindow",
         CommandSection.Tabs, title: "Close Current Tab or Window", symbol: "xmark.square",
         shortcuts: Everywhere(Character("w", Command)), searchTerms: "close archive current tab window",
         reservedFromPages: true, managesPalette: true, runsWithoutWindow: true,
+        agents: AgentAccess.NotOffered,
         perform: CloseShownTabOrWindow);
 
     public static readonly BrowserCommand ToggleSelectedTabPinned = new(Kinds.ToggleSelectedTabPinned,
@@ -27,6 +29,7 @@ public sealed partial class BrowserCommand {
         formerNames: ["pinTab"],
         tags: [CommandTag.Organizing],
         faced: PinningFace,
+        agents: AgentAccess.Offered,
         perform: turn => {
             if (turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
                 turn.TryCommit(new TogglePin(turn.Place.WorkspaceId, space.Id, tab.Id, turn.WindowId), announces: true);
@@ -41,6 +44,7 @@ public sealed partial class BrowserCommand {
         formerNames: ["saveTab"],
         tags: [CommandTag.Organizing],
         faced: SavingFace,
+        agents: AgentAccess.Offered,
         perform: turn => {
             if (turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
                 || turn.Place.ShownTab is not { } tab) return;
@@ -52,6 +56,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand DuplicateTab = new(Kinds.DuplicateTab, name: "duplicateTab", CommandSection.Tabs,
         title: "Duplicate Tab", symbol: "plus.square.on.square",
         needs: [CommandNeed.PageTab],
+        agents: AgentAccess.Offered,
         perform: turn => {
             if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
                 turn.TryCommit(new DuplicateTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id, Placement: null, Shows: true),
@@ -62,6 +67,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Tabs, title: "Reopen Last Closed Tab", symbol: "arrow.uturn.backward",
         shortcuts: Everywhere(Character("t", Command | Shift)), menuTitle: "Reopen Closed Tab", paletteRest: 2,
         needs: [CommandNeed.ClosedTab], reservedFromPages: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space)
                 turn.TryCommit(new ReopenClosedTab(turn.Place.WorkspaceId, windowId, space.Id), announces: false);
@@ -77,6 +83,7 @@ public sealed partial class BrowserCommand {
         ],
         needs: [CommandNeed.PageTab, CommandNeed.CurrentTab],
         tags: [CommandTag.CleanUp],
+        agents: AgentAccess.Offered,
         perform: turn => {
             if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
                 turn.TryCommit(new CloseTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id), announces: false);
@@ -89,6 +96,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("k", Command | Shift)), searchTerms: "clean archive unpinned open tabs",
         tags: [CommandTag.CleanUp],
         needs: [CommandNeed.Unlocked, CommandNeed.OtherTabsToClear],
+        agents: AgentAccess.AsksEachTime,
         perform: turn => ClearTabs(turn, turn.Place.ShownTab?.Id));
 
     // Clear with Option: it archives the shown tab too.
@@ -99,6 +107,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "clean archive unpinned open tabs every current", optionAlternate: true,
         tags: [CommandTag.CleanUp],
         needs: [CommandNeed.Unlocked, CommandNeed.TabsToClear],
+        agents: AgentAccess.AsksEachTime,
         perform: turn => ClearTabs(turn, keptTabId: null));
 
     // A pinned or saved tab that has wandered goes back to its saved address.
@@ -110,6 +119,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "reset tab original pinned saved home address",
         needs: [CommandNeed.SavedAddress, CommandNeed.AwayFromSavedAddress],
         whenPageUsesKeys: ShortcutPreference.UseBoth, waitsInPaletteUntilAvailable: true,
+        agents: AgentAccess.Offered,
         perform: ReturnSelectedTabToSavedAddress);
 
     // Windows' browsers move between tabs with Ctrl+PgUp and Ctrl+PgDn.
@@ -119,6 +129,7 @@ public sealed partial class BrowserCommand {
         alternates: [new(DevicePlatform.Mobile, Character("[", Command | Shift))],
         searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true, repeatsWhileHeld: true,
         needs: [CommandNeed.OtherTab],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentTab(windowId, AdjacentDirection.Previous));
         });
@@ -129,6 +140,7 @@ public sealed partial class BrowserCommand {
         alternates: [new(DevicePlatform.Mobile, Character("]", Command | Shift))],
         searchTerms: "switch cycle tabs up down arrow", reservedFromPages: true, repeatsWhileHeld: true,
         needs: [CommandNeed.OtherTab],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowAdjacentTab(windowId, AdjacentDirection.Next));
         });
@@ -140,6 +152,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "toggle recent switch tabs", reservedFromPages: true, recentTabDirection: AdjacentDirection.Next,
         repeatsWhileHeld: true,
         needs: [CommandNeed.RecentTab],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowMostRecentTab(windowId));
         });
@@ -155,6 +168,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "toggle recent switch tabs oldest back", reservedFromPages: true,
         recentTabDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
         needs: [CommandNeed.RecentTab],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.WindowId is { } windowId) turn.Commit(new ShowLeastRecentTab(windowId));
         });
@@ -190,6 +204,7 @@ public sealed partial class BrowserCommand {
     private static BrowserCommand SelectingTab(string name, int number) => new(Kinds.SelectNumbered, name, CommandSection.Tabs,
         title: "Select Tab %lld", symbol: "square.on.square",
         needs: [CommandNeed.TabAt(number)],
+        agents: AgentAccess.NotOffered,
         perform: turn => NumberedSelectionTarget.Tab.Select(turn, number),
         shortcuts: Everywhere(Character(Digit(number), Command)),
         selects: NumberedSelectionTarget.Tab, number: number, offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth,

@@ -13,6 +13,7 @@ public sealed partial class BrowserCommand {
         actsOnPage: true,
         summary: "Lists this Space’s extensions, to run, pin and manage them.",
         button: new(CommandButtonView.Extensions), formerNames: ["extensions"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPageId is { } pageId) turn.Request(new PresentExtensions(pageId));
         });
@@ -28,6 +29,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "extensions popup menu cycle pinned toolbar", requiredCapability: EngineCapability.Extensions,
         needs: [CommandNeed.Space, CommandNeed.Unlocked, CommandNeed.NextExtension],
         actsOnPage: true, runsWithoutWindow: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new OpenNextExtension()));
 
     #endregion

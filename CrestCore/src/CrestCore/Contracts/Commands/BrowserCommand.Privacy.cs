@@ -9,6 +9,7 @@ public sealed partial class BrowserCommand {
         needs: [CommandNeed.Space, CommandNeed.ShownEngine(EngineCapability.ContentBlocking), CommandNeed.WebOrigin,
             CommandNeed.SpaceBlocks],
         actsOnPage: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Place.ShownPage?.ToggleContentBlocking(turn));
 
     public static readonly BrowserCommand BlockElement = new(Kinds.BlockElement, name: "blockElement",
@@ -17,6 +18,7 @@ public sealed partial class BrowserCommand {
         needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.ContentBlocking), CommandNeed.Site,
             CommandNeed.BlockingLevel],
         actsOnPage: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new StartElementBlocking(page.Id, FromContextMenu: false));
         });
@@ -26,6 +28,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "unhide restore undo picker filter", requiredCapability: EngineCapability.ContentBlocking,
         needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.ContentBlocking), CommandNeed.BlockedElements],
         actsOnPage: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Place.CommandPage?.ShowBlockedElements(turn));
 
     public static readonly BrowserCommand ClearSiteCookies = new(Kinds.ClearSiteCookies, name: "clearSiteCookies",
@@ -34,6 +37,7 @@ public sealed partial class BrowserCommand {
         needs: [CommandNeed.WebPage, CommandNeed.Site], actsOnPage: true,
         formerNames: ["clearCookies"],
         tags: [CommandTag.CleanUp],
+        agents: AgentAccess.AsksEachTime,
         perform: turn => turn.Place.CommandPage?.ClearSiteData(BrowsingDataCategory.SiteData, turn));
 
     public static readonly BrowserCommand ClearSiteCache = new(Kinds.ClearSiteCache, name: "clearSiteCache",
@@ -42,6 +46,7 @@ public sealed partial class BrowserCommand {
         needs: [CommandNeed.WebPage, CommandNeed.Site], actsOnPage: true,
         formerNames: ["clearCache"],
         tags: [CommandTag.CleanUp],
+        agents: AgentAccess.AsksEachTime,
         perform: turn => turn.Place.CommandPage?.ClearSiteData(BrowsingDataCategory.Cache, turn));
 
     // Opens the page's address in private browsing, which keeps nothing of
@@ -51,6 +56,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "incognito private browsing open again",
         needs: [CommandNeed.WebPage, CommandNeed.NotPrivate], actsOnPage: true,
         formerNames: ["openInPrivateWindow"],
+        agents: AgentAccess.AsksEachTime,
         perform: turn => {
             if (turn.Place.CommandPage is { DocumentAddress: { } url }) turn.Request(new OpenPrivateWindow(url));
         });

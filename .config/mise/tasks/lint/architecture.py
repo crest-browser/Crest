@@ -41,6 +41,17 @@ WEBKIT_OWNERS = (
 # Only the Chromium engine's own sources ask whether they build for its host.
 CHROMIUM_HOST_CONDITION = re.compile(r"^\s*#(?:if|elseif)\b.*\bCREST_CHROMIUM_HOST\b")
 CHROMIUM_HOST_OWNER = "CrestEngines/"
+# Where each app says what a command does. The core runs a command on every
+# platform, so one that runs an app's own code is listed until it moves.
+COMMAND_ENTRY = re.compile(
+    r"\bstatic\s+let\s+\w+\s*=\s*(?:BrowserMacCommand|MobileBrowserCommand)\(\s*"
+    r"(?P<core>throughCore:\s*)?\.(?P<name>\w+)"
+)
+MENU_COMMANDS = re.compile(r"\bmenuOwnKinds\s*:[^=]*=\s*\[(?P<names>[^\]]*)\]")
+COMMAND_TABLES = (
+    "CrestMac/Features/Commands/Models/BrowserMacCommand.swift",
+    "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
+)
 LEGACY_OBSERVATION_PATTERNS = (
     re.compile(r"\bObservableObject\b"),
     re.compile(r"@Published\b"),
@@ -72,6 +83,7 @@ class GuardrailConfiguration(NamedTuple):
     excluded_path_prefixes: tuple[str, ...]
     import_exemptions: frozenset[tuple[str, str]]
     xcode27_pattern_exemptions: frozenset[tuple[str, str]]
+    commands_outside_core: frozenset[tuple[str, str]]
 
 
 class StateDeclaration(NamedTuple):
@@ -119,6 +131,10 @@ def load_configuration(path: Path) -> GuardrailConfiguration:
         raw_configuration, "xcode27PatternExemptions", ("path", "rule")
     )
 
+    command_entries = _validated_entries(
+        raw_configuration, "commandsOutsideCore", ("path", "commands")
+    )
+
     return GuardrailConfiguration(
         excluded_path_prefixes=tuple(entry["path"] for entry in excluded_entries),
         import_exemptions=frozenset(
@@ -126,6 +142,11 @@ def load_configuration(path: Path) -> GuardrailConfiguration:
         ),
         xcode27_pattern_exemptions=frozenset(
             (entry["path"], entry["rule"]) for entry in xcode_entries
+        ),
+        commands_outside_core=frozenset(
+            (entry["path"], name)
+            for entry in command_entries
+            for name in entry["commands"].split()
         ),
     )
 
@@ -294,6 +315,50 @@ def _engine_condition_violations(relative_path: str, source: str) -> list[Violat
     ]
 
 
+def _command_path_violations(
+    repository_root: Path, configuration: GuardrailConfiguration
+) -> list[Violation]:
+    """Commands an app runs with its own code, and listed ones it no longer does."""
+    violations: list[Violation] = []
+    listed = set(configuration.commands_outside_core)
+    for relative_path in COMMAND_TABLES:
+        path = repository_root / relative_path
+        if not path.is_file():
+            continue
+        source = path.read_text()
+        found = [
+            (entry.group("name"), entry.start())
+            for entry in COMMAND_ENTRY.finditer(source)
+            if entry.group("core") is None
+        ]
+        for menu in MENU_COMMANDS.finditer(source):
+            found += [
+                (name.group(1), menu.start("names") + name.start())
+                for name in re.finditer(r"\.(\w+)", menu.group("names"))
+            ]
+        for name, offset in found:
+            if (relative_path, name) not in configuration.commands_outside_core:
+                violations.append(
+                    Violation(
+                        "command-outside-core",
+                        relative_path,
+                        _line_number(source, offset),
+                        f"{name} runs the app's own code: run it through the core, as throughCore does",
+                    )
+                )
+            listed.discard((relative_path, name))
+    for relative_path, name in listed:
+        violations.append(
+            Violation(
+                "command-outside-core",
+                relative_path,
+                1,
+                f"{name} no longer runs the app's own code: remove it from commandsOutsideCore",
+            )
+        )
+    return violations
+
+
 def _modern_swift_violations(relative_path: str, source: str) -> list[Violation]:
     violations: list[Violation] = []
     for line_number, code in _source_lines(source):
@@ -459,7 +524,7 @@ def _xcode27_violations(
 def scan_repository(
     repository_root: Path, configuration: GuardrailConfiguration
 ) -> list[Violation]:
-    violations: list[Violation] = []
+    violations = _command_path_violations(repository_root, configuration)
     for source_root in SOURCE_ROOTS:
         root = repository_root / source_root
         if not root.is_dir():

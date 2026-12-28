@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "command-agent-access",
+      "category": "internal",
+      "message": "Every command says whether an agent may run it, and the commands that don't run through the core yet are listed and checked"
+    }
+  ]
+}

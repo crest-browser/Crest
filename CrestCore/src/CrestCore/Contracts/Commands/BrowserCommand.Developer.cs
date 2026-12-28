@@ -20,6 +20,7 @@ public sealed partial class BrowserCommand {
         },
         formerNames: ["showDeveloperToolbar"],
         needs: [CommandNeed.ShownPage],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.ShownPage is { } page) turn.Request(new ToggleDeveloperToolbar(page.Id));
         });
@@ -32,6 +33,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "developer tools inspect element webkit safari", whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsDeveloperTools, actsOnPage: true,
         needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Inspector)],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.ShownPage is { } page) turn.Request(new ShowWebInspector(page.Id));
         });
