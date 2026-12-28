@@ -68,6 +68,13 @@ final class CrestCore {
         }
     }
 
+    /// A core that opened its library and that no `CrestCore` has taken yet.
+    /// Exactly one takes it.
+    struct Opened: Sendable {
+        fileprivate let handle: UInt64
+        fileprivate let storageDirectory: URL?
+    }
+
     // MARK: - Variables
 
     /// The read model. Only the changes the core returns update it.
@@ -115,27 +122,14 @@ final class CrestCore {
     /// A core configured once, at creation. With a storage directory the core
     /// opens the session file there; it throws the rejection naming why that
     /// file cannot be used.
-    init(configuration: AppConfiguration) throws(Rejection) {
-        var writer = WireWriter()
-        configuration.encode(into: &writer)
-        var handle: UInt64 = 0
-        var refusal = crest_buffer_t()
-        let status = CoreCodec.fingerprint.withUnsafeBufferPointer { fingerprint in
-            writer.bytes.withUnsafeBufferPointer { settings in
-                crest_app_create(
-                    fingerprint.baseAddress, fingerprint.count, settings.baseAddress, settings.count, &handle, &refusal)
-            }
-        }
-        defer { crest_buffer_free(&refusal) }
-        switch status {
-        case CREST_OK:
-            self.handle = handle
-        case CREST_REJECTED:
-            throw Self.rejection(in: refusal)
-        default:
-            Self.buildBug(status, "create the core")
-        }
-        storageDirectory = configuration.storageDirectory.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    convenience init(configuration: AppConfiguration) throws(Rejection) {
+        try self.init(Self.open(configuration))
+    }
+
+    /// Takes the core `open` answered with.
+    init(_ opened: Opened) throws(Rejection) {
+        handle = opened.handle
+        storageDirectory = opened.storageDirectory
         wake.core = self
         state.favicons.takePageImage = { [weak self] in self?.engines.takeIcon(of: $0) }
         let installed = crest_app_set_wake(handle, relayCoreWake, Unmanaged.passUnretained(wake).toOpaque())
@@ -151,6 +145,34 @@ final class CrestCore {
                 refreshed != self.state.settingsCatalog
             else { return }
             self.state.settingsCatalog = refreshed
+        }
+    }
+
+    /// Opens a core configured once, on any thread. With a storage directory
+    /// it opens the library there, moving an older session file into it when
+    /// there is one; it throws the rejection naming why that library cannot be
+    /// used.
+    nonisolated static func open(_ configuration: AppConfiguration) throws(Rejection) -> Opened {
+        var writer = WireWriter()
+        configuration.encode(into: &writer)
+        var handle: UInt64 = 0
+        var refusal = crest_buffer_t()
+        let status = CoreCodec.fingerprint.withUnsafeBufferPointer { fingerprint in
+            writer.bytes.withUnsafeBufferPointer { settings in
+                crest_app_create(
+                    fingerprint.baseAddress, fingerprint.count, settings.baseAddress, settings.count, &handle, &refusal)
+            }
+        }
+        defer { crest_buffer_free(&refusal) }
+        switch status {
+        case CREST_OK:
+            return Opened(
+                handle: handle,
+                storageDirectory: configuration.storageDirectory.map { URL(fileURLWithPath: $0, isDirectory: true) })
+        case CREST_REJECTED:
+            throw Self.rejection(in: refusal)
+        default:
+            Self.buildBug(status, "create the core")
         }
     }
 
