@@ -16,4 +16,4 @@ jobs:
           cd .key-check && xcodegen generate
           id=$(xcrun simctl list devices available | grep iPad | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl list devices available | grep iPad | head -2
           xcodebuild test -project Keys.xcodeproj -scheme Keys -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/t.txt" 2>&1 || echo "exit $?"
-          grep -E "error:|^KEYS|Executed|TEST" "$RUNNER_TEMP/t.txt" | cut -c1-300; tail -5 "$RUNNER_TEMP/t.txt" | cut -c1-300
+          grep -E "error:|^KEYS|Executed|TEST" "$RUNNER_TEMP/t.txt" | cut -c1-3000; tail -5 "$RUNNER_TEMP/t.txt" | cut -c1-300

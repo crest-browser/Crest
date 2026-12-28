@@ -1,12 +1,13 @@
 import SwiftUI
 import WebKit
 
-@Observable @MainActor final class Log { static let shared = Log(); var hits: [String] = []; func hit(_ s: String) { hits.append(s) } }
+@Observable @MainActor final class Log { static let shared = Log(); var hits: [String] = []; @ObservationIgnored var menu = ""; func hit(_ s: String) { hits.append(s) } }
 
 final class Delegate: UIResponder, UIApplicationDelegate {
     // H: a hidden item in the main menu. D: key commands on the delegate.
     override func buildMenu(with builder: any UIMenuBuilder) {
         super.buildMenu(with: builder)
+        if builder.system == .main, let file = builder.menu(for: .file) { Log.shared.menu = dump(file, 0) }
         guard builder.system == .main else { return }
         let command = UIKeyCommand(title: "H", action: #selector(h), input: "h", modifierFlags: [.command, .shift], attributes: .hidden)
         builder.insertChild(UIMenu(title: "", options: .displayInline, children: [command]), atEndOfMenu: .view)
@@ -14,6 +15,11 @@ final class Delegate: UIResponder, UIApplicationDelegate {
     override var keyCommands: [UIKeyCommand]? { [UIKeyCommand(title: "D", action: #selector(d), input: "d", modifierFlags: [.command, .shift]), arrow] }
     private var arrow: UIKeyCommand {
         let c = UIKeyCommand(title: "DR", action: #selector(dr), input: UIKeyCommand.inputRightArrow, modifierFlags: .command); c.wantsPriorityOverSystemBehavior = true; return c
+    }
+    private func dump(_ e: UIMenuElement, _ d: Int) -> String {
+        if let m = e as? UIMenu { return "{\(m.identifier.rawValue) \(m.title): " + m.children.map { dump($0, d + 1) }.joined(separator: " / ") + "}" }
+        if let c = e as? UICommand { return "\(c.title) [\(c.action)]" }
+        return "\(type(of: e)) \(e.title)"
     }
     @objc func h() { Log.shared.hit("H") }
     @objc func d() { Log.shared.hit("D") }
@@ -33,6 +39,7 @@ struct Root: View {
     var body: some View {
         VStack {
             Text(Log.shared.hits.joined(separator: ",") + ";").accessibilityIdentifier("log")
+            Button("Dump") { UIMenuSystem.main.setNeedsRebuild(); Task { try? await Task.sleep(for: .seconds(1)); Log.shared.hit(Log.shared.menu) } }
             TextField("Field", text: $text).accessibilityIdentifier("field")
             Web().accessibilityIdentifier("web")
         }
@@ -52,6 +59,9 @@ struct Root: View {
     @UIApplicationDelegateAdaptor(Delegate.self) var delegate
     var body: some Scene {
         WindowGroup { Root() }.commands {
+            CommandGroup(replacing: .newItem) { Button("My New") {} }
+            CommandGroup(replacing: .saveItem) {}
+            CommandGroup(replacing: .printItem) {}
             CommandMenu("Mine") { Key(name: "M", key: "m"); Key(name: "MU", key: .upArrow, modifiers: .command); Key(name: "N", key: "n").hidden(); Key(name: "O", key: "o").opacity(0) }
         }
     }
