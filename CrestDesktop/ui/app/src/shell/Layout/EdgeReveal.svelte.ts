@@ -107,6 +107,14 @@ export class EdgeReveal {
         );
     }
 
+    /**
+     * Whether the page keeps the retreat margin past the bar, as it does past a floating sidebar, so a press lands
+     * there. A bar the person asked for takes the whole page, whose first press puts it away.
+     */
+    public get sparesMargin(): boolean {
+        return this.tracksRetreat && !this.isHeld;
+    }
+
     /** The bar's slide, on the sidebar's springs and at its pace. */
     public get transition(): string {
         return this.timing.transition("translate");

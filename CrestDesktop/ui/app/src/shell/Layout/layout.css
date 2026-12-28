@@ -638,6 +638,14 @@
     right: 0;
 }
 
+/* The page moved down beside the bar rather than under it, so its first rows, where the bar still holds, take presses. */
+.main-chrome:has(> .title-bar.spares-margin):not(:has(> .hiding-bar.tracking-retreat:not(.title-bar))) {
+    --retreat-top: max(
+        0px,
+        calc(var(--top-bar-room) + var(--sidebar-retreat-margin) - var(--page-top) - var(--page-seam))
+    );
+}
+
 /* A page gets the pointer's moves in its own renderer, so the interface takes them until the pointer leaves the bar. */
 .main-chrome:has(> .hiding-bar.tracking-retreat)
     > .space-content:not(.moving)
@@ -646,7 +654,7 @@
     content: "";
     position: absolute;
     z-index: 2;
-    inset: 0;
+    inset: var(--retreat-top, 0px) 0 0;
     -webkit-app-region: initial;
 }
 

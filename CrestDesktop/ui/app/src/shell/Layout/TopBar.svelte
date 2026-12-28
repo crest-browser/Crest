@@ -26,7 +26,12 @@
 <EdgeReach edge={LayoutEdge.top} {reveal} />
 <div
     bind:this={reveal.element}
-    class={["title-bar", reveal.hides && "hiding-bar", reveal.tracksRetreat && "tracking-retreat"]}
+    class={[
+        "title-bar",
+        reveal.hides && "hiding-bar",
+        reveal.tracksRetreat && "tracking-retreat",
+        reveal.sparesMargin && "spares-margin",
+    ]}
     role="toolbar"
     tabindex="-1"
     aria-label={LayoutEdge.top.title}
