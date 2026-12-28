@@ -1,4 +1,3 @@
-.reopen-check/pointer.swift
 CrestMac/App/Shell/BrowserMacWindows.swift
 CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
 CrestMac/Infrastructure/Pages/BrowserPagePool.swift

@@ -24,3 +24,4 @@ check() {
 }
 check iphone "iPhone 17 Pro"
 check ipad "iPad Pro 11-inch (M5)"
+cd "$GITHUB_WORKSPACE"; f=$(xcrun --find swift-format); "$f" lint --strict --configuration .swift-format $(cat "$here/swift-files") && echo "swift-format clean"
