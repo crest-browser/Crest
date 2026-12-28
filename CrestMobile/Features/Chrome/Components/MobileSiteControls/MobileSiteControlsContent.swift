@@ -22,12 +22,13 @@ struct MobileSiteControlsContent: View {
         let commandFlags: [Bool]
         let newDownloadCount: Int
 
-        init(commands: MobileBrowserCommandContext?, downloadsAccess: MobileDownloadsMenuAccess?) {
+        @MainActor init(commands: MobileBrowserCommandContext?, downloadsAccess: MobileDownloadsMenuAccess?) {
             commandFlags =
                 commands.map {
                     [
                         $0.hasActivePage, $0.hasSelectedTab, $0.isLoading, $0.showsSite, $0.isPrivateBrowsing,
-                        $0.canSaveSelectedTab, $0.canDuplicateSelectedTab, $0.canArchiveSelectedTab,
+                        $0.canPerform(.toggleSelectedTabSaved), $0.canPerform(.duplicateTab),
+                        $0.canPerform(.archiveTab),
                         $0.canToggleReaderMode, $0.canToggleTranslationToolbar, $0.isTranslationToolbarVisible,
                         $0.hasBlockedElements,
                     ]

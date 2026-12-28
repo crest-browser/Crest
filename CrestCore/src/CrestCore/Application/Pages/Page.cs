@@ -65,6 +65,9 @@ internal sealed class Page {
     /// Whether `url` is the address `StartPageAddress` names, however the engine spells it.
     internal bool IsStartPageAddress(string url) => StartPageAddress is { } picked && Canonical(picked).IsSamePage(Canonical(url));
 
+    /// Whether the document on screen is the page `url` names, so loading it is a reload.
+    internal bool Shows(string url) => DocumentAddress is { } document && new WebAddress(document).IsSamePage(new WebAddress(url));
+
     /// The address of the link the person last picked from the page's own menu to open in a new tab, while the page has
     /// not opened it.
     internal string? MenuLink { get; set; }
