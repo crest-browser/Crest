@@ -30,8 +30,9 @@ static void app_boundary(void) {
     memcpy(stale, fingerprint, sizeof(stale)); stale[0] ^= 1;
     /* AppConfiguration(StorageDirectory: null, Platform: Desktop): the optional
      * string is absent, then the platform's index in DevicePlatform.All, then
-     * the optional import names, Languages and FilterResourcesUrl are absent. */
-    const uint8_t memory_only[] = { 0, 0, 0, 0, 0 };
+     * the optional import names, Languages and FilterResourcesUrl are absent,
+     * then OpensSeveralWindows is true. */
+    const uint8_t memory_only[] = { 0, 0, 0, 0, 0, 1 };
     uint64_t app = 0;
     crest_buffer_t buffer = { (uint8_t*)1, 1 };
     assert(crest_app_create(stale, sizeof(stale), memory_only, sizeof(memory_only), &app, &buffer) == CREST_VERSION_MISMATCH
@@ -187,7 +188,7 @@ static void open_seeded(uint64_t app, uint8_t kind, const uint8_t* seed, size_t 
  * its borrowers first. */
 static void session_boundary(void) {
     const uint8_t fingerprint[CREST_CONTRACTS_FINGERPRINT_LENGTH] = CREST_CONTRACTS_FINGERPRINT;
-    const uint8_t memory_only[] = { 0, 0, 0, 0, 0 };
+    const uint8_t memory_only[] = { 0, 0, 0, 0, 0, 1 };
     uint64_t app = 0;
     crest_buffer_t buffer = { NULL, 0 };
     assert(crest_app_create(fingerprint, sizeof(fingerprint), memory_only, sizeof(memory_only), &app, &buffer) == CREST_OK);
@@ -261,7 +262,7 @@ static void CREST_CALL run_engine(void* context, const uint8_t* command, size_t 
 static void engine_boundary(void) {
     const uint8_t fingerprint[CREST_CONTRACTS_FINGERPRINT_LENGTH] = CREST_CONTRACTS_FINGERPRINT;
     const uint8_t engine_fingerprint[CREST_ENGINE_CONTRACT_FINGERPRINT_LENGTH] = CREST_ENGINE_CONTRACT_FINGERPRINT;
-    const uint8_t memory_only[] = { 0, 0, 0, 0, 0 };
+    const uint8_t memory_only[] = { 0, 0, 0, 0, 0, 1 };
     uint64_t app = 0, engine = 0;
     crest_buffer_t buffer = { NULL, 0 };
     assert(crest_app_create(fingerprint, sizeof(fingerprint), memory_only, sizeof(memory_only), &app, &buffer) == CREST_OK);
