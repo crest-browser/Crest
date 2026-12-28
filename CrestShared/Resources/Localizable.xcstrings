@@ -2487,16 +2487,6 @@
         }
       }
     },
-    "Back (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رجوع (السهم)"
-          }
-        }
-      }
-    },
     "Back to %@" : {
 
     },
@@ -6890,16 +6880,6 @@
         }
       }
     },
-    "Forward (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقدم (السهم)"
-          }
-        }
-      }
-    },
     "forward delete" : {
       "localizations" : {
         "ar" : {
@@ -9128,16 +9108,6 @@
         }
       }
     },
-    "Next Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب التالية (القوس)"
-          }
-        }
-      }
-    },
     "Next Track" : {
 
     },
@@ -11063,16 +11033,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "علامة التبويب السابقة"
-          }
-        }
-      }
-    },
-    "Previous Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب السابقة (القوس)"
           }
         }
       }

@@ -10,6 +10,12 @@ import UIKit
 struct MobileBrowserCommand {
     // MARK: - Static Variables
 
+    static let newTab = MobileBrowserCommand(.newTab) { $0.openNewTab() }
+    static let newPrivateWindow = MobileBrowserCommand(
+        .newPrivateWindow,
+        menuTitle: { $0?.isPrivateBrowsing == true ? "Leave Private Browsing" : "Private Browsing" },
+        run: { $0.togglePrivateBrowsing() })
+    static let openLocation = MobileBrowserCommand(.openLocation) { $0.openLocation() }
     static let closeTabOrWindow = MobileBrowserCommand(
         throughCore: .closeTabOrWindow, menuTitle: { _ in "Close Tab" },
         isEnabled: { context, _ in context.canDismissSelectedTab })
@@ -89,7 +95,8 @@ struct MobileBrowserCommand {
         throughCore: .collapseAllFolders, then: .keepsView, motion: .disclosure,
         isEnabled: { context, _ in context.canCollapseAllFolders })
     static let toggleTranslationToolbar = MobileBrowserCommand(
-        .toggleTranslationToolbar, isEnabled: { $0.canToggleTranslationToolbar },
+        .toggleTranslationToolbar, isOn: { $0.isTranslationToolbarVisible },
+        isEnabled: { $0.canToggleTranslationToolbar },
         run: { context in
             context.setTranslationToolbarVisible(!context.isTranslationToolbarVisible)
         })
@@ -99,6 +106,7 @@ struct MobileBrowserCommand {
 
     /// The commands the platform runs, one for each kind.
     static let all = [
+        newTab, newPrivateWindow, openLocation,
         closeTabOrWindow, back, forward, reloadPage, stopLoading, reloadFromOrigin, toggleSelectedTabPinned,
         toggleSelectedTabSaved, duplicateTab,
         reopenClosedTab, clearOtherTabs, clearAllTabs, archiveTab, previousTab, nextTab, mostRecentTab,
@@ -119,10 +127,9 @@ struct MobileBrowserCommand {
     /// Each command by the kind it runs.
     private static let byKind = Dictionary(uniqueKeysWithValues: all.map { ($0.kind, $0) })
 
-    /// The commands the menu runs itself, which the table leaves out.
-    private static let menuOwnKinds: Set<BrowserCommand.Kinds> = [
-        .newWindow, .newTab, .newPrivateWindow, .openLocation,
-    ]
+    /// The commands the menu runs itself, which the table leaves out: a new
+    /// window opens with no window to run it in.
+    private static let menuOwnKinds: Set<BrowserCommand.Kinds> = [.newWindow]
 
     // MARK: - Variables
 
@@ -132,6 +139,10 @@ struct MobileBrowserCommand {
     /// What the hardware-keyboard menu calls it in a window, when that is not
     /// the core's own title; the menu calls on it with no window as well.
     let menuTitle: @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource?
+
+    /// Whether what it shows or hides is showing, or nil for a command the
+    /// menu never checks.
+    let isOn: (@MainActor (MobileBrowserCommandContext) -> Bool)?
 
     /// Whether it runs even where the core does not allow it: so that the
     /// core's refusal tells the person why, or because picking what the window
@@ -168,24 +179,27 @@ struct MobileBrowserCommand {
     private init(
         _ kind: BrowserCommand.Kinds,
         menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
+        isOn: (@MainActor (MobileBrowserCommandContext) -> Bool)? = nil,
         runsWhenRefused: Bool = false,
         isEnabled: @escaping @MainActor (MobileBrowserCommandContext) -> Bool = { _ in true },
         run: @escaping @MainActor (MobileBrowserCommandContext) -> Void
     ) {
         self.init(
-            kind, menuTitle: menuTitle, runsWhenRefused: runsWhenRefused,
+            kind, menuTitle: menuTitle, isOn: isOn, runsWhenRefused: runsWhenRefused,
             isEnabled: { context, _ in isEnabled(context) }, run: { context, _ in run(context) })
     }
 
     private init(
         _ kind: BrowserCommand.Kinds,
         menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
+        isOn: (@MainActor (MobileBrowserCommandContext) -> Bool)? = nil,
         runsWhenRefused: Bool = false,
         isEnabled: @escaping @MainActor (MobileBrowserCommandContext, BrowserCommand) -> Bool,
         run: @escaping @MainActor (MobileBrowserCommandContext, BrowserCommand) -> Void
     ) {
         self.kind = kind
         self.menuTitle = menuTitle
+        self.isOn = isOn
         self.runsWhenRefused = runsWhenRefused
         self.isEnabled = isEnabled
         self.run = run

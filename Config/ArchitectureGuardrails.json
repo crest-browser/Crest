@@ -16,13 +16,13 @@
     },
     {
       "path": "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
-      "commands": "reloadPage stopLoading reloadFromOrigin toggleSelectedTabPinned toggleReaderMode toggleContentBlocking blockElement showBlockedElements findInPage zoomIn zoomOut actualSize copyPageLink copyPageLinkAsMarkdown copyPageTitle openPageInPrivateWindow printPage clearSiteCookies clearSiteCache toggleSidebar toggleTranslationToolbar showHistory showArchive showDownloads",
+      "commands": "newTab newPrivateWindow openLocation reloadPage stopLoading reloadFromOrigin toggleSelectedTabPinned toggleReaderMode toggleContentBlocking blockElement showBlockedElements findInPage zoomIn zoomOut actualSize copyPageLink copyPageLinkAsMarkdown copyPageTitle openPageInPrivateWindow printPage clearSiteCookies clearSiteCache toggleSidebar toggleTranslationToolbar showHistory showArchive showDownloads",
       "reason": "iPhone and iPad run their own Swift code until they adopt PerformCommand. The list only gets shorter."
     },
     {
       "path": "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
-      "commands": "newWindow newTab newPrivateWindow openLocation",
-      "reason": "The hardware keyboard's menu runs these itself until iPhone and iPad adopt PerformCommand."
+      "commands": "newWindow",
+      "reason": "The hardware keyboard's menu opens a window itself, since it can do so with none open."
     }
   ]
 }
