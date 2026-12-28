@@ -40,7 +40,7 @@ final class BrowserAgentUploadTests: XCTestCase {
             && !Object.getOwnPropertyNames(window).some((name) => name.startsWith("__crestUpload"));
         </script>
         <input type="file" aria-label="Plain" onclick="this.value = ''" onchange="take('plain', this)">
-        <button onclick="make('detached').click()">Detached</button>
+        <div style="display: contents"><button onclick="make('detached').click()">Detached</button></div>
         <button onclick="make('dispatched').dispatchEvent(new MouseEvent('click'))">Dispatched</button>
         <button onclick="setTimeout(() => several.click(), 300)">Several</button>
         <input id="several" type="file" multiple hidden onchange="take('several', this)">

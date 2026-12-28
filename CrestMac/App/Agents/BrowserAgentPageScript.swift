@@ -77,8 +77,11 @@ struct BrowserAgentPageScript {
             };
             const hidden = (node) => {
               if (node.getAttribute("aria-hidden") === "true" || property(node, "hidden")) return true;
-              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               const style = getComputedStyle(node);
+              // A display: contents wrapper has no box of its own, so only the visibility it
+              // passes down hides what it holds.
+              if (style.display === "contents") return style.visibility !== "visible";
+              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               return style.display === "none" || style.visibility === "hidden";
             };
             const uidOf = (node) => {
