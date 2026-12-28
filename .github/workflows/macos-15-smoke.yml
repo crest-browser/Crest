@@ -17,3 +17,11 @@ jobs:
           id=$(xcrun simctl list devices available | grep iPad | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl list devices available | grep iPad | head -2
           xcodebuild test -project Keys.xcodeproj -scheme Keys -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/t.txt" 2>&1 || echo "exit $?"
           grep -E "error:|^KEYS|^MENU|^ITEMS|Executed|TEST" "$RUNNER_TEMP/t.txt" | cut -c1-3000; tail -5 "$RUNNER_TEMP/t.txt" | cut -c1-300
+          for f in ~/Library/Logs/DiagnosticReports/Keys-*.ips; do echo "CRASH $f"; python3 - "$f" <<'P'
+          import json,sys
+          t=open(sys.argv[1]).read().split("\n",1)[1];d=json.loads(t)
+          print("CRASH",d.get("exception"),d.get("termination"),d.get("asi"))
+          i=d["usedImages"]
+          for fr in (d.get("lastExceptionBacktrace") or [])[:14]+d["threads"][d.get("faultingThread",0)]["frames"][:25]: print("CRASH ",i[fr["imageIndex"]].get("name"),fr.get("symbol"))
+          P
+          done
