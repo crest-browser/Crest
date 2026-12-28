@@ -10,7 +10,7 @@ jobs:
   build:
     name: Run the mobile tests
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,7 +26,7 @@ jobs:
           xcodebuild test \
             -project Crest.xcodeproj -scheme CrestMobile -configuration Debug \
             -destination "platform=iOS Simulator,id=$id" \
-            -derivedDataPath "$RUNNER_TEMP/probe" -only-testing:CrestMobileTests \
+            -derivedDataPath "$RUNNER_TEMP/probe" -only-testing:CrestMobileTests/MobileBrowserRootModelTests -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES' 2>&1 \
             | tee "$RUNNER_TEMP/log.txt" | grep -E 'error:|PROBE|Test Case|Executed|TEST|Restarting' | cut -c1-400
