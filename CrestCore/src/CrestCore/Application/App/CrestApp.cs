@@ -105,11 +105,13 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         // consults it, so a borrowed workspace unlocks with its source.
         var grants = new SpaceAccessAuthority();
         StoredSession? loaded = null;
+        IReadOnlyList<LibraryFile> mended = [];
         if (configuration.StorageDirectory is { } directory) {
-            storage = SessionStorage.Open(directory, configuration.Platform.WindowButtons, Announce, out loaded);
+            storage = SessionStorage.Open(directory, configuration.Platform.WindowButtons, Announce, out loaded, out mended);
         }
         device = new(configuration.Platform, storage, storage?.Device ?? DeviceRecords.Empty, grants, Announce, RequestTurn,
             CloseBorrower, clock);
+        if (mended.Count > 0) device.SayInNextWindow(ToastNotice.LibraryRestored);
         downloads = new(device, clock.Now);
         filters = new(configuration.StorageDirectory, configuration.Platform, configuration.Languages, () => device.FilterChoices,
             Announce, clock, configuration.FilterResourcesUrl);
@@ -125,7 +127,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
         if (storage is null) return;
         try {
-            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection, loaded.SyncedFieldsVersion);
+            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection, loaded.SyncedFieldsVersion, loaded.Older);
         } catch (Exception error) {
             storage.Dispose();
             if (error is Rejected) throw;

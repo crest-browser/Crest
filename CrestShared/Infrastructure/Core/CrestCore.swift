@@ -74,7 +74,7 @@ final class CrestCore {
     let state = CoreState()
     /// The engines this core hosts pages on, which the composition registers.
     @ObservationIgnored private(set) lazy var engines = Engines(core: self)
-    /// Where the core keeps `session.sqlite`; nil when it keeps everything in
+    /// Where the core keeps its library; nil when it keeps everything in
     /// memory.
     let storageDirectory: URL?
     /// Called for each save the core started itself and could not finish.

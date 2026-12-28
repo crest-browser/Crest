@@ -38,7 +38,7 @@ public sealed class CloudSyncIntentTests {
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, held => held.Id == tab);
         Assert.Contains(drained, change => change is TabsChanged changed && changed.Updated.Any(updated => updated.Id == tab));
         Assert.IsType<SyncJournalChanged>(drained[^1]);
-        var parts = StoredParts(directory.File);
+        var parts = StoredParts(directory);
         Assert.True(parts["core"].AsSpan().SequenceEqual(stored.Session.Checkpoint().Read("core")));
         Assert.True(parts["journal"].AsSpan().SequenceEqual(stored.Sync.Snapshot.Read()));
         Assert.Contains(JsonNode.Parse(parts["journal"])!["records"]!.AsArray(),
@@ -50,15 +50,15 @@ public sealed class CloudSyncIntentTests {
         using var directory = new StorageDirectory();
         var fixture = SavedSession();
         using var stored = StoredSyncing(directory, fixture.Document);
-        var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
-        RefuseWrites(directory.File, "journal");
+        var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
+        RefuseWrites(directory, "journal");
 
         var refused = Assert.Throws<Rejected>(() => stored.App.Send(new MergeSyncRecords([CloudTab(Guid.NewGuid(), fixture.Space, clock: 5)])));
 
         Assert.IsType<SaveFailed>(refused.Rejection);
         Assert.Same(session, stored.Session.Current);
         Assert.Same(journal, stored.Sync.Snapshot);
-        AssertSameParts(parts, StoredParts(directory.File));
+        AssertSameParts(parts, StoredParts(directory));
     }
 
     /// A merge computes holding nothing the host's intents wait for, so an
@@ -188,7 +188,7 @@ public sealed class CloudSyncIntentTests {
         using var stored = StoredSyncing(directory, fixture.Document);
         var tab = Guid.NewGuid();
         Task merging;
-        using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the merge waits to save once it published what it accepted, for as long as
             // storage's busy timeout.
             holding.Execute("BEGIN IMMEDIATE");
@@ -196,7 +196,7 @@ public sealed class CloudSyncIntentTests {
             Assert.True(HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == tab)),
                 "The merge never published what it accepted.");
             stored.App.Send(new RenameTab(stored.Workspace, fixture.Space, fixture.Tab, "Renamed"));
-            RefuseWrites(holding, "core");
+            RefuseWrites(holding, SessionRows);
             holding.Execute("COMMIT");
         }
 
@@ -204,7 +204,7 @@ public sealed class CloudSyncIntentTests {
         var tabs = stored.Session.Current.Spaces.Single().Tabs;
         Assert.Contains(tabs, held => held.Id == tab);
         Assert.Equal("Renamed", tabs.Single(held => held.Id == fixture.Tab).CustomTitle);
-        AcceptWrites(directory.File);
+        AcceptWrites(directory, LibraryFile.Spaces);
         stored.Sync.Flush();
         Assert.True(Recorded(JsonNode.Parse(stored.Sync.Snapshot.Read())!, tab), "No stage recorded what the merge brought.");
     }
@@ -218,7 +218,7 @@ public sealed class CloudSyncIntentTests {
         using var stored = StoredSyncing(directory, fixture.Document);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         Task merging, following;
-        using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the first merge waits to save once it published what it accepted, for as long
             // as storage's busy timeout.
             holding.Execute("BEGIN IMMEDIATE");
@@ -236,7 +236,7 @@ public sealed class CloudSyncIntentTests {
         var tabs = stored.Session.Current.Spaces.Single().Tabs;
         Assert.Contains(tabs, held => held.Id == first);
         Assert.Contains(tabs, held => held.Id == second);
-        var parts = StoredParts(directory.File);
+        var parts = StoredParts(directory);
         Assert.True(parts["core"].AsSpan().SequenceEqual(stored.Session.Checkpoint().Read("core")));
         Assert.True(parts["journal"].AsSpan().SequenceEqual(stored.Sync.Snapshot.Read()));
         var journal = JsonNode.Parse(parts["journal"])!;
@@ -257,21 +257,21 @@ public sealed class CloudSyncIntentTests {
         bool PublishesDeletion(IReadOnlyList<Change> changes) => changes.OfType<WorkspaceChanged>()
             .Any(changed => changed.WorkspaceId == stored.Workspace && changed.SpaceDeletions.Any(deletion => deletion.SpaceId == Fixed(200)));
         Task merging;
-        using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the merge publishes the deletion, then waits to save. The feed keeps what it
             // published even once its save gives up on the locked file and takes the deletion back.
             holding.Execute("BEGIN IMMEDIATE");
             merging = Deleting();
             _ = DrainUntil(stored.App, PublishesDeletion);
             Assert.False(borrower.IsReleased, "The borrower closed before the merge was saved.");
-            RefuseWrites(holding, "core");
+            RefuseWrites(holding, SessionRows);
             holding.Execute("COMMIT");
         }
 
         Assert.IsType<SaveFailed>((await Assert.ThrowsAsync<Rejected>(() => merging)).Rejection);
         Assert.False(Deleted());
         Assert.False(borrower.IsReleased, "A merge that was taken back closed the borrower.");
-        AcceptWrites(directory.File);
+        AcceptWrites(directory, LibraryFile.Spaces);
         await Deleting();
         Assert.True(borrower.IsReleased, "The borrower stayed open once the deletion was saved.");
     }
@@ -311,7 +311,7 @@ public sealed class CloudSyncIntentTests {
             ["a schema a newer build wrote"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 4 }, new(0, 1)),
         };
         foreach (var (name, (record, receipt)) in cases) {
-            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
+            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
 
             var answer = stored.App.Send(new MergeSyncRecords([record]));
             var refused = Assert.Throws<Rejected>(() => stored.App.Send(new MergeCloudSnapshot([record, CloudTab(Guid.NewGuid(), fixture.Space, 5)])));
@@ -320,7 +320,7 @@ public sealed class CloudSyncIntentTests {
             Assert.True(Same(Invalid(SyncRecordFlaw.UnreadablePayload), refused.Rejection), $"{name}: {refused.Rejection}");
             Assert.Same(session, stored.Session.Current);
             Assert.Same(journal, stored.Sync.Snapshot);
-            AssertSameParts(parts, StoredParts(directory.File));
+            AssertSameParts(parts, StoredParts(directory));
         }
     }
 
@@ -409,14 +409,14 @@ public sealed class CloudSyncIntentTests {
                 new SyncStagingRefused(SyncStagingFailure.ClockExhausted)),
         };
         foreach (var (name, (records, expected)) in cases) {
-            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
+            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
 
             var refused = Record.Exception(() => stored.App.Send(new MergeSyncRecords(records)));
 
             Assert.True(refused is Rejected rejected && Same(expected, rejected.Rejection), $"{name}: {refused}");
             Assert.Same(session, stored.Session.Current);
             Assert.Same(journal, stored.Sync.Snapshot);
-            AssertSameParts(parts, StoredParts(directory.File));
+            AssertSameParts(parts, StoredParts(directory));
         }
     }
 
