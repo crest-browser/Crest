@@ -7,5 +7,22 @@
       "reason": "A favicon render identity must read every byte exactly once off the main actor's update path. SHA-256 states that directly; hand-rolling an equivalent from Foundation's per-process Hasher took two full passes over the payload and a fingerprint that could not safely be stored or compared across processes."
     }
   ],
-  "xcode27PatternExemptions": []
+  "xcode27PatternExemptions": [],
+  "commandsOutsideCore": [
+    {
+      "path": "CrestMac/Features/Commands/Models/BrowserMacCommand.swift",
+      "commands": "newWindow newBlankWindow newTab openLocation openFile newQuickWindow newPrivateWindow closeWindow reloadPage stopLoading reloadOrStop reloadFromOrigin toggleSelectedTabPinned returnToSavedAddress previousSpace nextSpace toggleReaderMode toggleContentBlocking blockElement showBlockedElements findInPage findNext findPrevious zoomIn zoomOut actualSize copyPageLink copyPageLinkAsMarkdown copyPageTitle showPageQRCode showSiteControls openPageInPrivateWindow sharePage exportPDF saveWebArchive printPage capturePage clearSiteCookies clearSiteCache toggleSidebar togglePageOnly showHistory customizeLayout toggleLibrary showArchive showDownloads showWebInspector toggleTranslationToolbar toggleDeveloperToolbar openNextExtension listExtensions openSettings selectNumbered",
+      "reason": "These run the window's own Swift code until they move to PerformCommand. The list only gets shorter."
+    },
+    {
+      "path": "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
+      "commands": "reloadPage stopLoading reloadFromOrigin toggleSelectedTabPinned toggleReaderMode toggleContentBlocking blockElement showBlockedElements findInPage zoomIn zoomOut actualSize copyPageLink copyPageLinkAsMarkdown copyPageTitle openPageInPrivateWindow printPage clearSiteCookies clearSiteCache toggleSidebar toggleTranslationToolbar showHistory showArchive showDownloads",
+      "reason": "iPhone and iPad run their own Swift code until they adopt PerformCommand. The list only gets shorter."
+    },
+    {
+      "path": "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
+      "commands": "newWindow newTab newPrivateWindow openLocation",
+      "reason": "The hardware keyboard's menu runs these itself until iPhone and iPad adopt PerformCommand."
+    }
+  ]
 }

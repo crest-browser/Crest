@@ -19,8 +19,8 @@ internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool
 /// on each platform, which platform capability offers it, the engine
 /// capability its whole feature needs, when a window and page can run it, what
 /// performing it does, who answers its keys while a focused page uses them
-/// too, how it stands in a window's chrome as a button, and, for a numbered
-/// command, what it selects. Persisted shortcut overrides are keyed by `Name`,
+/// too, whether an agent may run it, how it stands in a window's chrome as a
+/// button, and, for a numbered command, what it selects. Persisted shortcut overrides are keyed by `Name`,
 /// and stored layouts name their buttons by it, so a name never changes.
 /// Making a command registers it. `All` holds them by section, in the order
 /// the section's file declares them, which is the order the settings list
@@ -272,6 +272,9 @@ public sealed partial class BrowserCommand {
     /// Whether the command can run when no browser window is open or key.
     public bool RunsWithoutWindow { get; }
 
+    /// Whether an agent the person approved may run the command.
+    internal AgentAccess Agents { get; }
+
     /// The platforms whose capabilities support the command.
     public IReadOnlyList<DevicePlatform> Platforms { get; }
 
@@ -303,7 +306,7 @@ public sealed partial class BrowserCommand {
     }
 
     private BrowserCommand(Kinds kind, string name, CommandSection section, string title, string symbol,
-        Action<CommandTurn> perform,
+        AgentAccess agents, Action<CommandTurn> perform,
         IReadOnlyList<ShortcutDefault>? shortcuts = null, string? searchTerms = null, string? menuTitle = null,
         EngineCapability? requiredCapability = null, NumberedSelectionTarget? selects = null, int? number = null,
         int? paletteRest = null, bool offersInPalette = true, bool offersInShortcuts = true,
@@ -354,6 +357,7 @@ public sealed partial class BrowserCommand {
         this.faced = faced;
         this.pageToggle = pageToggle;
         this.perform = perform;
+        Agents = agents;
         Tags = CommandTag.Of(this, tags ?? []);
         CommandRegistry.Add(this);
     }

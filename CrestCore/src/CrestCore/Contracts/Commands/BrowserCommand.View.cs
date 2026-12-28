@@ -13,6 +13,7 @@ public sealed partial class BrowserCommand {
         button: new(CommandButtonView.Plain, FoldPriority: 1, TrailingSymbol: "sidebar.right", KeepsWindowCorner: true),
         formerNames: ["sidebarButton"],
         tags: [CommandTag.Appearance],
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new ToggleSidebar()));
 
     /// Hides every side and bar of one window until the pointer reaches its
@@ -23,6 +24,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "page only focus hide chrome bars sidebar distraction", whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsLayoutEditor,
         tags: [CommandTag.Appearance],
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new TogglePageOnly()));
 
     /// Opens the layout editor over the window, where a person arranges the
@@ -32,6 +34,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange",
         supportedOn: platform => platform.SupportsLayoutEditor,
         tags: [CommandTag.Appearance],
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new PresentLayoutEditor()));
 
     #endregion

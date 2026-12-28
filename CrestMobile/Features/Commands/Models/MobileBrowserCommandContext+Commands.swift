@@ -2,22 +2,6 @@ import SwiftUI
 import UIKit
 
 extension MobileBrowserCommandContext {
-    /// The on-screen direction resolved against this shell's layout, so the
-    /// hardware-keyboard menu and the launcher ask the same question.
-    func canMoveFocusedSplitCard(
-        _ direction: BrowserSplitCardMoveDirection
-    ) -> Bool {
-        canMoveFocusedSplitCard(
-            direction.memberOffset(layoutDirection: layoutDirection)
-        )
-    }
-
-    func moveFocusedSplitCard(_ direction: BrowserSplitCardMoveDirection) {
-        moveFocusedSplitCard(
-            direction.memberOffset(layoutDirection: layoutDirection)
-        )
-    }
-
     /// The palette's commands and actions in this window, each with the keys
     /// the menu bar binds in `shortcuts`, or without any where it is nil, as
     /// with no keyboard attached.
@@ -54,16 +38,16 @@ extension MobileBrowserCommandContext {
     /// so does the command itself.
     @MainActor
     func canPerform(_ command: BrowserCommand) -> Bool {
-        guard isOffered(command), let performed = MobileBrowserCommand.of(command), performed.isEnabled(self)
+        guard isOffered(command), let performed = MobileBrowserCommand.of(command), performed.isEnabled(self, command)
         else { return false }
-        return performed.explainsRefusal || isAllowed(command)
+        return performed.runsWhenRefused || isAllowed(command)
     }
 
     /// Where the numbered `command` leads now, or nil while it would leave the
     /// window as it is.
     @MainActor
-    func selection(of command: BrowserCommand?) -> NumberedSelection? {
-        guard let command, opensPageFromTabViewer || isAllowed(command) else { return nil }
+    func selection(of command: BrowserCommand) -> NumberedSelection? {
+        guard opensPageFromTabViewer || isAllowed(command) else { return nil }
         return numberedSelections[command]
     }
 
@@ -72,7 +56,7 @@ extension MobileBrowserCommandContext {
     @discardableResult
     func perform(_ command: BrowserCommand) -> Bool {
         guard canPerform(command) else { return false }
-        MobileBrowserCommand.of(command)?.run(self)
+        MobileBrowserCommand.of(command)?.run(self, command)
         return true
     }
 }

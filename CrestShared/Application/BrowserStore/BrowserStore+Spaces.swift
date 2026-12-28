@@ -300,14 +300,6 @@ extension BrowserStore {
         return allows(.collapseAllFolders)
     }
 
-    /// Collapses every open folder of the Space this window shows, unless it
-    /// is locked.
-    @discardableResult
-    func collapseShownSpaceFolders(accessController: BrowserSpaceAccessController) -> Bool {
-        guard let space = shownSpace, !accessController.isLocked(space) else { return false }
-        return collapseAllFolders(matching: BrowserSpaceRuntimeAssignment(space: space))
-    }
-
     /// Deletes a folder and everything inside it, its tabs into the archive.
     @discardableResult
     func deleteFolderAndContents(_ folderID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {

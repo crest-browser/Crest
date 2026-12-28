@@ -223,9 +223,7 @@ extension MobileBrowserRootContent {
                 bar: model.bar,
                 openLibrary: { presentation.presentList(.library, in: self) },
                 togglePrivateBrowsing: togglePrivateBrowsing,
-                selectSpace: {
-                    _ = model.selectSpaceFromCommand($0, beforeSynchronization: prepareForSpaceSwitch)
-                },
+                selectSpace: { model.selectSpace($0, beforeSynchronization: prepareForSpaceSwitch) },
                 addSpace: { model.addSpaceFromBar(beforeSynchronization: dismissAddressFocus) }
             ),
             barEdge: compactBarEdge,

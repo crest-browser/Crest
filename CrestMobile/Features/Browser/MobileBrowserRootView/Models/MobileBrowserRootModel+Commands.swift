@@ -1,10 +1,6 @@
 import SwiftUI
 
 extension MobileBrowserRootModel {
-    var commandController: MobileBrowserCommandController {
-        MobileBrowserCommandController(browser: browser, pages: pages, spaceAccess: spaceAccess)
-    }
-
     func commandContext(
         transientBrowsing: BrowserTransientBrowsingCoordinator,
         layoutDirection: LayoutDirection,
@@ -20,7 +16,10 @@ extension MobileBrowserRootModel {
         presentArchive: @escaping () -> Void,
         presentDownloads: @escaping () -> Void
     ) -> MobileBrowserCommandContext {
-        let controller = commandController
+        let preparation = MobileCommandPreparation(
+            forTab: prepareForSelectionSynchronization, forSpace: prepareForSpaceSwitch)
+        let showsNothingOverTab =
+            transientBrowsing.peekRequest == nil && transientBrowsing.quickWindowRequest == nil
         let pageActions = selectedPageActions
         let contentBlockingAction = pageActions.map {
             MobileContentBlockingAction(browser: browser, pages: $0)
@@ -38,22 +37,10 @@ extension MobileBrowserRootModel {
             hasActivePage: pageActions?.isAvailable == true,
             showsSite: pageActions?.activeURL?.host()?.isEmpty == false,
             isLoading: pageActions?.activePage?.live.isLoading == true,
-            canDismissSelectedTab: controller.canDismissSelectedTab
-                && transientBrowsing.peekRequest == nil
-                && transientBrowsing.quickWindowRequest == nil,
-            canArchiveSelectedTab: controller.canArchiveSelectedTab
-                && transientBrowsing.peekRequest == nil
-                && transientBrowsing.quickWindowRequest == nil,
-            canDuplicateSelectedTab: controller.canDuplicateSelectedTab,
-            canReopenClosedTab: controller.canReopenClosedTab,
-            canCollapseAllFolders: controller.canCollapseAllFolders,
-            tabCount: controller.tabCount,
-            canJumpToRecentTab: controller.canJumpToRecentTab,
-            spaceCount: browser.spaceModels.count,
+            canDismissSelectedTab: showsNothingOverTab && closesShownTab,
+            showsNothingOverTab: showsNothingOverTab,
+            canCollapseAllFolders: browser.canCollapseShownSpaceFolders(accessController: spaceAccess),
             numberedSelections: browser.core.numberedSelections(windowID: browser.windowID),
-            isSelectedTabInSplit: controller.isSelectedTabInSplit,
-            canSplitWithNextTab: controller.canSplitWithNextTab,
-            layoutDirection: layoutDirection,
             isOffered: { [state = browser.core.state] in $0.isOffered(in: state) },
             isAllowed: { [browser] in browser.allows($0) },
             opensPageFromTabViewer: navigation.defersPageActivation,
@@ -66,123 +53,19 @@ extension MobileBrowserRootModel {
             openNewTab: openNewTab,
             togglePrivateBrowsing: togglePrivateBrowsing,
             openLocation: openLocation,
-            goBack: { pageActions?.goBack() },
-            goForward: { pageActions?.goForward() },
             reloadOrStop: { pageActions?.reloadOrStop() },
             stopLoading: { pageActions?.stopLoading() },
             reloadFromOrigin: { pageActions?.reloadFromOrigin() },
             toggleSelectedTabPinned: {
-                _ = self.toggleSelectedTabPinnedFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
+                self.toggleSelectedTabPinned(beforeSynchronization: prepareForSelectionSynchronization)
             },
-            duplicateSelectedTab: {
-                _ = self.duplicateSelectedTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
+            canMoveFocusedSplitCard: { side in
+                self.canMoveFocusedSplitCard(by: side.memberOffset(layoutDirection: layoutDirection))
             },
-            reopenClosedTab: {
-                _ = self.reopenClosedTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            clearOtherTabs: {
-                _ = self.clearCurrentTabsFromCommand(
-                    keepingShownTab: true,
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            clearAllTabs: {
-                _ = self.clearCurrentTabsFromCommand(
-                    keepingShownTab: false,
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            collapseAllFolders: { controller.collapseAllFolders() },
-            dismissSelectedTab: {
-                _ = self.dismissSelectedTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            archiveSelectedTab: {
-                _ = self.archiveSelectedTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            selectPreviousTab: {
-                _ = self.selectPreviousTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            selectNextTab: {
-                _ = self.selectNextTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            selectMostRecentTab: {
-                _ = self.selectMostRecentTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            selectLeastRecentTab: {
-                _ = self.selectLeastRecentTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            selectTab: { tabID in
-                _ = self.selectTabFromCommand(
-                    tabID,
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            splitWithNextTab: {
-                _ = self.splitWithNextTabFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            focusNextSplitCard: {
-                _ = self.focusAdjacentSplitCardFromCommand(
-                    offset: 1,
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            focusPreviousSplitCard: {
-                _ = self.focusAdjacentSplitCardFromCommand(
-                    offset: -1,
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            removeTabFromSplit: {
-                _ = self.removeSelectedTabFromSplitFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            separateSplitTabs: {
-                _ = self.separateSplitTabsFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
-                )
-            },
-            canMoveFocusedSplitCard: { offset in
-                self.commandController.canMoveFocusedSplitCard(offset: offset)
-            },
-            moveFocusedSplitCard: { offset in
-                _ = self.moveFocusedSplitCardFromCommand(offset: offset)
-            },
-            selectPreviousSpace: {
-                _ = self.selectPreviousSpaceFromCommand(
-                    beforeSynchronization: prepareForSpaceSwitch
-                )
-            },
-            selectNextSpace: {
-                _ = self.selectNextSpaceFromCommand(
-                    beforeSynchronization: prepareForSpaceSwitch
-                )
-            },
-            selectSpace: { spaceID in
-                _ = self.selectSpaceFromCommand(
-                    spaceID,
-                    beforeSynchronization: prepareForSpaceSwitch
-                )
+            runInCore: { command, followUp in
+                self.run(
+                    command, on: command.actsOnPage ? pageActions?.activePage : nil, then: followUp,
+                    preparation: preparation, layoutDirection: layoutDirection)
             },
             toggleReaderMode: { pageActions?.toggleReaderMode() },
             setTranslationToolbarVisible: { visible in
@@ -219,10 +102,6 @@ extension MobileBrowserRootModel {
             presentHistory: presentHistory,
             presentArchive: presentArchive,
             presentDownloads: presentDownloads,
-            canSaveSelectedTab: browser.shownTab.map { !$0.isStartPage } ?? false,
-            toggleSelectedTabSaved: {
-                _ = self.toggleSelectedTabSavedFromCommand(beforeSynchronization: prepareForSelectionSynchronization)
-            },
             copyPageTitle: { _ = pageActions?.copyPageTitle() },
             openPageInPrivateBrowsing: {
                 guard let url = pageActions?.activePage?.live.documentURL, ExternalWebLink.accepts(url) else { return }
@@ -235,16 +114,21 @@ extension MobileBrowserRootModel {
         )
     }
 
-    /// Moves the shown tab into Saved Tabs, or a saved one back to Current
-    /// Tabs, as the sidebar's Save and Move to Current Tabs do.
-    @discardableResult
-    func toggleSelectedTabSavedFromCommand(beforeSynchronization: () -> Void = {}) -> Bool {
-        guard let tab = browser.shownTab, !tab.isStartPage,
-            browser.moveTab(tab.id, to: tab.placement == .saved ? .current : .saved)
-        else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
+    /// Runs `command` in the core, on `page` where it acts on one, and shows
+    /// what it left the window on. The core asks the window for nothing here:
+    /// a command that would close a window's last tab is off, since a scene on
+    /// iPhone and iPad closes itself.
+    private func run(
+        _ command: BrowserCommand, on page: MobileBrowserPage?, then followUp: MobileCommandFollowUp,
+        preparation: MobileCommandPreparation, layoutDirection: LayoutDirection
+    ) {
+        // The core steps through the history it was last told of.
+        page?.refreshNavigationState()
+        _ = browser.perform(
+            command, on: page?.corePage.id, inFront: [],
+            direction: layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight,
+            fromKeys: false)
+        followUp.run(self, preparation, command)
     }
 
     /// Opens `url` as a new tab in the Space `spaceID`, unlocking the Space
@@ -261,224 +145,71 @@ extension MobileBrowserRootModel {
         }
     }
 
-    @discardableResult
-    func toggleSelectedTabPinnedFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.toggleSelectedTabPinned() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func duplicateSelectedTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.duplicateSelectedTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func reopenClosedTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.reopenClosedTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func clearCurrentTabsFromCommand(
-        keepingShownTab: Bool,
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.clearCurrentTabs(keepingShownTab: keepingShownTab) else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func dismissSelectedTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.dismissSelectedTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func archiveSelectedTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.archiveSelectedTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func selectPreviousTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectPreviousTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func selectNextTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectNextTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func selectMostRecentTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectMostRecentTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func selectLeastRecentTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectLeastRecentTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func selectTabFromCommand(
-        _ tabID: UUID,
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectNumberedTab(tabID) != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func selectPreviousSpaceFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectPreviousSpace() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterSpaceSwitch()
-        return true
-    }
-
-    @discardableResult
-    func selectNextSpaceFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectNextSpace() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterSpaceSwitch()
-        return true
-    }
-
-    @discardableResult
-    func selectSpaceFromCommand(
-        _ spaceID: UUID,
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.selectNumberedSpace(spaceID) != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterSpaceSwitch()
-        return true
-    }
-
-    /// Moves focus between the cards already on screen.
-    ///
-    /// Deliberately does not run `synchronizeAfterCommandSelection()`: focus
-    /// inside a presented split changes which card chrome speaks for and nothing
-    /// about what is presented, so re-entering the compact page presentation
-    /// would animate a transition to the surface already showing.
-    @discardableResult
-    func focusAdjacentSplitCardFromCommand(
-        offset: Int,
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.focusAdjacentSplitCard(offset: offset) != nil
-        else { return false }
-        beforeSynchronization()
-        address = browser.shownTab?.url ?? ""
-        return true
-    }
-
-    /// Reorders the cards already on screen.
-    ///
-    /// Like the focus step, and for the same reason, this deliberately skips
-    /// `synchronizeAfterCommandSelection()`: the selection does not move, so
-    /// re-entering the compact page presentation would animate a transition to
-    /// the surface already showing. The address bar keeps speaking for the same
-    /// card, so it is not rewritten either.
-    @discardableResult
-    func moveFocusedSplitCardFromCommand(offset: Int) -> Bool {
-        commandController.moveFocusedSplitCard(offset: offset) != nil
-    }
-
-    @discardableResult
-    func splitWithNextTabFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.splitWithNextTab() != nil else { return false }
-        beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
-    }
-
-    @discardableResult
-    func removeSelectedTabFromSplitFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.removeSelectedTabFromSplit() != nil else {
-            return false
+    /// Pins or unpins the tab the window shows, and tells the person why the
+    /// core refused it, such as a full pinned section.
+    private func toggleSelectedTabPinned(beforeSynchronization: () -> Void) {
+        guard let tab = browser.shownTab else { return }
+        do throws(Rejection) {
+            guard try browser.togglePin(tab.id) else { return }
+        } catch {
+            BrowserNoticeCenter.shared.post(.failure(error.explanation))
+            return
         }
+        synchronizePages()
         beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
+        showSelectedTab()
     }
 
-    @discardableResult
-    func separateSplitTabsFromCommand(
-        beforeSynchronization: () -> Void = {}
-    ) -> Bool {
-        guard commandController.separateSplitTabs() != nil else { return false }
+    /// Shows the Space a person picked away from the sidebar's pager.
+    func selectSpace(_ spaceID: UUID, beforeSynchronization: () -> Void) {
+        browser.selectSpace(spaceID)
+        guard browser.selectedSpaceID == spaceID else { return }
+        synchronizePages()
         beforeSynchronization()
-        synchronizeAfterCommandSelection()
-        return true
+        showSelectedSpace()
     }
 
-    /// Shows what the window shows in the Space it went to: the tab left there
-    /// while its page is loaded, or the Start Page.
-    private func synchronizeAfterSpaceSwitch() {
-        address = browser.shownTab?.url ?? ""
-        navigation.selectTab()
+    /// Whether closing the shown tab closes it, with the window left to show
+    /// others.
+    private var closesShownTab: Bool {
+        guard let tab = browser.shownTab, let space = browser.shownSpace else { return false }
+        return !browser.closingLeavesOnlyTheWindow(tab.id, in: space.id)
     }
 
-    private func synchronizeAfterCommandSelection() {
+    /// Whether the focused card has anywhere to go `offset` slots along its run.
+    private func canMoveFocusedSplitCard(by offset: Int) -> Bool {
+        guard let space = browser.shownSpace, let tabID = browser.selectedTabID(in: space.id) else { return false }
+        return browser.canMoveSplitMember(tabID, by: offset, matching: BrowserSpaceRuntimeAssignment(space: space))
+    }
+}
+
+// MARK: - Following a command
+
+extension MobileBrowserRootModel {
+    /// Hosts the pages the window's tabs show now.
+    func synchronizePages() {
+        pages.reconcile()
+        pages.select()
+    }
+
+    /// Puts the shown tab's address in the address field.
+    func synchronizeAddress() {
         address = browser.shownTab?.url ?? ""
+    }
+
+    /// Shows the shown tab's page, or the tab viewer when no tab is shown.
+    func showSelectedTab() {
+        synchronizeAddress()
         if browser.shownTab == nil {
             navigation.showTabViewer()
         } else {
             navigation.selectTab()
         }
+    }
+
+    /// Shows what the window shows in its Space, the Start Page included.
+    func showSelectedSpace() {
+        synchronizeAddress()
+        navigation.selectTab()
     }
 }

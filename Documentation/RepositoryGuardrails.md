@@ -114,6 +114,7 @@ The check enforces these high-confidence contracts:
 - AppKit, CoreServices, and SecurityInterface stay under `CrestMac` or the Chromium engine's Apple shell; UIKit stays under `CrestMobile`.
 - WebKit is imported only by the WebKit adapters (`Infrastructure/WebKit`, the Mac's `Infrastructure/Pages`), the app compositions and `CrestEngines`, and only `CrestEngines` tests `CREST_CHROMIUM_HOST`.
 - The check also scans `CrestAgents` and the Chromium engine's Apple shell.
+- Every command in the Mac's and the iPhone and iPad app's command tables runs through the core, except those `commandsOutsideCore` lists. A listed command that has moved must leave the list, so the list only gets shorter.
 - Production code does not introduce `ObservableObject`, `@Published`, or `AnyView`.
 - Conservative checks cover the documented Xcode 27 `@State` initialization and composition hazards, nested `TupleView` constraints, empty MapKit builders, and modified shape styles passed to non-builder `background` or `overlay` forms.
 

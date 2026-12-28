@@ -9,23 +9,15 @@ struct MobileBrowserCommandContext {
     /// The active page shows a site, whose data the site commands clear.
     let showsSite: Bool
     let isLoading: Bool
+    /// Whether closing the shown tab leaves the window something to show, with
+    /// nothing over the tab to close first.
     let canDismissSelectedTab: Bool
-    let canArchiveSelectedTab: Bool
-    let canDuplicateSelectedTab: Bool
-    let canReopenClosedTab: Bool
+    /// Whether no Peek or Quick Window stands over the shown tab.
+    let showsNothingOverTab: Bool
     /// Whether the shown Space is unlocked and has a folder open to collapse.
     let canCollapseAllFolders: Bool
-    let tabCount: Int
-    /// Whether the window has a second tab or split in its recent order.
-    let canJumpToRecentTab: Bool
-    let spaceCount: Int
     /// Where each numbered command leads in this window, per the core.
     let numberedSelections: [BrowserCommand: NumberedSelection]
-    let isSelectedTabInSplit: Bool
-    let canSplitWithNextTab: Bool
-    /// Which way the cards are laid out, so a command that names a side of the
-    /// screen resolves to the right member. See `BrowserSplitCardMoveDirection`.
-    let layoutDirection: LayoutDirection
     /// Whether the device offers a command at all: the default engine or an
     /// engine a page is open on supports the command's feature.
     let isOffered: @MainActor (BrowserCommand) -> Bool
@@ -43,34 +35,14 @@ struct MobileBrowserCommandContext {
     let openNewTab: () -> Void
     let togglePrivateBrowsing: () -> Void
     let openLocation: () -> Void
-    let goBack: () -> Void
-    let goForward: () -> Void
     let reloadOrStop: () -> Void
     let stopLoading: () -> Void
     let reloadFromOrigin: () -> Void
     let toggleSelectedTabPinned: () -> Void
-    let duplicateSelectedTab: () -> Void
-    let reopenClosedTab: () -> Void
-    let clearOtherTabs: () -> Void
-    let clearAllTabs: () -> Void
-    let collapseAllFolders: () -> Void
-    let dismissSelectedTab: () -> Void
-    let archiveSelectedTab: () -> Void
-    let selectPreviousTab: () -> Void
-    let selectNextTab: () -> Void
-    let selectMostRecentTab: () -> Void
-    let selectLeastRecentTab: () -> Void
-    let selectTab: (UUID) -> Void
-    let splitWithNextTab: () -> Void
-    let focusNextSplitCard: () -> Void
-    let focusPreviousSplitCard: () -> Void
-    let removeTabFromSplit: () -> Void
-    let separateSplitTabs: () -> Void
-    let canMoveFocusedSplitCard: (Int) -> Bool
-    let moveFocusedSplitCard: (Int) -> Void
-    let selectPreviousSpace: () -> Void
-    let selectNextSpace: () -> Void
-    let selectSpace: (UUID) -> Void
+    /// Whether the focused card has anywhere to go on a side of the screen.
+    let canMoveFocusedSplitCard: (BrowserSplitCardMoveDirection) -> Bool
+    /// Runs a command in the core, and then has the window follow it.
+    let runInCore: (BrowserCommand, MobileCommandFollowUp) -> Void
     let toggleReaderMode: () -> Void
     let setTranslationToolbarVisible: (Bool) -> Void
     let toggleContentBlocking: () async -> Void
@@ -91,9 +63,6 @@ struct MobileBrowserCommandContext {
     let presentHistory: () -> Void
     let presentArchive: () -> Void
     let presentDownloads: () -> Void
-    /// Whether the shown tab can move between Saved Tabs and Current Tabs.
-    let canSaveSelectedTab: Bool
-    let toggleSelectedTabSaved: () -> Void
     let copyPageTitle: () -> Void
     /// Opens the active page's address in private browsing.
     let openPageInPrivateBrowsing: () -> Void

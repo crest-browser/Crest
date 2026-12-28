@@ -11,54 +11,49 @@ struct MobileBrowserCommand {
     // MARK: - Static Variables
 
     static let closeTabOrWindow = MobileBrowserCommand(
-        .closeTabOrWindow, menuTitle: { _ in "Close Tab" }, isEnabled: { $0.canDismissSelectedTab },
-        run: { $0.dismissSelectedTab() })
-    static let back = MobileBrowserCommand(.back, isEnabled: { $0.canGoBack }, run: { $0.goBack() })
-    static let forward = MobileBrowserCommand(.forward, isEnabled: { $0.canGoForward }, run: { $0.goForward() })
+        throughCore: .closeTabOrWindow, menuTitle: { _ in "Close Tab" },
+        isEnabled: { context, _ in context.canDismissSelectedTab })
+    static let back = MobileBrowserCommand(
+        throughCore: .back, then: .keepsView, isEnabled: { context, _ in context.canGoBack })
+    static let forward = MobileBrowserCommand(
+        throughCore: .forward, then: .keepsView, isEnabled: { context, _ in context.canGoForward })
     static let reloadPage = MobileBrowserCommand(
         .reloadPage, isEnabled: { $0.hasActivePage }, run: { $0.reloadOrStop() })
     static let stopLoading = MobileBrowserCommand(.stopLoading, isEnabled: { $0.isLoading }, run: { $0.stopLoading() })
     static let reloadFromOrigin = MobileBrowserCommand(
         .reloadFromOrigin, isEnabled: { $0.hasActivePage }, run: { $0.reloadFromOrigin() })
     static let toggleSelectedTabPinned = MobileBrowserCommand(
-        .toggleSelectedTabPinned, explainsRefusal: true, isEnabled: { $0.hasSelectedTab },
+        .toggleSelectedTabPinned, runsWhenRefused: true, isEnabled: { $0.hasSelectedTab },
         run: { $0.toggleSelectedTabPinned() })
-    static let toggleSelectedTabSaved = MobileBrowserCommand(
-        .toggleSelectedTabSaved, isEnabled: { $0.canSaveSelectedTab }, run: { $0.toggleSelectedTabSaved() })
-    static let duplicateTab = MobileBrowserCommand(
-        .duplicateTab, isEnabled: { $0.canDuplicateSelectedTab }, run: { $0.duplicateSelectedTab() })
-    static let reopenClosedTab = MobileBrowserCommand(
-        .reopenClosedTab, isEnabled: { $0.canReopenClosedTab }, run: { $0.reopenClosedTab() })
-    static let clearOtherTabs = MobileBrowserCommand(.clearOtherTabs) { $0.clearOtherTabs() }
-    static let clearAllTabs = MobileBrowserCommand(.clearAllTabs) { $0.clearAllTabs() }
+    static let toggleSelectedTabSaved = MobileBrowserCommand(throughCore: .toggleSelectedTabSaved)
+    static let duplicateTab = MobileBrowserCommand(throughCore: .duplicateTab)
+    static let reopenClosedTab = MobileBrowserCommand(throughCore: .reopenClosedTab)
+    static let clearOtherTabs = MobileBrowserCommand(throughCore: .clearOtherTabs)
+    static let clearAllTabs = MobileBrowserCommand(throughCore: .clearAllTabs)
     static let archiveTab = MobileBrowserCommand(
-        .archiveTab, isEnabled: { $0.canArchiveSelectedTab }, run: { $0.archiveSelectedTab() })
-    static let previousTab = MobileBrowserCommand(
-        .previousTab, isEnabled: { $0.tabCount > 1 }, run: { $0.selectPreviousTab() })
-    static let nextTab = MobileBrowserCommand(.nextTab, isEnabled: { $0.tabCount > 1 }, run: { $0.selectNextTab() })
-    static let mostRecentTab = MobileBrowserCommand(
-        .mostRecentTab, isEnabled: { $0.canJumpToRecentTab }, run: { $0.selectMostRecentTab() })
-    static let mostRecentTabBackward = MobileBrowserCommand(
-        .mostRecentTabBackward, isEnabled: { $0.canJumpToRecentTab }, run: { $0.selectLeastRecentTab() })
-    static let splitWithNextTab = MobileBrowserCommand(
-        .splitWithNextTab, isEnabled: { $0.canSplitWithNextTab }, run: { $0.splitWithNextTab() })
-    static let focusNextSplitCard = MobileBrowserCommand(
-        .focusNextSplitCard, isEnabled: { $0.isSelectedTabInSplit }, run: { $0.focusNextSplitCard() })
-    static let focusPreviousSplitCard = MobileBrowserCommand(
-        .focusPreviousSplitCard, isEnabled: { $0.isSelectedTabInSplit }, run: { $0.focusPreviousSplitCard() })
-    static let removeTabFromSplit = MobileBrowserCommand(
-        .removeTabFromSplit, isEnabled: { $0.isSelectedTabInSplit }, run: { $0.removeTabFromSplit() })
-    static let separateSplitTabs = MobileBrowserCommand(
-        .separateSplitTabs, isEnabled: { $0.isSelectedTabInSplit }, run: { $0.separateSplitTabs() })
+        throughCore: .archiveTab, isEnabled: { context, _ in context.showsNothingOverTab })
+    static let previousTab = MobileBrowserCommand(throughCore: .previousTab)
+    static let nextTab = MobileBrowserCommand(throughCore: .nextTab)
+    static let mostRecentTab = MobileBrowserCommand(throughCore: .mostRecentTab)
+    static let mostRecentTabBackward = MobileBrowserCommand(throughCore: .mostRecentTabBackward)
+    static let splitWithNextTab = MobileBrowserCommand(throughCore: .splitWithNextTab)
+    static let focusNextSplitCard = MobileBrowserCommand(throughCore: .focusNextSplitCard, then: .showsCard)
+    static let focusPreviousSplitCard = MobileBrowserCommand(throughCore: .focusPreviousSplitCard, then: .showsCard)
+    static let removeTabFromSplit = MobileBrowserCommand(throughCore: .removeTabFromSplit)
+    static let separateSplitTabs = MobileBrowserCommand(throughCore: .separateSplitTabs)
     static let moveSplitCardLeft = MobileBrowserCommand(
-        .moveSplitCardLeft, isEnabled: { $0.canMoveFocusedSplitCard(.left) }, run: { $0.moveFocusedSplitCard(.left) })
+        throughCore: .moveSplitCardLeft, then: .keepsView,
+        isEnabled: { context, _ in context.canMoveFocusedSplitCard(.left) })
     static let moveSplitCardRight = MobileBrowserCommand(
-        .moveSplitCardRight, isEnabled: { $0.canMoveFocusedSplitCard(.right) },
-        run: { $0.moveFocusedSplitCard(.right) })
-    static let previousSpace = MobileBrowserCommand(
-        .previousSpace, isEnabled: { $0.spaceCount > 1 }, run: { $0.selectPreviousSpace() })
-    static let nextSpace = MobileBrowserCommand(
-        .nextSpace, isEnabled: { $0.spaceCount > 1 }, run: { $0.selectNextSpace() })
+        throughCore: .moveSplitCardRight, then: .keepsView,
+        isEnabled: { context, _ in context.canMoveFocusedSplitCard(.right) })
+    static let previousSpace = MobileBrowserCommand(throughCore: .previousSpace, then: .showsSpace)
+    static let nextSpace = MobileBrowserCommand(throughCore: .nextSpace, then: .showsSpace)
+    /// Tabs and Spaces by number. A narrow window picks even the one it shows,
+    /// which opens its page from the tab viewer.
+    static let selectNumbered = MobileBrowserCommand(
+        throughCore: .selectNumbered, then: .showsNumbered, runsWhenRefused: true,
+        isEnabled: { $0.selection(of: $1) != nil })
     static let toggleReaderMode = MobileBrowserCommand(
         .toggleReaderMode, menuTitle: { $0?.readerModeActionTitle ?? "Show Reader" },
         isEnabled: { $0.canToggleReaderMode }, run: { $0.toggleReaderMode() })
@@ -91,7 +86,8 @@ struct MobileBrowserCommand {
         .clearSiteCache, isEnabled: { $0.showsSite }, run: { $0.beginClearingSiteData(.cache) })
     static let toggleSidebar = MobileBrowserCommand(.toggleSidebar) { $0.toggleSidebar() }
     static let collapseAllFolders = MobileBrowserCommand(
-        .collapseAllFolders, isEnabled: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
+        throughCore: .collapseAllFolders, then: .keepsView, motion: .disclosure,
+        isEnabled: { context, _ in context.canCollapseAllFolders })
     static let toggleTranslationToolbar = MobileBrowserCommand(
         .toggleTranslationToolbar, isEnabled: { $0.canToggleTranslationToolbar },
         run: { context in
@@ -101,7 +97,7 @@ struct MobileBrowserCommand {
     static let showArchive = MobileBrowserCommand(.showArchive) { $0.presentArchive() }
     static let showDownloads = MobileBrowserCommand(.showDownloads) { $0.presentDownloads() }
 
-    /// The commands the platform runs, in the order the palette offers them.
+    /// The commands the platform runs, one for each kind.
     static let all = [
         closeTabOrWindow, back, forward, reloadPage, stopLoading, reloadFromOrigin, toggleSelectedTabPinned,
         toggleSelectedTabSaved, duplicateTab,
@@ -110,7 +106,7 @@ struct MobileBrowserCommand {
         splitWithNextTab, focusNextSplitCard,
         focusPreviousSplitCard, removeTabFromSplit, separateSplitTabs, moveSplitCardLeft, moveSplitCardRight,
         previousSpace,
-        nextSpace, toggleReaderMode, toggleContentBlocking, blockElement, showBlockedElements,
+        nextSpace, selectNumbered, toggleReaderMode, toggleContentBlocking, blockElement, showBlockedElements,
         findInPage, zoomIn, zoomOut, actualSize,
         copyPageLink,
         copyPageLinkAsMarkdown, copyPageTitle, openPageInPrivateWindow, printPage, clearSiteCookies, clearSiteCache,
@@ -120,43 +116,77 @@ struct MobileBrowserCommand {
         showDownloads,
     ]
 
+    /// Each command by the kind it runs.
+    private static let byKind = Dictionary(uniqueKeysWithValues: all.map { ($0.kind, $0) })
+
     /// The commands the menu runs itself, which the table leaves out.
     private static let menuOwnKinds: Set<BrowserCommand.Kinds> = [
-        .newWindow, .newTab, .newPrivateWindow, .openLocation, .selectNumbered,
+        .newWindow, .newTab, .newPrivateWindow, .openLocation,
     ]
 
     // MARK: - Variables
 
-    /// The core's command this runs.
-    let command: BrowserCommand
+    /// The kind of command this runs.
+    let kind: BrowserCommand.Kinds
 
     /// What the hardware-keyboard menu calls it in a window, when that is not
     /// the core's own title; the menu calls on it with no window as well.
     let menuTitle: @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource?
 
-    /// Whether it runs even where the core does not allow it, so that the
-    /// core's refusal tells the person why.
-    let explainsRefusal: Bool
+    /// Whether it runs even where the core does not allow it: so that the
+    /// core's refusal tells the person why, or because picking what the window
+    /// already shows still opens its page.
+    let runsWhenRefused: Bool
 
     /// Whether a window can run it now, beyond what the core allows. Ask
     /// `MobileBrowserCommandContext.canPerform(_:)`, which joins the two.
-    let isEnabled: @MainActor (MobileBrowserCommandContext) -> Bool
+    let isEnabled: @MainActor (MobileBrowserCommandContext, BrowserCommand) -> Bool
 
     /// Runs it in a window.
-    let run: @MainActor (MobileBrowserCommandContext) -> Void
+    let run: @MainActor (MobileBrowserCommandContext, BrowserCommand) -> Void
 
     // MARK: - Initializers
 
+    /// A command the core runs, after which the window does what `followUp`
+    /// says. What it changes in the sidebar moves with `motion`.
     private init(
-        _ command: BrowserCommand,
+        throughCore kind: BrowserCommand.Kinds,
+        then followUp: MobileCommandFollowUp = .showsTab,
+        motion: DesignMotion? = nil,
         menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
-        explainsRefusal: Bool = false,
+        runsWhenRefused: Bool = false,
+        isEnabled: @escaping @MainActor (MobileBrowserCommandContext, BrowserCommand) -> Bool = { _, _ in true }
+    ) {
+        self.init(
+            kind, menuTitle: menuTitle, runsWhenRefused: runsWhenRefused, isEnabled: isEnabled,
+            run: { context, command in
+                guard let motion else { return context.runInCore(command, followUp) }
+                CrestMotion.perform(motion) { context.runInCore(command, followUp) }
+            })
+    }
+
+    private init(
+        _ kind: BrowserCommand.Kinds,
+        menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
+        runsWhenRefused: Bool = false,
         isEnabled: @escaping @MainActor (MobileBrowserCommandContext) -> Bool = { _ in true },
         run: @escaping @MainActor (MobileBrowserCommandContext) -> Void
     ) {
-        self.command = command
+        self.init(
+            kind, menuTitle: menuTitle, runsWhenRefused: runsWhenRefused,
+            isEnabled: { context, _ in isEnabled(context) }, run: { context, _ in run(context) })
+    }
+
+    private init(
+        _ kind: BrowserCommand.Kinds,
+        menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
+        runsWhenRefused: Bool = false,
+        isEnabled: @escaping @MainActor (MobileBrowserCommandContext, BrowserCommand) -> Bool,
+        run: @escaping @MainActor (MobileBrowserCommandContext, BrowserCommand) -> Void
+    ) {
+        self.kind = kind
         self.menuTitle = menuTitle
-        self.explainsRefusal = explainsRefusal
+        self.runsWhenRefused = runsWhenRefused
         self.isEnabled = isEnabled
         self.run = run
     }
@@ -165,7 +195,7 @@ struct MobileBrowserCommand {
 
     /// What `command` does on the platform, or nil for one it has no answer for.
     static func of(_ command: BrowserCommand) -> MobileBrowserCommand? {
-        all.first { $0.command == command }
+        byKind[command.kind]
     }
 
     /// Whether the hardware-keyboard menu binds `command`'s keys, so a control
