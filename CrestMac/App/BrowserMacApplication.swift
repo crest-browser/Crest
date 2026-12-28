@@ -77,21 +77,11 @@ final class BrowserMacApplication {
         return stacked + windows.map(\.id).filter { !stacked.contains($0) }
     }
 
-    /// - Parameters:
-    ///   - defaultEngine: The engine new pages open on; nil makes it WebKit,
-    ///     which every composition registers.
-    ///   - siteControlAnchor: A view an engine anchors its popups to behind
-    ///     each window's Site Controls button.
-    ///   - reviewPersistenceID: The isolated store a review build of this
-    ///     composition keeps, so each engine's review app has its own. A test
-    ///     run the review build hosts keeps nothing, as in every other host.
-    init(
-        defaultEngine: (any NativeEngineBinding)? = nil,
-        siteControlAnchor: BrowserSiteControlAnchor? = nil,
-        reviewPersistenceID: String = "core-native-ui-review"
-    ) throws {
-        self.siteControlAnchor = siteControlAnchor
-        _ = BrowserPictureInPicturePresenter.installed
+    /// The library this launch opens, which it opens before anything else.
+    /// `reviewPersistenceID` names the isolated store a review build of this
+    /// composition keeps, so each engine's review app has its own. A test run
+    /// the review build hosts keeps nothing, as in every other host.
+    static func library(reviewPersistenceID: String = "core-native-ui-review") -> BrowserLaunchLibrary {
         #if CREST_REVIEW_BUILD
             // Tests and paired desktop comparisons each supply their own
             // isolated session. Ordinary review launches reopen the named one.
@@ -100,6 +90,21 @@ final class BrowserMacApplication {
                 BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: reviewPersistenceID)
             }
         #endif
+        return BrowserLaunchLibrary(launchEnvironment: BrowserLaunchEnvironment.current)
+    }
+
+    /// - Parameters:
+    ///   - opened: The core over the library this launch opened.
+    ///   - defaultEngine: The engine new pages open on; nil makes it WebKit,
+    ///     which every composition registers.
+    ///   - siteControlAnchor: A view an engine anchors its popups to behind
+    ///     each window's Site Controls button.
+    init(
+        opened: CrestCore.Opened, defaultEngine: (any NativeEngineBinding)? = nil,
+        siteControlAnchor: BrowserSiteControlAnchor? = nil
+    ) throws {
+        self.siteControlAnchor = siteControlAnchor
+        _ = BrowserPictureInPicturePresenter.installed
         let launchEnvironment = BrowserLaunchEnvironment.current
         let usesIsolatedLaunch = launchEnvironment.requiresIsolation
         let usesEphemeralProfileStorage =
@@ -116,7 +121,7 @@ final class BrowserMacApplication {
         // One core per process. It keeps the session file, every window of
         // both browsing modes shares it, and standard and private windows each
         // share one download center over it.
-        let core = try BrowserStore.launchCore(for: launchEnvironment)
+        let core = try CrestCore(opened)
         core.engines.register(
             WebKitEngineBinding(keepsProfilesInMemory: usesEphemeralProfileStorage), isDefault: defaultEngine == nil)
         if let defaultEngine { core.engines.register(defaultEngine, isDefault: true) }
