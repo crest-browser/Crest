@@ -3,8 +3,8 @@ import SwiftUI
 /// The hardware keyboard's menus: Crest's commands as the core's
 /// `ShortcutMenu`s lay them out, which act on the focused window, or on the
 /// app while none has the keyboard. A command shows here where the device
-/// offers it, with the title, symbol and keys the core gives it. File and View
-/// join the system's own menus.
+/// offers it, with the title, symbol and keys the core gives it. In File and
+/// View they take the place of the system's items for the same things.
 struct MobileBrowserCommands: Commands {
     // MARK: - Variables
 
@@ -19,10 +19,11 @@ struct MobileBrowserCommands: Commands {
     }
 
     var body: some Commands {
-        CommandGroup(after: .newItem) { items(of: .file) }
-        // The core's File menu holds Print.
+        CommandGroup(replacing: .newItem) { items(of: .file) }
+        // The core's File menu holds Close Window and Print.
+        CommandGroup(replacing: .saveItem) {}
         CommandGroup(replacing: .printItem) {}
-        CommandGroup(after: .sidebar) { items(of: .view) }
+        CommandGroup(replacing: .sidebar) { items(of: .view) }
         menu(.navigate)
         menu(.tabs)
         menu(.spaces)
@@ -61,12 +62,9 @@ private struct MobileCommandMenuItems: View {
         ForEach(groups.indices, id: \.self) { index in
             if index > groups.startIndex { Divider() }
             ForEach(groups[index], id: \.call.command) { reading in
+                // The window answers to the command's other chords:
+                // `MobileAlternateKeys`.
                 item(reading, keys: shortcuts.keyboardShortcut(for: reading.call.command))
-                // An item holds one chord, so each other one the command
-                // answers to has an item of its own.
-                ForEach(shortcuts.alternates(for: reading.call.command), id: \.self) { alternate in
-                    item(reading, keys: alternate.keyboardShortcut)
-                }
             }
         }
     }
