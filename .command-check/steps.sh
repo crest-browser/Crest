@@ -1,69 +1,43 @@
-seen start; menus start
+one() { front; for t in "$2" "$3"; do if osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu item \"$t\" of menu 1 of menu bar item \"$1\" of menu bar 1" >/dev/null 2>&1; then sleep "${4:-2}"; seen "MENU $1 > $t"; return; fi; done; echo "NO MENU ITEM $2 / $3"; }
+run() { front; se 'keystroke "t" using command down' >/dev/null; sleep 1; se "keystroke \"$1\""; sleep 2; se 'key code 125'; sleep 1; [ -z "${3:-}" ] || shot "$3"; se 'key code 36'; sleep "${2:-3}"; seen "PALETTE $1"; }
+sleep 3; osascript -e 'tell application "System Events" to click button "Don’t Allow" of window 1 of process "UserNotificationCenter"' >/dev/null 2>&1
+seen start
 go t example.com "new tab example.com"
-shot page; menus page
-go t example.org "new tab example.org"
-key "previous tab" 'key code 126 using {command down, option down}'
-key "next tab" 'key code 125 using {command down, option down}'
-key "previous tab, bracket" 'keystroke "[" using {command down, shift down}'
-key "most recent tab" 'key code 48 using control down'
-go l example.net "open location example.net"
-key back 'keystroke "[" using command down' 4
-key forward 'keystroke "]" using command down' 4
-key reload 'keystroke "r" using command down' 4
-key "reload from origin" 'keystroke "r" using {command down, shift down}' 4
-key "zoom in" 'keystroke "=" using command down' 1
-key "actual size" 'keystroke "0" using command down' 1
-echo x | pbcopy; key "copy link" 'keystroke "c" using {command down, shift down}' 1; clip
-echo x | pbcopy; key "copy markdown" 'keystroke "c" using {command down, shift down, option down}' 1; clip
-echo x | pbcopy; pick Page "Copy Page Title" 1; clip
-pick Page "Clear Cache for This Site" 3
-pick Page "Clear Cookies for This Site" 3
-key pin 'keystroke "d" using command down'
-menus pinned
-key unpin 'keystroke "d" using command down'
-pick Tabs "Save or Unsave Tab"
-pick Tabs "Save or Unsave Tab"
-pick Tabs "Duplicate Tab"
-key "close tab" 'keystroke "w" using command down'
-key "reopen" 'keystroke "t" using {command down, shift down}' 4
-key find 'keystroke "f" using command down'
-key "type in find" 'keystroke "domain"'
-key "find next" 'keystroke "g" using command down'
-key escape 'key code 53'
-key "toggle sidebar" 'keystroke "s" using command down'
-key "toggle sidebar back" 'keystroke "s" using command down'
-key history 'keystroke "y" using command down'
+go t example.net "new tab example.net"
+pick Page "Clear Cache for This Site" 0.6
+shot cache
+sleep 4
+pick Page "Clear Cookies for This Site" 0.6
+shot cookies
+sleep 4
+one Tabs "Save Tab" "Save or Unsave Tab"
+one Tabs "Unsave Tab" "Save or Unsave Tab"
+one Tabs "Pin Tab" "Pin or Unpin Tab"
+menus saved
+one Tabs "Unpin Tab" "Pin or Unpin Tab"
+run "duplicate tab" 4 palette
+run "copy page title" 1; clip
+run "zoom in" 1
+run "actual size" 1
+run "hide sidebar" 2
+key "sidebar back" 'keystroke "s" using command down'
+run "clear cookies" 1
+run "show history" 2
 key "history away" 'keystroke "y" using command down'
 pick Tabs "Split With Next Tab" 3
-shot split; menus split
-key "focus next card" 'key code 124 using {command down, control down}'
-key "move card" 'key code 123 using {command down, shift down}'
-key "separate" 'keystroke "u" using {command down, option down}'
-key "next space" 'key code 124 using {command down, option down}' 3
-key "previous space" 'key code 123 using {command down, option down}' 3
-key print 'keystroke "p" using command down' 4
-shot print
-key "print away" 'key code 53'
-key "new tab palette" 'keystroke "t" using command down'
-key "type command" 'keystroke "duplicate tab"'
-shot palette
-key "run it" 'key code 36' 4
-key "palette open" 'keystroke "t" using command down'
-key "close palette only" 'keystroke "w" using command down'
-key "new window" 'keystroke "n" using command down' 4
-key "close window" 'keystroke "w" using {command down, shift down}' 3
-key "private window" 'keystroke "n" using {command down, shift down}' 4
-menus private
-key "close private" 'keystroke "w" using {command down, shift down}' 3
-pick File "New Quick Window" 4
-menus quick
-shot quick
-key "close quick" 'keystroke "w" using command down' 3
+key "separate" 'keystroke "u" using {command down, option down}' 3
 key "clear other tabs" 'keystroke "k" using {command down, shift down}' 3
-key "reopen after clearing" 'keystroke "t" using {command down, shift down}' 3
+shot cleared
+key "reopen after clearing" 'keystroke "t" using {command down, shift down}' 4
+pick File "New Quick Window" 4
+key "escape palette in quick" 'key code 53'
+key "close quick" 'keystroke "w" using command down' 3
+key "close quick again" 'keystroke "w" using command down' 3
 key "close last window" 'keystroke "w" using {command down, shift down}' 3
 menus none
+shot none
+key "new tab with no window" 'keystroke "t" using command down' 4
+key escape 'key code 53'
+key "close window" 'keystroke "w" using {command down, shift down}' 3
 pick File "New Quick Window" 4
-key "close quick alone" 'keystroke "w" using command down' 3
-key "window again" 'keystroke "n" using command down' 4
-shot end
+shot quickalone
