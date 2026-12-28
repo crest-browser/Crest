@@ -3,8 +3,9 @@ import { SidebarChromeLabel } from "@crest/contracts";
 import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
+import type { Peek } from "../WindowPeek.svelte";
 import { TabStatus } from "./TabStatus";
-import type { TabStatusMark } from "./TabStatusMark";
+import { TabStatusMark } from "./TabStatusMark";
 import { TabStatusSource } from "./TabStatusSource";
 
 // #region Types
@@ -48,9 +49,19 @@ export class TabStatusPresentation {
     /** The mark the badge shows: the first status the page is in. */
     public readonly mark = $derived.by<TabStatusMark | null>(() => this.marks[0] ?? null);
 
+    /** The open Peek the tab's icon shows, unless a status ahead of it takes the tab's one badge. */
+    public readonly peek = $derived.by<Peek | null>(() =>
+        this.mark === TabStatusMark.peek ? (this.source?.openPeek ?? null) : null,
+    );
+
+    /** The mark a badge shows. A Peek shows its site's icon instead. */
+    public get badge(): TabStatusMark | null {
+        return this.mark === TabStatusMark.peek ? null : this.mark;
+    }
+
     /** Whether the badge shows in place of the tab's favicon. */
     public get replacesIcon(): boolean {
-        return !!this.mark && this.input.session.appearance.current.tabs.statusStyle.replacesIcon;
+        return !!this.badge && this.input.session.appearance.current.tabs.statusStyle.replacesIcon;
     }
 
     /** Whether bars that follow the page's sound fill the tab. */

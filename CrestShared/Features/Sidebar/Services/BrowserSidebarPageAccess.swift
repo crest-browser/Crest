@@ -65,8 +65,8 @@ struct BrowserSidebarPageAccess {
     /// nil where its engine does not measure it.
     var audioSpectrum: @MainActor (BrowserTabRuntimeAssignment) -> BrowserAudioSpectrumFeed? = { _ in nil }
 
-    /// Whether the tab has an open Peek in this window.
-    var hasOpenPeek: @MainActor (BrowserTabRuntimeAssignment) -> Bool = { _ in false }
+    /// The Peek the tab shows on its icon in this window.
+    var tabPeek: @MainActor (BrowserTabRuntimeAssignment) -> BrowserTabPeek? = { _ in nil }
 }
 
 extension BrowserSidebarPageAccess {
@@ -98,8 +98,8 @@ extension BrowserSidebarPageAccess {
             setMuted: { muted, assignment in
                 pages.setMuted(muted, matching: assignment)
             },
-            hasOpenPeek: { assignment in
-                pages.hasOpenPeek(matching: assignment)
+            tabPeek: { assignment in
+                pages.tabPeek(matching: assignment)
             }
         )
     }

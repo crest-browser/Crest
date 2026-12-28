@@ -624,7 +624,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// What a Quick Window's or Peek's page shows, as its window keeps or
     /// archives it.
     internal TransientPage Transient(Page page) => new(page.Id, page.WorkspaceId, page.SpaceId, page.ProfileId,
-        !page.IsStandaloneQuickWindow && page.Engine.Supports(EngineCapability.WorkspaceTransfer), page.Live.Address, page.Live.Title);
+        !page.IsStandaloneQuickWindow && page.Engine.Supports(EngineCapability.WorkspaceTransfer), page.Live.Address, page.Live.Title,
+        page.Icon);
 
     /// The Space a page may live in: one the workspace holds, that is not
     /// being deleted, here or in the workspace a borrowed one borrows from, and

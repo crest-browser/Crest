@@ -1,7 +1,7 @@
 import type { BrandColor } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import { WindowPeek } from "../WindowPeek.svelte";
+import { type Peek, WindowPeek } from "../WindowPeek.svelte";
 import { type PageAudio, PageMediaSessions, type SpectrumListener } from "./PageMediaSessions.svelte";
 import { PageTabSharing } from "./PageTabSharing.svelte";
 
@@ -37,7 +37,12 @@ export class TabStatusSource {
 
     /** Whether the tab has an open Peek in this window. */
     public get hasOpenPeek(): boolean {
-        return !!this.spaceId && !!this.tabId && WindowPeek.hasOpenPeek(this.spaceId, this.tabId);
+        return this.openPeek !== null;
+    }
+
+    /** The tab's open Peek in this window, or null. */
+    public get openPeek(): Peek | null {
+        return this.spaceId && this.tabId ? WindowPeek.openPeek(this.spaceId, this.tabId) : null;
     }
 
     /** The colour the tab's page declares for itself. */

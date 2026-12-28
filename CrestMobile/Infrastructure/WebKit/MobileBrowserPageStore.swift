@@ -168,11 +168,8 @@ final class MobileBrowserPageStore:
             transientBrowsing: transientBrowsing, windowAnchor: windowAnchor)
     }
 
-    func hasOpenPeek(matching assignment: BrowserTabRuntimeAssignment) -> Bool {
-        transientBrowsing?.hasOpenPeek(
-            for: assignment.tabID,
-            in: BrowserSpaceRuntimeAssignment(spaceID: assignment.spaceID, profileID: assignment.profileID)
-        ) ?? false
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? {
+        transientBrowsing?.tabPeek(for: assignment)
     }
 
     // MARK: - Actions - Ready page

@@ -54,6 +54,7 @@
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import TabPeekStage from "../TabStatus/TabPeekStage.svelte";
     import TabStatusBadge from "../TabStatus/TabStatusBadge.svelte";
     import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
     import TabStatusSurfaces from "../TabStatus/TabStatusSurfaces.svelte";
@@ -164,7 +165,9 @@
 >
     <span class="row-selection" aria-hidden="true"></span>
     <TabStatusSurfaces {status} />
-    <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
+    <TabPeekStage {session} {status} size={model.iconSize}>
+        <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
+    </TabPeekStage>
     {#if model.showsSavedLocation}
         <span
             class="saved-location-indicator"
@@ -223,7 +226,7 @@
         color: var(--fg-secondary);
     }
 
-    .favicon-returns > :global(.tab-icon) {
+    .favicon-returns > :global(.tab-icon-stage .tab-icon) {
         cursor: pointer;
     }
 </style>

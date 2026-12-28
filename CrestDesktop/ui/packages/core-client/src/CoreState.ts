@@ -154,6 +154,8 @@ export class CoreState {
     public deletionsEnded = 0;
     /** The transient pages, a Peek's or a Quick Window's, kept as tabs, by page. */
     public promotedTransientPages = new Map<string, TransientPagePromoted>();
+    /** How many icons the engine found for each transient page, which whatever shows the page asks it for again. */
+    public transientPageIcons = new Map<string, number>();
     /** The transient pages their page or engine closed. */
     public closedTransientPages = new Set<string>();
     /**

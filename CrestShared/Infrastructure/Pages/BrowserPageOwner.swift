@@ -63,12 +63,12 @@ protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeletin
     /// the tab's resident page, and brings the tab forward when `shows`.
     func hostAdoptedPage(_ opened: Engines.OpenedPage, as tab: BrowserPageTab, in space: SpaceModel, shows: Bool)
 
-    /// Whether the tab `assignment` names has an open Peek in this window.
-    func hasOpenPeek(matching assignment: BrowserTabRuntimeAssignment) -> Bool
+    /// The Peek the tab `assignment` names shows on its icon in this window.
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek?
 }
 
 extension BrowserPageOwner {
-    func hasOpenPeek(matching assignment: BrowserTabRuntimeAssignment) -> Bool { false }
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? { nil }
 }
 
 // MARK: - Types

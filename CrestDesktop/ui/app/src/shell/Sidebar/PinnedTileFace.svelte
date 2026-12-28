@@ -2,6 +2,7 @@
     import { untrack } from "svelte";
 
     import { type TabIconInput, TabIconPresentation } from "../../TabIconPresentation.svelte";
+    import TabPeekStage from "../TabStatus/TabPeekStage.svelte";
     import TabStatusBadge from "../TabStatus/TabStatusBadge.svelte";
     import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
     import TabStatusSurfaces from "../TabStatus/TabStatusSurfaces.svelte";
@@ -41,6 +42,7 @@
     });
     const session = $derived(props.session);
     const tab = $derived(props.tab);
+    const size = $derived(19 * session.appearance.current.tabContentScale);
     const ring = $derived(
         session.appearance.current.tabs.usesWebsitePinColor
             ? (session.faviconColors.ringFor(tab.id, icon.current, tab.iconAccent) ?? "var(--chrome-accent)")
@@ -51,11 +53,7 @@
 <span class="pin-fill" style:--pin-accent={ring} aria-hidden="true"></span>
 <span class="pin-ring" style:--pin-accent={ring} aria-hidden="true"></span>
 <TabStatusSurfaces {status} prominent />
-<TabIconFace
-    icon={icon.current}
-    symbol={icon.symbol}
-    guide={icon.isGuide}
-    size={19 * session.appearance.current.tabContentScale}
-    hidden={status.replacesIcon}
-/>
+<TabPeekStage {session} {status} {size}>
+    <TabIconFace icon={icon.current} symbol={icon.symbol} guide={icon.isGuide} {size} hidden={status.replacesIcon} />
+</TabPeekStage>
 <TabStatusBadge {status} onTile />

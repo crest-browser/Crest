@@ -34,7 +34,11 @@ struct BrowserTabStatusSource {
     var isSharing: Bool { context.isSharingTab(tabID) }
 
     /// Whether the tab has an open Peek in this window.
-    var hasOpenPeek: Bool { context.hasOpenPeek(tabID) }
+    var hasOpenPeek: Bool { peek?.isClosing == false }
+
+    /// The Peek the tab shows on its icon: an open one, or one whose icon is
+    /// still leaving.
+    var peek: BrowserTabPeek? { context.tabPeek(of: tabID) }
 
     /// The tab at the other end of the tab sharing the tab's page takes part
     /// in, when Crest knows it and the Space holds it.

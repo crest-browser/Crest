@@ -19,6 +19,9 @@ final class MobileBrowserTransientOverlayModel {
     @ObservationIgnored private let preferences: BrowserTransientBrowsingPreferences
     @ObservationIgnored private let activityClock: BrowserTransientActivityClock
     @ObservationIgnored private let didPromote: () -> Void
+    /// Finds the icon the tab a Peek opened from shows for it, or nil for a
+    /// Quick Window, which has no such tab.
+    @ObservationIgnored private(set) lazy var iconFollower = request.makeIconFollower(for: self)
 
     init(
         request: any MobileBrowserTransientRequest,
@@ -180,6 +183,11 @@ final class MobileBrowserTransientOverlayModel {
 
     func dismiss() {
         dismissCoordinatorRequest()
+    }
+
+    /// The card is on its way out, and `dismiss` follows once it has gone.
+    func beginDismissal() {
+        request.turnBackIcon(in: coordinator)
     }
 
     func dismissUnavailableRequest() {
