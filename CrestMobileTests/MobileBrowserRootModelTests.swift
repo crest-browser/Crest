@@ -75,10 +75,11 @@ final class MobileBrowserRootModelTests: XCTestCase {
                 let could = context().canPerform(command)
                 XCTAssertTrue(could, "\(presentation) cannot perform \(command.name)", line: line)
                 XCTAssertTrue(context().perform(command), line: line)
-                print("PROBE \(presentation) \(command.name) tab=\(browser.shownTab?.title ?? "none")"
-                    + " cards=\(browser.shownCards.map(\.title)) space=\(browser.shownSpace?.name ?? "")"
-                    + " address=\(model.address) showsPage=\(fixture.navigation.compactShowsPage)"
-                    + " prep=\(tabPreparations)/\(spacePreparations)")
+                let title: String = browser.shownTab?.title ?? "none"
+                let cards: Int = browser.shownCards.count
+                let space: String = browser.shownSpace?.name ?? ""
+                let page: Bool = fixture.navigation.compactShowsPage
+                print("PROBE", command.name, title, cards, space, model.address, page, tabPreparations, spacePreparations)
                 XCTAssertEqual(model.address, browser.shownTab?.url ?? "", "\(command.name)", line: line)
             }
             let start = try XCTUnwrap(browser.shownTab?.id)
