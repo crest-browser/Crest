@@ -560,6 +560,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public agentSessionsChanged(): void {}
     public closePageAsked(): void {}
     public closeReady(): void {}
+    public cloudArrivalsTaken(): void {}
     public cloudMergeBegan(): void {}
     public cloudSyncAdvanced(): void {}
     public cloudTransportChanged(): void {}

@@ -25,6 +25,8 @@
         /// Where an earlier release listed the windows open at quit, before the
         /// core kept them.
         private static let legacyWindowListKey = "crest.chromium.windows.v1"
+        /// The isolated store this composition's review build keeps.
+        private static let reviewPersistenceID = "chromium-native-ui-review"
 
         // MARK: - Actions - Launch
 
@@ -49,18 +51,17 @@
             let shell = BrowserMacShell(engineHost: ChromiumShellHost(host: host))
             self.shell = shell
             // A recovery retry builds the engine and the application again.
-            shell.start {
+            shell.start(over: BrowserMacApplication.library(reviewPersistenceID: reviewPersistenceID)) { opened in
                 let chromium = ChromiumEngine(host: host, table: binding, fingerprint: fingerprint, pages: pages)
                 let application = try BrowserMacApplication(
-                    defaultEngine: chromium,
+                    opened: opened, defaultEngine: chromium,
                     // Site Controls is where a keyboard-triggered extension popup
                     // opens when the extension has no pinned tile to anchor to.
                     siteControlAnchor: BrowserSiteControlAnchor {
                         let anchor = BrowserExtensionPopupAnchorView()
                         anchor.site = .menu
                         return anchor
-                    },
-                    reviewPersistenceID: "chromium-native-ui-review")
+                    })
                 chromium.follow(application)
                 chromiumEngine = chromium
                 adoptLegacyWindowList(into: application)
@@ -87,15 +88,14 @@
             self.runtime = runtime
             let shell = BrowserMacShell(engineHost: ChromiumRuntimeShell())
             self.shell = shell
-            shell.start {
+            shell.start(over: BrowserMacApplication.library(reviewPersistenceID: reviewPersistenceID)) { opened in
                 let application = try BrowserMacApplication(
-                    defaultEngine: runtime,
+                    opened: opened, defaultEngine: runtime,
                     siteControlAnchor: BrowserSiteControlAnchor {
                         let anchor = BrowserExtensionPopupAnchorView()
                         anchor.site = .menu
                         return anchor
-                    },
-                    reviewPersistenceID: "chromium-native-ui-review")
+                    })
                 runtime.engine.follow(application)
                 chromiumEngine = runtime.engine
                 adoptLegacyWindowList(into: application)

@@ -177,7 +177,7 @@ public sealed class MediaSessionTests {
             value["accessPolicyModifiedAt"] = 1_800_000_000;
         }))]);
         Task merging;
-        using (var holding = SqliteConnection.Open(files.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(files.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the merge waits to save once it published the lock.
             holding.Execute("BEGIN IMMEDIATE");
             merging = Task.Run(() => app.Send(locking));
