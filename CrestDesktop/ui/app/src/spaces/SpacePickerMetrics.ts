@@ -8,7 +8,7 @@ export class SpacePickerMetrics {
     /** The horizontal and vertical inset from track to segment. */
     public readonly trackPadding: number;
 
-    /** The radius of a segment: the tabs' and pins' own, a capsule at most. */
+    /** The radius of a segment: the Corners setting's own, as the Mac's `rounded(_:)`, a capsule at most. */
     public readonly cornerRadius: number;
 
     /** The width of a segment in CSS pixels. */
