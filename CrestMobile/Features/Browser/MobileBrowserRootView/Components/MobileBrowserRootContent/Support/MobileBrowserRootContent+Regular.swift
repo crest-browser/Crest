@@ -102,7 +102,9 @@ extension MobileBrowserRootContent {
                 .overlay {
                     MobileTransientBrowsingOverlay(
                         browser: browser, pages: pages, coordinator: transientBrowsing,
-                        spaceAccess: spaceAccess, didPromote: model.activateSelectedTab)
+                        spaceAccess: spaceAccess, didPromote: model.activateSelectedTab
+                    )
+                    .clearsWindowButtons()
                 }
                 .clipped()
                 .environment(\.browserSettingsUsesLiveSidebar, sidebarIsDocked)
