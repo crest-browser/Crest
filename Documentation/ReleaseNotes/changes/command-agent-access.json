@@ -4,6 +4,14 @@
       "id": "command-agent-access",
       "category": "internal",
       "message": "Every command says whether an agent may run it, and the commands that don't run through the core yet are listed and checked"
+    },
+    {
+      "id": "mobile-tab-commands-in-core",
+      "category": "internal",
+      "message": "Tab, split, folder and Space commands on iPhone and iPad run through the core, as they do on the Mac and Windows",
+      "platforms": [
+        "ios"
+      ]
     }
   ]
 }

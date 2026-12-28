@@ -88,14 +88,13 @@ struct MobileBrowserCommands: Commands {
             Divider()
 
             ForEach(1...9, id: \.self) { number in
-                let command = BrowserCommand.selecting(.tab, number: number)
-                Button("Select Tab \(number)", systemImage: "\(number).square") {
-                    if let tabID = context?.selection(of: command)?.tabID {
-                        context?.selectTab(tabID)
+                if let command = BrowserCommand.selecting(.tab, number: number) {
+                    Button("Select Tab \(number)", systemImage: "\(number).square") {
+                        context?.perform(command)
                     }
+                    .keyboardShortcut(shortcut(command))
+                    .disabled(context?.canPerform(command) != true)
                 }
-                .keyboardShortcut(tabSelectionShortcut(number))
-                .disabled(context?.selection(of: command) == nil)
             }
         }
 
@@ -106,14 +105,13 @@ struct MobileBrowserCommands: Commands {
             Divider()
 
             ForEach(1...9, id: \.self) { number in
-                let command = BrowserCommand.selecting(.space, number: number)
-                Button("Select Space \(number)", systemImage: "\(number).square") {
-                    if let selection = context?.selection(of: command) {
-                        context?.selectSpace(selection.spaceID)
+                if let command = BrowserCommand.selecting(.space, number: number) {
+                    Button("Select Space \(number)", systemImage: "\(number).square") {
+                        context?.perform(command)
                     }
+                    .keyboardShortcut(shortcut(command))
+                    .disabled(context?.canPerform(command) != true)
                 }
-                .keyboardShortcut(spaceSelectionShortcut(number))
-                .disabled(context?.selection(of: command) == nil)
             }
         }
 
@@ -199,13 +197,5 @@ struct MobileBrowserCommands: Commands {
         _ command: BrowserCommand
     ) -> KeyboardShortcut? {
         shortcuts.keyboardShortcut(for: command)
-    }
-
-    private func tabSelectionShortcut(_ number: Int) -> KeyboardShortcut? {
-        BrowserCommand.selecting(.tab, number: number).flatMap(shortcut)
-    }
-
-    private func spaceSelectionShortcut(_ number: Int) -> KeyboardShortcut? {
-        BrowserCommand.selecting(.space, number: number).flatMap(shortcut)
     }
 }

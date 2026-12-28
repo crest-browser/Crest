@@ -38,9 +38,8 @@ extension EnvironmentValues {
 /// Every command Crest's Mac shell can run, as ordinary methods on a value.
 ///
 /// The menu bar used to own these bodies privately, which meant the command
-/// palette could only have reached them by copying them. Naming them here — the
-/// same shape `MobileBrowserCommandController` already has on iOS — lets the
-/// menu bar and the launcher run one implementation.
+/// palette could only have reached them by copying them. Naming them here lets
+/// the menu bar and the launcher run one implementation.
 @MainActor
 struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     let browser: BrowserStore
@@ -622,14 +621,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Whether the Space this window shows is unlocked and has a folder open.
     var canCollapseAllFolders: Bool {
         browser.canCollapseShownSpaceFolders(accessController: spaceAccess)
-    }
-
-    /// Collapses every open folder of the Space this window shows, with the
-    /// sidebar's disclosure motion.
-    func collapseAllFolders() {
-        CrestMotion.perform(.disclosure) {
-            performThroughCore(.collapseAllFolders, showsPage: false)
-        }
     }
 
     /// Shows the tab or split a held Most Recent Tab shortcut chose.

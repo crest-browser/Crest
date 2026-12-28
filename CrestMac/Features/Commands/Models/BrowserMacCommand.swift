@@ -151,7 +151,8 @@ struct BrowserMacCommand {
     static let togglePageOnly = BrowserMacCommand(
         .togglePageOnly, isOn: { $0.chrome.showsPageOnly }, run: { $0.togglePageOnly() })
     static let collapseAllFolders = BrowserMacCommand(
-        .collapseAllFolders, isAvailable: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
+        throughCore: .collapseAllFolders, showsPage: false, motion: .disclosure,
+        isAvailable: { $0.canCollapseAllFolders })
     static let showHistory = BrowserMacCommand(
         .showHistory, isOn: { $0.showsUtility(.history) }, run: { $0.chrome.toggleUtility(.history) })
     static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
@@ -267,16 +268,21 @@ struct BrowserMacCommand {
 
     /// A command the core runs. The window shows the page the command leaves
     /// it on at once when `showsPage`; one that closes tabs asks their pages
-    /// first, and the window follows once they are gone.
+    /// first, and the window follows once they are gone. What it changes in
+    /// the sidebar moves with `motion`.
     private init(
         throughCore kind: BrowserCommand.Kinds,
         showsPage: Bool = true,
+        motion: DesignMotion? = nil,
         isAvailable: @escaping @MainActor (BrowserCommandActions) -> Bool = { _ in true },
         withoutWindow: BrowserMacWindowlessCommand? = nil
     ) {
         self.init(
             kind, isAvailable: { actions, _ in isAvailable(actions) }, withoutWindow: withoutWindow,
-            run: { $0.performThroughCore($1, showsPage: showsPage) })
+            run: { actions, command in
+                guard let motion else { return actions.performThroughCore(command, showsPage: showsPage) }
+                CrestMotion.perform(motion) { actions.performThroughCore(command, showsPage: showsPage) }
+            })
     }
 
     private init(

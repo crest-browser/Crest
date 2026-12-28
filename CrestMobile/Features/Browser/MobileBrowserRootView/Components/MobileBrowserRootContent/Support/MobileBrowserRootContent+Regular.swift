@@ -226,7 +226,7 @@ extension MobileBrowserRootContent {
             openNewTab: beginNewTab,
             selectTab: selectTab,
             reopenClosedTab: reopenClosedTab,
-            selectSpace: { _ = model.selectSpaceFromCommand($0, beforeSynchronization: prepareForSpaceSwitch) },
+            selectSpace: { model.selectSpace($0, beforeSynchronization: prepareForSpaceSwitch) },
             toggleSidebar: toggleRegularSidebar,
             togglePrivateBrowsing: togglePrivateBrowsing
         )
