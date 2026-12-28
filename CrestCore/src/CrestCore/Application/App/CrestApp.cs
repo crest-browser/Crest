@@ -123,7 +123,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         engineDownloads = new(downloads, device, pages);
         closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions);
         access = new(device, grants);
-        cloudTransport = new(storage, device);
+        cloudTransport = new(storage, device, clock, Handle);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
         if (storage is null) return;
         try {

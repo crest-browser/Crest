@@ -430,6 +430,14 @@ records, merging, ordering, scheduling and the payload codec.
   cannot read, or whose schema is newer, is skipped and counted in the
   `SyncRecordsSkipped` receipt; a snapshot with any skipped record is refused
   whole.
+- Merging costs one pass over the library however few records arrive, so the
+  engine hands each group to the core with `TakeCloudArrivals` and the core
+  gathers them. `CloudArrivals` holds the records with their server fields and
+  any later engine state, and merges them together when the engine ends its
+  download with `SettleCloudArrivals`, before anything uploads or reads the
+  cloud whole, and when they have grown many or waited long. The fields and the
+  engine state are saved only once the merge is on disk, so a launch that stops
+  while records wait fetches them again.
 - `CloudTransportStore` keeps the transport's cursor, per-record server fields
   and flags in the device store, cleared with the reconciliation flag in one
   transaction. `CloudSyncControl` is the sync controller's state machine: its

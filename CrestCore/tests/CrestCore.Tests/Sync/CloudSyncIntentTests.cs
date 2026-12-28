@@ -292,23 +292,23 @@ public sealed class CloudSyncIntentTests {
             return record with { Body = Bytes(body) };
         }
         var cases = new Dictionary<string, (SyncRecord Record, SyncRecordsSkipped Receipt)> {
-            ["a body that is no JSON"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, new(1, 0)),
-            ["a body that is no object"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "[1,2]"u8.ToArray() }, new(1, 0)),
-            ["a payload of another kind"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["type"] = "folder"), new(1, 0)),
+            ["a body that is no JSON"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, new(1, 0, [])),
+            ["a body that is no object"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "[1,2]"u8.ToArray() }, new(1, 0, [])),
+            ["a payload of another kind"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["type"] = "folder"), new(1, 0, [])),
             ["a payload naming another tab"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5),
-                body => body["value"]!["id"] = SwiftId(Guid.NewGuid())), new(1, 0)),
+                body => body["value"]!["id"] = SwiftId(Guid.NewGuid())), new(1, 0, [])),
             ["a payload with no identity"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5),
-                body => body["value"]!.AsObject().Remove("id")), new(1, 0)),
-            ["a Space record naming another Space"] = (CloudSpace(Guid.NewGuid(), Guid.NewGuid(), 5) with { SpaceId = Guid.NewGuid() }, new(1, 0)),
-            ["an empty identity"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Id = Guid.Empty }, new(1, 0)),
-            ["a tombstone for no known reason"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, reason: "forgotten"), new(1, 0)),
-            ["a tombstone deleted at no date"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, deletedAt: "soon"), new(1, 0)),
+                body => body["value"]!.AsObject().Remove("id")), new(1, 0, [])),
+            ["a Space record naming another Space"] = (CloudSpace(Guid.NewGuid(), Guid.NewGuid(), 5) with { SpaceId = Guid.NewGuid() }, new(1, 0, [])),
+            ["an empty identity"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Id = Guid.Empty }, new(1, 0, [])),
+            ["a tombstone for no known reason"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, reason: "forgotten"), new(1, 0, [])),
+            ["a tombstone deleted at no date"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, deletedAt: "soon"), new(1, 0, [])),
             ["a placement no build knows"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["value"]!["placement"] = "sideways"),
-                new(1, 0)),
+                new(1, 0, [])),
             ["an order token no client reads"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["value"]!["orderToken"] = "zz"),
-                new(1, 0)),
-            ["a schema before the first"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 0 }, new(1, 0)),
-            ["a schema a newer build wrote"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 4 }, new(0, 1)),
+                new(1, 0, [])),
+            ["a schema before the first"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 0 }, new(1, 0, [])),
+            ["a schema a newer build wrote"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 4 }, new(0, 1, [])),
         };
         foreach (var (name, (record, receipt)) in cases) {
             var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
@@ -316,7 +316,9 @@ public sealed class CloudSyncIntentTests {
             var answer = stored.App.Send(new MergeSyncRecords([record]));
             var refused = Assert.Throws<Rejected>(() => stored.App.Send(new MergeCloudSnapshot([record, CloudTab(Guid.NewGuid(), fixture.Space, 5)])));
 
-            Assert.Equal([receipt], answer);
+            var skipped = Assert.IsType<SyncRecordsSkipped>(Assert.Single(answer));
+            Assert.Equal((receipt.Unreadable, receipt.FromNewerBuild), (skipped.Unreadable, skipped.FromNewerBuild));
+            Assert.Equal([new SyncRecordReference(record.Kind, record.Id)], skipped.Records);
             Assert.True(Same(Invalid(SyncRecordFlaw.UnreadablePayload), refused.Rejection), $"{name}: {refused.Rejection}");
             Assert.Same(session, stored.Session.Current);
             Assert.Same(journal, stored.Sync.Snapshot);
@@ -334,10 +336,10 @@ public sealed class CloudSyncIntentTests {
         using var stored = StoredSyncing(directory, fixture.Document);
         var (first, last) = (Guid.NewGuid(), Guid.NewGuid());
 
-        var answer = stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, 5),
-            CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, CloudTab(last, fixture.Space, 5)]));
+        var unreadable = CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() };
+        var answer = stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, 5), unreadable, CloudTab(last, fixture.Space, 5)]));
 
-        Assert.Equal([new SyncRecordsSkipped(1, 0)], answer);
+        Assert.Equal([new SyncRecordReference(SyncRecordKind.Tab, unreadable.Id)], Assert.IsType<SyncRecordsSkipped>(Assert.Single(answer)).Records);
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, tab => tab.Id == first);
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, tab => tab.Id == last);
     }

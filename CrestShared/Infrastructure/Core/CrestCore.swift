@@ -275,15 +275,23 @@ final class CrestCore {
 
     /// Runs one intent from the cloud transport about its own state on this
     /// device, on the calling thread, which the app keeps off the main thread.
-    /// It is on disk when this returns. Answers the state it left, and the
-    /// merge `BeginCloudMerge` began; neither changes `state`. Throws the rule
+    /// It is on disk when this returns. Answers the state it left, the merge
+    /// `BeginCloudMerge` began and what the session took of the records that
+    /// waited; none of them changes `state`. What the session took reaches it as
+    /// a cloud delivery does; see `deliver`. Throws the rule
     /// that refused it or the save that failed; either changed nothing.
     @discardableResult
     nonisolated func transport(_ intent: some CloudTransportIntent) throws(Rejection) -> [Change] {
         var writer = WireWriter()
         intent.encodeIntent(into: &writer)
         var reader = try call(crest_app_dispatch, writer, "send \(type(of: intent))")
-        return Self.decodeChanges(from: &reader, "\(type(of: intent))")
+        let receipts = Self.decodeChanges(from: &reader, "\(type(of: intent))")
+        if CloudTransportReceipts(receipts).taken != nil {
+            DispatchQueue.main.async { [self] in
+                MainActor.assumeIsolated { tell([CloudIntentDelivered()]) }
+            }
+        }
+        return receipts
     }
 
     /// Returns once every sync stage the core queued before the call has
