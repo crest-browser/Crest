@@ -50,22 +50,25 @@ extension MobileBrowserRootContent {
         let tabID: UUID?
         /// The cards on screen beside the shown tab.
         let cardIDs: [UUID]
+        /// Every tab the shown Space holds.
+        let heldTabIDs: Set<UUID>
     }
 
     var shownPlace: ShownPlace {
         ShownPlace(
-            spaceID: browser.selectedSpaceID, tabID: browser.shownTab?.id, cardIDs: browser.shownCards.map(\.id))
+            spaceID: browser.selectedSpaceID, tabID: browser.shownTab?.id, cardIDs: browser.shownCards.map(\.id),
+            heldTabIDs: Set(browser.shownSpace?.tabs.models.map(\.id) ?? []))
     }
 
     /// Shows what `command` left the window on, which showed `shown` before
     /// it. One that picks a tab or a Space brings its page forward even where
     /// the window showed it already, as from the tab viewer. One that moved
-    /// neither leaves the window as it is, and so does one that put the shown
-    /// tab away from the tab viewer: nobody picked the tab that took its place.
+    /// neither leaves the window as it is, and so does one that put tabs away
+    /// from the tab viewer: nobody picked the tab that is shown for them.
     func follow(_ command: BrowserCommand, from shown: ShownPlace) {
         let now = shownPlace
-        if navigation.defersPageActivation, now.spaceID == shown.spaceID, let tabID = shown.tabID,
-            browser.spaceModel(now.spaceID)?.shownTab(tabID) == nil
+        if navigation.defersPageActivation, now.spaceID == shown.spaceID,
+            !shown.heldTabIDs.isSubset(of: now.heldTabIDs)
         {
             return
         }
