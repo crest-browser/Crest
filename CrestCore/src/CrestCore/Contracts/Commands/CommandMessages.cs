@@ -48,7 +48,9 @@ public sealed record CommandPageFacts(
 #region Changes
 
 /// The core asks a host window (or the application when `WindowId` is null) to
-/// perform `Action`.
-public sealed record PlatformActionRequested(Guid? WindowId, PlatformAction Action) : Change;
+/// perform `Action`. `PageId` names the page it was asked on outside any
+/// window the core knows, such as a Quick Window's, so the platform asks the
+/// window that shows it.
+public sealed record PlatformActionRequested(Guid? WindowId, PlatformAction Action, Guid? PageId = null) : Change;
 
 #endregion

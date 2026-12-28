@@ -117,7 +117,7 @@ internal sealed class CommandPlace {
         var (face, obstacle) = (call.Command.FaceAt(this), Obstacle(call.Command));
         return new(call, face?.IsOn ?? (call.Command.Turns is { } turned ? IsOn(turned) : null), obstacle, ObstacleLasts: obstacle is EngineLacksCapability,
             TellsObstacle: obstacle is not null && TellsObstacle(call.Command), face?.Title,
-            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol));
+            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol), face?.Runs);
     }
 
     /// What `command` reads to know whether it can run here, or null where no

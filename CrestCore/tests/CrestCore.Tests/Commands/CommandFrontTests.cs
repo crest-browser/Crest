@@ -75,10 +75,10 @@ public sealed class CommandFrontTests {
         var setup = Host.Without(CommandFront.AppWindow);
         Assert.Equal([new CloseHostWindow()], host.Run(BrowserCommand.CloseTabOrWindow, setup));
         Assert.Empty(host.Run(BrowserCommand.CustomizeLayout, setup));
-        Assert.Empty(host.Run(BrowserCommand.NewQuickWindow, setup));
+        Assert.Empty(host.Run(BrowserCommand.OpenLocation, setup));
 
         var quick = Host.Without(CommandFront.QuickWindow);
-        Assert.Equal([new OpenQuickWindow(null, null)], host.Run(BrowserCommand.NewQuickWindow, quick));
+        Assert.Equal([new OpenLocationPalette(null)], host.Run(BrowserCommand.OpenLocation, quick));
         Assert.Equal([new DismissPalette()],
             host.Run(BrowserCommand.CloseTabOrWindow, Host.Without(CommandFront.QuickWindow, CommandFront.Palette)));
         Assert.Empty(host.Run(BrowserCommand.CloseWindow, host.Behind(CommandFront.ExtensionPopup)));

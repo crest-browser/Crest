@@ -155,8 +155,9 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if let command = item.representedObject as? BrowserCommand {
-            item.state = shell.actions(for: command)?.isOn(command) == true ? .on : .off
-            return shell.canPerform(command)
+            let reading = shell.reading(of: command)
+            item.state = reading?.isMarked == true ? .on : .off
+            return reading?.canPerform == true
         }
         if let action = item.representedObject as? BrowserMacApplicationAction {
             return action.isEnabled(in: shell)
@@ -197,7 +198,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// Edit › Undo and Redo take while it shows.
     private var layoutEditor: BrowserLayoutEditorSession? {
         guard NSApp.keyWindow is BrowserMacWindow else { return nil }
-        return shell.activeActions?.chrome.layoutEditor
+        return shell.windows?.activeContext?.chrome.layoutEditor
     }
 
     /// The Quit menu item, which may ask the person first.
@@ -248,7 +249,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func movePage(_ item: NSMenuItem) {
         guard let engine = item.representedObject as? EngineKind else { return }
-        shell.pageActions?.movePage(to: engine)
+        shell.keyActions?.movePage(to: engine)
     }
 
     // MARK: - Actions - Read model
@@ -294,7 +295,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         guard let pageMenu else { return }
         for item in engineMoveItems { pageMenu.removeItem(item) }
         engineMoveItems = []
-        let engines = shell.pageActions?.pageEngineMoves ?? []
+        let engines = shell.keyActions?.pageEngineMoves ?? []
         guard !engines.isEmpty else { return }
         engineMoveItems.append(.separator())
         for engine in engines {
@@ -313,7 +314,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// Reader's Show or Hide, and otherwise as its item was made.
     private func refreshTitles(in menu: NSMenu) {
         for (command, item, title) in commandItems where item.menu === menu {
-            item.title = shell.actions(for: command)?.menuTitle(of: command).map { String(localized: $0) } ?? title
+            item.title = shell.keyActions?.reading(of: command)?.title ?? title
         }
     }
 

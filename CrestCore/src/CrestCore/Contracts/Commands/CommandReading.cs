@@ -12,9 +12,10 @@ public sealed record CommandCall(BrowserCommand Command);
 /// window changes that, as when the page's engine can't do it. `TellsObstacle`
 /// says that asking for it anyway tells the person why, so its keys still
 /// answer. `Title` and `Icon` are there only while the command's own are not
-/// right.
+/// right, and `Runs` names the command it runs now where it stands for
+/// several, whose keys are the ones that do the same.
 public sealed record CommandReading(CommandCall Call, bool? IsOn, Rejection? Obstacle, bool ObstacleLasts,
-    bool TellsObstacle = false, MenuTitle? Title = null, MenuIcon? Icon = null);
+    bool TellsObstacle = false, MenuTitle? Title = null, MenuIcon? Icon = null, BrowserCommand? Runs = null);
 
 /// Every command this device offers as it stands in the place `Context` names,
 /// answered together, so one question serves everything a window draws. A

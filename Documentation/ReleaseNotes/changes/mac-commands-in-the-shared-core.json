@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "id": "mac-commands-run-in-the-shared-core",
+      "category": "improved",
+      "message": "Menus, keyboard shortcuts, buttons and the command palette on the Mac now always agree on whether a command can run and what it does.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "new-quick-window-without-a-window",
+      "category": "improved",
+      "message": "New Quick Window works even when no Crest window is open.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "clear-site-data-says-how-it-went",
+      "category": "improved",
+      "message": "Clearing a site's cookies or cache reloads the page once the data is gone and says whether it worked.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

@@ -163,7 +163,12 @@ internal sealed class CommandTurn {
 
     /// Asks the window that hears the turn, or the application when none does,
     /// to perform `action`.
-    internal void Request(PlatformAction action) => Changes.Publish(new PlatformActionRequested(WindowId, action));
+    internal void Request(PlatformAction action) => Changes.Publish(Asking(action));
+
+    /// What asks the window that hears the turn, or the application when none
+    /// does, to perform `action`, for one that waits for an engine first.
+    internal PlatformActionRequested Asking(PlatformAction action) =>
+        new(WindowId, action, WindowId is null ? Place.CommandPage?.Id : null);
 
     /// Loads the page a command acts on again, as `reload` asks for it. The
     /// shown tab's page comes back where the tab has none since it was

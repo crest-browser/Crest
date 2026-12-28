@@ -30,6 +30,10 @@ final class BrowserStore {
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
+    /// Whether a performer does what the core asks of this window, as every
+    /// window a person browses in has one. A preview's store has none, so its
+    /// menus do what they can themselves.
+    @ObservationIgnored var hasActionPerformer = false
     /// What this window showed when it last read the core, which it keeps
     /// showing once the core no longer has it open.
     @ObservationIgnored private var lastWindow: WindowState

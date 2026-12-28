@@ -44,12 +44,11 @@ CHROMIUM_HOST_OWNER = "CrestEngines/"
 # Where each app says what a command does. The core runs a command on every
 # platform, so one that runs an app's own code is listed until it moves.
 COMMAND_ENTRY = re.compile(
-    r"\bstatic\s+let\s+\w+\s*=\s*(?:BrowserMacCommand|MobileBrowserCommand)\(\s*"
+    r"\bstatic\s+let\s+\w+\s*=\s*MobileBrowserCommand\(\s*"
     r"(?P<core>throughCore:\s*)?\.(?P<name>\w+)"
 )
 MENU_COMMANDS = re.compile(r"\bmenuOwnKinds\s*:[^=]*=\s*\[(?P<names>[^\]]*)\]")
 COMMAND_TABLES = (
-    "CrestMac/Features/Commands/Models/BrowserMacCommand.swift",
     "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
 )
 LEGACY_OBSERVATION_PATTERNS = (

@@ -106,12 +106,12 @@ class ArchitectureGuardTests(unittest.TestCase):
         )
 
     def test_commands_outside_the_core_are_exactly_the_listed_ones(self) -> None:
-        table = "CrestMac/Features/Commands/Models/BrowserMacCommand.swift"
+        table = "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift"
         self.write_source(
             table,
-            "static let back = BrowserMacCommand(\n    .back, run: { $0.goBack() })\n"
-            "static let nextTab = BrowserMacCommand(throughCore: .nextTab)\n"
-            "static let printPage = BrowserMacCommand(.printPage) { $0.printPage() }\n",
+            "static let back = MobileBrowserCommand(\n    .back, run: { $0.goBack() })\n"
+            "static let nextTab = MobileBrowserCommand(throughCore: .nextTab)\n"
+            "static let printPage = MobileBrowserCommand(.printPage) { $0.printPage() }\n",
         )
         self.write_config(
             commands_outside_core=[

@@ -34,9 +34,10 @@ public sealed class CommandFront {
         closing: new CloseHostWindow(), isWindow: true);
 
     /// An extension's popup over a window, which keeps its keys but for the
-    /// one that goes on to the next extension's popup.
+    /// one that goes on to the next extension's popup and those that need no
+    /// window at all, such as New Window.
     public static readonly CommandFront ExtensionPopup = new(name: "extensionPopup",
-        allows: command => command == BrowserCommand.OpenNextExtension, obstacle: new UnavailableInExtensionPopup());
+        allows: command => command == BrowserCommand.OpenNextExtension || command.WithoutWindow?.Includes([]) == true, obstacle: new UnavailableInExtensionPopup());
 
     /// A window of the application that browses nothing, such as setup.
     public static readonly CommandFront AppWindow = new(name: "appWindow",

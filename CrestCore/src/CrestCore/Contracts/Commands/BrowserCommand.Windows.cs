@@ -30,7 +30,7 @@ public sealed partial class BrowserCommand {
             new(DevicePlatform.Mobile, Character("n", Command | Option))
         ],
         searchTerms: "little arc quick lookup",
-        needs: [CommandNeed.Space], reservedFromPages: true, withoutWindow: CommandReach.QuickWindow,
+        needs: [CommandNeed.Space], reservedFromPages: true, withoutWindow: CommandReach.Anywhere,
         agents: AgentAccess.AsksEachTime,
         perform: turn => turn.Request(new OpenQuickWindow(turn.Place.ShownSpace?.Id, InitialUrl: null)));
 

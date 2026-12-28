@@ -195,6 +195,7 @@ extension BrowserPageOwner {
     /// workspace, reloading presented pages only when their Space's
     /// protection level changes.
     func reconcileContentBlocking() async {
+        contentBlocking.take(browser.core.state)
         let update = await contentBlocking.reconcile(
             in: browser.workspaceModel, policy: browser.core.state.contentBlockingPolicy)
         let presented = presentedTabIDsAcrossWindows

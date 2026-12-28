@@ -10,11 +10,6 @@
   "xcode27PatternExemptions": [],
   "commandsOutsideCore": [
     {
-      "path": "CrestMac/Features/Commands/Models/BrowserMacCommand.swift",
-      "commands": "newWindow newBlankWindow newTab openLocation openFile newQuickWindow newPrivateWindow closeWindow reloadPage stopLoading reloadOrStop reloadFromOrigin toggleSelectedTabPinned returnToSavedAddress previousSpace nextSpace toggleReaderMode toggleContentBlocking blockElement showBlockedElements findInPage findNext findPrevious zoomIn zoomOut actualSize copyPageLink copyPageLinkAsMarkdown copyPageTitle showPageQRCode showSiteControls openPageInPrivateWindow sharePage exportPDF saveWebArchive printPage capturePage clearSiteCookies clearSiteCache toggleSidebar togglePageOnly showHistory customizeLayout toggleLibrary showArchive showDownloads showWebInspector toggleTranslationToolbar toggleDeveloperToolbar openNextExtension listExtensions openSettings selectNumbered",
-      "reason": "These run the window's own Swift code until they move to PerformCommand. The list only gets shorter."
-    },
-    {
       "path": "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
       "commands": "newTab newPrivateWindow openLocation reloadPage stopLoading reloadFromOrigin toggleSelectedTabPinned toggleReaderMode toggleContentBlocking blockElement showBlockedElements findInPage zoomIn zoomOut actualSize copyPageLink copyPageLinkAsMarkdown copyPageTitle openPageInPrivateWindow printPage clearSiteCookies clearSiteCache toggleSidebar toggleTranslationToolbar showHistory showArchive showDownloads",
       "reason": "iPhone and iPad run their own Swift code until they adopt PerformCommand. The list only gets shorter."
