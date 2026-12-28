@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "iphone-ipad-commands-run-in-the-shared-core",
+      "category": "improved",
+      "message": "Menus, keyboard shortcuts, buttons and the command palette on iPhone and iPad now always agree on whether a command can run and what it does.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "iphone-ipad-more-commands-work",
+      "category": "improved",
+      "message": "Share, Export as PDF, Save Web Archive, Show QR Code, Find Next, Find Previous and Open File now work from the command palette on iPhone and iPad.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "iphone-no-window-commands",
+      "category": "fixed",
+      "message": "iPhone no longer offers commands that need more than one window, and iPhone and iPad no longer offer New Quick Window, which did nothing.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

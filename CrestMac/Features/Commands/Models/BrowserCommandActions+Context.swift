@@ -28,7 +28,8 @@ extension BrowserCommandActions {
             canCapture: page?.canCapture == true,
             canOpenNextExtension: opensExtensions,
             canAddToHomeScreen: false,
-            canHideToolbar: false)
+            canHideToolbar: false,
+            lacksToolbarRoom: false)
     }
 
     /// Whether the Space of the page in front, unlocked, has an extension

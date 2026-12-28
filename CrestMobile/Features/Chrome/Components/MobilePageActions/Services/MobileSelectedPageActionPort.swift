@@ -67,14 +67,6 @@ struct MobileSelectedPageActionPort {
         activePage?.forwardHistory ?? []
     }
 
-    var readerModeActionTitle: LocalizedStringResource {
-        readerModeState.actionTitle
-    }
-
-    var readerModeState: BrowserReaderModeState {
-        activePage?.readerModeState ?? .unavailable
-    }
-
     var blockedPopupNotice: BrowserBlockedPopupNotice? {
         activePage?.blockedPopupNotice
     }
@@ -107,10 +99,6 @@ struct MobileSelectedPageActionPort {
         activePage?.reload()
     }
 
-    func stopLoading() {
-        activePage?.stopLoading()
-    }
-
     func reloadFromOrigin() {
         activePage?.performReload(.fromOrigin)
     }
@@ -126,78 +114,8 @@ struct MobileSelectedPageActionPort {
         activePage?.togglePreferredContentMode()
     }
 
-    func toggleReaderMode() {
-        activePage?.toggleReaderMode()
-    }
-
-    func presentFind() {
-        activePage?.presentFind()
-    }
-
-    func zoomIn() {
-        guard activePage != nil else { return }
-        pages.zoomIn()
-    }
-
-    func zoomOut() {
-        guard activePage != nil else { return }
-        pages.zoomOut()
-    }
-
-    func resetZoom() {
-        guard activePage != nil else { return }
-        pages.resetZoom()
-    }
-
-    @discardableResult
-    func copyPageLink() -> Bool {
-        guard isAvailable else { return false }
-        return pages.copyPageLink()
-    }
-
-    @discardableResult
-    func copyPageLinkAsMarkdown() -> Bool {
-        guard isAvailable else { return false }
-        return pages.copyPageLinkAsMarkdown()
-    }
-
-    @discardableResult
-    func copyPageTitle() -> Bool {
-        guard isAvailable else { return false }
-        return pages.copyPageTitle()
-    }
-
-    /// Shares the active page's link from the share sheet, which points at
-    /// `source`, a frame in the window, where it shows as a popover.
-    func sharePage(from source: CGRect?) {
-        guard let page = activePage, let url = page.linkToCopy?.url else { return }
-        page.dialogPresenter.present(
-            UIActivityViewController(activityItems: [url], applicationActivities: nil), from: source,
-            fallback: {})
-    }
-
-    func printPage() {
-        activePage?.printPage()
-    }
-
     func addToHomeScreen(from source: CGRect?) {
         guard canAddToHomeScreen else { return }
         activePage?.addToHomeScreen(from: source)
-    }
-
-    func exportPDF(to destination: DownloadDestination) {
-        activePage?.exportPDF(to: destination)
-    }
-
-    func exportWebArchive(to destination: DownloadDestination) {
-        activePage?.exportWebArchive(to: destination)
-    }
-
-    func reconcileContentBlocking() async {
-        await pages.reconcileContentBlocking()
-    }
-
-    func reloadContentBlocking() async {
-        await pages.reloadContentBlocking()
     }
 }

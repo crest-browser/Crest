@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct CrestMobileApp: App {
@@ -24,7 +25,7 @@ struct CrestMobileApp: App {
         }
         .commands {
             if let application = launch.value {
-                MobileBrowserCommands(shortcuts: application.shortcuts)
+                MobileBrowserCommands(shortcuts: application.shortcuts, application: application.performer)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -49,6 +50,8 @@ private final class BrowserMobileApplication {
     /// The app's one passkey controller, which settings show.
     let passkeyAccess: BrowserPasskeyAccessController
     let shortcuts: BrowserShortcutStore
+    /// Does what the core asks of the app while no window has the keyboard.
+    let performer: MobileApplicationActionPerformer
     private let catalogWords: BrowserCatalogWords
     let sidebarWidgets: BrowserSidebarWidgetRuntime
     let permissionCenter: BrowserSitePermissionCenter
@@ -81,7 +84,9 @@ private final class BrowserMobileApplication {
         #if CREST_REVIEW_BUILD
             BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: "core-native-ui-review")
         #endif
-        return BrowserLaunchLibrary(launchEnvironment: BrowserLaunchEnvironment.current)
+        return BrowserLaunchLibrary(
+            launchEnvironment: BrowserLaunchEnvironment.current,
+            opensSeveralWindows: UIDevice.current.userInterfaceIdiom == .pad)
     }
 
     init(opened: CrestCore.Opened) throws {
@@ -192,6 +197,8 @@ private final class BrowserMobileApplication {
         // the Mac menu bar does, composed exactly the way the Mac composes it.
         shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
         catalogWords = BrowserCatalogWords(core: core)
+        performer = MobileApplicationActionPerformer(browser: browser, pages: pages)
+        performer.followApplication()
         self.permissionCenter = permissionCenter
         let pageStoreRegistry = MobileBrowserPageStoreRegistry(primary: pages, tabPictureArchive: tabPictureArchive)
         self.pageStoreRegistry = pageStoreRegistry

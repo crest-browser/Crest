@@ -591,6 +591,13 @@ final class MobileBrowserPage: NSObject {
         findSession.present(hasLoadedPage: webView.url != nil)
     }
 
+    /// Whether there is something to find again.
+    var canFindAgain: Bool { findSession.canFindAgain }
+
+    func findAgain(_ direction: BrowserFindDirection) {
+        findSession.findAgain(direction, hasLoadedPage: webView.url != nil, using: enginePage)
+    }
+
     func invalidateFindDocument() {
         findSession.invalidateDocument()
     }
@@ -620,7 +627,15 @@ final class MobileBrowserPage: NSObject {
         readerModeSession.toggle()
     }
 
-    // MARK: - Actions - Printing & export
+    // MARK: - Actions - Sharing, printing & export
+
+    /// Shares the page's link from the share sheet, which points at `source`,
+    /// a frame in the window, where it shows as a popover.
+    func sharePage(from source: CGRect?) {
+        guard let url = linkToCopy?.url else { return }
+        dialogPresenter.present(
+            UIActivityViewController(activityItems: [url], applicationActivities: nil), from: source, fallback: {})
+    }
 
     func printPage() {
         guard webView.url != nil else { return }

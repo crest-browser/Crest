@@ -7,17 +7,5 @@
       "reason": "A favicon render identity must read every byte exactly once off the main actor's update path. SHA-256 states that directly; hand-rolling an equivalent from Foundation's per-process Hasher took two full passes over the payload and a fingerprint that could not safely be stored or compared across processes."
     }
   ],
-  "xcode27PatternExemptions": [],
-  "commandsOutsideCore": [
-    {
-      "path": "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
-      "commands": "newTab newPrivateWindow openLocation reloadPage stopLoading reloadFromOrigin toggleSelectedTabPinned toggleReaderMode toggleContentBlocking blockElement showBlockedElements findInPage zoomIn zoomOut actualSize copyPageLink copyPageLinkAsMarkdown copyPageTitle openPageInPrivateWindow printPage clearSiteCookies clearSiteCache toggleSidebar toggleTranslationToolbar showHistory showArchive showDownloads",
-      "reason": "iPhone and iPad run their own Swift code until they adopt PerformCommand. The list only gets shorter."
-    },
-    {
-      "path": "CrestMobile/Features/Commands/Models/MobileBrowserCommand.swift",
-      "commands": "newWindow",
-      "reason": "The hardware keyboard's menu opens a window itself, since it can do so with none open."
-    }
-  ]
+  "xcode27PatternExemptions": []
 }
