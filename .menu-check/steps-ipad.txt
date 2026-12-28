@@ -1,0 +1,2 @@
+list launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;dump=open;shot=a;press=Personal;menu=a;shot=b;tap=Edit Crest…;wait=2;dump=crest;shot=c
+actions launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=space-settings-actions;menu=a;shot=a;tap=New Sub-Space;wait=2;dump=sub;shot=b;tap=space-settings-actions;menu=b

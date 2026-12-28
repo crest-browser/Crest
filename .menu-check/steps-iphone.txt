@@ -1,4 +1,1 @@
-down launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;press=Crest Verification Notes.txt;menu=a;shot=a;tap=Remove Download;wait=2;dump=a
-quicklook launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;press=Crest Verification Notes.txt;tap=Quick Look;wait=3;shot=a
-live launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;press=Crest Design Review.pdf;menu=a;shot=a
-all launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=All;wait=2;press=Crest Verification Notes.txt;menu=a;shot=a
+list launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;dump=open;shot=a;press=Personal;menu=a;shot=b;tap=Edit Crest…;wait=2;dump=crest;shot=c

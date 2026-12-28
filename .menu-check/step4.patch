@@ -4124,3 +4124,25 @@ index 33c306e9..da10f3fe 100644
      /// Intercepted, same-document navigations have no didFinish callback.
      /// Retire their pending destination once the engine publishes that URL, and
      /// publish history from the same observation path as the address bar.
+diff --git a/Documentation/ReleaseNotes/changes/library-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/library-menus-from-the-core.json
+new file mode 100644
+index 00000000..c5d24cb7
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/library-menus-from-the-core.json
+@@ -0,0 +1,16 @@
++{
++  "entries": [
++    {
++      "id": "download-menu-file-actions",
++      "category": "improved",
++      "message": "The menu of a download in the Library also opens or shares the finished file, and cancels one that is still running.",
++      "platforms": ["mac", "ios"]
++    },
++    {
++      "id": "library-download-website-filter",
++      "category": "improved",
++      "message": "The menu of a download in the Library narrows the list to the website it came from, or leaves that website out.",
++      "platforms": ["windows", "linux"]
++    }
++  ]
++}
