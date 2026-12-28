@@ -527,6 +527,10 @@ final class BrowserPagePool:
         return page
     }
 
+    func loadPage(for tab: TabStateModel, in space: SpaceModel) {
+        _ = agentPage(for: tab, in: space)
+    }
+
     /// Opens the link a person followed with a modifier in page `opener` as a
     /// new tab of Space `spaceID`, whose page runs on its opener's engine.
     private func openModifiedLink(

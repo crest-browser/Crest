@@ -25,10 +25,6 @@ extension EnvironmentValues {
 final class BrowserMacWindows {
     // MARK: - Static Variables
 
-    /// How long a launch's reopened pages take to settle: a launch that ends
-    /// sooner asks whether to reopen them next time.
-    private static let reopenedPagesSettle: Duration = .seconds(60)
-
     // MARK: - Types
 
     /// A Quick Window's content, which answers for the window it shows in.
@@ -308,10 +304,12 @@ final class BrowserMacWindows {
         // A launch setup held back opens on the tabs setup left, such as the
         // guide, rather than the startup choice.
         application.startupWindowID = onStartupChoice ? plan.startupWindowID : nil
-        if plan.quitWhileReopening, !Self.reopensPagesAfterQuit() {
-            application.startPageWindowIDs = Set(plan.windowIDs)
-        }
-        beginReopeningPages()
+        let reopens = !plan.quitWhileReopening || Self.reopensPagesAfterQuit()
+        if !reopens { application.startPageWindowIDs = Set(plan.windowIDs) }
+        // The core keeps that the pages are opening until they settle or the
+        // person quits, so the next launch knows when this one ended while
+        // they opened, and loads no tab again unless the person reopens them.
+        _ = try? application.browser.core.send(BeginReopeningPages(reopens: reopens))
         for id in plan.windowIDs {
             let isStartup = id == plan.startupWindowID
             open(.reopening(id), activation: isStartup ? activation : .background, placing: isStartup ? place : nil)
@@ -329,18 +327,6 @@ final class BrowserMacWindows {
         alert.addButton(withTitle: String(localized: "Don’t Reopen"))
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
-    }
-
-    /// The launch starts showing its windows' pages. The core keeps that until
-    /// they settle or the person quits, so the next launch knows when this one
-    /// ended while they opened.
-    private func beginReopeningPages() {
-        let core = application.browser.core
-        _ = try? core.send(BeginReopeningPages())
-        Task { @MainActor in
-            try? await Task.sleep(for: Self.reopenedPagesSettle)
-            _ = try? core.send(FinishReopeningPages())
-        }
     }
 
     // MARK: - Actions - Browser windows

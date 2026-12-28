@@ -198,6 +198,7 @@ extension BrowserRootModel {
         // Pages opened while the rules compiled were built without them.
         await pages.reconcileContentBlocking()
         synchronizeSelection()
+        browser.reopenTabs()
     }
 
     func reconcilePages() {

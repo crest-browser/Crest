@@ -55,6 +55,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// What each tab's last page kept for its next one.
     internal KeptTabPages Kept { get; } = new();
 
+    /// The tabs a launch loads again.
+    internal TabReopening Reopening { get; } = new(device);
+
     /// The device whose workspaces and windows the pages belong to, and whose
     /// site choices pick their engines.
     internal Device Device => device;

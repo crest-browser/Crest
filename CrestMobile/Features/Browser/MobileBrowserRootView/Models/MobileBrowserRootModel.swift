@@ -102,6 +102,12 @@ extension MobileBrowserRootModel {
     @discardableResult
     func prepareBrowser() async -> Bool {
         guard !hasPreparedBrowser else { return false }
+        // A scene the system readies in the background may end with the app at
+        // any moment, which is no fault of a page.
+        if !browser.isPrivateBrowsing, UIApplication.shared.applicationState != .background {
+            _ = try? browser.core.send(BeginReopeningPages(reopens: true))
+        }
+        defer { browser.reopenTabs() }
         await pages.prepareContentBlocking()
         hasPreparedBrowser = true
         // Pages opened while the rules compiled were built without them.

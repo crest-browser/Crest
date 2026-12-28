@@ -266,6 +266,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
+    public loadHostTab(_action: Actions.LoadHostTab): void {}
+
     public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
 
     // #endregion

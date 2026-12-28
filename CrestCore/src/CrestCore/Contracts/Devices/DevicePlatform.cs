@@ -108,7 +108,9 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             managesTabPageResidency: false,
-            opensSpacesWithoutLoading: false),
+            opensSpacesWithoutLoading: false,
+            tabsReopenedAtOnce: 3,
+            asksToReopenPages: true),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -232,7 +234,9 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
             managesTabPageResidency: false,
-            opensSpacesWithoutLoading: true),
+            opensSpacesWithoutLoading: true,
+            tabsReopenedAtOnce: 1,
+            asksToReopenPages: false),
         peek: new PeekRules(
             supportsDraggingLinks: false,
             supportsBackgroundDimming: false,
@@ -352,7 +356,9 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             managesTabPageResidency: true,
-            opensSpacesWithoutLoading: false),
+            opensSpacesWithoutLoading: false,
+            tabsReopenedAtOnce: 3,
+            asksToReopenPages: false),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,

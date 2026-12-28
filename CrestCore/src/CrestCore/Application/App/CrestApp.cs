@@ -180,6 +180,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             var turn = new CoreTurn(this, changes);
             apply(turn);
             pages.PruneQuickWindowHandoffs(turn);
+            // The tabs a launch loads again, a few at a time.
+            pages.Reopening.Continue(turn);
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(turn);

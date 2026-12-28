@@ -104,6 +104,7 @@ public sealed partial class CrestApp {
     internal void AfterPageReport(CoreTurn turn) {
         var changes = turn.Changes;
         pages.PruneQuickWindowHandoffs(turn);
+        pages.Reopening.Continue(turn);
         pages.ReconcileGroups(turn);
         PublishEngines(changes.Publish);
         prompts.Prune(turn);

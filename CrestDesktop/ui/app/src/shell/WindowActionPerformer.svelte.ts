@@ -390,6 +390,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.pages.unload(action.tabIds);
     }
 
+    public loadHostTab(action: Actions.LoadHostTab): void {
+        this.neverOffered(action);
+    }
+
     // #endregion
 
     // #region Actions - Inline Renaming

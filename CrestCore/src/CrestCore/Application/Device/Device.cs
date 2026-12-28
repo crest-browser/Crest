@@ -110,6 +110,7 @@ internal sealed partial class Device {
         keptSetupDraft = platform.KeepsSetupDraft ? records.SetupDraft : null;
         setupCompleted = records.SetupCompleted;
         reopeningPages = quitWhileReopening = records.ReopeningPages;
+        loadedTabs = records.LoadedTabs;
         launchedRelease = records.LaunchedRelease;
         saidNotices.UnionWith(records.SaidNotices);
         adopted.UnionWith(records.Adopted);
@@ -390,6 +391,7 @@ internal sealed partial class Device {
         SearchCatalog = searchCatalog,
         Agents = agents,
         ReopeningPages = reopeningPages,
+        LoadedTabs = loadedTabs,
         LaunchedRelease = launchedRelease,
         SaidNotices = new HashSet<ToastNotice>(saidNotices),
         ContentBlockingLevel = contentBlocking.Level,
