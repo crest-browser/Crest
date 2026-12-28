@@ -514,6 +514,66 @@
     box-shadow: var(--crest-elevation-panel);
 }
 
+/* One along the top stands in the window's own border, which grows for it. */
+.main-chrome > .title-bar.hiding-bar {
+    box-shadow: none;
+}
+
+/* The page area moves down for it as a layer, so no page is laid out again on
+   the way. Each card, and the area around them, is cut where its lower edge
+   stands, so the window's lower border stays as it is. The cut itself never
+   moves: it is there from the bar's first frame to its last. */
+.main-chrome:not(.page-fullscreen) > .space-content {
+    --page-drop: calc(max(var(--top-bar-room), var(--page-top)) - var(--page-top));
+}
+
+.main-chrome:not(.page-fullscreen) > .space-content .page-columns > :not(.page-column),
+.main-chrome:not(.page-fullscreen) > .space-content .page-column > *,
+.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay {
+    translate: 0 var(--page-drop);
+    transition:
+        translate var(--top-bar-pace),
+        outline-color 100ms ease-in-out;
+}
+
+/* A cut that waits to be needed, then stays until the bar has gone. */
+.main-chrome:not(.page-fullscreen) > .space-content,
+.main-chrome:not(.page-fullscreen) > .space-content .page-column {
+    --cut-inset: 0px;
+    --cut-corner: var(--page-inner-corner, var(--page-corner));
+    clip-path: none;
+    transition: clip-path var(--top-bar-pace) allow-discrete;
+    transition-timing-function: step-end;
+}
+
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content,
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-column {
+    /* Above its lower corners it leaves room for the cards' rings and shadows. */
+    clip-path: shape(
+        from -100vw -100vh,
+        hline to 200vw,
+        vline to calc(100% - var(--cut-inset) - var(--cut-corner)),
+        hline to calc(100% - var(--cut-inset)),
+        arc to calc(100% - var(--cut-inset) - var(--cut-corner)) calc(100% - var(--cut-inset)) of var(--cut-corner) cw,
+        hline to calc(var(--cut-inset) + var(--cut-corner)),
+        arc to var(--cut-inset) calc(100% - var(--cut-inset) - var(--cut-corner)) of var(--cut-corner) cw,
+        hline to -100vw,
+        close
+    );
+    transition-timing-function: step-start;
+}
+
+.main-chrome:not(.page-fullscreen) > .space-content {
+    --cut-inset: var(--window-inset);
+}
+
+/* What floats beside the page or at its edge makes room as well. */
+.main-chrome > :is(.sidebar-slot, .sidebar-card-shadow).floating,
+.main-chrome > .sidebar-edge-host > :is(.sidebar-resize-handle, .sidebar-resize-region).floating {
+    top: max(var(--sidebar-card-top), var(--top-bar-room));
+    transition: top var(--top-bar-pace);
+}
+
 .main-chrome > .hiding-bar[inert] {
     box-shadow: none;
     -webkit-app-region: initial;

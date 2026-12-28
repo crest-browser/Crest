@@ -92,6 +92,7 @@
         class:page-fullscreen={layout.fullscreen.active}
         class:layout-editing={model.layoutEditor.isPresented}
         class:space-board-presented={model.spaceBoard.isPresented}
+        class:makes-top-room={model.edges.topRoom > 0}
         class:space-board-covered={model.spaceBoard.hidesWindow}
         data-native-material={layout.material.isNative}
         style:--window-material-light={layout.material.lightFill}
@@ -113,6 +114,8 @@
         style:--sidebar-spacing={layout.appearance.sidebarSpacing.factor}
         style:--sidebar-width="{windowLayout.sideWidth(layout.sidebarWidth)}px"
         style:--title-bar-height="{windowLayout.titleBarHeight}px"
+        style:--top-bar-room="{model.edges.topRoom}px"
+        style:--top-bar-pace={model.edges.top.pace}
         style:--bottom-bar-height="{windowLayout.bottomBarHeight}px"
         style:--side-top="{windowLayout.sideTop}px"
         style:--side-bottom="{windowLayout.sideBottom}px"

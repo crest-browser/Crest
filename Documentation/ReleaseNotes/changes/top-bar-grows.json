@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "top-bar-grows-into-place",
+      "category": "improved",
+      "message": "On Windows and Linux, a top bar that hides now comes down into place: the window’s top border grows, the page moves down to make room, and the bar’s pieces slide in, instead of a card appearing over the page.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "top-bar-first-reach",
+      "category": "fixed",
+      "message": "On Windows and Linux, a hidden top bar comes out the first time the pointer goes from a page to the window’s top edge.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
