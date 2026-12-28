@@ -9,6 +9,9 @@ namespace CrestCore.Application;
 internal sealed class DevicePart {
     #region Static Variables
 
+    /// How the statement that creates a table begins, before its name.
+    private const string Creating = "CREATE TABLE IF NOT EXISTS ";
+
     public static readonly DevicePart Windows = new(
         [
             "CREATE TABLE IF NOT EXISTS device_window (id TEXT PRIMARY KEY, shown_space TEXT NOT NULL, used INTEGER NOT NULL)",
@@ -247,6 +250,9 @@ internal sealed class DevicePart {
     /// build that predates one reads the file as before.
     public IReadOnlyList<string> Tables { get; }
 
+    /// The names of those tables.
+    public IReadOnlyList<string> TableNames { get; }
+
     private readonly Func<DeviceRecords, DeviceRecords, bool> same;
     private readonly Action<SqliteConnection, DeviceRecords, DeviceRecords?> write;
 
@@ -257,6 +263,7 @@ internal sealed class DevicePart {
     private DevicePart(IReadOnlyList<string> tables, Func<DeviceRecords, DeviceRecords, bool> same,
         Action<SqliteConnection, DeviceRecords, DeviceRecords?> write) {
         Tables = tables;
+        TableNames = [.. tables.Select(table => table[Creating.Length..table.IndexOf(' ', Creating.Length)])];
         this.same = same;
         this.write = write;
     }
