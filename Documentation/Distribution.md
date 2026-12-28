@@ -27,7 +27,7 @@ Chromium. Each engine is published once as a `chromium-engine-<key>` release,
 keyed by its inputs; see "Releasing" in
 [the Chromium engine README](../CrestEngines/Chromium/README.md). When a commit's
 engine is missing, the **Ensure Chromium engine** job builds and publishes it on
-the registered build Mac if `CHROMIUM_CI_ENABLED` is set, and otherwise stops the
+hosted macOS runners if `CHROMIUM_CI_ENABLED` is set, and otherwise stops the
 release before signing.
 
 ## Release channels
@@ -197,7 +197,7 @@ these steps:
    **Build Crest** workflow (the build job below builds the Mac product, so
    the workflow's app builds are skipped here) and find the Chromium engine for
    its engine key, publishing a merged update's candidate engine or building
-   it on the registered Mac when it is missing and that builder is enabled.
+   it on hosted macOS runners when it is missing and engine builds are enabled.
    Signing waits for both;
 2. meanwhile, in a job without signing secrets, regenerate the project, check
    version metadata, product identity, and cache hygiene, then build the native

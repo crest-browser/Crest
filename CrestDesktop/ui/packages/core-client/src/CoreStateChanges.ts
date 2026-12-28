@@ -58,6 +58,7 @@ import {
     type TabsChanged,
     type TabState,
     type TransientPageClosed,
+    type TransientPageIconFound,
     type TransientPagePromoted,
     type WebsiteDataRead,
     type WindowChanged,
@@ -341,7 +342,13 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.pages.delete(change.pageId);
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
+        this.state.transientPageIcons.delete(change.pageId);
         this.state.promotedTransientPages.delete(change.pageId);
+    }
+
+    /** Records that the engine holds an icon, or a sharper one, for a transient page. */
+    public transientPageIconFound(change: TransientPageIconFound): void {
+        this.state.transientPageIcons.set(change.pageId, (this.state.transientPageIcons.get(change.pageId) ?? 0) + 1);
     }
 
     /** Records a transient page closed by its page or engine. */

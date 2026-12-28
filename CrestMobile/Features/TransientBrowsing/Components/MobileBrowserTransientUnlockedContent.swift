@@ -45,6 +45,10 @@ struct MobileBrowserTransientUnlockedContent: View {
         .onChange(of: model.motionState) { _, state in
             if let state { retainedMotionState = state }
         }
+        .task(id: model.iconFollower?.moment) {
+            guard let follower = model.iconFollower else { return }
+            await follower.follow(follower.moment)
+        }
         .task(id: model.archiveTimer) {
             await model.autoArchiveAfterInactivity()
         }
@@ -168,6 +172,7 @@ struct MobileBrowserTransientUnlockedContent: View {
             return
         }
         isCollapsing = true
+        model.beginDismissal()
         withAnimation(CrestMotion.peekDismissal, completionCriteria: .logicallyComplete) {
             isCardVisible = false
             isCardExpanded = false
