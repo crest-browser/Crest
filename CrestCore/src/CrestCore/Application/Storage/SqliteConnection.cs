@@ -174,6 +174,7 @@ internal sealed partial class SqliteConnection : IDisposable {
             SearchCatalog = ReadSearchCatalog(),
             Agents = ReadAgents(),
             ReopeningPages = ReadReopeningPages(),
+            LoadedTabs = ReadLoadedTabs(),
             LaunchedRelease = ReadLaunchedRelease(),
             SaidNotices = ReadSaidNotices(),
             ContentBlockingLevel = ReadContentBlockingLevel(),
@@ -544,6 +545,16 @@ internal sealed partial class SqliteConnection : IDisposable {
         bool reopening = false;
         Rows("SELECT reopening_pages FROM device_launch", statement => reopening = Sqlite.sqlite3_column_int(statement, 0) != 0);
         return reopening;
+    }
+
+    /// The tabs loaded when Crest last ended.
+    private List<LoadedTab> ReadLoadedTabs() {
+        var tabs = new List<LoadedTab>();
+        Rows("SELECT window, space, tab FROM device_loaded_tab ORDER BY tab, window", statement => {
+            if (Identity(statement, 0) is { } window && Identity(statement, 1) is { } space && Identity(statement, 2) is { } tab)
+                tabs.Add(new(window, space, tab));
+        });
+        return tabs;
     }
 
     /// The release this device launched last, or null before one was kept.
@@ -922,6 +933,15 @@ internal sealed partial class SqliteConnection : IDisposable {
         Execute("DELETE FROM device_launch");
         Insert("INSERT INTO device_launch(id, reopening_pages) VALUES(0,?)",
             statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, reopening ? 1 : 0)));
+    }
+
+    internal void WriteLoadedTabs(IReadOnlyList<LoadedTab> tabs) {
+        Execute("DELETE FROM device_loaded_tab");
+        InsertInOrder("INSERT INTO device_loaded_tab(window, space, tab) VALUES(?,?,?)", tabs, (statement, tab, _) => {
+            Bind(statement, 1, Spelling(tab.WindowId));
+            Bind(statement, 2, Spelling(tab.SpaceId));
+            Bind(statement, 3, Spelling(tab.TabId));
+        });
     }
 
     /// The release launched last, or no row before one was kept.

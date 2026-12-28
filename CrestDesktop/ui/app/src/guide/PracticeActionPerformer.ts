@@ -227,6 +227,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public loadHostTab(_action: Actions.LoadHostTab): void {}
 
+    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
+
     public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {}
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {}

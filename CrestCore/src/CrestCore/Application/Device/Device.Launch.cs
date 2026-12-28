@@ -30,6 +30,13 @@ internal sealed partial class Device {
     /// The previous launch ended while it was reopening its windows' pages.
     private readonly bool quitWhileReopening;
     internal bool QuitWhileReopening => quitWhileReopening;
+    /// The tabs of the persistent session loaded now, or still to load again.
+    private IReadOnlyList<LoadedTab> loadedTabs;
+    internal IReadOnlyList<LoadedTab> LoadedTabs => loadedTabs;
+    /// Crest is ending, so the pages its closing windows let go of are still
+    /// the ones the next launch loads.
+    private bool keepsLoadedTabs;
+    internal bool KeepsLoadedTabs => keepsLoadedTabs;
 
     #endregion
 
@@ -38,6 +45,7 @@ internal sealed partial class Device {
     /// The saved window `windowId` opened, so the next launch reopens it in
     /// front of the others. The caller holds the device lock.
     internal void Reopen(Guid windowId) {
+        keepsLoadedTabs = false;
         if (reopening.Count > 0 && reopening[^1] == windowId) return;
         reopening.Remove(windowId);
         reopening.Add(windowId);
@@ -75,6 +83,27 @@ internal sealed partial class Device {
         }
     }
 
+    /// Keeps `tabs` as the ones the next launch loads again, saved when they
+    /// changed, unless Crest is ending.
+    internal void KeepLoadedTabs(IReadOnlyList<LoadedTab> tabs) {
+        lock (gate) {
+            if (keepsLoadedTabs || loadedTabs.SequenceEqual(tabs)) return;
+            loadedTabs = tabs;
+            storage?.EnqueueDevice(Records());
+        }
+    }
+
+    /// The last windows are going: the tabs loaded now are the ones the next
+    /// launch loads again, and this one did not end while its pages opened.
+    /// Answers whether they were still opening. The caller holds the device
+    /// lock, and saves the records.
+    internal bool EndLoading() {
+        keepsLoadedTabs = true;
+        bool opening = reopeningPages;
+        reopeningPages = false;
+        return opening;
+    }
+
     #endregion
 
     #region Actions - Quitting
@@ -87,8 +116,7 @@ internal sealed partial class Device {
     internal void AcceptQuit() {
         lock (gate) {
             quitAccepted = true;
-            if (!reopeningPages) return;
-            reopeningPages = false;
+            if (!EndLoading()) return;
             var records = Records();
             try {
                 storage?.SaveDevice(records);

@@ -134,6 +134,15 @@ internal sealed class DevicePart {
         (records, other) => records.ReopeningPages == other.ReopeningPages,
         (store, records, _) => store.WriteReopeningPages(records.ReopeningPages));
 
+    /// The tabs the next launch loads again.
+    public static readonly DevicePart LoadedTabs = new(
+        [
+            "CREATE TABLE IF NOT EXISTS device_loaded_tab (window TEXT NOT NULL, space TEXT NOT NULL, tab TEXT NOT NULL, "
+                + "PRIMARY KEY (window, tab))"
+        ],
+        (records, other) => records.LoadedTabs.SequenceEqual(other.LoadedTabs),
+        (store, records, _) => store.WriteLoadedTabs(records.LoadedTabs));
+
     public static readonly DevicePart LaunchedRelease = new(
         ["CREATE TABLE IF NOT EXISTS device_release (id INTEGER PRIMARY KEY CHECK (id = 0), version TEXT NOT NULL)"],
         (records, other) => records.LaunchedRelease == other.LaunchedRelease,
@@ -239,7 +248,7 @@ internal sealed class DevicePart {
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
         TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, SaidNotices, ContentBlockingLevel,
         FilterListChoices, BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
-        SiteControlExtensionOrder, SiteZoom, Appearance, Layout, Bar
+        SiteControlExtensionOrder, SiteZoom, Appearance, Layout, Bar, LoadedTabs
     ];
 
     #endregion
