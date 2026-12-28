@@ -642,9 +642,9 @@ final class BrowserMacWindows {
 
     /// Keeps the shell's windows behind the window the person is in in
     /// `source`, before a Quick Window for that app's link is made: bringing
-    /// Crest forward for the link brought every Crest window over that app,
-    /// and only the Quick Window shows there. Waiting for the Quick Window
-    /// left them showing over the app while it was made.
+    /// Crest forward for the link can bring a Crest window over that app, and
+    /// only the Quick Window shows there. Waiting for the Quick Window left it
+    /// showing over the app while it was made.
     func keepWindowsBehind(_ source: BrowserQuickWindowSourceApp) {
         source.keepBehind(shellWindows(apartFrom: nil))
     }
