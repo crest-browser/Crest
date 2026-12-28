@@ -28,6 +28,9 @@ public sealed class CommandFront {
     /// the shown tab.
     public static readonly CommandFront SidebarSelection = new(name: "sidebarSelection", closing: new CloseSidebarSelection());
 
+    /// The tabs of a narrow window, which cover its page until one is picked.
+    public static readonly CommandFront TabViewer = new(name: "tabViewer");
+
     /// A Quick Window, which shows its page and has no tabs of its own.
     public static readonly CommandFront QuickWindow = new(name: "quickWindow",
         allows: command => command.ActsOnPage || command.WithoutWindow is not null, obstacle: new UnavailableInQuickWindow(),
@@ -44,7 +47,7 @@ public sealed class CommandFront {
         allows: command => command.WithoutWindow is not null, obstacle: new NoWindowOpen(), closing: new CloseHostWindow(), isWindow: true);
 
     /// Every front, from the one nearest the person to the one farthest.
-    public static IReadOnlyList<CommandFront> All { get; } = [LayoutEditor, Palette, LibrarySearch, Peek, SidebarSelection, QuickWindow, ExtensionPopup, AppWindow];
+    public static IReadOnlyList<CommandFront> All { get; } = [LayoutEditor, Palette, LibrarySearch, Peek, SidebarSelection, TabViewer, QuickWindow, ExtensionPopup, AppWindow];
 
     #endregion
 

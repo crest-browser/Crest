@@ -34,7 +34,7 @@ public sealed record CommandReadings(CommandContext Context, BrowserCommand? Onl
         var place = new CommandPlace(app, Context);
         var offered = app.RegisteredEngines().Offered;
         return [.. BrowserCommand.All
-            .Where(command => (Only is null || command == Only) && command.IsOffered(app.Device.Platform, offered.Contains))
+            .Where(command => (Only is null || command == Only) && command.IsOffered(app.Device, offered.Contains))
             .Select(command => place.Reading(new CommandCall(command)))];
     }
 

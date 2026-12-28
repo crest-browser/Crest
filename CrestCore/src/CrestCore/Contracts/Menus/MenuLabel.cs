@@ -117,6 +117,9 @@ public sealed class MenuLabel {
         name: "passwordsOffInPrivateBrowsing",
         text: "Passwords Off in Private Browsing");
     public static readonly MenuLabel Passwords = new(name: "passwords", text: "Passwords");
+    public static readonly MenuLabel PrivateBrowsing = new(name: "privateBrowsing", text: "Private Browsing");
+    public static readonly MenuLabel LeavePrivateBrowsing = new(name: "leavePrivateBrowsing", text: "Leave Private Browsing");
+    public static readonly MenuLabel OpenInPrivateBrowsing = new(name: "openInPrivateBrowsing", text: "Open in Private Browsing");
     public static readonly MenuLabel ClosePrivateTabs = new(name: "closePrivateTabs", text: "Close Private Tabs");
     public static readonly MenuLabel Settings = new(name: "settings", text: "Settings");
     public static readonly MenuLabel EditSpace = new(name: "editSpace", text: "Edit Space…");
@@ -239,6 +242,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ShowDeveloperToolbar = new(name: "showDeveloperToolbar", text: "Show Developer Toolbar");
     public static readonly MenuLabel HideDeveloperToolbar = new(name: "hideDeveloperToolbar", text: "Hide Developer Toolbar");
     public static readonly MenuLabel HideSidebar = new(name: "hideSidebar", text: "Hide Sidebar");
+    public static readonly MenuLabel ShowSidebar = new(name: "showSidebar", text: "Show Sidebar");
     public static readonly MenuLabel DockSidebar = new(name: "dockSidebar", text: "Dock Sidebar");
     public static readonly MenuLabel TurnOffBlockingOn = new(name: "turnOffBlockingOn", text: "Turn Off Blocking on %@");
     public static readonly MenuLabel TurnOnBlockingOn = new(name: "turnOnBlockingOn", text: "Turn On Blocking on %@");
@@ -282,7 +286,7 @@ public sealed class MenuLabel {
         CombineInSplitView, SeparateSelectedSplits, KeepPagesLoaded, StopKeepingPagesLoaded, DuplicateTabs, UnloadPages,
         ArchiveSelectedTabs, DeleteTabs, DeselectAll,
         RenameSplitView, ChangeColor, SeparateAllTabs, CloseSplit,
-        TidyOpenTabs, PasswordsOffInPrivateBrowsing, Passwords, ClosePrivateTabs, Settings, EditSpace, NewSpace, NewSubSpace,
+        TidyOpenTabs, PasswordsOffInPrivateBrowsing, Passwords, PrivateBrowsing, LeavePrivateBrowsing, OpenInPrivateBrowsing, ClosePrivateTabs, Settings, EditSpace, NewSpace, NewSubSpace,
         Rename, EditCrest, MoveUp, MoveDown, SeparateFromSpace, MakeSubSpaceOf, LockSpace, DeleteSpaceAndSubSpaces,
         ResetAppearance, ArtworkCredits,
         ClearShortcut, ResetToDefault, WhenWebsiteUsesTheseKeys,
@@ -299,7 +303,7 @@ public sealed class MenuLabel {
         OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
         Select, SelectTabs, Save, Group, Move, Archive, More,
-        ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn
+        ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn
     ];
 
     #endregion

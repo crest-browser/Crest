@@ -25,6 +25,10 @@ internal sealed class TabRules {
     /// the Space's fallback tab.
     internal bool OpensSpacesWithoutLoading { get; }
 
+    /// Whether closing the last tab closes its window. A window of an iPhone
+    /// or iPad stays, since the system closes those.
+    internal bool ClosesWindowWithLastTab { get; }
+
     #endregion
 
     #region Constructors
@@ -35,12 +39,14 @@ internal sealed class TabRules {
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
         bool managesTabPageResidency,
-        bool opensSpacesWithoutLoading) {
+        bool opensSpacesWithoutLoading,
+        bool closesWindowWithLastTab) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         ManagesTabPageResidency = managesTabPageResidency;
         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
+        ClosesWindowWithLastTab = closesWindowWithLastTab;
     }
 
     #endregion

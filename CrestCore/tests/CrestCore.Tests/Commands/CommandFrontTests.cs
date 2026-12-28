@@ -1,3 +1,4 @@
+using CrestCore.Application;
 using CrestCore.Contracts;
 
 using Xunit;
@@ -82,6 +83,21 @@ public sealed class CommandFrontTests {
         Assert.Equal([new DismissPalette()],
             host.Run(BrowserCommand.CloseTabOrWindow, Host.Without(CommandFront.QuickWindow, CommandFront.Palette)));
         Assert.Empty(host.Run(BrowserCommand.CloseWindow, host.Behind(CommandFront.ExtensionPopup)));
+    }
+
+    /// A phone shows one window, whose last tab leaves it open.
+    [Fact]
+    public void APhoneOffersNoOtherWindowAndClosesOnlyTabs() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Mobile, OpensSeveralWindows: false));
+        var offered = app.Query(new CommandReadings(Host.Without())).Select(reading => reading.Call.Command).ToList();
+        Assert.DoesNotContain(BrowserCommand.NewWindow, offered);
+        Assert.DoesNotContain(BrowserCommand.CloseWindow, offered);
+        Assert.Contains(BrowserCommand.NewPrivateWindow, offered);
+
+        using var tablet = new CrestApp(new AppConfiguration(null, DevicePlatform.Mobile));
+        var readings = tablet.Query(new CommandReadings(Host.Without()));
+        Assert.Equal([BrowserCommand.NewWindow],
+            readings.Where(reading => reading.Obstacle is null).Select(reading => reading.Call.Command));
     }
 
     /// A window showing an open tab beside a saved one, and no page.

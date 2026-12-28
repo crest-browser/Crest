@@ -57,7 +57,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand OpenPageInPrivateWindow = new(Kinds.OpenPageInPrivateWindow,
         name: "openPageInPrivateWindow", CommandSection.Privacy, title: "Open Page in Private Window", symbol: "eyeglasses",
         searchTerms: "incognito private browsing open again",
-        needs: [CommandNeed.WebPage, CommandNeed.NotPrivate], actsOnPage: true,
+        needs: [CommandNeed.WebPage, CommandNeed.NotPrivate], actsOnPage: true, faced: OpeningPrivatelyFace,
         formerNames: ["openInPrivateWindow"],
         agents: AgentAccess.AsksEachTime,
         perform: turn => {
@@ -67,6 +67,9 @@ public sealed partial class BrowserCommand {
     #endregion
 
     #region Actions - Faces
+
+    private static CommandFace? OpeningPrivatelyFace(CommandPlace place) => !place.App.Device.Platform.BrowsesPrivatelyInPlace ? null
+        : new(new MenuLabelTitle(MenuLabel.OpenInPrivateBrowsing), OpenPageInPrivateWindow.Symbol);
 
     /// Turning blocking off or on again, named for the site it is about where
     /// the shown page's Space blocks.

@@ -1,4 +1,5 @@
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
@@ -34,6 +35,11 @@ internal sealed class CommandPlace {
     /// Whether the shown tab shows a page, which a locked Space's doesn't, with
     /// one loaded or not.
     internal bool ShowsTabsPage => !hidesPage && ShownTab?.Surface.ShowsPage == true;
+
+    /// Whether closing the shown tab, or there being none, leaves nothing to
+    /// close but the window.
+    internal bool ClosingLeavesOnlyTheWindow => ShownSpace is not { } space || ShownTab is not { } tab
+        || TabDismissalAction.Of(tab.Placement, tab.IsStartPage, space.Tabs.Count).ClosesWindow;
 
     /// What stands in front of the tab, front to back.
     internal IReadOnlyList<CommandFront> InFront { get; }
@@ -98,7 +104,7 @@ internal sealed class CommandPlace {
     /// running, or the first thing it needs is missing. Null while it can run.
     internal Rejection? Obstacle(BrowserCommand command) {
         if (InFront.Select(front => front.Obstacle(command)).OfType<Rejection>().FirstOrDefault() is { } covered) return covered;
-        if (Conditions(command) is not { } conditions) return command.WithoutWindow?.Includes(InFront) == true ? null : new NoWindowOpen();
+        if (Conditions(command) is not { } conditions) return command.WithoutWindow?.Includes(InFront, App.Device.Platform) == true ? null : new NoWindowOpen();
         return command.Missing(conditions)?.Obstacle(conditions)
             ?? (command.ToggleAt(this) is { CanRun: false } ? new NoPageShown() : null);
     }

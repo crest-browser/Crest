@@ -9,6 +9,10 @@ internal sealed class CommandReach {
     /// Whatever has the keyboard, or nothing, as opening a window does.
     internal static readonly CommandReach Anywhere = new(_ => true);
 
+    /// Whatever has the keyboard, or nothing, on a platform that opens a window
+    /// for it. A window that browses privately in place has to be there first.
+    internal static readonly CommandReach PrivateWindow = new(_ => true, platform => !platform.BrowsesPrivatelyInPlace);
+
     /// Nothing has the keyboard, so the platform brings a browser window
     /// forward for the command.
     internal static readonly CommandReach BringsWindow = new(fronts => fronts.Count == 0);
@@ -24,12 +28,16 @@ internal sealed class CommandReach {
     #region Variables
 
     private readonly Func<IReadOnlyList<CommandFront>, bool> reaches;
+    private readonly Func<DevicePlatform, bool> holds;
 
     #endregion
 
     #region Constructors
 
-    private CommandReach(Func<IReadOnlyList<CommandFront>, bool> reaches) => this.reaches = reaches;
+    private CommandReach(Func<IReadOnlyList<CommandFront>, bool> reaches, Func<DevicePlatform, bool>? holds = null) {
+        this.reaches = reaches;
+        this.holds = holds ?? (_ => true);
+    }
 
     #endregion
 
@@ -38,6 +46,9 @@ internal sealed class CommandReach {
     /// Whether the command runs where `fronts` have the keyboard and no
     /// browser window does.
     internal bool Includes(IReadOnlyList<CommandFront> fronts) => reaches(fronts);
+
+    /// Whether it also does on `platform`.
+    internal bool Includes(IReadOnlyList<CommandFront> fronts, DevicePlatform platform) => holds(platform) && Includes(fronts);
 
     #endregion
 }

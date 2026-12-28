@@ -41,7 +41,8 @@ public sealed record CommandPageFacts(
     bool CanCapture = false,
     bool CanOpenNextExtension = false,
     bool CanAddToHomeScreen = false,
-    bool CanHideToolbar = false);
+    bool CanHideToolbar = false,
+    bool LacksToolbarRoom = false);
 
 #endregion
 

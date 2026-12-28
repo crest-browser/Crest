@@ -43,10 +43,11 @@ public sealed partial class BrowserCommand {
 
     #region Actions - Faces
 
-    /// What toggling the sidebar does now: docks one put away or floating, and
-    /// hides one beside the page.
+    /// What toggling the sidebar does now: hides one beside the page, and docks
+    /// one put away or floating, which a touch window only shows, since it
+    /// chooses where.
     private static CommandFace? SidebarFace(CommandPlace place) => place.IsOn(CommandSwitch.Sidebar) is not { } isOn ? null
-        : new(new MenuLabelTitle(isOn ? MenuLabel.HideSidebar : MenuLabel.DockSidebar), ToggleSidebar.Symbol, isOn);
+        : new(new MenuLabelTitle(isOn ? MenuLabel.HideSidebar : place.App.Device.Platform.ArrangesByTouch ? MenuLabel.ShowSidebar : MenuLabel.DockSidebar), ToggleSidebar.Symbol, isOn);
 
     #endregion
 }

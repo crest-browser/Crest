@@ -8,7 +8,7 @@ public sealed partial class BrowserCommand {
     // Closes whichever of the Library's lists is open, not only its own.
     public static readonly BrowserCommand ToggleLibrary = new(Kinds.ToggleLibrary, name: "toggleLibrary",
         CommandSection.Library, title: "Library", symbol: "books.vertical", turns: CommandSwitch.Library, offersInPalette: false,
-        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout,
+        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout || platform.ArrangesByTouch,
         summary: "Opens the Library: this Space’s archive, history and downloads.",
         button: new(CommandButtonView.Library, OpensLibrary: true), formerNames: ["library"],
         agents: AgentAccess.NotOffered,

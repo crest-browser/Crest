@@ -93,7 +93,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("l", Command | Shift)), searchTerms: "translate translation language toolbar show hide",
         menuTitle: "Show Translation Toolbar", requiredCapability: EngineCapability.Translation,
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
-        needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Translation), CommandNeed.ReaderClosed],
+        needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Translation), CommandNeed.ReaderClosed, CommandNeed.ToolbarRoom],
         turns: CommandSwitch.TranslationToolbar,
         formerNames: ["showTranslationControls"],
         agents: AgentAccess.NotOffered,

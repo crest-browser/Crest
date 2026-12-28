@@ -176,6 +176,7 @@ export class WindowCommandContext {
             canOpenNextExtension: this.extensionPopups.canOpen(pageId),
             canAddToHomeScreen: false,
             canHideToolbar: false,
+            lacksToolbarRoom: false,
         };
     }
 

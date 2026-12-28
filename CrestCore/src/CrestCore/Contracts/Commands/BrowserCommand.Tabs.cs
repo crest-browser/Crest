@@ -18,6 +18,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Tabs, title: "Close Current Tab or Window", symbol: "xmark.square",
         shortcuts: Everywhere(Character("w", Command)), searchTerms: "close archive current tab window",
         reservedFromPages: true, managesPalette: true, withoutWindow: CommandReach.OwnWindow,
+        needs: [CommandNeed.Closable], faced: ClosingFace,
         agents: AgentAccess.NotOffered,
         perform: CloseShownTabOrWindow);
 
@@ -187,6 +188,10 @@ public sealed partial class BrowserCommand {
 
     #region Actions - Faces
 
+    /// Where the last tab keeps its window, the command only ever closes tabs.
+    private static CommandFace? ClosingFace(CommandPlace place) => place.App.Device.Platform.Tabs.ClosesWindowWithLastTab ? null
+        : new(new MenuLabelTitle(MenuLabel.CloseTab), CloseTabOrWindow.Symbol);
+
     /// Pin or Unpin Tab as the shown tab's own menu names it.
     private static CommandFace? PinningFace(CommandPlace place) => place.ShownTab is not { } tab ? null
         : tab.IsPinned ? new(TabMenuAction.Unpin, isOn: true)
@@ -220,8 +225,7 @@ public sealed partial class BrowserCommand {
             return;
         }
         if (turn.Place.Window is not { } window || turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
-            || turn.Place.ShownTab is not { } tab
-            || TabDismissalAction.Of(tab.Placement, tab.IsStartPage, space.Tabs.Count).ClosesWindow) {
+            || turn.Place.ShownTab is not { } tab || turn.Place.ClosingLeavesOnlyTheWindow) {
             turn.Request(new CloseHostWindow());
             return;
         }

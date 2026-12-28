@@ -45,7 +45,7 @@ public sealed partial class BrowserCommand {
     // and neither of the two stands in a layout beside it.
     public static readonly BrowserCommand ReloadOrStop = new(Kinds.ReloadOrStop, name: "reloadOrStop",
         CommandSection.Navigate, title: "Reload or Stop", symbol: "arrow.clockwise", offersInPalette: false,
-        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.Reloadable],
+        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout || platform.ArrangesByTouch, needs: [CommandNeed.Reloadable],
         actsOnPage: true, shortTitle: "Reload", summary: "Loads the page again, or stops it loading.",
         button: new(CommandButtonView.Reload, FoldPriority: 3), formerNames: ["reload"],
         standsFor: [ReloadPage, StopLoading], faced: place => new CommandFace(ReloadingOrStopping(place)),

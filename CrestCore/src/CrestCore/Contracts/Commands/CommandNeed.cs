@@ -76,6 +76,8 @@ internal sealed class CommandNeed {
 
     internal static readonly CommandNeed ReaderClosed = OnPage(page => !page.IsReaderModeActive, new ReaderOpen());
 
+    internal static readonly CommandNeed ToolbarRoom = OnPage(page => !page.LacksToolbarRoom, new NoToolbarRoom());
+
     internal static readonly CommandNeed Capture = OnPage(page => page.CanCapture, new PageNotCapturable());
 
     internal static readonly CommandNeed NextExtension = OnPage(page => page.CanOpenNextExtension, new NoExtensionToOpen());
@@ -95,6 +97,12 @@ internal sealed class CommandNeed {
     internal static readonly CommandNeed Reloadable = new(
         conditions => conditions.Place is { } place ? place.CommandPage is { SiteAddress: not null } || place.ShowsTabsPage : ShowsPage(conditions),
         _ => new NoPageShown());
+
+    /// Something to close: what stands in front of the tab, the tab itself, or
+    /// the window where the platform closes one with its last tab.
+    internal static readonly CommandNeed Closable = AtPlace(
+        place => place.App.Device.Platform.Tabs.ClosesWindowWithLastTab || place.InFront.Any(front => front.Closing is not null)
+            || !place.ClosingLeavesOnlyTheWindow, _ => new NoPageShown());
 
     /// The window's layout has a sidebar to show or hide, where the platform
     /// draws one.
@@ -194,14 +202,16 @@ internal sealed class CommandNeed {
     #region Actions - Making
 
     /// The sidebar shows a tab at the 1-based `number`, and not only the one
-    /// the window shows.
-    internal static CommandNeed TabAt(int number) =>
-        InWindow(facts => facts.NumbersReachTab && facts.TabCount >= number, _ => new NoOtherTab());
+    /// the window shows, unless picking that one leads out of the tab viewer.
+    internal static CommandNeed TabAt(int number) => new(
+        conditions => conditions.Window.TabCount >= number && (conditions.Window.NumbersReachTab || ShowsTabViewer(conditions)),
+        _ => new NoOtherTab());
 
     /// The window can show a Space at the 1-based `number`, and not only the
-    /// one it shows.
-    internal static CommandNeed SpaceAt(int number) =>
-        InWindow(facts => facts.SpaceCount > 1 && facts.SpaceCount >= number, _ => new NoOtherSpace());
+    /// one it shows, unless picking that one leads out of the tab viewer.
+    internal static CommandNeed SpaceAt(int number) => new(
+        conditions => conditions.Window.SpaceCount >= number && (conditions.Window.SpaceCount > 1 || ShowsTabViewer(conditions)),
+        _ => new NoOtherSpace());
 
     /// The engine of the page a page's command acts on does `capability`.
     internal static CommandNeed Engine(EngineCapability capability) => Supporting(capability, place => place.CommandPage?.Engine);
@@ -230,6 +240,8 @@ internal sealed class CommandNeed {
 
     /// What a person is told while `conditions`, which name a place, don't.
     internal Rejection Obstacle(CommandConditions conditions) => obstacle(conditions);
+
+    private static bool ShowsTabViewer(CommandConditions conditions) => conditions.Place?.InFront.Contains(CommandFront.TabViewer) == true;
 
     /// Whether the shown tab shows a page, as far as the window's own facts say.
     private static bool ShowsPage(CommandConditions conditions) => conditions.Window.ShownTab?.Surface.ShowsPage == true;

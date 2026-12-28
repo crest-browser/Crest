@@ -40,6 +40,17 @@ public sealed record NoPageShown : Rejection {
     #endregion
 }
 
+/// The page fills the window's edges, which leaves its toolbars no room.
+public sealed record NoToolbarRoom : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "This window has no room for page toolbars.";
+
+    #endregion
+}
+
 /// The page shown belongs to no site, such as a file on this device.
 public sealed record NoSiteShown : Rejection {
     #region Variables

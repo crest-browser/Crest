@@ -61,7 +61,7 @@ internal sealed class CommandTurn {
     /// nothing on screen says so.
     internal void Perform(CommandCall call) {
         var command = call.Command;
-        if (!command.IsOffered(App.Device.Platform, App.RegisteredEngines().Offered.Contains)) return;
+        if (!command.IsOffered(App.Device, App.RegisteredEngines().Offered.Contains)) return;
         if (Place.Obstacle(command) is not { } obstacle) command.Perform(Directly());
         else if (Place.TellsObstacle(command)) Announce(obstacle);
     }

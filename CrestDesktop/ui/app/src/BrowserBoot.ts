@@ -47,6 +47,7 @@ export class BrowserBoot {
         importNames: null,
         languages: [navigator.language],
         filterResourcesUrl: null,
+        opensSeveralWindows: true,
     };
 
     private readonly preparation: LibraryPreparation;
