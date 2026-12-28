@@ -379,11 +379,6 @@ extension BrowserPageOwner {
     func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
     func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
 
-    @discardableResult
-    func copyPageLinkAsMarkdown() -> Bool {
-        activePage?.copyPageLinkAsMarkdown() == true
-    }
-
     /// Gives every page the host keeps the new default zoom.
     func defaultPageZoomDidChange(to zoom: CGFloat) {
         host.defaultPageZoomDidChange(to: zoom)

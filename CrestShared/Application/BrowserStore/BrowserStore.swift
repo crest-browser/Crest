@@ -215,13 +215,6 @@ final class BrowserStore {
         return sendWindowIntent(ShowTab(windowID: windowID, spaceID: spaceID, tabID: id))
     }
 
-    /// Shows a tab a person chose away from its row, as by its number, and has
-    /// the sidebar bring the row into view.
-    func revealTab(_ id: UUID, in spaceID: UUID) {
-        guard !isDeleting(spaceID), spaceModel(spaceID)?.shownTab(id) != nil else { return }
-        sendWindowIntent(RevealTab(windowID: windowID, spaceID: spaceID, tabID: id))
-    }
-
     /// Stops showing a tab the session keeps: the window returns to the tab it
     /// showed before in that Space, or shows nothing there.
     func dismissShownTab(_ id: UUID, in spaceID: UUID) {
