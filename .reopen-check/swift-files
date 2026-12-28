@@ -1,8 +1,12 @@
+.reopen-check/pointer.swift
 CrestMac/App/Shell/BrowserMacWindows.swift
 CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
 CrestMac/Infrastructure/Pages/BrowserPagePool.swift
 CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift
+CrestMobile/Features/Browser/MobileBrowserRootView/Components/MobileBrowserDetailView.swift
 CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift
 CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift
 CrestShared/Application/BrowserStore/BrowserStore+Launch.swift
 CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
+CrestShared/Infrastructure/WebKit/ContentBlocking/BrowserContentBlockingController.swift
+CrestShared/Infrastructure/WebKit/ContentBlocking/WebKitContentRules.swift

@@ -20,4 +20,5 @@ seed; launch; sleep 16; cat web.log; key 'keystroke "," using command down'; sle
 ./pointer click 1476 271; sleep 3; screencapture -x -R900,130,900,460 off.png; sips -s format jpeg -s formatOptions 80 off.png --out off.jpg >/dev/null; echo "SHOT off $(base64 -i off.jpg | tr -d '\n')"
 key 'keystroke "q" using command down'; gone; launch; sleep 20; echo "with the setting off:"; cat web.log; shot offlaunch
 key 'keystroke "q" using command down'; gone
+cd "$GITHUB_WORKSPACE"; f=$(xcrun --find swift-format); "$f" lint --strict --configuration .swift-format $(cat "$here/swift-files") && echo "swift-format clean"
 exit 0

@@ -6,7 +6,7 @@ xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -E "iPhone 17|i
 runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS"]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[-1]["identifier"])')
 shot() { xcrun simctl io "$dev" screenshot "$1.png" >/dev/null 2>&1; sips -Z 1000 -s format jpeg -s formatOptions 55 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
 link() { xcrun simctl openurl "$dev" "crest://open?url=http%3A%2F%2F127.0.0.1%3A8123%2F$1"; }
-launch() { : > web.log; SIMCTL_CHILD_CREST_ISOLATED_SESSION=1 SIMCTL_CHILD_CREST_ISOLATED_PERSISTENCE_ID=reopen SIMCTL_CHILD_CREST_USE_IN_MEMORY_CREDENTIALS=1 xcrun simctl launch "$dev" "$bundle"; }
+launch() { : > web.log; date +%H:%M:%S; SIMCTL_CHILD_CREST_ISOLATED_SESSION=1 SIMCTL_CHILD_CREST_ISOLATED_PERSISTENCE_ID=reopen SIMCTL_CHILD_CREST_USE_IN_MEMORY_CREDENTIALS=1 xcrun simctl launch "$dev" "$bundle"; }
 rows() { data=$(xcrun simctl get_app_container "$dev" "$bundle" data); f=$(find "$data" -name device.sqlite -path "*Isolated*" -not -path "*recovery*" | head -1); echo "$f"; sqlite3 "$f" "select count(*) from device_loaded_tab; select reopening_pages from device_launch"; }
 check() {
   dev=$(xcrun simctl create "$1" "$2" "$runtime"); xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl install "$dev" "$app"
