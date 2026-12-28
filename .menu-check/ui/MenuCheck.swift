@@ -29,6 +29,12 @@ final class MenuCheck: XCTestCase {
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
                 e.press(forDuration: 1.3); sleep(2)
+            case "hold":
+                let c = arg.split(separator: ",").map(String.init)
+                let q = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", c[0]))
+                for e in q.allElementsBoundByIndex { say("  at \(e.elementType.rawValue) \(e.label) \(e.frame)") }
+                guard q.firstMatch.exists else { say("MISSING \(c[0])"); continue }
+                q.firstMatch.coordinate(withNormalizedOffset: .init(dx: Double(c[1])!, dy: Double(c[2])!)).press(forDuration: 1.3); sleep(2)
             case "at":
                 let c = arg.split(separator: ",").map { Double($0)! }
                 app.coordinate(withNormalizedOffset: .init(dx: c[0], dy: c[1])).tap(); sleep(2)

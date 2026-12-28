@@ -1,7 +1,7 @@
-lib launch=CREST_SHOWCASE_SESSION;press=library-button;menu=a;shot=a
-lib-all launch=CREST_SHOWCASE_SESSION;press=library-button;tap=All;wait=2;dump=a;shot=a
-lib-history launch=CREST_SHOWCASE_SESSION;press=library-button;tap=History;wait=2;dump=a;shot=a
-lib-archive launch=CREST_SHOWCASE_SESSION;press=library-button;tap=Archive;wait=2;dump=a;shot=a
-lib-downloads launch=CREST_SHOWCASE_SESSION;press=library-button;tap=Downloads;wait=2;dump=a;shot=a
-lib-private launch=CREST_SHOWCASE_SESSION;tap=private-browsing-toggle;wait=2;tap=Tabs;wait=2;press=library-button;menu=private;shot=a
-peek launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;dump=new;type=example.com@@;wait=7;dump=page;shot=page;press=Learn more;wait=5;dump=peek;shot=peek;tap=peek-space-picker;menu=a;shot=menu
+lib launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;menu=a;shot=a
+lib-all launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=All;wait=2;dump=a;shot=a
+lib-history launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=History;wait=2;dump=a;shot=a
+lib-archive launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Archive;wait=2;dump=a;shot=a
+lib-downloads launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;dump=a;shot=a
+lib-private launch=CREST_SHOWCASE_SESSION;tap=private-browsing-toggle;wait=2;wait=2;hold=library-button,0.3,0.6;menu=private;shot=a
+peek launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;dump=new;type=example.com@@;wait=7;dump=page;shot=page;press=Learn more;wait=5;dump=peek;shot=peek;tap=peek-space-picker;menu=a;shot=menu;tap=Personal;wait=5;dump=moved;shot=moved
