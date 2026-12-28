@@ -4113,6 +4113,10 @@ button.site-control-row:disabled {
     border-radius: var(--page-inner-corner, var(--page-corner));
     overflow: hidden;
     isolation: isolate;
+}
+
+.page-card,
+.page-edge {
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
      outer line, past the seam, and a light shadow beneath it. */
     outline: 0.5px solid rgb(0 0 0 / 0.12);
@@ -4121,16 +4125,16 @@ button.site-control-row:disabled {
     transition: outline-color 100ms ease-in-out;
 }
 
-.browser-window.borderless .page-card {
+.browser-window.borderless :is(.page-card, .page-edge) {
     box-shadow: none;
 }
 
-.browser-window.borderless .page-columns:not(.several) .page-card {
+.browser-window.borderless :is(.page-columns:not(.several) .page-card, .page-edge:not(.several)) {
     outline: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    .browser-window .page-card,
+    .browser-window :is(.page-card, .page-edge),
     .sidebar-card-shadow {
         box-shadow: none;
     }
@@ -4143,12 +4147,14 @@ button.site-control-row:disabled {
 /* In a Split View the card the window's chrome speaks for wears a 2-point
    ring in the Space's colour on that outer line, over the seam, as the Mac's
    BrowserSplitCardFocusIndicator does. */
-.page-columns.several > .page-column > .page-card {
+.page-columns.several > .page-column > .page-card,
+.page-edge.several {
     outline: 2px solid transparent;
     outline-offset: -0.5px;
 }
 
-.page-columns.several > .page-column.focused > .page-card {
+.page-columns.several > .page-column.focused > .page-card,
+.page-edge.several.focused {
     outline-color: var(--split-accent);
 }
 

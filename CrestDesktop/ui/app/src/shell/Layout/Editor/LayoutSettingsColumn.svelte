@@ -124,7 +124,7 @@
     {/if}
     <LayoutSettingSwitch
         title={LayoutEditorText.hides}
-        note={staysShown ? LayoutEditorText.keptShown : LayoutEditorText.hidesNote}
+        note={staysShown ? LayoutEditorText.keptShown : LayoutEditorText.hidesNote(edge)}
         isOn={region.region.autoHides}
         disabled={staysShown}
         onChange={(hides) => model.setHides(region, hides)}

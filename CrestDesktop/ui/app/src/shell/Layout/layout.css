@@ -520,16 +520,18 @@
 }
 
 /* The page area moves down for it as a layer, so no page is laid out again on
-   the way. Each card, and the area around them, is cut where its lower edge
-   stands, so the window's lower border stays as it is. The cut itself never
-   moves: it is there from the bar's first frame to its last. */
+   the way. Each card, the row they stand in and a Peek are cut where their
+   lower edge stands, so what frames them there stays as it is. The cut itself
+   never moves: it is there from the bar's first frame to its last. */
 .main-chrome:not(.page-fullscreen) > .space-content {
     --page-drop: calc(max(var(--top-bar-room), var(--page-top)) - var(--page-top));
 }
 
 .main-chrome:not(.page-fullscreen) > .space-content .page-columns > :not(.page-column),
 .main-chrome:not(.page-fullscreen) > .space-content .page-column > *,
-.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay {
+.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay > :not(.peek-layer),
+.main-chrome:not(.page-fullscreen) > .space-content .peek-scrim,
+.main-chrome:not(.page-fullscreen) > .space-content .peek-stack > * {
     translate: 0 var(--page-drop);
     transition:
         translate var(--top-bar-pace),
@@ -537,8 +539,10 @@
 }
 
 /* A cut that waits to be needed, then stays until the bar has gone. */
-.main-chrome:not(.page-fullscreen) > .space-content,
-.main-chrome:not(.page-fullscreen) > .space-content .page-column {
+.main-chrome:not(.page-fullscreen) > .space-content .page-columns,
+.main-chrome:not(.page-fullscreen) > .space-content .page-column,
+.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay,
+.main-chrome:not(.page-fullscreen) > .space-content .peek-stack {
     --cut-inset: 0px;
     --cut-corner: var(--page-inner-corner, var(--page-corner));
     clip-path: none;
@@ -546,8 +550,10 @@
     transition-timing-function: step-end;
 }
 
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content,
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-column {
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-columns,
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-column,
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content > .space-content-overlay,
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .peek-stack {
     /* Above its lower corners it leaves room for the cards' rings and shadows. */
     clip-path: shape(
         from -100vw -100vh,
@@ -563,8 +569,58 @@
     transition-timing-function: step-start;
 }
 
-.main-chrome:not(.page-fullscreen) > .space-content {
-    --cut-inset: var(--window-inset);
+.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay {
+    --cut-inset: var(--overlay-frame);
+    --cut-corner: var(--page-corner);
+}
+
+.main-chrome:not(.page-fullscreen) > .space-content .peek-stack {
+    --cut-corner: var(--crest-layout-peek-card-radius);
+}
+
+/* What the cut takes with it: a card's ring and shadow round its lower corners,
+   which stand still in its place while the bar is out. */
+.space-content-page {
+    anchor-scope: all;
+}
+
+.main-chrome:not(.page-fullscreen) > .space-content .page-edge,
+.main-chrome:not(.page-fullscreen) > .space-content .peek-layer::after {
+    position: absolute;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    clip-path: inset(calc(100% - var(--edge-corner)) -100vw -100vh);
+    border-radius: var(--edge-corner);
+    opacity: 0;
+    transition: opacity var(--top-bar-pace);
+    transition-timing-function: step-end;
+    pointer-events: none;
+}
+
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-edge,
+.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .peek-layer::after {
+    opacity: 1;
+    transition-timing-function: step-start;
+}
+
+.page-edge {
+    --edge-corner: var(--page-inner-corner, var(--page-corner));
+}
+
+.peek-layer {
+    anchor-scope: --peek;
+}
+
+.peek-stack {
+    anchor-name: --peek;
+}
+
+.peek-layer::after {
+    --edge-corner: var(--crest-layout-peek-card-radius);
+    content: "";
+    position-anchor: --peek;
+    box-shadow:
+        inset 0 0 0 var(--crest-layout-address-editing-stroke) rgb(255 255 255 / var(--crest-opacity-peek-border)),
+        var(--crest-elevation-floating-page);
 }
 
 /* What floats beside the page or at its edge makes room as well. */
@@ -655,6 +711,18 @@
     position: absolute;
     z-index: 2;
     inset: var(--retreat-top, 0px) 0 0;
+    -webkit-app-region: initial;
+}
+
+/* A Peek's page keeps them the same way. */
+.main-chrome:has(> .title-bar.tracking-retreat)
+    > .space-content
+    > .space-content-overlay:has(.peek-layer:not(.hidden) embed)::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: var(--retreat-top, 0px) 0 0;
+    pointer-events: auto;
     -webkit-app-region: initial;
 }
 
