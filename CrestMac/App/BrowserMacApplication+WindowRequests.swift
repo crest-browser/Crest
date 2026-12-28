@@ -127,6 +127,8 @@ extension BrowserMacApplication {
         await BrowserPersistenceFlush().run { [browser] in
             await browser.flushPendingSyncPersistenceUntilSettled()
             for pool in pools { await pool.flushPendingTabStateWrites() }
+            // The process ends without closing the core.
+            _ = try? browser.core.send(LeaveLibrary())
         }
     }
 

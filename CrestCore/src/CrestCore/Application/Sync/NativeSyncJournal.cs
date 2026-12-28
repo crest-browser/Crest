@@ -11,7 +11,7 @@ namespace CrestCore.Application;
 
 /// Immutable sync state. Copies share records until a semantic transition
 /// replaces them; failed transitions never publish clocks, records or pending IDs.
-public sealed class NativeSyncJournal {
+public sealed partial class NativeSyncJournal {
     #region Types
 
     /// The journal's own members and the record categories its preferences

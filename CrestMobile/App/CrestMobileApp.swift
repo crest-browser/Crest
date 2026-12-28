@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct CrestMobileApp: App {
-    @State private var launch = BrowserApplicationLaunch { try BrowserMobileApplication() }
+    @State private var launch = BrowserApplicationLaunch(
+        opening: BrowserMobileApplication.library().open, building: { try BrowserMobileApplication(opened: $0) })
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -12,6 +13,8 @@ struct CrestMobileApp: App {
                     application.windowContent(id: request.id)
                 } else if launch.failure != nil {
                     BrowserSessionRecoveryView(launch: launch)
+                } else if launch.isPreparing {
+                    BrowserLibraryPreparationView()
                 } else {
                     EmptyView()
                 }
@@ -73,10 +76,15 @@ private final class BrowserMobileApplication {
     /// exactly where a test put it, and hears only UIKit's memory warning.
     let memoryPressure: BrowserMemoryPressureMonitor
 
-    init() throws {
+    /// The library this launch opens, which it opens before anything else.
+    static func library() -> BrowserLaunchLibrary {
         #if CREST_REVIEW_BUILD
             BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: "core-native-ui-review")
         #endif
+        return BrowserLaunchLibrary(launchEnvironment: BrowserLaunchEnvironment.current)
+    }
+
+    init(opened: CrestCore.Opened) throws {
         let launchEnvironment = BrowserLaunchEnvironment.current
         let forceOnboarding = launchEnvironment.forcesOnboardingWelcome
         let usesIsolatedLaunch = launchEnvironment.requiresIsolation
@@ -85,7 +93,7 @@ private final class BrowserMobileApplication {
             launchEnvironment.presentsInstalledApplicationUI
         // One core per process, keeping the session file and shared by every
         // window of both browsing modes.
-        let core = try BrowserStore.launchCore(for: launchEnvironment)
+        let core = try CrestCore(opened)
         // An isolated launch keeps every profile's website data in memory.
         core.engines.register(WebKitEngineBinding(keepsProfilesInMemory: usesIsolatedLaunch), isDefault: true)
         // The core's device store keeps what an older release kept in its

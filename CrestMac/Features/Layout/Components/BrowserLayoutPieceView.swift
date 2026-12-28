@@ -62,10 +62,8 @@ struct BrowserLayoutPieceView: View {
     /// leaves out. None for a piece that is no button, or one a field holds.
     private func places(by facts: LayoutSizingFacts) -> [LayoutActionPlace] {
         guard piece.actions != nil, !form.isHeld else { return [] }
-        let hidden = context.isInEditor ? [] : hiddenButtons?.ids ?? []
-        let query = PlaceActions(
-            piece: piece, facts: facts, hidden: piece.buttons.map(\.id).filter(hidden.contains),
-            band: Double(band.depth))
+        let hidden = context.isInEditor ? [] : hiddenButtons?.hidden(in: piece) ?? []
+        let query = PlaceActions(piece: piece, facts: facts, hidden: hidden, band: Double(band.depth))
         return buttonPlaces.answer(to: query, from: model.browser.core)?.places ?? []
     }
 
