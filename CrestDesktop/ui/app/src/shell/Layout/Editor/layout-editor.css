@@ -33,6 +33,18 @@
     outline: none !important;
 }
 
+/* What a tile of the tray pictures wears the ring for it, clear of its name. */
+.layout-editor :is(.layout-tray-preset, .layout-tray-tile, .layout-tray-action):focus-visible {
+    outline: none !important;
+}
+
+.layout-tray-preset:focus-visible .layout-tray-well,
+.layout-tray-tile:focus-visible .layout-tray-sample,
+.layout-tray-action:focus-visible .layout-tray-plate {
+    outline: var(--keyboard-focus-width) solid var(--keyboard-focus);
+    outline-offset: 2px;
+}
+
 .layout-editor button {
     border: 0;
     padding: 0;
@@ -865,7 +877,7 @@
     width: 100%;
     height: 100%;
     padding: 12px;
-    border-radius: var(--layout-plate-radius);
+    border-radius: var(--sidebar-layer-radius);
     font: var(--crest-type-note);
     font-weight: 600;
 }
@@ -1287,6 +1299,7 @@
 .layout-tray-sample {
     position: relative;
     display: flex;
+    border-radius: var(--layout-plate-radius);
 }
 
 .layout-tray-sample.group {

@@ -8,6 +8,7 @@ import {
     type TabState,
 } from "@crest/contracts";
 
+import { residentNativeTabs } from "../../../native-tabs";
 import type { Session } from "../../../Session";
 import { type ActionPresentation, ExtensionActions } from "../../ExtensionActions";
 import type { LayoutPieces } from "../LayoutPieces.svelte";
@@ -110,6 +111,12 @@ export class LayoutFaceContents {
     /** The live page `tab` has in this window, if any. */
     public pageOf(tab: TabState): string | null {
         return this.pieces.projection.pagesByTab.get(tab.id) ?? null;
+    }
+
+    /** Whether `tab` holds its page, or one of Crest's own views, so its row isn't dimmed. */
+    public isLoaded(tab: TabState): boolean {
+        this.session.coreVersion;
+        return this.pageOf(tab) !== null || residentNativeTabs.has(tab.id);
     }
 
     /** The symbol a button of `command` draws. */

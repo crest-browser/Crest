@@ -15,7 +15,13 @@
 
 {#snippet row(tab: TabState)}
     {@const pageId = contents.pageOf(tab)}
-    <span class={["sidebar-row tab-row", tab.id === contents.shownTabId && "selected", !pageId && "unloaded"]}>
+    <span
+        class={[
+            "sidebar-row tab-row",
+            tab.id === contents.shownTabId && "selected",
+            !contents.isLoaded(tab) && "unloaded",
+        ]}
+    >
         <span class="row-selection"></span>
         <TabIcon session={contents.session} {tab} {pageId} size={18} />
         <span class="row-title">{tab.displayTitle}</span>

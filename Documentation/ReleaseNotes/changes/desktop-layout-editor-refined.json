@@ -21,7 +21,7 @@
     {
       "id": "desktop-corners-follow-setting",
       "category": "fixed",
-      "message": "The Corners setting now also rounds the address field and the Space Selector, and Customize Layout shows it on every piece it changes.",
+      "message": "The Corners setting now also rounds the address field, the Space Selector and the Space Switcher, and Customize Layout shows it on every piece it changes.",
       "platforms": ["windows", "linux"]
     }
   ]
