@@ -11,13 +11,14 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         guard builder.system == .main else { return }
         builder.remove(menu: .close); builder.remove(menu: UIMenu.Identifier("com.apple.menu.open"))
         let left = UIKeyCommand(title: "HL", action: #selector(k(_:)), input: UIKeyCommand.inputLeftArrow, modifierFlags: .command, propertyList: "HL", attributes: .hidden)
+        let right = UIKeyCommand(title: "HR", action: #selector(k(_:)), input: UIKeyCommand.inputRightArrow, modifierFlags: .command, propertyList: "HR", attributes: .hidden)
         let bracket = UIKeyCommand(title: "HB", action: #selector(k(_:)), input: "[", modifierFlags: [.command, .shift], propertyList: "HB", attributes: .hidden)
         let off = UIKeyCommand(title: "OFF", action: #selector(k(_:)), input: "p", modifierFlags: [.command, .shift], propertyList: "OFF", attributes: .hidden)
-        builder.insertChild(UIMenu(title: "", options: .displayInline, children: [left, bracket, off]), atEndOfMenu: .view)
+        builder.insertChild(UIMenu(title: "", options: .displayInline, children: [left, right, bracket, off]), atEndOfMenu: .view)
         let command = UIKeyCommand(title: "H", action: #selector(h), input: "h", modifierFlags: [.command, .shift], attributes: .hidden)
         builder.insertChild(UIMenu(title: "", options: .displayInline, children: [command]), atEndOfMenu: .view)
     }
-    override var keyCommands: [UIKeyCommand]? { [UIKeyCommand(title: "D", action: #selector(d), input: "d", modifierFlags: [.command, .shift]), arrow] }
+    override var keyCommands: [UIKeyCommand]? { [UIKeyCommand(title: "D", action: #selector(d), input: "d", modifierFlags: [.command, .shift])] }
     private var arrow: UIKeyCommand {
         let c = UIKeyCommand(title: "DR", action: #selector(dr), input: UIKeyCommand.inputRightArrow, modifierFlags: .command); c.wantsPriorityOverSystemBehavior = true; return c
     }
