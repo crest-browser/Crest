@@ -176,9 +176,6 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         .focusedSceneValue(\.mobileCommands, commands)
         .environment(\.mobileCommands, commands)
         .environment(\.browserCommandRunner, commands)
-        .background {
-            if let shortcuts { MobileAlternateKeys(shortcuts: shortcuts, commands: commands) }
-        }
         .onAppear { model.performer.work(in: self) }
         .onDisappear { model.leaveCommands() }
         // The sidebar stays in reach beside a Peek or a Quick Window, which

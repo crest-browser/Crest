@@ -3,6 +3,7 @@ import UIKit
 
 @main
 struct CrestMobileApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: MobileApplicationDelegate
     @State private var launch = BrowserApplicationLaunch(
         opening: BrowserMobileApplication.library().open, building: { try BrowserMobileApplication(opened: $0) })
     @Environment(\.scenePhase) private var scenePhase
@@ -27,6 +28,10 @@ struct CrestMobileApp: App {
             if let application = launch.value {
                 MobileBrowserCommands(shortcuts: application.shortcuts, application: application.performer)
             }
+        }
+        .onChange(of: launch.value != nil, initial: true) {
+            guard let application = launch.value else { return }
+            delegate.follow(application.shortcuts, runningIn: application.performer)
         }
         .onChange(of: scenePhase) { _, phase in
             launch.value?.cloudSyncLifecycle.appPhaseDidChange(to: phase)

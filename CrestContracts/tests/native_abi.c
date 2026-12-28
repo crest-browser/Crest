@@ -317,7 +317,7 @@ static void count_wake(void* context) {
 /* AppConfiguration with a storage directory: presence, varint length, UTF-8. */
 static size_t storage_configuration(const char* directory, uint8_t* output, size_t capacity) {
     size_t length = strlen(directory);
-    assert(length < 128 && length + 6 <= capacity);
+    assert(length < 128 && length + 7 <= capacity);
     output[0] = 1;
     output[1] = (uint8_t)length;
     memcpy(output + 2, directory, length);
@@ -327,7 +327,9 @@ static size_t storage_configuration(const char* directory, uint8_t* output, size
     output[length + 3] = 0;
     output[length + 4] = 0;
     output[length + 5] = 0;
-    return length + 6;
+    /* The device shows several windows. */
+    output[length + 6] = 1;
+    return length + 7;
 }
 /* Saved(Revision: 1): its tag, then the file revision as a little-endian
  * int64. An adoption hands the file its first revision. The storage worker
