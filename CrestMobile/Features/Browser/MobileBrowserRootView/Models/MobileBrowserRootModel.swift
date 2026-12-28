@@ -108,6 +108,8 @@ extension MobileBrowserRootModel {
             _ = try? browser.core.send(BeginReopeningPages(reopens: true))
         }
         defer { browser.reopenTabs() }
+        // The page waits for the content rules, and its address stands meanwhile.
+        if !selectedSpaceIsLocked, let url = browser.shownTab?.url { address = url }
         await pages.prepareContentBlocking()
         hasPreparedBrowser = true
         // Pages opened while the rules compiled were built without them.
