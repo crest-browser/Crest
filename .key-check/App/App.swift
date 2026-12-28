@@ -1,0 +1,58 @@
+import SwiftUI
+import WebKit
+
+@Observable @MainActor final class Log { static let shared = Log(); var hits: [String] = []; func hit(_ s: String) { hits.append(s) } }
+
+final class Delegate: UIResponder, UIApplicationDelegate {
+    // H: a hidden item in the main menu. D: key commands on the delegate.
+    override func buildMenu(with builder: any UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        let command = UIKeyCommand(title: "H", action: #selector(h), input: "h", modifierFlags: [.command, .shift], attributes: .hidden)
+        builder.insertChild(UIMenu(title: "", options: .displayInline, children: [command]), atEndOfMenu: .view)
+    }
+    override var keyCommands: [UIKeyCommand]? { [UIKeyCommand(title: "D", action: #selector(d), input: "d", modifierFlags: [.command, .shift]), arrow] }
+    private var arrow: UIKeyCommand {
+        let c = UIKeyCommand(title: "DR", action: #selector(dr), input: UIKeyCommand.inputRightArrow, modifierFlags: .command); c.wantsPriorityOverSystemBehavior = true; return c
+    }
+    @objc func h() { Log.shared.hit("H") }
+    @objc func d() { Log.shared.hit("D") }
+    @objc func dr() { Log.shared.hit("DR") }
+}
+
+struct Web: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView { let v = WKWebView(); v.loadHTMLString("<h1>Page</h1><p>words</p><input value='field in page'>", baseURL: nil); return v }
+    func updateUIView(_ v: WKWebView, context: Context) {}
+}
+
+struct Key: View { let name: String; let key: KeyEquivalent; var modifiers: EventModifiers = [.command, .shift]
+    var body: some View { Button(name) { Log.shared.hit(name) }.keyboardShortcut(key, modifiers: modifiers) } }
+
+struct Root: View {
+    @State private var text = ""
+    var body: some View {
+        VStack {
+            Text(Log.shared.hits.joined(separator: ",") + ";").accessibilityIdentifier("log")
+            TextField("Field", text: $text).accessibilityIdentifier("field")
+            Web().accessibilityIdentifier("web")
+        }
+        // A: as in Crest. LA: Crest's arrow. BR: Crest's bracket.
+        .background { ZStack { Key(name: "A", key: "a"); Key(name: "LA", key: .leftArrow, modifiers: .command); Key(name: "BR", key: "[") }
+            .opacity(0).allowsHitTesting(false).accessibilityHidden(true) }
+        .background { Key(name: "B", key: "b").opacity(0).accessibilityHidden(true) }
+        .background { Key(name: "C", key: "c").opacity(0).allowsHitTesting(false) }
+        .background { Key(name: "E", key: "e").opacity(0) }
+        .background { Key(name: "F", key: "f").opacity(0.011).allowsHitTesting(false).accessibilityHidden(true) }
+        .background { Key(name: "G", key: "g").buttonStyle(.plain).foregroundStyle(.clear).accessibilityHidden(true) }
+        .background { Key(name: "J", key: "j").buttonStyle(.plain).foregroundStyle(.clear).allowsHitTesting(false).accessibilityHidden(true) }
+    }
+}
+
+@main struct Keys: App {
+    @UIApplicationDelegateAdaptor(Delegate.self) var delegate
+    var body: some Scene {
+        WindowGroup { Root() }.commands {
+            CommandMenu("Mine") { Key(name: "M", key: "m"); Key(name: "MU", key: .upArrow, modifiers: .command); Key(name: "N", key: "n").hidden(); Key(name: "O", key: "o").opacity(0) }
+        }
+    }
+}
