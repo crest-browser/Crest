@@ -174,6 +174,7 @@ extension BrowserRootModel {
             isPresented: chrome.columnVisibility != .detailOnly
         )
         guard !isPrepared, !isPreparingBrowser else { return }
+        BrowserNoticeCenter.shared.windowDidShow()
         isPreparingBrowser = true
         defer { isPreparingBrowser = false }
 

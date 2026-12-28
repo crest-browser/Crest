@@ -58,7 +58,7 @@ final class BrowserAgentFixture {
     // MARK: - Initializers
 
     init() throws {
-        application = try BrowserMacApplication()
+        application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
         windows = BrowserMacWindows(application: application, engineHost: host)
         agents = BrowserMacAgents(
             application: application, windows: windows, approvals: BrowserAgentApprovals(asking: answers))

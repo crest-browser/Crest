@@ -175,7 +175,8 @@ internal static partial class StoredSessionCodec {
             TolerantFlag(value[Key.OffersTabTidying]) ?? defaults.OffersTabTidying,
             TolerantFlag(value[Key.FloatsMutedVideo]) ?? defaults.FloatsMutedVideo,
             TolerantFlag(value[Key.HidesNowPlaying]) ?? defaults.HidesNowPlaying,
-            NewTabPosition.Named(TolerantText(value[Key.LinkTabPosition])));
+            NewTabPosition.Named(TolerantText(value[Key.LinkTabPosition])),
+            TolerantFlag(value[Key.PausesVideoOnPictureInPictureClose]) ?? defaults.PausesVideoOnPictureInPictureClose);
     }
 
     /// The app-wide preferences. Store newer optional preferences only when
@@ -207,6 +208,7 @@ internal static partial class StoredSessionCodec {
         if (preferences.FloatsMutedVideo) value[Key.FloatsMutedVideo] = true;
         if (preferences.HidesNowPlaying) value[Key.HidesNowPlaying] = true;
         Put(value, Key.LinkTabPosition, preferences.LinkTabPosition?.Name);
+        if (!preferences.PausesVideoOnPictureInPictureClose) value[Key.PausesVideoOnPictureInPictureClose] = false;
         return value;
     }
 

@@ -172,6 +172,7 @@ extension MobileBrowserRootModel {
         BrowserNoticeCenter.shared.register(pages.notices, windowID: browser.windowID) { [weak self] in
             self?.isSceneActive == true
         }
+        BrowserNoticeCenter.shared.windowDidShow()
     }
 }
 

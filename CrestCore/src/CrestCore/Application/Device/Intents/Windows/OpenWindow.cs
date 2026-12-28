@@ -41,6 +41,7 @@ public sealed record OpenWindow(Guid WindowId, Guid WorkspaceId, bool Saved, Gui
             device.OpenWindows[window.Id] = window;
             if (Saved) device.Reopen(window.Id);
             turn.Changes.Publish(device.Publishing(window, session)!);
+            if (Saved) device.SayWaiting(turn.Changes);
         }
     }
 
