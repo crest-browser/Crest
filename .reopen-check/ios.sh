@@ -12,7 +12,9 @@ check() {
   dev=$(xcrun simctl create "$1" "$2" "$runtime"); xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl install "$dev" "$app"
   xcrun simctl spawn "$dev" defaults write com.apple.launchservices.schemeapproval 'com.apple.CoreSimulator.CoreSimulatorBridge-->crest' "$bundle"
   echo "== $1: open three links"
-  launch; sleep 15; shot "$1-first"
+  launch; sleep 12; xcrun simctl terminate "$dev" "$bundle"; sleep 1; rows
+  sqlite3 "$f" "INSERT INTO device_link VALUES(0,'mostRecentSpace',NULL,'x','x') ON CONFLICT(id) DO UPDATE SET destination='mostRecentSpace'; delete from device_launch"
+  launch; sleep 10; shot "$1-first"
   for n in first second third; do link "$1-$n"; sleep 6; [ $n = first ] && shot "$1-link"; done; cat web.log; shot "$1-loaded"; rows
   echo "== $1: the system ends it in the background, then it opens again"
   xcrun simctl launch "$dev" com.apple.Preferences >/dev/null; sleep 5; xcrun simctl terminate "$dev" "$bundle"; sleep 1; rows; launch; sleep 5; shot "$1-again-early"; sleep 17; cat web.log; shot "$1-again"; rows
