@@ -7,6 +7,11 @@ page() { key 'keystroke "t" using command down'; sleep 2; key 'keystroke "exampl
 controls() { page; click "Site Controls"; sleep 2; }
 last() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | tail -1)"; }
 settings() { key 'keystroke "," using command down'; sleep 4; }
-launch tile; controls; rclick "Copy Link"; menu a; shot tile; at=$(./ax "$pid" item "Replace With" | head -1); ./pointer click $at; sleep 2; menu replace; shot tile-replace; key 'key code 53'; key 'key code 53'; sleep 1
-launch edit; controls; rclick "Copy Link"; row "Edit Actions…"; sleep 1; state editor; shot edit
-launch chip; controls; click "site-control-open-in-space"; menu a; shot chip
+spacepage() { click "Show Spaces"; sleep 3; click "space-board-settings" 2; sleep 3; }
+launch page; spacepage; state space; shot page; click "space-settings-menu"; menu a; shot page-menu; row "Rename"; sleep 1; state rename; click "space-settings-menu"; row "Edit Crest…"; sleep 1; state crest; click "space-settings-menu"; row "Move Up"; sleep 1; state up; click "space-settings-menu"; menu b; row "Artwork Credits"; sleep 1; state credits; shot credits
+launch sub; spacepage; click "space-settings-menu"; row "New Sub-Space"; sleep 3; state added; shot sub; ./ax "$pid" dump | grep space-group; click "space-settings-menu"; menu a; shot sub-menu; rowlike "Separate"; sleep 1; state separate; shot separate
+launch delete; spacepage; click "space-settings-menu"; rowlike "Delete"; sleep 1; state a; shot delete
+launch join; spacepage; click "space-settings-menu"; at=$(./ax "$pid" item "Make Sub-Space of" | head -1); ./pointer click $at; sleep 2; menu a; shot join; row "Work"; sleep 1; state a; shot join-ask
+launch lock; spacepage; click "space-settings-menu"; row "Lock Space"; sleep 2; click "space-settings-menu"; menu a; state a; shot lock
+launch keys; settings; click "Shortcuts"; sleep 2; ./ax "$pid" dump | grep -i "actions for" | head -12; click "Actions for Back"; menu a; shot keys; row "Clear Shortcut"; sleep 1; state cleared; click "Actions for Back"; menu b; row "Reset to Default"; sleep 1; state reset; click "Actions for Back"; row "Repeat While Held"; sleep 1; click "Actions for Back"; menu c
+launch board; click "Show Spaces"; sleep 3; ./ax "$pid" dump | grep -i "board\|Move Space" | head; rclick "Move Space"; menu a; shot board; row "Rename"; sleep 2; state rename; shot board-rename
