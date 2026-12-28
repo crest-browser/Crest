@@ -14,9 +14,9 @@ case "click": post(.mouseMoved, at(2)); post(.leftMouseDown, at(2)); post(.leftM
 case "right":
     post(.mouseMoved, at(2))
     for t in [CGEventType.rightMouseDown, .rightMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .right)?.post(tap: .cghidEventTap); usleep(60000) }
-case "shift":
+case "peek":
     post(.mouseMoved, at(2))
-    for t in [CGEventType.leftMouseDown, .leftMouseUp] { let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .left); e?.flags = .maskShift; e?.setIntegerValueField(.mouseEventClickState, value: 1); e?.post(tap: .cghidEventTap); usleep(60000) }
+    for t in [CGEventType.leftMouseDown, .leftMouseUp] { let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .left); e?.flags = [.maskAlternate]; e?.setIntegerValueField(.mouseEventClickState, value: 1); e?.post(tap: .cghidEventTap); usleep(60000) }
 case "hold":
     let (s, e) = (at(2), at(4))
     post(.mouseMoved, s); post(.leftMouseDown, s)
