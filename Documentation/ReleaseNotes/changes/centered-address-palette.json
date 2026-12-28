@@ -2,7 +2,7 @@
   "entries": [
     {
       "id": "centered-address-palette",
-      "category": "added",
+      "category": "new",
       "message": "Choose whether editing the address in a bar opens the command palette at the field or in the middle of the window, with Address Palette in the address field's settings in Customize Layout.",
       "platforms": ["mac", "windows", "linux"]
     },
