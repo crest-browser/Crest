@@ -24,7 +24,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     NewTabPosition NewTabPosition, bool NewTabsJoinFolder, bool ConfirmsQuit,
     PalettePreferences Palette, bool FloatsVideoOnAppSwitch, bool FloatsVideoOnDesktopSwitch,
     bool RedocksVideoOnFocus, bool OffersTabTidying = false, bool FloatsMutedVideo = false, bool HidesNowPlaying = false,
-    NewTabPosition? LinkTabPosition = null) {
+    NewTabPosition? LinkTabPosition = null,
+    bool PausesVideoOnPictureInPictureClose = true) {
     #region Static Variables
 
     /// The documented defaults for a person who never chose, which a platform
@@ -89,7 +90,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         && OffersTabTidying == other.OffersTabTidying
         && FloatsMutedVideo == other.FloatsMutedVideo
         && HidesNowPlaying == other.HidesNowPlaying
-        && LinkTabPosition == other.LinkTabPosition;
+        && LinkTabPosition == other.LinkTabPosition
+        && PausesVideoOnPictureInPictureClose == other.PausesVideoOnPictureInPictureClose;
 
     public override int GetHashCode() => HashCode.Combine(Startup, OffersTranslation, AutomaticallyTranslates,
         TranslationRules.Count, ChecksSpelling, AutomaticallyEntersPictureInPicture,
@@ -97,7 +99,7 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         HashCode.Combine(SavedTabFaviconReturnsToSavedUrl, UnloadedSavedTabsStay, SplitFocusFollowsMouse,
             AutomaticallyShowsDeveloperToolbar, ShowsRecentTabs, NewTabPosition, NewTabsJoinFolder,
             HashCode.Combine(ConfirmsQuit, Palette, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
-                RedocksVideoOnFocus, FloatsMutedVideo, HashCode.Combine(HidesNowPlaying, LinkTabPosition))));
+                RedocksVideoOnFocus, FloatsMutedVideo, HashCode.Combine(HidesNowPlaying, LinkTabPosition, PausesVideoOnPictureInPictureClose))));
 
     #endregion
 }
