@@ -61,6 +61,29 @@ public sealed class CommandFrontTests {
         Assert.True(host.HasTab);
     }
 
+    /// With no browser window in front, a command runs only where it reaches:
+    /// a window opens from anywhere, Close closes a window of the application,
+    /// and a layout is customized where nothing keeps the keys.
+    [Fact]
+    public void ACommandWithoutABrowserWindowRunsOnlyWhereItReaches() {
+        using var host = new Host();
+        Assert.Equal([new OpenNormalWindow(null, null)], host.Run(BrowserCommand.NewWindow, Host.Without()));
+        Assert.Equal([new PresentLayoutEditor()], host.Run(BrowserCommand.CustomizeLayout, Host.Without()));
+        Assert.Empty(host.Run(BrowserCommand.CloseWindow, Host.Without()));
+        Assert.Empty(host.Run(BrowserCommand.OpenLocation, Host.Without()));
+
+        var setup = Host.Without(CommandFront.AppWindow);
+        Assert.Equal([new CloseHostWindow()], host.Run(BrowserCommand.CloseTabOrWindow, setup));
+        Assert.Empty(host.Run(BrowserCommand.CustomizeLayout, setup));
+        Assert.Empty(host.Run(BrowserCommand.NewQuickWindow, setup));
+
+        var quick = Host.Without(CommandFront.QuickWindow);
+        Assert.Equal([new OpenQuickWindow(null, null)], host.Run(BrowserCommand.NewQuickWindow, quick));
+        Assert.Equal([new DismissPalette()],
+            host.Run(BrowserCommand.CloseTabOrWindow, Host.Without(CommandFront.QuickWindow, CommandFront.Palette)));
+        Assert.Empty(host.Run(BrowserCommand.CloseWindow, host.Behind(CommandFront.ExtensionPopup)));
+    }
+
     /// A window showing an open tab beside a saved one, and no page.
     private sealed class Host : IDisposable {
         private readonly TestDevice device;
@@ -80,6 +103,9 @@ public sealed class CommandFrontTests {
         }
 
         internal CommandContext Behind(params CommandFront[] fronts) => ContextFor(window, inFront: fronts);
+
+        internal static CommandContext Without(params CommandFront[] fronts) =>
+            new(WindowId: null, PageId: null, InterfaceLayoutDirection.LeftToRight, InFront: fronts);
 
         internal IReadOnlyList<PlatformAction> Run(BrowserCommand command, CommandContext context) =>
             PlatformActionsIn(device.Send(new PerformCommand(command, context)));

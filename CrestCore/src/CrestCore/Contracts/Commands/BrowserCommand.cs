@@ -280,8 +280,9 @@ public sealed partial class BrowserCommand {
     /// turns nothing only the platform knows of.
     internal CommandSwitch? Turns { get; }
 
-    /// Whether the command can run when no browser window is open or key.
-    public bool RunsWithoutWindow { get; }
+    /// Where the command runs while no browser window has the keyboard, or
+    /// null for one that needs a browser window.
+    internal CommandReach? WithoutWindow { get; }
 
     /// Whether an agent the person approved may run the command.
     internal AgentAccess Agents { get; }
@@ -325,7 +326,7 @@ public sealed partial class BrowserCommand {
         IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, CommandFace?>? faced = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
-        AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
+        AdjacentDirection? recentTabDirection = null, CommandReach? withoutWindow = null,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
         string? summary = null, CommandButton? button = null, bool standsInLayout = true, bool repeatsWhileHeld = false,
@@ -362,7 +363,7 @@ public sealed partial class BrowserCommand {
         WaitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable;
         RecentTabDirection = recentTabDirection;
         SpaceDirection = spaceDirection;
-        RunsWithoutWindow = runsWithoutWindow;
+        WithoutWindow = withoutWindow;
         this.supportedOn = supportedOn ?? (_ => true);
         Platforms = [.. DevicePlatform.All.Where(SupportsPlatform)];
         this.needs = needs ?? [];

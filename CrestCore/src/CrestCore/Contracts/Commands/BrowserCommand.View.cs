@@ -34,7 +34,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand CustomizeLayout = new(Kinds.CustomizeLayout, name: "customizeLayout",
         CommandSection.View, title: "Customize Layout", symbol: "rectangle.3.group", turns: CommandSwitch.LayoutEditor, menuTitle: "Customize Layout…",
         searchTerms: "layout edit arrange toolbar sidebar side address bar top tab strip buttons pins corners spacing customize chrome rearrange",
-        supportedOn: platform => platform.SupportsLayoutEditor,
+        supportedOn: platform => platform.SupportsLayoutEditor, withoutWindow: CommandReach.BringsWindow,
         tags: [CommandTag.Appearance],
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new PresentLayoutEditor()));

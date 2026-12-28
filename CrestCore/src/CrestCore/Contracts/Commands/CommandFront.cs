@@ -30,11 +30,20 @@ public sealed class CommandFront {
 
     /// A Quick Window, which shows its page and has no tabs of its own.
     public static readonly CommandFront QuickWindow = new(name: "quickWindow",
-        allows: command => command.ActsOnPage || command.RunsWithoutWindow, obstacle: new UnavailableInQuickWindow(),
-        closing: new CloseHostWindow());
+        allows: command => command.ActsOnPage || command.WithoutWindow is not null, obstacle: new UnavailableInQuickWindow(),
+        closing: new CloseHostWindow(), isWindow: true);
+
+    /// An extension's popup over a window, which keeps its keys but for the
+    /// one that goes on to the next extension's popup.
+    public static readonly CommandFront ExtensionPopup = new(name: "extensionPopup",
+        allows: command => command == BrowserCommand.OpenNextExtension, obstacle: new UnavailableInExtensionPopup());
+
+    /// A window of the application that browses nothing, such as setup.
+    public static readonly CommandFront AppWindow = new(name: "appWindow",
+        allows: command => command.WithoutWindow is not null, obstacle: new NoWindowOpen(), closing: new CloseHostWindow(), isWindow: true);
 
     /// Every front, from the one nearest the person to the one farthest.
-    public static IReadOnlyList<CommandFront> All { get; } = [LayoutEditor, Palette, LibrarySearch, Peek, SidebarSelection, QuickWindow];
+    public static IReadOnlyList<CommandFront> All { get; } = [LayoutEditor, Palette, LibrarySearch, Peek, SidebarSelection, QuickWindow, ExtensionPopup, AppWindow];
 
     #endregion
 
@@ -52,16 +61,21 @@ public sealed class CommandFront {
     /// Close goes on to what is behind it.
     internal PlatformAction? Closing { get; }
 
+    /// Whether it is a window of its own, which closes, rather than something
+    /// over a browser window.
+    internal bool IsWindow { get; }
+
     #endregion
 
     #region Constructors
 
     private CommandFront(string name, Func<BrowserCommand, bool>? allows = null, Rejection? obstacle = null,
-        PlatformAction? closing = null) {
+        PlatformAction? closing = null, bool isWindow = false) {
         Name = name;
         this.allows = allows ?? (_ => true);
         this.obstacle = obstacle;
         Closing = closing;
+        IsWindow = isWindow;
     }
 
     #endregion

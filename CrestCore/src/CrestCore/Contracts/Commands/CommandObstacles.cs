@@ -74,6 +74,17 @@ public sealed record UnavailableInQuickWindow : Rejection {
     #endregion
 }
 
+/// An extension's popup has the keyboard, which keeps its own keys.
+public sealed record UnavailableInExtensionPopup : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Close the extension first.";
+
+    #endregion
+}
+
 /// The person's layout has no side for a sidebar to stand on.
 public sealed record NoSidebarInLayout : Rejection {
     #region Variables

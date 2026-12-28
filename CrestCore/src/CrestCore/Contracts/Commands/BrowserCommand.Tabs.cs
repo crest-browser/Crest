@@ -17,7 +17,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand CloseTabOrWindow = new(Kinds.CloseTabOrWindow, name: "closeTabOrWindow",
         CommandSection.Tabs, title: "Close Current Tab or Window", symbol: "xmark.square",
         shortcuts: Everywhere(Character("w", Command)), searchTerms: "close archive current tab window",
-        reservedFromPages: true, managesPalette: true, runsWithoutWindow: true,
+        reservedFromPages: true, managesPalette: true, withoutWindow: CommandReach.OwnWindow,
         agents: AgentAccess.NotOffered,
         perform: CloseShownTabOrWindow);
 

@@ -63,7 +63,7 @@ public sealed partial class BrowserCommand {
         CommandSection.Navigate, title: "Open Location", symbol: "magnifyingglass",
         shortcuts: Everywhere(Character("l", Command)), searchTerms: "change current tab url address focus",
         offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true, managesPalette: true,
-        runsWithoutWindow: true,
+        withoutWindow: CommandReach.QuickWindow,
         // A locked Space's address stays its own.
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new OpenLocationPalette(

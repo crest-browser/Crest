@@ -98,7 +98,7 @@ internal sealed class CommandPlace {
     /// running, or the first thing it needs is missing. Null while it can run.
     internal Rejection? Obstacle(BrowserCommand command) {
         if (InFront.Select(front => front.Obstacle(command)).OfType<Rejection>().FirstOrDefault() is { } covered) return covered;
-        if (Conditions(command) is not { } conditions) return command.RunsWithoutWindow ? null : new NoWindowOpen();
+        if (Conditions(command) is not { } conditions) return command.WithoutWindow?.Includes(InFront) == true ? null : new NoWindowOpen();
         return command.Missing(conditions)?.Obstacle(conditions)
             ?? (command.ToggleAt(this) is { CanRun: false } ? new NoPageShown() : null);
     }
