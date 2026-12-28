@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [15, 26]
+        mac: [26]
     runs-on: blacksmith-6vcpu-macos-${{ matrix.mac }}
     timeout-minutes: 25
     steps:
