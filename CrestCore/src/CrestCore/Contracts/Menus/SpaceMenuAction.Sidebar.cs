@@ -22,6 +22,12 @@ public sealed partial class SpaceMenuAction {
             turn.Request(new BeginFolderRename(scope.Space.Id, committed.FolderId));
         });
 
+    /// Starts picking the Space's tabs by tapping, where the surface that shows
+    /// the menu picks them so.
+    public static readonly SpaceMenuAction SelectTabs = Requesting(name: "selectTabs", MenuLabel.StartSelectingTabs,
+        symbol: "checkmark.circle", scope => new BeginSidebarPicking(scope.Space.Id),
+        offers: scope => Shows(scope) && scope.Surface.StartsPicking);
+
     /// Sorts the Space's loose open tabs into groups by topic, where the
     /// platform tidies on the device. Whether Tidy is ready and has enough
     /// tabs to sort is the platform's to say, so the menu takes it from the

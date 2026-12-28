@@ -6,19 +6,28 @@ namespace CrestCore.Contracts;
 /// `BrowserSpaceHeaderActionsMenu` lays it out: what a shell offers here, with
 /// private browsing's note in place of the passwords it turns off. Whether the
 /// device's Tidy is ready (`TidyIsReady`), and whether it has enough loose
-/// tabs to sort (`CanTidy`), are the platform's to say. A locked Space answers
-/// no rows.
-public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid SpaceId, CommandContext Context, bool TidyIsReady = false, bool CanTidy = false)
-    : Query<MenuAnswer> {
+/// tabs to sort (`CanTidy`), are the platform's to say, as is whether the
+/// device can show another window (`OpensWindows`), which an iPhone can't.
+/// Tabs are picked by tapping where `Surface` picks them so. A locked Space
+/// answers no rows.
+public sealed record SpaceHeaderMenu(
+    Guid WorkspaceId,
+    Guid SpaceId,
+    CommandContext Context,
+    bool TidyIsReady = false,
+    bool CanTidy = false,
+    bool OpensWindows = true,
+    SidebarMenuSurface? Surface = null) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId) is not { } scope) return new([]);
+        if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId, Surface) is not { } scope) return new([]);
         var subject = new CommandMenuSubject(new(app, Context));
         var platform = scope.Platform;
         var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.NewTab))
             .Add(subject.Row(BrowserCommand.ReopenClosedTab));
-        if (platform.SupportsCompactHeaderActions)
+        if (SpaceMenuAction.SelectTabs.Row(scope) is { } selectTabs) menu.Add(selectTabs).Separator();
+        if (platform.SupportsCompactHeaderActions && OpensWindows)
             menu.Add(subject.Row(BrowserCommand.NewWindow));
         menu.Add(SpaceMenuAction.NewSavedFolder.Row(scope))
             .Add(subject.Row(BrowserCommand.CollapseAllFolders));

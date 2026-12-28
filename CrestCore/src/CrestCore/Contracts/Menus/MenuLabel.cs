@@ -247,6 +247,7 @@ public sealed class MenuLabel {
         name: "selectTabs",
         text: "Select tabs",
         textComment: "The title over the tabs of a Space while the person selects some and none is selected yet.");
+    public static readonly MenuLabel StartSelectingTabs = new(name: "startSelectingTabs", text: "Select Tabs");
     public static readonly MenuLabel Save = new(name: "save", text: "Save");
     public static readonly MenuLabel Group = new(
         name: "group",
@@ -288,7 +289,8 @@ public sealed class MenuLabel {
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
         OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
-        Select, SelectTabs, Save, Group, Move, Archive, More
+        Select, SelectTabs, Save, Group, Move, Archive, More,
+        StartSelectingTabs
     ];
 
     #endregion

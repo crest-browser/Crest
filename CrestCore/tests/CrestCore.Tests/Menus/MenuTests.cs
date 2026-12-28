@@ -931,6 +931,10 @@ public sealed class MenuTests {
             Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(mobile));
             Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(mobile));
             Assert.Contains(SpaceMenuAction.OpenSettings, HeaderActions(mobile));
+            bool OffersWindow(bool opensWindows) => Choosable(mobile.Answer(new SpaceHeaderMenu(mobile.Workspace, mobile.Space,
+                mobile.Context(), OpensWindows: opensWindows)).Rows).Any(row => row.Choice == new MenuCommandChoice(BrowserCommand.NewWindow));
+            Assert.True(OffersWindow(opensWindows: true));
+            Assert.False(OffersWindow(opensWindows: false));
             Assert.Contains(DownloadDestination.QuickLook, Destinations(mobile));
             Assert.Contains(DownloadDestination.Share, Destinations(mobile));
             Assert.Contains(DownloadDestination.Files, Destinations(mobile));
@@ -978,6 +982,17 @@ public sealed class MenuTests {
         Assert.Empty(fixture.Choose(select));
         Assert.Equal([new AddTabToSidebarSelection(fixture.Space, fixture.Shown)],
             PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(select, fixture.Context(), touch))));
+
+        IReadOnlyList<SpaceMenuAction> Header(SidebarMenuSurface? surface) => Actions<SpaceMenuChoice, SpaceMenuAction>(
+            fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Space, fixture.Context(), Surface: surface)),
+            choice => choice.Action);
+        Assert.Equal(SpaceMenuAction.SelectTabs, Header(touch)[0]);
+        Assert.DoesNotContain(SpaceMenuAction.SelectTabs, Header(surface: null));
+
+        var pick = new SpaceMenuChoice(fixture.Workspace, fixture.Space, SpaceMenuAction.SelectTabs);
+        Assert.Empty(fixture.Choose(pick));
+        Assert.Equal([new BeginSidebarPicking(fixture.Space)],
+            PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(pick, fixture.Context(), touch))));
     }
 
     /// The bar over the picks holds its five buttons whatever is picked. All
