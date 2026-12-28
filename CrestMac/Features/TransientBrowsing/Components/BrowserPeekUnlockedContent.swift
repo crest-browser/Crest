@@ -47,6 +47,7 @@ struct BrowserPeekUnlockedContent: View {
         .onChange(of: model.motionState) { _, state in
             if let state { retainedMotionState = state }
         }
+        .task(id: model.iconFollower.moment) { await model.iconFollower.follow(model.iconFollower.moment) }
         .task(id: model.motionState?.releasedAt) {
             guard model.motionState?.returnsToSource == true else { return }
             try? await Task.sleep(for: .seconds(reduceMotion ? 0 : BrowserPeekPace.chosen.settlingDuration))

@@ -895,7 +895,8 @@ final class MobileBrowserPage: NSObject {
     }
 
     private func refreshFavicon() {
-        guard navigationContext?.iconMode.followsPage == true,
+        // A page without a tab, such as a Peek's, always wears its site's icon.
+        guard navigationContext?.iconMode.followsPage != false,
             webView.url != nil
         else { return }
         faviconSession.refresh()
