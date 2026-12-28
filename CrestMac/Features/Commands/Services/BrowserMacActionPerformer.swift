@@ -48,7 +48,8 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     /// The Space `id` names, or else the one the window shows, unless a lock
     /// keeps it.
     func unlockedSpace(_ id: UUID?) -> SpaceModel? {
-        guard let space = id.flatMap { browser.spaceModel($0) } ?? browser.shownSpace, !spaceAccess.isLocked(space) else {
+        guard let space = id.flatMap { browser.spaceModel($0) } ?? browser.shownSpace, !spaceAccess.isLocked(space)
+        else {
             return nil
         }
         return space
