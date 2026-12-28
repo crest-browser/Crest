@@ -59,6 +59,38 @@ final class BrowserPlatformCommandPaletteFieldTests: XCTestCase {
         XCTAssertEqual(model.query, "dunnart")
     }
 
+    func testDeleteInAnEmptyFieldLeavesTheScopeOnlyOnceTheTextIsGone() async throws {
+        let (field, model, coordinator) = try makeField()
+        field.insertText("@tabs a")
+        await model.waitForPendingResults()
+        withExtendedLifetime(coordinator) {}
+        XCTAssertNotNil(model.activeScope)
+        XCTAssertEqual(field.text, "a")
+
+        field.deleteBackward()
+        XCTAssertEqual(field.text, "")
+        XCTAssertNotNil(model.activeScope)
+
+        field.deleteBackward()
+        XCTAssertNil(model.activeScope)
+    }
+
+    func testATypedTabRunsTheTabChainAndPastedTextWithATabIsKept() async throws {
+        let (field, model, coordinator) = try makeField()
+        field.insertText("@tabs")
+        await model.waitForPendingResults()
+        withExtendedLifetime(coordinator) {}
+        let end = NSRange(location: 5, length: 0)
+
+        XCTAssertTrue(coordinator.textField(field, shouldChangeCharactersIn: end, replacementString: "a\tb"))
+        XCTAssertNil(model.activeScope)
+        XCTAssertFalse(coordinator.textField(field, shouldChangeCharactersIn: end, replacementString: "\t"))
+        await model.waitForPendingResults()
+
+        XCTAssertNotNil(model.activeScope)
+        XCTAssertEqual(field.text, "")
+    }
+
     /// A field with the keyboard, in a window, over a palette with one tab.
     private func makeField() throws -> (Field.CompletionField, BrowserCommandPaletteModel, Field.Coordinator) {
         let tab = TabState.Seed(title: "Example", url: URL(string: "https://example.com/path"), placement: .current)

@@ -157,14 +157,17 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             return false
         }
 
-        /// Delete in an empty field leaves the site search or scope.
+        /// The screen keyboard's Tab types a tab, which runs the palette's Tab
+        /// chain as a hardware keyboard's Tab does.
         func textField(
             _ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String
         )
             -> Bool
         {
-            guard string.isEmpty, range.length == 0, (textField.text ?? "").isEmpty else { return true }
-            return !model.leaveScope()
+            guard string == "\t", textField.markedTextRange == nil else { return true }
+            model.pressTab()
+            field?.refreshSuffix()
+            return false
         }
 
         /// Replaces the text the palette knows of, and leaves the cursor at the
@@ -246,6 +249,16 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         override func accessibilityActivate() -> Bool {
             reached?()
             return super.accessibilityActivate()
+        }
+
+        /// Delete in an empty field leaves the site search or scope. The text
+        /// system asks the delegate nothing when there is no text to delete.
+        override func deleteBackward() {
+            if !hasText, markedTextRange == nil, model?.leaveScope() == true {
+                refreshSuffix()
+                return
+            }
+            super.deleteBackward()
         }
 
         /// A hardware keyboard's Tab runs the palette's Tab chain, Shift-Tab
