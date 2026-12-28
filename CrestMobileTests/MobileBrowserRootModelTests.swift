@@ -77,7 +77,7 @@ final class MobileBrowserRootModelTests: XCTestCase {
                 XCTAssertTrue(context().perform(command), line: line)
                 let title: String = browser.shownTab?.title ?? "none"
                 let cards: Int = browser.shownCards.count
-                let space: String = browser.shownSpace?.name ?? ""
+                let space: String = String(describing: browser.shownSpace?.id)
                 let page: Bool = fixture.navigation.compactShowsPage
                 print("PROBE", command.name, title, cards, space, model.address, page, tabPreparations, spacePreparations)
                 XCTAssertEqual(model.address, browser.shownTab?.url ?? "", "\(command.name)", line: line)
