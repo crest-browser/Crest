@@ -20,6 +20,14 @@ struct BrowserAgentFailure: Error, Sendable {
         "The person hasn’t allowed agents to run scripts in pages. They can allow it in Crest’s Settings › Agents.")
     static let pinnedOrSaved = Self("Agents may close only open tabs, never pinned or saved ones.")
     static let notEditable = Self("That element isn’t a text field, text area, editable element or menu.")
+    static let noFilePicker = Self(
+        "The page didn’t ask for a file when that element was clicked. Use the uid of its file input, or of the control that opens its file picker."
+    )
+    static let folderPicker = Self("The page asks for a folder there, which agents can’t choose.")
+    static let systemPicker = Self(
+        "The page opens a kind of file picker that agents can’t answer. Ask the person to choose the file.")
+    static let oneFileOnly = Self("The page takes only one file there. Upload the files one at a time.")
+    static let uploadInterrupted = Self("The page changed before it had the files. Take a new snapshot and try again.")
     static let notWebPage = Self(
         "The tab shows a browser or extension page, or a file, which agents can’t use. Open a web page instead.")
     static let tooLarge = Self(

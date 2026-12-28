@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "agents-upload-files",
+      "category": "new",
+      "message": "Agents can give a page files from your Mac where it asks for them, such as a picture for a comment, without a file picker opening. Settings › Agents lists the files they uploaded.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}
