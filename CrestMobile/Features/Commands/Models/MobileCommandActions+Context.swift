@@ -11,7 +11,8 @@ extension MobileCommandActions {
         return CommandContext(
             windowID: performer.browser.windowID, pageID: content.model.selectedPage?.corePage.id,
             layoutDirection: content.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight,
-            pageFacts: content.pageFacts, inFront: content.inFront, fromKeys: false, on: content.turnedOn)
+            pageFacts: content.pageFacts, spaceID: spaceID, inFront: content.inFront, fromKeys: false,
+            on: content.turnedOn)
     }
 }
 

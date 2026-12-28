@@ -122,7 +122,6 @@ export class SidebarMenus {
                 context,
                 tidyIsReady: false,
                 canTidy: false,
-                opensWindows: true,
                 surface: null,
             }),
         );

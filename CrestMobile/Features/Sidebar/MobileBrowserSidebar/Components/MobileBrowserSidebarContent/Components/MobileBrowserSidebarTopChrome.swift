@@ -127,7 +127,7 @@ struct MobileBrowserSidebarTopChrome: View {
             pageActions: selectedPageActions,
             showHistory: { [context = configuration.context] in
                 guard let space = context.browser.shownSpace else { return }
-                context.chromeActions.presentHistory(BrowserSpaceRuntimeAssignment(space: space))
+                context.chromeActions.presentHistory?(BrowserSpaceRuntimeAssignment(space: space))
             }
         )
     }

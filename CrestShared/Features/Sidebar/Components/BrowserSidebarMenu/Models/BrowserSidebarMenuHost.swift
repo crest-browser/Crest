@@ -81,7 +81,7 @@ struct BrowserSidebarMenuHost {
 extension MenuChoice {
     /// The Space the choice moves a tab, folder or selection to, or nil for a
     /// choice that names none.
-    fileprivate var destinationSpaceID: UUID? {
+    var destinationSpaceID: UUID? {
         switch self {
         case .folderToSpaceChoice(let choice): choice.destinationSpaceID
         case .selectionToSpaceChoice(let choice): choice.destinationSpaceID

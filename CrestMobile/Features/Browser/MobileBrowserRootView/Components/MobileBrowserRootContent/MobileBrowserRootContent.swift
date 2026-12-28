@@ -175,6 +175,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .focusedSceneValue(\.mobileCommands, commands)
         .environment(\.mobileCommands, commands)
+        .environment(\.browserCommandRunner, commands)
         .background {
             if let shortcuts { MobileAlternateKeys(shortcuts: shortcuts, commands: commands) }
         }

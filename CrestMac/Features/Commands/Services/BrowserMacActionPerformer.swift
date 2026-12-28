@@ -315,5 +315,6 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 // The iPhone and iPad have these.
 extension BrowserMacActionPerformer {
     func addPageToHomeScreen(_ value: AddPageToHomeScreen) { neverAsked(value) }
+    func closePrivateBrowsing(_ value: ClosePrivateBrowsing) { neverAsked(value) }
     func hideCompactToolbar(_ value: HideCompactToolbar) { neverAsked(value) }
 }

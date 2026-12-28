@@ -8,7 +8,6 @@ struct SpaceSidebarContent: View {
     let spaceAccess: BrowserSpaceAccessController
     let capabilities: BrowserInteractionCapabilities
     let openNewTab: () -> Void
-    let showHistory: () -> Void
     let commandSurfaceNamespace: Namespace.ID
     let tabPromotionNamespace: Namespace.ID
     let editSpace: () -> Void
@@ -117,8 +116,6 @@ struct SpaceSidebarContent: View {
                 isSavedTabsExpanded: savedTabsExpansionBinding,
                 toggleSavedTabs: toggleSavedTabs,
                 openNewTab: openNewTab,
-                beginCreatingFolder: beginCreatingFolder,
-                showHistory: showHistory,
                 tabPromotionNamespace: tabPromotionNamespace,
                 editSpace: editSpace,
                 createSpace: createSpace
@@ -210,18 +207,6 @@ struct SpaceSidebarContent: View {
         } else {
             shownSurface = nil
         }
-    }
-
-    private func beginCreatingFolder() {
-        guard isCurrentAndUnlocked,
-            let folderID = browser.addFolder(matching: assignment)
-        else { return }
-        browser.setSavedTabsExpanded(true, matching: assignment)
-        sidebarInteraction.editingFolderRequest = BrowserFolderRuntimeAssignment(
-            folderID: folderID,
-            spaceID: assignment.spaceID,
-            profileID: assignment.profileID
-        )
     }
 
     private var savedTabsExpansionBinding: Binding<Bool> {
