@@ -1790,7 +1790,7 @@ button.settings-icon-button:hover {
 }
 
 /* The moving selection passes between a tile's surface and its icon. */
-.pinned-tile > .tab-icon {
+.pinned-tile > .tab-icon-stage {
     position: relative;
     z-index: 1;
 }
@@ -2390,7 +2390,7 @@ button.settings-icon-button:hover {
 }
 
 /* A tab whose page isn't loaded, as the Mac's residency dims it. */
-.dim-unloaded .tab-row.unloaded > .tab-icon,
+.dim-unloaded .tab-row.unloaded > .tab-icon-stage .tab-icon,
 .dim-unloaded .tab-row.unloaded > .row-title {
     opacity: var(--crest-opacity-unloaded-tab);
     filter: saturate(0.3);
@@ -2665,7 +2665,7 @@ button.settings-icon-button:hover {
     border-radius: 4px;
 }
 
-:is(.tab-row, .pinned-tile) > img.tab-icon {
+.tab-icon-stage img.tab-icon {
     border-radius: max(
         var(--crest-sidebar-favicon-minimum-radius),
         calc(var(--favicon-size) * var(--crest-sidebar-favicon-radius-ratio))
