@@ -1,0 +1,1 @@
+look launch=CREST_SHOWCASE_SESSION;shot=first;dump=first;tap=space-actions;shot=menu;menu=space;dump=menu
