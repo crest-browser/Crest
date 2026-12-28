@@ -84,10 +84,7 @@ final class BrowserMacExternalOpening {
             let model = application.windowCoordinator.existingModel(for: request.id),
             model.browser.spaceModel(matching: assignment) != nil
         else { return }
-        BrowserCommandActions(
-            browser: model.browser, pages: model.pages, chrome: model.chrome, windows: windows,
-            spaceAccess: application.spaceAccess, targetWindowID: model.id
-        ).openLocalDocuments(urls, in: assignment)
+        if model.pages.openLocalDocuments(urls, in: assignment) { model.chrome.dismissCommandPalette() }
         present(request)
     }
 

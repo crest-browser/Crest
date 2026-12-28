@@ -32,7 +32,7 @@ struct MobileLayoutRow: View {
     let context: MobileLayoutPieceContext
 
     @Environment(\.browserSidebarWidgetRuntime) private var widgets
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
 
     // MARK: - Actions - Drawing
 

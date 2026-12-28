@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "ipad-keyboard-menus-from-core",
+      "category": "improved",
+      "message": "The menus for a hardware keyboard on iPad now have Save Tab, Copy Page Title, Open in Private Browsing and clearing a site's cookies or cache",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

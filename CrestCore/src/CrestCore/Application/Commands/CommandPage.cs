@@ -106,15 +106,20 @@ internal sealed class CommandPage {
         if (SiteAddress is not { } address || WebOriginOf(address) is null) return;
         if (!new UnblockElements(turn.NextId(), address, Engine.Kind).Commit(turn.App)) return;
         turn.Changes.Publish(new FilterListsChanged(turn.App.Filters.States()));
-        turn.App.Filters.AnnounceOnceUpdated(new PlatformActionRequested(turn.WindowId, new ReloadHostPage(page.Id)), Engine.Kind);
+        turn.App.Filters.AnnounceOnceUpdated(turn.Asking(new ReloadHostPage(page.Id)), Engine.Kind);
     }
 
-    /// Erases `category` for this page's site in its profile and requests an
-    /// origin reload. While a locked Space holds the profile it does neither.
+    /// Erases `category` for this page's site in its profile, and once every
+    /// engine has, requests an origin reload and a notice of how it went.
+    /// While a locked Space holds the profile it does none of it.
     internal void ClearSiteData(BrowsingDataCategory category, CommandTurn turn) {
         if (!category.ClearsBySite || SiteHost is not { } host) return;
         var intent = new DeleteSiteData(turn.NextId(), page.ProfileId, turn.Place.IsPrivate, [host], [category]);
-        if (turn.TryCommit(intent, announces: false)) turn.Request(new ReloadHostPageFromOrigin(page.Id));
+        if (!turn.TryCommit(intent, announces: false)) return;
+        turn.App.DataDeletions.AnnounceOnceEnded(intent.RequestId, cleared => [
+            turn.Asking(new ReloadHostPageFromOrigin(page.Id)),
+            turn.Asking(new ShowSiteDataNotice(page.Id, category, cleared))
+        ]);
     }
 
     private static SiteOrigin? WebOriginOf(string address) =>

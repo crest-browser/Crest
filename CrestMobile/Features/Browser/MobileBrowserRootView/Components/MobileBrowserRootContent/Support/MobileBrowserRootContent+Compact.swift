@@ -2,7 +2,7 @@ import SwiftUI
 
 extension MobileBrowserRootContent {
     /// The browser in a narrow window: the tab viewer, with the page over it.
-    func compactSurface(_ commandContext: MobileBrowserCommandContext) -> some View {
+    func compactSurface(_ commands: MobileCommandActions) -> some View {
         MobileCompactBrowserSurface(
             compactShowsPage: navigation.compactShowsPage,
             isPagePresented: compactPagePresentation,
@@ -159,7 +159,7 @@ extension MobileBrowserRootContent {
                     displayHeight: model.windowGeometry.height,
                     allowsColumn: allowsSideColumn,
                     showsStartPage: showsStartPage,
-                    page: { compactDetail(commandContext, beside: $0) },
+                    page: { compactDetail(commands, beside: $0) },
                     tabs: { sideTabs }
                 )
             )
@@ -168,6 +168,7 @@ extension MobileBrowserRootContent {
             // sidebar lives on it too.
             .sheet(isPresented: settingsSheet(overPage: true)) { settingsSheetContent }
             .sheet(item: listSheet(overPage: true)) { listSheetContent($0) }
+            .sheet(item: siteControlsSheet(overPage: true)) { siteControlsSheetContent($0) }
             .modifier(downloadRiskConfirmation(overPage: true))
         )
     }
@@ -175,7 +176,7 @@ extension MobileBrowserRootContent {
     /// The page of a narrow window with its bar, which a phone on its side has
     /// in a column beside the page.
     private func compactDetail(
-        _ commandContext: MobileBrowserCommandContext, beside side: MobileSideWindow?
+        _ commands: MobileCommandActions, beside side: MobileSideWindow?
     ) -> some View {
         let isEdgeToEdge = presentation.usesEdgeToEdgeWebViewport(
             sidebarPresentation: navigation.regularSidebarPresentation)
@@ -188,7 +189,7 @@ extension MobileBrowserRootContent {
             addressFocusRequest: addressFocusRequest,
             isCommandPalettePresented:
                 commandPaletteMode != nil,
-            commands: commandContext.paletteRegistry(shortcuts: shownShortcuts),
+            commands: commands.paletteRegistry(shortcuts: shownShortcuts),
             isCompact: true,
             windowSize: availableRootSize,
             obscuresSystemSafeAreas: isEdgeToEdge,
@@ -210,7 +211,7 @@ extension MobileBrowserRootContent {
             compactTransitionEnded: finishCompactTransition,
             transientBrowsing: transientBrowsing,
             didPromoteTransientPage: model.activateSelectedTab,
-            showHistory: presentHistoryFromCommand,
+            showHistory: { presentation.presentList(.history, in: self) },
             showDownloads: { presentListSheet(.downloads) },
             paletteMode: $commandPaletteMode,
             openLocation: openLocation,
@@ -218,7 +219,7 @@ extension MobileBrowserRootContent {
             togglePageToolbarDock: model.togglePageToolbarDock,
             putPageToolbarAway: model.putPageToolbarAway,
             reopenClosedTab: reopenClosedTab,
-            showArchive: presentArchiveFromCommand,
+            showArchive: { presentation.presentList(.archive, in: self) },
             barWindow: MobileBarContext.Window(
                 bar: model.bar,
                 openLibrary: { presentation.presentList(.library, in: self) },

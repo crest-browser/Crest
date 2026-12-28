@@ -120,7 +120,8 @@ extension MobileBrowserRootContent {
         model.showSwipedTab(tabID)
     }
 
-    func toggleSidebarFromCommand() {
+    /// Shows or hides the sidebar, where the window keeps one.
+    func toggleSidebar() {
         guard !pageHasSideColumn else { return toggleSideTabs() }
         // A layout with no sidebar has none to hide, now or once it has one.
         if !presentation.presentsPageOverTabViewer, let layout = model.windowLayout.current, layout.sidebar == nil {

@@ -34,8 +34,6 @@ struct MobileLayoutPieceContext {
     let selectTab: (UUID) -> Void
     let reopenClosedTab: (UUID, BrowserSpaceRuntimeAssignment) -> Void
     let selectSpace: (UUID) -> Void
-    let toggleSidebar: () -> Void
-    let togglePrivateBrowsing: () -> Void
 
     var browser: BrowserStore { model.browser }
     var pages: MobileBrowserPageStore { model.pages }
@@ -56,7 +54,7 @@ struct MobileLayoutPieceContext {
 
     /// The buttons of a group that show now: all but those that hide while
     /// their command can't run. The editor shows every one.
-    func shownButtons(of group: LayoutPiece, commands: MobileBrowserCommandContext?) -> [LayoutPiece] {
+    func shownButtons(of group: LayoutPiece, commands: MobileCommandActions?) -> [LayoutPiece] {
         guard !isArranging else { return group.buttons }
         return group.buttons.filter { button in
             guard let cell = button.actions?.cells.first, cell.hides, let command = cell.command else { return true }
