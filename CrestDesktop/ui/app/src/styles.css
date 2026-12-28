@@ -334,6 +334,7 @@ button {
         .address-field,
         .pinned-tile,
         .extension-strip,
+        .layout-material,
         .widget-surface,
         .sidebar-more-tabs-bubble,
         .split-card:hover,
@@ -352,7 +353,7 @@ button {
     --fg-secondary: var(--crest-secondary-ink);
 }
 
-.main-chrome :is(.address-field, .pinned-tile, .extension-strip) {
+.main-chrome :is(.address-field, .pinned-tile, .extension-strip, .layout-material) {
     --field: var(--window-material-fill);
 }
 
@@ -1570,7 +1571,7 @@ button.settings-icon-button:hover {
     height: var(--crest-layout-address-field-height);
     padding-inline: var(--crest-layout-address-field-inset);
     border: 0;
-    border-radius: calc(var(--crest-radius-control) + var(--crest-space-extraExtraSmall));
+    border-radius: var(--sidebar-layer-radius, calc(var(--crest-radius-control) + var(--crest-space-extraExtraSmall)));
     background: var(--field);
     color: var(--fg);
 }
@@ -2177,7 +2178,7 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
-:is(.sidebar, .library-panel, .look-preview-window) {
+:is(.browser-window, .sidebar, .library-panel, .look-preview-window, .layout-face) {
     --sidebar-row-height: max(
         var(--crest-sidebar-row-minimum),
         calc(var(--crest-layout-sidebar-row-height) * var(--tab-scale, 1))
