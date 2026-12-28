@@ -22,7 +22,7 @@ struct MobileBrowserSidebarSpaceSurface: View {
         .blur(radius: isLocked ? BrowserSidebarMetrics.lockedSpaceBlurRadius : 0)
         .redacted(reason: isLocked ? .placeholder : [])
         .allowsHitTesting(!isLocked)
-        .accessibilityHidden(isLocked)
+        .lockedSpaceAccessibility(isLocked)
         .overlay {
             if isLocked {
                 BrowserSpaceAccessView(
