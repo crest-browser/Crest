@@ -1,7 +1,6 @@
-arch launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Archive;wait=2;press=Restore Remote launch brief;menu=a;shot=a;tap=Remove from Archive;wait=2;dump=a;shot=b
-hist launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=History;wait=2;press=Open Atlas research summary;menu=a;shot=a;tap=Remove from History;wait=2;dump=a
-all launch=CREST_SHOWCASE_SESSION;tap=library-button;wait=2;dump=open;press=Restore Completed design review;menu=a;shot=a
-down launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;press=Quick Look;menu=a;shot=a;tap=Remove Download;wait=2;dump=a
-file launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;tap=Download Actions;menu=a;shot=a;tap=Quick Look;wait=3;dump=a;shot=b
-share launch=CREST_SHOWCASE_SESSION;hold=library-button,0.3,0.6;tap=Downloads;wait=2;tap=Download Actions;tap=Share…;wait=3;shot=a
-back launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Learn more;wait=6;dump=page;press=browser-back-control;menu=back;shot=a;tap=Example Domain;wait=4;shot=b;press=browser-forward-control;menu=forward;shot=c;tap=Show Full History;wait=3;dump=history;shot=d
+tile launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;dump=open;shot=a;press=Copy Link;menu=a;shot=b;tap=Move Right;wait=1;dump=right;press=Copy Link;menu=b;tap=Remove from Actions;wait=1;dump=removed
+replace launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;press=Copy Link;tap=Replace With;wait=1;menu=a;shot=a;tap=Print…;wait=1;dump=a
+edit launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;press=Copy Link;tap=Edit Actions…;wait=2;dump=a;shot=a
+chip launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;tap=site-control-open-in-space;menu=a;shot=a;tap=Personal;wait=6;dump=a;shot=b
+perm launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;tap=site-control-permissions;wait=1;dump=page;tap=site-permission-camera;menu=camera;shot=a;tap=Block;wait=1;dump=blocked;shot=b;tap=site-permission-popups;menu=popups
+pip launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;tap=site-control-site-settings;wait=1;tap=site-automatic-picture-in-picture;menu=a;shot=a;tap=Block;wait=1;dump=a
