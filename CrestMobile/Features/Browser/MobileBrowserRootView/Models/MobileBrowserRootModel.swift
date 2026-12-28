@@ -102,6 +102,14 @@ extension MobileBrowserRootModel {
     @discardableResult
     func prepareBrowser() async -> Bool {
         guard !hasPreparedBrowser else { return false }
+        // A scene the system readies in the background may end with the app at
+        // any moment, which is no fault of a page.
+        if !browser.isPrivateBrowsing, UIApplication.shared.applicationState != .background {
+            _ = try? browser.core.send(BeginReopeningPages(reopens: true))
+        }
+        defer { browser.reopenTabs() }
+        // The page waits for the content rules, and its address stands meanwhile.
+        if !selectedSpaceIsLocked, let url = browser.shownTab?.url { address = url }
         await pages.prepareContentBlocking()
         hasPreparedBrowser = true
         // Pages opened while the rules compiled were built without them.
@@ -118,7 +126,7 @@ extension MobileBrowserRootModel {
         if startupBehavior.opensNewTab {
             return showDefaultSpaceForNewTab()
         }
-        guard startupBehavior.activatesRestoredTab,
+        guard startupBehavior.activatesRestoredTab || browser.shownTab != nil,
             !navigation.defersPageActivation
         else { return false }
         synchronizeSelection()

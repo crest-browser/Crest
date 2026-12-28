@@ -233,6 +233,11 @@ public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
 /// keeping their tabs, once the Peeks over them agreed to go with them.
 public sealed record UnloadHostTabs(Guid SpaceId, IReadOnlyList<Guid> TabIds) : PlatformAction;
 
+/// Loads the page of the unloaded tab `TabId` of `SpaceId` without showing
+/// it, on a platform that hosts its pages itself, as a launch loads again the
+/// tabs that were loaded when Crest ended.
+public sealed record LoadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
 /// Returns `TabId` in `SpaceId` to its saved address and shows it, on a
 /// platform that hosts its pages itself.
 public sealed record ReturnHostTabToSavedAddress(Guid SpaceId, Guid TabId) : PlatformAction;

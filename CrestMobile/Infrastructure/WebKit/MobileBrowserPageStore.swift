@@ -596,6 +596,13 @@ final class MobileBrowserPageStore:
         return page
     }
 
+    func loadPage(for tab: TabStateModel, in space: SpaceModel) {
+        guard let page = makeResidentPage(for: BrowserPageTab(tab, images: browser.core.state.favicons), in: space)
+        else { return }
+        host.retain(page, for: tab.id)
+        reconcileCredentialAccess()
+    }
+
     /// Hosts `opened`, a page an engine opened by itself that the core
     /// adopted for `tab` in this scene, as the tab's resident page, and
     /// brings the tab forward when `shows`.

@@ -12,6 +12,10 @@ namespace CrestCore.Application;
 /// may differ from its folder's.
 internal sealed record TabGroupRecord(Guid Id, Guid SpaceId, EngineKind Engine, string Title, TabGroupColor Color);
 
+/// A tab of the persistent session whose page was loaded, and the window that
+/// hosted it, which the next launch loads again.
+internal sealed record LoadedTab(Guid WindowId, Guid SpaceId, Guid TabId);
+
 #endregion
 
 /// What the device store holds: every saved window's record, the saved
@@ -50,6 +54,9 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// A launch is reopening its windows' pages, which it does until they
     /// settle or the person agrees to quit.
     public bool ReopeningPages { get; init; }
+
+    /// The tabs loaded now, or still to load again since the launch.
+    public IReadOnlyList<LoadedTab> LoadedTabs { get; init; } = [];
 
     /// The release this device launched last, or null before a release that
     /// keeps it launched here.

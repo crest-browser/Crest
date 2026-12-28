@@ -60,6 +60,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// device whose core keeps none there.
     internal TabHistories? Histories { get; } = historyFolder is null ? null : new(historyFolder, device);
 
+    /// The tabs a launch loads again.
+    internal TabReopening Reopening { get; } = new(device);
+
     /// The device whose workspaces and windows the pages belong to, and whose
     /// site choices pick their engines.
     internal Device Device => device;
