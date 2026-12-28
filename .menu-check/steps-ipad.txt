@@ -1,1 +1,2 @@
-actions launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;tap=Space Actions;menu=a;shot=a;tap=Edit Crest…;wait=2;shot=c;tap=Space Actions;tap=New Sub-Space;wait=2;dump=sub;shot=b;tap=Space Actions;menu=b
+more launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;tap=Space Actions;tap=Rename;wait=2;dump=rename;shot=a
+lock launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;tap=Space Actions;tap=Lock Space;wait=3;dump=lock;shot=a

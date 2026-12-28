@@ -1,1 +1,2 @@
-
+more launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;press=Personal;tap=Rename;wait=2;dump=rename;shot=a
+lock launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;press=Personal;tap=Lock Space;wait=3;dump=lock;shot=a;press=Personal;menu=locked;shot=b
