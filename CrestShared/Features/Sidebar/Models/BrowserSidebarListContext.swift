@@ -81,6 +81,12 @@ struct BrowserSidebarListContext {
         pageAccess.isSharingTab(runtimeAssignment(of: tabID))
     }
 
+    /// The Peek the tab shows on its icon in this window: an open one, or one
+    /// whose icon is still leaving. Reading it observes the window's Peeks.
+    @MainActor func tabPeek(of tabID: UUID) -> BrowserTabPeek? {
+        pageAccess.tabPeek(runtimeAssignment(of: tabID))
+    }
+
     /// Whether the tab's page takes part in tab sharing: shared by another
     /// page, or sharing another tab with the site it shows.
     @MainActor func takesPartInTabSharing(_ tabID: UUID) -> Bool {

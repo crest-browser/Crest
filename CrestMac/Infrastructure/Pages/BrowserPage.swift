@@ -1402,7 +1402,8 @@ final class BrowserPage: NSObject {
     // MARK: - Actions - Title and favicon
 
     func refreshFavicon() {
-        guard navigationContext?.iconMode.followsPage == true, pageEngine.currentURL != nil else { return }
+        // A page without a tab, such as a Peek's, always wears its site's icon.
+        guard navigationContext?.iconMode.followsPage != false, pageEngine.currentURL != nil else { return }
         if let faviconSession {
             faviconSession.refresh()
         } else {
