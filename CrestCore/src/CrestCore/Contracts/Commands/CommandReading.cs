@@ -28,8 +28,9 @@ public sealed record CommandReadings(CommandContext Context) : Query<IReadOnlyLi
     /// Reads each offered command against the place as it stands.
     internal override IReadOnlyList<CommandReading> Answer(CrestApp app) {
         var place = new CommandPlace(app, Context);
+        var offered = app.RegisteredEngines().Offered;
         return [.. BrowserCommand.All
-            .Where(command => command.IsOffered(app.Device.Platform, app.RegisteredEngines().Offered.Contains))
+            .Where(command => command.IsOffered(app.Device.Platform, offered.Contains))
             .Select(command => place.Reading(new CommandCall(command)))];
     }
 
