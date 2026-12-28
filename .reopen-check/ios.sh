@@ -10,6 +10,7 @@ launch() { : > web.log; SIMCTL_CHILD_CREST_ISOLATED_SESSION=1 SIMCTL_CHILD_CREST
 rows() { data=$(xcrun simctl get_app_container "$dev" "$bundle" data); f=$(find "$data" -name device.sqlite -path "*Isolated*" -not -path "*recovery*" | head -1); echo "$f"; sqlite3 "$f" "select count(*) from device_loaded_tab; select reopening_pages from device_launch"; }
 check() {
   dev=$(xcrun simctl create "$1" "$2" "$runtime"); xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl install "$dev" "$app"
+  xcrun simctl spawn "$dev" defaults write com.apple.launchservices.schemeapproval 'com.apple.CoreSimulator.CoreSimulatorBridge-->crest' "$bundle"
   echo "== $1: open three links"
   launch; sleep 15; shot "$1-first"
   for n in first second third; do link "$1-$n"; sleep 6; [ $n = first ] && shot "$1-link"; done; cat web.log; shot "$1-loaded"; rows
