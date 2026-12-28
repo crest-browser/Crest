@@ -3216,10 +3216,19 @@ index d98f391b..d10c85df 100644
          } label: {
              Label("Space Actions", systemImage: "ellipsis")
 diff --git a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift
-index e681695c..79f01c02 100644
+index e681695c..839acd02 100644
 --- a/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift
 +++ b/CrestMobile/Features/Settings/MobileBrowserSettingsView/Components/MobileSpaceSettingsView/MobileSpaceSettingsView.swift
-@@ -52,9 +52,7 @@ struct MobileSpaceSettingsView: View {
+@@ -13,6 +13,8 @@ struct MobileSpaceSettingsView: View {
+     @State private var editorSection = BrowserSpaceEditorSection.appearance
+     @State private var editingAppearanceSpace: SpaceModel?
+     @State private var forgeStep = CrestStudioStep.shape
++    /// Whether the look's page puts the Space's name into editing as it shows.
++    @State private var requestsRename = false
+     @State private var pendingGroupChange: BrowserSpaceGroupChange?
+     @State private var pendingDeletion: BrowserSpaceDeletionRequest?
+     @State private var downloads = BrowserSpaceDownloadSettingsModel()
+@@ -52,9 +54,7 @@ struct MobileSpaceSettingsView: View {
              MobileSpaceSelectionSection(
                  browser: browser,
                  selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
@@ -3230,7 +3239,7 @@ index e681695c..79f01c02 100644
              )
  
              if let space, !browser.isPrivateBrowsing {
-@@ -86,9 +84,7 @@ struct MobileSpaceSettingsView: View {
+@@ -86,9 +86,7 @@ struct MobileSpaceSettingsView: View {
                  browser: browser,
                  selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
                  section: $editorSection,
@@ -3241,7 +3250,16 @@ index e681695c..79f01c02 100644
              if let space, !browser.isPrivateBrowsing {
                  groupCrestRow(for: space)
                      .frame(maxWidth: .infinity, alignment: .leading)
-@@ -132,9 +128,28 @@ struct MobileSpaceSettingsView: View {
+@@ -105,7 +103,7 @@ struct MobileSpaceSettingsView: View {
+                             BrowserCrestForge(
+                                 branding: browser.spaceBrandingBinding(in: space),
+                                 symbol: browser.spaceSymbolBinding(in: space), step: $forgeStep,
+-                                name: browser.spaceNameBinding(in: space))
++                                name: browser.spaceNameBinding(in: space), requestsRename: $requestsRename)
+                         case .settings:
+                             Form {
+                                 detailSections(for: space)
+@@ -132,9 +130,33 @@ struct MobileSpaceSettingsView: View {
      /// edit, start a Sub-Space and, from each crest's menu, change the group.
      private func groupCrestRow(for space: SpaceModel) -> some View {
          BrowserSpaceGroupCrestRow(
@@ -3256,10 +3274,15 @@ index e681695c..79f01c02 100644
 +    /// settings.
 +    private var menuFollower: BrowserSpaceMenuFollower {
 +        BrowserSpaceMenuFollower(
-+            browser: browser, spaceAccess: spaceAccess, rename: editAppearance(of:),
-+            editAppearance: editAppearance(of:),
++            browser: browser, spaceAccess: spaceAccess, rename: rename, editAppearance: editAppearance(of:),
 +            showAddedSubSpace: { selectEditedSpace($0) }, requestGroupChange: { pendingGroupChange = $0 },
 +            requestDeletion: { pendingDeletion = $0 })
++    }
++
++    /// Edits the name of the Space `id`, which its look's page shows.
++    private func rename(_ id: UUID) {
++        editAppearance(of: id)
++        requestsRename = true
 +    }
 +
 +    /// Edits the look of the Space `id`, over which its name is typed too.
@@ -3273,6 +3296,16 @@ index e681695c..79f01c02 100644
      }
  
      /// Starts a Sub-Space after `spaceID`, in its group, and edits it.
+@@ -172,7 +194,8 @@ struct MobileSpaceSettingsView: View {
+             BrowserCrestForge(
+                 branding: browser.spaceBrandingBinding(in: currentSpace),
+                 symbol: browser.spaceSymbolBinding(in: currentSpace), step: $forgeStep,
+-                name: browser.spaceNameBinding(in: currentSpace), listsSteps: horizontalSizeClass == .compact)
++                name: browser.spaceNameBinding(in: currentSpace), requestsRename: $requestsRename,
++                listsSteps: horizontalSizeClass == .compact)
+         }
+     }
+ 
 diff --git a/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift b/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
 index ccfa86f8..33d19597 100644
 --- a/CrestMobile/Features/Sidebar/Components/BrowserSidebarNavigationControls/BrowserPlatformNavigationHistoryMenuModifier.swift
@@ -5121,6 +5154,53 @@ index c0e78450..a5527833 100644
              } label: {
                  HStack(spacing: 4) {
                      selection
+diff --git a/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForge.swift b/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForge.swift
+index f43adf9c..7b1a8741 100644
+--- a/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForge.swift
++++ b/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForge.swift
+@@ -15,6 +15,8 @@ struct BrowserCrestForge: View {
+     @Binding var step: CrestStudioStep
+     /// The Space's name, for a page that doesn't already let a person edit it.
+     var name: Binding<String>? = nil
++    /// Set to put that name into editing, which clears it.
++    var requestsRename: Binding<Bool> = .constant(false)
+     /// Whether More Customization lists the crest's parts, each opening on a
+     /// page of its own, in place of the step bar: a phone has no room for six
+     /// segments.
+@@ -178,6 +180,7 @@ struct BrowserCrestForge: View {
+     private var stageHeader: some View {
+         BrowserCrestForgeStage(
+             branding: $branding, symbol: symbol, showsCrestColors: showsMore || !showsStepBar, name: name,
++            requestsRename: requestsRename,
+             canUndo: !history.isEmpty, shuffle: shuffle, undo: undo,
+             openStep: { opened in
+                 step = opened
+diff --git a/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForgeStage.swift b/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForgeStage.swift
+index e484a1f1..02720faa 100644
+--- a/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForgeStage.swift
++++ b/CrestShared/Features/Spaces/Components/Forge/BrowserCrestForgeStage.swift
+@@ -13,6 +13,8 @@ struct BrowserCrestForgeStage: View {
+     /// The Space's name, which the stage lets a person edit where nothing
+     /// else on the page does.
+     var name: Binding<String>? = nil
++    /// Set to put that name into editing, which clears it.
++    var requestsRename: Binding<Bool> = .constant(false)
+     let canUndo: Bool
+     let shuffle: () -> Void
+     let undo: () -> Void
+@@ -108,8 +110,10 @@ struct BrowserCrestForgeStage: View {
+     /// carry it.
+     @ViewBuilder private var nameField: some View {
+         if let name {
+-            BrowserInlineSpaceName(name: name, size: 20, titleFont: .title3.weight(.semibold))
+-                .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
++            BrowserInlineSpaceName(
++                name: name, size: 20, titleFont: .title3.weight(.semibold), requestsEditing: requestsRename
++            )
++            .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
+         }
+     }
+ 
 diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift
 index e8772b8d..38c63ed6 100644
 --- a/CrestShared/Features/TransientBrowsing/Components/BrowserPeekActionBar/BrowserPeekActionBar.swift
