@@ -15,7 +15,7 @@ jobs:
   build-mac:
     name: Build the Mac app
     if: inputs.build_run == '' && inputs.only != 'ios'
-    runs-on: xcode-27
+    runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,7 +38,7 @@ jobs:
   build-ios:
     name: Build the iPhone and iPad app
     if: inputs.build_run == '' && inputs.only != 'mac'
-    runs-on: xcode-27
+    runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
