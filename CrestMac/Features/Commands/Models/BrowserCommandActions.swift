@@ -112,9 +112,17 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// left on screen when `showsPage`.
     func performThroughCore(_ command: BrowserCommand, showsPage: Bool) {
         let shown = browser.sessionRevision
-        let asked = browser.perform(
-            command, inFront: inFront, direction: layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight,
-            fromKeys: fromKeys)
+        let direction: InterfaceLayoutDirection = layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
+        let page = command.actsOnPage ? commandPage : nil
+        // The core steps through the history it was last told of.
+        page?.refreshNavigationState()
+        let asked =
+            if let quickWindowPage {
+                browser.perform(command, onlyOn: quickWindowPage.corePage.id, direction: direction, fromKeys: fromKeys)
+            } else {
+                browser.perform(
+                    command, on: page?.corePage.id, inFront: inFront, direction: direction, fromKeys: fromKeys)
+            }
         for action in asked { answer(action) }
         guard showsPage, browser.sessionRevision != shown else { return }
         pages.reconcile()
@@ -667,12 +675,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     // MARK: - Spaces
-
-    /// Lays every Space out over the window as the Space manager, or closes
-    /// it while it shows.
-    func showSpaceManager() {
-        browser.presentSpaceManager(!browser.showsSpaceManager)
-    }
 
     func toggleLayoutEditor() {
         if browser.showsSpaceManager { browser.presentSpaceManager(false) }

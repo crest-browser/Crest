@@ -53,8 +53,6 @@ extension MobileBrowserRootModel {
             openNewTab: openNewTab,
             togglePrivateBrowsing: togglePrivateBrowsing,
             openLocation: openLocation,
-            goBack: { pageActions?.goBack() },
-            goForward: { pageActions?.goForward() },
             reloadOrStop: { pageActions?.reloadOrStop() },
             stopLoading: { pageActions?.stopLoading() },
             reloadFromOrigin: { pageActions?.reloadFromOrigin() },
@@ -65,7 +63,9 @@ extension MobileBrowserRootModel {
                 self.canMoveFocusedSplitCard(by: side.memberOffset(layoutDirection: layoutDirection))
             },
             runInCore: { command, followUp in
-                self.run(command, then: followUp, preparation: preparation, layoutDirection: layoutDirection)
+                self.run(
+                    command, on: command.actsOnPage ? pageActions?.activePage : nil, then: followUp,
+                    preparation: preparation, layoutDirection: layoutDirection)
             },
             toggleReaderMode: { pageActions?.toggleReaderMode() },
             setTranslationToolbarVisible: { visible in
@@ -114,15 +114,19 @@ extension MobileBrowserRootModel {
         )
     }
 
-    /// Runs `command` in the core and shows what it left the window on. The
-    /// core asks the window for nothing here: a command that would close a
-    /// window's last tab is off, since a scene on iPhone and iPad closes itself.
+    /// Runs `command` in the core, on `page` where it acts on one, and shows
+    /// what it left the window on. The core asks the window for nothing here:
+    /// a command that would close a window's last tab is off, since a scene on
+    /// iPhone and iPad closes itself.
     private func run(
-        _ command: BrowserCommand, then followUp: MobileCommandFollowUp, preparation: MobileCommandPreparation,
-        layoutDirection: LayoutDirection
+        _ command: BrowserCommand, on page: MobileBrowserPage?, then followUp: MobileCommandFollowUp,
+        preparation: MobileCommandPreparation, layoutDirection: LayoutDirection
     ) {
+        // The core steps through the history it was last told of.
+        page?.refreshNavigationState()
         _ = browser.perform(
-            command, inFront: [], direction: layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight,
+            command, on: page?.corePage.id, inFront: [],
+            direction: layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight,
             fromKeys: false)
         followUp.run(self, preparation, command)
     }

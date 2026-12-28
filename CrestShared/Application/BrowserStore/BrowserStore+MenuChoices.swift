@@ -24,14 +24,16 @@ extension BrowserStore {
     }
 
     /// Runs `command` in this window through the core, behind what `inFront`
-    /// says stands over its tab. `fromKeys` says a person pressed keys for it.
+    /// says stands over its tab, on the page `pageID` names where it acts on
+    /// one. `fromKeys` says a person pressed keys for it.
     /// Answers what the core asked of the platform before this returned; one
     /// that closes tabs goes on later once their pages answered.
     func perform(
-        _ command: BrowserCommand, inFront: [CommandFront], direction: InterfaceLayoutDirection, fromKeys: Bool
+        _ command: BrowserCommand, on pageID: UUID? = nil, inFront: [CommandFront],
+        direction: InterfaceLayoutDirection, fromKeys: Bool
     ) -> [PlatformAction] {
         let context = CommandContext(
-            windowID: windowID, pageID: nil, layoutDirection: direction, pageFacts: nil, inFront: inFront,
+            windowID: windowID, pageID: pageID, layoutDirection: direction, pageFacts: nil, inFront: inFront,
             fromKeys: fromKeys)
         let shown = window
         let origin = selectedSpaceID
@@ -39,6 +41,16 @@ extension BrowserStore {
         if window != shown { showsAnew() }
         if selectedSpaceID != origin { followSpaceMove(from: origin, direction: command.spaceDirection) }
         return actions
+    }
+
+    /// Runs `command` through the core on the page `pageID` names alone, which
+    /// a window with no tabs of its own shows, such as a Quick Window.
+    func perform(
+        _ command: BrowserCommand, onlyOn pageID: UUID, direction: InterfaceLayoutDirection, fromKeys: Bool
+    ) -> [PlatformAction] {
+        let context = CommandContext(
+            windowID: nil, pageID: pageID, layoutDirection: direction, pageFacts: nil, fromKeys: fromKeys)
+        return run(PerformCommand(command: command, context: context), in: nil)
     }
 
     /// Runs `intent`, a row or a command chosen in `space`, and prepares the

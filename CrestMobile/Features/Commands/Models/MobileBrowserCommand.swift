@@ -13,8 +13,10 @@ struct MobileBrowserCommand {
     static let closeTabOrWindow = MobileBrowserCommand(
         throughCore: .closeTabOrWindow, menuTitle: { _ in "Close Tab" },
         isEnabled: { context, _ in context.canDismissSelectedTab })
-    static let back = MobileBrowserCommand(.back, isEnabled: { $0.canGoBack }, run: { $0.goBack() })
-    static let forward = MobileBrowserCommand(.forward, isEnabled: { $0.canGoForward }, run: { $0.goForward() })
+    static let back = MobileBrowserCommand(
+        throughCore: .back, then: .keepsView, isEnabled: { context, _ in context.canGoBack })
+    static let forward = MobileBrowserCommand(
+        throughCore: .forward, then: .keepsView, isEnabled: { context, _ in context.canGoForward })
     static let reloadPage = MobileBrowserCommand(
         .reloadPage, isEnabled: { $0.hasActivePage }, run: { $0.reloadOrStop() })
     static let stopLoading = MobileBrowserCommand(.stopLoading, isEnabled: { $0.isLoading }, run: { $0.stopLoading() })

@@ -35,8 +35,6 @@ struct MobileBrowserCommandContext {
     let openNewTab: () -> Void
     let togglePrivateBrowsing: () -> Void
     let openLocation: () -> Void
-    let goBack: () -> Void
-    let goForward: () -> Void
     let reloadOrStop: () -> Void
     let stopLoading: () -> Void
     let reloadFromOrigin: () -> Void

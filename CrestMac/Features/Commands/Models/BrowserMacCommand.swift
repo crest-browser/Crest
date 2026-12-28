@@ -31,11 +31,9 @@ struct BrowserMacCommand {
     static let closeWindow = BrowserMacCommand(
         .closeWindow, withoutWindow: .closesShellWindow, run: { $0.closeKeyWindow() })
     static let back = BrowserMacCommand(
-        .back, isAvailable: { $0.commandPage?.live.canGoBack == true },
-        run: { $0.commandPage?.goBack() })
+        throughCore: .back, showsPage: false, isAvailable: { $0.commandPage?.live.canGoBack == true })
     static let forward = BrowserMacCommand(
-        .forward, isAvailable: { $0.commandPage?.live.canGoForward == true },
-        run: { $0.commandPage?.goForward() })
+        throughCore: .forward, showsPage: false, isAvailable: { $0.commandPage?.live.canGoForward == true })
     static let reloadPage = BrowserMacCommand(.reloadPage) { $0.reload(.standard) }
     static let stopLoading = BrowserMacCommand(
         .stopLoading, isAvailable: { $0.commandPage?.live.isLoading == true },
@@ -155,7 +153,7 @@ struct BrowserMacCommand {
         isAvailable: { $0.canCollapseAllFolders })
     static let showHistory = BrowserMacCommand(
         .showHistory, isOn: { $0.showsUtility(.history) }, run: { $0.chrome.toggleUtility(.history) })
-    static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
+    static let showSpaces = BrowserMacCommand(throughCore: .showSpaces, showsPage: false)
     static let customizeLayout = BrowserMacCommand(
         .customizeLayout, isOn: { $0.chrome.layoutEditor != nil },
         withoutWindow: .always { $0.actionsBringingBrowserWindowForward()?.toggleLayoutEditor() },
