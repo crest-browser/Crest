@@ -1,2 +1,4 @@
-list launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;dump=open;shot=a;press=Personal;menu=a;shot=b;tap=Edit Crest…;wait=2;dump=crest;shot=c
-actions launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=space-settings-actions;menu=a;shot=a;tap=New Sub-Space;wait=2;dump=sub;shot=b;tap=space-settings-actions;menu=b
+tile launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;dump=open;shot=a;press=Copy Link;menu=a;shot=b;tap=Move Right;wait=1;dump=right;press=Copy Link;menu=b;tap=Remove from Actions;wait=1;dump=removed
+replace launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;press=Copy Link;tap=Replace With;wait=1;menu=a;shot=a;tap=Print…;wait=1;dump=a
+chip launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;tap=site-control-open-in-space;menu=a;shot=a;tap=Personal;wait=6;dump=a;shot=b
+edit launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=Site Controls;wait=2;press=Copy Link;tap=Edit Actions…;wait=2;dump=a;shot=a

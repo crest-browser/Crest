@@ -621,6 +621,30 @@ index ba003768..cb8b3729 100644
      /// Requests opening or toggling the web inspector on `panel` for the shown
      /// page.
      private static void ShowInspector(CommandTurn turn, InspectorPanel panel) {
+diff --git a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs
+index d8b7b04c..01d818eb 100644
+--- a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs
++++ b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlLabel.cs
+@@ -78,6 +78,10 @@ public sealed class SiteControlLabel {
+     public static readonly SiteControlLabel Downloads = new(name: "downloads", text: "Downloads");
+     public static readonly SiteControlLabel MoreActions = new(name: "moreActions", text: "More Actions");
+     public static readonly SiteControlLabel EditActions = new(name: "editActions", text: "Edit Actions");
++
++    /// The menu row that opens the actions editor, whose page `EditActions` names.
++    public static readonly SiteControlLabel OpenActionsEditor = new(name: "openActionsEditor", text: "Edit Actions…");
++
+     public static readonly SiteControlLabel ResetActions = new(name: "resetActions", text: "Reset to Default");
+     public static readonly SiteControlLabel SavedOnDevice = new(name: "savedOnDevice", text: "Saved on this device.");
+     public static readonly SiteControlLabel ShowAllDownloads = new(name: "showAllDownloads", text: "Show All Downloads");
+@@ -137,7 +141,7 @@ public sealed class SiteControlLabel {
+         Controls, Permissions, PermissionSelection, Blocking, TurnOffBlocking, TurnOnBlocking, ReviewCertificate, Certificate,
+         ConnectionSecure, ConnectionNotSecure, ConnectionUnconfirmed, InstallExtension, Allow, AllowPopups, AllowPopupsHint, NoticeAndControls,
+         Extensions, ManageExtensions, NoExtensionActions, PinExtension, UnpinExtension, PermissionWaiting, Connection, SiteData, Downloads, MoreActions,
+-        EditActions, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
++        EditActions, OpenActionsEditor, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
+         OpenInAnotherSpace, Zoom, PageZoom, Back, SelectSlot, InSlot, PutInSlot, RemoveAction, BlockingLevel, BlockingInSpace, ClearsSignIn,
+         Actions, Edit, EditTopActions, EditActionsHint, SpaceChip, MoveLeft, MoveRight, RemoveFromActions, ReplaceWith,
+         Custom, HiddenByYou, BlockedOn, AllowedOn, Allowed, Blocked, Done, OffForSite, OffInSpace, OnThisPage,
 diff --git a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlNavigation.cs b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlNavigation.cs
 index 99e1ef16..61d72484 100644
 --- a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlNavigation.cs
@@ -634,6 +658,19 @@ index 99e1ef16..61d72484 100644
              .Select(action => ReadAction(action, place, shortcuts)).ToArray();
          var more = offered.Where(row => !top.Contains(row.Action)).ToArray();
          var editor = Sections(offered);
+diff --git a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs
+index 2a13bc2a..7c0e8c22 100644
+--- a/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs
++++ b/CrestCore/src/CrestCore/Contracts/SiteControls/SiteControlSlotEdit.cs
+@@ -21,7 +21,7 @@ public sealed class SiteControlSlotEdit {
+         symbol: "minus.circle", apply: (turn, choice) =>
+             new RemoveSiteControlTopAction(choice.Expected).Apply(turn.App.Device, turn.Turn));
+ 
+-    public static readonly SiteControlSlotEdit Edit = new(name: "edit", label: SiteControlLabel.EditActions,
++    public static readonly SiteControlSlotEdit Edit = new(name: "edit", label: SiteControlLabel.OpenActionsEditor,
+         symbol: "pencil", opensEditor: true, apply: (_, _) => { });
+ 
+     public static readonly SiteControlSlotEdit Reset = new(name: "reset", label: SiteControlLabel.ResetActions,
 diff --git a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs b/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs
 index 9abbe318..d4586f15 100644
 --- a/CrestCore/src/CrestCore/Contracts/Utilities/UtilityEntry.cs
@@ -2686,6 +2723,62 @@ index 00000000..eab1e395
 +        _ = try? send(ChooseMenuEntry(choice: choice, context: context, surface: nil))
 +    }
 +}
+diff --git a/CrestShared/DesignSystem/Components/CoreMenu/CoreMenuRows.swift b/CrestShared/DesignSystem/Components/CoreMenu/CoreMenuRows.swift
+index 775f71dc..a0dd771c 100644
+--- a/CrestShared/DesignSystem/Components/CoreMenu/CoreMenuRows.swift
++++ b/CrestShared/DesignSystem/Components/CoreMenu/CoreMenuRows.swift
+@@ -15,10 +15,50 @@ struct CoreMenuRows: View {
+ 
+     var body: some View {
+         // Rows have no identity of their own: an answer is drawn whole, in the core's order.
++        ForEach(Array(CoreMenuSection.sections(of: rows).enumerated()), id: \.offset) { _, section in
++            if let title = section.title {
++                Section(title) { controls(section.rows) }
++            } else {
++                controls(section.rows)
++            }
++        }
++        .crestMenuActionLabelStyle()
++    }
++
++    private func controls(_ rows: [MenuRow]) -> some View {
+         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+             CoreMenuRowControl(row: row, space: space, choose: choose)
+         }
+-        .crestMenuActionLabelStyle()
++    }
++}
++
++/// A run of a menu's rows: those under one heading, or those before the first.
++/// A native menu puts its own divider on both sides of a section with a
++/// heading, so the ones the core lays there are left out.
++private struct CoreMenuSection {
++    // MARK: - Variables
++
++    var title: String?
++    var rows: [MenuRow] = []
++
++    // MARK: - Static Actions
++
++    static func sections(of rows: [MenuRow]) -> [CoreMenuSection] {
++        var sections = [CoreMenuSection()]
++        for row in rows {
++            switch row {
++            case .menuSectionHeaderRow(let header):
++                if case .menuSeparatorRow = sections[sections.count - 1].rows.last {
++                    sections[sections.count - 1].rows.removeLast()
++                }
++                sections.append(CoreMenuSection(title: header.title))
++            case .menuSeparatorRow where sections[sections.count - 1].title != nil:
++                sections.append(CoreMenuSection())
++            default:
++                sections[sections.count - 1].rows.append(row)
++            }
++        }
++        return sections.filter { $0.title != nil || !$0.rows.isEmpty }
+     }
+ }
+ 
 diff --git a/CrestShared/Features/Settings/BrowserSpaceAccessView.swift b/CrestShared/Features/Settings/BrowserSpaceAccessView.swift
 index dfb49744..aaee2ffd 100644
 --- a/CrestShared/Features/Settings/BrowserSpaceAccessView.swift
@@ -4143,6 +4236,22 @@ index 00000000..c5d24cb7
 +      "category": "improved",
 +      "message": "The menu of a download in the Library narrows the list to the website it came from, or leaves that website out.",
 +      "platforms": ["windows", "linux"]
++    }
++  ]
++}
+diff --git a/Documentation/ReleaseNotes/changes/site-controls-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/site-controls-menus-from-the-core.json
+new file mode 100644
+index 00000000..3d702a15
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/site-controls-menus-from-the-core.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "site-controls-menus-from-the-core",
++      "category": "internal",
++      "message": "The menus in Site Controls come from the shared core on every platform.",
++      "platforms": ["mac", "ios"]
 +    }
 +  ]
 +}
