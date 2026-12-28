@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-@Observable @MainActor final class Log { static let shared = Log(); var hits: [String] = []; @ObservationIgnored var menu = ""; func hit(_ s: String) { hits.append(s) } }
+@Observable @MainActor final class Log { static let shared = Log(); var hits: [String] = []; @ObservationIgnored var menu = ""; @ObservationIgnored var validated = 0; func hit(_ s: String) { hits.append(s) } }
 
 final class Delegate: UIResponder, UIApplicationDelegate {
     // H: a hidden item in the main menu. D: key commands on the delegate.
@@ -9,6 +9,11 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         super.buildMenu(with: builder)
         if builder.system == .main, let file = builder.menu(for: .file) { Log.shared.menu = dump(file, 0) }
         guard builder.system == .main else { return }
+        builder.remove(menu: .close); builder.remove(menu: UIMenu.Identifier("com.apple.menu.open"))
+        let left = UIKeyCommand(title: "HL", action: #selector(k(_:)), input: UIKeyCommand.inputLeftArrow, modifierFlags: .command, propertyList: "HL", attributes: .hidden)
+        let bracket = UIKeyCommand(title: "HB", action: #selector(k(_:)), input: "[", modifierFlags: [.command, .shift], propertyList: "HB", attributes: .hidden)
+        let off = UIKeyCommand(title: "OFF", action: #selector(k(_:)), input: "p", modifierFlags: [.command, .shift], propertyList: "OFF", attributes: .hidden)
+        builder.insertChild(UIMenu(title: "", options: .displayInline, children: [left, bracket, off]), atEndOfMenu: .view)
         let command = UIKeyCommand(title: "H", action: #selector(h), input: "h", modifierFlags: [.command, .shift], attributes: .hidden)
         builder.insertChild(UIMenu(title: "", options: .displayInline, children: [command]), atEndOfMenu: .view)
     }
@@ -20,6 +25,11 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         if let m = e as? UIMenu { return "{\(m.identifier.rawValue) \(m.title): " + m.children.map { dump($0, d + 1) }.joined(separator: " / ") + "}" }
         if let c = e as? UICommand { return "\(c.title) [\(c.action)]" }
         return "\(type(of: e)) \(e.title)"
+    }
+    @objc func k(_ c: UICommand) { Log.shared.hit(c.propertyList as? String ?? "?") }
+    override func validate(_ command: UICommand) {
+        super.validate(command)
+        if command.propertyList as? String == "OFF" { command.attributes = [.hidden, .disabled]; Log.shared.validated += 1 }
     }
     @objc func h() { Log.shared.hit("H") }
     @objc func d() { Log.shared.hit("D") }
@@ -39,12 +49,12 @@ struct Root: View {
     var body: some View {
         VStack {
             Text(Log.shared.hits.joined(separator: ",") + ";").accessibilityIdentifier("log")
-            Button("Dump") { UIMenuSystem.main.setNeedsRebuild(); Task { try? await Task.sleep(for: .seconds(1)); Log.shared.hit(Log.shared.menu) } }
+            Button("Dump") { UIMenuSystem.main.setNeedsRebuild(); Task { try? await Task.sleep(for: .seconds(1)); Log.shared.hit(Log.shared.menu + " validated \(Log.shared.validated)") } }
             TextField("Field", text: $text).accessibilityIdentifier("field")
             Web().accessibilityIdentifier("web")
         }
         // A: as in Crest. LA: Crest's arrow. BR: Crest's bracket.
-        .background { ZStack { Key(name: "A", key: "a"); Key(name: "LA", key: .leftArrow, modifiers: .command); Key(name: "BR", key: "[") }
+        .background { ZStack { Key(name: "A", key: "a"); Key(name: "Z", key: "z") }
             .opacity(0).allowsHitTesting(false).accessibilityHidden(true) }
         .background { Key(name: "B", key: "b").opacity(0).accessibilityHidden(true) }
         .background { Key(name: "C", key: "c").opacity(0).allowsHitTesting(false) }
