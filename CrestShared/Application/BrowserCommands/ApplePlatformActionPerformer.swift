@@ -146,7 +146,8 @@ extension ApplePlatformActionPerformer {
     func offerClearUndo(_ value: OfferClearUndo) {}
     /// `BrowserSidebarInteractionState` scrolls to the row.
     func revealSidebarTab(_ value: RevealSidebarTab) {}
-    /// `BrowserPageOwner.followPutAwayPages` lets the pages go.
+    /// `BrowserPageOwner.followPutAwayPages` lets the pages go and loads them.
+    func loadHostTab(_ value: LoadHostTab) {}
     func unloadHostTabs(_ value: UnloadHostTabs) {}
 }
 

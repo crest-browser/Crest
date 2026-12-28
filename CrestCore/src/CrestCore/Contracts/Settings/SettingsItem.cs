@@ -15,6 +15,11 @@ public sealed class SettingsItem {
     /// What a new window shows first.
     public static readonly SettingsItem StartupBehavior = new(name: "startupBehavior", title: "When Crest opens");
 
+    /// Whether a launch loads again the tabs loaded when Crest ended, and
+    /// returns to the one the person was on.
+    public static readonly SettingsItem ReopensLoadedTabs = new(name: "reopensLoadedTabs", title: "Reopen tabs from last time",
+        accessibilityIdentifier: "reopen-loaded-tabs");
+
     /// Whether a launch opens on a new tab rather than the Start Page.
     public static readonly SettingsItem StartsOnNewTab = new(name: "startsOnNewTab", title: "Start on new tab",
         accessibilityIdentifier: "start-on-new-tab");
@@ -630,7 +635,7 @@ public sealed class SettingsItem {
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
-        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose
+        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs
     ];
 
     #endregion

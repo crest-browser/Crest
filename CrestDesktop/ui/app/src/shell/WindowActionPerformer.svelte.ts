@@ -398,6 +398,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
+    public reloadHostTab(action: Actions.ReloadHostTab): void {
+        this.neverOffered(action);
+    }
+
     // #endregion
 
     // #region Actions - Inline Renaming

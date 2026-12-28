@@ -2132,6 +2132,13 @@ button.settings-icon-button:hover {
    its header, which is shorter than a row by the container's padding and
    spacing (29 for a 40 row), and room under its last row before what follows,
    as measured on the Mac: 7 after a folder or group, 5 after a split. */
+/* The surface round a folder, a group or a split lights up for its header,
+   which draws no hover of its own, as CrestDisclosureButtonStyle. Its buttons
+   still light up. */
+.sidebar-row.folder-row::after {
+    --crest-control-hover: 0;
+}
+
 .sidebar-row.folder-row {
     --folder-padding-bottom: max(
         0px,
