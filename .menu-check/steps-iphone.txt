@@ -1,0 +1,4 @@
+clear-other launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear Other Tabs;shot=a;tap=Undo;dump=a;wait=2;dump=b;shot=b;tap=space-actions;menu=again
+clear-all launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear All Tabs;wait=1;dump=a;shot=a;tap=space-actions;menu=again;shot=b
+reopen launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Reopen Closed Tab;wait=3;dump=a;shot=a
+private launch=CREST_SHOWCASE_SESSION;tap=private-browsing-toggle;wait=2;at=0.915,0.928;wait=2;dump=a;tap=space-actions;menu=private;shot=a;tap=Close Private Tabs;wait=2;dump=b;shot=b

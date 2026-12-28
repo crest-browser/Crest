@@ -1,0 +1,1 @@
+clear-all launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear All Tabs;wait=1;dump=a;shot=a;tap=space-actions;menu=again;shot=b
