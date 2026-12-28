@@ -16,6 +16,7 @@ final class BrowserContentBlockingController {
     var errorDescription: String? { rules.errorDescription }
     /// The compiled rules a Space that blocks content applies, once compiled.
     var balancedRuleLists: [WKContentRuleList]? { rules.balancedRuleLists }
+    var isAwaitingFirstLists: Bool { rules.isAwaitingFirstLists }
 
     // MARK: - Initializers
 

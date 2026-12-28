@@ -124,7 +124,7 @@ extension MobileBrowserRootModel {
         if startupBehavior.opensNewTab {
             return showDefaultSpaceForNewTab()
         }
-        guard startupBehavior.activatesRestoredTab,
+        guard startupBehavior.activatesRestoredTab || browser.shownTab != nil,
             !navigation.defersPageActivation
         else { return false }
         synchronizeSelection()
