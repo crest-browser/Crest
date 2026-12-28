@@ -60,9 +60,15 @@ extension MobileBrowserRootContent {
     /// Shows what `command` left the window on, which showed `shown` before
     /// it. One that picks a tab or a Space brings its page forward even where
     /// the window showed it already, as from the tab viewer. One that moved
-    /// neither leaves the window as it is.
+    /// neither leaves the window as it is, and so does one that put the shown
+    /// tab away from the tab viewer: nobody picked the tab that took its place.
     func follow(_ command: BrowserCommand, from shown: ShownPlace) {
         let now = shownPlace
+        if navigation.defersPageActivation, now.spaceID == shown.spaceID, let tabID = shown.tabID,
+            browser.spaceModel(now.spaceID)?.shownTab(tabID) == nil
+        {
+            return
+        }
         if now.spaceID != shown.spaceID || command.selects == .space {
             model.synchronizePages()
             prepareForSpaceSwitch()
