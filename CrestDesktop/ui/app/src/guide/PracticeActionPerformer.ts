@@ -114,6 +114,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     // #region Actions - Parts the Practice Window Lacks
 
+    public showSiteDataNotice(_action: Actions.ShowSiteDataNotice): void {}
+
     public applyPageZoom(_action: Actions.ApplyPageZoom): void {}
 
     public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}

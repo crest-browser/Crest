@@ -150,6 +150,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         );
     }
 
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
+    }
+
     // #endregion
 
     // #region Actions - Parts a Quick Window Lacks

@@ -236,10 +236,15 @@ public sealed partial class BrowserCommand {
     }
 
     /// Returns a saved or pinned tab that has wandered back to its saved
-    /// address, loading it in the hosted page when one is open.
+    /// address, loading it in the hosted page when one is open. A platform
+    /// that hosts its pages itself does both.
     private static void ReturnSelectedTabToSavedAddress(CommandTurn turn) {
         if (turn.Place.Workspace is not { } workspace || turn.Place.ShownSpace is not { } space
             || turn.Place.ShownTab is not { SavedAddress: { } savedUrl } tab) {
+            return;
+        }
+        if (!turn.App.Device.Platform.Tabs.ManagesTabPageResidency) {
+            turn.Request(new ReturnHostTabToSavedAddress(space.Id, tab.Id));
             return;
         }
         if (!turn.TryCommit(new ReturnToSavedAddress(workspace.WorkspaceId, space.Id, tab.Id), announces: false)) return;

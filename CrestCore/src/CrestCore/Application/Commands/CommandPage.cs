@@ -109,12 +109,18 @@ internal sealed class CommandPage {
         turn.App.Filters.AnnounceOnceUpdated(new PlatformActionRequested(turn.WindowId, new ReloadHostPage(page.Id)), Engine.Kind);
     }
 
-    /// Erases `category` for this page's site in its profile and requests an
-    /// origin reload. While a locked Space holds the profile it does neither.
+    /// Erases `category` for this page's site in its profile, and once every
+    /// engine has, requests an origin reload and a notice of how it went.
+    /// While a locked Space holds the profile it does none of it.
     internal void ClearSiteData(BrowsingDataCategory category, CommandTurn turn) {
         if (!category.ClearsBySite || SiteHost is not { } host) return;
         var intent = new DeleteSiteData(turn.NextId(), page.ProfileId, turn.Place.IsPrivate, [host], [category]);
-        if (turn.TryCommit(intent, announces: false)) turn.Request(new ReloadHostPageFromOrigin(page.Id));
+        if (!turn.TryCommit(intent, announces: false)) return;
+        var windowId = turn.WindowId;
+        turn.App.DataDeletions.AnnounceOnceEnded(intent.RequestId, cleared => [
+            new PlatformActionRequested(windowId, new ReloadHostPageFromOrigin(page.Id)),
+            new PlatformActionRequested(windowId, new ShowSiteDataNotice(page.Id, category, cleared))
+        ]);
     }
 
     private static SiteOrigin? WebOriginOf(string address) =>
