@@ -233,6 +233,16 @@ public sealed class MenuLabel {
 
     public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
 
+    // What a command that turns something on or off does now.
+    public static readonly MenuLabel ShowReader = new(name: "showReader", text: "Show Reader");
+    public static readonly MenuLabel HideReader = new(name: "hideReader", text: "Hide Reader");
+    public static readonly MenuLabel ShowDeveloperToolbar = new(name: "showDeveloperToolbar", text: "Show Developer Toolbar");
+    public static readonly MenuLabel HideDeveloperToolbar = new(name: "hideDeveloperToolbar", text: "Hide Developer Toolbar");
+    public static readonly MenuLabel HideSidebar = new(name: "hideSidebar", text: "Hide Sidebar");
+    public static readonly MenuLabel DockSidebar = new(name: "dockSidebar", text: "Dock Sidebar");
+    public static readonly MenuLabel TurnOffBlockingOn = new(name: "turnOffBlockingOn", text: "Turn Off Blocking on %@");
+    public static readonly MenuLabel TurnOnBlockingOn = new(name: "turnOnBlockingOn", text: "Turn On Blocking on %@");
+
     // What a notice that offers Undo says went to the Archive.
     public static readonly MenuLabel TabsCleared = new(name: "tabsCleared", text: "Tabs Cleared");
     public static readonly MenuLabel TabArchived = new(name: "tabArchived", text: "Tab Archived");
@@ -288,7 +298,8 @@ public sealed class MenuLabel {
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
         OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
-        Select, SelectTabs, Save, Group, Move, Archive, More
+        Select, SelectTabs, Save, Group, Move, Archive, More,
+        ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn
     ];
 
     #endregion

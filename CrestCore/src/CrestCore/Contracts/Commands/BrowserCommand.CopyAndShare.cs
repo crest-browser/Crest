@@ -67,7 +67,7 @@ public sealed partial class BrowserCommand {
         ],
         requiredCapability: EngineCapability.ViewportCapture,
         supportedOn: platform => platform.SupportsPageCapture,
-        needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.ViewportCapture), CommandNeed.Capture],
+        needs: [CommandNeed.Capture], turns: CommandSwitch.Capture,
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         agents: AgentAccess.NotOffered,
         perform: turn => {

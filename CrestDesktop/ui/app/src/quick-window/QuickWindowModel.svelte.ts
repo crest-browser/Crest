@@ -483,6 +483,7 @@ export class QuickWindowModel {
             spaceId: null,
             inFront: [CommandFront.quickWindow],
             fromKeys: false,
+            on: null,
         };
     }
 

@@ -9,10 +9,12 @@ public sealed record CommandCall(BrowserCommand Command);
 /// `IsOn` says whether what the command turns on or off is on, or null for
 /// one that turns nothing. `Obstacle` is why it would do nothing, or null
 /// while it can run, and `ObstacleLasts` when nothing a person does in the
-/// window changes that, as when the page's engine can't do it. `Title` and
-/// `Icon` are there only while the command's own are not right.
-public sealed record CommandReading(CommandCall Call, bool? IsOn, Rejection? Obstacle, bool ObstacleLasts, MenuTitle? Title = null,
-    MenuIcon? Icon = null);
+/// window changes that, as when the page's engine can't do it. `TellsObstacle`
+/// says that asking for it anyway tells the person why, so its keys still
+/// answer. `Title` and `Icon` are there only while the command's own are not
+/// right.
+public sealed record CommandReading(CommandCall Call, bool? IsOn, Rejection? Obstacle, bool ObstacleLasts,
+    bool TellsObstacle = false, MenuTitle? Title = null, MenuIcon? Icon = null);
 
 /// Every command this device offers as it stands in the place `Context` names,
 /// answered together, so one question serves everything a window draws. A
@@ -21,7 +23,7 @@ public sealed record CommandReading(CommandCall Call, bool? IsOn, Rejection? Obs
 [RefreshedBy(typeof(WindowChanged), typeof(WindowClosed), typeof(WorkspaceChanged), typeof(WorkspaceClosed), typeof(SpacesChanged),
     typeof(TabsChanged), typeof(FoldersChanged), typeof(ArchiveChanged), typeof(SpaceSettingsChanged), typeof(SpaceLockChanged),
     typeof(EnginesChanged), typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(PagePreferencesChanged),
-    typeof(SiteZoomChanged), typeof(PageOpened), typeof(PageChanged), typeof(PageRemoved), typeof(TransientPagePromoted))]
+    typeof(SiteZoomChanged), typeof(DeviceLayoutChanged), typeof(PageOpened), typeof(PageChanged), typeof(PageRemoved), typeof(TransientPagePromoted))]
 public sealed record CommandReadings(CommandContext Context) : Query<IReadOnlyList<CommandReading>> {
     #region Actions - Answering
 

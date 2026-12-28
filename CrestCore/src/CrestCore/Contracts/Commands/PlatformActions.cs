@@ -137,6 +137,11 @@ public sealed record ReloadHostPage(Guid PageId) : PlatformAction;
 /// Reloads the host page identified by `PageId`, bypassing cached resources.
 public sealed record ReloadHostPageFromOrigin(Guid PageId) : PlatformAction;
 
+/// Loads the page of the tab `TabId` in `SpaceId` again, which the window
+/// shows without one since it was unloaded. Only a platform that keeps its
+/// tabs' pages itself hears it.
+public sealed record LoadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
 /// Stops loading the host page identified by `PageId`.
 public sealed record StopHostPage(Guid PageId) : PlatformAction;
 

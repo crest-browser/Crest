@@ -7,7 +7,14 @@ namespace CrestCore.Contracts;
 #region Types
 
 /// The presentation and live availability of a command that toggles page state.
-internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool IsActive, bool CanRun);
+internal sealed record CommandPageToggle(MenuLabel Label, string Symbol, bool IsActive, bool CanRun) {
+    #region Variables
+
+    /// What it does now, in English, for the search the core ranks.
+    internal string ActionTitle => Label.Text;
+
+    #endregion
+}
 
 #endregion
 
@@ -269,6 +276,10 @@ public sealed partial class BrowserCommand {
     /// Which way the command steps through Spaces, or null for other commands.
     public AdjacentDirection? SpaceDirection { get; }
 
+    /// What of the window the command turns on or off, or null for one that
+    /// turns nothing only the platform knows of.
+    internal CommandSwitch? Turns { get; }
+
     /// Whether the command can run when no browser window is open or key.
     public bool RunsWithoutWindow { get; }
 
@@ -319,7 +330,7 @@ public sealed partial class BrowserCommand {
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
         string? summary = null, CommandButton? button = null, bool standsInLayout = true, bool repeatsWhileHeld = false,
         IReadOnlyList<ShortcutDefault>? alternates = null, IReadOnlyList<BrowserCommand>? standsFor = null,
-        IReadOnlyList<CommandTag>? tags = null, bool namesSide = false) {
+        IReadOnlyList<CommandTag>? tags = null, bool namesSide = false, CommandSwitch? turns = null) {
         Kind = kind;
         Name = name;
         FormerNames = formerNames ?? [];
@@ -336,6 +347,7 @@ public sealed partial class BrowserCommand {
         DefaultShortcuts = shortcuts ?? [];
         AlternateShortcuts = alternates ?? [];
         NamesSide = namesSide;
+        Turns = turns;
         StandsFor = standsFor ?? [];
         RepeatsWhileHeld = repeatsWhileHeld;
         PaletteRest = paletteRest;
@@ -419,7 +431,7 @@ public sealed partial class BrowserCommand {
     /// What the command is called and drawn with at `place` now, or null for
     /// its own title and symbol.
     internal CommandFace? FaceAt(CommandPlace place) =>
-        ToggleAt(place) is { } toggle ? new(new MenuLiteralTitle(toggle.ActionTitle), toggle.Symbol, toggle.IsActive)
+        ToggleAt(place) is { } toggle ? new(new MenuLabelTitle(toggle.Label), toggle.Symbol, toggle.IsActive)
             : faced?.Invoke(place);
 
     /// The command's live toggle presentation at `place`, when the platform uses it.

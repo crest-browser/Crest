@@ -12,8 +12,9 @@ public sealed record NewFolderTitles(string Folder, string Group);
 /// core names it in English without them. `SpaceId` names the Space it is
 /// asked in, for one other than the window shows; a Space that is gone is no
 /// Space, never another. `InFront` names what stands in front of the tab, in
-/// any order. `FromKeys` says a person pressed keys for it, rather than
-/// picking it in a menu or the palette.
+/// any order, and `On` what the window has turned on, or null where the
+/// platform doesn't say. `FromKeys` says a person pressed keys for it, rather
+/// than picking it in a menu or the palette.
 public sealed record CommandContext(
     Guid? WindowId,
     Guid? PageId,
@@ -23,7 +24,8 @@ public sealed record CommandContext(
     NewFolderTitles? FolderTitles = null,
     Guid? SpaceId = null,
     IReadOnlyList<CommandFront>? InFront = null,
-    bool FromKeys = false);
+    bool FromKeys = false,
+    IReadOnlyList<CommandSwitch>? On = null);
 
 /// Live page and chrome facts owned by the host window that the core does not
 /// store itself, used to judge availability and step page zoom when a command

@@ -582,7 +582,7 @@ public sealed class CommandTurnTests {
         var consoleChanges = device.Send(new PerformSiteControlAction(SiteControlAction.ToggleConsole, ContextFor(window, pageId)));
         Assert.Equal([new ShowWebInspectorPanel(pageId, InspectorPanel.Console)], PlatformActionsIn(consoleChanges));
 
-        // Fill the pinned section to its limit, which leaves ToggleSelectedTabPinned nothing to do.
+        // Fill the pinned section to its limit, where ToggleSelectedTabPinned pins nothing and says why.
         for (int index = 0; index < TabPlacement.Pinned.Capacity!.Value; index++) {
             device.Send(new OpenTab(device.Workspace, window, spaceId, Guid.NewGuid(),
                 new TabContent($"https://pin{index}.example/", null, $"Pin {index}"), TabPlacement.Pinned,
@@ -590,7 +590,8 @@ public sealed class CommandTurnTests {
         }
         device.Send(new ShowTab(window, spaceId, tabId));
         Assert.Contains(BrowserCommand.ToggleSelectedTabPinned, device.Shown(window).UnavailableCommands);
-        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window))));
+        Assert.Equal([new ShowRejectionNotice(new PinnedTabsFull(TabPlacement.PinnedCapacity, InLayout: false))],
+            PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window)))));
     }
 
     /// A clear the commands make offers the window its Undo, carrying the
