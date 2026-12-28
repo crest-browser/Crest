@@ -8,8 +8,8 @@ P="first process whose unix id is $pid"
 se() { osascript -e "tell application \"System Events\" to tell ($P)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
 key() { osascript -e "tell application \"System Events\" to $1"; sleep 0.8; }
 W=1360; H=860; X=40; Y=40
-shot() { screencapture -x -R$X,$Y,$W,$H "$1.png"; sips -s format jpeg -s formatOptions ${Q:-72} "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-full() { screencapture -x "$1.png"; sips -s format jpeg -s formatOptions 60 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
+shot() { screencapture -x -R$X,$Y,$W,$H "$1.png"; sips -s format jpeg -s formatOptions ${Q:-72} "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT m$MAC-$1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
+full() { screencapture -x "$1.png"; sips -s format jpeg -s formatOptions 60 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT m$MAC-$1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
 at() { pointer click $((X+$1)) $((Y+$2)); sleep ${3:-1}; }
 over() { pointer move $((X+$1)) $((Y+$2)); sleep 0.8; }
 hold() { pointer hold $((X+$1)) $((Y+$2)) $((X+$3)) $((Y+$4)); sleep 0.8; }
