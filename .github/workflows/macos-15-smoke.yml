@@ -22,7 +22,7 @@ jobs:
       matrix:
         include:
           - version: before
-            ref: e389ef13463f1c9e1298e77ffa962bac8608c9c1
+            ref: f854872710fee63266442a652f345ab73269157a
           - version: after
             ref: ${{ github.sha }}
     steps:
@@ -58,7 +58,7 @@ jobs:
       matrix:
         include:
           - version: before
-            ref: e389ef13463f1c9e1298e77ffa962bac8608c9c1
+            ref: f854872710fee63266442a652f345ab73269157a
           - version: after
             ref: ${{ github.sha }}
     steps:

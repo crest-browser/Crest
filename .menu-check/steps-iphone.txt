@@ -1,11 +1,4 @@
-new-tab launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=New Tab;dump=a;shot=a
-reopen launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Reopen Closed Tab;dump=a;shot=a
-select launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Select Tabs;dump=a;shot=a
-folder launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=New Folder;dump=a;shot=a;type=Trips@@;dump=b;shot=b
-collapse launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Collapse All Folders;dump=a;tap=space-actions;menu=again;shot=a
-history launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Show History;dump=a;shot=a
-passwords launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Passwords;dump=a;shot=a
-settings launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Settings;dump=a;shot=a
-clear-other launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear Other Tabs;dump=a;shot=a;tap=space-actions;menu=again;shot=b
-clear-all launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear All Tabs;dump=a;shot=a;tap=space-actions;menu=again;shot=b
-private launch=CREST_SHOWCASE_SESSION;tap=private-browsing-toggle;wait=2;dump=a;tap=space-actions;menu=private;shot=a;tap=Close Private Tabs;dump=b;shot=b
+clear-other launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear Other Tabs;wait=1;dump=a;shot=a;tap=Undo;wait=2;dump=b;shot=b;tap=space-actions;menu=again
+clear-all launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear All Tabs;wait=1;dump=a;shot=a;tap=space-actions;menu=again;shot=b
+reopen launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Reopen Closed Tab;wait=3;dump=a;shot=a
+private launch=CREST_SHOWCASE_SESSION;tap=private-browsing-toggle;wait=2;tap=Tabs;wait=2;dump=a;tap=space-actions;menu=private;shot=a;tap=Close Private Tabs;wait=2;dump=b;shot=b
