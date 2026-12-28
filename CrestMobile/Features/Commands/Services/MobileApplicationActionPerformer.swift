@@ -8,6 +8,15 @@ final class MobileApplicationActionPerformer: MobileActionPerformer {
 
     /// Opens a window, which only a view or a menu of the app can.
     var openWindow: OpenWindowAction?
+    /// The commands of the window that has the keyboard, or nil while none
+    /// does.
+    var windowCommands: MobileCommandActions?
+
+    /// The commands as they run now: in the window that has the keyboard, or
+    /// in the app.
+    var commands: MobileCommandActions {
+        windowCommands ?? MobileCommandActions(performer: self)
+    }
 
     // MARK: - Actions - Following
 

@@ -15,12 +15,13 @@ struct MobileBrowserCommands: Commands {
 
     private var commands: MobileCommandActions {
         application.openWindow = openWindow
-        return focused ?? MobileCommandActions(performer: application)
+        application.windowCommands = focused
+        return application.commands
     }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) { items(of: .file) }
-        // The core's File menu holds Close Window and Print.
+        // The core's File menu holds Print.
         CommandGroup(replacing: .saveItem) {}
         CommandGroup(replacing: .printItem) {}
         CommandGroup(replacing: .sidebar) { items(of: .view) }
@@ -62,8 +63,8 @@ private struct MobileCommandMenuItems: View {
         ForEach(groups.indices, id: \.self) { index in
             if index > groups.startIndex { Divider() }
             ForEach(groups[index], id: \.call.command) { reading in
-                // The window answers to the command's other chords:
-                // `MobileAlternateKeys`.
+                // The command's other chords have hidden items of their own:
+                // `MobileApplicationDelegate`.
                 item(reading, keys: shortcuts.keyboardShortcut(for: reading.call.command))
             }
         }
