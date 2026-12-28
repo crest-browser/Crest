@@ -47,6 +47,8 @@ final class BrowserMacLaunchWindow {
             styleMask: [.titled, .miniaturizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isRestorable = false
+        // The browser is on screen when this goes, so it goes at once.
+        window.animationBehavior = .none
         window.contentView = NSHostingView(
             rootView: Content(launch: launch) { [weak self] in self?.present(recovery: $0) })
         let menu = NSMenu()
