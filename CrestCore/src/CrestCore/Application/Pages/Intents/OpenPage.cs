@@ -24,7 +24,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// on the engine of the entry that history shows, so going back and
     /// forward reach every engine the tab went through. Where the core keeps
     /// tabs' histories on disk, a tab whose last page kept nothing since the
-    /// relaunch takes on what its file holds. A history the platform's own
+    /// relaunch takes on what its file holds, brought up to the address the tab
+    /// shows. A history the platform's own
     /// archive brought back expects the platform to restore that engine's
     /// history.
     internal override void Apply(Pages pages, CoreTurn turn) => Create(pages, turn, quickWindowFrameId: null);
@@ -41,7 +42,7 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
         var opener = pages.Opener(OpenerPageId, WorkspaceId, space);
         if (TabId is { } reopening && opener is null) pages.Recall(WorkspaceId, space, reopening);
         var history = TabId is { } kept && opener is null ? pages.Kept.TakeHistory(WorkspaceId, space, kept) : null;
-        var engine = (history?.History.Engine is { } shown ? pages.Engines.Registered(shown) : null) ?? pages.Opening(space, tab, opener)
+        var engine = (history?.History is { Shown: not null, Engine: { } shown } ? pages.Engines.Registered(shown) : null) ?? pages.Opening(space, tab, opener)
             ?? throw new Rejected(new EngineNotRegistered());
         var page = new Page(PageId, engine, space.ProfileId, WorkspaceId, space.Id, TabId, WindowId, Transient,
             openedByPage: opener is not null, openerTabId: TabId is null ? null : opener?.TabId ?? history?.OpenerTabId,

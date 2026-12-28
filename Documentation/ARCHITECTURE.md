@@ -54,7 +54,7 @@ Space deletion is coordinated across browser state, website data, credentials, s
 
 Local state is durable first. CloudKit synchronizes portable Space, tab, history, and preference records while secrets remain in the Keychain. Ordered collections use fractional positions so independent devices can insert and reorder without renumbering every record. Merge behavior is deterministic, and deletion wins through tombstones.
 
-Where the core opens and releases tabs' pages itself, on Windows and Linux, it also keeps each tab's Back and Forward history in a file of its own beside the library (`TabHistories`). Those files stay on the device, are never part of the library, its recovery copy or sync, and go when their tab does. On Apple platforms the apps keep tab state themselves (`BrowserTabStateArchive`).
+Where the core opens and releases tabs' pages itself, on Windows and Linux, it also keeps each tab's Back and Forward history in a file of its own beside the library (`TabHistories`). Those files stay on the device, are never part of the library, its recovery copy or sync, and go when their tab does. A file and its tab's address reach the disk apart, so a history that Crest was ended in the middle of saving follows the address its tab shows. On Apple platforms the apps keep tab state themselves (`BrowserTabStateArchive`).
 
 Crest can import browser bookmarks and sessions, and its portable archive format keeps migration separate from live CloudKit records. Archive readers validate identifiers and relationships before applying imported state.
 

@@ -162,14 +162,48 @@ public sealed class TabHistoryFileTests {
         Assert.True(SpinWait.SpinUntil(() => Stored(directory).SequenceEqual([tab]), TimeSpan.FromSeconds(10)));
     }
 
-    /// A file that is damaged, from a newer version, or for an address the tab
-    /// left, as an older version leaves it, costs the tab its history and nothing else.
+    /// Crest can be ended after a tab's address reached the disk and before its
+    /// history did, or the other way around, and an older version moves a tab
+    /// without its file. The tab stays where it was and keeps what lay behind it.
+    [Fact]
+    public void ATabWhoseFileIsBehindOrAheadKeepsItsHistory() {
+        foreach (var (stored, shows, back, forward) in new (string[] Stored, string Shows, string[] Back, string[] Forward)[] {
+            ([First, Second], Third, [Second, First], []),
+            ([First, Third, Second], Third, [First], [Second]),
+            ([First, Second, Third], First, [], [Second, Third]),
+        }) {
+            using var directory = new StorageDirectory();
+            Guid tab;
+            byte[] file;
+            using (var launch = new Launch(directory)) (tab, _) = launch.Browse(launch.Workspace, launch.Space, stored);
+            string path = Assert.Single(Directory.GetFiles(Folder(directory), "*", SearchOption.AllDirectories));
+            file = File.ReadAllBytes(path);
+            using (var launch = new Launch(directory)) {
+                // The tab's address moves on, and its file is put back as it was.
+                PageFixtures.Browse(launch.App, launch.Engine, launch.Open(launch.Workspace, launch.Space, tab), shows, shows);
+                Assert.Equal(shows, launch.App.Workspace(launch.Workspace).Current.Spaces[0].Tabs.Single(held => held.Id == tab).Url);
+            }
+            File.WriteAllBytes(path, file);
+            // Ended again before the page showed anything, the file is as good as before.
+            using (var launch = new Launch(directory)) {
+                var page = launch.Open(launch.Workspace, launch.Space, tab);
+                launch.App.Send(new ReleasePage(page, KeepsState: true));
+                launch.App.Report(launch.Engine, new PageClosed(page, null));
+                page = launch.Open(launch.Workspace, launch.Space, tab);
+                Assert.Equal(shows, Assert.Single(launch.Binding.Commands.OfType<LoadPage>(), load => load.PageId == page).Url);
+                launch.Report(page, shows);
+                Assert.Equal(back, launch.Back(page));
+                Assert.Equal(forward, launch.App.Query(new PageHistoryEntries(page)).Forward.Select(entry => entry.Url));
+            }
+        }
+    }
+
+    /// A file that is damaged or from a newer version costs the tab its history and nothing else.
     [Fact]
     public void AFileThatDoesNotFitItsTabIsIgnored() {
         foreach (var spoil in new Action<string>[] {
             path => File.WriteAllText(path, "{"),
             path => File.WriteAllText(path, File.ReadAllText(path).Replace("{\"version\":1,\"history\"", "{\"version\":2,\"history\"", StringComparison.Ordinal)),
-            path => File.WriteAllText(path, File.ReadAllText(path).Replace(Second, Third, StringComparison.Ordinal)),
             path => File.WriteAllBytes(path, new byte[TabHistoryFolder.MaximumBytes + 1]),
         }) {
             using var directory = new StorageDirectory();
@@ -221,6 +255,13 @@ public sealed class TabHistoryFileTests {
             launch.App.Report(launch.Engine, new PageClosed(closing, new PageRestoreState(Third, [1])));
             launch.Clock.Advance(TabHistories.GatheringTime);
         }
+        // Nor does it leave any after a relaunch, unlocked or locked again.
+        using (var launch = new Launch(directory)) {
+            TestGrants.Unlock(launch.App.Send, launch.Workspace, guarded);
+            launch.Browse(launch.Workspace, guarded, First, Second);
+            launch.App.Send(new LockSpace(guarded));
+            launch.Clock.Advance(TabHistories.GatheringTime);
+        }
         Assert.Equal([open], Stored(directory));
         Assert.Equal(open.ToString(), Path.GetFileNameWithoutExtension(Assert.Single(Directory.GetFiles(Folder(directory), "*", SearchOption.AllDirectories))));
         Assert.Single(Directory.GetDirectories(Folder(directory)));
@@ -236,7 +277,8 @@ public sealed class TabHistoryFileTests {
             var deleted = Guid.NewGuid();
             launch.App.Send(new CreateSpace(launch.Workspace, launch.Window, deleted));
             launch.Browse(launch.Workspace, deleted, First, Second);
-            var (returning, _) = launch.Browse(launch.Workspace, launch.Space, TabPlacement.Saved, First, Second);
+            var (returning, returningPage) = launch.Browse(launch.Workspace, launch.Space, TabPlacement.Saved, First, Second);
+            launch.App.Send(new ReleasePage(returningPage, KeepsState: true));
             (kept, _) = launch.Browse(launch.Workspace, launch.Space, First, Third);
             launch.Clock.Advance(TabHistories.GatheringTime);
             Assert.True(SpinWait.SpinUntil(() => Stored(directory).Count == 3, TimeSpan.FromSeconds(10)));

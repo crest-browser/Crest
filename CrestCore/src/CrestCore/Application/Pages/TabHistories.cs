@@ -22,8 +22,8 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
 
     #region Static Variables
 
-    /// How long changes gather before they are written.
-    public static readonly TimeSpan GatheringTime = TimeSpan.FromSeconds(2);
+    /// How long changes gather before they are written, as long as the library's.
+    public static readonly TimeSpan GatheringTime = TimeSpan.FromMilliseconds(500);
 
     #endregion
 
@@ -66,9 +66,10 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
         written.Remove(page.Id);
     }
 
-    /// Writes what `closed` left its tab, with what its engine handed back.
+    /// Writes what `closed` left its tab, with what its engine handed back. A
+    /// page that closed before it showed anything leaves the file as it is.
     internal void Keep(KeptTabPages.ClosedPage closed) {
-        if (Keeps(closed.WorkspaceId, closed.SpaceId, closed.TabId))
+        if (closed.History.Shown is not null && Keeps(closed.WorkspaceId, closed.SpaceId, closed.TabId))
             Write(closed.SpaceId, closed.TabId, new(closed.History, closed.State));
     }
 

@@ -23,7 +23,14 @@ internal sealed class KeptTabPages {
     /// a relaunch, and the tab that opened the tab, which a relaunch forgets.
     /// `PlatformRestores` says the platform's own archive kept the history of
     /// the engine it shows, which the platform restores itself.
-    internal sealed record KeptHistory(Guid PageId, PageHistory History, Guid? OpenerTabId, bool PlatformRestores = false);
+    internal sealed record KeptHistory(Guid PageId, PageHistory History, Guid? OpenerTabId, bool PlatformRestores = false) {
+        #region Variables
+
+        /// Whether it came from the tab's file.
+        internal bool IsStored => PageId == Guid.Empty && !PlatformRestores;
+
+        #endregion
+    }
 
     /// What a closed page left its tab.
     internal sealed record ClosedPage(Guid WorkspaceId, Guid SpaceId, Guid TabId, PageHistory History, KeptState? State);
@@ -106,12 +113,17 @@ internal sealed class KeptTabPages {
 
     /// The history the tab's last page held, taken once, when the tab still
     /// lives in the Space that page did and shows the entry the history
-    /// shows. A history for another Space or address is dropped.
+    /// shows. A history for another Space or address is dropped, but one from
+    /// the tab's file follows the tab to the address it shows.
     internal KeptHistory? TakeHistory(Guid workspaceId, SpaceState space, Guid tabId) {
         var key = (workspaceId, tabId);
         if (!tabs.TryGetValue(key, out var held) || held.History is not { } kept) return null;
         Replace(key, held with { History = null });
-        return held.SpaceId == space.Id && kept.History.Shown is { } shown && Shows(space, tabId, shown.Url) ? kept : null;
+        if (held.SpaceId != space.Id || kept.History.Shown is not { } shown) return null;
+        if (Shows(space, tabId, shown.Url)) return kept;
+        if (!kept.IsStored || space.Tabs.FirstOrDefault(tab => tab.Id == tabId)?.Url is not { } address) return null;
+        kept.History.CatchUp(address);
+        return kept;
     }
 
     private static bool Shows(SpaceState space, Guid tabId, string address) =>
@@ -123,8 +135,10 @@ internal sealed class KeptTabPages {
         tabs.FirstOrDefault(tab => tab.Value.History?.PageId == pageId) is { Value: { History: { } kept } page } tab
             ? new(tab.Key.WorkspaceId, page.SpaceId, tab.Key.TabId, kept.History, page.State) : null;
 
-    /// Whether the tab's last page kept anything its next one has not taken.
-    internal bool Holds(Guid workspaceId, Guid tabId) => tabs.ContainsKey((workspaceId, tabId));
+    /// Whether the tab's last page kept a history its next one has not taken.
+    /// A page that closed before it showed anything kept none.
+    internal bool Holds(Guid workspaceId, Guid tabId) =>
+        tabs.TryGetValue((workspaceId, tabId), out var held) && held.History?.History.Shown is not null;
 
     #endregion
 

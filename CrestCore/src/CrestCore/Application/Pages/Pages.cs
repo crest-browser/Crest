@@ -347,11 +347,10 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         PeeksInWindow(workspaceId, windowId, spaceId).Where(page => page.UnloadsWithTab == tabId);
 
     internal void PutAway(TabPagePutAway putAway, CoreTurn turn) {
-        foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId).ToArray()) {
+        foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId).ToArray())
             new ReleasePage(page.Id, KeepsState: page.TabId is not null && putAway.KeepsState).Apply(this, turn);
-            // A tab that returns to its saved address starts over there.
-            if (page.TabId is { } tabId && !putAway.KeepsState) Histories?.Forget(tabId);
-        }
+        // A tab that returns to its saved address starts over there, loaded or not.
+        if (!putAway.KeepsState) Histories?.Forget(putAway.TabId);
     }
 
     internal IEnumerable<Page> PagesUnloaded(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds) =>
