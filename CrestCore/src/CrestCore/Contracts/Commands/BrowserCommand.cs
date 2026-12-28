@@ -265,6 +265,10 @@ public sealed partial class BrowserCommand {
     /// every other command puts an open palette away before it runs.
     public bool ManagesPalette { get; }
 
+    /// Whether the command closes what stands in front of the tab before the
+    /// tab itself, so a window knows all that does before it runs.
+    public bool ClosesFront { get; }
+
     /// Whether the palette lists the command only while it can run, for
     /// commands that mean nothing until something else happens first.
     public bool WaitsInPaletteUntilAvailable { get; }
@@ -329,7 +333,7 @@ public sealed partial class BrowserCommand {
         Func<DevicePlatform, bool>? supportedOn = null,
         IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, CommandFace?>? faced = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
-        bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
+        bool actsOnPage = false, bool managesPalette = false, bool closesFront = false, bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, CommandReach? withoutWindow = null,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
@@ -365,6 +369,7 @@ public sealed partial class BrowserCommand {
         DefaultPreference = reservedFromPages ? ShortcutPreference.PreferCrest : whenPageUsesKeys ?? ShortcutPreference.PreferWebsite;
         ActsOnPage = actsOnPage;
         ManagesPalette = managesPalette;
+        ClosesFront = closesFront;
         WaitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable;
         RecentTabDirection = recentTabDirection;
         SpaceDirection = spaceDirection;
