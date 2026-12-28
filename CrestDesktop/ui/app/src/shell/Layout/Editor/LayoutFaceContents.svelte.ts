@@ -21,7 +21,8 @@ import type { LayoutPieces } from "../LayoutPieces.svelte";
 export class LayoutFaceContents {
     // #region Variables
 
-    private readonly pieces: LayoutPieces;
+    /** What the window's own pieces draw from. */
+    public readonly pieces: LayoutPieces;
     private readonly actions: ExtensionActions;
 
     public get session(): Session {
@@ -43,14 +44,11 @@ export class LayoutFaceContents {
     /** The shown Space's pinned tabs. */
     public readonly pins: readonly TabState[] = $derived.by(() => (this.isLocked ? [] : this.pinsOf(this.space)));
 
-    /** The shown Space's tabs below its pins, folders' own left in them. */
-    public readonly tabs: readonly TabState[] = $derived.by(() => {
-        const { isLocked, space } = this;
-        if (isLocked) return [];
-        return space.sidebar.lists
-            .filter((list) => list.section !== TabPlacement.pinned && list.folderId === null)
-            .flatMap((list) => LayoutFaceContents.tabsIn(list, space));
-    });
+    /** The shown Space's saved tabs, folders' own left in them. */
+    public readonly savedTabs: readonly TabState[] = $derived.by(() => this.tabsAt(TabPlacement.saved));
+
+    /** The shown Space's open tabs, folders' own left in them. */
+    public readonly currentTabs: readonly TabState[] = $derived.by(() => this.tabsAt(TabPlacement.current));
 
     public get extensions(): readonly ActionPresentation[] {
         return this.isLocked ? [] : this.actions.pinnedHere;
@@ -117,6 +115,14 @@ export class LayoutFaceContents {
     /** The symbol a button of `command` draws. */
     public symbol(command: BrowserCommand): string {
         return this.pieces.symbol(command);
+    }
+
+    private tabsAt(placement: TabPlacement): readonly TabState[] {
+        const { isLocked, space } = this;
+        if (isLocked) return [];
+        return space.sidebar.lists
+            .filter((list) => list.section === placement && list.folderId === null)
+            .flatMap((list) => LayoutFaceContents.tabsIn(list, space));
     }
 
     private static tabsIn(list: SidebarList, space: SpaceState): readonly TabState[] {
