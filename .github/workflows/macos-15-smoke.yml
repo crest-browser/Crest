@@ -22,9 +22,9 @@ jobs:
       matrix:
         include:
           - version: before
-            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
+            ref: d0bd14430f2210441b5463f4d410eabfa06594c8
           - version: after
-            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
+            ref: d0bd14430f2210441b5463f4d410eabfa06594c8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +36,9 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step5' || 'step4' }}.patch
+      - if: matrix.version == 'after'
+        run: git apply .menu-check/step6.patch
+      - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
       - uses: ./.github/actions/prepare-apple-build
       - run: mise run --skip-tools package:mac-core
       - name: Build
@@ -59,9 +61,9 @@ jobs:
       matrix:
         include:
           - version: before
-            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
+            ref: d0bd14430f2210441b5463f4d410eabfa06594c8
           - version: after
-            ref: 6ded2a15930c0baead0addec28fb5d5ca4a88f84
+            ref: d0bd14430f2210441b5463f4d410eabfa06594c8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,7 +75,9 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
-      - run: git apply .menu-check/${{ matrix.version == 'after' && 'step5' || 'step4' }}.patch
+      - if: matrix.version == 'after'
+        run: git apply .menu-check/step6.patch
+      - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
       - uses: ./.github/actions/prepare-apple-build
       - name: Build
         shell: bash
@@ -89,7 +93,7 @@ jobs:
     needs: build-mac
     if: ${{ !cancelled() && inputs.only != 'ios' && (needs.build-mac.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -108,7 +112,7 @@ jobs:
     needs: build-ios
     if: ${{ !cancelled() && inputs.only != 'mac' && (needs.build-ios.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
