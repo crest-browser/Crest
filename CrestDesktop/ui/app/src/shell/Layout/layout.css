@@ -546,6 +546,8 @@
     --hiding-bar-cover: round(up, var(--hiding-bar-depth) - var(--page-top) - var(--page-seam), 1px);
 }
 
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-frame,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-edge,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before,
@@ -578,14 +580,21 @@
     clip-path: inset(calc(var(--top-cut) + var(--uncut)) var(--past-edge) var(--past-edge) round var(--page-corner));
 }
 
+/* The frame moving cards pass beneath starts where the bar ends. */
+.space-content.moving > :is(.space-content-frame, .space-content-edge) {
+    --frame-cut: var(--top-cut);
+}
+
 .split-card-reorderable > .page-column,
+.space-content-frame:has(> .space-content-page > .page-columns.several),
+.space-content-edge:has(+ .space-content-frame > .space-content-page > .page-columns.several),
 .page-edge.under-grip {
     --card-strip: var(--crest-space-large);
 }
 
 /* The white behind a page stays a pixel in from the cut too. */
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before {
-    top: calc(var(--top-cut) + 1px);
+    top: calc(var(--top-cut) + var(--page-white-inset, 1px));
 }
 
 /* A cut card's ring and shadow, which the cut takes from the card itself. */
@@ -609,6 +618,20 @@
     display: block;
     margin-top: var(--top-cut);
     clip-path: inset(calc(-100vh - var(--uncut) * 4) -100vw -100vh);
+}
+
+/* The frame moving cards pass beneath ends at the cards' own line, so a Split
+   View's ring lies over its card, inside that line, until the pages rest. */
+.browser-window .space-content.moving .page-edge.several {
+    display: block;
+    z-index: 2;
+    outline-width: 1px;
+    outline-offset: -1px;
+    box-shadow: none;
+}
+
+.browser-window .space-content.moving .page-columns.several > .page-column > .page-card {
+    outline-style: none;
 }
 
 /* What floats beside the page or at its edge makes room as well. */
@@ -693,6 +716,7 @@
 /* A page gets the pointer's moves in its own renderer, so the interface takes them until the pointer leaves the bar. */
 .main-chrome:has(> .hiding-bar.tracking-retreat)
     > .space-content:not(.moving)
+    > .space-content-frame
     > .space-content-page:not([aria-hidden])
     > .page-columns:has(.page-card:not(.still) embed.page-frame)::after {
     content: "";

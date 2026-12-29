@@ -150,7 +150,7 @@ extension MobileBrowserPage: WKUIDelegate {
         let webKitPage = webKitPage
         let request = navigationAction.request
         return popupCoordinator.resolveOpen(for: navigationAction, currentURL: webView.url) { _ in
-            webKitPage.offer(WebKitPopup(configuration: configuration), for: request, foreground: foreground)?.webView
+            webKitPage.offer(WebKitPopup(configuration: configuration), for: request, foreground: foreground)
         }
     }
 

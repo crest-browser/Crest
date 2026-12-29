@@ -135,7 +135,7 @@ internal sealed class TabHistoryFolder : IDisposable {
             }
             try {
                 Apply(next.Key, next.Value);
-            } catch (Exception error) when (IsDeviceFailure(error)) {
+            } catch (Exception error) when (IsDeviceFailure(error) || error is OutOfMemoryException) {
                 // The tab goes without this history. One that could not be
                 // removed is found again at the next launch.
             }

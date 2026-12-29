@@ -1321,18 +1321,18 @@ public sealed class WindowPromptTests {
         Assert.Equal(commands, desk.Binding.Commands.Count);
     }
 
-    /// A Windows chooser can answer after its window changes Spaces. Its
-    /// question is hidden there and still belongs to that window.
+    /// A download can begin after its window shows another Space. That window
+    /// asks where the file goes all the same, so the file is saved, and answers.
     [Fact]
-    public void AWindowsDownloadChooserCanAnswerAcrossSpacesOnlyInItsWindow() {
+    public void AWindowsDownloadAsksAndIsAnsweredAcrossSpacesOnlyInItsWindow() {
         using var desk = Desk(DevicePlatform.Windows);
         var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
         var prompt = Guid.NewGuid();
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
         desk.App.Report(desk.Engine, Destination(prompt, Transfer(profile, desk.Shown), "notes.txt"));
         desk.App.Drain();
-        Assert.Equal([prompt], desk.Waiting(desk.Window));
-        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
-        Assert.Empty(desk.Waiting(desk.Window));
+        var asked = Assert.Single(desk.Queue(desk.Window).Waiting);
+        Assert.Equal((prompt, desk.First), (asked.PromptId, asked.SpaceId));
         Assert.Empty(desk.Waiting(desk.Other));
 
         var path = Path.Combine(Path.GetTempPath(), "notes.txt");

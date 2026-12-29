@@ -18,10 +18,10 @@ internal sealed class DownloadRules {
     /// free path in Downloads.
     internal bool RequiresDestinationFilename { get; }
 
-    /// Whether the window that owns a download destination question may answer
-    /// it after showing another Space, while the download's Space remains
-    /// accessible. True on Windows, where the shell's chooser can return after
-    /// a Space change.
+    /// Whether the window that owns a download destination question asks and
+    /// answers it whichever Space it shows, while the download's Space remains
+    /// accessible. True on Windows, where a window's queue asks the shell; the
+    /// Apple apps answer as soon as the core asks.
     internal bool AnswersDestinationsAcrossSpaces { get; }
 
     /// Whether cancelling a download with a waiting question requires its

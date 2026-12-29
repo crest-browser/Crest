@@ -71,6 +71,16 @@ internal sealed class CommandPage {
     internal CopiedLink? CopiedLink(CrestApp app) =>
         HasDocument && DocumentAddress is { } address ? Contracts.CopiedLink.FromUrl(app, address, page.Live.Title) : null;
 
+    /// The address loading the page again asks for anew, because its engine
+    /// holds no document from there to reload: the one a navigation failed to
+    /// reach, or `tabAddress` in a page whose first load was stopped. Null when
+    /// the engine reloads what it holds, its own error page included.
+    internal string? UnreachedAddress(string? tabAddress) {
+        if (!page.Phase.HoldsEnginePage || Live.IsLoading || Live.PendingUrl is not null) return null;
+        if (Live.Failure is { } failure) return failure.ReplacedDocument || failure.Url == Live.Url ? null : failure.Url;
+        return DocumentAddress is null ? Live.Address ?? tabAddress : null;
+    }
+
     /// The zoom factor this page currently shows: the host's live zoom when
     /// finite, else the profile's saved zoom for its site, else `defaultZoom`.
     internal double CurrentZoom(CrestApp app, double defaultZoom) {
