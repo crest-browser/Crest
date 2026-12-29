@@ -60,6 +60,8 @@ import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
 import { PageAddressLoads } from "../shell/Sidebar/PageAddressLoads.svelte";
+import { WindowCloseGate } from "../shell/WindowCloseGate";
+import { WindowForwarding } from "../shell/WindowForwarding";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowWebNotifications } from "../shell/WindowWebNotifications.svelte";
 import { SpaceAccess } from "../spaces/SpaceAccess";
@@ -309,6 +311,7 @@ export class QuickWindowModel {
         });
         $effect(() => () => this.clock.stop());
         $effect(() => untrack(() => this.start()));
+        $effect(() => WindowForwarding.follow(session));
         $effect(() => untrack(() => SpaceAccess.shared.lockWhenCrestInactive(session)));
         $effect(() => {
             if (this.isLocked) untrack(() => this.palette.dismiss());
@@ -332,7 +335,7 @@ export class QuickWindowModel {
     /** Hears the window's close, and opens its page unless the core adopted one for it. */
     private start(): () => void {
         const closeRequested: NonNullable<ShellTransport["onCloseRequested"]> = (_last, _stack, _pages, reason) =>
-            this.closeRequested(reason);
+            void this.closeRequested(reason);
         this.shell.onCloseRequested = closeRequested;
         const sidePanels = new QuickWindowSidePanels();
         this.shell.onPresentation = (bytes) => {
@@ -624,11 +627,14 @@ export class QuickWindowModel {
     }
 
     /** A person's close keeps the page in the archive and returns focus to the source app. */
-    private closeRequested(reason: ShellCloseReason): void {
+    private async closeRequested(reason: ShellCloseReason): Promise<void> {
         if (this.promoting && reason.asksPerson) {
-            void this.shell.cancelClose().catch(() => undefined);
+            await this.shell.cancelClose().catch(() => undefined);
             return;
         }
+        // The page may ask first, unless it moved to a tab, went or stands behind a lock.
+        const asked = reason.asksPerson && !this.promoted && !this.pageGone && !this.isLocked ? this.pageId : null;
+        if (asked && !(await WindowCloseGate.pageMayClose(this.session, asked))) return;
         const keepsInArchive = !this.promoted && !this.promoting;
         void this.finishClose({
             archives: keepsInArchive,

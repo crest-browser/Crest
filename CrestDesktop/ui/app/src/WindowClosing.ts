@@ -9,6 +9,7 @@ import type { CrestCore, ShellCloseReason, ShellTransport } from "@crest/core-cl
 
 import type { Session } from "./Session";
 import { Quitting } from "./shell/Quitting";
+import { WindowCloseGate } from "./shell/WindowCloseGate";
 import { WindowPagePlacement } from "./shell/WindowPagePlacement.svelte";
 
 /**
@@ -166,7 +167,8 @@ export class WindowClosing {
     /**
      * The host's stack contains saved browser windows only. For a person's
      * close, ask the core about every full browsing window before quitting.
-     * The closes that follow an allowed quit never ask again.
+     * A page that goes with another window, as a private one's, may ask. The
+     * closes that follow an allowed quit never ask again.
      */
     private async closeRequested(reason: ShellCloseReason, close: () => Promise<unknown>): Promise<void> {
         const { closing, core, windowId } = this.session;
@@ -176,6 +178,7 @@ export class WindowClosing {
                 if (!closing.current) await Quitting.of(this.session).closeLastWindow();
                 return;
             }
+            if (reason.asksPerson && !(await WindowCloseGate.windowMayClose(this.session))) return;
         } catch (error) {
             await this.shell.cancelClose().catch(() => undefined);
             console.error(error);

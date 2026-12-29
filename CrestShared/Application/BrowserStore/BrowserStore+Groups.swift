@@ -14,25 +14,9 @@ extension BrowserStore {
         space.membership?.primaryID.flatMap(spaceModel) ?? space
     }
 
-    /// Whether `space` leads Sub-Spaces that stay.
-    func leadsGroup(_ space: SpaceModel) -> Bool {
-        space.group.map { $0.primaryID == space.id && $0.members.count > 1 } ?? false
-    }
-
     /// Whether `space` is a Sub-Space: it joined another Space's session.
     func isSubSpace(_ space: SpaceModel) -> Bool {
         space.membership?.primaryID != nil
-    }
-
-    /// Whether `space` may become a Sub-Space of another group.
-    func canJoinGroup(_ space: SpaceModel) -> Bool {
-        space.group?.members.contains { $0.spaceID == space.id && $0.mayJoinAnother } == true
-    }
-
-    /// The groups `space` may join, by the Space each is shown as, its
-    /// primary: every other group of the workspace.
-    func joinableGroups(for space: SpaceModel) -> [SpaceModel] {
-        spaceGroups.map { $0[0] }.filter { !isDeleting($0.id) && $0 !== primary(of: space) }
     }
 
     /// The Spaces of this window's workspace grouped as the picker and the

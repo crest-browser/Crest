@@ -126,8 +126,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel NewSpace = new(name: "newSpace", text: "New Space…");
     public static readonly MenuLabel NewSubSpace = new(name: "newSubSpace", text: "New Sub-Space");
 
-    // A Space's menus in Settings (BrowserSettingsSpaceMenu, BrowserSettingsSpacePage,
-    // BrowserSpaceGroupMenuItems, BrowserSpaceDeletionMenuItems, BrowserSpaceGroupCrestRow).
+    // A Space's menus in Settings (SpaceSettingsMenu, SpacePageMenu, SpaceGroupCrestMenu).
     public static readonly MenuLabel Rename = new(name: "rename", text: "Rename");
     public static readonly MenuLabel EditCrest = new(name: "editCrest", text: "Edit Crest…");
     public static readonly MenuLabel MoveUp = new(name: "moveUp", text: "Move Up");
@@ -275,6 +274,13 @@ public sealed class MenuLabel {
     public static readonly MenuLabel Archive = new(name: "archive", text: "Archive");
     public static readonly MenuLabel More = new(name: "more", text: "More");
 
+    // The developer toolbar's menus.
+    public static readonly MenuLabel CaptureWindow = new(name: "captureWindow", text: "Capture Window");
+    public static readonly MenuLabel ViewportWithSize = new(
+        name: "viewportWithSize",
+        text: "%@ — %@",
+        textComment: "A viewport preview in a menu: its name, then its width and height in pixels.");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -306,7 +312,7 @@ public sealed class MenuLabel {
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
         Select, SelectTabs, Save, Group, Move, Archive, More,
         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
-        StartSelectingTabs, RestoreSyncedTabs
+        StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize
     ];
 
     #endregion
