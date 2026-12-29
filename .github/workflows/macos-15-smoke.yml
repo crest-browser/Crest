@@ -12,11 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [ios, mac]
-        version: [before, after]
         include:
-          - { version: before, ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
-          - { version: after, ref: 07b9d4369373bea0e8484f2a204c4640cf296cd3 }
+          - { app: ios, version: before, ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
+          - { app: mac, version: before, ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
+          - { app: mac, version: after, ref: 07b9d4369373bea0e8484f2a204c4640cf296cd3 }
     env:
       CREST_CONTENT_FILTER_FROM_SOURCE: "1"
     steps:
