@@ -67,9 +67,9 @@ jobs:
         shell: bash
         run: |
           set +e
-          run() { xcodebuild test -project Crest.xcodeproj -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO "$@" > test.log 2>&1; code=$?; grep -E "\.swift:[0-9]+: error:|Executed|TEST (SUCC|FAIL)|failed \(" test.log | awk '!seen[$0]++' | tail -80; [ $code = 0 ] || tail -15 test.log; return $code; }
+          run() { xcodebuild test -project Crest.xcodeproj -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO "$@" > test.log 2>&1; code=$?; grep -E "\.swift:[0-9]+: error:|Executed|TEST (SUCC|FAIL)|failed \(|Test [Cc]ase .*(passed|failed|skipped)" test.log | awk '!seen[$0]++' | tail -80; [ $code = 0 ] || tail -15 test.log; return $code; }
           mac=0; only=-only-testing:CrestMobileTests
-          case "$STEPS" in *CrestMobileTests/*) only="$STEPS" ;; *) run -scheme Crest -destination 'platform=macOS,arch=arm64' $STEPS; mac=$? ;; esac; case "$STEPS" in *BrowserHostedWebNotif*) exit $mac ;; esac
+          case "$STEPS" in *CrestMobileTests/*) only="$STEPS" ;; *) run -scheme Crest -destination 'platform=macOS,arch=arm64' $STEPS; mac=$? ;; esac; case "$STEPS" in *BrowserHostedWebNotif*|*BrowserPeekModelTests*) exit $mac ;; esac
           phone="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"; echo "iPhone $phone"; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|$phone"
           run -scheme CrestMobile -destination "platform=iOS Simulator,id=$phone" $only; phone=$?
           echo "mac $mac phone $phone"; [ $mac = 0 ] && [ $phone = 0 ]
