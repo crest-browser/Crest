@@ -152,7 +152,8 @@ final class CoreReadModelTests: XCTestCase {
                     workspaceID: workspaceID, kind: .private,
                     session: SessionState(
                         spaces: [], defaultSpaceID: nil, disposableSeedMarker: nil, spaceDeletions: [],
-                        appPreferences: nil, spaceGroups: [])
+                        appPreferences: nil, spaceGroups: []),
+                    privateNumber: nil
                 ).apply(to: detached)
             })
         let windowID = UUID()
@@ -244,7 +245,8 @@ final class CoreReadModelTests: XCTestCase {
         for (order, expected) in cases {
             let state = CoreState()
             let workspaceID = UUID()
-            let opening = WorkspaceOpened(workspaceID: workspaceID, kind: .private, session: opened)
+            let opening = WorkspaceOpened(
+                workspaceID: workspaceID, kind: .private, session: opened, privateNumber: nil)
             apply([.workspaceOpened(opening)], to: state)
             let spaces = try XCTUnwrap(state.workspaces[workspaceID]).spaces
             let held = try XCTUnwrap(spaces.model(ids[1]))

@@ -2283,6 +2283,11 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     } else if (action == "private") {
       const std::string url = StringAt(arguments, 3);
       host.OpenPrivateWindow(url.empty() ? std::nullopt : std::make_optional(url));
+    } else if (frame && frame->kind() == WindowKind::kPrivate && action == "privateNumber") {
+      int number = 0;
+      if (!base::StringToInt(StringAt(arguments, 3), &number) || number < 1)
+        return {CREST_INVALID_ARGUMENT, {}};
+      frame->SetPrivateNumber(number);
     } else if (action == "quick") {
       // What the Quick Window shows is its interface's to read; the shell
       // only keeps it, as JSON.

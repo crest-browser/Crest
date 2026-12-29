@@ -38,6 +38,10 @@ public sealed partial class NativeSessionAuthority {
     /// What kind of workspace this session is.
     internal WorkspaceKind Kind => workspaceKind;
 
+    /// The window number the core claimed for a desktop private workspace; null
+    /// for ordinary workspaces and mobile private workspaces.
+    internal int? PrivateNumber { get; }
+
     #endregion
 
     #region Constructors
@@ -45,11 +49,12 @@ public sealed partial class NativeSessionAuthority {
     /// A memory-only session of `kind` that starts as `initial` and keeps
     /// nothing: it is never saved or synced. When the kind never locks its
     /// Spaces, they open freely whatever policy `initial` gave them.
-    internal NativeSessionAuthority(WorkspaceKind kind, SessionState initial) {
+    internal NativeSessionAuthority(WorkspaceKind kind, SessionState initial, int? privateNumber = null) {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(initial);
         workspaceKind = kind;
         privateBrowsing = kind.IsPrivate;
+        PrivateNumber = privateNumber;
         session = (kind.LocksSpaces ? initial : initial.OpeningFreely()) with { IsPrivate = kind.IsPrivate };
         Index(session);
     }

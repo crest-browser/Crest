@@ -55,25 +55,20 @@ final class BrowserMacWindowController: NSObject {
     /// Places the window: at the frame it kept, or cascaded from `source`, the
     /// window the person is using, at that window's size, as new windows open
     /// on the Mac. A window of a kind that fills the screen takes the visible
-    /// frame of the screen the person is using; one of a kind that keeps no
-    /// frame, or with no source, opens centered.
+    /// frame of the screen the person is using; any other window opens centered.
     func place(cascadingFrom source: NSWindow?) {
-        guard kind.savesFrame else {
-            if kind.fillsScreen, let screen = source?.screen ?? NSScreen.main {
-                window.setFrame(screen.visibleFrame, display: false)
-            } else {
-                window.center()
-            }
+        if kind.savesFrame, restoreFrame() { return }
+        if kind.cascades, let source, source !== window, !source.styleMask.contains(.fullScreen) {
+            window.setFrame(source.frame, display: false)
+            let sourceTopLeft = NSPoint(x: source.frame.minX, y: source.frame.maxY)
+            window.cascadeTopLeft(from: window.cascadeTopLeft(from: sourceTopLeft))
             return
         }
-        if restoreFrame() { return }
-        guard let source, source !== window, !source.styleMask.contains(.fullScreen) else {
+        if kind.fillsScreen, let screen = source?.screen ?? NSScreen.main {
+            window.setFrame(screen.visibleFrame, display: false)
+        } else {
             window.center()
-            return
         }
-        window.setFrame(source.frame, display: false)
-        let sourceTopLeft = NSPoint(x: source.frame.minX, y: source.frame.maxY)
-        window.cascadeTopLeft(from: window.cascadeTopLeft(from: sourceTopLeft))
     }
 
     /// Brings the window forward as `activation` says, restoring it when it

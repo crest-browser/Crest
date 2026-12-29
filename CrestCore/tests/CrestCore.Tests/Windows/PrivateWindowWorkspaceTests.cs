@@ -84,6 +84,8 @@ public sealed class PrivateWindowWorkspaceTests {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Mobile));
         var first = Assert.Single(app.Send(new OpenWorkspace(WorkspaceKind.Private, Seed: null)).OfType<WorkspaceOpened>());
         var second = Assert.Single(app.Send(new OpenWorkspace(WorkspaceKind.Private, Seed: null)).OfType<WorkspaceOpened>());
+        Assert.Null(first.PrivateNumber);
+        Assert.Null(second.PrivateNumber);
         Assert.Equal("Private", Assert.Single(first.Session.Spaces).Settings.Name);
         Assert.Equal("Private", Assert.Single(second.Session.Spaces).Settings.Name);
     }
@@ -100,5 +102,70 @@ public sealed class PrivateWindowWorkspaceTests {
         var secondSpaceId = Guid.NewGuid();
         app.Send(new CreateSpace(opened.WorkspaceId, windowId, secondSpaceId));
         Assert.Equal("Space 2", app.Workspace(opened.WorkspaceId).Current.Space(secondSpaceId)!.Settings.Name);
+    }
+
+    [Fact]
+    public void MacPrivateWorkspacesNumberDistinctlyAcrossOpenWindowsAndSpaces() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Desktop));
+
+        var first = Assert.Single(app.Send(new OpenWorkspace(WorkspaceKind.Private, Seed: null)).OfType<WorkspaceOpened>());
+        var firstWindow = Guid.NewGuid();
+        app.Send(new OpenWindow(firstWindow, first.WorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.Equal(1, first.PrivateNumber);
+        Assert.Equal("Private", Assert.Single(first.Session.Spaces).Settings.Name);
+
+        // Adding a second Space in the first Mac private window takes "Private 2",
+        // so the next Mac private window skips to "Private 3".
+        var extraInFirst = Guid.NewGuid();
+        app.Send(new CreateSpace(first.WorkspaceId, firstWindow, extraInFirst));
+        Assert.Equal("Private 2", app.Workspace(first.WorkspaceId).Current.Space(extraInFirst)!.Settings.Name);
+
+        var second = Assert.Single(app.Send(new OpenWorkspace(WorkspaceKind.Private, Seed: null)).OfType<WorkspaceOpened>());
+        Assert.Equal(3, second.PrivateNumber);
+        Assert.Equal("Private 3", Assert.Single(second.Session.Spaces).Settings.Name);
+
+        // Closing the first private window frees 1 and 2 for the next window.
+        app.Send(new CloseWorkspace(first.WorkspaceId));
+        var third = Assert.Single(app.Send(new OpenWorkspace(WorkspaceKind.Private, Seed: null)).OfType<WorkspaceOpened>());
+        Assert.Equal(1, third.PrivateNumber);
+        Assert.Equal("Private", Assert.Single(third.Session.Spaces).Settings.Name);
+    }
+
+    [Fact]
+    public void PreferredPrivateWindowNumberSkipsNumbersAlreadyTakenByWorkspaceOrSpace() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+
+        var firstFrame = Guid.NewGuid();
+        var first = Assert.Single(app.Send(new OpenPrivateWindowWorkspace(firstFrame, Number: 1)).OfType<WorkspaceOpened>());
+        app.Send(new OpenWindow(firstFrame, first.WorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        var firstSpace = Assert.Single(first.Session.Spaces);
+        Assert.Equal(1, first.PrivateNumber);
+        Assert.Equal("Private", firstSpace.Settings.Name);
+
+        // First window adds a second Space ("Private 2").
+        var extraInFirst = Guid.NewGuid();
+        app.Send(new CreateSpace(first.WorkspaceId, firstFrame, extraInFirst));
+        Assert.Equal("Private 2", app.Workspace(first.WorkspaceId).Current.Space(extraInFirst)!.Settings.Name);
+
+        // A second window requesting preferred number 2 collides with "Private 2"
+        // and advances to "Private 3".
+        var secondFrame = Guid.NewGuid();
+        var second = Assert.Single(app.Send(new OpenPrivateWindowWorkspace(secondFrame, Number: 2)).OfType<WorkspaceOpened>());
+        Assert.Equal(3, second.PrivateNumber);
+        Assert.Equal("Private 3", Assert.Single(second.Session.Spaces).Settings.Name);
+
+        // Rename the first window's "Private" Space so number 1 is held only by
+        // its claimed workspace number, not by any Space name.
+        app.Send(new SetSpaceIdentity(first.WorkspaceId, firstSpace.Id, "Banking",
+            firstSpace.Settings.Symbol, firstSpace.Settings.Accent));
+        var reloaded = Assert.Single(app.Send(new OpenPrivateWindowWorkspace(firstFrame, Number: 1)).OfType<WorkspaceOpened>());
+        Assert.Equal(1, reloaded.PrivateNumber);
+
+        // A third window requesting preferred number 1 collides with the first
+        // window's claimed workspace number and advances to "Private 4".
+        var thirdFrame = Guid.NewGuid();
+        var third = Assert.Single(app.Send(new OpenPrivateWindowWorkspace(thirdFrame, Number: 1)).OfType<WorkspaceOpened>());
+        Assert.Equal(4, third.PrivateNumber);
+        Assert.Equal("Private 4", Assert.Single(third.Session.Spaces).Settings.Name);
     }
 }

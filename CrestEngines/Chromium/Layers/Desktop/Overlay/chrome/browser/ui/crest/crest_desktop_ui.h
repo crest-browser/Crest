@@ -131,17 +131,19 @@ class CrestDesktopUI : public content::WebUIController {
 // a launch brought (the op "launchOpens").
 //
 // A window is of a kind, which `hello` answers as "kind": "browser",
-// "private", "quick" or "blank". The private window opens addresses in new
-// tabs. Once its session starts, "windowOpens" takes the addresses the
-// window queued, and later ones arrive as crestOpenAddresses(urls).
-// A Quick Window shows its opener's request in "quick", and a blank window
-// names the Space it borrows in "blank": {spaceId, profileId}. The op
-// "window" opens them: "private" with an optional address, which brings the
-// one private window forward or opens it, and "quick" with the request, and
-// "app" for a link another app handed Crest, answering {"window"}.
-// The action "blank" takes the borrowed Space ID and profile ID. A browser
-// window's interface, and the private window's, keep the shell told which of
-// their Spaces holds each profile (the op "placements", {profile: space}),
+// "private", "quick" or "blank" (with "privateNumber" for a private window).
+// Each private window opens addresses in new tabs. Once its session starts,
+// "windowOpens" takes the addresses the window queued, and later ones arrive
+// as crestOpenAddresses(urls). A Quick Window shows its opener's request in
+// "quick", and a blank window names the Space it borrows in "blank":
+// {spaceId, profileId}. The op "window" opens them: "private" opens a new
+// private window, or with an address, brings the last-used private window
+// forward (or opens one) to open it in a new tab; "privateNumber" updates a
+// private window's title number to match the core; "quick" opens a Quick Window
+// with the request, and "app" for a link another app handed Crest, answering
+// {"window"}. The action "blank" takes the borrowed Space ID and profile ID. A
+// browser window's interface, and each private window's, keep the shell told
+// which of their Spaces holds each profile (the op "placements", {profile: space}),
 // which places the windows the engine opens for itself, such as a page's
 // popup, as the core's EngineWindowPlacement places them on the Mac. Whether Crest is the default browser
 // is Windows' to say (the op "defaultBrowser") and the person's to choose in

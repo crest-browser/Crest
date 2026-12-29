@@ -35,7 +35,8 @@ public sealed record OpenWorkspace(WorkspaceKind Kind, SessionState? Seed) : Wor
         else if (Kind.KeepsFile) app.OpenStored();
         else {
             var workspaceId = app.Ids.Next();
-            app.Device.Attach(new NativeSessionAuthority(Kind, app.Template(Kind, workspaceId)), workspaceId);
+            var (session, privateNumber) = app.Template(Kind);
+            app.Device.Attach(new NativeSessionAuthority(Kind, session, privateNumber), workspaceId);
         }
     }
 

@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 /// frontmost first (`WindowIds`). They belong to the Space that holds the
 /// profile, of a group the one used last, and are declined when no Space the
 /// person may see holds it, or when it is neither the person's own nor a
-/// private one. A private Space's tabs join the private window while
+/// private one. A private Space's tabs join its private window while
 /// it is stacked, and are declined once it is not. The person's own join the
 /// frontmost window over the persistent session, unless the engine asked for
 /// a window of its own (`OwnWindow`), as an extension's `chrome.windows.create`

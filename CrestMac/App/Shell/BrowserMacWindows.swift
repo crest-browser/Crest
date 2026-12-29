@@ -82,6 +82,10 @@ final class BrowserMacWindows {
     private var extensionWindowIDs: Set<UUID> = []
     /// Does what the core asks of each open private window, by its identity.
     private var privatePerformers: [UUID: BrowserMacActionPerformer] = [:]
+    /// Open private windows from least to most recently key, so Open Page in
+    /// Private Window finds the one used last even when all are minimized.
+    private var privateWindowOrder: [UUID] = []
+    private nonisolated(unsafe) var keyWindowObserver: (any NSObjectProtocol)?
     /// Does what the core asks of the application where no browser window or
     /// Quick Window has the keyboard.
     private lazy var applicationPerformer = BrowserMacApplicationActionPerformer(
@@ -105,7 +109,7 @@ final class BrowserMacWindows {
         windowModel(showing: NSApp.keyWindow)
     }
 
-    /// The stores of the key window, when it is a browser or the private window.
+    /// The stores of the key window, when it is a browser or a private window.
     var activeContext: BrowserMacWindowContext? {
         context(showing: NSApp.keyWindow)
     }
@@ -131,7 +135,7 @@ final class BrowserMacWindows {
     }
 
     /// The window a Dock click brings forward: the browser window the person
-    /// used, or else the private window, a Quick Window or setup.
+    /// used, or else a private window, a Quick Window or setup.
     var windowToBringForward: BrowserMacWindowController? {
         if let window = activeBrowserWindow, let controller = controller(showing: window) { return controller }
         return [BrowserMacWindowKind.private, .quick, .setup].lazy.compactMap { kind in
@@ -150,6 +154,16 @@ final class BrowserMacWindows {
             guard let self, requested.windowID == nil else { return }
             requested.action.perform(on: performer(showing: requested.pageID))
         }
+        keyWindowObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            let window = notification.object as? NSWindow
+            MainActor.assumeIsolated { self?.noteKeyWindow(window) }
+        }
+    }
+
+    deinit {
+        if let keyWindowObserver { NotificationCenter.default.removeObserver(keyWindowObserver) }
     }
 
     // MARK: - Actions - Updates
@@ -186,7 +200,7 @@ final class BrowserMacWindows {
         controllers.contains { $0.kind.hasWindowModel && $0.windowID == id }
     }
 
-    /// Whether `id` is the private window's identity while it is open.
+    /// Whether `id` is a private window's identity while it is open.
     func isPrivateWindow(_ id: UUID) -> Bool {
         controllers.contains { $0.kind == .private && $0.windowID == id }
     }
@@ -438,6 +452,7 @@ final class BrowserMacWindows {
             windows: self, spaceAccess: application.spaceAccess)
         performer.follow()
         privatePerformers[privateWindow.id] = performer
+        privateWindowOrder.append(privateWindow.id)
         show(
             .private, id: privateWindow.id, closeGate: privateWindow.closeGate,
             cascadingFrom: source,
@@ -447,13 +462,41 @@ final class BrowserMacWindows {
         return privateWindow
     }
 
-    /// Opens `url` in a new Private Browsing window with its own isolated
-    /// ephemeral session.
+    /// Opens `url` in a new tab of the Private Browsing window used last, or
+    /// opens a new Private Browsing window when none is open.
     func openInPrivateWindow(_ url: URL) {
-        let privateWindow = openPrivateWindow()
+        let privateWindow: BrowserMacPrivateWindow
+        if let existing = lastUsedPrivateWindow() {
+            existing.controller.bringForward()
+            privateWindow = existing.window
+        } else {
+            privateWindow = openPrivateWindow()
+        }
         guard privateWindow.browser.openNewTab(url: url) != nil else { return }
         privateWindow.pages.select()
         privateWindow.pages.load(url)
+    }
+
+    private func lastUsedPrivateWindow() -> (window: BrowserMacPrivateWindow, controller: BrowserMacWindowController)? {
+        for id in privateWindowOrder.reversed() {
+            if let controller = controller(.private, id: id),
+                let privateWindow = application.privateWindow(for: id)
+            {
+                return (privateWindow, controller)
+            }
+        }
+        guard let controller = controllers.last(where: { $0.kind == .private }),
+            let privateWindow = application.privateWindow(for: controller.windowID)
+        else {
+            return nil
+        }
+        return (privateWindow, controller)
+    }
+
+    private func noteKeyWindow(_ window: NSWindow?) {
+        guard let controller = controller(showing: window), controller.kind == .private else { return }
+        privateWindowOrder.removeAll { $0 == controller.windowID }
+        privateWindowOrder.append(controller.windowID)
     }
 
     /// Opens Settings at `destination` for `space`, in the browser window
@@ -469,6 +512,7 @@ final class BrowserMacWindows {
     private func privateWindowClosed(_ controller: BrowserMacWindowController) {
         forget(controller)
         privatePerformers.removeValue(forKey: controller.windowID)
+        privateWindowOrder.removeAll { $0 == controller.windowID }
         guard let privateWindow = application.privateWindow(for: controller.windowID) else { return }
         let workspaceID = privateWindow.workspaceID
         for (id, quick) in quickWindows where quick.model.browser.family.workspaceID == workspaceID {
@@ -623,7 +667,7 @@ final class BrowserMacWindows {
     private func showBrowserWindow(for browser: BrowserStore, copying sourceWindowID: UUID?) {
         guard !browser.isPrivateBrowsing else {
             if let existing = controller(.private, id: browser.windowID) {
-                existing.present(.key)
+                existing.bringForward()
                 return
             }
             openPrivateWindow()

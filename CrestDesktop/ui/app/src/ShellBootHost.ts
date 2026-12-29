@@ -179,8 +179,16 @@ export class ShellBootHost extends BootHost {
     public async openWorkspace(core: CrestCore): Promise<readonly Change[]> {
         const { quick } = this;
         if (quick?.isPrivate) return (await core.query(CatchUp({ privateWorkspaceId: quick.workspaceId }))).changes;
-        if (this.privateCore)
-            return core.send(OpenPrivateWindowWorkspace({ windowId: this.windowId, number: this.hello.privateNumber }));
+        if (this.privateCore) {
+            const changes = await core.send(
+                OpenPrivateWindowWorkspace({ windowId: this.windowId, number: this.hello.privateNumber }),
+            );
+            const actualNumber = new OpenedWorkspace().firstIn(changes)?.privateNumber;
+            if (actualNumber !== null && actualNumber !== undefined && actualNumber !== this.hello.privateNumber) {
+                void this.shell.setPrivateNumber(actualNumber);
+            }
+            return changes;
+        }
         return this.openStoredWorkspace(core);
     }
 

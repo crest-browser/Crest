@@ -12,12 +12,21 @@ struct BrowserStartPagePrivateBrowsingNotice: View {
             )
             .font(.headline)
             .foregroundStyle(.primary)
-            Text(
-                "Crest does not save this session or use Crest Passwords. Each Private window keeps its own cookies and logins in memory until it closes."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
+            #if os(macOS)
+                Text(
+                    "Crest does not save this session or use Crest Passwords. Each Private window keeps its own cookies and logins in memory until it closes."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            #else
+                Text(
+                    "Crest does not save this session or use Crest Passwords. Website data stays in memory only."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            #endif
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("private-browsing-notice")

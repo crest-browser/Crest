@@ -1232,6 +1232,21 @@ DesktopFrame* DesktopHost::OpenTabDropWindow(DesktopFrame& source, std::string s
 DesktopFrame* DesktopHost::OpenPrivateWindow(std::optional<std::string> url) {
   std::vector<std::string> opens;
   if (url && GURL(*url).is_valid()) opens.push_back(*url);
+  if (!opens.empty()) {
+    if (DesktopFrame* frame = PrivateFrameInUse()) {
+      BringForward(frame);
+      // Keep addresses through startup recovery until the session takes them.
+      DesktopBridge* bridge = BridgeFor(frame);
+      if (bridge && bridge->IsJavascriptAllowed() && bridge->receives_addresses()) {
+        base::ListValue urls;
+        for (std::string& open : opens) urls.Append(std::move(open));
+        bridge->OpenAddresses(std::move(urls));
+      } else {
+        frame->AddOpens(std::move(opens));
+      }
+      return frame;
+    }
+  }
   int number = 1;
   while (std::any_of(frames_.begin(), frames_.end(), [number](const auto& frame) {
     return frame->kind() == WindowKind::kPrivate && !frame->finishing() && frame->private_number() == number;
@@ -1340,6 +1355,15 @@ DesktopFrame* DesktopHost::BrowsingFrameInUse() const {
   return latest;
 }
 
+DesktopFrame* DesktopHost::PrivateFrameInUse() const {
+  DesktopFrame* latest = nullptr;
+  for (const auto& frame : frames_) {
+    if (frame->kind() != WindowKind::kPrivate || frame->finishing()) continue;
+    if (!latest || frame->activation() > latest->activation()) latest = frame.get();
+  }
+  return latest;
+}
+
 DesktopFrame* DesktopHost::FrameForBrowser(const Browser* browser) const {
   if (!started_) return nullptr;
   const auto& browsers = EngineBinding::Get().Browsers();
@@ -1383,8 +1407,8 @@ void DesktopHost::FrameClosed(DesktopFrame* frame) {
   frames_.erase(position);
   EngineBinding& binding = EngineBinding::Get();
   binding.Browsers().CloseWindow(frame->window());
-  // Closing the private window ends private browsing: the engine lets go of
-  // its off-the-record profiles, and only of those.
+  // Closing a private window ends its own ephemeral session: the engine lets go
+  // of its off-the-record profiles, and only of those.
   for (const std::string& profile : frame->released_profiles()) {
     const std::string id = base::ToUpperASCII(profile);
     if (Profile* engine_profile = binding.Profiles().Find(id); engine_profile && engine_profile->IsOffTheRecord()) {

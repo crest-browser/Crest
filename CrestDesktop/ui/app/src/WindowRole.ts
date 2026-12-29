@@ -30,8 +30,8 @@ interface WindowRoleTraits {
 /**
  * What a desktop window does as the kind of window the shell opened
  * (`ShellWindowKind`), as the Mac's `BrowserMacWindowKind` decides what each
- * of its windows holds: a browser window over the person's own Spaces, the
- * one private window over a private workspace of its own, or a Quick Window,
+ * of its windows holds: a browser window over the person's own Spaces, a
+ * private window over a private workspace of its own, or a Quick Window,
  * which shows one page of a Space beside a browser window and is no window
  * of the core's.
  */
@@ -52,10 +52,10 @@ export class WindowRole {
     });
 
     /**
-     * The private window, which browses a private workspace that starts
+     * A private window, which browses a private workspace that starts
      * afresh each time it opens and is never saved; it opens on a Start Page,
      * takes the addresses Open Page in Private Window hands it, and closing it
-     * ends private browsing.
+     * ends its own private session.
      */
     public static readonly private = new WindowRole(ShellWindowKind.private, {
         workspaceKind: WorkspaceKind.private,

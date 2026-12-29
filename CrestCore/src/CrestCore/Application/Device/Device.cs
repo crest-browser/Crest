@@ -284,14 +284,29 @@ internal sealed partial class Device {
     }
 
     /// The Space names currently in use across every open private workspace on
-    /// this device, so Spaces added in separate private windows stay distinct.
+    /// this device, plus each open private workspace's claimed default name, so
+    /// Spaces and windows stay distinct even after a Space is renamed.
     internal IReadOnlySet<string> PrivateSpaceNames() {
         List<NativeSessionAuthority> active;
         lock (gate) active = [.. workspaces.Values.Where(workspace => workspace.Kind.IsPrivate)];
-        return active
+        var names = active
             .SelectMany(workspace => workspace.Current.Spaces)
             .Select(space => space.Settings.Name)
             .ToHashSet(StringComparer.Ordinal);
+        foreach (var workspace in active) {
+            if (workspace.PrivateNumber is { } number) names.Add(SpaceTemplate.Private.NameFor(number));
+        }
+        return names;
+    }
+
+    /// The window numbers currently claimed by open private workspaces on this device.
+    internal IReadOnlySet<int> PrivateWorkspaceNumbers() {
+        lock (gate) {
+            return workspaces.Values
+                .Where(workspace => workspace.Kind.IsPrivate && workspace.PrivateNumber is not null)
+                .Select(workspace => workspace.PrivateNumber!.Value)
+                .ToHashSet();
+        }
     }
 
     /// Each workspace that borrows a Space from `owner` follows what `owner`

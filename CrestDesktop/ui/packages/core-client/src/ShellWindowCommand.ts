@@ -38,8 +38,10 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly locateTabDrop = new ShellWindowCommand("locateTabDrop");
     public static readonly openTabDrop = new ShellWindowCommand("openTabDrop");
     public static readonly discardTabDrop = new ShellWindowCommand("discardTabDrop");
-    /** Brings the one private window forward, or opens it, with an address to open when given one. */
+    /** Opens a new private window, or with an address, brings the last-used private window forward (or opens one) to open it in a new tab. */
     public static readonly openPrivate = new ShellWindowCommand("private");
+    /** Updates a private window's title number to match the workspace number chosen by the core. */
+    public static readonly privateNumber = new ShellWindowCommand("privateNumber");
     /** Opens a Quick Window for the interface's description of what it shows. */
     public static readonly openQuick = new ShellWindowCommand("quick");
     /** Holds a close the interface asks the person about. */
@@ -82,6 +84,7 @@ export class ShellWindowCommand<Name extends string = string> {
         ShellWindowCommand.openTabDrop,
         ShellWindowCommand.discardTabDrop,
         ShellWindowCommand.openPrivate,
+        ShellWindowCommand.privateNumber,
         ShellWindowCommand.openQuick,
         ShellWindowCommand.holdClose,
         ShellWindowCommand.cancelClose,

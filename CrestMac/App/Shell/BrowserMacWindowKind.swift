@@ -27,7 +27,7 @@ struct BrowserMacWindowKind: Hashable {
         contentSize: browserContentSize,
         minimumContentSize: browserMinimumContentSize,
         sizingOptions: [],
-        savesFrame: true, hasWindowModel: true, hasPageRow: true)
+        savesFrame: true, cascades: true, hasWindowModel: true, hasPageRow: true)
     /// A browser window never kept: one over a torn-off tab's own workspace,
     /// placed where the tab was dropped, or one an extension asked for.
     static let temporary = BrowserMacWindowKind(
@@ -39,7 +39,7 @@ struct BrowserMacWindowKind: Hashable {
     /// A private browsing window, each with its own ephemeral session.
     static let `private` = BrowserMacWindowKind(
         name: "private", title: String(localized: "Private Browsing"), styleMask: browsingStyle, hidesTitle: true,
-        contentSize: CGSize(width: 1200, height: 820), sizingOptions: [], hasPageRow: true)
+        contentSize: CGSize(width: 1200, height: 820), sizingOptions: [], cascades: true, hasPageRow: true)
     /// A Quick Window, which shows one page of a Space.
     static let quick = BrowserMacWindowKind(
         name: "quick", title: String(localized: "Quick Window"), styleMask: browsingStyle, hidesTitle: true,
@@ -80,8 +80,11 @@ struct BrowserMacWindowKind: Hashable {
     /// controller's own default.
     let sizingOptions: NSHostingSizingOptions?
     /// Whether the window keeps its frame under its identity for the next time
-    /// it opens; any other window opens centered.
+    /// it opens.
     let savesFrame: Bool
+    /// Whether a new window without a saved frame cascades from its source
+    /// window instead of opening centered.
+    let cascades: Bool
     /// Whether the window opens filling the visible screen, as a stage does,
     /// rather than at its content size.
     let fillsScreen: Bool
@@ -110,8 +113,9 @@ struct BrowserMacWindowKind: Hashable {
         name: String, title: String, styleMask: NSWindow.StyleMask, hidesTitle: Bool = false,
         hidesTitleBarSeparator: Bool = false, contentSize: CGSize, minimumContentSize: CGSize? = nil,
         sizingOptions: NSHostingSizingOptions? = nil,
-        savesFrame: Bool = false, fillsScreen: Bool = false, hasWindowModel: Bool = false, hasPageRow: Bool = false,
-        isSingleton: Bool = false, identifier: String? = nil, collectionBehavior: NSWindow.CollectionBehavior = [],
+        savesFrame: Bool = false, cascades: Bool = false, fillsScreen: Bool = false, hasWindowModel: Bool = false,
+        hasPageRow: Bool = false, isSingleton: Bool = false, identifier: String? = nil,
+        collectionBehavior: NSWindow.CollectionBehavior = [],
         accessibilitySubrole: NSAccessibility.Subrole? = nil
     ) {
         self.name = name
@@ -123,6 +127,7 @@ struct BrowserMacWindowKind: Hashable {
         self.minimumContentSize = minimumContentSize
         self.sizingOptions = sizingOptions
         self.savesFrame = savesFrame
+        self.cascades = cascades
         self.fillsScreen = fillsScreen
         self.hasWindowModel = hasWindowModel
         self.hasPageRow = hasPageRow

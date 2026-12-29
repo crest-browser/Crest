@@ -57,27 +57,27 @@ public sealed partial class CrestApp {
     /// platforms each open private workspace takes its window's number (or the
     /// lowest unused number), keeping Space names distinct across open private
     /// windows; mobile platforms keep a single `"Private"` Space.
-    internal SessionState Template(WorkspaceKind kind, Guid? workspaceId = null, int? preferredNumber = null) {
+    internal (SessionState Session, int? PrivateNumber) Template(WorkspaceKind kind, int? preferredNumber = null) {
         var now = StoredSessionCodec.Stamp(clock.Now);
         var template = kind.IsPractice ? SpaceTemplate.Practice : SpaceTemplate.For(kind.IsPrivate);
-        var number = kind.IsPrivate && workspaceId is { } id && device.Platform != DevicePlatform.Mobile
-            ? ClaimPrivateWorkspaceNumber(id, preferredNumber) : 1;
-        var space = template.Make(ids.Next(), ids.Next(), ids.Next, number, now);
-        return new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null);
+        int? privateNumber = kind.IsPrivate && device.Platform != DevicePlatform.Mobile
+            ? ClaimPrivateWorkspaceNumber(preferredNumber) : null;
+        var space = template.Make(ids.Next(), ids.Next(), ids.Next, privateNumber ?? 1, now);
+        return (new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null),
+            privateNumber);
     }
 
-    private int ClaimPrivateWorkspaceNumber(Guid workspaceId, int? preferredNumber = null) {
+    private int ClaimPrivateWorkspaceNumber(int? preferredNumber = null) {
+        var usedNumbers = device.PrivateWorkspaceNumbers();
         var usedNames = device.PrivateSpaceNames();
         if (preferredNumber is { } preferred and >= 1
-            && !privateWorkspaceNumbers.ContainsValue(preferred)
+            && !usedNumbers.Contains(preferred)
             && !usedNames.Contains(SpaceTemplate.Private.NameFor(preferred))) {
-            privateWorkspaceNumbers[workspaceId] = preferred;
             return preferred;
         }
         var number = 1;
-        while (privateWorkspaceNumbers.ContainsValue(number) || usedNames.Contains(SpaceTemplate.Private.NameFor(number)))
+        while (usedNumbers.Contains(number) || usedNames.Contains(SpaceTemplate.Private.NameFor(number)))
             number++;
-        privateWorkspaceNumbers[workspaceId] = number;
         return number;
     }
 
@@ -94,7 +94,6 @@ public sealed partial class CrestApp {
         PublishEngines(dropped.Publish);
         foreach (var change in dropped.Published) Announce(change);
         device.Detach(workspaceId);
-        privateWorkspaceNumbers.Remove(workspaceId);
         if (ReferenceEquals(session, storedSession)) storedSync?.Stop();
     }
 
@@ -108,7 +107,8 @@ public sealed partial class CrestApp {
         }
         var workspaceId = ids.Next();
         var kind = WorkspaceKind.Private;
-        device.Attach(new NativeSessionAuthority(kind, Template(kind, workspaceId, number)), workspaceId);
+        var (session, privateNumber) = Template(kind, number);
+        device.Attach(new NativeSessionAuthority(kind, session, privateNumber), workspaceId);
         privateWindowWorkspaces[windowId] = workspaceId;
     }
 
