@@ -42,6 +42,11 @@ jobs:
           version: 2026.12.1
           cache: false
       - run: git rev-parse HEAD && mise run bootstrap
+      - name: Run the core's tests
+        timeout-minutes: 15
+        if: inputs.kind == 'ios'
+        shell: bash
+        run: mise run test:core > core.log 2>&1 && echo "CORE passed" || echo "CORE failed"; grep -E "Passed!|Failed!|Failed |total:|succeeded:|error" core.log | head -30
       - name: Build the iPhone and iPad app
         timeout-minutes: 45
         if: inputs.kind == 'ios'

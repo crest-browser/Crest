@@ -31,6 +31,11 @@ class H(socketserver.StreamRequestHandler):
             print("ASK /form", flush=True)
             body = b"<!doctype html><title>form</title><style>body{background:#2e7d32;font:30px sans-serif;margin:90px}input{font-size:30px}</style><input aria-label=box oninput='document.title=\"typed \"+value'>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        if path in ("/big", "/note"):
+            print("ASK", path, flush=True)
+            head = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><style>body{margin:0;color:#fff;font:26px sans-serif}a{display:block;height:80vh;color:#fff;padding:24px;background:#c62828}</style>"
+            body = (head + ("<title>reading</title><a href='/note'>note link</a>" if path == "/big" else "<title>note</title><body style='background:#2e7d32;padding:24px'><h1>note page</h1><p id=k>0<script>let n=0;setInterval(()=>k.textContent='open for '+(++n)+' s',1000)</script>")).encode()
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
         if path == "/vis":
             body = b"<!doctype html><title>vis</title><style>body{background:#c62828;color:#fff;font:30px sans-serif;margin:90px}</style><h1>page</h1><p id=k>0<script>const say=t=>fetch('/say/'+t);let n=0;setInterval(()=>k.textContent=++n,250);document.onvisibilitychange=()=>say('page '+document.visibilityState);say('page '+document.visibilityState)</script>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
