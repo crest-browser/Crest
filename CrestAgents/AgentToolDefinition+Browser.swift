@@ -6,7 +6,7 @@ extension AgentToolDefinition {
     static let openPrivateWindow = Self(
         name: "open_private_window", title: "Open a Private Window",
         description:
-            "Opens a Private Window at the person's request, optionally at an http or https address. Only a new Private Window takes an address: with one already open, it comes forward, and an address is refused. Returns only a window receipt; private tabs and Spaces remain inaccessible to every tool.",
+            "Opens a new isolated Private Window at the person's request, optionally at an http or https address. Returns only a window receipt; private tabs and Spaces remain inaccessible to every tool.",
         arguments: [.string("url", "The http or https address to open.", required: false)],
         readOnly: false, destructive: false, idempotent: false, openWorld: true)
     static let searchHistory = Self(

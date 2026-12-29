@@ -44,9 +44,8 @@ export class HostWindow {
     }
 
     /**
-     * Brings the one private window forward, or opens it, with `url` to open
-     * in a new tab there when given, as the Mac's `openPrivateWindow` and
-     * `openInPrivateWindow` do.
+     * Opens a new private window, with `url` to open in a new tab there when
+     * given, as the Mac's `openPrivateWindow` and `openInPrivateWindow` do.
      */
     public openPrivate(url: string | null): void {
         void this.session.shell?.openPrivateWindow(url);

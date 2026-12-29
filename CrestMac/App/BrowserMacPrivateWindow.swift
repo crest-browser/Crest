@@ -33,14 +33,13 @@ final class BrowserMacPrivateWindow {
     // MARK: - Initializers
 
     init(
-        number: Int,
         core: CrestCore,
         spaceAccess: BrowserSpaceAccessController,
         permissionCenter: BrowserSitePermissionCenter,
         passkeyAccess: BrowserPasskeyAccessController
     ) {
-        self.number = number
         let browser = BrowserStore.privateBrowsing(core: core)
+        self.number = Self.workspaceNumber(from: browser.spaceModels.first?.settings.name)
         browser.attachSpaceAccess(spaceAccess)
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
         let pages = BrowserPagePool(
@@ -75,5 +74,14 @@ final class BrowserMacPrivateWindow {
         chrome.dismissCommandPalette()
         transientBrowsing.dismissPeek()
         browser.family.close()
+    }
+
+    private static func workspaceNumber(from initialSpaceName: String?) -> Int {
+        guard let name = initialSpaceName, name.hasPrefix("Private "),
+            let number = Int(name.dropFirst("Private ".count)), number >= 1
+        else {
+            return 1
+        }
+        return number
     }
 }

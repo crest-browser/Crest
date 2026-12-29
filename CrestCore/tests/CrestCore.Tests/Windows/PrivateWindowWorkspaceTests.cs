@@ -87,4 +87,18 @@ public sealed class PrivateWindowWorkspaceTests {
         Assert.Equal("Private", Assert.Single(first.Session.Spaces).Settings.Name);
         Assert.Equal("Private", Assert.Single(second.Session.Spaces).Settings.Name);
     }
+
+    [Fact]
+    public void OrdinarySpacesKeepCountBasedNumbering() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var seed = app.Query(new FirstInstallSession());
+        var existing = Assert.Single(seed.Spaces);
+        var renamed = seed with { Spaces = [existing with { Settings = existing.Settings with { Name = "Space 2" } }] };
+        var opened = Assert.Single(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, renamed)).OfType<WorkspaceOpened>());
+        var windowId = Guid.NewGuid();
+        app.Send(new OpenWindow(windowId, opened.WorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        var secondSpaceId = Guid.NewGuid();
+        app.Send(new CreateSpace(opened.WorkspaceId, windowId, secondSpaceId));
+        Assert.Equal("Space 2", app.Workspace(opened.WorkspaceId).Current.Space(secondSpaceId)!.Settings.Name);
+    }
 }

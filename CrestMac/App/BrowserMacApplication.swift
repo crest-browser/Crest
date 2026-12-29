@@ -442,11 +442,7 @@ final class BrowserMacApplication {
     }
 
     func makePrivateWindow() -> BrowserMacPrivateWindow {
-        let usedNumbers = Set(privateWindows.values.map(\.number))
-        var number = 1
-        while usedNumbers.contains(number) { number += 1 }
         let window = BrowserMacPrivateWindow(
-            number: number,
             core: browser.core,
             spaceAccess: spaceAccess,
             permissionCenter: permissionCenter,

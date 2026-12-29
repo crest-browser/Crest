@@ -4579,16 +4579,6 @@
         }
       }
     },
-    "Crest does not save this session or use Crest Passwords. Website data stays in memory only." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يحفظ Crest هذه الجلسة ولا يستخدم كلمات مرور Crest. تبقى بيانات مواقع الويب في الذاكرة فقط."
-          }
-        }
-      }
-    },
     "Crest doesn’t block ads or trackers." : {
 
     },
@@ -11152,7 +11142,14 @@
       }
     },
     "Private Browsing %lld" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التصفح الخاص %lld"
+          }
+        }
+      }
     },
     "Private Space" : {
       "localizations" : {
