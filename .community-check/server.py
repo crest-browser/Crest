@@ -24,6 +24,9 @@ class H(socketserver.StreamRequestHandler):
 <button onclick="go('/file')">Download</button><button onclick="go('/plain')">Blank then page</button><button onclick="sendIt()">Send form</button><button onclick="open('').document.write('<title>written</title><h1>written page')">Written</button><p id=k>ready
 <script>function go(u){const w=open('');k.textContent=w?'window opened':'window refused';if(w)setTimeout(()=>{w.location=u},300)}function sendIt(){const w=open('');w.document.write('<form method=post action=http://127.0.0.1:8810/sent>');w.document.forms[0].submit()}</script>""" if path == "/buttons" else b"<!doctype html><title>plain</title><h1>plain page</h1><p><a href='/buttons'>peek link</a>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        if path == "/hot":
+            body = b"<!doctype html><title>hot</title><body style='margin:0'><a href='https://www.hotstar.com/us' style='display:block;height:700px;font-size:60px'>Hotstar</a>"
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
         if path == "/links":
             body = b"<!doctype html><title>links</title><style>body{background:#c62828;font:30px sans-serif;margin:90px}a{color:#fff}</style><p><a href='/slow'>slow link</a><p><a href='/form'>form link</a><p><a href='/green'>peek link</a>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
