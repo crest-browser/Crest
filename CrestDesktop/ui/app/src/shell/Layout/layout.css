@@ -552,6 +552,8 @@
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
     /* Past every side, for the shadows, until there is something to cut. */
     --uncut: min(0px, calc(var(--top-cut) * 1e5 - 100vh));
+    /* A page may end between two pixels, which the cut would draw half through, so it reaches the next. */
+    --past-edge: calc(var(--uncut) - 0.5px);
     --top-cut: max(0px, calc(var(--cut-room) - var(--card-strip, 0px)));
     transition:
         --top-cut var(--top-bar-pace),
@@ -565,12 +567,13 @@
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card {
     clip-path: inset(
-        calc(var(--top-cut) + var(--uncut)) var(--uncut) var(--uncut) round var(--page-inner-corner, var(--page-corner))
+        calc(var(--top-cut) + var(--uncut)) var(--past-edge) var(--past-edge) round
+            var(--page-inner-corner, var(--page-corner))
     );
 }
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
-    clip-path: inset(calc(var(--top-cut) + var(--uncut)) var(--uncut) var(--uncut) round var(--page-corner));
+    clip-path: inset(calc(var(--top-cut) + var(--uncut)) var(--past-edge) var(--past-edge) round var(--page-corner));
 }
 
 .split-card-reorderable > .page-column,
