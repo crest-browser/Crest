@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>CrestCore.Tests</AssemblyName><TreatWarningsAsErrors>false</TreatWarningsAsErrors></PropertyGroup>
+<ItemGroup><ProjectReference Include="$(Core)/CrestCore/src/CrestCore/CrestCore.csproj"/></ItemGroup></Project>
