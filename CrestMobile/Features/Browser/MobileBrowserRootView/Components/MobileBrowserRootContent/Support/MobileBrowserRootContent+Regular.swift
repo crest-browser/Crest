@@ -52,7 +52,6 @@ extension MobileBrowserRootContent {
                 compactPageIsFullyPresented: false,
                 listIsOnScreen: navigation.regularSidebarIsPresented && layout.hasSidebar,
                 togglePrivateBrowsing: togglePrivateBrowsing,
-                closePrivateBrowsing: closePrivateBrowsing,
                 toggleSidebar: toggleRegularSidebar,
                 showsSidebarToggle: true,
                 sidebarIsPresented:

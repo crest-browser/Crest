@@ -27,7 +27,7 @@ struct MobileBrowserTransientUnlockedContent: View {
         BrowserTransientSurface(
             state: presentationState,
             pageStatus: pageStatus,
-            spaces: model.availableSpaceModels.map(\.identity),
+            browser: model.browser,
             selectedSpaceID: model.request.spaceID,
             vocabulary: model.request.overlayVocabulary,
             actions: actions

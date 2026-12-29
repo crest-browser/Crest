@@ -175,6 +175,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .focusedSceneValue(\.mobileCommands, commands)
         .environment(\.mobileCommands, commands)
+        .environment(\.browserCommandRunner, commands)
         .onAppear { model.performer.work(in: self) }
         .onDisappear { model.leaveCommands() }
         // The sidebar stays in reach beside a Peek or a Quick Window, which

@@ -33,7 +33,7 @@ struct BrowserPeekUnlockedContent: View {
         BrowserTransientSurface(
             state: presentationState,
             pageStatus: pageStatus,
-            spaces: model.availableSpaceModels.map(\.identity),
+            browser: model.browser,
             selectedSpaceID: model.request.spaceID,
             vocabulary: .peek,
             actions: actions,

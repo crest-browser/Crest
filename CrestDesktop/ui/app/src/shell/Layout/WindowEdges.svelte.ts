@@ -99,7 +99,7 @@ export class WindowEdges {
         if (!holdsAddress) return false;
         const pageId = projection.page?.id;
         const waits = pageId !== undefined && WindowPrompts.of(session)?.permissionOn(pageId);
-        return palette.isOpen || Boolean(waits);
+        return palette.standsAtField || Boolean(waits);
     }
 
     // #endregion

@@ -275,7 +275,7 @@ final class BrowserChromeState {
     private func open(_ mode: BrowserCommandPaletteMode) {
         if commandPaletteMode != mode { BrowserCommandPaletteTypeahead.hold(in: NSApp.keyWindow) }
         paletteStandsAtField =
-            mode.opensAtField(forNewTab: BrowserDeviceAppearanceStore.shared.address.opensNewTabAtField)
+            BrowserDeviceAppearanceStore.shared.palettesAtField.contains(mode.surface)
             && addressFieldPlace.isInView(of: windowSize)
         commandPaletteMode = mode
     }

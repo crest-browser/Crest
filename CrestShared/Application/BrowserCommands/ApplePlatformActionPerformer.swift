@@ -110,6 +110,16 @@ extension ApplePlatformActionPerformer {
     }
 }
 
+// MARK: - Actions - Picking
+
+extension ApplePlatformActionPerformer {
+    /// Starts picking in the Space the window shows, by tapping its rows.
+    func beginSidebarPicking(_ value: BeginSidebarPicking) {
+        guard browser.selectedSpaceID == value.spaceID else { return }
+        BrowserSidebarPicks.begin(in: browser)
+    }
+}
+
 // MARK: - Actions - What a menu's own row does
 
 // The sidebar's menus show a name for editing, a picker or a question on the
@@ -130,6 +140,13 @@ extension ApplePlatformActionPerformer {
     func refreshHostPageIcon(_ value: RefreshHostPageIcon) {}
     func selectAllSidebarItems(_ value: SelectAllSidebarItems) {}
     func stopHostTabSharing(_ value: StopHostTabSharing) {}
+    /// `BrowserSpaceHeaderActionsMenu` does these on the sidebar it is in.
+    func showPasswords(_ value: ShowPasswords) {}
+    func tidyOpenTabs(_ value: TidyOpenTabs) {}
+    /// `BrowserSidebarBackgroundInteractionView` does these on the sidebar it is
+    /// in.
+    func beginSpaceRename(_ value: BeginSpaceRename) {}
+    func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
 }
 
 // MARK: - Actions - What the window's own parts follow
@@ -160,10 +177,8 @@ extension ApplePlatformActionPerformer {
     func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles) { neverAsked(value) }
     func beginDownloadShare(_ value: BeginDownloadShare) { neverAsked(value) }
     func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) { neverAsked(value) }
-    func beginSpaceRename(_ value: BeginSpaceRename) { neverAsked(value) }
     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
     func chooseUtilityFilter(_ value: ChooseUtilityFilter) { neverAsked(value) }
-    func closePrivateBrowsing(_ value: ClosePrivateBrowsing) { neverAsked(value) }
     func confirmDeleteSpace(_ value: ConfirmDeleteSpace) { neverAsked(value) }
     func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) { neverAsked(value) }
     func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) { neverAsked(value) }
@@ -174,7 +189,6 @@ extension ApplePlatformActionPerformer {
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
     func openLinkInPeek(_ value: OpenLinkInPeek) { neverAsked(value) }
-    func openSpaceAppearance(_ value: OpenSpaceAppearance) { neverAsked(value) }
     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }
@@ -187,9 +201,7 @@ extension ApplePlatformActionPerformer {
     func showAbout(_ value: ShowAbout) { neverAsked(value) }
     func showArtworkCredits(_ value: ShowArtworkCredits) { neverAsked(value) }
     func showDownloadPreview(_ value: ShowDownloadPreview) { neverAsked(value) }
-    func showPasswords(_ value: ShowPasswords) { neverAsked(value) }
     func showWebInspectorPanel(_ value: ShowWebInspectorPanel) { neverAsked(value) }
-    func tidyOpenTabs(_ value: TidyOpenTabs) { neverAsked(value) }
     func translateHostPage(_ value: TranslateHostPage) { neverAsked(value) }
     func verifySpaceProtection(_ value: VerifySpaceProtection) { neverAsked(value) }
 }

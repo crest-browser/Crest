@@ -46,6 +46,9 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.sidebar.renameFolder(action.spaceId, action.folderId);
     }
 
+    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
+
     public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
         this.sidebar.renameSplitGroup(action.spaceId, action.groupId);
     }

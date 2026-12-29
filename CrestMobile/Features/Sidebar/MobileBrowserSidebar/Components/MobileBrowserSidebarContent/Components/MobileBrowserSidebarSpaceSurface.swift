@@ -27,9 +27,7 @@ struct MobileBrowserSidebarSpaceSurface: View {
             if isLocked {
                 BrowserSpaceAccessView(
                     space: space,
-                    spaces: configuration.context.availableSpaces,
                     accessController: configuration.context.spaceAccess,
-                    selectSpace: selectUnlockedSpace,
                     presentation: .contentOverlay
                 )
             }
@@ -48,13 +46,5 @@ struct MobileBrowserSidebarSpaceSurface: View {
     /// they keep agreeing.
     private var spaceColorScheme: ColorScheme {
         space.settings.paint.colorScheme(over: colorScheme)
-    }
-
-    private func selectUnlockedSpace(_ assignment: BrowserSpaceRuntimeAssignment) {
-        guard
-            let candidate = configuration.context.browser.spaceModel(matching: assignment),
-            !configuration.context.spaceAccess.isLocked(candidate)
-        else { return }
-        configuration.context.selectSpace(assignment.spaceID)
     }
 }

@@ -284,15 +284,6 @@ extension BrowserStore {
         }
     }
 
-    /// Collapses every open folder of the Space, however deep, as the core's
-    /// rule says; groups keep their state and every tab stays where it is.
-    @discardableResult
-    func collapseAllFolders(matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard spaceModel(matching: assignment) != nil else { return false }
-        return family.send(
-            CollapseAllFolders(workspaceID: family.workspaceID, spaceID: assignment.spaceID), from: self)
-    }
-
     /// Deletes a folder and everything inside it, its tabs into the archive.
     @discardableResult
     func deleteFolderAndContents(_ folderID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {

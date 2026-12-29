@@ -11,7 +11,7 @@ extension BrowserCommandActions {
         CommandContext(
             windowID: isInBrowserWindow ? browser.windowID : nil, pageID: commandPage?.corePage.id,
             layoutDirection: layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight, pageFacts: pageFacts,
-            inFront: inFront, fromKeys: fromKeys, on: turnedOn)
+            spaceID: spaceID, inFront: inFront, fromKeys: fromKeys, on: turnedOn)
     }
 
     /// What the command page and the shown page beneath it say of themselves.

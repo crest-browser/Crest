@@ -149,15 +149,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                     if model.spaceAccess.isLocked(space) {
                         BrowserSpaceAccessView(
                             space: space,
-                            spaces: model.browser.availableSpaces,
                             accessController: model.spaceAccess,
-                            selectSpace: { assignment in
-                                guard
-                                    let candidate = model.browser.unlockedSpace(
-                                        matching: assignment, accessController: model.spaceAccess)
-                                else { return }
-                                model.browser.selectSpace(candidate.id)
-                            },
                             presentation: .contentOverlay
                         )
                         .background {

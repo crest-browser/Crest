@@ -86,8 +86,7 @@ struct BrowserSpaceBoardCard: View {
         .overlay {
             if isLocked {
                 BrowserSpaceAccessView(
-                    space: space, spaces: [], accessController: context.spaceAccess, selectSpace: { _ in },
-                    presentation: .contentOverlay)
+                    space: space, accessController: context.spaceAccess, presentation: .contentOverlay)
             }
         }
         .overlay(alignment: .bottom) {
@@ -102,6 +101,7 @@ struct BrowserSpaceBoardCard: View {
         .environment(\.sidebarSpaceActsAsShown, true)
         // Keys act on the Space the window shows, whichever card they are on.
         .environment(\.commandKeysActHere, space.id == context.sidebar.browser.selectedSpaceID)
+        .environment(\.browserCommandRunner, context.actions)
         .environment(\.browserInteractionCapabilities, sidebar.capabilities)
         .environment(context.sidebar.sidebarInteraction)
         .modifier(BrowserSpaceBoardWindowScheme())

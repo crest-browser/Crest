@@ -122,7 +122,7 @@ enum BrowserSidebarPreviewFixture {
             presentSpaceSettings: { _ in },
             presentHistory: { _ in },
             presentPasswords: {},
-            createSpace: {}
+            presentNewSpace: { _ in }
         )
     }
 

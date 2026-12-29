@@ -111,7 +111,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel CloseSplit = new(name: "closeSplit", text: "Close Split");
 
     // A Space's header and the sidebar's empty area (BrowserSpaceHeaderActionsMenu,
-    // BrowserSidebarBackgroundAction).
+    // SidebarBackgroundMenu).
     public static readonly MenuLabel TidyOpenTabs = new(name: "tidyOpenTabs", text: "Tidy Open Tabs");
     public static readonly MenuLabel PasswordsOffInPrivateBrowsing = new(
         name: "passwordsOffInPrivateBrowsing",
@@ -261,6 +261,7 @@ public sealed class MenuLabel {
         name: "selectTabs",
         text: "Select tabs",
         textComment: "The title over the tabs of a Space while the person selects some and none is selected yet.");
+    public static readonly MenuLabel StartSelectingTabs = new(name: "startSelectingTabs", text: "Select Tabs");
     public static readonly MenuLabel Save = new(name: "save", text: "Save");
     public static readonly MenuLabel Group = new(
         name: "group",
@@ -303,7 +304,8 @@ public sealed class MenuLabel {
         OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
         Select, SelectTabs, Save, Group, Move, Archive, More,
-        ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn
+        ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
+        StartSelectingTabs
     ];
 
     #endregion

@@ -49,12 +49,6 @@ final class BrowserPeekModel {
         browser.spaceModel(matching: request.assignment)
     }
 
-    /// The Spaces the Peek may move to or unlock: none being deleted, and
-    /// none locked but its own.
-    var availableSpaceModels: [SpaceModel] {
-        browser.transientSpaces(forRequestIn: request.spaceID, isLocked: spaceAccess.isLocked)
-    }
-
     var page: BrowserPage? {
         pageLease?.page
     }
