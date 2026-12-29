@@ -71,8 +71,13 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     func openQuickWindow(_ value: OpenQuickWindow) {
         guard let space = value.spaceID.flatMap { browser.spaceModel($0) } ?? browser.shownSpace else { return }
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        guard let url = value.initialURL.flatMap(URL.init(string:)), ExternalWebLink.accepts(url) else {
+            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: sourceWindowID))
+            return
+        }
         windows?.openQuickWindow(
-            .empty(spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: sourceWindowID))
+            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: sourceWindowID))
     }
 
     func openPrivateWindow(_ value: OpenPrivateWindow) {

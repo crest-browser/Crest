@@ -173,7 +173,11 @@
             {/if}
             <LinkHoverPreview hover={model.linkHover} />
             {#if model.atRest && !model.isPromoting}
-                <PagePermission session={props.session} pageId={props.peek.pageId} />
+                <PagePermission
+                    session={props.session}
+                    pageId={props.peek.pageId}
+                    isCovered={WindowCommands.of(props.session)?.palette.isOpen ?? false}
+                />
             {/if}
         </div>
     </div>

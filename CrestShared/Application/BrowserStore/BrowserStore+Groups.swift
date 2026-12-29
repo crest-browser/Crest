@@ -43,20 +43,6 @@ extension BrowserStore {
             .filter { !$0.isEmpty }
     }
 
-    /// `spaces`, in their order, split where one group ends and the next
-    /// begins, as menus that list Spaces separate them.
-    func grouped(_ spaces: [SpaceModel]) -> [[SpaceModel]] {
-        var groups: [[SpaceModel]] = []
-        for space in spaces {
-            if let last = groups.last?.last, primary(of: last) === primary(of: space) {
-                groups[groups.count - 1].append(space)
-            } else {
-                groups.append([space])
-            }
-        }
-        return groups
-    }
-
     // MARK: - Actions - Changing groups
 
     /// Adds a Sub-Space right after `spaceID`, which joins that Space's group,

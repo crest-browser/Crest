@@ -107,12 +107,6 @@ struct MobileCommandActions {
     func openSettings(_ destination: BrowserSettingsDestination) {
         content?.model.settings.open(at: destination)
     }
-
-    /// Opens the shown page's address as a new tab in the Space `spaceID`,
-    /// unlocking it first.
-    func openPage(inSpace spaceID: UUID) {
-        content?.model.openPage(content?.model.selectedPage?.live.documentURL, inSpace: spaceID)
-    }
 }
 
 extension MobileCommandActions: BrowserCommandRunner {

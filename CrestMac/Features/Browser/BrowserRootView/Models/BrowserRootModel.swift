@@ -148,13 +148,15 @@ final class BrowserRootModel {
         self.windowState = windowState
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
         self.startupBehavior = startupBehavior
-        // A sidebar narrower than the least its columns hold widens to it.
-        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(
-            persistedWidth: max(persistedSidebarWidth, Self.leastSidebarWidth)
-        )
+        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(persistedWidth: persistedSidebarWidth)
         _ = addressBinding
         _ = isAddressEditingBinding
         _ = isWindowFocusedBinding
+        // A sidebar narrower than its layout lets a person drag it, as one
+        // kept before the layout changed, widens to that.
+        if let floor = sidebarFloor, floor > persistedSidebarWidth {
+            sidebarWidthTransactionStorage.restore(persistedWidth: floor)
+        }
         registerForNotices()
         browser.followClears(owner: self) { [weak self] offer in self?.offerUndo(offer) }
         layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }

@@ -6,18 +6,21 @@ struct BrowserPeekUnlockedContent: View {
     let layoutDirection: LayoutDirection
     let installsKeyboardMonitor: Bool
     let frameInsets: EdgeInsets
+    let reservedTopHeight: CGFloat
 
     init(
         model: BrowserPeekModel,
         reservedLeadingWidth: CGFloat,
         layoutDirection: LayoutDirection,
         frameInsets: EdgeInsets,
+        reservedTopHeight: CGFloat = 0,
         installsKeyboardMonitor: Bool = true
     ) {
         self.model = model
         self.reservedLeadingWidth = reservedLeadingWidth
         self.layoutDirection = layoutDirection
         self.frameInsets = frameInsets
+        self.reservedTopHeight = reservedTopHeight
         self.installsKeyboardMonitor = installsKeyboardMonitor
         _retainedMotionState = State(initialValue: model.motionState)
     }
@@ -97,6 +100,7 @@ struct BrowserPeekUnlockedContent: View {
             motionState: model.motionState ?? retainedMotionState,
             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
             scrimInsets: frameInsets,
+            reservedTopHeight: reservedTopHeight,
             cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
         )
     }

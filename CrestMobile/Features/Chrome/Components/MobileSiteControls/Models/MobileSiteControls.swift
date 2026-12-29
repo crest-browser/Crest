@@ -39,10 +39,6 @@ final class MobileSiteControls: SiteControlsPlatform {
     var core: CrestCore { browser.core }
     var space: SpaceModel? { browser.shownSpace }
     var tab: TabStateModel? { pages.pageAssignment.flatMap { browser.shownSpace?.shownTab($0.tabID) } }
-    var otherSpaceGroups: [[SpaceModel]] {
-        let others = browser.spaceModels.filter { $0.id != mobilePage.spaceID }
-        return others.isEmpty ? [] : [others]
-    }
     var offersCertificates: Bool { false }
     var certificateReview: (@MainActor () -> Void)? { nil }
     var developerMode: SiteControlsDeveloperMode? { nil }
@@ -106,10 +102,7 @@ final class MobileSiteControls: SiteControlsPlatform {
 
     // MARK: - Actions - Page
 
-    func openPage(in space: SpaceModel) {
-        guard let commands else { return }
-        afterDismissal { commands.openPage(inSpace: space.id) }
-    }
+    func space(_ id: UUID) -> SpaceModel? { browser.spaceModel(id) }
 
     func toggleDesktopSite() {
         pages.togglePreferredContentMode()
@@ -135,6 +128,11 @@ final class MobileSiteControls: SiteControlsPlatform {
     func dismiss() {
         isDismissing = true
         close()
+    }
+
+    func dismiss(then work: @escaping @MainActor () -> Void) {
+        dismiss()
+        afterDismissal(work)
     }
 
     var showsDownloads: (@MainActor () -> Void)? {

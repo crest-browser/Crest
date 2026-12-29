@@ -71,7 +71,7 @@ export class SiteControlPanelModel {
     public readonly actions: SiteControlPanelActions;
     public readonly strip: SiteControlActionStrip;
 
-    /** Takes the keyboard as the panel opens, except from a field being typed in when a request opened it. */
+    /** Takes the keyboard as the panel opens, except from the page or a field when a request opened it. */
     public readonly focusHold: Attachment<HTMLElement>;
 
     /** The panel used to align its arrow and receive focus. */

@@ -161,7 +161,7 @@
             {/key}
         {/if}
         {#if model.pageId && !model.isLocked}
-            <PagePermission {session} pageId={model.pageId} />
+            <PagePermission {session} pageId={model.pageId} isCovered={Boolean(palette)} />
         {/if}
         {#if model.still.image && !model.isLocked}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />

@@ -4,7 +4,7 @@
     import { Presence } from "../../animation/Presence";
     import type { Session } from "../../Session";
     import SitePermissionRequest from "../SiteControl/SitePermissionRequest.svelte";
-    import { PagePermissionModel } from "./PagePermissionModel.svelte";
+    import { PagePermissionModel, type PagePermissionSource } from "./PagePermissionModel.svelte";
     import { WindowPrompts } from "./WindowPrompts.svelte";
 
     /**
@@ -13,13 +13,16 @@
      * there: the request Site Controls show for a tab's page, on a panel of
      * its own.
      */
-    let { session, pageId }: { session: Session; pageId: string } = $props();
+    let { session, pageId, isCovered }: PagePermissionSource & { session: Session } = $props();
 
     const model = new PagePermissionModel(
         untrack(() => WindowPrompts.of(session)),
         {
             get pageId() {
                 return pageId;
+            },
+            get isCovered() {
+                return isCovered;
             },
         },
     );
@@ -32,6 +35,7 @@
             role="alertdialog"
             tabindex="-1"
             aria-label={model.waiting.title}
+            onfocusin={(event) => model.takeFocus(event, event.currentTarget)}
             onpointerdowncapture={(event) => model.holdEarly(event)}
             onclickcapture={(event) => model.holdEarly(event)}
             transition:Presence.transition|global={model.entrance}
