@@ -19,6 +19,7 @@ struct BrowserAgentTool {
     static let click = Self(.click, BrowserMacAgents.click)
     static let hover = Self(.hover, BrowserMacAgents.hover)
     static let fill = Self(.fill, BrowserMacAgents.fill)
+    static let uploadFile = Self(.uploadFile, BrowserMacAgents.uploadFile)
     static let typeText = Self(.typeText, BrowserMacAgents.typeText)
     static let pressKey = Self(.pressKey, BrowserMacAgents.pressKey)
     static let scroll = Self(.scroll, BrowserMacAgents.scroll)
@@ -41,7 +42,7 @@ struct BrowserAgentTool {
         identify, listSpaces, listTabs, openTab, navigate, showTab, closeTab, takeSnapshot, screenshot, click, hover,
         fill, typeText, pressKey, scroll, waitFor, listConsoleMessages, listNetworkRequests, getNetworkRequest,
         evaluateScript, readPageText, handleDialog, openPrivateWindow, searchHistory, deleteHistory,
-        listSearchProviders, openWindow, openBlankWindow, openQuickWindow,
+        listSearchProviders, openWindow, openBlankWindow, openQuickWindow, uploadFile,
     ]
 
     // MARK: - Variables

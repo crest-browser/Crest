@@ -9,7 +9,7 @@ struct BrowserAgentPageScript {
 
     /// What every script shares: the elements the latest outline named, by
     /// uid, which a new document starts empty.
-    private static let state = #"""
+    static let state = #"""
         const state = (globalThis.__crestAgent ??= { document: null, uids: new Map(), elements: new WeakMap(), next: 1 });
         if (state.document !== document) {
           state.document = document; state.uids = new Map(); state.elements = new WeakMap(); state.next = 1;
@@ -77,8 +77,11 @@ struct BrowserAgentPageScript {
             };
             const hidden = (node) => {
               if (node.getAttribute("aria-hidden") === "true" || property(node, "hidden")) return true;
-              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               const style = getComputedStyle(node);
+              // A display: contents wrapper has no box of its own, so only the visibility it
+              // passes down hides what it holds.
+              if (style.display === "contents") return style.visibility !== "visible";
+              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               return style.display === "none" || style.visibility === "hidden";
             };
             const uidOf = (node) => {
@@ -282,7 +285,7 @@ struct BrowserAgentPageScript {
                 """)
     }
 
-    private static func json(_ value: String?) -> String {
+    static func json(_ value: String?) -> String {
         guard let value else { return "null" }
         let data = (try? JSONEncoder().encode(value)) ?? Data("\"\"".utf8)
         return String(decoding: data, as: UTF8.self)

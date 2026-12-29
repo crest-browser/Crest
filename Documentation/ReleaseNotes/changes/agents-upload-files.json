@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "agents-upload-files",
+      "category": "new",
+      "message": "Agents can give a page files from your Mac where it asks for them, such as a picture for a comment, without a file picker opening. Settings › Agents lists the files they uploaded.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "agent-snapshot-unboxed-wrappers",
+      "category": "fixed",
+      "message": "Agents see all of a page that groups its content in wrappers without a box of their own, such as GitHub’s new issue form, when they read it as an outline.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

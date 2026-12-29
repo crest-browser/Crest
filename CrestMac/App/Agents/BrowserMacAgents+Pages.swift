@@ -135,7 +135,7 @@ extension BrowserMacAgents {
     }
 
     /// Where the element a uid names is in the viewport, in CSS pixels.
-    private struct Located: Decodable {
+    struct Located: Decodable {
         let x: Double
         let y: Double
         let left: Double
@@ -515,8 +515,7 @@ extension BrowserMacAgents {
     /// document: one that was just loaded for the agent, or is still on its
     /// way, settles first, for up to `settleTimeout`. Just after the agent's
     /// input, a load the input starts is waited for too.
-    private func settledPage(for tabID: UUID, _ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> BrowserPage
-    {
+    func settledPage(for tabID: UUID, _ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> BrowserPage {
         let page = try page(for: tabID, call)
         if let input = call.link.lastInput.removeValue(forKey: tabID) {
             while !page.live.isLoading, page.live.pendingURL == nil, ContinuousClock.now < input + Self.loadGrace {
@@ -557,7 +556,7 @@ extension BrowserMacAgents {
     }
 
     /// What `script` answered in the agent's world of `page`.
-    private func run(_ script: BrowserAgentPageScript, on page: BrowserPage) async throws(BrowserAgentFailure)
+    func run(_ script: BrowserAgentPageScript, on page: BrowserPage) async throws(BrowserAgentFailure)
         -> AgentJSON
     {
         guard let evaluated = await page.enginePage.evaluate(script.source, in: .agent, timeout: Self.scriptTimeout)
@@ -572,7 +571,7 @@ extension BrowserMacAgents {
         return value
     }
 
-    private func locate(_ uid: String, on page: BrowserPage) async throws(BrowserAgentFailure) -> Located {
+    func locate(_ uid: String, on page: BrowserPage) async throws(BrowserAgentFailure) -> Located {
         let answer = try await run(BrowserAgentPageScript.locate(uid), on: page)
         guard answer["error"] == nil, let located = try? answer.decoded(as: Located.self) else {
             throw .unknownElement(uid)
@@ -583,7 +582,7 @@ extension BrowserMacAgents {
     /// Delivers `input` to `page` of tab `tabID`, which the agent's next call
     /// on the tab gives a moment to start a load. Crest's credential
     /// suggestions take none of it.
-    private func deliver(_ input: EnginePageInput, to page: BrowserPage, tab tabID: UUID, _ call: BrowserAgentCall)
+    func deliver(_ input: EnginePageInput, to page: BrowserPage, tab tabID: UUID, _ call: BrowserAgentCall)
         async throws(BrowserAgentFailure) -> PageInputDelivered
     {
         let delivered = try await page.whileAgentActs { () async throws(BrowserAgentFailure) -> PageInputDelivered in
