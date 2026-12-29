@@ -1,108 +1,444 @@
-diff --git a/CrestCore/src/CrestCore/Application/Commands/CommandPage.cs b/CrestCore/src/CrestCore/Application/Commands/CommandPage.cs
-index 75845596..b236dbbd 100644
---- a/CrestCore/src/CrestCore/Application/Commands/CommandPage.cs
-+++ b/CrestCore/src/CrestCore/Application/Commands/CommandPage.cs
-@@ -71,6 +71,16 @@ internal sealed class CommandPage {
-     internal CopiedLink? CopiedLink(CrestApp app) =>
-         HasDocument && DocumentAddress is { } address ? Contracts.CopiedLink.FromUrl(app, address, page.Live.Title) : null;
+diff --git a/CrestCore/src/CrestCore/Application/Prompts/Queries/FormResubmission.cs b/CrestCore/src/CrestCore/Application/Prompts/Queries/FormResubmission.cs
+new file mode 100644
+index 00000000..5d0dfbfc
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Prompts/Queries/FormResubmission.cs
+@@ -0,0 +1,45 @@
++using CrestCore.Application;
++
++namespace CrestCore.Contracts;
++
++#region Types
++
++/// The question the page asks before its engine sends a form again. Without
++/// one nobody can answer for the page, so the engine sends nothing.
++public sealed record FormResubmissionPlan(FormResubmissionPrompt? Prompt);
++
++/// The host shows this question in the window that shows the page, its
++/// buttons in the order the Mac lays them out.
++public sealed record FormResubmissionPrompt(PromptText Title, PromptText Detail, IReadOnlyList<FormResubmissionButton> Buttons);
++
++/// One button of the question: whether pressing it sends the form again,
++/// whether Return presses it, and whether Escape does. One that sends is
++/// drawn as destructive.
++public sealed record FormResubmissionButton(PromptText Title, bool Sends, bool IsDefault, bool AnswersEscape);
++
++#endregion
++
++/// Asks before the page `PageId` shows the answer to a form again by sending
++/// the form to `Address` once more, as reloading it does, or going back to it
++/// once its engine kept no copy. The question starts on Cancel, which answers
++/// Return and Escape alike, so no key sends a form by itself.
++public sealed record FormResubmission(Guid PageId, string Address) : Query<FormResubmissionPlan> {
++    #region Actions - Answering
++
++    internal override FormResubmissionPlan Answer(CrestApp app) =>
++        app.Prompts.Asking(PageId) is { } page && PromptContext.AccessibleSpace(app.Device, page.WorkspaceId, page.SpaceId) is not null
++            ? new(Describe()) : new(Prompt: null);
++
++    private FormResubmissionPrompt Describe() =>
++        new(PromptLabel.SendFormAgainQuestion.Plain(), PromptLabel.SendFormAgainDetail.Naming(Server()), [
++            new(PromptLabel.Cancel.Plain(), Sends: false, IsDefault: true, AnswersEscape: true),
++            new(PromptLabel.SendFormAgain.Plain(), Sends: true, IsDefault: false, AnswersEscape: false)
++        ]);
++
++    /// The server the form goes to, with its port only when it is not the
++    /// scheme's default.
++    private PromptText Server() => Uri.TryCreate(Address, UriKind.Absolute, out var address)
++        ? new AuthenticationSource(address.Host, address.Port, address.Scheme).Shown() : PromptLabel.Product.Plain();
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Contracts/Prompts/PromptLabel.cs b/CrestCore/src/CrestCore/Contracts/Prompts/PromptLabel.cs
+index f49044e5..9c79642b 100644
+--- a/CrestCore/src/CrestCore/Contracts/Prompts/PromptLabel.cs
++++ b/CrestCore/src/CrestCore/Contracts/Prompts/PromptLabel.cs
+@@ -154,6 +154,16 @@ public sealed class PromptLabel {
+     public static readonly PromptLabel RememberExternalApplication =
+         new(name: "rememberExternalApplication", text: "Always Allow in %@");
  
-+    /// The address loading the page again asks for anew, because its engine
-+    /// holds no document from there to reload: the one a navigation failed to
-+    /// reach, or `tabAddress` in a page whose first load was stopped. Null when
-+    /// the engine reloads what it holds, its own error page included.
-+    internal string? UnreachedAddress(string? tabAddress) {
-+        if (!page.Phase.HoldsEnginePage || Live.IsLoading || Live.PendingUrl is not null) return null;
-+        if (Live.Failure is { } failure) return failure.ReplacedDocument || failure.Url == Live.Url ? null : failure.Url;
-+        return DocumentAddress is null ? Live.Address ?? tabAddress : null;
++    /// The heading of the question whether to send a form again.
++    public static readonly PromptLabel SendFormAgainQuestion = new(name: "sendFormAgainQuestion", text: "Send this form again?");
++
++    /// What sending it again may do, naming the server it goes to.
++    public static readonly PromptLabel SendFormAgainDetail = new(name: "sendFormAgainDetail",
++        text: "This page came from a form you sent to %@. Loading it again sends the form again, which can repeat an order or a message.");
++
++    /// The button that sends it.
++    public static readonly PromptLabel SendFormAgain = new(name: "sendFormAgain", text: "Send Again");
++
+     /// Every label, in wire order.
+     public static IReadOnlyList<PromptLabel> All { get; } = [
+         Product, ScriptSource, Okay, Cancel, LeavePageQuestion, UnsavedChanges, LeavePage, StayOnPage,
+@@ -162,7 +172,7 @@ public sealed class PromptLabel {
+         DownloadQuestion, KeepQuestion, Download, KeepDownload, DownloadSourceAndSpace, DownloadSpace, MacQuarantine, WindowsMarking,
+         RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace,
+         ExternalApplicationQuestion, ExternalApplicationDestination, ExternalApplicationScope, OpenExternalApplication,
+-        RememberExternalApplication
++        RememberExternalApplication, SendFormAgainQuestion, SendFormAgainDetail, SendFormAgain
+     ];
+ 
+     #endregion
+diff --git a/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs b/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs
+index 76a10af6..03a724ca 100644
+--- a/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs
++++ b/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs
+@@ -1529,6 +1529,25 @@ public sealed class WindowPromptTests {
+         Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
+     }
+ 
++    /// Return and Escape both keep the page, so no key sends a form again,
++    /// and a page nobody can answer for sends nothing.
++    [Fact]
++    public void NoKeySendsAFormAgain() {
++        using var desk = Desk();
++        var request = new FormResubmission(desk.Shown, "https://shop.example:8443/order?item=1");
++
++        var prompt = Assert.IsType<FormResubmissionPrompt>(desk.App.Query(request).Prompt);
++        var keyed = Assert.Single(prompt.Buttons, button => button.IsDefault || button.AnswersEscape);
++        Assert.False(keyed.Sends);
++        Assert.True(keyed is { IsDefault: true, AnswersEscape: true });
++        Assert.Single(prompt.Buttons, button => button.Sends);
++        Assert.Equal(PromptLabel.SendFormAgainDetail.Naming(new PromptLiteralText("shop.example:8443")), prompt.Detail);
++
++        Assert.Null(desk.App.Query(request with { PageId = Guid.NewGuid() }).Prompt);
++        desk.App.Send(new ReleasePage(desk.Shown, KeepsState: false));
++        Assert.Null(desk.App.Query(request).Prompt);
 +    }
 +
-     /// The zoom factor this page currently shows: the host's live zoom when
-     /// finite, else the profile's saved zoom for its site, else `defaultZoom`.
-     internal double CurrentZoom(CrestApp app, double defaultZoom) {
-diff --git a/CrestCore/src/CrestCore/Application/Commands/CommandTurn.cs b/CrestCore/src/CrestCore/Application/Commands/CommandTurn.cs
-index 56cd1ef3..b50f2522 100644
---- a/CrestCore/src/CrestCore/Application/Commands/CommandTurn.cs
-+++ b/CrestCore/src/CrestCore/Application/Commands/CommandTurn.cs
-@@ -176,13 +176,16 @@ internal sealed class CommandTurn {
-     internal PlatformActionRequested Asking(PlatformAction action) =>
-         new(Caller.WindowAsked(Place), action, Caller.WindowAsked(Place) is null ? Place.CommandPage?.Id : null);
+     [Theory]
+     [InlineData("desktop")]
+     [InlineData("windows")]
+diff --git a/CrestMac/Infrastructure/BrowserDialogPresenter.swift b/CrestMac/Infrastructure/BrowserDialogPresenter.swift
+index 6a592d65..36f155c3 100644
+--- a/CrestMac/Infrastructure/BrowserDialogPresenter.swift
++++ b/CrestMac/Infrastructure/BrowserDialogPresenter.swift
+@@ -124,6 +124,46 @@ final class BrowserDialogPresenter {
+         return alert
+     }
  
--    /// Loads the page a command acts on again, as `reload` asks for it. The
-+    /// Loads the page a command acts on again, as `reload` asks for it, or
-+    /// from its address when it never got there. The
-     /// shown tab's page comes back where the tab has none since it was
-     /// unloaded, from the core or from a platform that keeps its tabs' pages
-     /// itself.
-     internal void Reload(Func<Guid, PlatformAction> reload) {
-         if (Place.CommandPage is { } page) {
--            Request(reload(page.Id));
-+            var tabAddress = Place.ShownTab is { } shown && shown.Id == page.TabId ? shown.Url : null;
-+            if (page.UnreachedAddress(tabAddress) is { } address) Commit(new LoadAddress(page.Id, address));
-+            else Request(reload(page.Id));
-         } else if (Place.ShowsTabsPage && WindowId is { } windowId && Place.ShownSpace is { } space && Place.ShownTab is { } tab) {
-             if (App.Device.Platform.Tabs.ManagesTabPageResidency) Commit(new ShowTab(windowId, space.Id, tab.Id));
-             else Request(new ReloadHostTab(space.Id, tab.Id));
-diff --git a/CrestCore/tests/CrestCore.Tests/Commands/CommandTurnTests.cs b/CrestCore/tests/CrestCore.Tests/Commands/CommandTurnTests.cs
-index b9f8735e..32b319f6 100644
---- a/CrestCore/tests/CrestCore.Tests/Commands/CommandTurnTests.cs
-+++ b/CrestCore/tests/CrestCore.Tests/Commands/CommandTurnTests.cs
-@@ -687,4 +687,44 @@ public sealed class CommandTurnTests {
-             Assert.Empty(PlatformActionsIn(app.Send(new PerformCommand(command, context))));
-         Assert.Equal(2, binding.Commands.OfType<EraseSiteData>().Count());
++    // MARK: - Actions - Sent forms
++
++    /// Asks whether to send a form again. Only the button the core starts it
++    /// on answers a key, so no key sends the form.
++    func presentFormResubmission(
++        _ prompt: FormResubmissionPrompt,
++        on window: NSWindow? = nil,
++        dismissal: BrowserPromptDismissal? = nil,
++        completion: @escaping @MainActor (Bool) -> Void
++    ) {
++        let alert = NSAlert()
++        alert.messageText = prompt.title
++        alert.informativeText = prompt.detail
++        alert.alertStyle = .warning
++        for choice in prompt.buttons {
++            let button = alert.addButton(withTitle: choice.title)
++            button.hasDestructiveAction = choice.sends
++            button.keyEquivalent = choice.isDefault ? "\r" : choice.answersEscape ? "\u{1b}" : ""
++            guard choice.isDefault else { continue }
++            alert.window.initialFirstResponder = button
++            if choice.answersEscape { answerEscape(with: button, in: alert) }
++        }
++        present(alert, on: window, comesForward: true, dismissal: dismissal) { response in
++            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
++            completion(prompt.buttons.indices.contains(index) && prompt.buttons[index].sends)
++        }
++    }
++
++    /// Lets Escape press `button`, which Return already presses: a button
++    /// answers one key, so one nobody sees answers the other for it.
++    private func answerEscape(with button: NSButton, in alert: NSAlert) {
++        let escape = NSButton(title: "", target: button, action: #selector(NSButton.performClick(_:)))
++        escape.keyEquivalent = "\u{1b}"
++        escape.isBordered = false
++        escape.refusesFirstResponder = true
++        escape.setAccessibilityElement(false)
++        escape.frame = .zero
++        alert.window.contentView?.addSubview(escape)
++    }
++
+     // MARK: - Actions - Files
+ 
+     func presentFileInput(
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPage+Prompts.swift b/CrestMac/Infrastructure/Pages/BrowserPage+Prompts.swift
+index a8e5ac8d..c4efd108 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserPage+Prompts.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserPage+Prompts.swift
+@@ -34,6 +34,12 @@ extension BrowserPage: BrowserPromptPresenting {
+         await dialogPresenter.presentHTTPAuthentication(prompt: prompt, spaceName: spaceName, dismissal: dismissal)
+     }
+ 
++    func ask(
++        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
++    ) {
++        dialogPresenter.presentFormResubmission(prompt, on: dialogWindow, dismissal: dismissal, completion: reply)
++    }
++
+     /// Whether the system lets Crest use the person's location for the
+     /// page's sites, asking them when it has not decided: through WebKit's
+     /// location bridge when the page has one, else the system's own service.
+diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserDialogPresenter.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserDialogPresenter.swift
+index 2c76e0f3..bcf35ceb 100644
+--- a/CrestMobile/Infrastructure/WebKit/MobileBrowserDialogPresenter.swift
++++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserDialogPresenter.swift
+@@ -119,6 +119,24 @@ struct MobileBrowserDialogPresenter {
+         present(alert, dismissal: dismissal) { completion(false) }
+     }
+ 
++    /// Asks whether to send a form again. The button that keeps the page is
++    /// the cancel and answers a keyboard's Return too, so no key sends it.
++    func presentFormResubmission(
++        _ prompt: FormResubmissionPrompt,
++        dismissal: BrowserPromptDismissal? = nil,
++        completion: @escaping @MainActor (Bool) -> Void
++    ) {
++        let alert = UIAlertController(title: prompt.title, message: prompt.detail, preferredStyle: .alert)
++        for choice in prompt.buttons {
++            let action = UIAlertAction(title: choice.title, style: choice.sends ? .destructive : .cancel) { _ in
++                completion(choice.sends)
++            }
++            alert.addAction(action)
++            if choice.isDefault { alert.preferredAction = action }
++        }
++        present(alert, dismissal: dismissal) { completion(false) }
++    }
++
+     func presentPrompt(
+         message: String,
+         defaultText: String?,
+diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+Prompts.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+Prompts.swift
+index a436bafc..f93a224d 100644
+--- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+Prompts.swift
++++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+Prompts.swift
+@@ -25,6 +25,12 @@ extension MobileBrowserPage: BrowserPromptPresenting {
+         await dialogPresenter.presentHTTPAuthentication(
+             prompt: prompt, spaceName: spaceName, dismissal: dismissal)
      }
 +
-+    /// Reload asks again for an address the page never reached, since its
-+    /// engine has no document from there: after a failure over a blank page or
-+    /// over another site, and after a stopped first load. A page that shows the
-+    /// document that failed, or its engine's own error page, reloads.
-+    [Fact]
-+    public void ReloadAsksAgainForAnAddressThePageNeverReached() {
-+        var (app, engine, binding, workspace, window) = PageHost(TwoSpaceSession());
-+        using var disposal = app;
-+        var (_, page) = LiveTab(app, engine, workspace, window, app.Workspace(workspace).Current.Spaces.First().Id);
-+        var context = ContextFor(window, page);
-+        void Shows(string? url) => app.Report(engine, new PageStateChanged(page, new PageSnapshot(
-+            url, null, "", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
-+        void Fails(string url, bool replaced) => app.Report(engine, new NavigationFailed(page,
-+            new PageFailure(NavigationError.CannotConnect, url, replaced, "test", -1004)));
-+        (PlatformAction[] Asked, string[] Loaded) Reload(BrowserCommand command) {
-+            int before = binding.Commands.Count;
-+            var asked = PlatformActionsIn(app.Send(new PerformCommand(command, context)));
-+            return ([.. asked], [.. binding.Commands.Skip(before).OfType<LoadPage>().Select(load => load.Url)]);
-+        }
-+
-+        foreach (var command in new[] { BrowserCommand.ReloadPage, BrowserCommand.ReloadFromOrigin }) {
-+            Fails("https://down.example/", replaced: false);
-+            var first = Reload(command);
-+            Assert.Empty(first.Asked);
-+            Assert.Equal(["https://down.example/"], first.Loaded);
-+        }
-+
-+        Shows("https://example.com/");
-+        Fails("https://down.example/", replaced: false);
-+        Assert.Equal(["https://down.example/"], Reload(BrowserCommand.ReloadPage).Loaded);
-+
-+        foreach (var (url, replaced) in new[] { ("https://example.com/", false), ("https://down.example/", true) }) {
-+            Shows("https://example.com/");
-+            Fails(url, replaced);
-+            var again = Reload(BrowserCommand.ReloadPage);
-+            Assert.Equal([new ReloadHostPage(page)], again.Asked);
-+            Assert.Empty(again.Loaded);
-+        }
++    func ask(
++        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
++    ) {
++        dialogPresenter.presentFormResubmission(prompt, dismissal: dismissal, completion: reply)
 +    }
  }
-diff --git a/Documentation/ReleaseNotes/changes/reload-after-unreachable-site.json b/Documentation/ReleaseNotes/changes/reload-after-unreachable-site.json
+ 
+ /// Each kind of script dialog, shown as an alert over the window.
+diff --git a/CrestMobileTests/MobileBrowserNavigationTests.swift b/CrestMobileTests/MobileBrowserNavigationTests.swift
+index 45eff058..c4c59945 100644
+--- a/CrestMobileTests/MobileBrowserNavigationTests.swift
++++ b/CrestMobileTests/MobileBrowserNavigationTests.swift
+@@ -358,6 +358,10 @@ private final class MediaActivityHost: WebKitPageHosting {
+ 
+     func ask(_ asked: PermissionAsked, dismissal: BrowserPromptDismissal) {}
+ 
++    func ask(
++        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
++    ) {}
++
+     func prepareToLoad(_ url: URL) {}
+ 
+     func navigationRequested(to url: URL?) {}
+diff --git a/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift b/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
+index 5dd96707..9fb8df7c 100644
+--- a/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
++++ b/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
+@@ -7,6 +7,7 @@ extension ClosePage {
+         guard let engines = binding.engines else { return }
+         let page = binding.pages.removeValue(forKey: pageID)?.value
+         binding.declinePrompts(of: pageID)
++        page?.formResubmission.withdraw()
+         binding.stagedLinks = binding.stagedLinks.filter { $0.value.sourcePageID != pageID }
+         engines.report(PageClosed(pageID: pageID, restoreState: keepsState ? page?.restoreState : nil), from: binding)
+     }
+diff --git a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
+index 11bff3fa..8c91aa49 100644
+--- a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
++++ b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
+@@ -75,12 +75,30 @@ extension BrowserPlatformPage {
+             decisionHandler(.cancel)
+             return
+         }
+-        if navigationAction.targetFrame?.isMainFrame == true {
+-            if navigationAction.navigationType == .linkActivated {
+-                navigationHistory.recordLink(to: navigationAction.request.url, in: webView.backForwardList)
++        guard navigationAction.targetFrame?.isMainFrame == true else { return decisionHandler(.allow) }
++        let destination = navigationAction.request.url
++        // Another navigation replaced the one that asked.
++        webKitPage?.formResubmission.withdraw()
++        if navigationAction.navigationType == .formResubmitted {
++            guard let webKitPage else { return decisionHandler(.cancel) }
++            webKitPage.askToSendFormAgain(to: destination) { [weak self] answer in
++                switch answer {
++                case .send:
++                    self?.prepareForNavigation(to: destination)
++                    decisionHandler(.allow)
++                case .stay:
++                    decisionHandler(.cancel)
++                    self?.navigationReporter?.stayed()
++                case .withdrawn:
++                    decisionHandler(.cancel)
++                }
+             }
+-            prepareForNavigation(to: navigationAction.request.url)
++            return
++        }
++        if navigationAction.navigationType == .linkActivated {
++            navigationHistory.recordLink(to: destination, in: webView.backForwardList)
+         }
++        prepareForNavigation(to: destination)
+         decisionHandler(.allow)
+     }
+ 
+diff --git a/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift b/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
 new file mode 100644
-index 00000000..ff82365e
+index 00000000..61b6b6fb
 --- /dev/null
-+++ b/Documentation/ReleaseNotes/changes/reload-after-unreachable-site.json
++++ b/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
+@@ -0,0 +1,55 @@
++import Foundation
++
++/// A page's question whether to send a form again, which WebKit's navigation
++/// waits for. It is answered once: by the person, or withdrawn when another
++/// navigation replaces the one that asked or the page closes.
++@MainActor
++final class WebKitFormResubmission {
++    // MARK: - Types
++
++    enum Answer {
++        /// The person chose to send the form again.
++        case send
++        /// The person kept the page as it is.
++        case stay
++        /// Nothing waits for the question any more.
++        case withdrawn
++    }
++
++    private struct Waiting {
++        let id: UUID
++        let dismissal: BrowserPromptDismissal
++        let answer: @MainActor (Answer) -> Void
++    }
++
++    // MARK: - Variables
++
++    private var waiting: Waiting?
++
++    // MARK: - Actions - Asking
++
++    /// Shows `prompt` on `host`, in place of a question that still waits.
++    func ask(
++        _ prompt: FormResubmissionPrompt, on host: any WebKitPageHosting, answer: @escaping @MainActor (Answer) -> Void
++    ) {
++        withdraw()
++        let question = Waiting(id: UUID(), dismissal: BrowserPromptDismissal(), answer: answer)
++        waiting = question
++        host.ask(prompt, dismissal: question.dismissal) { [weak self] sends in
++            self?.settle(question.id, with: sends ? .send : .stay)
++        }
++    }
++
++    /// Closes the question that waits, if one does, and sends nothing.
++    func withdraw() {
++        guard let waiting else { return }
++        settle(waiting.id, with: .withdrawn)
++        waiting.dismissal.dismiss()
++    }
++
++    private func settle(_ id: UUID, with answer: Answer) {
++        guard let question = waiting, question.id == id else { return }
++        waiting = nil
++        question.answer(answer)
++    }
++}
+diff --git a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
+index 9380be7d..93e06eaa 100644
+--- a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
++++ b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
+@@ -35,6 +35,8 @@ final class WebKitEnginePage: EngineHostedPage {
+     /// The binding that built the page, which raises its questions with the
+     /// core.
+     weak var binding: WebKitEngineBinding?
++    /// The question whether to send a form again, while the page asks it.
++    let formResubmission = WebKitFormResubmission()
+     /// What an earlier page of the page's tab kept, which the core handed the
+     /// binding to bring back once the page's host attaches.
+     private var restoring: PageRestoreState?
+@@ -186,6 +188,16 @@ final class WebKitEnginePage: EngineHostedPage {
+         }
+     }
+ 
++    /// Asks the person whether to send the form that `url` answers again, as
++    /// the core words it. `answer` runs once, and the form stays unsent when
++    /// nobody can give one.
++    func askToSendFormAgain(to url: URL?, answer: @escaping @MainActor (WebKitFormResubmission.Answer) -> Void) {
++        guard let host, let url, let core = binding?.engines?.core,
++            let prompt = try? core.query(FormResubmission(pageID: id, address: url.absoluteString)).prompt
++        else { return answer(.stay) }
++        formResubmission.ask(prompt, on: host, answer: answer)
++    }
++
+     // MARK: - Actions - Downloads
+ 
+     /// Hands the core a download the page's web view started, which the
+diff --git a/CrestShared/Infrastructure/WebKit/WebKitPageHosting.swift b/CrestShared/Infrastructure/WebKit/WebKitPageHosting.swift
+index de41a744..b0c9fd19 100644
+--- a/CrestShared/Infrastructure/WebKit/WebKitPageHosting.swift
++++ b/CrestShared/Infrastructure/WebKit/WebKitPageHosting.swift
+@@ -27,6 +27,12 @@ protocol WebKitPageHosting: BrowserPromptPresenting {
+     /// reports its history again, as WebKit keeps it now.
+     func historyMayHaveChanged()
+ 
++    /// Shows the person `prompt`, whether to send a form again, and hands
++    /// `reply` whether they chose to. It closes once `dismissal` says it no
++    /// longer waits.
++    func ask(
++        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void)
++
+     /// The credential bridge posted `message`. A popup shares its opener's
+     /// user content controller, so a message from a popup's web view reaches
+     /// the opener's handler, which hands it to the popup's page through
+diff --git a/CrestShared/Resources/Localizable.xcstrings b/CrestShared/Resources/Localizable.xcstrings
+index ab3b7ab3..9140268d 100644
+--- a/CrestShared/Resources/Localizable.xcstrings
++++ b/CrestShared/Resources/Localizable.xcstrings
+@@ -13210,9 +13210,15 @@
+     },
+     "semicolon" : {
+ 
++    },
++    "Send Again" : {
++
+     },
+     "Send notifications?" : {
+ 
++    },
++    "Send this form again?" : {
++
+     },
+     "Separate" : {
+ 
+@@ -15765,6 +15771,9 @@
+     },
+     "This media file couldn’t be played." : {
+ 
++    },
++    "This page came from a form you sent to %@. Loading it again sends the form again, which can repeat an order or a message." : {
++
+     },
+     "This page can’t be captured." : {
+ 
+diff --git a/Documentation/ReleaseNotes/changes/ask-before-sending-forms-again.json b/Documentation/ReleaseNotes/changes/ask-before-sending-forms-again.json
+new file mode 100644
+index 00000000..d91cd461
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/ask-before-sending-forms-again.json
 @@ -0,0 +1,10 @@
 +{
 +  "entries": [
 +    {
-+      "id": "reload-after-unreachable-site",
++      "id": "ask-before-sending-forms-again",
 +      "category": "fixed",
-+      "message": "Reload works again on a page that says a site can't be reached, so you can try the site once more without Try Again.",
++      "message": "Reloading a page that came from a form, such as an order or a message, asks before it sends the form again.",
 +      "platforms": ["mac", "ios"]
 +    }
 +  ]
