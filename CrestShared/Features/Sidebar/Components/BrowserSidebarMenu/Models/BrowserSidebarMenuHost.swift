@@ -88,6 +88,7 @@ extension MenuChoice {
         case .folderToSpaceChoice(let choice): choice.destinationSpaceID
         case .peekDestinationChoice(let choice): choice.spaceID
         case .selectionToSpaceChoice(let choice): choice.destinationSpaceID
+        case .siteControlSpaceChoice(let choice): choice.spaceID
         case .tabToSpaceChoice(let choice): choice.destinationSpaceID
         default: nil
         }

@@ -142,6 +142,16 @@ public sealed record MenuShortcutPreferenceTitle(ShortcutPreference Preference) 
 [LocalizedSource(nameof(SitePermission.AskChoiceTitle))]
 public sealed record MenuSitePermissionAskTitle(SitePermission Permission) : MenuTitle;
 
+/// A title taken from a `SiteControlLabel`.
+public sealed record MenuSiteControlLabelTitle(SiteControlLabel Label) : MenuTitle;
+
+/// A title naming a Site Controls action, `SiteControlAction.Title`.
+[LocalizedSource(nameof(SiteControlAction.Title))]
+public sealed record MenuSiteControlActionTitle(SiteControlAction Action) : MenuTitle;
+
+/// A title naming a group of Site Controls actions.
+public sealed record MenuSiteControlGroupTitle(SiteControlActionGroup Group) : MenuTitle;
+
 /// A title naming what a download's row does, `DownloadRowAction.Title`.
 [LocalizedSource(nameof(DownloadRowAction.Title))]
 public sealed record MenuDownloadActionTitle(DownloadRowAction Action) : MenuTitle;

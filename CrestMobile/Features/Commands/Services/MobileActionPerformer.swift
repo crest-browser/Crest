@@ -63,6 +63,13 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.openWindow(value: MobileWindowRequest())
     }
 
+    /// Opens the address as a new tab in the Space, unlocking it first, since
+    /// Quick Windows are the Mac's.
+    func openQuickWindow(_ value: OpenQuickWindow) {
+        guard let spaceID = value.spaceID, let url = value.initialURL.flatMap(URL.init(string:)) else { return }
+        content?.model.openPage(url, inSpace: spaceID)
+    }
+
     /// Takes the window into private browsing and back, or opens the page
     /// there.
     func openPrivateWindow(_ value: OpenPrivateWindow) {
@@ -265,7 +272,6 @@ extension MobileActionPerformer {
     func closeSidebarSelection(_ value: CloseSidebarSelection) { neverAsked(value) }
     func openBlankWindow(_ value: OpenBlankWindow) { neverAsked(value) }
     func openNextExtension(_ value: OpenNextExtension) { neverAsked(value) }
-    func openQuickWindow(_ value: OpenQuickWindow) { neverAsked(value) }
     func presentExtensions(_ value: PresentExtensions) { neverAsked(value) }
     func presentLayoutEditor(_ value: PresentLayoutEditor) { neverAsked(value) }
     func showSpaceForShortcut(_ value: ShowSpaceForShortcut) { neverAsked(value) }

@@ -43,7 +43,7 @@ final class BrowserSitePermissionCenter {
 
     // MARK: - Variables
 
-    private let core: CrestCore
+    let core: CrestCore
     private var observers: [Observer] = []
 
     // MARK: - Initializers
