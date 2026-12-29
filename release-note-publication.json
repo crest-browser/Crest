@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "desktop-quick-window-downloads",
+    "development": "sidebar-widgets-from-the-core",
     "nightly": "desktop-corners-follow-setting"
   }
 }
