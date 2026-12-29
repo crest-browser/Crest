@@ -58,7 +58,7 @@ private final class BrowserMobileApplication {
     /// Does what the core asks of the app while no window has the keyboard.
     let performer: MobileApplicationActionPerformer
     private let catalogWords: BrowserCatalogWords
-    let sidebarWidgets: BrowserSidebarWidgetRuntime
+    let sidebarWidgets: BrowserSidebarWidgets
     let permissionCenter: BrowserSitePermissionCenter
     let pageStoreRegistry: MobileBrowserPageStoreRegistry
     let mediaSessions: BrowserMediaSessionStore
@@ -125,6 +125,7 @@ private final class BrowserMobileApplication {
         BrowserSearchCatalog.restore(into: core)
         BrowserAppPreferenceStore.shared.bind(
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
+        BrowserLegacyNowPlayingChoice.move(for: launchEnvironment, into: browser)
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
         let cloudSync =
@@ -153,14 +154,7 @@ private final class BrowserMobileApplication {
             tabPictureArchive?.forgetPictures(ofProfile: profileID, on: hosts)
         }
         let mediaSessions = BrowserMediaSessionStore(core: core)
-        let sidebarWidgetPreferences = BrowserSidebarWidgetPreferenceStore.launch(
-            environment: launchEnvironment
-        )
-        let sidebarWidgets = BrowserSidebarWidgetRuntime(
-            registrations: [.nowPlaying],
-            sources: [mediaSessions],
-            preferences: sidebarWidgetPreferences
-        )
+        let sidebarWidgets = BrowserSidebarWidgets(core: core, media: mediaSessions)
         if launchEnvironment.presentsShowcaseSession, let profileID = browser.shownSpace?.profileID {
             core.addShowcaseDownloads(profileID: profileID)
         }
@@ -261,14 +255,13 @@ private final class BrowserMobileApplication {
             automaticallyPresentsOnboarding: automaticallyPresentsOnboarding,
             mediaSessions: mediaSessions,
             downloads: downloads,
-            privateDownloads: privateDownloads,
-            sidebarWidgets: sidebarWidgets
+            privateDownloads: privateDownloads
         )
         .environment(cloudSync)
         .environment(onboardingCoordinator)
         .environment(passkeyAccess)
         .environment(
-            \.browserSidebarWidgetRuntime,
+            \.browserSidebarWidgets,
             sidebarWidgets
         )
         .environment(\.filterListUpdater, filterLists)

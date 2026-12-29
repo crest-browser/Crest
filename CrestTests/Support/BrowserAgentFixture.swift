@@ -52,7 +52,6 @@ final class BrowserAgentFixture {
 
     // MARK: - Variables
 
-    let host = WebKitShellHost()
     let answers = Answers()
     let application: BrowserMacApplication
     let windows: BrowserMacWindows
@@ -66,7 +65,7 @@ final class BrowserAgentFixture {
 
     init() throws {
         application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
-        windows = BrowserMacWindows(application: application, engineHost: host)
+        windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
         agents = BrowserMacAgents(
             application: application, windows: windows, approvals: BrowserAgentApprovals(asking: answers))
         space = try XCTUnwrap(application.browser.shownSpace)
