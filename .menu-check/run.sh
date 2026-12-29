@@ -39,7 +39,7 @@ for size in ${SIZES:-normal}; do
     echo "  owed $owed: copy written while running: $([ "$(stat -f %m "$f/session.sqlite")" != "$before" ] && echo yes || echo no)"
     kill -0 "$pid" 2>/dev/null && echo "  still running" || no "$size: Crest ended by itself"; echo "  main process $(sudo footprint "$pid" 2>/dev/null | grep -i 'phys_footprint' | tr -s ' \n' ' ')"
     quit; python3 "$here/owe.py" "$f/Library/spaces.sqlite"; done
-  see show $size-3b; whole; see older $size-3c; same $size-3b $size-3c
+  see show $size-3b; whole; see older $size-3c; same $size-3b $size-3c expected
   [ $quick = 1 ] && continue
   echo "=== $size: go back and update again"
   launch new; newtab in-new; quit; see show $size-4; has $size-4 in-new
