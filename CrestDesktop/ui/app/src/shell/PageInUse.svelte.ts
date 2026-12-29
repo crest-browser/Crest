@@ -1,4 +1,6 @@
-import { MovePageToWindow, ShowPage } from "@crest/contracts";
+import { untrack } from "svelte";
+
+import { CapturePage, MovePageToWindow, ShowPage } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { WindowFrameState } from "./WindowFrameState";
@@ -17,12 +19,19 @@ export interface PageInUseSource {
  * The keyboard stays with the control of Crest's that holds it, such as Find or a tab in the sidebar.
  */
 export class PageInUse {
+    // #region Static Variables
+
+    /** How many frames to wait for the page's size, about two seconds, before it shows without one. */
+    private static readonly sizeFrames = 120;
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
     private readonly source: PageInUseSource;
 
-    /** The embed that has had a frame to give its page a size, which a page needs before it shows. */
+    /** The embed whose page has its size, which a page needs before it shows. */
     private sized = $state.raw<HTMLElement | null>(null);
 
     // #endregion
@@ -42,23 +51,42 @@ export class PageInUse {
     // #region Actions - Following
 
     /**
-     * Waits until the embed is laid out and the engine has heard its size. A page shown before that draws in a window
-     * of no height: a field that takes the keyboard by itself then scrolls the page to it, where the page stays.
+     * Waits until the embed is laid out and its page has that size. A page shown before that draws in a window of no
+     * height: a field that takes the keyboard by itself then scrolls the page to it, where the page stays. While the
+     * interface is busy, as at a start with many tabs, the page hears its size well after the embed is laid out.
      */
     private awaitSize(): (() => void) | void {
-        const { element } = this.source;
-        if (!element) return;
+        const { pageId, element } = this.source;
+        if (!this.session.shell || !pageId || !element || element === untrack(() => this.sized)) return;
         let frame = 0;
+        let stopped = false;
+        const ask = (framesLeft: number): void => {
+            frame = requestAnimationFrame(async () => {
+                const isSized = framesLeft === 0 || (await this.hasSize(pageId));
+                if (stopped) return;
+                if (isSized) this.sized = element;
+                else ask(framesLeft - 1);
+            });
+        };
         const observer = new ResizeObserver(() => {
             if (!element.offsetWidth || !element.offsetHeight) return;
             observer.disconnect();
-            frame = requestAnimationFrame(() => (this.sized = element));
+            ask(PageInUse.sizeFrames);
         });
         observer.observe(element);
         return () => {
+            stopped = true;
             observer.disconnect();
             cancelAnimationFrame(frame);
         };
+    }
+
+    /** Whether the engine has given the page a size: it takes no picture, even of one pixel, of a page without one. */
+    private hasSize(pageId: string): Promise<boolean> {
+        const area = { x: 0, y: 0, width: 1, height: 1 };
+        return this.session.core
+            .request(CapturePage({ pageId, captureId: crypto.randomUUID(), area, width: 1 }))
+            .catch(() => false);
     }
 
     /** Only the active window reports, since showing a page also gives the page's window the keyboard. */
