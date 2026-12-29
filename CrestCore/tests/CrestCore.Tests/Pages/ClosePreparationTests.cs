@@ -224,6 +224,37 @@ public sealed class ClosePreparationTests {
         Assert.Contains(new CloseReady(request, Allowed: false), answered);
     }
 
+    /// Otherwise the question waits unseen behind the window the person closes.
+    [Fact]
+    public void ClosingAnotherWindowShowsTheQuestionAboutDownloadsWhereOnlyWindowsAnswer() {
+        var fixture = SavedSession();
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
+        var (window, page) = (Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
+        app.Report(engine, new PageCreated(page));
+        app.Report(engine, new EngineDownloadChanged(Transfer(ProfileOf(app, workspace, fixture.Space), page,
+            EngineDownloadState.Downloading)));
+        app.Drain();
+
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var changes = app.Drain();
+        var asked = Assert.Single(changes.OfType<QuitWithDownloadsAsked>());
+        Assert.Contains(new WindowBroughtForward(window), changes);
+
+        var close = Guid.NewGuid();
+        Assert.Equal([new WindowBroughtForward(window), new CloseReady(close, Allowed: false)],
+            app.Send(new PrepareToClosePages(close, [page])));
+
+        // The question that waits still decides its own quit.
+        Assert.Contains(new CloseReady(window, Allowed: false),
+            app.Send(new AnswerWindowPrompt(window, new AnswerQuitWithDownloads(asked.PromptId, Quits: false))));
+    }
+
     /// A quit the person agrees to stops the downloads in progress on their
     /// engine, and goes only once the engine reports them stopped: an engine
     /// handed the quit while a download still runs asks about it on its own.
