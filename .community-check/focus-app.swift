@@ -5,6 +5,15 @@ import UIKit
 
 let variant = ProcessInfo.processInfo.environment["VARIANT"] ?? "A"
 let started = Date()
+/// Variants named in small letters add these to X, each letter one piece:
+/// s a value for the focused scene, m a menu with a preview card, g the
+/// row's accessibility grouping, r content that depends on a request,
+/// l the row in a scrolling lazy list, d a dark presenter, e an empty
+/// presented sheet beside it, b the popover on a background view.
+let parts = variant.lowercased() == variant ? Set(variant) : []
+let like = parts.isEmpty ? variant : "X"
+struct Commands { let run: () -> Void }
+extension FocusedValues { @Entry var commands: Commands? }
 @MainActor func say(_ text: String) {
     let line = String(format: "%.2f %@ %@\n", Date().timeIntervalSince(started), variant, text)
     let url = URL.documentsDirectory.appending(path: "log.txt")
@@ -28,30 +37,55 @@ let started = Date()
 }
 
 struct Row: View {
-    @State private var opens = false
-    @State private var isBusy = false
-    var body: some View {
-        VStack {
-            Text("Row").frame(width: 200, height: 60).background(.gray.opacity(0.3))
-                .contextMenu {
-                    if variant == "P" { Button("Open") { opens = true } } else {
-                        Menu("Edit") { Button("Open") { say("menu"); opens = true } }
-                    }
-                }
-                .popover(isPresented: $opens) {
-                    if ["H", "I", "X"].contains(variant) {
-                        Field(close: { opens = false }).presentationBackground { Color.white }.preferredColorScheme(.light)
-                            .presentationCompactAdaptation(.popover)
-                    } else {
-                        Field(close: { opens = false }).presentationCompactAdaptation(.popover)
-                    }
-                }
-            Button("Plain") { say("plain"); opens = true }.frame(height: 60)
-        }
-        .preferredColorScheme(variant == "I" ? .dark : nil)
-        .task { while true { let r = responder(); if r != last { last = r; say("responder \(r)") }; try? await Task.sleep(for: .milliseconds(50)) } }
-    }
+    @State private var request: String?
     @State private var last = ""
+    @State private var sheet = false
+    @State private var taps = 0
+    var body: some View {
+        list
+            .preferredColorScheme(variant == "I" || parts.contains("d") ? .dark : nil)
+            .when(parts.contains("s")) { $0.focusedSceneValue(\.commands, Commands { taps += 1 }) }
+            .when(parts.contains("e")) { $0.sheet(isPresented: $sheet) { Text("Sheet") } }
+            .task { while true { let r = responder(); if r != last { last = r; say("responder \(r)") }; try? await Task.sleep(for: .milliseconds(50)) } }
+    }
+    @ViewBuilder var list: some View {
+        if parts.contains("l") {
+            ScrollView { LazyVStack { Color.clear.frame(height: 380); row; plain; ForEach(0..<20) { Text("Item \($0)") } } }
+        } else { VStack { row; plain } }
+    }
+    var plain: some View { Button("Plain") { say("plain"); request = "start" }.frame(height: 60) }
+    var shown: Binding<Bool> { Binding(get: { request != nil }, set: { if !$0 { request = nil } }) }
+    @ViewBuilder var items: some View {
+        if variant == "P" { Button("Open") { request = "start" } } else {
+            Menu("Edit") { Button("Open") { say("menu"); request = "start" } }
+        }
+    }
+    @ViewBuilder var held: some View {
+        let label = Text("Row").frame(width: 200, height: 60).background(.gray.opacity(0.3))
+            .when(parts.contains("g")) { $0.accessibilityElement(children: .contain) }
+        if parts.contains("m") {
+            label.contextMenu { items } preview: { Text("Card").frame(width: 320, height: 200) }
+        } else { label.contextMenu { items } }
+    }
+    @ViewBuilder var row: some View {
+        if parts.contains("b") { held.background { Color.clear.popover(isPresented: shown) { shownField } } }
+        else { held.popover(isPresented: shown) { shownField } }
+    }
+    @ViewBuilder var shownField: some View {
+        let field = Field(close: { request = nil })
+        if parts.contains("r") {
+            Group { if let request, !request.isEmpty { field.presentationCompactAdaptation(.popover) } }
+                .presentationBackground { Color.white }.preferredColorScheme(.light)
+        } else if ["H", "I", "X"].contains(like) {
+            field.presentationBackground { Color.white }.preferredColorScheme(.light).presentationCompactAdaptation(.popover)
+        } else { field.presentationCompactAdaptation(.popover) }
+    }
+}
+
+extension View {
+    @ViewBuilder func when(_ on: Bool, @ViewBuilder _ change: (Self) -> some View) -> some View {
+        if on { change(self) } else { self }
+    }
 }
 
 struct Field: View {
@@ -68,7 +102,7 @@ struct Field: View {
         .onChange(of: draft) { say("draft \(draft)") }
         .onAppear {
             say("appear")
-            if ["A", "K", "H", "I", "P", "X"].contains(variant) { Task { @MainActor in isFocused = true } }
+            if ["A", "K", "H", "I", "P", "X"].contains(like) { Task { @MainActor in isFocused = true } }
             if variant == "N" { isFocused = true }
         }
         .task {
@@ -79,7 +113,7 @@ struct Field: View {
     }
     @ViewBuilder var input: some View {
         let field = TextField("URL", text: $draft).textFieldStyle(.plain).keyboardType(.URL).focused($isFocused)
-        if variant == "X" {
+        if like == "X" {
             TextField("URL", text: $draft).textFieldStyle(.plain).autocorrectionDisabled().keyboardType(.URL)
                 .textInputAutocapitalization(.never).focused($isFocused)
                 .padding(.horizontal, 10).frame(minHeight: 36).background(.gray.opacity(0.2), in: .rect(cornerRadius: 9))
