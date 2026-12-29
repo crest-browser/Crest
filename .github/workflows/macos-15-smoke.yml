@@ -17,6 +17,9 @@ on:
       commit:
         description: The commit to build the test app from
         default: 7ab7da85ca7ec0dcce7c61f73aa351bf7eda60a3
+      scripts:
+        description: The checks to run
+        default: '[".topbar-check/mac.sh",".topbar-check/more.sh",".topbar-check/last.sh",".topbar-check/fs2.sh",".menu-check/visits3.sh",".menu-check/visits4.sh"]'
       build_run:
         description: The run whose built apps to use, or empty to build them
         default: ""
@@ -85,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [.topbar-check/mac.sh, .topbar-check/more.sh, .topbar-check/last.sh, .topbar-check/fs2.sh, .menu-check/visits3.sh, .menu-check/visits4.sh]
+        script: ${{ fromJSON(inputs.scripts) }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
