@@ -68,9 +68,6 @@ private struct BrowserSavedAddressField: View {
         private static let width: CGFloat = 260
     #endif
 
-    private static let focusAttempts = 10
-    private static let focusInterval = Duration.milliseconds(100)
-
     // MARK: - Variables
 
     let address: String
@@ -80,7 +77,6 @@ private struct BrowserSavedAddressField: View {
     @State private var draft: String
     /// Why the address last typed was refused, until the text changes.
     @State private var refusal: String?
-    @FocusState private var isFocused: Bool
 
     // MARK: - Initializers
 
@@ -97,22 +93,8 @@ private struct BrowserSavedAddressField: View {
         VStack(alignment: .leading, spacing: CrestSpacing.small) {
             Text("Saved URL")
                 .font(.subheadline.weight(.semibold))
-            TextField("URL", text: $draft)
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                #endif
-                .focused($isFocused)
-                .crestFieldSurface(isFocused: isFocused)
-                .accessibilityIdentifier("saved-address-field")
-                .onSubmit(submit)
+            BrowserPlatformSavedAddressField(text: $draft, submit: submit, cancel: close)
                 .onChange(of: draft) { refusal = nil }
-                .onKeyPress(.escape) {
-                    close()
-                    return .handled
-                }
             if let refusal {
                 Text(verbatim: refusal)
                     .font(.footnote)
@@ -123,31 +105,16 @@ private struct BrowserSavedAddressField: View {
         }
         .frame(width: Self.width)
         .padding(CrestSpacing.medium)
-        .task { await takeFocus() }
-    }
-
-    // MARK: - Actions - Focus
-
-    /// The field can take the focus once it has joined the popover's window,
-    /// and on iPhone and iPad once the menu that opened the popover is gone, so
-    /// it asks until it has it.
-    private func takeFocus() async {
-        for _ in 0..<Self.focusAttempts where !isFocused {
-            await Task.yield()
-            isFocused = true
-            do { try await Task.sleep(for: Self.focusInterval) } catch { return }
-        }
     }
 
     // MARK: - Actions - Saving
 
     /// Closes once the tab has the address. A refused one stays to be put
-    /// right, with the field still ready for it.
+    /// right.
     private func submit() {
         if draft != address, let refusal = save(draft) {
             self.refusal = refusal
             AccessibilityNotification.Announcement(refusal).post()
-            Task { @MainActor in isFocused = true }
             return
         }
         close()
