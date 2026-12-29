@@ -3210,6 +3210,11 @@ button.settings-icon-button:hover {
     );
 }
 
+/* A lifted crest carried past the last Space adds nothing to scroll to. */
+.space-picker-lane.overflows .space-picker-track {
+    overflow: clip;
+}
+
 /* When every Space fits, let a lifted crest scale and float above the track without clipping. */
 .space-picker-lane:not(.overflows) {
     overflow: visible;
