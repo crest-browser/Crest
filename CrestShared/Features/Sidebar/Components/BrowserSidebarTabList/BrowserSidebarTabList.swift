@@ -79,8 +79,7 @@ struct BrowserCurrentTabsSeam: View {
             tidyFailed: TabTidying.shared.hasFailed(in: context.space.id),
             tidy: { context.tabActions.startTidying() },
             prepareTidy: { TabTidying.shared.prewarm() },
-            titleActions: context.titleActions,
-            isPrivateBrowsing: context.browser.isPrivateBrowsing,
+            titleMenuActions: context.offersTitleMenu ? context.tabActions : nil,
             isPicking: context.isPicking
         )
         .background { BrowserTidyBackgroundWork(context: context) }

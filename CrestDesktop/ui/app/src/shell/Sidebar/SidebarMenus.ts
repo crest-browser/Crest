@@ -116,7 +116,14 @@ export class SidebarMenus {
         const context = this.presenter.commandContext;
         this.presenter.openBelow(
             anchor,
-            SpaceHeaderMenu({ workspaceId, spaceId, context, tidyIsReady: false, canTidy: false }),
+            SpaceHeaderMenu({
+                workspaceId,
+                spaceId,
+                context,
+                tidyIsReady: false,
+                canTidy: false,
+                surface: null,
+            }),
         );
     }
 

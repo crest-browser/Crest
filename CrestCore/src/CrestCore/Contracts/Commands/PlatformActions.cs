@@ -371,6 +371,10 @@ public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction
 /// to `SpaceId`, where the person's appearance settings ask for it.
 public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
 
+/// Starts picking items of `SpaceId` in the sidebar by tapping, with none
+/// picked yet.
+public sealed record BeginSidebarPicking(Guid SpaceId) : PlatformAction;
+
 /// Adds `TabId` to the sidebar selection in `SpaceId`.
 public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;
 

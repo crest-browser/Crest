@@ -12,15 +12,21 @@ public sealed partial class SpaceMenuAction {
 
     /// Makes a folder at the top of the saved tabs, opens the saved tabs so
     /// it shows, and starts renaming it.
-    public static readonly SpaceMenuAction NewSavedFolder = Committing(name: "newSavedFolder", MenuLabel.NewFolder,
-        symbol: "folder.badge.plus",
-        (scope, ids) => new CreateFolder(scope.WorkspaceId, scope.Space.Id, ids.Next(), TabPlacement.Saved, ParentId: null,
-            FolderKind.Folder.NewTitle, FolderState.DefaultColor, FolderState.DefaultSymbol, [], LeavesSplits: false),
-        offers: Shows,
-        then: (scope, turn, committed) => {
+    public static readonly SpaceMenuAction NewSavedFolder = new(name: "newSavedFolder", MenuLabel.NewFolder,
+        symbol: "folder.badge.plus", offers: Shows,
+        allows: scope => scope.Allows(MakingSavedFolder(scope, MenuSpace.CheckIds.Next(), titles: null)),
+        perform: (scope, turn) => {
+            var folderId = turn.App.Ids.Next();
+            if (!turn.TryCommit(MakingSavedFolder(scope, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
             turn.TryCommit(new ExpandSavedTabs(scope.WorkspaceId, scope.Space.Id, IsExpanded: true), announces: false);
-            turn.Request(new BeginFolderRename(scope.Space.Id, committed.FolderId));
+            turn.Request(new BeginFolderRename(scope.Space.Id, folderId));
         });
+
+    /// Starts picking the Space's tabs by tapping, where the surface that shows
+    /// the menu picks them so.
+    public static readonly SpaceMenuAction SelectTabs = Requesting(name: "selectTabs", MenuLabel.StartSelectingTabs,
+        symbol: "checkmark.circle", scope => new BeginSidebarPicking(scope.Space.Id),
+        offers: scope => Shows(scope) && scope.Surface.StartsPicking);
 
     /// Sorts the Space's loose open tabs into groups by topic, where the
     /// platform tidies on the device. Whether Tidy is ready and has enough
@@ -60,6 +66,14 @@ public sealed partial class SpaceMenuAction {
         symbol: "plus.square.on.square",
         (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
         offers: scope => Shows(scope) && !scope.IsPrivate && scope.WindowId is not null, announces: true);
+
+    #endregion
+
+    #region Actions - Folders
+
+    private static CreateFolder MakingSavedFolder(MenuSpace scope, Guid folderId, NewFolderTitles? titles) => new(scope.WorkspaceId,
+        scope.Space.Id, folderId, TabPlacement.Saved, ParentId: null, FolderKind.Folder.NewTitleIn(titles), FolderState.DefaultColor,
+        FolderState.DefaultSymbol, [], LeavesSplits: false);
 
     #endregion
 

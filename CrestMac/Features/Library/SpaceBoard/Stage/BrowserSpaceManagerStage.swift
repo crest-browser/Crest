@@ -108,8 +108,8 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
 
     /// What the cards' sidebar pages read, as the window's sidebar pages read
     /// the window's: rows that open their tab in its Space and drag with the
-    /// Space manager's own sidebar drag, and Edit Space, history and a new
-    /// Space through the board.
+    /// Space manager's own sidebar drag, and Edit Space and a new Space
+    /// through the board.
     private func sidebarContext(actions: BrowserSpaceBoardActions) -> BrowserSidebarContext {
         let browser = model.browser
         var capabilities = BrowserInteractionCapabilities()
@@ -121,7 +121,7 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
         let createSpace: (() -> Void)? = browser.isTemporaryWorkspace ? nil : { actions.addSpace() }
         let chromeActions = BrowserSidebarChromeActions(
             presentSpaceSettings: { actions.openSettings(for: $0.spaceID) },
-            presentHistory: { actions.showHistory(of: $0.spaceID) }, createSpace: createSpace)
+            createSpace: createSpace)
         let utilityActions = BrowserSidebarUtilityCoordinator(
             browser: browser, pages: model.pages, spaceAccess: model.spaceAccess
         ).actions

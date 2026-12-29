@@ -17,17 +17,13 @@ struct MobileBrowserSpacePage: View {
     let tabPromotionNamespace: Namespace.ID
     let selectTab: (UUID) -> Void
     let openNewTab: () -> Void
-    let showHistory: () -> Void
     let showPasswords: () -> Void
-    let showSettings: () -> Void
-    let closePrivateBrowsing: () -> Void
     let compactPageIsFullyPresented: Bool
     /// Whether the person sees this sidebar's tab list now, for the list to
     /// follow the selected tab only then. The strip also builds the Spaces on
     /// either side, whose lists are not the one the window shows.
     let listIsOnScreen: Bool
 
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mobileSideArrangement) private var arrangement
@@ -238,27 +234,10 @@ struct MobileBrowserSpacePage: View {
     private func header(_ listContext: BrowserSidebarListContext) -> some View {
         BrowserSpaceHeader(
             space: space,
-            isPrivateBrowsing: browser.isPrivateBrowsing,
             isSavedTabsExpanded: savedTabsExpansionBinding,
             capabilities: capabilities,
-            actions: BrowserSpaceHeaderActions(
-                openNewTab: openNewTab,
-                reopenClosedTab: { if let tabID = tabActions.reopenClosedTab() { selectTab(tabID) } },
-                canReopenClosedTab: { tabActions.canReopenClosedTab },
-                selectTabs: capabilities.picksByTapping ? { selectTabs() } : nil,
-                openNewWindow: { openWindow(value: MobileWindowRequest()) },
-                createFolder: beginCreatingFolder,
-                collapseAllFolders: { _ = tabActions.collapseAllFolders() },
-                canCollapseAllFolders: { tabActions.canCollapseAllFolders },
-                tidyOpenTabs: { tabActions.startTidying() },
-                canTidyOpenTabs: { tabActions.canTidy },
-                showHistory: showHistory,
-                showPasswords: showPasswords,
-                closePrivateBrowsing: closePrivateBrowsing,
-                showSettings: showSettings,
-                clearOtherTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: true) },
-                clearAllTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: false) }
-            ),
+            tabActions: tabActions,
+            showPasswords: showPasswords,
             picking: picking(listContext)
         )
     }
@@ -293,23 +272,6 @@ struct MobileBrowserSpacePage: View {
     private func openNewTabIfAvailable() {
         guard isCurrentAndUnlocked else { return }
         openNewTab()
-    }
-
-    private func beginCreatingFolder() {
-        guard isCurrentAndUnlocked,
-            let folderID = browser.addFolder(matching: assignment)
-        else { return }
-        browser.setSavedTabsExpanded(true, matching: assignment)
-        sidebarInteraction.editingFolderRequest = BrowserFolderRuntimeAssignment(
-            folderID: folderID,
-            spaceID: assignment.spaceID,
-            profileID: assignment.profileID
-        )
-    }
-
-    private func selectTabs() {
-        guard isCurrentAndUnlocked else { return }
-        BrowserSidebarPicks.begin(in: browser)
     }
 
     /// What the header says and does while this Space's rows are picked, or nil

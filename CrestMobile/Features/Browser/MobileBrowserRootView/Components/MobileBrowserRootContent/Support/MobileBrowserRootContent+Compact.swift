@@ -56,7 +56,6 @@ extension MobileBrowserRootContent {
                     navigation.compactPageIsFullyPresented,
                 listIsOnScreen: !navigation.compactShowsPage,
                 togglePrivateBrowsing: togglePrivateBrowsing,
-                closePrivateBrowsing: closePrivateBrowsing,
                 toggleSidebar: toggleCompactSidebar,
                 showsSidebarToggle: allowsFloatingSidebar && !quickWindowTakesBottomControls,
                 sidebarIsPresented: true,
@@ -101,7 +100,6 @@ extension MobileBrowserRootContent {
                 // out over it.
                 listIsOnScreen: navigation.compactSidebarPresentation == .floating,
                 togglePrivateBrowsing: togglePrivateBrowsing,
-                closePrivateBrowsing: closePrivateBrowsing,
                 toggleSidebar: toggleCompactSidebar,
                 showsSidebarToggle: true,
                 sidebarIsPresented:
@@ -263,7 +261,6 @@ extension MobileBrowserRootContent {
                 compactPageIsFullyPresented: false,
                 listIsOnScreen: true,
                 togglePrivateBrowsing: togglePrivateBrowsing,
-                closePrivateBrowsing: closePrivateBrowsing,
                 toggleSidebar: closeSideTabs,
                 showsSidebarToggle: false,
                 sidebarIsPresented: true,
