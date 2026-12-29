@@ -75,7 +75,11 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             reportFrame($0)
         }
         // The page's frame is the part of the overlay the scrim dims.
-        .padding(arrangement.contentInsets(safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets))
+        .padding(
+            arrangement.contentInsets(
+                safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets,
+                reservedTopHeight: state.reservedTopHeight)
+        )
         .modifier(BrowserTransientContentRegion(region: contentRegion))
         .coordinateSpace(.named(Self.layoutSpaceName))
         .scaleEffect(

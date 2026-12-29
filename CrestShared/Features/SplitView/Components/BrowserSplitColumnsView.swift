@@ -412,13 +412,9 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     /// card produces, spread across the same container. Nothing about the row
     /// changes on release except which view occupies the column.
     private func slotWidths(containerWidth: CGFloat) -> [CGFloat] {
-        let widths = BrowserSplitColumnLayout.widths(
-            containerWidth: memberContainerWidth(containerWidth: containerWidth),
-            fractions: slotFractions,
-            gap: interCardGap
-        )
-        guard panel != nil else { return widths }
-        return widths + [resolvedPanelWidth(containerWidth: containerWidth)]
+        BrowserSplitColumnLayout.slotWidths(
+            containerWidth: containerWidth, fractions: slotFractions, panelWidth: requestedPanelWidth,
+            gap: interCardGap)
     }
 
     private func memberContainerWidth(containerWidth: CGFloat) -> CGFloat {
@@ -430,10 +426,15 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         )
     }
 
+    /// The width the panel asks for, a drag of its divider's while there is
+    /// one, or nil without a panel.
+    private var requestedPanelWidth: CGFloat? {
+        panel.map { panelWidthTransaction.width ?? $0.requestedWidth }
+    }
+
     private func resolvedPanelWidth(containerWidth: CGFloat) -> CGFloat {
         BrowserSplitPanelLayout.resolvedWidth(
-            requestedWidth: panelWidthTransaction.width ?? panel?.requestedWidth
-                ?? BrowserSplitPanelLayoutMetrics.defaultWidth,
+            requestedWidth: requestedPanelWidth ?? BrowserSplitPanelLayoutMetrics.defaultWidth,
             containerWidth: containerWidth,
             memberCount: members.count + (resolvedPlaceholderIndex == nil ? 0 : 1),
             gap: interCardGap
