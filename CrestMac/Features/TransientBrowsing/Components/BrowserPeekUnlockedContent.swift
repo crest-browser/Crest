@@ -28,6 +28,7 @@ struct BrowserPeekUnlockedContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
     @State private var retainedMotionState: BrowserPeekMotionState?
     /// The stage the card moves on and the scrim fades on.
     @State private var stage = BrowserPeekStage()
@@ -100,6 +101,7 @@ struct BrowserPeekUnlockedContent: View {
             motionState: model.motionState ?? retainedMotionState,
             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
             scrimInsets: frameInsets,
+            scrimCornerRadius: BrowserChromeAppearance.device(windowCornerRadius: windowCornerRadius).pageCornerRadius,
             reservedTopHeight: reservedTopHeight,
             cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
         )

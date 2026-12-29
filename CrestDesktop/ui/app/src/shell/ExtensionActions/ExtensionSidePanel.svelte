@@ -80,15 +80,29 @@
         inset: 0;
     }
 
+    /* The panel stands on Crest's paper, so its button takes the paper's ink, not the Space's. */
     .extension-side-panel {
+        --fg: var(--crest-display-ink);
+        --fg-secondary: var(--crest-secondary-ink);
+        position: relative;
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
         min-height: 0;
         flex: none;
         overflow: hidden;
+        isolation: isolate;
         border-radius: var(--page-inner-corner, var(--page-corner));
-        background: var(--crest-surface);
         -webkit-app-region: no-drag;
+    }
+
+    /* The ground behind the panel's page stands a pixel in, as a page card's does. */
+    .extension-side-panel::before {
+        content: "";
+        position: absolute;
+        inset: 1px;
+        z-index: -1;
+        border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - 1px));
+        background: var(--crest-surface);
     }
 
     .extension-side-panel-header {
@@ -97,6 +111,7 @@
         height: var(--panel-header-height);
         align-items: center;
         padding-inline: var(--panel-header-inset);
+        background: var(--crest-surface);
         border-bottom: var(--crest-hairline) solid var(--crest-divider);
         font: var(--crest-type-body);
         white-space: nowrap;
