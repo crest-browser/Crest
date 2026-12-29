@@ -1,6 +1,7 @@
 import type { Attachment } from "svelte/attachments";
 
 import { SpecialKey } from "../core/SpecialKey";
+import { WindowShortcuts } from "./WindowShortcuts.svelte";
 
 /** Focus entry and return for floating surfaces, with Tab containment for modal surfaces. */
 export class SurfaceFocus {
@@ -31,8 +32,21 @@ export class SurfaceFocus {
         return front !== undefined && !front.matches(selector);
     }
 
+    /** As `hold(false)`, for a surface that opens by itself: a field being typed in keeps the keyboard. */
+    public static holdUnlessTyping(): Attachment<HTMLElement> {
+        return (element) => {
+            const field = element.ownerDocument.activeElement;
+            return SurfaceFocus.hold(false, undefined, null, WindowShortcuts.editsText(field))(element);
+        };
+    }
+
     /** Holds focus for the mounted surface and returns it to the invoking control on dismissal. */
-    public static hold(modal: boolean, initial?: string, invoker?: HTMLElement | null): Attachment<HTMLElement> {
+    public static hold(
+        modal: boolean,
+        initial?: string,
+        invoker?: HTMLElement | null,
+        leavesFocus = false,
+    ): Attachment<HTMLElement> {
         return (element) => {
             const host = element.ownerDocument;
             const previous = invoker ?? host.activeElement;
@@ -68,7 +82,7 @@ export class SurfaceFocus {
                 element.addEventListener("keydown", cycle);
             }
             queueMicrotask(() => {
-                if (SurfaceFocus.isFront(element)) focusInitial();
+                if (!leavesFocus && SurfaceFocus.isFront(element)) focusInitial();
             });
             return () => {
                 const index = SurfaceFocus.open.indexOf(element);
