@@ -53,12 +53,32 @@ public sealed partial class CrestApp {
 
     /// The session a workspace of `kind` starts with when it keeps no file and
     /// has no seed: one Space of its kind's template, or the practice Space
-    /// for the practice, stamped as the session stores the time.
-    internal SessionState Template(WorkspaceKind kind) {
+    /// for the practice, stamped as the session stores the time. On desktop
+    /// platforms each open private workspace takes its window's number (or the
+    /// lowest unused number), keeping Space names distinct across open private
+    /// windows; mobile platforms keep a single `"Private"` Space.
+    internal (SessionState Session, int? PrivateNumber) Template(WorkspaceKind kind, int? preferredNumber = null) {
         var now = StoredSessionCodec.Stamp(clock.Now);
         var template = kind.IsPractice ? SpaceTemplate.Practice : SpaceTemplate.For(kind.IsPrivate);
-        var space = template.Make(ids.Next(), ids.Next(), ids.Next, number: 1, now);
-        return new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null);
+        int? privateNumber = kind.IsPrivate && device.Platform != DevicePlatform.Mobile
+            ? ClaimPrivateWorkspaceNumber(preferredNumber) : null;
+        var space = template.Make(ids.Next(), ids.Next(), ids.Next, privateNumber ?? 1, now);
+        return (new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null),
+            privateNumber);
+    }
+
+    private int ClaimPrivateWorkspaceNumber(int? preferredNumber = null) {
+        var usedNumbers = device.PrivateWorkspaceNumbers();
+        var usedNames = device.PrivateSpaceNames();
+        if (preferredNumber is { } preferred and >= 1
+            && !usedNumbers.Contains(preferred)
+            && !usedNames.Contains(SpaceTemplate.Private.NameFor(preferred))) {
+            return preferred;
+        }
+        var number = 1;
+        while (usedNumbers.Contains(number) || usedNames.Contains(SpaceTemplate.Private.NameFor(number)))
+            number++;
+        return number;
     }
 
     /// Closes a workspace and, first, every workspace that borrows from it:
@@ -77,11 +97,9 @@ public sealed partial class CrestApp {
         if (ReferenceEquals(session, storedSession)) storedSync?.Stop();
     }
 
-    /// The host has one private frame at a time. A new identity proves that
-    /// the previous frame went away, even when its renderer never confirmed close.
-    internal void OpenPrivateWindowWorkspace(Guid windowId, CoreTurn turn) {
-        foreach (var previous in privateWindowWorkspaces.Keys.Where(id => id != windowId).ToArray())
-            ClosePrivateWindow(previous, turn);
+    /// Each private desktop frame owns its own independent private workspace.
+    /// Reloading a frame under the same identity republishes its open workspace.
+    internal void OpenPrivateWindowWorkspace(Guid windowId, int? number, CoreTurn turn) {
         EraseClosedPrivateProfiles(turn);
         if (privateWindowWorkspaces.TryGetValue(windowId, out var existing) && device.Attached(existing) is { } opened) {
             Announce(opened.Opened());
@@ -89,7 +107,8 @@ public sealed partial class CrestApp {
         }
         var workspaceId = ids.Next();
         var kind = WorkspaceKind.Private;
-        device.Attach(new NativeSessionAuthority(kind, Template(kind)), workspaceId);
+        var (session, privateNumber) = Template(kind, number);
+        device.Attach(new NativeSessionAuthority(kind, session, privateNumber), workspaceId);
         privateWindowWorkspaces[windowId] = workspaceId;
     }
 

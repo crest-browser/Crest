@@ -23,6 +23,9 @@ final class BrowserCoreSessionAuthority {
     var isOpen: Bool { device?.state.workspaces[workspaceID] != nil }
     /// The workspace the core gave the session, which every change to it names.
     let workspaceID: UUID
+    /// The window number the core claimed for a desktop private workspace; nil
+    /// for ordinary workspaces and mobile private workspaces.
+    let privateNumber: Int?
     /// The core whose device shows this session in its windows.
     @ObservationIgnored private(set) weak var device: CrestCore?
 
@@ -31,6 +34,7 @@ final class BrowserCoreSessionAuthority {
     /// The workspace `opened` announced.
     private init(opened: WorkspaceOpened, core: CrestCore) {
         workspaceID = opened.workspaceID
+        privateNumber = opened.privateNumber
         device = core
     }
 

@@ -68,6 +68,7 @@ interface HelloPayload {
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
+    readonly privateNumber?: number;
 }
 
 interface AddressesPayload {
@@ -255,7 +256,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /**
-     * Addresses this window opens in new tabs, as the private window opens
+     * Addresses this window opens in new tabs, as a private window opens
      * those Open Page in Private Window asks for while it is open. Any that
      * arrive before the window listens wait for it.
      */
@@ -306,6 +307,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
             kind: ShellWindowKind.named(payload.kind),
             quick: payload.quick ?? null,
             blank: payload.blank ?? null,
+            privateNumber: payload.privateNumber ?? null,
         };
     }
 
@@ -1065,12 +1067,18 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /**
-     * Brings the one private window forward, or opens it, and has it open
-     * `url` in a new tab when one is given, as the Mac's Open Page in Private
-     * Window does.
+     * Opens a new private window, or when `url` is given, brings the most
+     * recently used private window forward (opening one when none is open) and
+     * opens `url` in a new tab, as the Mac's `openPrivateWindow` and
+     * `openInPrivateWindow` do.
      */
     public openPrivateWindow(url: string | null = null): Promise<CoreReply> {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.openPrivate.name, url ?? "");
+    }
+
+    /** Updates this private window's title number to match the core's chosen workspace number. */
+    public setPrivateNumber(number: number): Promise<CoreReply> {
+        return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.privateNumber.name, String(number));
     }
 
     /**

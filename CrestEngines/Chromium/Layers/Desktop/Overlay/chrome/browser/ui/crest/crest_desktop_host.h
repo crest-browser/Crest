@@ -84,7 +84,7 @@ enum class UnavailableFeature {
 
 // What a Crest window shows, as the Mac's BrowserMacWindowKind: a browser
 // window over the person's own Spaces, which the core saves for the next
-// launch; the one private browsing window; or a Quick Window, which shows one
+// launch; a private browsing window; or a Quick Window, which shows one
 // page of a Space. The core's window stack holds only browser windows.
 enum class WindowKind {
   kBrowser,
@@ -166,13 +166,14 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* OpenWindow(std::optional<std::string> window = std::nullopt,
                            bool activates = true,
                            bool launches = false);
-  // Brings the one private window forward, or opens it, and has it open `url`
-  // in a new tab when one is given, as the Mac's openPrivateWindow and
-  // openInPrivateWindow do.
   DesktopFrame* OpenBlankWindow(std::string space, std::string profile);
   std::optional<DesktopFrame*> LocateTabDrop(DesktopFrame& source, gfx::Point point) const;
   DesktopFrame* OpenTabDropWindow(DesktopFrame& source, std::string space, std::string profile,
                                   gfx::Point point, gfx::Point anchor);
+  // Opens a new private window with its own ephemeral session, or when `url` is
+  // given, brings the most recently used private window forward (opening one
+  // when none is open) and opens `url` in a new tab, as the Mac's
+  // openPrivateWindow and openInPrivateWindow do.
   DesktopFrame* OpenPrivateWindow(std::optional<std::string> url);
   // Opens a Quick Window for `request`, the interface's own description of
   // what it shows, which the window's interface reads back from `hello`. It
@@ -195,6 +196,8 @@ class DesktopHost : public EngineBinding::Shell {
   // The browser window in use, which launches, the core's window stack and
   // the engine's own Browsers go to.
   DesktopFrame* BrowsingFrameInUse() const;
+  // The private window used most recently, or nullptr when none is open.
+  DesktopFrame* PrivateFrameInUse() const;
   // The Crest window `browser`'s pages show in, or nullptr.
   DesktopFrame* FrameForBrowser(const Browser* browser) const;
   // The widget of that window, or nullptr.
@@ -470,8 +473,6 @@ class DesktopHost : public EngineBinding::Shell {
   class PageSpelling;
   // Adds `frame` and shows it, in front of the others when `activates`.
   DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
-  // The private window, while it is open.
-  DesktopFrame* PrivateFrame() const;
   // The interface showing `frame`'s window, or nullptr before it loads.
   DesktopBridge* BridgeFor(const DesktopFrame* frame) const;
   // Where a Quick Window opens: centred over `requester`, or over `source`,

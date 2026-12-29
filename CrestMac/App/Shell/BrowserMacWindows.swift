@@ -80,8 +80,12 @@ final class BrowserMacWindows {
     /// The windows open for windows extensions asked for, each of which
     /// closes with the extension's window, and closes it.
     private var extensionWindowIDs: Set<UUID> = []
-    /// Does what the core asks of the private window, once it opened.
-    private var privatePerformer: BrowserMacActionPerformer?
+    /// Does what the core asks of each open private window, by its identity.
+    private var privatePerformers: [UUID: BrowserMacActionPerformer] = [:]
+    /// Open private windows from least to most recently key, so Open Page in
+    /// Private Window finds the one used last even when all are minimized.
+    private var privateWindowOrder: [UUID] = []
+    private nonisolated(unsafe) var keyWindowObserver: (any NSObjectProtocol)?
     /// Does what the core asks of the application where no browser window or
     /// Quick Window has the keyboard.
     private lazy var applicationPerformer = BrowserMacApplicationActionPerformer(
@@ -105,7 +109,7 @@ final class BrowserMacWindows {
         windowModel(showing: NSApp.keyWindow)
     }
 
-    /// The stores of the key window, when it is a browser or the private window.
+    /// The stores of the key window, when it is a browser or a private window.
     var activeContext: BrowserMacWindowContext? {
         context(showing: NSApp.keyWindow)
     }
@@ -131,7 +135,7 @@ final class BrowserMacWindows {
     }
 
     /// The window a Dock click brings forward: the browser window the person
-    /// used, or else the private window, a Quick Window or setup.
+    /// used, or else a private window, a Quick Window or setup.
     var windowToBringForward: BrowserMacWindowController? {
         if let window = activeBrowserWindow, let controller = controller(showing: window) { return controller }
         return [BrowserMacWindowKind.private, .quick, .setup].lazy.compactMap { kind in
@@ -150,6 +154,16 @@ final class BrowserMacWindows {
             guard let self, requested.windowID == nil else { return }
             requested.action.perform(on: performer(showing: requested.pageID))
         }
+        keyWindowObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            let window = notification.object as? NSWindow
+            MainActor.assumeIsolated { self?.noteKeyWindow(window) }
+        }
+    }
+
+    deinit {
+        if let keyWindowObserver { NotificationCenter.default.removeObserver(keyWindowObserver) }
     }
 
     // MARK: - Actions - Updates
@@ -186,7 +200,7 @@ final class BrowserMacWindows {
         controllers.contains { $0.kind.hasWindowModel && $0.windowID == id }
     }
 
-    /// Whether `id` is the private window's identity while it is open.
+    /// Whether `id` is a private window's identity while it is open.
     func isPrivateWindow(_ id: UUID) -> Bool {
         controllers.contains { $0.kind == .private && $0.windowID == id }
     }
@@ -213,7 +227,7 @@ final class BrowserMacWindows {
     /// the same way.
     func performerBringingBrowserWindowForward() -> BrowserMacActionPerformer? {
         guard let context = contextBringingBrowserWindowForward() else { return nil }
-        if context.windowID == application.privatePages.windowID { return privatePerformer }
+        if let performer = privatePerformers[context.windowID] { return performer }
         return application.windowCoordinator.existingModel(for: context.windowID)?.performer
     }
 
@@ -249,12 +263,14 @@ final class BrowserMacWindows {
         return application.windowCoordinator.existingModel(for: controller.windowID)
     }
 
-    /// The stores of `window`, when it is a browser or the private window.
+    /// The stores of `window`, when it is a browser or a private window.
     private func context(showing window: NSWindow?) -> BrowserMacWindowContext? {
-        if controller(showing: window)?.kind == .private {
+        if let controller = controller(showing: window), controller.kind == .private,
+            let privateWindow = application.privateWindow(for: controller.windowID)
+        {
             return BrowserMacWindowContext(
-                browser: application.privateBrowser, pages: application.privatePages,
-                chrome: application.privateChrome, windowID: application.privatePages.windowID)
+                browser: privateWindow.browser, pages: privateWindow.pages,
+                chrome: privateWindow.chrome, windowID: privateWindow.id)
         }
         return windowModel(showing: window).map(Self.context(of:))
     }
@@ -421,33 +437,66 @@ final class BrowserMacWindows {
 
     // MARK: - Actions - Private window
 
-    func openPrivateWindow() {
-        guard !bringForwardOpenWindow(of: .private) else { return }
-        let privatePages = application.privatePages
-        // A Quick Window the private window's pages open, such as a sign-in
+    @discardableResult
+    func openPrivateWindow() -> BrowserMacPrivateWindow {
+        let privateWindow = application.makePrivateWindow()
+        let source = NSApp.orderedWindows.first { window in
+            window.isVisible && controllers.contains { $0.kind == .private && $0.window === window }
+        }
+        // A Quick Window a private window's pages open, such as a sign-in
         // popup, finds its page and workspace through the registry.
         application.pagePoolRegistry.register(
-            privatePages, browser: application.privateBrowser, for: privatePages.windowID)
-        if privatePerformer == nil {
-            let performer = BrowserMacActionPerformer(
-                browser: application.privateBrowser, pages: privatePages, chrome: application.privateChrome,
-                windows: self, spaceAccess: application.spaceAccess)
-            performer.follow()
-            privatePerformer = performer
-        }
+            privateWindow.pages, browser: privateWindow.browser, for: privateWindow.id)
+        let performer = BrowserMacActionPerformer(
+            browser: privateWindow.browser, pages: privateWindow.pages, chrome: privateWindow.chrome,
+            windows: self, spaceAccess: application.spaceAccess)
+        performer.follow()
+        privatePerformers[privateWindow.id] = performer
+        privateWindowOrder.append(privateWindow.id)
         show(
-            .private, id: privatePages.windowID, closeGate: application.privateWindowCloseGate,
-            content: { _ in application.privateWindowContent },
+            .private, id: privateWindow.id, closeGate: privateWindow.closeGate,
+            cascadingFrom: source,
+            placing: { $0.title = privateWindow.title },
+            content: { _ in application.privateWindowContent(for: privateWindow) },
             closed: { [weak self] controller in self?.privateWindowClosed(controller) })
+        return privateWindow
     }
 
-    /// Opens `url` in a new tab of private browsing, whose window opens or
-    /// comes forward.
+    /// Opens `url` in a new tab of the Private Browsing window used last, or
+    /// opens a new Private Browsing window when none is open.
     func openInPrivateWindow(_ url: URL) {
-        openPrivateWindow()
-        guard application.privateBrowser.openNewTab(url: url) != nil else { return }
-        application.privatePages.select()
-        application.privatePages.load(url)
+        let privateWindow: BrowserMacPrivateWindow
+        if let existing = lastUsedPrivateWindow() {
+            existing.controller.bringForward()
+            privateWindow = existing.window
+        } else {
+            privateWindow = openPrivateWindow()
+        }
+        guard privateWindow.browser.openNewTab(url: url) != nil else { return }
+        privateWindow.pages.select()
+        privateWindow.pages.load(url)
+    }
+
+    private func lastUsedPrivateWindow() -> (window: BrowserMacPrivateWindow, controller: BrowserMacWindowController)? {
+        for id in privateWindowOrder.reversed() {
+            if let controller = controller(.private, id: id),
+                let privateWindow = application.privateWindow(for: id)
+            {
+                return (privateWindow, controller)
+            }
+        }
+        guard let controller = controllers.last(where: { $0.kind == .private }),
+            let privateWindow = application.privateWindow(for: controller.windowID)
+        else {
+            return nil
+        }
+        return (privateWindow, controller)
+    }
+
+    private func noteKeyWindow(_ window: NSWindow?) {
+        guard let controller = controller(showing: window), controller.kind == .private else { return }
+        privateWindowOrder.removeAll { $0 == controller.windowID }
+        privateWindowOrder.append(controller.windowID)
     }
 
     /// Opens Settings at `destination` for `space`, in the browser window
@@ -458,16 +507,20 @@ final class BrowserMacWindows {
         application.openSettings(destination, for: space, in: windowID)
     }
 
-    /// Closing the private window ends private browsing: its Quick Windows
-    /// go with it, and the engine lets go of its profiles.
+    /// Closing a private window ends only its own ephemeral session: its Quick
+    /// Windows go with it, and the engine lets go of its profiles.
     private func privateWindowClosed(_ controller: BrowserMacWindowController) {
         forget(controller)
-        for (id, quick) in quickWindows where quick.model.browser.isPrivateBrowsing {
+        privatePerformers.removeValue(forKey: controller.windowID)
+        privateWindowOrder.removeAll { $0 == controller.windowID }
+        guard let privateWindow = application.privateWindow(for: controller.windowID) else { return }
+        let workspaceID = privateWindow.workspaceID
+        for (id, quick) in quickWindows where quick.model.browser.family.workspaceID == workspaceID {
             closeQuickWindowWithoutAsking(id)
         }
-        let profiles = application.privateBrowser.spaceModels.map(\.profileID)
-        application.pagePoolRegistry.unregister(application.privatePages, for: controller.windowID)
-        application.closePrivateBrowsingWindow()
+        let profiles = privateWindow.profileIDs
+        application.pagePoolRegistry.unregister(privateWindow.pages, for: controller.windowID)
+        application.closePrivateBrowsingWindow(controller.windowID)
         engineHost.windowClosed(controller.windowID, releasingProfiles: profiles)
     }
 
@@ -613,6 +666,10 @@ final class BrowserMacWindows {
     /// of their own and never open an ordinary one.
     private func showBrowserWindow(for browser: BrowserStore, copying sourceWindowID: UUID?) {
         guard !browser.isPrivateBrowsing else {
+            if let existing = controller(.private, id: browser.windowID) {
+                existing.bringForward()
+                return
+            }
             openPrivateWindow()
             return
         }

@@ -14,9 +14,10 @@ public sealed record SpaceGroupsChanged(Guid WorkspaceId, IReadOnlyList<SpaceGro
 /// A workspace left this device, and its windows with it.
 public sealed record WorkspaceClosed(Guid WorkspaceId) : Change;
 
-/// A workspace joined this device: its kind and the whole session it holds.
+/// A workspace joined this device: its kind, the whole session it holds, and
+/// for a desktop private workspace, the window number the core claimed for it.
 /// Every later change to that session names <see cref="WorkspaceId"/>.
-public sealed record WorkspaceOpened(Guid WorkspaceId, WorkspaceKind Kind, SessionState Session) : Change {
+public sealed record WorkspaceOpened(Guid WorkspaceId, WorkspaceKind Kind, SessionState Session, int? PrivateNumber = null) : Change {
     #region Variables
 
     public SessionState Session { get; init; } = Session.Presented();

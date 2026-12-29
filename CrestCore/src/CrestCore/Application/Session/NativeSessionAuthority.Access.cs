@@ -53,7 +53,7 @@ public sealed partial class NativeSessionAuthority {
     /// saying whether this process may show it.
     internal WorkspaceOpened Opened() {
         RequireDeviceLockNotHeldHere();
-        lock (Gate) return new(workspaceId, Kind, session with { LockedSpaceIds = LockedSpaces(session) });
+        lock (Gate) return new(workspaceId, Kind, session with { LockedSpaceIds = LockedSpaces(session) }, PrivateNumber);
     }
 
     /// The changes from `previous` to `next`, two states of this session, and

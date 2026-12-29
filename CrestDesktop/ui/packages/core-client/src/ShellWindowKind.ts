@@ -1,7 +1,7 @@
 /**
  * What a Crest window shows, as the Mac's `BrowserMacWindowKind`: a browser
  * window over the person's own Spaces, which the core saves for the next
- * launch; the one private browsing window; or a Quick Window, which shows one
+ * launch; a private browsing window; or a Quick Window, which shows one
  * page of a Space. The shell names it in the interface's address and in
  * `hello` (`WindowKindName` in `crest_desktop_host.cc`).
  */
@@ -11,7 +11,7 @@ export class ShellWindowKind {
     /** A window over the person's own Spaces, which the core's window stack holds. */
     public static readonly browser = new ShellWindowKind("browser", true);
 
-    /** The one private browsing window. */
+    /** A private browsing window. */
     public static readonly private = new ShellWindowKind("private", false);
 
     /** A Quick Window, showing one page of a Space. */

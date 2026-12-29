@@ -115,6 +115,19 @@ public sealed class SpaceTemplate {
 
     #region Actions - Spaces
 
+    /// The default name of the `number`th Space of this template.
+    internal string NameFor(int number) => name(number);
+
+    /// The next Space number whose default name is not already used in
+    /// `existing` or `usedNames`.
+    public int NextNumber(IReadOnlyList<SpaceState> existing, IReadOnlySet<string>? usedNames = null) {
+        var used = existing.Select(space => space.Settings.Name).ToHashSet(StringComparer.Ordinal);
+        if (usedNames is not null) used.UnionWith(usedNames);
+        var number = existing.Count + 1;
+        while (used.Contains(name(number))) number++;
+        return number;
+    }
+
     /// The Space that is `number`th in its workspace, counting from one, with
     /// `profileId` for its profile and the template's tabs, each taking its
     /// identity from `tabIds`, used at `now`.

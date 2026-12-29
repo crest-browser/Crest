@@ -78,12 +78,11 @@ export class WindowClosing {
     // #region Actions - Private Browsing
 
     /**
-     * Closing the private window ends private browsing, as the Mac's
+     * Closing a private window ends its own ephemeral session, as the Mac's
      * `privateWindowClosed` does: its pages go, and the core forgets the
-     * window and the workspace, whose Quick Windows' pages go with it, so the
-     * next private window starts afresh; the engine lets go of the profiles
-     * of its Spaces once the window has gone. Nothing of it is remembered for
-     * the next launch.
+     * window and its workspace, whose Quick Windows' pages go with it; the
+     * engine lets go of the profiles of its Spaces once the window has gone.
+     * Nothing of it is remembered for the next launch.
      */
     public endingPrivateBrowsing(): void {
         this.shell.onCloseRequested = (_last, _stack, _pages, reason): void => {

@@ -37,6 +37,9 @@ final class BrowserStoreFamily {
     /// one closes once its owner no longer lends its Space.
     var isOpen: Bool { core.isOpen }
 
+    /// The window number the core claimed for a desktop private workspace.
+    var privateNumber: Int? { core.privateNumber }
+
     /// A family over a workspace `crest` opens in memory from `seed`, of the
     /// kind `workspaceKind`, whose tabs wear the images `images`
     /// holds for the seed's tabs. It keeps nothing: it is never saved or synced.

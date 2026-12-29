@@ -44,7 +44,8 @@
                     Private Browsing
                 </span>
                 <span class="start-page-private-detail">
-                    Crest does not save this session or use Crest Passwords. Website data stays in memory only.
+                    Crest does not save this session or use Crest Passwords. Each Private window keeps its own cookies
+                    and logins in memory until it closes.
                 </span>
             </div>
         {/if}
