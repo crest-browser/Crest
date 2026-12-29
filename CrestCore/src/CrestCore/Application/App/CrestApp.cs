@@ -27,6 +27,9 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     private readonly Device device;
     /// The pages this device hosts, and the engines that host them.
     private readonly Pages pages;
+    /// The files that keep tabs' histories across a relaunch, where this core
+    /// opens and releases its tabs' pages itself and has a storage directory.
+    private readonly TabHistoryFolder? tabHistories;
     /// What the pages' documents play.
     private readonly MediaSessions mediaSessions;
     /// The questions the pages and engines ask the person.
@@ -116,7 +119,10 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         filters = new(configuration.StorageDirectory, configuration.Platform, configuration.Languages, () => device.FilterChoices,
             Announce, clock, configuration.FilterResourcesUrl);
         engines.Prefer(device.DefaultEngine);
-        pages = new(device, engines, clock, ids);
+        // Where the platform still opens and releases its tabs' pages itself, it keeps their histories too.
+        if (configuration.Platform.Tabs.ManagesTabPageResidency && configuration.StorageDirectory is { } histories)
+            tabHistories = new(histories);
+        pages = new(device, engines, clock, ids, tabHistories);
         mediaSessions = new(device, pages);
         prompts = new(device, pages);
         extensions = new(device, engines, prompts);
@@ -130,6 +136,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection, loaded.SyncedFieldsVersion, loaded.Older);
         } catch (Exception error) {
             storage.Dispose();
+            tabHistories?.Dispose();
             if (error is Rejected) throw;
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }
@@ -201,6 +208,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             device.PruneAgents(changes);
             // A Space that locked takes its media sessions with it.
             mediaSessions.Publish(changes.Publish);
+            // The tabs' files follow their histories, and go with their tabs.
+            pages.Histories?.Follow(turn);
             // What the turn asked, or settled, for a read model that starts later.
             foreach (var change in changes.Published) asked.Follow(change);
             published = [.. TakePending(), .. changes.Published];
@@ -255,15 +264,19 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     #region Actions - Lifetime
 
     /// Stages and saves any accepted revision still pending and closes the
-    /// session file, then waits for the filter lists' conversions under way,
-    /// so none is left running and nothing writes in the storage directory
-    /// once this returns. The stored session accepts no edits afterwards, and
+    /// session file, writes the tabs' histories not on disk yet, then waits
+    /// for the filter lists' conversions under way, so none is left running and
+    /// nothing writes in the storage directory once this returns. The stored session accepts no edits afterwards, and
     /// no engine binding hears from the core again.
     public void Dispose() {
-        lock (gate) engines.Clear();
+        lock (gate) {
+            engines.Clear();
+            pages.Histories?.Save(pages.All);
+        }
         storedSync?.Stop();
         storedSession?.Close();
         storage?.Dispose();
+        tabHistories?.Dispose();
         filters.Stop();
     }
 
