@@ -10,6 +10,7 @@
 
         var aboutCredits: String? { "Chromium \(host.engineVersion())" }
         var importedExtensionInstaller: (any BrowserImportedExtensionInstalling)? { ChromiumComposition.extensions }
+        var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { ChromiumComposition.extensions }
 
         // MARK: - Initializers
 
@@ -21,6 +22,10 @@
 
         func windowClosed(_ windowID: UUID, releasingProfiles profileIDs: [UUID]) {
             host.disposePages([], windows: [windowID], releaseProfiles: profileIDs)
+        }
+
+        func extensionWindowClosed(_ windowID: UUID) {
+            host.extensionWindowClosed(windowID)
         }
 
         // MARK: - Actions - Shortcuts

@@ -37,7 +37,7 @@ internal sealed partial class Device {
     #region Actions - Agent intents
 
     /// Runs one agent intent, publishing what it changed.
-    public void Handle(AgentIntent intent, DeviceTurn turn) {
+    public void Handle(AgentIntent intent, CoreTurn turn) {
         if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
         intent.Apply(this, turn);
     }
@@ -143,6 +143,22 @@ internal sealed partial class Device {
     private static bool OffersToAgents(TabState tab) =>
         tab.NativeContent is null && (tab.Url is null || new WebAddress(tab.Url).IsWebPage);
 
+    /// The tab `tabId` as the agent connected as `sessionId` acts on it.
+    /// Refused as claiming it is, and with `AgentTabUnavailable` until the
+    /// agent claims it, which shows the person that it uses it. Called without
+    /// the device lock, since it reads the session.
+    internal AgentTarget AgentTarget(Guid sessionId, Guid tabId) {
+        AgentSessionState session;
+        lock (gate) session = agentSessions.Find(sessionId) ?? throw new Rejected(new UnknownAgentSession(sessionId));
+        if (Persistent() is not (var workspaceId, var authority) || ReachedSpaces() is not { } reached) throw new Rejected(new AgentsOff());
+        var holding = reached.FirstOrDefault(entry => !entry.IsLocked && entry.Space.Tabs.Any(tab => tab.Id == tabId)).Space;
+        // A Sub-Space is reached without its own pinned tabs, and acted on whole.
+        if (!session.TabIds.Contains(tabId) || holding is null || authority.Current.ViewedSpace(holding.Id) is not { } space
+            || space.Tabs.FirstOrDefault(tab => tab.Id == tabId) is not { } tab || !OffersToAgents(tab))
+            throw new Rejected(new AgentTabUnavailable(tabId));
+        return new(workspaceId, space, tab);
+    }
+
     /// What the agent connected as `sessionId` may reach now: nothing while
     /// agents are off or for a session the core does not know, and otherwise
     /// each allowed Space of the person's own session that is not being
@@ -167,6 +183,12 @@ internal sealed partial class Device {
     internal bool HoldsForAgent(Guid tabId) {
         lock (gate) return agentSessions.All.Any(session => session.TabIds.Contains(tabId));
     }
+
+    /// Whether only an agent works in the tab `tabId`: one uses it and no
+    /// window over the workspace shows it, so the person isn't using its page.
+    /// Called without the device lock, since it reads the session.
+    internal bool IsAgentsAlone(Guid workspaceId, Guid tabId) =>
+        HoldsForAgent(tabId) && !OnScreenTabs(workspaceId).Contains(tabId);
 
     /// The Spaces agents reach now, each with whether this process may show
     /// it, or null while agents are off or the person's own session is not

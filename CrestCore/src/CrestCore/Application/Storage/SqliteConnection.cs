@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
@@ -38,6 +40,14 @@ internal sealed partial class SqliteConnection : IDisposable {
         return connection;
     }
 
+    /// Opens the database at `path` to read alone, which leaves every byte of
+    /// it as it is: a writable connection may replay or truncate a damaged WAL
+    /// that recovery still needs. A cleanly closed WAL database has no sidecar,
+    /// and a read-only connection cannot recreate one, so a file without a WAL
+    /// is read as immutable.
+    public static SqliteConnection OpenStored(string path) => Open(File.Exists(path + SessionStorage.WalSuffix)
+        ? path : new Uri(path).AbsoluteUri + "?immutable=1", Sqlite.OpenReadOnly | Sqlite.OpenUri);
+
     #endregion
 
     #region Actions - Statements
@@ -76,34 +86,6 @@ internal sealed partial class SqliteConnection : IDisposable {
         return Sqlite.ColumnText(statement, 0);
     });
 
-    /// Whether every expected checkpoint and device table already exists.
-    public bool HasExpectedSchema() => Query("SELECT name FROM sqlite_master WHERE type='table'", statement => {
-        var existing = new HashSet<string>(StringComparer.Ordinal);
-        while (true) {
-            int result = Sqlite.sqlite3_step(statement);
-            if (result == Sqlite.Done) break;
-            if (result != Sqlite.Row) throw Failure(result);
-            existing.Add(Sqlite.ColumnText(statement, 0));
-        }
-        foreach (string table in ExpectedTables)
-            if (!existing.Contains(table)) return false;
-        return true;
-    });
-
-    private static readonly string[] ExpectedTables = BuildExpectedTables();
-
-    private static string[] BuildExpectedTables() {
-        const string prefix = "CREATE TABLE IF NOT EXISTS ";
-        var names = new List<string> { "checkpoint", "device_cloud_transport", "device_cloud_record" };
-        foreach (string ddl in DevicePart.All.SelectMany(part => part.Tables)) {
-            if (!ddl.StartsWith(prefix, StringComparison.Ordinal)) continue;
-            var rest = ddl.AsSpan(prefix.Length);
-            int end = rest.IndexOfAny(' ', '(');
-            if (end > 0) names.Add(rest[..end].ToString());
-        }
-        return [.. names];
-    }
-
     private T Query<T>(string sql, Func<nint, T> body) {
         int prepared = Sqlite.sqlite3_prepare_v2(handle, sql, -1, out var statement, 0);
         if (prepared != Sqlite.Ok) throw Failure(prepared);
@@ -116,6 +98,13 @@ internal sealed partial class SqliteConnection : IDisposable {
     #endregion
 
     #region Actions - Parts
+
+    /// Creates the tables of a session file: its parts, and the device store
+    /// beside them.
+    public void CreateSessionTables() {
+        Execute("CREATE TABLE IF NOT EXISTS checkpoint (part TEXT PRIMARY KEY, data BLOB NOT NULL)");
+        CreateDeviceTables();
+    }
 
     /// A part's bytes, or null when the table does not hold it.
     public byte[]? Read(string part) => Query("SELECT data FROM checkpoint WHERE part=?", statement => {
@@ -175,27 +164,37 @@ internal sealed partial class SqliteConnection : IDisposable {
     }
 
     /// Everything the device store holds. A row whose identities or names do
-    /// not read is left out.
-    public DeviceRecords ReadDevice() => new(ReadWindows(), ReadReopening(), ReadSitePermissions(), ReadSiteEngines(), ReadShortcuts(),
+    /// not read is left out. `buttons` say how the platform stands a window's,
+    /// which the rules of the layout it keeps are.
+    public DeviceRecords ReadDevice(WindowButtonsRule buttons) {
+        var layout = DeviceLayoutDocument.Read(KeptLayout(), buttons);
+        return new(ReadWindows(), ReadReopening(), ReadSitePermissions(), ReadSiteEngines(), ReadShortcuts(),
         ReadLinks(), ReadSetupDraft(), ReadSetupCompleted(), ReadAdoptions(), ReadTabGroups(), ReadDefaultEngine()) {
-        PaletteMemories = ReadPaletteMemories(),
-        SearchCatalog = ReadSearchCatalog(),
-        Agents = ReadAgents(),
-        ReopeningPages = ReadReopeningPages(),
-        LaunchedRelease = ReadLaunchedRelease(),
-        ContentBlockingLevel = ReadContentBlockingLevel(),
-        FilterListChoices = ReadFilterListChoices(),
-        BlockingSites = ReadBlockingSites(),
-        CustomFilterLists = ReadCustomFilterLists(),
-        CustomFilters = ReadCustomFilters(),
-        Pages = ReadPages(),
-        Downloads = ReadDownloads(),
-        SyncsWithICloud = ReadSyncsWithICloud(),
-        SiteControlTopActions = ReadSiteControlTopActions(),
-        SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
-        SiteZoom = ReadSiteZoom(),
-        Appearance = ReadAppearance()
-    };
+            PaletteMemories = ReadPaletteMemories(),
+            SearchCatalog = ReadSearchCatalog(),
+            Agents = ReadAgents(),
+            EarlyEnds = ReadEarlyEnds(),
+            LoadedTabs = ReadLoadedTabs(),
+            LaunchedRelease = ReadLaunchedRelease(),
+            SaidNotices = ReadSaidNotices(),
+            ContentBlockingLevel = ReadContentBlockingLevel(),
+            FilterListChoices = ReadFilterListChoices(),
+            BlockingSites = ReadBlockingSites(),
+            CustomFilterLists = ReadCustomFilterLists(),
+            CustomFilters = ReadCustomFilters(),
+            Pages = ReadPages(),
+            Downloads = ReadDownloads(),
+            SyncsWithICloud = ReadSyncsWithICloud(),
+            SiteControlTopActions = ReadSiteControlTopActions(),
+            SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
+            SiteZoom = ReadSiteZoom(),
+            Appearance = ReadAppearance(),
+            Layout = layout.Layout,
+            LayoutItems = layout.Items,
+            WindowButtons = buttons,
+            Bar = BarLayoutDocument.Read(KeptBar())
+        };
+    }
 
     /// How Crest looks on this device, or as a device starts until the store
     /// keeps it.
@@ -205,6 +204,20 @@ internal sealed partial class SqliteConnection : IDisposable {
     private string? KeptAppearance() {
         string? document = null;
         Rows("SELECT document FROM device_appearance", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
+
+    /// The layout document the store holds, or null before it holds one.
+    internal string? KeptLayout() {
+        string? document = null;
+        Rows("SELECT document FROM device_layout", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
+
+    /// The bar's document the store holds, or null before it holds one.
+    internal string? KeptBar() {
+        string? document = null;
+        Rows("SELECT document FROM device_bar", statement => document = Sqlite.ColumnText(statement, 0));
         return document;
     }
 
@@ -446,7 +459,10 @@ internal sealed partial class SqliteConnection : IDisposable {
             if (ShortcutPreference.Named(Sqlite.ColumnText(statement, 1)) is { } preference)
                 preferences.Add(new(Sqlite.ColumnText(statement, 0), preference));
         });
-        return ShortcutOverrides.Restore(choices, preferences);
+        var repeats = new List<KeyValuePair<string, bool>>();
+        Rows("SELECT command, repeats FROM device_shortcut_repeat ORDER BY command", statement =>
+            repeats.Add(new(Sqlite.ColumnText(statement, 0), Sqlite.sqlite3_column_int(statement, 1) != 0)));
+        return ShortcutOverrides.Restore(choices, preferences, repeats);
     }
 
     /// The link preferences, each value that does not read keeping its
@@ -523,12 +539,23 @@ internal sealed partial class SqliteConnection : IDisposable {
         return completed;
     }
 
-    /// Whether a launch was reopening its windows' pages: not, until the store
-    /// says so.
-    private bool ReadReopeningPages() {
-        bool reopening = false;
-        Rows("SELECT reopening_pages FROM device_launch", statement => reopening = Sqlite.sqlite3_column_int(statement, 0) != 0);
-        return reopening;
+    /// How many launches in a row ended while they reopened their windows'
+    /// pages: none, until the store says so. An earlier version kept 1 for one
+    /// that did, and reads any count as that.
+    private int ReadEarlyEnds() {
+        int ends = 0;
+        Rows("SELECT reopening_pages FROM device_launch", statement => ends = Sqlite.sqlite3_column_int(statement, 0));
+        return ends;
+    }
+
+    /// The tabs loaded when Crest last ended.
+    private List<LoadedTab> ReadLoadedTabs() {
+        var tabs = new List<LoadedTab>();
+        Rows("SELECT window, space, tab FROM device_loaded_tab ORDER BY tab, window", statement => {
+            if (Identity(statement, 0) is { } window && Identity(statement, 1) is { } space && Identity(statement, 2) is { } tab)
+                tabs.Add(new(window, space, tab));
+        });
+        return tabs;
     }
 
     /// The release this device launched last, or null before one was kept.
@@ -536,6 +563,14 @@ internal sealed partial class SqliteConnection : IDisposable {
         string? version = null;
         Rows("SELECT version FROM device_release", statement => version = Sqlite.ColumnText(statement, 0));
         return version;
+    }
+
+    private HashSet<ToastNotice> ReadSaidNotices() {
+        var said = new HashSet<ToastNotice>();
+        Rows("SELECT name FROM device_said_notice", statement => {
+            if (ToastNotice.Named(Sqlite.ColumnText(statement, 0)) is { } notice) said.Add(notice);
+        });
+        return said;
     }
 
     private HashSet<DeviceAdoption> ReadAdoptions() {
@@ -744,6 +779,27 @@ internal sealed partial class SqliteConnection : IDisposable {
         Insert("INSERT INTO device_appearance(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }
 
+    /// How this device lays out a window's chrome, over the document the store
+    /// holds, so what a later build added to it stays. A device that keeps no
+    /// layout of its own writes none. Each item this build does not know is
+    /// written as `items` holds it. `buttons` say how the platform stands a
+    /// window's.
+    internal void WriteLayout(DeviceLayout? layout, DeviceLayoutItems items, WindowButtonsRule buttons) {
+        if (layout is null || DeviceLayoutDocument.Write(layout, items, KeptLayout(), buttons) is not { } document) return;
+        Execute("DELETE FROM device_layout");
+        Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
+    }
+
+    /// How this device lays out its bar, over the document the store holds, so
+    /// what a later build added to it stays. A device that keeps no bar of its
+    /// own writes none.
+    internal void WriteBar(BarLayout? bar) {
+        if (bar is null) return;
+        string document = BarLayoutDocument.Write(bar, KeptBar());
+        Execute("DELETE FROM device_bar");
+        Insert("INSERT INTO device_bar(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
+    }
+
     /// The zoom each profile keeps for its hosts, least recent first.
     internal void WriteSiteZoom(IReadOnlyList<SiteZoomChoice> choices) {
         Execute("DELETE FROM device_site_zoom");
@@ -761,10 +817,16 @@ internal sealed partial class SqliteConnection : IDisposable {
     internal void WriteShortcuts(ShortcutOverrides shortcuts) {
         Execute("DELETE FROM device_shortcut");
         Execute("DELETE FROM device_shortcut_preference");
+        Execute("DELETE FROM device_shortcut_repeat");
         foreach (var (command, preference) in shortcuts.Preferences)
             Insert("INSERT INTO device_shortcut_preference(command, preference) VALUES(?,?)", statement => {
                 Bind(statement, 1, command);
                 Bind(statement, 2, preference.Name);
+            });
+        foreach (var (command, repeats) in shortcuts.Repeats)
+            Insert("INSERT INTO device_shortcut_repeat(command, repeats) VALUES(?,?)", statement => {
+                Bind(statement, 1, command);
+                Checked(Sqlite.sqlite3_bind_int64(statement, 2, repeats ? 1 : 0));
             });
         foreach (var (command, chord) in shortcuts.Chords)
             Insert("INSERT INTO device_shortcut(command, key, special, modifiers) VALUES(?,?,?,?)", statement => {
@@ -868,10 +930,19 @@ internal sealed partial class SqliteConnection : IDisposable {
         Insert("INSERT INTO device_custom_filters(id, text) VALUES(0,?)", statement => Bind(statement, 1, text));
     }
 
-    internal void WriteReopeningPages(bool reopening) {
+    internal void WriteEarlyEnds(int ends) {
         Execute("DELETE FROM device_launch");
         Insert("INSERT INTO device_launch(id, reopening_pages) VALUES(0,?)",
-            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, reopening ? 1 : 0)));
+            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, ends)));
+    }
+
+    internal void WriteLoadedTabs(IReadOnlyList<LoadedTab> tabs) {
+        Execute("DELETE FROM device_loaded_tab");
+        InsertInOrder("INSERT INTO device_loaded_tab(window, space, tab) VALUES(?,?,?)", tabs, (statement, tab, _) => {
+            Bind(statement, 1, Spelling(tab.WindowId));
+            Bind(statement, 2, Spelling(tab.SpaceId));
+            Bind(statement, 3, Spelling(tab.TabId));
+        });
     }
 
     /// The release launched last, or no row before one was kept.
@@ -879,6 +950,13 @@ internal sealed partial class SqliteConnection : IDisposable {
         Execute("DELETE FROM device_release");
         if (version is null) return;
         Insert("INSERT INTO device_release(id, version) VALUES(0,?)", statement => Bind(statement, 1, version));
+    }
+
+    /// A notice said is never unsaid, so names are only ever added, and one a
+    /// later build wrote stays.
+    internal void WriteSaidNotices(IReadOnlySet<ToastNotice> notices) {
+        foreach (var notice in notices)
+            Insert("INSERT OR IGNORE INTO device_said_notice(name) VALUES(?)", statement => Bind(statement, 1, notice.Name));
     }
 
     internal void WriteSetupCompleted(bool completed) {
@@ -900,6 +978,70 @@ internal sealed partial class SqliteConnection : IDisposable {
         Insert("INSERT OR IGNORE INTO device_adoption(name) VALUES(?)", statement => Bind(statement, 1, adoption.Marker));
         if (adoption.OlderBuildsRead)
             Insert("INSERT OR IGNORE INTO device_marker(name) VALUES(?)", statement => Bind(statement, 1, adoption.Marker));
+    }
+
+    #endregion
+
+    #region Actions - Copying the device store
+
+    /// The names of the device store's tables, those of parts this build does
+    /// not know included.
+    private List<string> DeviceTables(string schema) {
+        var tables = new List<string>();
+        Rows($"SELECT name FROM {schema}.sqlite_master WHERE type='table' AND name LIKE 'device!_%' ESCAPE '!'",
+            statement => tables.Add(Sqlite.ColumnText(statement, 0)));
+        return tables;
+    }
+
+    /// Fills this new file with every device table of the session file at
+    /// `path`, exactly as that file holds it, and checks that each row
+    /// arrived. The session file is only read. Throws `StorageException`.
+    public void CopyDeviceStore(string path) {
+        string source = File.Exists(path + SessionStorage.WalSuffix) ? "?mode=ro" : "?immutable=1";
+        Query("ATTACH DATABASE ? AS older", statement => {
+            Bind(statement, 1, new Uri(path).AbsoluteUri + source);
+            int result = Sqlite.sqlite3_step(statement);
+            return result == Sqlite.Done ? result : throw Failure(result);
+        });
+        try {
+            InTransaction(() => {
+                var statements = new List<string>();
+                Rows("SELECT sql FROM older.sqlite_master WHERE type='table' AND name LIKE 'device!_%' ESCAPE '!'",
+                    statement => statements.Add(Sqlite.ColumnText(statement, 0)));
+                foreach (string sql in statements) Execute(sql);
+                foreach (string table in DeviceTables("older")) {
+                    Execute($"INSERT INTO main.{table} SELECT * FROM older.{table}");
+                    Rows($"SELECT 1 FROM (SELECT * FROM older.{table} EXCEPT SELECT * FROM main.{table}) "
+                        + $"UNION ALL SELECT 1 WHERE (SELECT count(*) FROM older.{table}) <> (SELECT count(*) FROM main.{table})",
+                        _ => throw new StorageException(StorageFailure.Unavailable, $"The table {table} did not arrive whole."));
+                }
+                CreateDeviceTables();
+            });
+        } finally {
+            Execute("DETACH DATABASE older");
+        }
+    }
+
+    /// The SHA-256 digest of everything `part` keeps, by the table it keeps it
+    /// in; a table the file does not have reads as an empty one.
+    public IEnumerable<KeyValuePair<string, string>> DigestDevice(DevicePart part) {
+        var held = DeviceTables("main").ToHashSet(StringComparer.Ordinal);
+        foreach (string table in part.TableNames) {
+            using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            if (held.Contains(table)) {
+                var columns = new List<string>();
+                Rows($"SELECT name FROM pragma_table_info('{table}')", statement => columns.Add($"\"{Sqlite.ColumnText(statement, 0)}\""));
+                string all = string.Join(", ", columns);
+                Rows($"SELECT {all} FROM {table} ORDER BY {all}", statement => {
+                    for (int column = 0; column < Sqlite.sqlite3_column_count(statement); column++) {
+                        var value = Sqlite.ColumnBlob(statement, column);
+                        digest.AppendData(BitConverter.GetBytes(Sqlite.ColumnIsNull(statement, column) ? -1 : value.Length));
+                        digest.AppendData(value);
+                    }
+                });
+            }
+            yield return KeyValuePair.Create(table, Convert.ToHexString(digest.GetHashAndReset()));
+        }
     }
 
     #endregion
@@ -966,7 +1108,7 @@ internal sealed partial class SqliteConnection : IDisposable {
         return found;
     }
 
-    private void Rows(string sql, Action<nint> row) => Query(sql, statement => {
+    internal void Rows(string sql, Action<nint> row) => Query(sql, statement => {
         while (true) {
             int result = Sqlite.sqlite3_step(statement);
             if (result == Sqlite.Done) return result;

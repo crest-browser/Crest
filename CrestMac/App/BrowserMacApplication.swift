@@ -14,7 +14,6 @@ final class BrowserMacApplication {
     let onboardingProgress: BrowserOnboardingProgressStore
     let pages: BrowserPagePool
     let chrome: BrowserChromeState
-    let transientBrowsing: BrowserTransientBrowsingCoordinator
     let windowCoordinator: BrowserMacWindowCoordinator
     private let pictureInPictureActivity: BrowserMacPictureInPictureActivity
     let privateBrowser: BrowserStore
@@ -28,9 +27,10 @@ final class BrowserMacApplication {
     /// settings show it.
     let agentEndpoint = BrowserAgentEndpointStatus()
     let shortcuts: BrowserShortcutStore
+    private let catalogWords: BrowserCatalogWords
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     let softwareUpdates: BrowserSoftwareUpdateService
-    let sidebarWidgets: BrowserSidebarWidgetRuntime
+    let sidebarWidgets: BrowserSidebarWidgets
     let pagePoolRegistry: BrowserPagePoolRegistry
     /// Asks the core whether the app may quit, and the person about downloads
     /// in progress.
@@ -44,7 +44,7 @@ final class BrowserMacApplication {
     let downloadPrompts: BrowserDownloadPrompts
     /// Confirms each download that finishes while the app is running.
     let downloadNotices: BrowserDownloadNotices
-    /// Offers a switch to another engine for protected video, and a way back.
+    /// Offers another engine for protected video the page cannot play.
     let engineMoveNotices: BrowserEngineMoveNotices
     /// Follows the system's memory pressure for every window's pages; nil in
     /// an isolated launch, which leaves its pages alone.
@@ -77,21 +77,11 @@ final class BrowserMacApplication {
         return stacked + windows.map(\.id).filter { !stacked.contains($0) }
     }
 
-    /// - Parameters:
-    ///   - defaultEngine: The engine new pages open on; nil makes it WebKit,
-    ///     which every composition registers.
-    ///   - siteControlAnchor: A view an engine anchors its popups to behind
-    ///     each window's Site Controls button.
-    ///   - reviewPersistenceID: The isolated store a review build of this
-    ///     composition keeps, so each engine's review app has its own. A test
-    ///     run the review build hosts keeps nothing, as in every other host.
-    init(
-        defaultEngine: (any NativeEngineBinding)? = nil,
-        siteControlAnchor: BrowserSiteControlAnchor? = nil,
-        reviewPersistenceID: String = "core-native-ui-review"
-    ) throws {
-        self.siteControlAnchor = siteControlAnchor
-        _ = BrowserPictureInPicturePresenter.installed
+    /// The library this launch opens, which it opens before anything else.
+    /// `reviewPersistenceID` names the isolated store a review build of this
+    /// composition keeps, so each engine's review app has its own. A test run
+    /// the review build hosts keeps nothing, as in every other host.
+    static func library(reviewPersistenceID: String = "core-native-ui-review") -> BrowserLaunchLibrary {
         #if CREST_REVIEW_BUILD
             // Tests and paired desktop comparisons each supply their own
             // isolated session. Ordinary review launches reopen the named one.
@@ -100,12 +90,26 @@ final class BrowserMacApplication {
                 BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: reviewPersistenceID)
             }
         #endif
+        return BrowserLaunchLibrary(launchEnvironment: BrowserLaunchEnvironment.current)
+    }
+
+    /// - Parameters:
+    ///   - opened: The core over the library this launch opened.
+    ///   - defaultEngine: The engine new pages open on; nil makes it WebKit,
+    ///     which every composition registers.
+    ///   - siteControlAnchor: A view an engine anchors its popups to behind
+    ///     each window's Site Controls button.
+    init(
+        opened: CrestCore.Opened, defaultEngine: (any NativeEngineBinding)? = nil,
+        siteControlAnchor: BrowserSiteControlAnchor? = nil
+    ) throws {
+        self.siteControlAnchor = siteControlAnchor
+        _ = BrowserPictureInPicturePresenter.installed
         let launchEnvironment = BrowserLaunchEnvironment.current
         let usesIsolatedLaunch = launchEnvironment.requiresIsolation
         let usesEphemeralProfileStorage =
             launchEnvironment.usesEphemeralProfileStorage
         BrowserMacWebTextAssistancePreference.configure()
-        let utilityDefaults: UserDefaults? = usesIsolatedLaunch ? nil : .standard
         presentsInstalledApplicationUI =
             launchEnvironment.presentsInstalledApplicationUI
         launchesInBackground = launchEnvironment.launchesInBackground
@@ -117,7 +121,7 @@ final class BrowserMacApplication {
         // One core per process. It keeps the session file, every window of
         // both browsing modes shares it, and standard and private windows each
         // share one download center over it.
-        let core = try BrowserStore.launchCore(for: launchEnvironment)
+        let core = try CrestCore(opened)
         core.engines.register(
             WebKitEngineBinding(keepsProfilesInMemory: usesEphemeralProfileStorage), isDefault: defaultEngine == nil)
         if let defaultEngine { core.engines.register(defaultEngine, isDefault: true) }
@@ -125,6 +129,9 @@ final class BrowserMacApplication {
         // defaults, carried once; the link preferences come first, since every
         // window's store reads them.
         BrowserDeviceAppearanceStore.shared.adopt(into: core, environment: launchEnvironment)
+        // The window's chrome layout: the person's own, or the one their
+        // settings describe until they customize it.
+        _ = try? core.send(AdoptDeviceLayout())
         let legacyDevice = BrowserLegacyDeviceDefaults.read(for: launchEnvironment)
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page and download preferences come next, since every page reads
@@ -139,6 +146,7 @@ final class BrowserMacApplication {
         BrowserSearchCatalog.restore(into: core)
         BrowserAppPreferenceStore.shared.bind(
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
+        BrowserLegacyNowPlayingChoice.move(for: launchEnvironment, into: browser)
         BrowserAppPreferenceStore.shared.reconcileWebKitSpellChecking()
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
@@ -150,7 +158,6 @@ final class BrowserMacApplication {
         core.syncJournalChangeHandler = { [weak cloudSync] in
             Task { await cloudSync?.localChangesDidStage() }
         }
-        let transientBrowsing = BrowserTransientBrowsingCoordinator()
         let privateTransientBrowsing = BrowserTransientBrowsingCoordinator()
         let spaceAccess = BrowserSpaceAccessController()
         spaceAccess.announce = { message in
@@ -171,14 +178,14 @@ final class BrowserMacApplication {
             sidebarDefaults = UserDefaults(
                 suiteName: BrowserLaunchEnvironment.isolatedDefaultsSuiteName(isolationID: isolationID))
         } else {
-            sidebarDefaults = utilityDefaults
+            sidebarDefaults = usesIsolatedLaunch ? nil : .standard
         }
         // An isolated launch keeps its engine session state behind the same
         // boundary as Crest's browser-session and sync owners.
         let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
         // The engines publish to macOS Now Playing and handle its commands.
         // Crest observes their sessions for its own media controls.
-        let mediaSessions = BrowserMediaSessionStore()
+        let mediaSessions = BrowserMediaSessionStore(core: core)
         let isolatedSoftwareUpdateFeed =
             launchEnvironment.isolatedSoftwareUpdateFeedURL
         let updatePreferences =
@@ -196,14 +203,7 @@ final class BrowserMacApplication {
         {
             softwareUpdates.presentIsolatedSidebarWidgetFixture(fixture)
         }
-        let sidebarWidgetPreferences = BrowserSidebarWidgetPreferenceStore.launch(
-            environment: launchEnvironment
-        )
-        let sidebarWidgets = BrowserSidebarWidgetRuntime(
-            registrations: [.softwareUpdate, .nowPlaying],
-            sources: [softwareUpdates.widgetSource, mediaSessions],
-            preferences: sidebarWidgetPreferences
-        )
+        let sidebarWidgets = BrowserSidebarWidgets(core: core, media: mediaSessions, updater: softwareUpdates.model)
         if launchEnvironment.presentsShowcaseSession, let profileID = browser.shownSpace?.profileID {
             core.addShowcaseDownloads(profileID: profileID)
         }
@@ -215,13 +215,13 @@ final class BrowserMacApplication {
             mediaSessionStore: mediaSessions,
             passkeyAccess: passkeyAccess,
             loadHTTPAuthenticationCredential: { protectionSpace, spaceID in
-                try await browser.httpAuthenticationCredential(
+                try await browser.passwords.httpAuthenticationCredential(
                     for: protectionSpace,
                     in: spaceID
                 )
             },
             saveHTTPAuthenticationCredential: { request, spaceID in
-                try await browser.saveHTTPAuthenticationCredential(
+                try await browser.passwords.saveHTTPAuthenticationCredential(
                     username: request.username,
                     password: request.password,
                     protectionSpace: request.protectionSpace,
@@ -233,8 +233,6 @@ final class BrowserMacApplication {
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { request in transientBrowsing.presentPeek(request) },
-            handleLinkDrag: { transientBrowsing.handleLinkDrag($0) },
             splitLinkHost: browser.splitLinkHost,
             linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             activateHostedNotificationSource: { spaceID, tabID in
@@ -250,13 +248,10 @@ final class BrowserMacApplication {
             openModifiedLink: { url, spaceID, selecting in
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { request in privateTransientBrowsing.presentPeek(request) },
-            handleLinkDrag: { privateTransientBrowsing.handleLinkDrag($0) },
+            transientBrowsing: privateTransientBrowsing,
             splitLinkHost: privateBrowser.splitLinkHost,
             linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess)
         )
-        browser.tabLinkProvider = pages
-        privateBrowser.tabLinkProvider = privatePages
         browser.tabCopying = pages
         privateBrowser.tabCopying = privatePages
         let windowLayouts = BrowserWindowLayouts(defaults: sidebarDefaults)
@@ -278,15 +273,10 @@ final class BrowserMacApplication {
         self.onboardingProgress = onboardingProgress
         let initialLayout = windowLayouts.layout(for: BrowserMacWindowRequest.initial.id)
         self.chrome = BrowserChromeState(
-            sidebarIsPresented: initialLayout?.sidebarIsPresented ?? true,
-            utilityPresentation: BrowserUtilityPresentationState(
-                defaults: utilityDefaults
-            )
+            sidebarIsPresented: initialLayout?.sidebarIsPresented ?? true
         )
-        self.transientBrowsing = transientBrowsing
         let windowCoordinator = BrowserMacWindowCoordinator(
-            browser: browser, pages: pages, spaceAccess: spaceAccess, windowLayouts: windowLayouts,
-            utilityDefaults: utilityDefaults)
+            browser: browser, pages: pages, spaceAccess: spaceAccess, windowLayouts: windowLayouts)
         self.windowCoordinator = windowCoordinator
         pictureInPictureActivity = BrowserMacPictureInPictureActivity(spaceAccess: spaceAccess) {
             [weak privatePages, weak windowCoordinator] window in
@@ -294,23 +284,21 @@ final class BrowserMacApplication {
             return windowCoordinator?.openWindowPages.first { $0.presentationWindow === window }
         }
         self.privateBrowser = privateBrowser
-        // A private window keeps nothing past its session, and its Space is
-        // new each time it opens, so its lists choice stays in memory.
-        self.privateChrome = BrowserChromeState(
-            utilityPresentation: BrowserUtilityPresentationState(defaults: nil)
-        )
+        self.privateChrome = BrowserChromeState()
         self.privateTransientBrowsing = privateTransientBrowsing
         self.spaceAccess = spaceAccess
         self.spaceSettingsPresentation = spaceSettingsPresentation
         let shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
         if let layout = BrowserShortcutKeyboardLayout.current { shortcuts.adoptShiftedDigits(layout.shiftedDigits) }
+        shortcuts.report(CrestPlatformLayout.readsRightToLeft ? .rightToLeft : .leftToRight)
         self.shortcuts = shortcuts
+        catalogWords = BrowserCatalogWords(core: core)
         self.passkeyAccess = passkeyAccess
         self.softwareUpdates = softwareUpdates
         self.sidebarWidgets = sidebarWidgets
         self.pages = pages
         self.privatePages = privatePages
-        pagePoolRegistry = BrowserPagePoolRegistry(primary: pages, spaceAccess: spaceAccess)
+        pagePoolRegistry = BrowserPagePoolRegistry(primary: pages)
         quitPreparation = BrowserQuitPreparation(core: core) {
             browser.family.activeSpaceDeletions.union(privateBrowser.family.activeSpaceDeletions)
         }
@@ -347,13 +335,13 @@ final class BrowserMacApplication {
 
     func settingsTabContent(
         browser: BrowserStore, pages: BrowserPagePool,
-        presentation: BrowserSpaceSettingsPresentationState? = nil
+        presentation: BrowserSpaceSettingsPresentationState
     ) -> BrowserSettingsTabContent {
         BrowserSettingsTabContent { [self] runtime in
             BrowserSettingsView(
                 browser: browser.profileSettingsBrowser, window: browser, pages: pages, cloudSync: cloudSync,
                 spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry, shortcuts: shortcuts,
-                spaceSettingsPresentation: presentation ?? spaceSettingsPresentation,
+                spaceSettingsPresentation: presentation,
                 usesLiveSidebar: !browser.isTemporaryWorkspace,
                 tabState: runtime.model(BrowserSettingsTabState.self) { BrowserSettingsTabState() },
                 tabAssignment: runtime.assignment
@@ -368,20 +356,20 @@ final class BrowserMacApplication {
     ) -> BrowserSoftwareUpdateReleasePageAction {
         BrowserSoftwareUpdateReleasePageAction(owner: owner) { [softwareUpdates] version in
             let page = BrowserReleasePage(version: version, channel: softwareUpdates.channel.releaseChannel)
-            guard browser.openNewTab(url: page.url) != nil else { return }
+            guard let space = browser.shownSpace, browser.openLink(page.url, in: space.id) != nil else { return }
             pages.select()
         }
     }
 
     /// What the browser window `model` shows.
-    func browserWindowContent(_ model: BrowserMacWindowModel) -> some View {
+    func browserWindowContent(_ model: BrowserMacWindowModel, showsItsTab: Bool = false) -> some View {
         BrowserMacWindowScene(
             model: model, coordinator: windowCoordinator,
             pagePoolRegistry: pagePoolRegistry, spaceAccess: spaceAccess,
             spaceSettingsPresentation: spaceSettingsPresentation,
             startupBehavior: startPageWindowIDs.contains(model.id)
-                ? .showStartPage : model.id == startupWindowID ? startupBehavior : .lastActiveTab,
-            shortcuts: shortcuts, sidebarWidgets: sidebarWidgets, softwareUpdates: softwareUpdates
+                ? .showStartPage : model.id == startupWindowID && !showsItsTab ? startupBehavior : .lastActiveTab,
+            shortcuts: shortcuts, softwareUpdates: softwareUpdates
         )
         .environment(
             \.browserSettingsTabContent,
@@ -393,7 +381,7 @@ final class BrowserMacApplication {
         .environment(agentEndpoint)
         .environment(browser.core)
         .environment(browser.core.engines)
-        .environment(\.browserSidebarWidgetRuntime, sidebarWidgets)
+        .environment(\.browserSidebarWidgets, sidebarWidgets)
         .environment(\.browserSiteControlAnchor, siteControlAnchor)
         .environment(\.filterListUpdater, filterLists)
         .environment(
@@ -408,6 +396,7 @@ final class BrowserMacApplication {
             pages: privatePages,
             chrome: privateChrome,
             transientBrowsing: privateTransientBrowsing,
+            spaceSettingsPresentation: spaceSettingsPresentation,
             startupBehavior: .lastActiveTab,
             shortcuts: shortcuts
         )
@@ -418,7 +407,7 @@ final class BrowserMacApplication {
         .environment(privateBrowser.core)
         .environment(privateBrowser.core.engines)
         .environment(
-            \.browserSidebarWidgetRuntime,
+            \.browserSidebarWidgets,
             sidebarWidgets
         )
         .frame(
@@ -427,7 +416,9 @@ final class BrowserMacApplication {
         )
         .preferredColorScheme(.dark)
         .environment(
-            \.browserSettingsTabContent, settingsTabContent(browser: privateBrowser, pages: privatePages)
+            \.browserSettingsTabContent,
+            settingsTabContent(
+                browser: privateBrowser, pages: privatePages, presentation: spaceSettingsPresentation)
         )
         .environment(\.browserSiteControlAnchor, siteControlAnchor)
         .environment(\.filterListUpdater, filterLists)

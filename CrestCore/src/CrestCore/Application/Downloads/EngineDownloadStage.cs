@@ -52,15 +52,19 @@ internal sealed class EngineDownloadStage {
     /// asked to resume.
     public bool IsUnderway { get; }
 
+    /// The engine still runs the download, so a quit handed to it would ask
+    /// about it.
+    public bool Runs => IsUnderway && this != Finished;
+
     /// What a report in this state does to the live download it reports.
-    private readonly Action<EngineDownloads, Engine, EngineDownloadTurn, EngineDownloads.Tracked, EngineDownload> settle;
+    private readonly Action<EngineDownloads, Engine, CoreTurn, EngineDownloads.Tracked, EngineDownload> settle;
 
     #endregion
 
     #region Constructors
 
     private EngineDownloadStage(EngineDownloadState state, bool isUnderway,
-        Action<EngineDownloads, Engine, EngineDownloadTurn, EngineDownloads.Tracked, EngineDownload> settle) {
+        Action<EngineDownloads, Engine, CoreTurn, EngineDownloads.Tracked, EngineDownload> settle) {
         State = state;
         IsUnderway = isUnderway;
         this.settle = settle;
@@ -78,16 +82,16 @@ internal sealed class EngineDownloadStage {
     #region Actions - Reports
 
     /// Records what `engine` reported, in this state, about the live `download`.
-    public void Settle(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn, EngineDownloads.Tracked download,
+    public void Settle(EngineDownloads engineDownloads, Engine engine, CoreTurn turn, EngineDownloads.Tracked download,
         EngineDownload reported) =>
         settle(engineDownloads, engine, turn, download, reported);
 
     // A warning the person or the engine resolved asks nothing more.
-    private static void SettleWarning(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn,
+    private static void SettleWarning(EngineDownloads engineDownloads, Engine engine, CoreTurn turn,
         EngineDownloads.Tracked download, EngineDownload reported) =>
         engineDownloads.SettleApproval(download, turn.Changes);
 
-    private static void AwaitApproval(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn,
+    private static void AwaitApproval(EngineDownloads engineDownloads, Engine engine, CoreTurn turn,
         EngineDownloads.Tracked download, EngineDownload reported) {
         if (reported.Warning is not { } warning) {
             // An approval with nothing to approve is never kept.
@@ -105,7 +109,7 @@ internal sealed class EngineDownloadStage {
         if (download.ApprovalToken == reported.ApprovalToken) return;
         engineDownloads.SettleApproval(download, turn.Changes);
         download.ApprovalToken = reported.ApprovalToken;
-        var asked = new DownloadApprovalAsked(engineDownloads.Ids.Next(), download.DownloadId, engineDownloads.SpaceOf(reported),
+        var asked = new DownloadApprovalAsked(turn.Ids.Next(), download.DownloadId, engineDownloads.SpaceOf(reported),
             DownloadFilename.Safe(reported.Filename), download.Reasons, DownloadWarning.Of(warning), download.SourceHost);
         engineDownloads.AskApproval(download, EngineDownloadQuestion.Approval, DownloadApprovalSurface.Keeping, asked, reported, turn.Changes);
     }

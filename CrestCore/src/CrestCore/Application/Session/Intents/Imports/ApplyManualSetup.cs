@@ -20,7 +20,7 @@ public sealed record ApplyManualSetup(Guid WorkspaceId, Guid WindowId) : ImportW
     /// Applies the manual setup the device holds for this workspace; see
     /// `ApplyManualSetup`. The device ends the setup once the session accepts it.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        if (!workspace.Kind.KeepsAppPreferences) throw new Rejected(new PersistentWorkspaceRequired(workspace.WorkspaceId));
+        workspace.RequirePersistent();
         var setup = workspace.Device?.ManualSetup(workspace.WorkspaceId) ?? throw new Rejected(new NoManualSetup());
         return workspace.Importing(turn.Basis, this, [.. setup.Spaces.Select(NativeWorkspaceImport.SetupSpace)], turn.Previewed, turn.Now,
             turn.Ids,

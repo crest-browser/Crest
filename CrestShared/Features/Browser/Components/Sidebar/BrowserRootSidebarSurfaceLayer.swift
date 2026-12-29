@@ -3,7 +3,7 @@ import SwiftUI
 struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     // MARK: - Variables
 
-    let presentation: BrowserSidebarPresentation
+    private let givenPresentation: BrowserSidebarPresentation
     let width: CGFloat
     let edge: HorizontalEdge
     let space: SpaceModel?
@@ -15,10 +15,17 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
     /// Whether the sidebar's edge is being dragged to resize it, which keeps
     /// a floating sidebar out until the drag lets go.
     let isResizing: Bool
+    /// How tall the bar along the window's top stands where a floating
+    /// sidebar would cover it, which the Mac's layout says, or nil for none.
+    let topBarHeight: CGFloat?
+    /// How far past its own width a hidden sidebar moves: what a safe area
+    /// holds it off the window's edge by, as beside a phone's camera.
+    let hiddenClearance: CGFloat
     let hoverChanged: @MainActor @Sendable (Bool) -> Void
     let content: Content
 
-    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
 
     // MARK: - Initializers
 
@@ -31,10 +38,12 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         spaces: [SpaceModel] = [],
         isRevealedByPointer: Bool = false,
         isResizing: Bool = false,
+        topBarHeight: CGFloat? = nil,
+        hiddenClearance: CGFloat = 0,
         hoverChanged: @escaping @MainActor @Sendable (Bool) -> Void,
         @ViewBuilder content: () -> Content
     ) {
-        self.presentation = presentation
+        self.givenPresentation = presentation
         self.width = width
         self.edge = edge
         self.space = space
@@ -42,11 +51,20 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         self.spaces = spaces
         self.isRevealedByPointer = isRevealedByPointer
         self.isResizing = isResizing
+        self.topBarHeight = topBarHeight
+        self.hiddenClearance = hiddenClearance
         self.hoverChanged = hoverChanged
         self.content = content()
     }
 
     // MARK: - Actions - Presentation
+
+    /// The place the sidebar draws itself in: the shell's, or, where the
+    /// window's stage carries the sidebar away and back, the place it last
+    /// showed in.
+    private var presentation: BrowserSidebarPresentation {
+        stagedPresentation ?? givenPresentation
+    }
 
     var body: some View {
         cardSurface
@@ -55,12 +73,6 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             .padding(.top, surfaceTopInset)
             .frame(width: surfaceRegionWidth)
             .frame(maxHeight: .infinity)
-            // Settle the docked/floating inset and height change once instead of
-            // resizing the native Space pager height on every animation frame;
-            // the horizontal slide (`hiddenOffset`) stays animated on the GPU.
-            .transaction(value: usesFloatingCardAppearance) { transaction in
-                transaction.animation = nil
-            }
             #if os(macOS)
                 .background {
                     // The gap around a floating card stands over the window's
@@ -80,11 +92,16 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
                         // A floating card keeps its hover over a margin of the
                         // page beside it. The tracker never takes hits, so the
                         // page still gets every click and scroll there.
-                        BrowserSidebarHoverTracker(
+                        // A floating card, which keeps that margin, comes
+                        // and goes with the pointer off the sidebar's side.
+                        BrowserSurfaceHoverTracker(
                             isRevealedByPointer: isRevealedByPointer,
-                            isResizing: isResizing,
+                            isHeld: isResizing,
                             exitMargin: presentation.exitMargin,
                             exitEdge: pageEdge,
+                            hidingEdge: presentation.exitMargin > 0
+                                ? (pageEdge == .leading ? .trailing : .leading) : nil,
+                            revealHold: BrowserSidebarSlide.chosen.delay(.seconds(CrestMotion.floatingPaneTransition)),
                             onHoverChange: hoverChanged
                         )
                         .padding(pageEdge == .leading ? .leading : .trailing, -presentation.exitMargin)
@@ -116,15 +133,24 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             .frame(width: width)
             .frame(maxHeight: .infinity)
             .modifier(
+                // The card's inset, corners and shadow change with the card
+                // as it docks and lifts, on the motion that moves it, so it
+                // settles as one piece rather than jumping into place.
                 BrowserSidebarCardSurface(
                     isFloating: usesFloatingCardAppearance,
-                    showsShadow: !reduceTransparency && presentation.showsSidebar
+                    showsShadow: !reduceTransparency,
+                    lift: presentation == .floating ? 1 : 0,
+                    cornerRadius: BrowserSidebarPresentation.floatingCardCornerRadius(
+                        inWindowCornerRadius: windowCornerRadius)
                 ) {
                     SpaceBackdropBlend(spaces: spaces, selectedSpace: space) {
                         BrowserFloatingSidebarCardBackground(space: $0)
                     }
                 }
             )
+            // The cards of its rows and tiles lean on its edge toward the
+            // page, whichever side it stands on.
+            .browserTabPreviewColumn()
     }
 
     private var usesFloatingCardAppearance: Bool {
@@ -137,14 +163,18 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             : 0
     }
 
-    /// How far a floating card hangs from the window's top: below the
-    /// window's top section while the address bar is on top, so back, forward
-    /// and the field stay in reach.
+    /// How far a floating card hangs from the window's top: below the bar
+    /// along it, so what the bar holds stays in reach. On the Mac the
+    /// window's layout places that bar; elsewhere it is the window's top
+    /// section while the address bar is on top.
     private var surfaceTopInset: CGFloat {
-        guard usesFloatingCardAppearance,
-            BrowserDeviceAppearanceStore.shared.addressBarPlacement.showsBarInPageCards
-        else { return surfaceInset }
-        return BrowserPageBarMetrics.topSectionHeight
+        guard usesFloatingCardAppearance else { return surfaceInset }
+        #if os(macOS)
+            return topBarHeight ?? surfaceInset
+        #else
+            return BrowserDeviceAppearanceStore.shared.addressBarPlacement.showsBarInPageCards
+                ? BrowserPageBarMetrics.topSectionHeight : surfaceInset
+        #endif
     }
 
     private var surfaceRegionWidth: CGFloat {
@@ -160,8 +190,18 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
         edge == .leading ? .trailing : .leading
     }
 
+    /// How far a hidden sidebar slides out past its edge. SwiftUI already
+    /// mirrors an offset in a right-to-left layout, so it is given towards
+    /// the trailing edge.
     private var hiddenOffset: CGFloat {
         guard presentation == .collapsed else { return 0 }
-        return layoutDirection.leadingOffset(edge == .leading ? -surfaceRegionWidth : surfaceRegionWidth)
+        let distance = surfaceRegionWidth + hiddenClearance
+        return edge == .leading ? -distance : distance
     }
+}
+
+extension EnvironmentValues {
+    /// The place a sidebar the window's stage carries draws itself in: where
+    /// it last showed, while the stage slides it away and hides it.
+    @Entry var browserSidebarStagedPresentation: BrowserSidebarPresentation?
 }
