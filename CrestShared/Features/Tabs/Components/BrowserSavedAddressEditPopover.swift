@@ -3,7 +3,8 @@ import SwiftUI
 /// The popover a saved or pinned tab's menu opens to type the address the
 /// tab belongs to, from the row, tile or chip that shows the tab. Return
 /// keeps what was typed, and Escape or a click away leaves the address as it
-/// was.
+/// was. Text the tab can't take stays in the field, with what is wrong with
+/// it, so it can be put right.
 struct BrowserSavedAddressEditPopover: ViewModifier {
     // MARK: - Types
 
@@ -23,7 +24,8 @@ struct BrowserSavedAddressEditPopover: ViewModifier {
     /// The edge the popover's arrow takes on the Mac, as the icon picker of
     /// the same row, tile or chip does.
     var macArrowEdge: Edge = .trailing
-    let save: (String) -> Void
+    /// Gives the tab the address, or says why it can't have it.
+    let save: (String) -> String?
 
     /// Elsewhere the system fits the popover on whichever side has room.
     private var arrowEdge: Edge? {
@@ -64,15 +66,17 @@ private struct BrowserSavedAddressField: View {
     // MARK: - Variables
 
     let address: String
-    let save: (String) -> Void
+    let save: (String) -> String?
     let close: () -> Void
 
     @State private var draft: String
+    /// Why the address last typed was refused, until the text changes.
+    @State private var refusal: String?
     @FocusState private var isFocused: Bool
 
     // MARK: - Initializers
 
-    init(address: String, save: @escaping (String) -> Void, close: @escaping () -> Void) {
+    init(address: String, save: @escaping (String) -> String?, close: @escaping () -> Void) {
         self.address = address
         self.save = save
         self.close = close
@@ -95,14 +99,19 @@ private struct BrowserSavedAddressField: View {
                 .focused($isFocused)
                 .crestFieldSurface(isFocused: isFocused)
                 .accessibilityIdentifier("saved-address-field")
-                .onSubmit {
-                    if draft != address { save(draft) }
-                    close()
-                }
+                .onSubmit(submit)
+                .onChange(of: draft) { refusal = nil }
                 .onKeyPress(.escape) {
                     close()
                     return .handled
                 }
+            if let refusal {
+                Text(verbatim: refusal)
+                    .font(.footnote)
+                    .foregroundStyle(CrestColor.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("saved-address-refusal")
+            }
         }
         .frame(width: Self.width)
         .padding(CrestSpacing.medium)
@@ -112,10 +121,29 @@ private struct BrowserSavedAddressField: View {
             Task { @MainActor in isFocused = true }
         }
     }
+
+    // MARK: - Actions - Saving
+
+    /// Closes once the tab has the address. A refused one stays to be put
+    /// right, with the field still ready for it.
+    private func submit() {
+        if draft != address, let refusal = save(draft) {
+            self.refusal = refusal
+            AccessibilityNotification.Announcement(refusal).post()
+            Task { @MainActor in isFocused = true }
+            return
+        }
+        close()
+    }
 }
 
 #if DEBUG
     #Preview("Component") {
-        BrowserSavedAddressField(address: "https://meet.google.com/new", save: { _ in }, close: {})
+        BrowserSavedAddressField(address: "https://meet.google.com/new", save: { _ in nil }, close: {})
+    }
+
+    #Preview("Refused") {
+        BrowserSavedAddressField(
+            address: "https://meet.google.com/new", save: { _ in "Enter a website address." }, close: {})
     }
 #endif
