@@ -15,7 +15,7 @@ final class CopyCheck: XCTestCase {
             let parts = step.split(separator: "=", maxSplits: 1).map(String.init), arg = parts.count > 1 ? parts[1] : ""
             switch parts[0] {
             case "launch":
-                app.launchEnvironment = ["CREST_USE_IN_MEMORY_CREDENTIALS": "1"]
+                app.launchEnvironment = ["CREST_USE_IN_MEMORY_CREDENTIALS": "1", "CREST_ISOLATED_SESSION": "1", "CREST_ISOLATED_PERSISTENCE_ID": "copy"]
                 if let cap = env["CAP"], !cap.isEmpty { app.launchEnvironment["DOTNET_GCHeapHardLimit"] = cap }
                 app.launchArguments = ["-crest.onboarding.completed", "YES"]
                 app.launch()
