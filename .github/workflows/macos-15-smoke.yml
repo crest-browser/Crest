@@ -9,12 +9,36 @@ on:
       steps: { description: "Which steps file to run", required: true }
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
       join: { description: "A full SHA of a reviewed pull request to join onto the commit", default: "" }
-      kind: { description: "mac, webkit, ios, desktop or tests", default: "mac" }
+      kind: { description: "mac, webkit, ios, desktop, tests or windows", default: "mac" }
       touch_os: { description: "The macOS that runs the phone steps, 26 or 27", default: "26" }
 permissions:
   contents: read
   actions: read
 jobs:
+  windows:
+    if: inputs.kind == 'windows'
+    runs-on: blacksmith-4vcpu-windows-2025
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Keep the shared cache as it is
+        shell: bash
+        run: |
+          git rev-parse HEAD && sed -i 's/^\( *\)cache_key_prefix:.*/\1cache_save: false/' .github/actions/setup-mise/action.yml && grep -n "cache_save: false" .github/actions/setup-mise/action.yml
+      - uses: ./.github/actions/package-windows
+        with:
+          asset_base: "Crest-check-${{ inputs.name }}"
+          build_number: "0"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "windows-${{ inputs.name }}", if-no-files-found: error, compression-level: 0, path: "${{ runner.temp }}/crest-windows/out/*", retention-days: 7 }
   apple:
     if: (inputs.kind == 'ios' || inputs.kind == 'tests' || inputs.kind == 'desktop') && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
