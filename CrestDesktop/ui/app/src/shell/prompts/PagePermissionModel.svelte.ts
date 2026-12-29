@@ -4,6 +4,17 @@ import type { PresenceOptions } from "../../animation/MotionTypes";
 import type { WaitingPermission } from "./WaitingPermission";
 import type { WindowPrompts } from "./WindowPrompts.svelte";
 
+// #region Types
+
+/** The page a card speaks for. */
+export interface PagePermissionSource {
+    readonly pageId: string;
+    /** Whether a palette covers the page, when its request waits. */
+    readonly isCovered: boolean;
+}
+
+// #endregion
+
 /**
  * The permission request of a page no Site Controls in the window speak for, a
  * Peek's or a Quick Window's, as the Mac's `BrowserPagePermissionCard` shows
@@ -22,8 +33,12 @@ export class PagePermissionModel {
     // #region Variables
 
     private readonly prompts: WindowPrompts | undefined;
-    private readonly source: { readonly pageId: string };
+    private readonly source: PagePermissionSource;
     private shownAt = 0;
+
+    /** The card the keyboard went to, and what had it before. */
+    private card: HTMLElement | null = null;
+    private previousFocus: HTMLElement | null = null;
 
     /** The page's oldest request, or null while it asks nothing. */
     public readonly waiting: WaitingPermission | null;
@@ -41,14 +56,38 @@ export class PagePermissionModel {
     // #region Constructors
 
     /** The request of the page `source` names among the window's `prompts`; make it while the card initializes. */
-    public constructor(prompts: WindowPrompts | undefined, source: { readonly pageId: string }) {
+    public constructor(prompts: WindowPrompts | undefined, source: PagePermissionSource) {
         this.prompts = prompts;
         this.source = source;
-        this.waiting = $derived(this.prompts?.permissionOn(this.source.pageId) ?? null);
+        this.waiting = $derived(
+            this.source.isCovered ? null : (this.prompts?.permissionOn(this.source.pageId) ?? null),
+        );
         this.promptId = $derived(this.waiting?.promptId ?? null);
         $effect.pre(() => {
             if (this.promptId) this.shownAt = performance.now();
         });
+        $effect(() => (this.promptId ? () => this.returnFocus() : undefined));
+    }
+
+    // #endregion
+
+    // #region Actions - Focus
+
+    /** Notes what had the keyboard before it came to `card`. */
+    public takeFocus(event: FocusEvent, card: HTMLElement): void {
+        const from = event.relatedTarget;
+        this.card = card;
+        if (from instanceof HTMLElement && !card.contains(from)) this.previousFocus = from;
+    }
+
+    /** Hands the keyboard back as the request goes, so typing goes on before its card has faded. */
+    private returnFocus(): void {
+        const { card, previousFocus } = this;
+        this.card = null;
+        this.previousFocus = null;
+        const active = document.activeElement;
+        const isLost = active === document.body || card?.contains(active);
+        if (card && isLost && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     }
 
     // #endregion

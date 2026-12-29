@@ -32,11 +32,15 @@ export class SurfaceFocus {
         return front !== undefined && !front.matches(selector);
     }
 
-    /** As `hold(false)`, for a surface that opens by itself: a field being typed in keeps the keyboard. */
+    /**
+     * As `hold(false)`, for a surface that opens by itself: a page, which may be typed in, and a field of Crest's keep
+     * the keyboard. F6 moves from the page to the surface.
+     */
     public static holdUnlessTyping(): Attachment<HTMLElement> {
         return (element) => {
-            const field = element.ownerDocument.activeElement;
-            return SurfaceFocus.hold(false, undefined, null, WindowShortcuts.editsText(field))(element);
+            const active = element.ownerDocument.activeElement;
+            const isTyping = active instanceof HTMLEmbedElement || WindowShortcuts.editsText(active);
+            return SurfaceFocus.hold(false, undefined, null, isTyping)(element);
         };
     }
 
