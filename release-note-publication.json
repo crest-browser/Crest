@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "extension-notifications-ask-macos",
+    "development": "reload-button-feedback",
     "nightly": "reopened-tabs-no-visits"
   }
 }
