@@ -7,6 +7,7 @@ import {
     AppWindow,
     Archive,
     ArrowDown,
+    ArrowDownToLine,
     ArrowDownUp,
     ArrowLeft,
     ArrowLeftRight,
@@ -456,6 +457,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90": TriangleAlert,
     // Clear on the open tabs' line, and the Getting Started guide's practice.
     "arrow.down": ArrowDown,
+    "arrow.down.to.line": ArrowDownToLine,
     "arrow.up": ArrowUp,
     pencil: Pencil,
     leaf: Leaf,
