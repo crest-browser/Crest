@@ -6,7 +6,7 @@ import { TabIconStore } from "./TabIconStore";
 
 /**
  * The icon a view of a tab shows: the image its page's engine decoded from
- * the site, asked again whenever the core records a new icon address for the
+ * the site, asked again whenever the core assigns the page's icon to the
  * tab. Until its page draws one, a tab shows the image it last wore for that
  * address, from before a relaunch too. The interface never loads a site's
  * image itself; the engine loads it in the page's own profile. Make it during
@@ -19,6 +19,9 @@ export class TabIconImage {
     private readonly images: TabIconImages;
     private readonly store: TabIconStore;
 
+    /** The page can assign new artwork while its document address stays the same. */
+    private readonly revision: number;
+
     /**
      * Whether the tab's page has loaded. A restored tab already knows its
      * icon's address, so its page is asked as it opens, before its engine
@@ -27,7 +30,7 @@ export class TabIconImage {
      */
     private readonly settled: boolean;
 
-    /** The icon as an object URL, or null while there is none. */
+    /** The icon's URL, or null while there is none. */
     public current: string | null;
 
     // #endregion
@@ -40,6 +43,10 @@ export class TabIconImage {
         this.images = TabIconImages.shared;
         this.store = TabIconStore.shared;
         this.current = $state(this.images.drawnFor(input.tab.id)?.url ?? null);
+        this.revision = $derived.by(() => {
+            const { pageId, session } = this.input;
+            return pageId ? (session.state.pageIconRevisions.get(pageId) ?? 0) : 0;
+        });
         this.settled = $derived.by(() => this.pageSettled());
         // A tab the window hasn't drawn an icon for yet wears the one it kept; a
         // view of a tab another view already drew takes that view's.
@@ -93,13 +100,13 @@ export class TabIconImage {
         if (image) this.current = this.images.adopt(tabId, `stored|${iconAddress}`, image);
     }
 
-    /** Asks the tab's page's engine for the icon at its address, once for each page and address. */
+    /** Asks the page's engine for its current icon, keeping the prior image until the answer arrives. */
     private askPage(): (() => void) | undefined {
         const { session, tab, pageId } = this.input;
         const tabId = tab.id;
         const iconAddress = tab.faviconUrl;
         void this.settled;
-        const key = pageId && iconAddress ? `${pageId}|${iconAddress}` : null;
+        const key = pageId && iconAddress ? `${pageId}|${iconAddress}|${this.revision}` : null;
         // The page's engine answers: Chromium's binding inside Crest, or the development engine outside it.
         if (!(session.shell || session.engine) || !key || !pageId || !iconAddress) return;
         if (this.images.drawnFor(tabId)?.key === key) return;
