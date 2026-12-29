@@ -22,6 +22,9 @@ export class PageInUse {
     private readonly session: Session;
     private readonly source: PageInUseSource;
 
+    /** The embed that has had a frame to give its page a size, which a page needs before it shows. */
+    private sized = $state.raw<HTMLElement | null>(null);
+
     // #endregion
 
     // #region Constructors
@@ -30,6 +33,7 @@ export class PageInUse {
     public constructor(session: Session, source: PageInUseSource) {
         this.session = session;
         this.source = source;
+        $effect(() => this.awaitSize());
         $effect(() => this.follow());
     }
 
@@ -37,11 +41,31 @@ export class PageInUse {
 
     // #region Actions - Following
 
+    /**
+     * Waits until the embed is laid out and the engine has heard its size. A page shown before that draws in a window
+     * of no height: a field that takes the keyboard by itself then scrolls the page to it, where the page stays.
+     */
+    private awaitSize(): (() => void) | void {
+        const { element } = this.source;
+        if (!element) return;
+        let frame = 0;
+        const observer = new ResizeObserver(() => {
+            if (!element.offsetWidth || !element.offsetHeight) return;
+            observer.disconnect();
+            frame = requestAnimationFrame(() => (this.sized = element));
+        });
+        observer.observe(element);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+        };
+    }
+
     /** Only the active window reports, since showing a page also gives the page's window the keyboard. */
     private follow(): (() => void) | void {
         const { shell } = this.session;
         const { pageId, element } = this.source;
-        if (!shell || !pageId || !element || !WindowFrameState.frameOf(shell).active) return;
+        if (!shell || !pageId || !element || element !== this.sized || !WindowFrameState.frameOf(shell).active) return;
         const show = (): void => this.show(pageId);
         const focused = document.activeElement;
         const isFree = !focused || focused === document.body || focused === element;
