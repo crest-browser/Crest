@@ -1,14 +1,21 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DesignLayout, SidebarWidgetAction as Actions, type SidebarWidgetAction } from "@crest/contracts";
+    import {
+        DesignLayout,
+        SidebarWidgetAction as Actions,
+        type SidebarWidgetAction,
+        WidgetLook,
+    } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import AppIcon from "../AppIcon.svelte";
+    import ChromeButton from "../ChromeButton.svelte";
     import ProgressRing from "../DownloadsPanel/ProgressRing.svelte";
+    import SidebarWidgetCompactFace from "./SidebarWidgetCompactFace.svelte";
     import { SidebarWidgetsModel } from "./SidebarWidgetsModel.svelte";
 
     let { session }: { session: Session } = $props();
@@ -41,9 +48,11 @@
                 style:--widget-depth={model.undercards.length - index}
             ></div>
         {/each}
-        {#key selected.id}
+        {#key `${model.look.name} ${selected.id}`}
             <div
-                class="widget-face widget-surface"
+                class={["widget-face widget-surface", !model.look.showsCards && "compact"]}
+                class:has-corner={selected.corner !== null}
+                class:has-update={selected.update !== null}
                 role="group"
                 aria-label={selected.kind.cardLabel}
                 in:SidebarWidgetsModel.cardTransition
@@ -59,10 +68,21 @@
                         <SymbolIcon name={action.symbol} role={glyphs.compactControl} />
                     </button>
                 {/snippet}
-                {#if selected.corner && !selected.update}
+                {#if model.look.showsCards}
+                    <span class="look-chevron">
+                        <ChromeButton
+                            symbol={WidgetLook.compact.chevronSymbol}
+                            label={WidgetLook.compact.title}
+                            onClick={() => model.choose(WidgetLook.compact)}
+                        />
+                    </span>
+                {:else}
+                    <SidebarWidgetCompactFace {model} card={selected} />
+                {/if}
+                {#if model.look.showsCards && selected.corner && !selected.update}
                     {@render iconButton(selected.corner, "corner")}
                 {/if}
-                {#if selected.media}
+                {#if model.look.showsCards && selected.media}
                     {@const media = selected.media}
                     <button
                         class="widget-title owner"
@@ -118,7 +138,7 @@
                         {/if}
                     </div>
                 {/if}
-                {#if selected.update}
+                {#if model.look.showsCards && selected.update}
                     {@const update = selected.update}
                     {@const primary = update.actions.find((action) => action.isProminent)}
                     <div class="update-card">
@@ -223,6 +243,39 @@
         padding: var(--crest-space-medium);
     }
 
+    /* As tall as a layout field, with its own corners, as the Mac's compact face. */
+    .widget-face.compact {
+        padding: 0;
+        border-radius: 10px;
+    }
+
+    /* The chevron to the compact face waits for the pointer or the keyboard, beside the card's Hide. */
+    .look-chevron {
+        --chevron-inset: var(--crest-space-extraSmall);
+        position: absolute;
+        inset-block-start: var(--chevron-inset);
+        inset-inline-end: calc(var(--chevron-inset) + var(--chevron-hide, 0px));
+        z-index: 1;
+        opacity: 0;
+        transition: opacity var(--crest-control-state-motion);
+    }
+
+    .has-corner > .look-chevron {
+        --chevron-hide: var(--widget-hit-target);
+    }
+
+    .has-update > .look-chevron {
+        --chevron-inset: var(--crest-space-medium);
+    }
+
+    .widget-face:is(:hover, :has(:global(:focus-visible))) {
+        --chevron-room: var(--widget-hit-target);
+
+        & > .look-chevron {
+            opacity: 1;
+        }
+    }
+
     .widget-back {
         position: absolute;
         inset: calc(var(--widget-peek) * var(--widget-depth)) calc(var(--crest-space-extraSmall) * var(--widget-depth))
@@ -280,7 +333,7 @@
     .owner {
         min-block-size: var(--widget-control);
         margin-block-start: calc(-1 * var(--crest-space-extraSmall));
-        padding-inline: 0 calc(var(--widget-control) + var(--crest-space-extraSmall));
+        padding-inline: 0 calc(var(--widget-control) + var(--crest-space-extraSmall) + var(--chevron-room, 0px));
         padding-block: 0;
     }
 
@@ -384,8 +437,12 @@
         align-items: start;
     }
 
+    .update-header {
+        padding-inline-end: var(--chevron-room, 0px);
+    }
+
     .update-header.has-close {
-        padding-inline-end: calc(var(--widget-hit-target) + var(--crest-space-extraSmall));
+        padding-inline-end: calc(var(--widget-hit-target) + var(--crest-space-extraSmall) + var(--chevron-room, 0px));
     }
 
     .widget-icon.update-corner {
