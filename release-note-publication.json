@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "hidden-windows-keep-their-order",
+    "development": "reload-after-stopped-first-load",
     "nightly": "reopened-tabs-no-visits"
   }
 }
