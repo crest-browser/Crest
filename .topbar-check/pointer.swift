@@ -20,6 +20,12 @@ case "optclick":
 case "glide":
     let (s, e) = (at(2), at(4))
     for i in 0...12 { let f = Double(i) / 12; CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: s.x + (e.x - s.x) * f, y: s.y + (e.y - s.y) * f), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(8000) }
+case "flick": // x, page y, turning y, ms each way, ms at the turn
+    let v = (2...6).map { Double(a[$0])! }; let steps = max(1, Int(v[3] / 8))
+    func to(_ y: Double) { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: v[0], y: y), mouseButton: .left)?.post(tap: .cghidEventTap) }
+    for i in 0...steps { to(v[1] + (v[2] - v[1]) * Double(i) / Double(steps)); usleep(8000) }
+    usleep(useconds_t(v[4] * 1000))
+    for i in 0...steps { to(v[2] + (v[1] - v[2]) * Double(i) / Double(steps)); usleep(8000) }
 case "hold":
     let (s, e) = (at(2), at(4))
     post(.mouseMoved, s); post(.leftMouseDown, s)
