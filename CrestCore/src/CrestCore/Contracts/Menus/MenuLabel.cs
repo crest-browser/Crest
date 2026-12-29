@@ -126,8 +126,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel NewSpace = new(name: "newSpace", text: "New Space…");
     public static readonly MenuLabel NewSubSpace = new(name: "newSubSpace", text: "New Sub-Space");
 
-    // A Space's menus in Settings (BrowserSettingsSpaceMenu, BrowserSettingsSpacePage,
-    // BrowserSpaceGroupMenuItems, BrowserSpaceDeletionMenuItems, BrowserSpaceGroupCrestRow).
+    // A Space's menus in Settings (SpaceSettingsMenu, SpacePageMenu, SpaceGroupCrestMenu).
     public static readonly MenuLabel Rename = new(name: "rename", text: "Rename");
     public static readonly MenuLabel EditCrest = new(name: "editCrest", text: "Edit Crest…");
     public static readonly MenuLabel MoveUp = new(name: "moveUp", text: "Move Up");

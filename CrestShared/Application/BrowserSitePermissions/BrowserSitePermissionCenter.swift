@@ -149,10 +149,6 @@ final class BrowserSitePermissionCenter {
                 decision: decision))
     }
 
-    func reset(recordID: UUID) {
-        send(ResetSitePermission(recordID: recordID))
-    }
-
     func reset(spaceID: UUID) {
         send(ResetSpacePermissions(spaceID: spaceID))
     }
