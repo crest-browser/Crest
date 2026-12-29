@@ -19,8 +19,8 @@ export abstract class BootHost {
     /** What the window does as the kind of window it is. */
     public readonly role: WindowRole;
 
-    /** The identity the host gives the window. */
-    public readonly shellWindowId: string;
+    /** The identity the host knows the window by, which a launch's window changes for the one it was saved by. */
+    public shellWindowId: string;
 
     /** The core's window: this one, or for a Quick Window the browser window its pages open beside. */
     public windowId: string;
