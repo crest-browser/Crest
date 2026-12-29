@@ -92,6 +92,18 @@ public sealed class TabHistoryFileTests {
     private static IReadOnlyList<Guid> Stored(StorageDirectory directory) => !Directory.Exists(Folder(directory)) ? []
         : [.. Directory.GetFiles(Folder(directory), "*.json", SearchOption.AllDirectories).Select(path => Guid.Parse(Path.GetFileNameWithoutExtension(path)))];
 
+    /// Whether the tabs that have a file come to be what `expected` asks for
+    /// while the core still writes and removes files. Windows refuses a look
+    /// into a folder that is going, which says nothing about what it holds, so
+    /// this looks again.
+    private static bool Settles(StorageDirectory directory, Func<IReadOnlyList<Guid>, bool> expected) => SpinWait.SpinUntil(() => {
+        try {
+            return expected(Stored(directory));
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+            return false;
+        }
+    }, TimeSpan.FromSeconds(10));
+
     #endregion
 
     #region Relaunch
@@ -159,7 +171,7 @@ public sealed class TabHistoryFileTests {
         using var launch = new Launch(directory);
         var (tab, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
         launch.Clock.Advance(TabHistories.GatheringTime);
-        Assert.True(SpinWait.SpinUntil(() => Stored(directory).SequenceEqual([tab]), TimeSpan.FromSeconds(10)));
+        Assert.True(Settles(directory, stored => stored.SequenceEqual([tab])));
     }
 
     /// Crest can be ended after a tab's address reached the disk and before its
@@ -243,11 +255,11 @@ public sealed class TabHistoryFileTests {
             var (_, closing) = launch.Browse(launch.Workspace, guarded, First, Third);
             (open, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
             launch.Clock.Advance(TabHistories.GatheringTime);
-            Assert.True(SpinWait.SpinUntil(() => Stored(directory).Count == 3, TimeSpan.FromSeconds(10)));
+            Assert.True(Settles(directory, stored => stored.Count == 3));
 
             // Asking for authentication removes what was written while it did not, before it ever locks.
             launch.App.Send(new SetSpaceAccess(launch.Workspace, guarded, SpaceAccessPolicy.DeviceOwnerAuthentication));
-            Assert.True(SpinWait.SpinUntil(() => Stored(directory).SequenceEqual([open]), TimeSpan.FromSeconds(10)));
+            Assert.True(Settles(directory, stored => stored.SequenceEqual([open])));
             TestGrants.Unlock(launch.App.Send, launch.Workspace, guarded);
             launch.Report(page, First, Second, Third);
             launch.App.Send(new KeepPageState(page, [1]));
@@ -281,7 +293,7 @@ public sealed class TabHistoryFileTests {
             launch.App.Send(new ReleasePage(returningPage, KeepsState: true));
             (kept, _) = launch.Browse(launch.Workspace, launch.Space, First, Third);
             launch.Clock.Advance(TabHistories.GatheringTime);
-            Assert.True(SpinWait.SpinUntil(() => Stored(directory).Count == 3, TimeSpan.FromSeconds(10)));
+            Assert.True(Settles(directory, stored => stored.Count == 3));
             launch.App.Send(new BeginDeletingSpace(launch.Workspace, launch.Window, deleted, Guid.NewGuid()));
             launch.App.Send(new ChooseSavedTabClose(launch.Workspace, SavedTabClosePolicy.ReturnToSavedUrl));
             launch.App.Send(new CloseTab(launch.Workspace, launch.Window, launch.Space, returning));
