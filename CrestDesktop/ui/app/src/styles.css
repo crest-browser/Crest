@@ -417,8 +417,9 @@ button {
 
 /* Where a Space's card stands at rest. It stays there while the pages move and
    clips its own to the card's corners, so the page passes beneath a frame that
-   never moves. */
-.space-content-frame {
+   never moves. The frame's edge lies around it, outside what it clips. */
+.space-content-frame,
+.space-content-edge {
     --frame-top: calc(var(--page-seam) + var(--frame-cut, 0px));
     --frame-inset: var(--window-inset);
     position: absolute;
@@ -428,12 +429,18 @@ button {
 }
 
 /* A Split View's cards stand below their grips. */
-.space-content-frame:has(> .space-content-page > .page-columns.several) {
+.space-content-frame:has(> .space-content-page > .page-columns.several),
+.space-content-edge:has(+ .space-content-frame > .space-content-page > .page-columns.several) {
     --frame-top: calc(var(--page-seam) + var(--crest-space-large) + var(--frame-cut, 0px));
 }
 
 .space-content.moving > .space-content-frame {
     overflow: hidden;
+}
+
+/* At rest the card draws its own. */
+.space-content:not(.moving) > .space-content-edge {
+    visibility: hidden;
 }
 
 .space-content-page {
@@ -4146,7 +4153,7 @@ button.site-control-row:disabled {
 
 .page-card,
 .page-edge,
-.space-content-frame.drawn {
+.space-content-edge {
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
      outer line, past the seam, and a light shadow beneath it. */
     outline: 0.5px solid rgb(0 0 0 / 0.12);
@@ -4156,21 +4163,20 @@ button.site-control-row:disabled {
 }
 
 /* A Split View's cards have no edge of their own, only the focused card's ring. */
-.space-content-frame.drawn:where(:has(> .space-content-page > .page-columns.several)) {
+.space-content-edge:where(:has(+ .space-content-frame > .space-content-page > .page-columns.several)) {
     outline: none;
 }
 
-.browser-window.borderless :is(.page-card, .page-edge, .space-content-frame.drawn) {
+.browser-window.borderless :is(.page-card, .page-edge, .space-content-edge) {
     box-shadow: none;
 }
 
-.browser-window.borderless
-    :is(.page-columns:not(.several) .page-card, .page-edge:not(.several), .space-content-frame.drawn) {
+.browser-window.borderless :is(.page-columns:not(.several) .page-card, .page-edge:not(.several), .space-content-edge) {
     outline: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    .browser-window :is(.page-card, .page-edge, .space-content-frame.drawn),
+    .browser-window :is(.page-card, .page-edge, .space-content-edge),
     .sidebar-card-shadow {
         box-shadow: none;
     }
@@ -4203,9 +4209,12 @@ button.site-control-row:disabled {
     background: rgb(255 255 255);
 }
 
-/* With nothing over it yet, the white is the page, so it fills the card and
-   the frame a moving card passes beneath rounds it as it would the page. */
-.space-content.moving .page-card:not(:has(.page-frame:not([data-hidden], .page-frame-undrawn), .page-still)) {
+/* With nothing over it yet, not even the loading page, the white is the page,
+   so it fills the card and the frame a moving card passes beneath rounds it as it would the page. */
+.space-content.moving
+    .page-card:not(
+        :has(.page-frame:not([data-hidden], .page-frame-undrawn), .page-still, .page-loading-cover:not([hidden]))
+    ) {
     --page-white-inset: 0px;
 }
 

@@ -547,6 +547,7 @@
 }
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-frame,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-edge,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before,
@@ -580,12 +581,13 @@
 }
 
 /* The frame moving cards pass beneath starts where the bar ends. */
-.space-content.moving > .space-content-frame {
+.space-content.moving > :is(.space-content-frame, .space-content-edge) {
     --frame-cut: var(--top-cut);
 }
 
 .split-card-reorderable > .page-column,
 .space-content-frame:has(> .space-content-page > .page-columns.several),
+.space-content-edge:has(+ .space-content-frame > .space-content-page > .page-columns.several),
 .page-edge.under-grip {
     --card-strip: var(--crest-space-large);
 }

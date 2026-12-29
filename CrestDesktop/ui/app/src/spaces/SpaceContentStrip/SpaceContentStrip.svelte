@@ -17,7 +17,8 @@
 <div class={["space-content", model.moving && "moving"]}>
     {#each model.shown as space (space.id)}
         {@const live = model.isLive(space)}
-        <div class={["space-content-frame", live && model.moving && "drawn"]}>
+        <div {@attach model.edge(space.id)} class="space-content-edge"></div>
+        <div class="space-content-frame">
             <!-- Each card wears its own Space's look, a Start Page's palette among it. -->
             <div
                 {@attach model.card(space.id)}
