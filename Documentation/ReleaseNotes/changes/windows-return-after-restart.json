@@ -9,7 +9,7 @@
     {
       "id": "desktop-keyboard-follows-front-window",
       "category": "fixed",
-      "message": "When Crest reopens several windows, the one you used last stays in front and keeps the keyboard.",
+      "message": "When Crest reopens several windows, the one in front keeps the keyboard.",
       "platforms": ["windows", "linux"]
     }
   ]
