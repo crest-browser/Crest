@@ -183,7 +183,10 @@ button {
 .page-row-overlay,
 .space-content-overlay,
 .download-flights,
-.tab-preview-layer {
+.tab-preview-layer,
+.lift-preview,
+.lift-note,
+.drop-cluster {
     -webkit-app-region: initial;
 }
 

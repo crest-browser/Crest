@@ -35,6 +35,12 @@ export class PageInUse {
     /** The embed whose page has its size, which a page needs before it shows. */
     private sized = $state.raw<HTMLElement | null>(null);
 
+    /** Whether the page's window is the one in use. Its frame reports far more often, as with each move over a caption. */
+    private readonly isWindowActive = $derived.by(() => {
+        const { shell } = this.session;
+        return !!shell && WindowFrameState.frameOf(shell).active;
+    });
+
     /** Whether the interface is getting the keyboard back now, which also tells the element that held it last. */
     private regainsKeyboard = false;
 
@@ -95,9 +101,8 @@ export class PageInUse {
 
     /** Only the active window reports, since showing a page also gives the page's window the keyboard. */
     private follow(): (() => void) | void {
-        const { shell } = this.session;
         const { pageId, element } = this.source;
-        if (!shell || !pageId || !element || element !== this.sized || !WindowFrameState.frameOf(shell).active) return;
+        if (!pageId || !element || element !== this.sized || !this.isWindowActive) return;
         const focused = document.activeElement;
         const isFree = !focused || focused === document.body || focused === element;
         // A drag's row leaves its list and lets go of the focus, but the drag still needs the keyboard here.

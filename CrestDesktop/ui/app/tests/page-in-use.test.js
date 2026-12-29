@@ -68,8 +68,9 @@ test("a press on the interface keeps the keyboard, and an embed that takes it sh
     globalThis.document = { activeElement: {}, body: {} };
     const page = Object.create(PageInUse.prototype);
     Object.defineProperty(page, "sized", { value: element });
+    Object.defineProperty(page, "isWindowActive", { value: true });
     Object.assign(page, {
-        session: { shell: { frame: { active: true }, subscribeFrame: () => () => {} }, core: {} },
+        session: { core: {} },
         source: { pageId: "page-1", element },
         select: () => {},
         show: (pageId) => shown.push(pageId),
@@ -91,7 +92,7 @@ test("a press on the interface keeps the keyboard, and an embed that takes it sh
     assert.deepEqual(shown, ["page-1"]);
 });
 
-test("a window's frame message during a drag leaves the keyboard with the drag", async () => {
+test("a window that comes into use during a drag leaves the keyboard with the drag", async () => {
     const { PointerHold } = await server.ssrLoadModule("/src/shell/PointerHold.ts");
     const told = [];
     const element = new EventTarget();
@@ -102,8 +103,9 @@ test("a window's frame message during a drag leaves the keyboard with the drag",
     globalThis.document = { activeElement: body, body };
     const page = Object.create(PageInUse.prototype);
     Object.defineProperty(page, "sized", { value: element });
+    Object.defineProperty(page, "isWindowActive", { value: true });
     Object.assign(page, {
-        session: { shell: { frame: { active: true }, subscribeFrame: () => () => {} }, core: {} },
+        session: { core: {} },
         source: { pageId: "page-1", element },
         select: () => told.push("select"),
         show: () => told.push("show"),
