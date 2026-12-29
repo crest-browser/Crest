@@ -72,7 +72,7 @@
             <ChromeButton
                 symbol={WidgetLook.full.chevronSymbol}
                 label={WidgetLook.full.title}
-                onClick={() => model.choose(WidgetLook.full)}
+                onClick={(_, event) => model.choose(WidgetLook.full, event)}
             />
         </span>
     </div>

@@ -49,7 +49,7 @@
                         <ChromeButton
                             symbol={WidgetLook.compact.chevronSymbol}
                             label={WidgetLook.compact.title}
-                            onClick={() => model.choose(WidgetLook.compact)}
+                            onClick={(_, event) => model.choose(WidgetLook.compact, event)}
                         />
                     </span>
                     <SidebarWidgetFullCard {model} card={selected} />
