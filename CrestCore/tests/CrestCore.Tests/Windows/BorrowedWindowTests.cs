@@ -159,6 +159,38 @@ public sealed class BorrowedWindowTests {
         Assert.Single(restored.ArchivedTabs, archived => archived.Tab.Id == dragged);
     }
 
+    /// Crest ended by force closes nothing, so the file must already hold the tab.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabDraggedOutIsNotLostWhenCrestEndsWithoutQuitting(bool goesBack) {
+        using var directory = new StorageDirectory();
+        using var copy = new StorageDirectory();
+        var (source, destination, dragged) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, owner, _) = DeviceApp(directory);
+        using var disposal = app;
+        var space = app.Workspace(owner).Current.Spaces[0];
+        app.Send(new OpenWindow(source, owner, Saved: true, null, space.Id, [], RestoresTabs: false));
+        app.Send(new OpenTab(owner, source, space.Id, dragged, new TabContent("https://example.org/", null, "Dragged"),
+            TabPlacement.Current, null, true, TabOpening.Beside));
+        var borrowed = TestWorkspaces.Opened(app.Send(new OpenBorrowedWindow(destination, owner, space.Id, space.ProfileId)));
+        app.Send(new DropTabInWindow(owner, source, space.Id, space.ProfileId, dragged, destination, null));
+        // The Archive doesn't list a tab that is still open.
+        Assert.DoesNotContain(app.Workspace(owner).Current.Spaces.SelectMany(kept => kept.ArchivedTabs), archived => archived.Tab.Id == dragged);
+        if (goesBack) app.Send(new DropTabInWindow(borrowed, destination, space.Id, space.ProfileId, dragged, source, null));
+
+        foreach (string file in Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories)) {
+            string target = Path.Combine(copy.Path, Path.GetRelativePath(directory.Path, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+        }
+        var (relaunched, workspace, _) = DeviceApp(copy);
+        using var relaunchedDisposal = relaunched;
+        var restored = relaunched.Workspace(workspace).Current.Spaces.Single(kept => kept.Id == space.Id);
+        Assert.Equal(goesBack, restored.Tabs.Any(tab => tab.Id == dragged));
+        Assert.Equal(!goesBack, restored.ArchivedTabs.Any(archived => archived.Tab.Id == dragged));
+    }
+
     [Theory]
     [InlineData(10, 0, false)]
     [InlineData(30, -25, false)]
