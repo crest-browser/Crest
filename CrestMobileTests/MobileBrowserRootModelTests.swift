@@ -30,7 +30,7 @@ final class MobileBrowserRootModelTests: XCTestCase {
         XCTAssertNil(fixture.model.selectedPage)
         XCTAssertFalse(actions.isAvailable)
         XCTAssertNil(actions.pageAssignment)
-        XCTAssertNil(actions.activeURL)
+        XCTAssertNil(actions.activePage)
         XCTAssertEqual(fixture.browser.sessionSeed, session)
 
         let unlockedAgain = await access.unlock(try XCTUnwrap(fixture.browser.spaceModel(space.id)))
