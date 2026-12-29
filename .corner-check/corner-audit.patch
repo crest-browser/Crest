@@ -1,0 +1,245 @@
+From 0d289b351975799649b7eb6be138b17aa156fc6c Mon Sep 17 00:00:00 2001
+From: Paul Davis <pauldavis101@gmail.com>
+Date: Tue, 29 Dec 2026 16:31:33 +0000
+Subject: [PATCH] Keep Peek's corners even on every page
+
+A dark page in Peek showed a pale line around its rounded corners, because the card's light ground was clipped on its own beneath the page. On Windows and Linux the ground now stands a pixel in, as a page card's does, and an extension's side panel gets the same. On the Mac the card clips its page and ground as one.
+
+The Mac's shade behind Peek was a square over a rounded page. It now follows the page's corners.
+
+In Settings, the ring around the chosen look reaches over the picture's edge, so no light shows between their corners.
+
+Signed-off-by: Paul Davis <pauldavis101@gmail.com>
+---
+ CrestDesktop/ui/app/src/settings/settings.css    |  4 +++-
+ .../ExtensionActions/ExtensionSidePanel.svelte   | 14 +++++++++++++-
+ CrestDesktop/ui/app/src/styles.css               | 13 ++++++++++++-
+ .../Components/BrowserPeekUnlockedContent.swift  |  2 ++
+ .../Components/Stage/BrowserPeekGroundView.swift |  7 +++++--
+ .../Components/BrowserTransientPageCard.swift    |  3 +++
+ .../BrowserTransientSurface.swift                |  1 +
+ .../BrowserTransientPresentationState.swift      |  3 +++
+ .../Support/BrowserTransientStage.swift          |  3 +++
+ .../changes/even-rounded-corners.json            | 16 ++++++++++++++++
+ 10 files changed, 61 insertions(+), 5 deletions(-)
+ create mode 100644 Documentation/ReleaseNotes/changes/even-rounded-corners.json
+
+diff --git a/CrestDesktop/ui/app/src/settings/settings.css b/CrestDesktop/ui/app/src/settings/settings.css
+index cb9b6ee..5a8cdc9 100644
+--- a/CrestDesktop/ui/app/src/settings/settings.css
++++ b/CrestDesktop/ui/app/src/settings/settings.css
+@@ -2000,8 +2000,10 @@ button.forge-swatch.selected {
+     outline: 1px solid var(--settings-hairline);
+ }
+ 
++/* The ring reaches a pixel over the picture, so the card behind never shows between their corners. */
+ .settings-layout-choices button[aria-checked="true"] .settings-choice-picture > * {
+-    outline: 3px solid var(--settings-accent);
++    outline: 4px solid var(--settings-accent);
++    outline-offset: -1px;
+ }
+ 
+ .settings-layout-choices button:focus-visible {
+diff --git a/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte b/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte
+index 0638566..5b114c6 100644
+--- a/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte
++++ b/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte
+@@ -81,22 +81,34 @@
+     }
+ 
+     .extension-side-panel {
++        position: relative;
+         display: grid;
+         grid-template-rows: auto minmax(0, 1fr);
+         min-height: 0;
+         flex: none;
+         overflow: hidden;
++        isolation: isolate;
+         border-radius: var(--page-inner-corner, var(--page-corner));
+-        background: var(--crest-surface);
+         -webkit-app-region: no-drag;
+     }
+ 
++    /* The ground behind the panel's page stands a pixel in, as a page card's does. */
++    .extension-side-panel::before {
++        content: "";
++        position: absolute;
++        inset: 1px;
++        z-index: -1;
++        border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - 1px));
++        background: var(--crest-surface);
++    }
++
+     .extension-side-panel-header {
+         display: flex;
+         gap: var(--panel-header-inset);
+         height: var(--panel-header-height);
+         align-items: center;
+         padding-inline: var(--panel-header-inset);
++        background: var(--crest-surface);
+         border-bottom: var(--crest-hairline) solid var(--crest-divider);
+         font: var(--crest-type-body);
+         white-space: nowrap;
+diff --git a/CrestDesktop/ui/app/src/styles.css b/CrestDesktop/ui/app/src/styles.css
+index ba93e6d..6987063 100644
+--- a/CrestDesktop/ui/app/src/styles.css
++++ b/CrestDesktop/ui/app/src/styles.css
+@@ -973,12 +973,23 @@ button {
+     align-self: stretch;
+     min-height: 0;
+     overflow: hidden;
++    isolation: isolate;
+     border-radius: var(--crest-layout-peek-card-radius);
+-    background: var(--crest-flyout);
+     box-shadow: var(--crest-elevation-floating-page);
+     pointer-events: auto;
+ }
+ 
++/* The card's ground stands a pixel in, as a page card's does: at the edge it
++   lit a dark page's corners with a pale line. */
++.peek-card::before {
++    content: "";
++    position: absolute;
++    inset: 1px;
++    z-index: -1;
++    border-radius: calc(var(--crest-layout-peek-card-radius) - 1px);
++    background: var(--crest-flyout);
++}
++
+ .peek-card .page-frame {
+     opacity: 0;
+ }
+diff --git a/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift b/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
+index 6544f63..07d7bd2 100644
+--- a/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
++++ b/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
+@@ -28,6 +28,7 @@ struct BrowserPeekUnlockedContent: View {
+     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+     @Environment(\.scenePhase) private var scenePhase
++    @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+     @State private var retainedMotionState: BrowserPeekMotionState?
+     /// The stage the card moves on and the scrim fades on.
+     @State private var stage = BrowserPeekStage()
+@@ -100,6 +101,7 @@ struct BrowserPeekUnlockedContent: View {
+             motionState: model.motionState ?? retainedMotionState,
+             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
+             scrimInsets: frameInsets,
++            scrimCornerRadius: BrowserChromeAppearance.device(windowCornerRadius: windowCornerRadius).pageCornerRadius,
+             reservedTopHeight: reservedTopHeight,
+             cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
+         )
+diff --git a/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift b/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift
+index 4f53cb0..7a97240 100644
+--- a/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift
++++ b/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift
+@@ -26,6 +26,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
+     override init() {
+         super.init()
+         dim.backgroundColor = NSColor.black.cgColor
++        dim.cornerCurve = .continuous
+         layer?.addSublayer(dim)
+         setAccessibilityElement(false)
+         // Nothing shows until the ground fades in.
+@@ -65,7 +66,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
+         stage?.replayCard()
+     }
+ 
+-    /// Dims the ground inside its insets.
++    /// Dims the ground inside its insets, rounded as the page beneath it.
+     private func placeDim() {
+         let insets = scrim?.insets ?? EdgeInsets()
+         let shown = NSRect(
+@@ -73,10 +74,12 @@ final class BrowserPeekGroundView: BrowserStagePiece {
+             width: max(0, bounds.width - insets.leading - insets.trailing),
+             height: max(0, bounds.height - insets.top - insets.bottom))
+         let frame = convertToLayer(shown)
+-        guard dim.frame != frame else { return }
++        let cornerRadius = scrim?.cornerRadius ?? 0
++        guard dim.frame != frame || dim.cornerRadius != cornerRadius else { return }
+         CATransaction.begin()
+         CATransaction.setDisableActions(true)
+         dim.frame = frame
++        dim.cornerRadius = cornerRadius
+         CATransaction.commit()
+     }
+ 
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift
+index f7e5b78..f1ac4db 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift
+@@ -151,6 +151,9 @@ private struct BrowserTransientPageCardStyle: ViewModifier {
+ 
+     func body(content: Content) -> some View {
+         content
++            // Clip the page and its ground as one: clipped apart, a light
++            // ground shows as a pale line around a dark page's corners.
++            .compositingGroup()
+             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+             .overlay {
+                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
+index 9332393..35fdd87 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
+@@ -72,6 +72,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: Br
+                 opacity: state.scrimOpacity,
+                 allowsDismissal: state.arrangement.allowsScrimDismissal,
+                 insets: state.scrimInsets,
++                cornerRadius: state.scrimCornerRadius,
+                 fadesIn: state.arrangement.fadesScrim,
+                 reduceMotion: state.reduceMotion,
+                 dismiss: actions.dismiss
+diff --git a/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift b/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift
+index fb88b5c..4355d06 100644
+--- a/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift
++++ b/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift
+@@ -27,6 +27,9 @@ struct BrowserTransientPresentationState {
+     /// The part of the overlay the scrim covers. Zero wherever the overlay
+     /// owns the whole of its container.
+     var scrimInsets = EdgeInsets()
++    /// The corner radius of the page the scrim covers. Zero wherever the
++    /// overlay owns the whole of its container.
++    var scrimCornerRadius: CGFloat = 0
+     /// How far down the overlay chrome that hides may come out over it, which
+     /// the card and its controls stand clear of whether or not it shows.
+     var reservedTopHeight: CGFloat = 0
+diff --git a/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift b/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift
+index 9a7159c..f54a827 100644
+--- a/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift
++++ b/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift
+@@ -7,6 +7,9 @@ struct BrowserTransientStageScrim {
+     let allowsDismissal: Bool
+     /// The part of the surface the ground leaves undimmed along each edge.
+     let insets: EdgeInsets
++    /// The corner radius of the page the ground dims, which a shell's own
++    /// stage rounds the ground to.
++    let cornerRadius: CGFloat
+     /// Whether the ground fades to each opacity it is given on its own curve,
+     /// as the card grows, instead of taking the opacity at once.
+     let fadesIn: Bool
+diff --git a/Documentation/ReleaseNotes/changes/even-rounded-corners.json b/Documentation/ReleaseNotes/changes/even-rounded-corners.json
+new file mode 100644
+index 0000000..24f509e
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/even-rounded-corners.json
+@@ -0,0 +1,16 @@
++{
++  "entries": [
++    {
++      "id": "peek-even-corners",
++      "category": "fixed",
++      "message": "A dark page in Peek no longer shows a pale line around its rounded corners.",
++      "platforms": ["mac", "windows", "linux"]
++    },
++    {
++      "id": "peek-shade-follows-page-corners",
++      "category": "fixed",
++      "message": "On the Mac, the shade behind Peek follows the page's rounded corners.",
++      "platforms": ["mac"]
++    }
++  ]
++}
+-- 
+2.43.0
+
