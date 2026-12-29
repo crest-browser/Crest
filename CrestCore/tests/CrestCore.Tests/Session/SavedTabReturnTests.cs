@@ -94,6 +94,20 @@ public sealed class SavedTabReturnTests {
             app.Send(new EditSavedAddress(workspace, space, tab, "example.org"));
             Assert.Equal("https://example.org/", Edited().SavedAddress);
 
+            // So are other spellings of the scheme and the slashes after it, with the path as it was typed.
+            foreach (var (typed, saved) in new[] {
+                ("HTTPS://Example.org", "https://example.org/"),
+                ("Https://example.org/Reports?Year=2026#Top", "https://example.org/Reports?Year=2026#Top"),
+                ("https:\\\\example.org/Reports?Year=2026#Top", "https://example.org/Reports?Year=2026#Top"),
+                ("https:/\\example.org:8443", "https://example.org:8443/"),
+                ("http:\\\\example.org:80/a", "http://example.org/a"),
+                ("https:\\\\bücher.example", "https://xn--bcher-kva.example/"),
+            }) {
+                app.Send(new EditSavedAddress(workspace, space, tab, typed));
+                Assert.Equal(saved, Edited().SavedAddress);
+            }
+            app.Send(new EditSavedAddress(workspace, space, tab, "example.org"));
+
             // A search, an address that carries a user name, and a host ended by a backslash, which is no
             // address at all, name no address a Space holds.
             foreach (var refused in new[] { "new meeting", "https://name:password@example.org/", "https://example.org\\reports", "" }) {

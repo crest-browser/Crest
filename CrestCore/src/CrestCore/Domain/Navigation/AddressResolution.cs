@@ -190,17 +190,23 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         return new UriBuilder(parsed) { Host = string.Empty }.Uri.AbsoluteUri;
     }
 
-    /// The http or https address `url` as an engine reports it: its host in
-    /// ASCII, and `/` for a path it leaves out. The rest stays as spelled,
-    /// and any other address is left as it is.
+    /// The http or https address `url` as an engine reports it: its scheme in
+    /// lowercase, its host in ASCII, and `/` for a path it leaves out. The rest
+    /// stays as spelled, unless the scheme isn't followed by `//` and the host,
+    /// as in `https:\\host`, which is read whole. Any other address is left as
+    /// it is.
     private static string AsReported(string url) {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) || WebScheme.Named(parsed.Scheme) is null) return url;
-        int authority = url.IndexOf("://", StringComparison.Ordinal) + 3;
-        int rest = url.IndexOfAny(['/', '?', '#'], authority);
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) || WebScheme.Named(parsed.Scheme) is not { } scheme)
+            return url;
         string host = parsed.HostNameType == UriHostNameType.Dns ? parsed.IdnHost : parsed.Host;
         string port = parsed.IsDefaultPort ? "" : $":{parsed.Port}";
+        string origin = $"{scheme.Prefix}{host}{port}";
+        int authority = scheme.Prefix.Length;
+        if (!url.StartsWith(scheme.Prefix, StringComparison.OrdinalIgnoreCase) || url[authority] is '/' or '\\')
+            return $"{origin}{parsed.PathAndQuery}{parsed.Fragment}";
+        int rest = url.IndexOfAny(['/', '?', '#'], authority);
         string path = rest < 0 ? "/" : url[rest] == '/' ? url[rest..] : $"/{url[rest..]}";
-        return $"{url[..authority]}{host}{port}{path}";
+        return $"{origin}{path}";
     }
 
     #endregion
