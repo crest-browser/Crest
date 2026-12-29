@@ -278,8 +278,11 @@ and `Windows` layers'. Every patch states its reason in its header.
 | `navigation-keeps-last-frame.patch` | A navigation that swaps renderer views keeps the old page on screen until the new one draws. Crest hosts each page's view without a parent `ui::Layer`, so every view draws with its own compositor; the hidden view now hands its compositor, still showing the old page, to the view that replaces it, instead of leaving a blank frame between the two. |
 | `history-swipe-to-opener.patch` | On macOS, Chromium checks overscroll and draws its usual arrow when Crest offers Back at the first page of a tab opened by another tab. A completed swipe calls the same core action as the Back button. |
 | `picture-in-picture-fallback.patch` | The renderer reports when it refuses a video chosen by Crest's automatic fallback, so Crest can try the next video that was playing when the tab left the screen. |
+| `page-drag-tracking-mode.patch` | On macOS, a page's drag starts again from macOS 27.3. Chromium refuses a drag while a menu is tracking, and read the run loop's mode to know; since 27.3 AppKit's top-level event loop waits in that same mode while a mouse button is held down, so ordinary drags were cancelled as they began. Menu tracking is counted from NSMenu's notifications instead, and a drag a page asks for inside a control's tracking loop is refused because an event is being sent. Drop it once upstream's check no longer reads the mode. |
+| `page-dialogs-in-crest-window.patch` | On macOS, a page's own dialog, such as the client certificate picker, comes up with the page and stays in front of Crest's window. Chromium asks whether the page's view is in a visible window before showing one, and otherwise waits for the page to be hidden and shown again; Crest's page is shown before its view joins the window, so a new tab's picker never came up. Crest asks whether the page is shown instead. Crest's window is not a `views::Widget`, so Views neither placed the dialog nor attached it: the dialog's host is told when it shows (`ModalDialogHost::DidShowDialog`), and `CrestModalDialogHost` places and attaches it. |
 | `desktop-host.patch` | Hosts Crest where Chromium draws Crest's interface, on Windows: the desktop host compiles there, Crest's interface (`chrome://crest-desktop`) may embed each page's own surface, as Chromium's WebUI browser does, and the `native-host.patch` gates that exist because a Crest Browser has no BrowserView take Windows too. Gates whose hooks need interface Windows does not draw yet stay on the Mac; the patch's header lists them. On Windows, Crest's startup gate (`chrome/browser/ui/startup/startup_browser_creator_impl.cc`) first gives the host the links and documents on the command line, its own or one ProcessSingleton forwarded from a later launch, so they open in the running Crest where the core places them; the host's default-browser check and signed updates link `install_static`, `installer/util` and `crypto`. A surface embed whose `<embed>` loses focus to another element of the interface gives the interface the keyboard back (`components/surface_embed`, `content/browser/surface_embed`), which upstream leaves open (crbug.com/508638062); drop that part once upstream does it. A surface embed that only moves within its document, or whose clip changes as it moves, keeps its `viz::LocalSurfaceId` (`components/surface_embed/renderer`), as `SurfaceEmbedConnectorImpl` already allows, and a moving embed whose pixel-snapped size flickers by a pixel keeps its size: upstream makes a new id, and resizes the page, so the parent waits on the embedded page for a frame each time Crest's Space pager slides a page; drop that part once upstream stops. An embed marked `data-live-resize` takes each new size without the parent waiting for the embedded page's frame at it (`components/surface_embed/renderer`): Crest marks its page embeds while the sidebar morph resizes them every frame, where waiting held each frame of the motion until the deadline for a page that lays out slower than a frame; upstream has no such mode. A surface-embedded page whose embedder's frame left performance_manager's graph first, as when the interface's renderer dies, reports no viewport intersection there (`components/performance_manager`), where the report would be a bad message outside any message dispatch that ends the browser; Chromium already lets such a page detach without an embedder, so drop that part once upstream skips the report too. On Windows, Crest's feature overrides (`chrome/browser/chrome_browser_field_trials.cc`) also turn on overlay scrollbars (`features::kOverlayScrollbar`) in their default mode, which follows Windows' "Always show scrollbars" setting, so pages and the interface scroll as the Mac's do, where Chromium on Windows keeps classic scrollbars. See `CrestDesktop/README.md`. |
 | `windows-branding.patch` | Gives the Windows build Crest's identity where Windows shows the app: Crest's mark as the application icon of `chrome.exe` and `chrome.dll` (the overlay's `chrome/app/theme/crest/win/crest.ico`, rendered from the mark the interface draws in `CrestDesktop/ui/app/src/shell/CrestMark.tsx` at 16 to 256 pixels, flat and keylined at 32 and under), Crest by The Crest Authors in the binaries' version resources (the overlay's `chrome/app/theme/crest/BRANDING`, read after Chromium's, which stays as it is because the Mac's framework and helper names come from it), and Crest's Windows install mode: its app name and app user model ID, its product folder, ProgIDs and direct-launch scheme. The install mode keeps Chromium's CLSIDs and GUIDs; a Windows installer that registers them needs Crest's own. The registry's external extensions are read from `Software\Crest\Extensions` (`chrome/browser/extensions/external_registry_loader_win.cc`) rather than the key under `SoftwareGoogle`, which every Chromium build reads, so extensions other software registers there don't reach Crest, as the Mac's engine reads only its own External Extensions folders. |
+| `caption-messages.patch` | On Windows, the legacy window Chromium keeps over each page passes the pointer's messages over the window's frame to the window itself (`content/browser/renderer_host/legacy_render_widget_host_win.cc`), as upstream does for the maximize button alone. Crest's interface is a page that covers the whole window, so without it `crest_desktop_frame.cc` misses a quick move into the title bar, and a watch for the pointer leaving the title bar ends while the pointer is still there. |
 
 `network-time-off`, `intranet-redirect-detector-off`, most of
 `privacy-defaults`, `certificate-transparency-enforced` and
@@ -366,30 +369,22 @@ Disney+, Max and Prime Video, whose sites open in WebKit from the start.
 
 ## GitHub Actions
 
-Install the runner on the build Mac:
+Every Mac engine job runs on Blacksmith's hosted macOS runners, through
+`Build Chromium engine on hosted runners` (`chromium-engine-hosted.yml`). They
+start from nothing each time, so a build prepares a fresh source and compiles
+both architectures at once, and nothing is left behind on a person's Mac. The
+maintenance workflow has no pull-request trigger; keep it that way, since its
+jobs can write to the repository. Signing keys stay in the release environment.
 
-```sh
-gh auth refresh -h github.com -s admin:org
-mise run engine:install-runner
-```
-
-This verifies GitHub's runner archive checksum and installs a user LaunchAgent
-with the `crest-chromium` label. The runner registers with the `crest-browser`
-organization in the `chromium-builders` runner group, which admits only Crest
-and only `chromium.yml` and `chromium-engine.yml` on `main`. A job from any
-other workflow or ref, including a pull request, can't reach the Mac. It starts at login; the Mac must remain awake and
-online to accept builds. Use `~/Dev/CrestChromium/runner/svc.sh stop` and `start`
-from that directory to control it. Signing keys stay in the existing release
-environment. The maintenance workflow has no pull-request trigger; never run
-untrusted pull-request code on this persistent personal Mac.
+No workflow uses a registered Mac. `mise run engine:install-runner` still
+installs a runner with the `crest-chromium` label in a Mac's Chromium
+workspace, for a workflow that needs one.
 
 Configure these repository variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `CHROMIUM_WORKSPACE` | Absolute persistent workspace path on the Mac |
-| `CHROMIUM_SDK` | Absolute path to the SDK pinned by the source lock |
-| `CHROMIUM_BUILD_JOBS` | Compiler parallelism, default 8 |
+| `CHROMIUM_BUILD_JOBS` | The Windows builder's compiler parallelism, default 8 |
 | `CHROMIUM_CI_ENABLED` | `true` allows manual and scheduled engine builds |
 | `CHROMIUM_UPSTREAM_ENABLED` | `true` checks every six hours, builds each new full stable release and opens a draft PR for it, and checks Crest's patches against each early stable milestone |
 | `CHROMIUM_UPDATE_REVIEWER` | The maintainer's GitHub login. Each draft is assigned to them with a review request, and a fix exploited in the wild mentions them |
@@ -406,17 +401,17 @@ create pull requests.
 
 An update PR contains the new pins, host hashes, a release-note fragment, and
 the plan's summary; it takes its version from git when it merges. Its engine
-is built in the workspace and not published. It waits in a draft release,
+is built and not published. It waits in a draft release,
 `chromium-engine-candidate-<key>`, which no release workflow or install script
 reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it and merges; the merge publishes
 the candidate as `chromium-engine-<key>` (`publish:engine --promote`, run on the push to main and
-before a release looks for its engine), so the release finds it instead of building one on the Mac. App release jobs
+before a release looks for its engine), so the release finds it instead of building one. App release jobs
 consume only the artifact whose engine key matches their own source. No signing
 job reads a mutable local build directory.
 
 ## Publishing experimental builds
 
-Enable `CHROMIUM_CI_ENABLED=true` after registering the Mac, then publish the
+Set `CHROMIUM_CI_ENABLED=true`, then publish the
 experimental branch with its own workflow definition:
 
 ```sh
@@ -426,8 +421,8 @@ gh workflow run experimental-release.yml --ref chromium-control-plane \
 
 The release resolves the branch to one commit. The reusable `Ensure Chromium
 engine` workflow checks for its published engine, including the full input key,
-archive, and checksum. If missing, it builds and publishes that engine on the
-Mac. An existing artifact skips the Mac entirely. Meanwhile a build job
+archive, and checksum. If missing, it builds and publishes that engine on
+hosted runners. An existing artifact skips that. Meanwhile a build job
 compiles Crest's native core and UI from the same commit, without signing
 secrets. The signing job then checks that build's digest, downloads the engine,
 verifies its checksum, and signs and notarizes the installer. It publishes the
@@ -440,14 +435,11 @@ still build a candidate for review. The six-hour schedule runs from `chromium.ym
 on the default branch, checks the integration branch named in `fork.json`, and
 reports the newest release with its release-note summary. With the variable on:
 
-- **A full stable release**, a fix or a new milestone, is planned on the build
-  Mac first. When every patch applies, the Mac builds it and opens a draft PR
-  with the plan, the release notes and how long each step took. When the plan
-  stops on Crest's patches, the Mac builds nothing and opens a draft that
-  carries the patches as the plan rebased them and lists what a session must
-  resolve. A milestone whose fresh source doesn't fit beside the pinned one
-  removes the pinned source first, once its engine is published; otherwise the
-  run stops and says how much space it needs.
+- **A full stable release**, a fix or a new milestone, is planned
+  first. When every patch applies, hosted runners build it and a draft PR opens
+  with the plan, the release notes and a link to the run. When the plan stops
+  on Crest's patches, nothing is built and a draft opens that carries the
+  patches as the plan rebased them and lists what a session must resolve.
 - **An early stable release** of a newer milestone is planned once, and a draft
   lists the patches a session must rebase and the requests to review, or says
   every patch applies. Nothing is built for it. The milestone's update closes it.
@@ -456,11 +448,9 @@ reports the newest release with its release-note summary. With the variable on:
   the wild, the draft's title and label say so, it mentions the reviewer, and the
   run fails so that Actions emails about it.
 
-While a session or another engine build holds the workspace lock or runs Ninja,
-a build leaves a notice and the next check tries again; planning changes no
-source and runs anyway. A release gets one PR, and a closed PR stays closed;
-while one is open, including a pull request a session opened for the release,
-the schedule waits for it. Until Google publishes a release's source archive,
+A release gets one PR, and a closed PR stays closed; while one is open,
+including a pull request a session opened for the release, the schedule waits
+for it. Until Google publishes a release's source archive,
 a few hours after the release, the run notes it and the next check plans it.
 
 Nothing the schedule builds is published or merged without a maintainer. Turn

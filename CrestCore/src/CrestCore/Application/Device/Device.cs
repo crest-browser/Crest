@@ -58,6 +58,10 @@ internal sealed partial class Device {
 
     /// The platform this device runs, whose rules memory pressure follows.
     internal DevicePlatform Platform => platform;
+
+    /// Whether this very device can show more than one window.
+    internal bool OpensSeveralWindows { get; init; } = true;
+
     /// The tabs an older release kept in the session, which a window without a
     /// record adopts during the launch that loaded them.
     private IReadOnlyDictionary<Guid, Guid> legacyTabs = new Dictionary<Guid, Guid>();
@@ -109,7 +113,8 @@ internal sealed partial class Device {
         agents = records.Agents;
         keptSetupDraft = platform.KeepsSetupDraft ? records.SetupDraft : null;
         setupCompleted = records.SetupCompleted;
-        reopeningPages = quitWhileReopening = records.ReopeningPages;
+        earlyEnds = previousEarlyEnds = records.EarlyEnds;
+        loadedTabs = records.LoadedTabs;
         launchedRelease = records.LaunchedRelease;
         saidNotices.UnionWith(records.SaidNotices);
         adopted.UnionWith(records.Adopted);
@@ -340,7 +345,7 @@ internal sealed partial class Device {
     /// with what it chose to show. The caller holds the device lock.
     internal WindowChanged? Publishing(Window window, SessionState session) {
         var state = window.State(Drawn(session), workspaces.GetValueOrDefault(window.WorkspaceId)?.Kind.IsPrivate == true,
-            held => new(held, PinCapacity(window, held)));
+            held => new(held, PinCapacity(window, held)), fallsBack: !Platform.Tabs.OpensSpacesWithoutLoading);
         published.TryGetValue(window.Id, out var before);
         if (state == before) return null;
         published[window.Id] = state;
@@ -389,7 +394,8 @@ internal sealed partial class Device {
         PaletteMemories = paletteMemories,
         SearchCatalog = searchCatalog,
         Agents = agents,
-        ReopeningPages = reopeningPages,
+        EarlyEnds = earlyEnds,
+        LoadedTabs = loadedTabs,
         LaunchedRelease = launchedRelease,
         SaidNotices = new HashSet<ToastNotice>(saidNotices),
         ContentBlockingLevel = contentBlocking.Level,

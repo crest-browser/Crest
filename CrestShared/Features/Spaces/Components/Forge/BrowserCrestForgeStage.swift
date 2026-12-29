@@ -13,6 +13,8 @@ struct BrowserCrestForgeStage: View {
     /// The Space's name, which the stage lets a person edit where nothing
     /// else on the page does.
     var name: Binding<String>? = nil
+    /// Set to put that name into editing, which clears it.
+    var requestsRename: Binding<Bool> = .constant(false)
     let canUndo: Bool
     let shuffle: () -> Void
     let undo: () -> Void
@@ -60,12 +62,9 @@ struct BrowserCrestForgeStage: View {
         showsCrestColors && branding.iconStyle == .layeredCrest
     }
 
-    /// The layers whose colors the stage shows: every layer of a crest, drawn
-    /// or not, or an icon's one figure.
-    private var layers: [CrestLayerPaint] {
-        let layers = branding.choices.crestLayers
-        return branding.iconStyle == .layeredCrest ? layers : layers.filter(\.layer.isIconFigure)
-    }
+    /// The layers whose colors the stage shows: each the crest draws or a
+    /// step adds, or an icon's one figure.
+    private var layers: [CrestLayerPaint] { branding.choices.crestLayers.filter(\.isShown) }
 
     private var wideStage: some View {
         HStack(spacing: BrowserCrestForgeMetrics.stageSpacing) {
@@ -111,8 +110,10 @@ struct BrowserCrestForgeStage: View {
     /// carry it.
     @ViewBuilder private var nameField: some View {
         if let name {
-            BrowserInlineSpaceName(name: name, size: 20, titleFont: .title3.weight(.semibold))
-                .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
+            BrowserInlineSpaceName(
+                name: name, size: 20, titleFont: .title3.weight(.semibold), requestsEditing: requestsRename
+            )
+            .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
         }
     }
 
@@ -175,7 +176,7 @@ struct BrowserCrestForgeStage: View {
             hint: paint.isDrawn ? nil : paint.enablingHint, isOpen: openLayer == layer, columnWidth: columnWidth
         ) {
             // A part the crest doesn't draw opens the step that adds it.
-            if paint.isDrawn { openLayer = layer } else { openStep(paint.enablingStep) }
+            if paint.isDrawn { openLayer = layer } else if let step = paint.enablingStep { openStep(step) }
         }
         .crestPopover(
             isPresented: Binding(get: { openLayer == layer }, set: { if !$0, openLayer == layer { openLayer = nil } }),

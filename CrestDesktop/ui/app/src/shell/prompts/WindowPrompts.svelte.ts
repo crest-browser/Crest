@@ -36,8 +36,9 @@ import type { WaitingPermission } from "./WaitingPermission";
  * (`WindowPromptQueue`), each where its surface says it shows, as the Mac's
  * `CorePromptHost` and `BrowserDialogPresenter` show them: the questions the
  * window's sheet asks, one at a time in the order asked; each page's
- * permission request in its Site Controls; and a download's destination,
- * which the shell's chooser answers. The core says which window and Space
+ * permission request in its Site Controls, or over a page that has none
+ * (`PagePermission.svelte`); and a download's destination, which the shell's
+ * chooser answers. The core says which window and Space
  * each belongs to and lists one only while the window shows it, so a prompt
  * shows only in its own window, goes when its tab or Space is put away and
  * comes back, with empty fields, when it is shown again. An answer goes only
@@ -116,7 +117,7 @@ export class WindowPrompts implements PromptedQuestions {
         this.consents = new Map();
         this.answering = new SvelteSet();
         this.choosing = new Set();
-        this.queue = new CoreAnswer(session, () => WindowPromptQueue({ windowId: session.windowId }));
+        this.queue = new CoreAnswer(session, () => WindowPromptQueue({ windowId: session.shellWindowId }));
         this.places = $derived(
             new PromptPlaces(this, this.queue.current?.waiting ?? [], this.queue.current?.reviews ?? []),
         );
@@ -138,7 +139,7 @@ export class WindowPrompts implements PromptedQuestions {
         return WindowPrompts.windows.get(session);
     }
 
-    /** The permission request waiting in the Site Controls of the page `pageId` names, or null. */
+    /** The permission request waiting on the page `pageId` names, or null. */
     public permissionOn(pageId: string): WaitingPermission | null {
         const waiting = this.places.permissions.get(pageId);
         return waiting && !this.answering.has(waiting.promptId) ? waiting : null;
@@ -223,7 +224,7 @@ export class WindowPrompts implements PromptedQuestions {
         if (!this.choosing.delete(promptId) || this.answering.has(promptId)) return;
         this.answering.add(promptId);
         const answer = AnswerDownloadDestination({ promptId, path });
-        this.send(promptId, AnswerWindowPrompt({ windowId: this.session.windowId, answer }));
+        this.send(promptId, AnswerWindowPrompt({ windowId: this.session.shellWindowId, answer }));
     }
 
     // #endregion

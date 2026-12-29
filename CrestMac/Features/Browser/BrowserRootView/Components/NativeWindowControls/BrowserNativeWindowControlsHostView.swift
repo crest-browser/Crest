@@ -184,7 +184,10 @@ final class BrowserNativeWindowControlsHostView: NSView {
             window.windowTitlebarLayoutDirection == .rightToLeft
             ? topEdge.maxX - window.frame.width
             : topEdge.minX
-        return (x, Swift.max(0, window.frame.height - topEdge.maxY))
+        // A card on its way in from above the window has its buttons above
+        // their place by as much.
+        let rise = anchor?.rise ?? 0
+        return (x, Swift.max(0, window.frame.height - topEdge.maxY + rise) - rise)
     }
 
     /// `distance` on the pixels of `window`'s screen, rounded as SwiftUI

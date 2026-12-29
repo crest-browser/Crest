@@ -197,9 +197,6 @@ final class BrowserLayoutEditorCanvas: NSView {
     private static let flexiblePlateWidth: CGFloat = 24
     /// The caption's height under the carried piece.
     private static let captionHeight: CGFloat = 26
-    /// How far a piece's edge gives past its least before it stops, which
-    /// it springs back from on release.
-    static let limitGive: CGFloat = 4
 
     // MARK: - Variables
 
@@ -383,10 +380,6 @@ final class BrowserLayoutEditorCanvas: NSView {
             measure, scene: scene, painter: painter, redraws: redraws, holds: session.drag != nil, along: spring)
         placeFloating(measure, scene: scene, painter: painter)
         refreshHover()
-        // The selected piece's grabbers and chip stand by it, wherever the
-        // pointer is.
-        placeGrips()
-        placeChip()
         window?.invalidateCursorRects(for: self)
     }
 
@@ -766,7 +759,7 @@ final class BrowserLayoutEditorCanvas: NSView {
 
     private func claims(_ point: CGPoint) -> Bool {
         guard let scene, scene.takesChanges, session.drag == nil else { return false }
-        let chrome = [badgeRect, moveGripPlace?.hitRect, chipRect, shareLine?.hitRect]
+        let chrome = [badgeRect, moveGripPlace?.hitRect, chipRect, shareLine?.hitRect()]
         if chrome.contains(where: { $0?.contains(point) == true }) { return true }
         if grip(at: point) != nil { return true }
         return measure?.frames.placement(at: point) != nil
@@ -787,7 +780,7 @@ final class BrowserLayoutEditorCanvas: NSView {
             return
         }
         if chipRect?.contains(point) == true { return }
-        if let line = shareLine, line.hitRect.contains(point) {
+        if let line = shareLine, line.hitRect().contains(point) {
             sharing = line
             snappedShare = line.share
             placeShareLine()
@@ -885,7 +878,7 @@ final class BrowserLayoutEditorCanvas: NSView {
             stretch = nil
             place(redraws: false)
         }
-        placeShareLine()
+        placeHandles()
         return true
     }
 

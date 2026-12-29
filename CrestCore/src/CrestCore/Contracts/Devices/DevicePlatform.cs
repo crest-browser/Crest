@@ -32,6 +32,7 @@ public sealed class DevicePlatform {
         offersSplitInSiteControls: true,
         supportsMenuBar: true,
         supportsCompactHeaderActions: false,
+        browsesPrivatelyInPlace: false,
         supportsDeveloperTools: true,
         supportsDeveloperToolbar: true,
         supportsPageCapture: true,
@@ -108,7 +109,11 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            managesTabPageResidency: false),
+            managesTabPageResidency: false,
+            opensSpacesWithoutLoading: false,
+            closesWindowWithLastTab: true,
+            tabsReopenedAtOnce: 3,
+            asksToReopenPages: true),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -156,6 +161,7 @@ public sealed class DevicePlatform {
         offersSplitInSiteControls: false,
         supportsMenuBar: false,
         supportsCompactHeaderActions: true,
+        browsesPrivatelyInPlace: true,
         supportsDeveloperTools: false,
         supportsDeveloperToolbar: false,
         supportsPageCapture: false,
@@ -232,7 +238,11 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: false,
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
-            managesTabPageResidency: false),
+            managesTabPageResidency: false,
+            opensSpacesWithoutLoading: true,
+            closesWindowWithLastTab: false,
+            tabsReopenedAtOnce: 1,
+            asksToReopenPages: false),
         peek: new PeekRules(
             supportsDraggingLinks: false,
             supportsBackgroundDimming: false,
@@ -276,6 +286,7 @@ public sealed class DevicePlatform {
         offersSplitInSiteControls: true,
         supportsMenuBar: false,
         supportsCompactHeaderActions: false,
+        browsesPrivatelyInPlace: false,
         supportsDeveloperTools: true,
         supportsDeveloperToolbar: true,
         supportsPageCapture: true,
@@ -284,8 +295,8 @@ public sealed class DevicePlatform {
         supportsHomeScreenShortcuts: false,
         supportsCollapsibleToolbar: false,
         supportsSpaceManager: true,
-        supportsLayoutEditor: false,
-        drawsWindowLayout: false,
+        supportsLayoutEditor: true,
+        drawsWindowLayout: true,
         arrangesByTouch: false,
         windowButtons: WindowButtonsRule.Caption,
         supportsShortcutCustomization: true,
@@ -352,7 +363,11 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            managesTabPageResidency: true),
+            managesTabPageResidency: true,
+            opensSpacesWithoutLoading: false,
+            closesWindowWithLastTab: true,
+            tabsReopenedAtOnce: 3,
+            asksToReopenPages: false),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -447,6 +462,10 @@ public sealed class DevicePlatform {
     /// Window, Close Private Tabs, and Settings.
     internal bool SupportsCompactHeaderActions { get; }
 
+    /// Whether a window goes into private browsing and comes back, rather than
+    /// a window of its own opening for it.
+    internal bool BrowsesPrivatelyInPlace { get; }
+
     /// Whether the platform offers web inspector and developer-mode controls.
     internal bool SupportsDeveloperTools { get; }
 
@@ -482,6 +501,15 @@ public sealed class DevicePlatform {
 
     /// Whether a person arranges this platform's bar and window by touch.
     internal bool ArrangesByTouch { get; }
+
+    /// Whether Settings offers the starting layouts and the hiding title bar
+    /// beside the layout editor, on a platform whose windows wear a title bar
+    /// and have no menu bar to open the editor from.
+    internal bool ChoosesLayoutInSettings => DrawsWindowLayout && WindowButtons.HasTitleBar;
+
+    /// Whether the person's own layout turns round as Settings puts the
+    /// sidebar on the window's other side, where Settings offers that.
+    internal bool TurnsLayoutWithSettings => ArrangesByTouch;
 
     /// Where the platform's windows stand their own buttons, and what that
     /// asks of the device layout.
@@ -612,7 +640,7 @@ public sealed class DevicePlatform {
         bool supportsBlankWindows, bool supportsTaskbarIntegration,
         bool supportsTabSharing, bool supportsSavedAddressEditing,
         bool supportsTabTidying, bool offersSplitInSiteControls,
-        bool supportsMenuBar, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
+        bool supportsMenuBar, bool supportsCompactHeaderActions, bool browsesPrivatelyInPlace, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar,
         bool supportsSpaceManager,
@@ -662,6 +690,7 @@ public sealed class DevicePlatform {
         OffersSplitInSiteControls = offersSplitInSiteControls;
         SupportsMenuBar = supportsMenuBar;
         SupportsCompactHeaderActions = supportsCompactHeaderActions;
+        BrowsesPrivatelyInPlace = browsesPrivatelyInPlace;
         SupportsDeveloperTools = supportsDeveloperTools;
         SupportsDeveloperToolbar = supportsDeveloperToolbar;
         SupportsPageCapture = supportsPageCapture;

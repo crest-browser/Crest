@@ -11,7 +11,6 @@ struct MobileLayoutPieceEditing: ViewModifier {
     static let cornerRadius: CGFloat = 14
     static let ringWidth: CGFloat = 2.5
     private static let wellOpacity = 0.065
-    private static let landingOpacity = 0.22
 
     // MARK: - Variables
 
@@ -20,6 +19,8 @@ struct MobileLayoutPieceEditing: ViewModifier {
     /// The Space whose page the piece turns with, which marks it in its own
     /// colour; nil where the chrome round it says which that is.
     var space: SpaceModel?
+    /// How round its well and its ring are.
+    var cornerRadius = Self.cornerRadius
 
     @Environment(\.layoutDirection) private var direction
     @Environment(\.spaceChromeAccent) private var spaceAccent
@@ -32,6 +33,9 @@ struct MobileLayoutPieceEditing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // A held tab would otherwise lift out of its piece, its drag heard
+            // by the window under the layer that takes the touches.
+            .transformEnvironment(\.browserDragSourcesAreCovered) { if session.isActive { $0 = true } }
             .opacity(isCarried ? 0 : 1)
             .accessibilityHidden(session.isActive)
             .background {
@@ -47,12 +51,12 @@ struct MobileLayoutPieceEditing: ViewModifier {
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 
     @ViewBuilder private var well: some View {
         if isCarried {
-            shape.fill(accent.opacity(Self.landingOpacity))
+            shape.fill(accent.opacity(MobileLayoutLanding.opacity))
         } else {
             shape.fill(.primary.opacity(Self.wellOpacity))
         }

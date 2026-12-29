@@ -20,7 +20,14 @@ struct MobileLayoutAddress: View {
 
     // MARK: - Actions - Drawing
 
-    @ViewBuilder private func draw(_ button: BrowserAddressHeldButtons.Button) -> some View {
+    private func draw(_ button: BrowserAddressHeldButtons.Button) -> some View {
+        let session = context.model.windowLayout.editing
+        return content(button)
+            .modifier(MobileLayoutLanding(isLanding: session.lands(as: button.held.id)))
+            .modifier(MobileLayoutPieceFrame(piece: button.held.id, session: session))
+    }
+
+    @ViewBuilder private func content(_ button: BrowserAddressHeldButtons.Button) -> some View {
         if button.held.command == .showSiteControls {
             MobileLayoutSiteControlsButton(form: .row, context: context, size: Self.heldSize)
         } else {
@@ -48,7 +55,7 @@ private struct MobileLayoutHeldButton: View {
     let size: CGSize
     let context: MobileLayoutPieceContext
 
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
 
     var body: some View {
         let action = MobileLayoutAction.of(held.command, in: context, commands: commands)
@@ -57,7 +64,7 @@ private struct MobileLayoutHeldButton: View {
                 action.run(nil)
             } label: {
                 Label {
-                    Text(action.title)
+                    Text(verbatim: action.title)
                 } icon: {
                     Image(systemName: action.symbol)
                 }

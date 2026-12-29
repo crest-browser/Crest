@@ -30,7 +30,6 @@
         tabId,
         pages,
         passive,
-        developerToolbarInAddressBar,
         card,
     }: {
         host: CardHost;
@@ -38,7 +37,6 @@
         tabId: string;
         pages: readonly PageState[];
         passive: boolean;
-        developerToolbarInAddressBar: boolean;
         card: ColumnCard;
     } = $props();
 
@@ -69,6 +67,7 @@
         <SettingsView
             session={host.session}
             menus={host.menus}
+            commands={host.commands}
             {tabId}
             spaces={host.spaces}
             shownSpace={space}
@@ -131,7 +130,6 @@
     commands={host.commands.context}
     showsFailure={!!model.failure}
     developerFailure={model.developerFailure}
-    {developerToolbarInAddressBar}
     {passive}
     focused={card.focused}
     transition={card.transition}

@@ -4,6 +4,7 @@ import {
     type AuthenticationAsked,
     type Change,
     type DeviceAppearance,
+    type DeviceLayout,
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
     type DownloadRowPresentation,
@@ -13,6 +14,7 @@ import {
     type ExtensionInstallState,
     type FilterLists,
     type InstalledExtension,
+    type LayoutHistory,
     type LinkPreferences,
     type OfferedWindowAdopted,
     type PagePreferences,
@@ -112,6 +114,10 @@ export class CoreState {
     public links: LinkPreferences | null = null;
     /** How Crest looks on this device, as the core last published it, or null before it has. */
     public appearance: DeviceAppearance | null = null;
+    /** How this device lays out a browser window's chrome, as the core last published it, or null before it has. */
+    public deviceLayout: DeviceLayout | null = null;
+    /** What the device's layout history holds: changes to take back or make again, and whether a reset would do anything. */
+    public layoutHistory: LayoutHistory | null = null;
     /** The order the person keeps extensions in among Site Controls' tiles on this device. */
     public siteControlExtensionOrder: SiteControlExtensionOrder = SiteControlExtensionOrderStatics.empty;
     /** Advances with every change to any Space's site permission choices, which the core answers by question. */
@@ -148,6 +154,8 @@ export class CoreState {
     public deletionsEnded = 0;
     /** The transient pages, a Peek's or a Quick Window's, kept as tabs, by page. */
     public promotedTransientPages = new Map<string, TransientPagePromoted>();
+    /** How many icons the engine found for each transient page, which whatever shows the page asks it for again. */
+    public transientPageIcons = new Map<string, number>();
     /** The transient pages their page or engine closed. */
     public closedTransientPages = new Set<string>();
     /**

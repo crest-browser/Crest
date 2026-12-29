@@ -64,6 +64,8 @@ final class BrowserRootModel {
     var isPrepared = false
     var isBrowserPrepared: Bool { isPrepared }
     @ObservationIgnored private var isPreparingBrowser = false
+    /// What the core last said of the window's commands, which its views draw.
+    @ObservationIgnored private let commandReadings = BrowserCommandReadingsCache()
     /// The window's chrome keeps it, so a command that presents a sidebar list
     /// knows whether the sidebar is already on screen.
     var isFloatingSidebarPresented: Bool {
@@ -146,13 +148,15 @@ final class BrowserRootModel {
         self.windowState = windowState
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
         self.startupBehavior = startupBehavior
-        // A sidebar narrower than the least its columns hold widens to it.
-        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(
-            persistedWidth: max(persistedSidebarWidth, Self.leastSidebarWidth)
-        )
+        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(persistedWidth: persistedSidebarWidth)
         _ = addressBinding
         _ = isAddressEditingBinding
         _ = isWindowFocusedBinding
+        // A sidebar narrower than its layout lets a person drag it, as one
+        // kept before the layout changed, widens to that.
+        if let floor = sidebarFloor, floor > persistedSidebarWidth {
+            sidebarWidthTransactionStorage.restore(persistedWidth: floor)
+        }
         registerForNotices()
         browser.followClears(owner: self) { [weak self] offer in self?.offerUndo(offer) }
         layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
@@ -174,6 +178,7 @@ extension BrowserRootModel {
             isPresented: chrome.columnVisibility != .detailOnly
         )
         guard !isPrepared, !isPreparingBrowser else { return }
+        BrowserNoticeCenter.shared.windowDidShow()
         isPreparingBrowser = true
         defer { isPreparingBrowser = false }
 
@@ -197,6 +202,7 @@ extension BrowserRootModel {
         // Pages opened while the rules compiled were built without them.
         await pages.reconcileContentBlocking()
         synchronizeSelection()
+        browser.reopenTabs()
     }
 
     func reconcilePages() {
@@ -278,7 +284,7 @@ extension BrowserRootModel {
         }
         address = (selectedPage?.live.displayURL ?? browser.shownTab?.address)?.absoluteString ?? input
         isAddressEditing = false
-        AddressFocusAction.resign()
+        AddressFocusAction.resign(in: pages.presentationWindow)
     }
 
     func synchronizeAfterSelectionChange() {
@@ -289,6 +295,7 @@ extension BrowserRootModel {
         // them, such as in the name of a Space it just added.
         if !browser.showsSpaceManager {
             AddressFocusAction.resign(
+                in: pages.presentationWindow,
                 keepingFocusIn: browser.shownTabAssignment.flatMap(pages.presentedPage(matching:))?.nativeView)
         }
         synchronizeSelection()
@@ -297,7 +304,7 @@ extension BrowserRootModel {
     func synchronizeAfterSpaceChange() {
         guard isPrepared else { return }
         isAddressEditing = false
-        if !browser.showsSpaceManager { AddressFocusAction.resign() }
+        if !browser.showsSpaceManager { AddressFocusAction.resign(in: pages.presentationWindow) }
         if selectedSpaceIsLocked || !pages.isPresentingSelection() {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()
@@ -549,9 +556,10 @@ extension BrowserRootModel {
 
     /// The commands this window runs, by the same routes as the menu bar.
     func commandActions(windows: BrowserMacWindows?, layoutDirection: LayoutDirection) -> BrowserCommandActions {
-        BrowserCommandActions(
-            browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
-            targetWindowID: windowID, layoutDirection: layoutDirection)
+        commandReadings.reading(
+            for: BrowserCommandActions(
+                browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
+                targetWindowID: windowID, layoutDirection: layoutDirection))
     }
 
     /// Opens Settings at `destination`, which `settings` presents.

@@ -7,7 +7,7 @@ struct MobileLayoutMoreButton: View {
     let pieces: [LayoutPiece]
     let context: MobileLayoutPieceContext
 
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
     @State private var showsSiteControls = false
     /// Where the button lies in the window, which a share sheet its menu or
     /// Site Controls open points at.
@@ -53,7 +53,7 @@ struct MobileLayoutMoreButton: View {
 
     // MARK: - Actions - Reading
 
-    private var holdsSiteControls: Bool { pieces.contains { $0.command == .showSiteControls } }
+    private var holdsSiteControls: Bool { pieces.flatMap(\.buttons).contains { $0.command == .showSiteControls } }
 
     /// Whether Site Controls show. Closing them over a waiting request
     /// dismisses the request, as closing them from their own button does.

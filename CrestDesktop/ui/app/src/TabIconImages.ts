@@ -1,3 +1,6 @@
+import { untrack } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
+
 // #region Types
 
 /** An image a tab's page drew, as an object URL, with the page and icon address it was drawn for. */
@@ -25,7 +28,7 @@ export class TabIconImages {
 
     // #region Variables
 
-    private readonly drawn: Map<string, DrawnTabIcon>;
+    private readonly drawn: SvelteMap<string, DrawnTabIcon>;
 
     /**
      * Icons bundled for tabs whose pages never load, by tab: the Getting
@@ -39,7 +42,7 @@ export class TabIconImages {
     // #region Constructors
 
     private constructor() {
-        this.drawn = new Map();
+        this.drawn = new SvelteMap();
         this.bundled = new Map();
     }
 
@@ -47,15 +50,21 @@ export class TabIconImages {
 
     // #region Actions - Reading
 
-    /** The icon the window last drew for `tabId`, or null, without asking its page again. */
+    /**
+     * The icon the window last drew for `tabId`, or null, without asking its page
+     * again. A view that reads it shows the icon once another draws it.
+     */
     public static cached(tabId: string): string | null {
         const images = TabIconImages.shared;
         return images.bundled.get(tabId) ?? images.drawn.get(tabId)?.url ?? null;
     }
 
-    /** The image the window last drew for `tabId`, if it drew one. */
+    /**
+     * The image the window last drew for `tabId`, if it drew one. What draws the
+     * images reads it without following them, so one drawing never starts another.
+     */
     public drawnFor(tabId: string): DrawnTabIcon | undefined {
-        return this.drawn.get(tabId);
+        return untrack(() => this.drawn.get(tabId));
     }
 
     // #endregion

@@ -1,8 +1,11 @@
 import SwiftUI
+import UIKit
 
 @main
 struct CrestMobileApp: App {
-    @State private var launch = BrowserApplicationLaunch { try BrowserMobileApplication() }
+    @UIApplicationDelegateAdaptor private var delegate: MobileApplicationDelegate
+    @State private var launch = BrowserApplicationLaunch(
+        opening: BrowserMobileApplication.library().open, building: { try BrowserMobileApplication(opened: $0) })
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -12,6 +15,8 @@ struct CrestMobileApp: App {
                     application.windowContent(id: request.id)
                 } else if launch.failure != nil {
                     BrowserSessionRecoveryView(launch: launch)
+                } else if launch.isPreparing {
+                    BrowserLibraryPreparationView()
                 } else {
                     EmptyView()
                 }
@@ -21,8 +26,12 @@ struct CrestMobileApp: App {
         }
         .commands {
             if let application = launch.value {
-                MobileBrowserCommands(shortcuts: application.shortcuts)
+                MobileBrowserCommands(shortcuts: application.shortcuts, application: application.performer)
             }
+        }
+        .onChange(of: launch.value != nil, initial: true) {
+            guard let application = launch.value else { return }
+            delegate.follow(application.shortcuts, runningIn: application.performer)
         }
         .onChange(of: scenePhase) { _, phase in
             launch.value?.cloudSyncLifecycle.appPhaseDidChange(to: phase)
@@ -46,6 +55,8 @@ private final class BrowserMobileApplication {
     /// The app's one passkey controller, which settings show.
     let passkeyAccess: BrowserPasskeyAccessController
     let shortcuts: BrowserShortcutStore
+    /// Does what the core asks of the app while no window has the keyboard.
+    let performer: MobileApplicationActionPerformer
     private let catalogWords: BrowserCatalogWords
     let sidebarWidgets: BrowserSidebarWidgetRuntime
     let permissionCenter: BrowserSitePermissionCenter
@@ -73,10 +84,17 @@ private final class BrowserMobileApplication {
     /// exactly where a test put it, and hears only UIKit's memory warning.
     let memoryPressure: BrowserMemoryPressureMonitor
 
-    init() throws {
+    /// The library this launch opens, which it opens before anything else.
+    static func library() -> BrowserLaunchLibrary {
         #if CREST_REVIEW_BUILD
             BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: "core-native-ui-review")
         #endif
+        return BrowserLaunchLibrary(
+            launchEnvironment: BrowserLaunchEnvironment.current,
+            opensSeveralWindows: UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    init(opened: CrestCore.Opened) throws {
         let launchEnvironment = BrowserLaunchEnvironment.current
         let forceOnboarding = launchEnvironment.forcesOnboardingWelcome
         let usesIsolatedLaunch = launchEnvironment.requiresIsolation
@@ -85,7 +103,7 @@ private final class BrowserMobileApplication {
             launchEnvironment.presentsInstalledApplicationUI
         // One core per process, keeping the session file and shared by every
         // window of both browsing modes.
-        let core = try BrowserStore.launchCore(for: launchEnvironment)
+        let core = try CrestCore(opened)
         // An isolated launch keeps every profile's website data in memory.
         core.engines.register(WebKitEngineBinding(keepsProfilesInMemory: usesIsolatedLaunch), isDefault: true)
         // The core's device store keeps what an older release kept in its
@@ -184,6 +202,8 @@ private final class BrowserMobileApplication {
         // the Mac menu bar does, composed exactly the way the Mac composes it.
         shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
         catalogWords = BrowserCatalogWords(core: core)
+        performer = MobileApplicationActionPerformer(browser: browser, pages: pages)
+        performer.followApplication()
         self.permissionCenter = permissionCenter
         let pageStoreRegistry = MobileBrowserPageStoreRegistry(primary: pages, tabPictureArchive: tabPictureArchive)
         self.pageStoreRegistry = pageStoreRegistry

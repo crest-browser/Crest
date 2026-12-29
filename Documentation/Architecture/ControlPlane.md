@@ -302,24 +302,38 @@ Mac apps draw it with the Space switcher's icons.
 
 ### Storage
 
-The core owns `session.sqlite`. The host passes only a storage directory in
-`AppConfiguration`. The core validates, opens and loads the file, keeps a
-recovery copy, and repairs the session as its first save. The session's
-parts live in the `checkpoint(part, data)` table, and the device store in its
-own additive `device_*` tables beside it, which older builds ignore.
+The core owns the library, a folder of four SQLite files (`LibraryFile`):
+
+| File | Holds |
+| --- | --- |
+| `Library/spaces.sqlite` | Spaces, folders, open, saved and pinned tabs, splits, and what decides an action |
+| `Library/history.sqlite` | Visits |
+| `Library/archive.sqlite` | Closed tabs |
+| `Library/device.sqlite` | This device's windows, layout, choices and cloud transport state, which never sync |
+
+The host passes only a storage directory in `AppConfiguration`. The core
+validates, opens and loads the files, keeps a last good copy of each, and
+repairs the session as its first save. Each item is a row of its own
+(`LibraryEntry`), and each sync record is kept in the file of what it
+describes, so a save writes only the rows that changed (`LibraryLedger`). A
+row's place leaves room for others, so moving an item writes that item alone.
+
+SQLite commits one file at a time. An action that changes several is decided
+by one transaction in the Spaces file, which also holds what each other file
+still has to take (`LibraryHandOver`). Each takes its part right after, and
+notes the number in the same transaction; a launch finishes what a stop
+interrupted, and nothing is taken twice.
 
 Every accepted revision is saved behind on the core's storage worker, newest
-first, skipping parts whose bytes did not change, so editing continues while
-an older revision is written. A part is written whole however little of it
-changed, so how long a revision may wait for a later one depends on what it
-holds (`Durability`): half a second for what a person does and for a page that
+first, so editing continues while an older revision is written. How long a
+revision may wait for a later one depends on what it holds (`Durability`): half a second for what a person does and for a page that
 loads, and ten for what a page reports about the document it already shows,
 such as a new title or a move within it. The first revision that waits less
 takes the others along. Commits whose effects outside the core depend on
 the file save before they return: sync commits with their journal, Space
 deletion, imports, batches, cross-Space moves and workspace transfers. One sync
 commit doesn't: the cloud's word that it saved uploads waits up to five minutes
-for the next journal saved, since the journal is the largest part and a crash
+for the next journal saved, since a crash
 that loses it only uploads the same versions once more. The core
 publishes `Saved(revision)` and `StorageFailed(reason)`; the `PendingSave`
 query names the newest revision not yet on disk and has it written at once.
@@ -328,12 +342,37 @@ What pages report and the cloud confirms in the ten seconds after is saved withi
 half a second, since the app may stop at any moment.
 Private, temporary and borrowed workspaces stay in memory.
 
-An unreadable file opens native recovery UI before browser services or sync
-start. `crest_app_restore`, while no app has the directory open, validates the
-recovery checkpoint read-only, keeps the original database and sidecars in a
-separate recovery directory, and uses an interruption marker so a partial
-restore cannot become a first-install seed. A file saved by a newer storage
-version asks for an app update.
+An unreadable Spaces file opens native recovery UI before browser services or
+sync start. `crest_app_restore`, while no app has the directory open, validates
+the recovery checkpoint, `session.recovery.sqlite`, read-only, keeps the
+original database and sidecars in a separate `Recovery-` directory, and uses an
+interruption marker so a partial restore cannot become a first-install seed. A
+missing or damaged visits, closed tabs or device file never stops a launch: it
+is set aside the same way, its last good copy from `Library.recovery` or an
+empty file takes its place, a notice says so, and the journal goes on under a
+new device identity with a full pull, so nothing that went missing counts as
+deleted. A file saved by a newer storage version asks for an app update.
+
+### Versions before the library
+
+Versions up to 0.14 keep the whole session in `session.sqlite`. The first
+launch that finds one without a library beside it moves it: it only reads the
+file, builds the library in `Library.partial`, reads everything back and
+compares it, and then gives the folder its name in one rename. A launch that
+stops before that starts over from the file. Without room for both, the launch
+says how much space it needs and changes nothing.
+
+The file stays as the copy an older version opens (`OlderVersionCopy`). The
+core refreshes it once a day, and within seconds once the person removes a
+visit, a closed tab or a Space, so what they delete doesn't stay behind in it.
+A host whose process ends without closing the core sends `LeaveLibrary` last,
+which finishes that before the app quits.
+The copy has a device identity of its own and asks for a full pull, as any
+restored copy does. When an older version changed it, the next launch of a
+version with a library merges those changes as it merges another device's, and
+keeps what never syncs from both sides. An edit made there to an item that
+never syncs and that both hold, such as a page with a local address, is not
+taken back.
 
 ## Sync
 
@@ -391,6 +430,14 @@ records, merging, ordering, scheduling and the payload codec.
   cannot read, or whose schema is newer, is skipped and counted in the
   `SyncRecordsSkipped` receipt; a snapshot with any skipped record is refused
   whole.
+- Merging costs one pass over the library however few records arrive, so the
+  engine hands each group to the core with `TakeCloudArrivals` and the core
+  gathers them. `CloudArrivals` holds the records with their server fields and
+  any later engine state, and merges them together when the engine ends its
+  download with `SettleCloudArrivals`, before anything uploads or reads the
+  cloud whole, and when they have grown many or waited long. The fields and the
+  engine state are saved only once the merge is on disk, so a launch that stops
+  while records wait fetches them again.
 - `CloudTransportStore` keeps the transport's cursor, per-record server fields
   and flags in the device store, cleared with the reconciliation flag in one
   transaction. `CloudSyncControl` is the sync controller's state machine: its
@@ -640,17 +687,15 @@ engine.
   `protected-media` capability from the start unless the person chose an
   engine for the site. When a page, or a frame of its own site, asks for a key
   system Chromium lacks, Widevine or PlayReady, Chromium reports
-  `ProtectedMediaUnavailable`. The core automatically attempts a move once per
-  document to an engine with the `protected-media` capability, which WebKit has
-  through the platform's FairPlay. It checks `beforeunload` before moving and
-  validates that the document and website choice have not changed while waiting.
-  Only an allowed move records that engine for the site. Cancelling preserves
-  the page and its website choice without another prompt for that document.
-  No automatic move starts when no engine plays protected media, when the page
-  already moved for this reason, when another close is pending, or when the
-  site already has a choice. The
-  Mac window shows a notice with **Move Back**, which records the engine the
-  page left for the site and moves it back.
+  `ProtectedMediaUnavailable`. The page stays, because a site may only be
+  asking what the browser can play and another engine has its own sign-ins.
+  The core publishes `ProtectedMediaOffered`, once for each site the page
+  shows, naming an engine with the `protected-media` capability, which WebKit
+  has through the platform's FairPlay. The Mac window's notice offers **Open in
+  WebKit**, which sends `RehostPage` and records that engine for the site once
+  the page's `beforeunload` allows the move. A site that already has a choice
+  offers nothing. When no engine plays protected media the core publishes
+  `ProtectedMediaUnplayable` instead, once per document.
 - **Profiles and website data.** A Space browses with one profile on every
   engine: its own, or, as a Sub-Space, its primary's. The profile's Chromium
   directory and its WebKit website data store share the profile's identifier;
@@ -884,11 +929,11 @@ None of these products is App-Sandboxed; adding the sandbox to either side
 would move every path into a container and strand the installed data, so the
 product package must be signed with the Mac target's own entitlements.
 
-When the core's file holds no session, Swift reads the installed release's
+When the core's library holds no session, Swift reads the installed release's
 values raw (`BrowserLegacySessionDefaults`) and sends them with the
 first-launch seed as `AdoptLegacySession`. The core decodes them, writes the
 result before the intent returns, and hands back the tab images a whole-graph
-blob carried for the favicon store. A file that already holds a session adopts
+blob carried for the favicon store. A library that already holds a session adopts
 nothing. An installed session the core cannot decode stays where it is; the
 core leaves the cloud-recovery marker and installs the seed, which the Spaces
 CloudKit still holds replace instead of being published as their deletion.

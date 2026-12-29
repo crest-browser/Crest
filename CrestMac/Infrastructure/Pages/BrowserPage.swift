@@ -253,7 +253,27 @@ final class BrowserPage: NSObject {
     @ObservationIgnored let profileID: UUID
     @ObservationIgnored let spaceName: String
     @ObservationIgnored let navigationDecider: BrowserNavigationDecider
-    @ObservationIgnored let externalSchemeCoordinator: BrowserExternalSchemeCoordinator
+    @ObservationIgnored private let opensExternalURL: (URL) -> Void
+    /// Hands the page's links for other apps over, asking in the window that
+    /// shows the page. A popup whose destination belongs to another
+    /// application is routed into the same consent path an ordinary
+    /// external-scheme navigation takes.
+    @ObservationIgnored private(set) lazy var externalSchemeCoordinator = BrowserExternalSchemeCoordinator(
+        spaceID: spaceID,
+        spaceName: spaceName,
+        permissionCenter: permissionCenter,
+        canAsk: { [corePage] in corePage.canAskQuestions },
+        prompt: { [weak self, dialogPresenter] origin, destinationURL, requestedSpaceName, dismissal in
+            await dialogPresenter.presentExternalApplicationPermission(
+                origin: origin,
+                destinationURL: destinationURL,
+                spaceName: requestedSpaceName,
+                on: self?.nativeView.window,
+                dismissal: dismissal
+            )
+        },
+        opensExternalURL: opensExternalURL
+    )
     /// The URL Crest asked this page to load, as opposed to one web content
     /// asked for. Only an app-initiated load may reach a `file:` URL.
     @ObservationIgnored var appInitiatedURL: URL?
@@ -287,8 +307,16 @@ final class BrowserPage: NSObject {
     // Session-only presentation state belongs to the live page, including in splits.
     private var developerToolbarVisibilityOverride: Bool?
     var developerViewport: BrowserDeveloperViewport? {
-        didSet { enginePage.zoom(to: renderedPageZoom) }
+        didSet {
+            enginePage.zoom(to: renderedPageZoom)
+            choosesCustomViewport = developerViewport?.isCustom == true
+        }
     }
+    /// Whether Custom is the chosen viewport, which shows no size of its own
+    /// until the person applies one.
+    private(set) var choosesCustomViewport = false
+    /// Whether the fields of a custom viewport's size are open.
+    var isCustomViewportEditorPresented = false
 
     var renderedPageZoom: CGFloat { developerViewport == nil ? pageZoom : 1 }
 
@@ -426,23 +454,7 @@ final class BrowserPage: NSObject {
             httpAuthentication: httpAuthenticationSession
         )
         navigationDecider = BrowserNavigationDecider()
-        // A popup whose destination belongs to another application is routed
-        // into the same consent path an ordinary external-scheme navigation
-        // takes.
-        let externalSchemeCoordinator = BrowserExternalSchemeCoordinator(
-            spaceID: spaceID,
-            spaceName: spaceName,
-            permissionCenter: permissionCenter,
-            prompt: { origin, destinationURL, requestedSpaceName in
-                await dialogPresenter.presentExternalApplicationPermission(
-                    origin: origin,
-                    destinationURL: destinationURL,
-                    spaceName: requestedSpaceName
-                )
-            },
-            opensExternalURL: opensExternalURL
-        )
-        self.externalSchemeCoordinator = externalSchemeCoordinator
+        self.opensExternalURL = opensExternalURL
         super.init()
         zoomSession.apply = { [weak self] _ in
             guard let self else { return }
@@ -622,6 +634,7 @@ final class BrowserPage: NSObject {
     }
 
     private func tearDown() {
+        externalSchemeCoordinator.withdrawQuestions()
         sitePermissionRequests.endPresentation()
         translation.reset()
         fileUploadAccess.invalidate()
@@ -700,6 +713,17 @@ final class BrowserPage: NSObject {
     func setDeveloperToolbarVisible(_ visible: Bool) {
         developerToolbarVisibilityOverride = visible
         if !visible { developerViewport = nil }
+    }
+
+    /// Previews the page at the size `preset` names, at its own for one that
+    /// names none, or opens the fields of one the person sizes.
+    func showViewport(_ preset: DeveloperViewportPreset) {
+        if preset.editsSize {
+            choosesCustomViewport = true
+            isCustomViewportEditorPresented = true
+        } else {
+            developerViewport = BrowserDeveloperViewport(preset)
+        }
     }
 
     func presentFind() {
@@ -792,11 +816,13 @@ final class BrowserPage: NSObject {
         }
     }
 
-    func savePortraitCapture() {
+    /// Pictures the page `width` points wide in a frame of its own and asks
+    /// where to save it.
+    func savePortraitCapture(width: Double) {
         Task { [weak self] in
             guard let self, let window = nativeView.window else { return }
             do {
-                let snapshot = try await fullPageSnapshot(snapshotWidth: 720)
+                let snapshot = try await fullPageSnapshot(snapshotWidth: width)
                 let portrait = Self.portraitImage(from: snapshot)
                 guard let data = Self.pngData(from: portrait) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
@@ -1157,9 +1183,24 @@ final class BrowserPage: NSObject {
         if let operation = (pageEngine as? any BrowserPrintingPageEngine)?.printOperation(with: info) {
             return operation
         }
-        guard let document = PDFDocument(data: try await pdfData()),
-            let operation = document.printOperation(for: info, scalingMode: .pageScaleToFit, autoRotate: true)
-        else {
+        guard live.url != nil else { throw BrowserPageExportError.pageUnavailable }
+        guard let shownPDF = try await shownPDFDocument() else {
+            return try Self.printOperation(
+                over: PDFDocument(data: try await enginePage.export(.pdf)), with: info, scaling: .pageScaleToFit)
+        }
+        // A document prints at its own size, as its viewer's print button does, unless the paper would cut it off.
+        let document = PDFDocument(data: shownPDF)
+        let operation = try Self.printOperation(
+            over: document, with: info,
+            scaling: document?.fits(info.paperSize) == true ? .pageScaleNone : .pageScaleDownToFit)
+        operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
+        return operation
+    }
+
+    private static func printOperation(
+        over document: PDFDocument?, with info: NSPrintInfo, scaling: PDFPrintScalingMode
+    ) throws -> NSPrintOperation {
+        guard let operation = document?.printOperation(for: info, scalingMode: scaling, autoRotate: true) else {
             throw BrowserPageExportError.printUnprepared
         }
         return operation
@@ -1382,7 +1423,8 @@ final class BrowserPage: NSObject {
     // MARK: - Actions - Title and favicon
 
     func refreshFavicon() {
-        guard navigationContext?.iconMode.followsPage == true, pageEngine.currentURL != nil else { return }
+        // A page without a tab, such as a Peek's, always wears its site's icon.
+        guard navigationContext?.iconMode.followsPage != false, pageEngine.currentURL != nil else { return }
         if let faviconSession {
             faviconSession.refresh()
         } else {

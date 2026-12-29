@@ -92,6 +92,7 @@
         data-tab-id={slot.tabId}
         data-column-entry={slot.key}
         {@attach (element) => model.placement.attach(element)}
+        style:anchor-name="--page-{slot.index}"
         style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
         style:translate={model.reorder.translation(slot.index)}
@@ -140,6 +141,23 @@
     />
 {/snippet}
 
+<!-- Each card's ring and shadow, under the row, for while a top bar's room cuts the card (layout.css). -->
+{#each model.entries as { key, member: slot } (key)}
+    {#if slot}
+        <div
+            class={[
+                "page-edge",
+                model.several && "several",
+                model.several && reorder && "under-grip",
+                slot.tabId === focusedTabId && "focused",
+            ]}
+            style:--split-accent={BrandColorStyle.css(accent, 0.9)}
+            style:position-anchor="--page-{slot.index}"
+            aria-hidden="true"
+        ></div>
+    {/if}
+{/each}
+
 <!-- The focused card's ring, in the Space's colour, is its outline (styles.css). -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
@@ -187,10 +205,6 @@
 <style>
     .split-card-reorderable > :global(.page-column[data-tab-id]) {
         grid-template-rows: auto minmax(0, 1fr);
-    }
-
-    .split-card-reorderable > :global(.page-column:has(> .split-address-toolbar)) {
-        grid-template-rows: auto auto minmax(0, 1fr);
     }
 
     .split-card-grip {

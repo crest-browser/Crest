@@ -47,11 +47,13 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
     var body: some View {
         BrowserSidebarPageLayout(
             presentation: effectivePresentation, width: layout.reservedSidebarWidth, edge: sidebarEdge,
-            detailInsets: EdgeInsets(
-                top: layout.pageTopInset(at: sidebarPresentation), leading: 0, bottom: layout.pageBottomInset,
-                trailing: 0)
+            detailInsets: EdgeInsets(top: 0, leading: 0, bottom: layout.pageBottomInset, trailing: 0)
         ) {
             detail
+                .environment(\.mobilePageButtonsRoom, layout.pageButtonsRoom(at: sidebarPresentation))
+                // The page and its color take their new place at once, rather
+                // than the color sliding there after what the page shows.
+                .transaction(value: layout.pageButtonsRoom(at: sidebarPresentation)) { $0.animation = nil }
                 // Extend only the page; sidebar controls keep their safe-area placement.
                 .ignoresSafeArea(pageBottomRegions, edges: .bottom)
                 // It keeps its place and its size under tabs that come up over it.
@@ -116,6 +118,7 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
             Group {
                 if leavesRestoreButton, let restoreSidebar {
                     MobileSidebarRestoreButton(edge: sidebarEdge, restoreSidebar: restoreSidebar)
+                        .padding(.bottom, bottomBarClearance)
                 }
             }
             .frame(
@@ -151,6 +154,14 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
     /// Whether a hidden sidebar leaves its button.
     private var leavesRestoreButton: Bool {
         effectivePresentation == .collapsed && layout.hasSidebar && restoreSidebar != nil && !keepsSidebarButton
+    }
+
+    /// How far that button stands up off the safe area, to clear a bar under
+    /// the page, which keeps to the window's own bottom edge.
+    private var bottomBarClearance: CGFloat {
+        guard let bar = layout.placement?.bottom else { return 0 }
+        let barHeight = CGFloat(bar.rows.count) * MobileLayoutBar.rowHeight + MobileLayoutBar.bottomInset
+        return max(0, barHeight - safeAreaInsets.bottom)
     }
 
     /// Whether the sidebar's own button stays in sight without the sidebar:

@@ -1,6 +1,6 @@
 import { getContext, setContext, tick } from "svelte";
 
-import { DesignSpacing } from "@crest/contracts";
+import { DesignSpacing, type PaletteSurface } from "@crest/contracts";
 import { motion as tokens, SpringMotion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
@@ -92,9 +92,14 @@ export class PaletteMorph {
         return getContext(PaletteMorph.context);
     }
 
-    /** Keeps the area and top address geometry current until the overlay unmounts. */
-    public measure(area: HTMLDivElement): () => void {
-        const field = this.pageAddressField();
+    /** Whether the palette of `surface` stands at an address field in a bar, as the core decides. */
+    public standsAtField(surface: PaletteSurface): boolean {
+        return this.appearance.current.palettesAtField.includes(surface);
+    }
+
+    /** Keeps the area and, for a palette that stands at it, the top address geometry current until the overlay unmounts. */
+    public measure(area: HTMLDivElement, surface: PaletteSurface): () => void {
+        const field = this.standsAtField(surface) ? this.pageAddressField() : null;
         const measure = (): void => {
             if (field) {
                 const box = field.getBoundingClientRect();
@@ -196,17 +201,9 @@ export class PaletteMorph {
             : null;
     }
 
-    /** Finds the shown split, top or Quick Window address field. */
+    /** Finds the address field in a bar of the window's layout, or in a Quick Window. */
     private pageAddressField(): HTMLElement | null {
-        return (
-            this.visibleField(
-                ".space-content-page:not([inert]) .page-column.focused .split-address-toolbar .address-field:not(.accessories-only)",
-            ) ??
-            this.visibleField(
-                ".page-address-toolbar:not(.split-address-toolbar):not([inert]) .address-field:not(.accessories-only)",
-            ) ??
-            this.visibleField(".quick-address .address-field")
-        );
+        return this.visibleField(".layout-bar .address-field") ?? this.visibleField(".quick-address .address-field");
     }
 
     private addressField(): HTMLElement | null {

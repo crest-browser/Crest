@@ -28,12 +28,12 @@ public sealed class BarLayoutTests {
         Bar(app, new ChangeBarLayout(edit, facts, shown.Revision));
 
     private static string StoredBar(StorageDirectory directory) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        using var store = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
         return store.KeptBar()!;
     }
 
     private static void StoreBar(StorageDirectory directory, string document) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
+        using var store = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite);
         store.Execute($"INSERT OR REPLACE INTO device_bar(id, document) VALUES(0, '{document}')");
     }
 
@@ -110,6 +110,40 @@ public sealed class BarLayoutTests {
         Assert.True(app.Query(new EditBar(folded, new PutInColumn(BarPiece.Library, Before: null), Folded)).IsFull);
         // A bar moved from Settings, out of sight, is never too full.
         Assert.Equal(BarEdge.Top, Bar(app, new ChangeBarLayout(new MoveBar(BarEdge.Top), Facts: null, folded.Revision)).Edge);
+    }
+
+    /// The column's buttons by name, with a bar where a new piece of glass
+    /// begins.
+    private static string Glass(CrestApp app, BarLayout bar) {
+        var fitted = app.Query(new FitBar(bar, new(RowWidth: 446, ColumnRoom: 6)));
+        return string.Join(" ", fitted.Column.Select(piece => fitted.ColumnStarts.Contains(piece) ? "| " + piece.Name : piece.Name));
+    }
+
+    [Fact]
+    public void AButtonInTheColumnSharesTheGlassItIsPutOn() {
+        using var directory = new StorageDirectory();
+        BarLayout bar;
+        using (var app = App(directory)) {
+            var facts = new BarFacts(RowWidth: 446, ColumnRoom: 6);
+            var shown = Bar(app, new AdoptBarLayout());
+            Assert.Equal("| newTab share | find reader", Glass(app, shown));
+            // One that nobody puts on any glass leaves the pairs as they are.
+            Assert.Equal("| share find | newTab reader",
+                Glass(app, app.Query(new EditBar(shown, new PutInColumn(BarPiece.NewTab, BarPiece.Reader), facts)).Layout));
+
+            bar = Edited(app, shown, facts, new PutInColumn(BarPiece.Share, BarPiece.Reader, BarColumnGlass.Both));
+            Assert.Equal("| newTab | find share reader", Glass(app, bar));
+            bar = Edited(app, bar, facts, new PutInColumn(BarPiece.Reader, Before: null, BarColumnGlass.Own));
+            Assert.Equal("| newTab | find share | reader", Glass(app, bar));
+            // The rest of a piece of glass stays together when its first
+            // button leaves.
+            bar = Edited(app, bar, facts, new PutInColumn(BarPiece.Find, BarPiece.NewTab, BarColumnGlass.Below));
+            Assert.Equal("| find newTab | share | reader", Glass(app, bar));
+            // A new one goes beside the last while that stands alone.
+            Assert.Equal("| find newTab | share | reader save",
+                Glass(app, app.Query(new EditBar(bar, new PutInColumn(BarPiece.Save, Before: null), facts)).Layout));
+        }
+        using (var app = App(directory)) Assert.Equal(bar, Bar(app, new AdoptBarLayout()));
     }
 
     [Fact]

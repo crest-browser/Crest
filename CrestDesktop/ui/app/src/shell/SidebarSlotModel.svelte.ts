@@ -17,6 +17,7 @@ import { PreviewState } from "./PreviewState.svelte";
 import { SidebarFlight, type SidebarPose } from "./SidebarFlight";
 import { SidebarMorphStep } from "./SidebarMorphStep";
 import { SidebarPresentation } from "./SidebarPresentation";
+import { SidebarResizeModel } from "./SidebarResizeModel.svelte";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 
 // #region Types
@@ -60,7 +61,8 @@ interface SidebarMorph {
 export class SidebarSlotModel {
     // #region Static Variables
 
-    private static readonly edgeSlack = 24;
+    /** How far past the ends of an edge a pointer that left the window through it still counts as at it. */
+    public static readonly edgeSlack = 24;
     private static readonly still: SidebarPose = { x: 0, y: 0, dressing: 0, shadow: 0 };
 
     /** How far the floating card is inset from the window's edge. */
@@ -100,6 +102,9 @@ export class SidebarSlotModel {
 
     private outside = false;
 
+    /** Whether the pointer was last seen off the floating card. */
+    private isPastCard = $state(false);
+
     private resting: Point | null = null;
 
     private running: SidebarMorph | null = null;
@@ -133,25 +138,46 @@ export class SidebarSlotModel {
         return this.props.layout.sidebar.isFloating;
     }
 
+    /** Whether the sidebar is docked, or on its way there. */
+    public get docks(): boolean {
+        return this.running?.step.docks ?? this.props.layout.sidebar.isDocked;
+    }
+
+    /** Whether a drag, or a drop that settles, keeps the card out. */
     private get gestureHoldsSidebar(): boolean {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
-    /** Whether moving off the float into a guest page can put the card away. */
-    public get tracksRetreat(): boolean {
+    /** Whether a gesture or an extension's popup keeps the card out. */
+    private get holdsSidebar(): boolean {
+        return this.gestureHoldsSidebar || PointerHold.extensionPopup.isHeld;
+    }
+
+    /**
+     * Whether the pointer going past the float is worth knowing, as a page that fills the screen covers a preview too.
+     * Under an extension's popup only the first move past it is, so the card goes once the popup closes.
+     */
+    public get awaitsRetreat(): boolean {
         return (
             this.isFloating &&
             !this.morphing &&
             this.spaceHold === undefined &&
             !this.gestureHoldsSidebar &&
-            !PreviewState.shared.shown &&
+            !(PointerHold.extensionPopup.isHeld && this.isPastCard) &&
             !this.props.menuLayer.isOpen
         );
     }
 
-    /** The resize handle's center in the window. */
-    public get resizeCenter(): string {
-        return this.props.layout.sidebar.resizeCenter(this.props.layout.sidebarWidth, SidebarSlotModel.cardInset);
+    /** Whether moving off the float into a guest page can put the card away. */
+    public get tracksRetreat(): boolean {
+        return this.awaitsRetreat && !PreviewState.shared.shown;
+    }
+
+    /** Where the resize handle starts in the window. */
+    public get resizeEdge(): string {
+        const { sidebar, sidebarWidth } = this.props.layout;
+        const center = sidebar.resizeCenter(sidebarWidth, SidebarSlotModel.cardInset);
+        return `calc(${center} - ${SidebarResizeModel.hitWidth / 2}px)`;
     }
 
     /** The width over which the pointer holds the card. */
@@ -178,6 +204,11 @@ export class SidebarSlotModel {
         this.input = input;
         this.previousRevealWidth = untrack(() => this.props.appearance.current.sidebarRevealWidth);
         $effect(() => () => {
+            // A layout without a sidebar takes the slot away, and the dock it was on its way to stands.
+            if (this.running?.step.docks) {
+                this.props.layout.showSidebar(SidebarPresentation.docked);
+                this.props.layout.reserveSidebar(true);
+            }
             this.stop();
             clearTimeout(this.reveal);
             clearTimeout(this.spaceHold);
@@ -186,7 +217,7 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
+            if (!this.holdsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
                 untrack(() => this.retreat());
         });
 
@@ -196,6 +227,7 @@ export class SidebarSlotModel {
                 const moved = (event: MouseEvent): void => {
                     this.pointer = { x: event.clientX, y: event.clientY };
                     this.outside = false;
+                    this.isPastCard = this.isFloating && !this.onCard();
                     this.retreat();
                 };
                 const released = (event: PointerEvent): void => {
@@ -226,14 +258,25 @@ export class SidebarSlotModel {
                 document.addEventListener("pointerup", released, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
+                let isMoving = transport?.frame.inMoveSizeLoop ?? false;
                 const lostFocus = (): void => {
-                    if (this.isActive()) return;
+                    const wasMoving = isMoving;
+                    isMoving = transport?.frame.inMoveSizeLoop ?? false;
+                    // The window's move keeps the pointer from the card, so its end asks again.
+                    if (this.isActive() && !(wasMoving && !isMoving)) return;
                     this.outside = false;
                     this.retreat();
                 };
+                // A press on the page takes the focus and closes an open menu, so
+                // the card goes with the menu, before the press is let go.
+                const pressedPage = (): void => {
+                    if (this.props.menuLayer.isOpen) this.pointer = null;
+                };
+                window.addEventListener("blur", pressedPage, true);
                 const stopFrame = transport?.subscribeFrame(lostFocus);
                 if (!transport) window.addEventListener("blur", lostFocus);
                 return () => {
+                    window.removeEventListener("blur", pressedPage, true);
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
                     document.removeEventListener("pointerup", released, true);
@@ -288,7 +331,7 @@ export class SidebarSlotModel {
     private held(): boolean {
         const active = document.activeElement;
         return (
-            this.gestureHoldsSidebar ||
+            this.holdsSidebar ||
             PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             this.grip?.classList.contains("active") === true ||
@@ -302,9 +345,11 @@ export class SidebarSlotModel {
         if (!this.isFloating) return this.slot?.matches(":hover") === true || this.grip?.matches(":hover") === true;
         if (!this.pointer || !this.slot) return false;
         const { x, y } = this.pointer;
-        const { top, bottom } = this.slot.getBoundingClientRect();
+        const { top, bottom, width } = this.slot.getBoundingClientRect();
+        // As wide as it's drawn, which for a sidebar of icons isn't the width it keeps.
+        const region = SidebarSlotModel.cardInset + width + SidebarSlotModel.retreatMargin;
         const distance = this.props.appearance.current.sidebarOnRight ? innerWidth - x : x;
-        if (distance >= 0 && distance <= this.cardRegionWidth && y >= top && y < bottom) return true;
+        if (distance >= 0 && distance < region && y >= top && y < bottom) return true;
         const panel = document.elementFromPoint(x, y)?.closest(".site-control-panel:not([inert])") ?? null;
         return this.slot.contains(panel);
     }
@@ -494,8 +539,7 @@ export class SidebarSlotModel {
         clearTimeout(this.spaceHold);
         this.reveal = undefined;
         this.spaceHold = undefined;
-        const docks = this.running?.step.docks ?? this.props.layout.sidebar.isDocked;
-        if (docks) this.hide();
+        if (this.docks) this.hide();
         else this.dock();
     }
 

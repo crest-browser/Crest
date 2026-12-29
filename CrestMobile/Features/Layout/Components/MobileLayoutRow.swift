@@ -12,7 +12,7 @@ struct MobileLayoutRow: View {
         var pieces: [LayoutPiece]
 
         var id: UUID { pieces[0].id }
-        var holdsButtons: Bool { pieces[0].command != nil }
+        var holdsButtons: Bool { pieces[0].standsAsButton }
     }
 
     // MARK: - Static Variables
@@ -32,6 +32,7 @@ struct MobileLayoutRow: View {
     let context: MobileLayoutPieceContext
 
     @Environment(\.browserSidebarWidgetRuntime) private var widgets
+    @Environment(\.mobileCommands) private var commands
 
     // MARK: - Actions - Drawing
 
@@ -46,6 +47,7 @@ struct MobileLayoutRow: View {
                     ForEach(runs) { run in
                         view(of: run)
                             .layoutValue(key: BrowserLayoutRowFit.PieceID.self, value: run.id)
+                            .layoutValue(key: BrowserLayoutRowFit.WholeWidth.self, value: wholeWidth(of: run.pieces[0]))
                     }
                 }
                 if !inMore.isEmpty {
@@ -78,7 +80,7 @@ struct MobileLayoutRow: View {
     private var runs: [Run] {
         pieces.reduce(into: []) { runs, piece in
             guard !isEmpty(piece) else { return }
-            if piece.command != nil, runs.last?.holdsButtons == true {
+            if piece.standsAsButton, runs.last?.holdsButtons == true {
                 runs[runs.count - 1].pieces.append(piece)
             } else {
                 runs.append(Run(pieces: [piece]))
@@ -86,10 +88,21 @@ struct MobileLayoutRow: View {
         }
     }
 
+    /// The width a piece that folds into a button needs to show whole, or zero
+    /// for any other.
+    private func wholeWidth(of piece: LayoutPiece) -> CGFloat {
+        switch MobileLayoutPieceRole(piece) {
+        case .spaces: MobileLayoutSpaces.fullWidth(in: context.browser)
+        case .nowPlaying: MobileLayoutNowPlaying.fullWidth
+        default: 0
+        }
+    }
+
     /// Whether the piece has nothing to show, so it takes no room either: no
-    /// pinned tabs, or nothing that plays. The editor shows every piece.
+    /// pinned tabs, no button of a group, or nothing that plays. The editor shows every piece.
     private func isEmpty(_ piece: LayoutPiece) -> Bool {
         guard !context.isArranging else { return false }
+        if piece.isGroup { return context.shownButtons(of: piece, commands: commands).isEmpty }
         if piece.kind == .pinnedTabs { return context.shownSpace?.shownPins.isEmpty != false }
         guard piece.kind == .widgets else { return false }
         return MobileLayoutNowPlaying.instance(of: widgets, isPrivateBrowsing: context.browser.isPrivateBrowsing)

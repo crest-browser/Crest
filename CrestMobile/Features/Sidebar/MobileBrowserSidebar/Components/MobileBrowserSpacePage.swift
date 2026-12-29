@@ -17,21 +17,18 @@ struct MobileBrowserSpacePage: View {
     let tabPromotionNamespace: Namespace.ID
     let selectTab: (UUID) -> Void
     let openNewTab: () -> Void
-    let showHistory: () -> Void
     let showPasswords: () -> Void
-    let showSettings: () -> Void
-    let closePrivateBrowsing: () -> Void
     let compactPageIsFullyPresented: Bool
     /// Whether the person sees this sidebar's tab list now, for the list to
     /// follow the selected tab only then. The strip also builds the Spaces on
     /// either side, whose lists are not the one the window shows.
     let listIsOnScreen: Bool
 
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mobileSideArrangement) private var arrangement
     @Environment(\.mobileFoldShowsCards) private var foldShowsCards
+    @Environment(\.browserSpaceContentIsLocked) private var isLocked
     /// Keeps the list with the shown tab, and moves the Space's selection
     /// between its rows, its pinned tabs and the list's edge.
     @State private var follower = MobileSidebarListFollower()
@@ -94,26 +91,30 @@ struct MobileBrowserSpacePage: View {
     @ViewBuilder private func lines(_ listContext: BrowserSidebarListContext) -> some View {
         if let arrangement {
             let lines = arrangement.bodyLines
-            if !isArranging, let list = lines.firstIndex(where: \.holdsOpenTabs) {
+            if !isArranging, let list = lines.firstIndex(where: \.holdsOpenTabs),
+                lines[list].line.isWhole(of: arrangement.grid.count)
+            {
                 tabList(listContext)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         VStack(spacing: 0) {
-                            ForEach(lines[..<list]) { line($0.item, of: arrangement, in: listContext) }
+                            ForEach(lines[..<list]) { line($0.line, of: arrangement, in: listContext) }
                             header(listContext)
                                 .modifier(MobileSaveDropPlace(space: space))
                                 .modifier(MobileListHeadBlur(isOverRows: listRunsUnderHead))
                         }
                         .modifier(MobileListCover())
+                        .lockedSpaceAccessibility(isLocked)
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         VStack(spacing: 0) {
-                            ForEach(lines[(list + 1)...]) { line($0.item, of: arrangement, in: listContext) }
+                            ForEach(lines[(list + 1)...]) { line($0.line, of: arrangement, in: listContext) }
                         }
                         .modifier(MobileListCover())
+                        .lockedSpaceAccessibility(isLocked)
                     }
             } else {
                 VStack(spacing: isArranging ? MobileLayoutSideLines.lineSpacing : 0) {
-                    ForEach(lines) { line($0.item, of: arrangement, in: listContext) }
+                    ForEach(lines) { line($0.line, of: arrangement, in: listContext) }
                     // The list fills its side. One without it keeps its lines
                     // at the top.
                     if !arrangement.holdsOpenTabs { Spacer(minLength: 0) }
@@ -129,15 +130,26 @@ struct MobileBrowserSpacePage: View {
                             .modifier(MobileListHeadBlur(isOverRows: listRunsUnderHead))
                     }
                     .modifier(MobileListCover())
+                    .lockedSpaceAccessibility(isLocked)
                 }
         }
     }
 
-    /// One line of a layout of the window's own that pages with the Space: its
-    /// tabs, its pinned tabs, or what else a person stood between them.
-    @ViewBuilder
+    /// One line of a layout of the window's own that pages with the Space.
     private func line(
-        _ item: LayoutItem, of arrangement: MobileSideArrangement, in listContext: BrowserSidebarListContext
+        _ line: BrowserLayoutLine, of arrangement: MobileSideArrangement, in listContext: BrowserSidebarListContext
+    ) -> some View {
+        MobileLayoutLineView(
+            line: line, isRail: false, grid: arrangement.grid, context: arrangement.pieces
+        ) { itemView($0, sharesLine: line.places.count > 1, of: arrangement, in: listContext) }
+    }
+
+    /// What stands on such a line: the Space's tabs, its pinned tabs, or what
+    /// else a person stood between them.
+    @ViewBuilder
+    private func itemView(
+        _ item: LayoutItem, sharesLine isShared: Bool, of arrangement: MobileSideArrangement,
+        in listContext: BrowserSidebarListContext
     ) -> some View {
         let editing = arrangement.pieces.model.windowLayout.editing
         if let piece = item.pieces.first(where: { $0.kind == .openTabs }) {
@@ -149,13 +161,20 @@ struct MobileBrowserSpacePage: View {
             .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
             .padding(.horizontal, wellInset)
         } else if case .layoutPiece(let piece) = item, piece.kind == .pinnedTabs {
+            let rows = arrangement.pieces.sizing(of: piece)?.tileRows
             Group {
-                // The editor keeps a place for them while a Space has none.
-                if space.shownPins.isEmpty, isArranging {
+                // The editor keeps a place for them while a Space has none,
+                // or as many as a person made room for.
+                if space.shownPins.isEmpty, isArranging, rows == nil {
                     MobileLayoutStandIn(piece: piece)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    pinnedTabs(listContext)
+                    pinnedTabs(
+                        listContext, inset: isArranging && isShared ? MobileLayoutSideLines.sharedWellInset : nil
+                    )
+                    .environment(
+                        \.browserPinnedTabArrangement,
+                        BrowserPinnedTabArrangement(holds: rows, showsPlaces: isArranging))
                 }
             }
             .modifier(MobileLayoutPieceEditing(piece: piece, session: editing, space: space))
@@ -166,7 +185,9 @@ struct MobileBrowserSpacePage: View {
         }
     }
 
-    private func pinnedTabs(_ listContext: BrowserSidebarListContext) -> some View {
+    /// The Space's pinned tabs, `inset` off either side, or as far as the
+    /// sidebar's layers stand.
+    private func pinnedTabs(_ listContext: BrowserSidebarListContext, inset: CGFloat? = nil) -> some View {
         let (sharesPinsBefore, sharesPinsAfter) = (sharesPins(with: -1), sharesPins(with: 1))
         let layoutDirection = layoutDirection
         // The bounded pinned grid keeps its intrinsic height. Compressing
@@ -175,7 +196,7 @@ struct MobileBrowserSpacePage: View {
         return BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+            .padding(.horizontal, inset ?? BrowserSidebarMetrics.layerInset)
             .padding(.vertical, 10)
             // The pinned tabs a neighbouring Space shows too stay still
             // while the strip pages to it, and one of the two draws them.
@@ -199,6 +220,7 @@ struct MobileBrowserSpacePage: View {
             context: listContext,
             follower: follower,
             listIsOnScreen: listIsOnScreen,
+            endsWithSection: isArranging,
             openNewTab: openNewTab,
             runsUnderHead: $listRunsUnderHead
         ) {
@@ -212,27 +234,10 @@ struct MobileBrowserSpacePage: View {
     private func header(_ listContext: BrowserSidebarListContext) -> some View {
         BrowserSpaceHeader(
             space: space,
-            isPrivateBrowsing: browser.isPrivateBrowsing,
             isSavedTabsExpanded: savedTabsExpansionBinding,
             capabilities: capabilities,
-            actions: BrowserSpaceHeaderActions(
-                openNewTab: openNewTab,
-                reopenClosedTab: { if let tabID = tabActions.reopenClosedTab() { selectTab(tabID) } },
-                canReopenClosedTab: { tabActions.canReopenClosedTab },
-                selectTabs: capabilities.picksByTapping ? { selectTabs() } : nil,
-                openNewWindow: { openWindow(value: MobileWindowRequest()) },
-                createFolder: beginCreatingFolder,
-                collapseAllFolders: { _ = tabActions.collapseAllFolders() },
-                canCollapseAllFolders: { tabActions.canCollapseAllFolders },
-                tidyOpenTabs: { tabActions.startTidying() },
-                canTidyOpenTabs: { tabActions.canTidy },
-                showHistory: showHistory,
-                showPasswords: showPasswords,
-                closePrivateBrowsing: closePrivateBrowsing,
-                showSettings: showSettings,
-                clearOtherTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: true) },
-                clearAllTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: false) }
-            ),
+            tabActions: tabActions,
+            showPasswords: showPasswords,
             picking: picking(listContext)
         )
     }
@@ -267,23 +272,6 @@ struct MobileBrowserSpacePage: View {
     private func openNewTabIfAvailable() {
         guard isCurrentAndUnlocked else { return }
         openNewTab()
-    }
-
-    private func beginCreatingFolder() {
-        guard isCurrentAndUnlocked,
-            let folderID = browser.addFolder(matching: assignment)
-        else { return }
-        browser.setSavedTabsExpanded(true, matching: assignment)
-        sidebarInteraction.editingFolderRequest = BrowserFolderRuntimeAssignment(
-            folderID: folderID,
-            spaceID: assignment.spaceID,
-            profileID: assignment.profileID
-        )
-    }
-
-    private func selectTabs() {
-        guard isCurrentAndUnlocked else { return }
-        BrowserSidebarPicks.begin(in: browser)
     }
 
     /// What the header says and does while this Space's rows are picked, or nil

@@ -13,12 +13,14 @@
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
     import { NoticesModel } from "../shell/NoticesModel.svelte";
+    import PagePermission from "../shell/prompts/PagePermission.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
     import { SurfaceFocus } from "../shell/SurfaceFocus";
     import WindowControls from "../shell/WindowControls.svelte";
+    import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { QuickWindowModel } from "./QuickWindowModel.svelte";
@@ -130,7 +132,17 @@
         <WindowControls shell={model.shell} />
     </header>
     <div class="quick-page" bind:this={model.pageHost}>
-        {#if model.pageId}
+        {#if model.isLocked && space}
+            <SpaceAccessView
+                {session}
+                menus={model.menus}
+                {space}
+                spaces={[]}
+                passive={false}
+                overlay
+                onUnlock={() => void model.unlock()}
+            />
+        {:else if model.pageId}
             {#key model.pageId}
                 <DeveloperPage
                     {session}
@@ -148,7 +160,10 @@
                 </DeveloperPage>
             {/key}
         {/if}
-        {#if model.still.image}
+        {#if model.pageId && !model.isLocked}
+            <PagePermission {session} pageId={model.pageId} isCovered={Boolean(palette)} />
+        {/if}
+        {#if model.still.image && !model.isLocked}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />
         {/if}
         {#if model.shareSources.offer}
@@ -280,6 +295,11 @@
             outline: var(--keyboard-focus-width) solid Highlight;
             outline-offset: calc(-1 * var(--keyboard-focus-width));
         }
+    }
+
+    /* A locked Space's window has no page for its lock screen to lie over. */
+    .quick-page :global(.space-access.overlay) {
+        background: linear-gradient(var(--access-tint), var(--access-tint)), var(--access-surface);
     }
 
     .quick-still {

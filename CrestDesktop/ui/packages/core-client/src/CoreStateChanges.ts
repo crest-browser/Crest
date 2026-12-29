@@ -58,6 +58,7 @@ import {
     type TabsChanged,
     type TabState,
     type TransientPageClosed,
+    type TransientPageIconFound,
     type TransientPagePromoted,
     type WebsiteDataRead,
     type WindowChanged,
@@ -341,7 +342,13 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.pages.delete(change.pageId);
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
+        this.state.transientPageIcons.delete(change.pageId);
         this.state.promotedTransientPages.delete(change.pageId);
+    }
+
+    /** Records that the engine holds an icon, or a sharper one, for a transient page. */
+    public transientPageIconFound(change: TransientPageIconFound): void {
+        this.state.transientPageIcons.set(change.pageId, (this.state.transientPageIcons.get(change.pageId) ?? 0) + 1);
     }
 
     /** Records a transient page closed by its page or engine. */
@@ -511,9 +518,10 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         application.updatesReadModel = false;
     }
 
-    /** The Mac's window layout, which the desktop shell does not draw yet. */
-    public deviceLayoutChanged(_change: DeviceLayoutChanged, application: ChangeApplication): void {
-        application.updatesReadModel = false;
+    /** Replaces the window layout of this device, and what its history holds. */
+    public deviceLayoutChanged(change: DeviceLayoutChanged): void {
+        this.state.deviceLayout = change.layout;
+        this.state.layoutHistory = change.history;
     }
 
     /** Replaces the list of sites with ad blocking turned off. */
@@ -559,6 +567,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public agentSessionsChanged(): void {}
     public closePageAsked(): void {}
     public closeReady(): void {}
+    public cloudArrivalsTaken(): void {}
     public cloudMergeBegan(): void {}
     public cloudSyncAdvanced(): void {}
     public cloudTransportChanged(): void {}
@@ -574,6 +583,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public offeredPageAdopted(): void {}
     public pageRehosted(): void {}
     public pageUnloaded(): void {}
+    /** Windows has no other engine to offer, so this never arrives there. */
+    public protectedMediaOffered(): void {}
     /** The window hears this through `CoreState.subscribe` and posts a notice for its shown page. */
     public protectedMediaUnplayable(): void {}
     public quitWithDownloadsAsked(): void {}

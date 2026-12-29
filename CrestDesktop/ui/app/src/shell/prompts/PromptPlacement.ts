@@ -36,7 +36,7 @@ export interface PromptPlaceLists {
  * what draws it, so a kind the core gains fails to compile until it is
  * shown. A question with buttons, a script's text field and a sign-in go to
  * the window's question sheet; a permission request to its page's Site
- * Controls; a file's destination to the shell's chooser; an extension's
+ * Controls, or over the page itself where it has none; a file's destination to the shell's chooser; an extension's
  * consent to its install review.
  */
 export class PromptPlacement implements PromptSurfacePerformer {

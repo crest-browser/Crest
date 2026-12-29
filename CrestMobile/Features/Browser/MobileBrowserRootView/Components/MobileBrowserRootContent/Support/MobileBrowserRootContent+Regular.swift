@@ -6,7 +6,7 @@ extension MobileBrowserRootContent {
     /// The browser in a wide window: the sidebar beside its page, as `layout`
     /// stands them.
     func regularSurface(
-        _ layout: MobileRegularWindowLayout, _ commandContext: MobileBrowserCommandContext
+        _ layout: MobileRegularWindowLayout, _ commands: MobileCommandActions
     ) -> some View {
         let pieces = layoutPieces
         let sidebarIsDocked = layout.docksSidebar(at: navigation.visibleRegularSidebarPresentation)
@@ -22,7 +22,8 @@ extension MobileBrowserRootContent {
             space: browser.shownSpace,
             spaces: browser.availableSpaces,
             showSidebar: showRegularSidebar,
-            restoreSidebar: restoreRegularSidebar,
+            // The layout editor has a button of its own for the sidebar.
+            restoreSidebar: model.windowLayout.editing.isActive ? nil : restoreRegularSidebar,
             commitSidebarWidth: commitRegularSidebarWidth,
             sidebarTakesTyping: sidebarInteraction.takesTyping,
             pageStaysForKeyboard: pageStaysForKeyboard,
@@ -51,7 +52,6 @@ extension MobileBrowserRootContent {
                 compactPageIsFullyPresented: false,
                 listIsOnScreen: navigation.regularSidebarIsPresented && layout.hasSidebar,
                 togglePrivateBrowsing: togglePrivateBrowsing,
-                closePrivateBrowsing: closePrivateBrowsing,
                 toggleSidebar: toggleRegularSidebar,
                 showsSidebarToggle: true,
                 sidebarIsPresented:
@@ -89,7 +89,7 @@ extension MobileBrowserRootContent {
             ) {
                 regularPageSurface(
                     adjoinsSidebar: sidebarStandsBesidePage,
-                    commands: commandContext.paletteRegistry(shortcuts: shownShortcuts)
+                    commands: commands.paletteRegistry(shortcuts: shownShortcuts)
                 )
                 // A Quick Window has the page's place, so the page under
                 // it gives up the keyboard.
@@ -101,7 +101,9 @@ extension MobileBrowserRootContent {
                 .overlay {
                     MobileTransientBrowsingOverlay(
                         browser: browser, pages: pages, coordinator: transientBrowsing,
-                        spaceAccess: spaceAccess, didPromote: model.activateSelectedTab)
+                        spaceAccess: spaceAccess, didPromote: model.activateSelectedTab
+                    )
+                    .clearsWindowButtons()
                 }
                 .clipped()
                 .environment(\.browserSettingsUsesLiveSidebar, sidebarIsDocked)
@@ -132,8 +134,12 @@ extension MobileBrowserRootContent {
             if previous != half { sidebarInteraction.cancel() }
         }
         .onChange(of: model.windowLayout.editing.isActive) { _, isEditing in
-            navigation.docksSidebarWhileEditing = isEditing
+            navigation.sidebarWhileEditing = isEditing ? .docked : nil
             if isEditing { clearPageForEditor() }
+        }
+        .onChange(of: model.windowLayout.editing.hidesSidebar) { _, hidesSidebar in
+            guard model.windowLayout.editing.isActive else { return }
+            navigation.sidebarWhileEditing = hidesSidebar ? .collapsed : .docked
         }
         // The width a drag in the editor came to rest at is the window's own,
         // as one the sidebar's edge was dragged to is.
@@ -176,7 +182,13 @@ extension MobileBrowserRootContent {
     /// cover. Anything else, such as the Start Page, stands clear of the
     /// keyboard, and so does a split that shows Settings or another tab Crest
     /// draws itself, which can't scroll out from under it.
+    ///
+    /// A window that isn't active moves for no keyboard. The system hides the
+    /// keyboard as Crest leaves and counts it again just before it takes the
+    /// picture of the window it shows as Crest comes back, which would catch
+    /// the page part-way through a move.
     private var pageStaysForKeyboard: Bool {
+        if scenePhase != .active { return true }
         guard !Self.isPhone, !transientBrowsing.coversShownPage(in: browser) else { return false }
         let cards = browser.shownCards
         guard cards.count > 1 else {
@@ -206,29 +218,15 @@ extension MobileBrowserRootContent {
             tabPromotionNamespace: tabPromotionNamespace,
             commandPaletteHandoff: commandPaletteHandoff,
             libraryIsOpen: navigation.utilityPresentation.surface != nil || presentedListSheet != nil,
-            toggleLibrary: toggleRegularLibrary,
+            toggleLibrary: { toggleList(.library) },
             openLibraryList: { presentation.presentList($0, in: self) },
             openLocation: openLocation,
             submitAddress: submitAddress,
             openNewTab: beginNewTab,
             selectTab: selectTab,
             reopenClosedTab: reopenClosedTab,
-            selectSpace: { _ = model.selectSpaceFromCommand($0, beforeSynchronization: dismissAddressFocus) },
-            toggleSidebar: toggleRegularSidebar,
-            togglePrivateBrowsing: togglePrivateBrowsing
+            selectSpace: { model.selectSpace($0, beforeSynchronization: prepareForSpaceSwitch) }
         )
-    }
-
-    /// Opens the Library on all it keeps, or puts it away, down the sidebar or
-    /// in the sheet a window without one shows it in.
-    private func toggleRegularLibrary() {
-        if presentedListSheet != nil {
-            presentedListSheet = nil
-        } else if navigation.utilityPresentation.surface != nil {
-            navigation.utilityPresentation.dismiss()
-        } else {
-            presentation.presentList(.library, in: self)
-        }
     }
 
     // MARK: - Actions - Page

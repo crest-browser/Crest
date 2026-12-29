@@ -1656,6 +1656,9 @@
     "Address Only" : {
 
     },
+    "Address Palette" : {
+
+    },
     "Address Saved" : {
 
     },
@@ -1790,6 +1793,9 @@
 
     },
     "Agents can’t use Crest on this device." : {
+
+    },
+    "Agents can’t use that command." : {
 
     },
     "Agents never reach into a private window." : {
@@ -2483,16 +2489,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رجوع"
-          }
-        }
-      }
-    },
-    "Back (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رجوع (السهم)"
           }
         }
       }
@@ -3623,6 +3619,9 @@
     "Close Tabs" : {
 
     },
+    "Close the extension first." : {
+
+    },
     "Close Window" : {
       "localizations" : {
         "ar" : {
@@ -3779,6 +3778,9 @@
 
     },
     "Combine in Split View" : {
+
+    },
+    "Comes down as the window’s top border grows over the page." : {
 
     },
     "Comfortable" : {
@@ -4642,6 +4644,9 @@
 
     },
     "Crest Menu" : {
+
+    },
+    "Crest needs %@ of free disk space to open your library in this version. Free some space, then retry." : {
 
     },
     "Crest needs at least one Space." : {
@@ -6890,16 +6895,6 @@
         }
       }
     },
-    "Forward (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقدم (السهم)"
-          }
-        }
-      }
-    },
     "forward delete" : {
       "localizations" : {
         "ar" : {
@@ -6988,9 +6983,6 @@
           }
         }
       }
-    },
-    "Give the shape an edge to color it" : {
-
     },
     "Glow" : {
 
@@ -7875,6 +7867,16 @@
         }
       }
     },
+    "It uses it from “%@” in the %@ Space." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It uses it from “%1$@” in the %2$@ Space."
+          }
+        }
+      }
+    },
     "Its content is still saved. Update Crest to open it." : {
 
     },
@@ -8193,6 +8195,16 @@
     },
     "Let agents run scripts in pages" : {
 
+    },
+    "Let “%@” use “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let “%1$@” use “%2$@”?"
+          }
+        }
+      }
     },
     "Letter style" : {
 
@@ -8699,9 +8711,6 @@
     "Move" : {
       "comment" : "A button whose menu moves the selected tabs to another Space."
     },
-    "Move Back" : {
-
-    },
     "Move Bar to Bottom" : {
 
     },
@@ -9130,16 +9139,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "علامة التبويب التالية"
-          }
-        }
-      }
-    },
-    "Next Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب التالية (القوس)"
           }
         }
       }
@@ -9987,9 +9986,6 @@
 
     },
     "Opened a window" : {
-
-    },
-    "Opened in %@ for protected video" : {
 
     },
     "Opened in Background Tab" : {
@@ -10953,6 +10949,9 @@
     "Preparing Update" : {
 
     },
+    "Preparing your library…" : {
+
+    },
     "Preparing…" : {
       "localizations" : {
         "ar" : {
@@ -11069,16 +11068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "علامة التبويب السابقة"
-          }
-        }
-      }
-    },
-    "Previous Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب السابقة (القوس)"
           }
         }
       }
@@ -11205,6 +11194,16 @@
     },
     "Profiles, bookmarks, open tabs, and passwords" : {
       "comment" : "What importing from another browser brings. Keep product names as they are."
+    },
+    "Protected video on %@ needs %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Protected video on %1$@ needs %2$@"
+          }
+        }
+      }
     },
     "Protected video, with WebKit fallback" : {
 
@@ -11918,6 +11917,9 @@
           }
         }
       }
+    },
+    "Reopen tabs from last time" : {
+
     },
     "Repeat While Held" : {
 
@@ -13995,6 +13997,9 @@
     "Some of this browsing session can’t be synced." : {
 
     },
+    "Some of your library was damaged, so Crest restored an earlier copy of it" : {
+
+    },
     "Some sites may be missing." : {
 
     },
@@ -15125,6 +15130,9 @@
     "That tab isn’t one agents may use." : {
 
     },
+    "That’s as many buttons as fit in a sidebar’s row." : {
+
+    },
     "That’s as many pieces as fit there." : {
 
     },
@@ -15329,6 +15337,9 @@
 
     },
     "The PDF couldn’t be read." : {
+
+    },
+    "The person hasn’t agreed to this command." : {
 
     },
     "The person hasn’t allowed this agent to use Crest." : {
@@ -16009,6 +16020,9 @@
 
     },
     "This website doesn’t use an encrypted connection." : {
+
+    },
+    "This window has no room for page toolbars." : {
 
     },
     "Those tabs are no longer in the Archive." : {
@@ -17010,6 +17024,9 @@
 
     },
     "used %@" : {
+
+    },
+    "Used a command" : {
 
     },
     "Used by %@" : {

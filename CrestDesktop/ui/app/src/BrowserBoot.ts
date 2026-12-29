@@ -1,5 +1,6 @@
 import {
     AdoptDeviceAppearance,
+    AdoptDeviceLayout,
     type AppConfiguration,
     CatchUp,
     DevicePlatform,
@@ -23,6 +24,7 @@ import { AnswerRefreshCheck } from "./core/AnswerRefreshCheck";
 import { HeldAnswer } from "./core/HeldAnswer.svelte";
 import { OpenedWorkspace } from "./core/OpenedWorkspace";
 import { ReadingDirection } from "./core/ReadingDirection";
+import type { LibraryPreparation } from "./recovery/LibraryPreparation.svelte";
 import { type HeldLaunch, Session, type SessionCatalogs } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
@@ -45,7 +47,19 @@ export class BrowserBoot {
         importNames: null,
         languages: [navigator.language],
         filterResourcesUrl: null,
+        opensSeveralWindows: true,
     };
+
+    private readonly preparation: LibraryPreparation;
+
+    // #endregion
+
+    // #region Constructors
+
+    /** A start that has `preparation` say the library is being prepared if the core takes long to open it. */
+    public constructor(preparation: LibraryPreparation) {
+        this.preparation = preparation;
+    }
 
     // #endregion
 
@@ -82,7 +96,7 @@ export class BrowserBoot {
      * Setup is held before the core's window would open.
      */
     private async open(host: BootHost): Promise<Session | null> {
-        const core = await host.startCore(this.configuration);
+        const core = await this.preparation.during(() => host.startCore(this.configuration));
         const openedWorkspaceId = await this.openWorkspace(host, core);
         const appearance = await this.adoptAppearance(core);
         // The default ← and → keys go the way the window reads.
@@ -139,6 +153,7 @@ export class BrowserBoot {
     /** Carries any legacy desktop appearance keys once and receives the device's appearance from the core. */
     private async adoptAppearance(core: CrestCore): Promise<WindowAppearance> {
         await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));
+        await core.send(AdoptDeviceLayout());
         return new WindowAppearance(core);
     }
 

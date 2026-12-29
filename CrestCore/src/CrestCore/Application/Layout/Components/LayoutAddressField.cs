@@ -13,6 +13,10 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
     /// The most buttons a field holds.
     public const int MostHeld = 6;
 
+    /// The fewest cells it takes across a bar where a person sizes it by touch,
+    /// each a button wide.
+    private const int LeastTouchCells = 3;
+
     #endregion
 
     #region Variables
@@ -29,6 +33,9 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
             ? null : new(LayoutFixedIds.Asking(Piece.Id), BrowserCommand.ShowSiteControls, Leads: false, ShowsOnHover: false);
 
     private bool HoldsSiteControls => Held.Any(held => held.Command.Button?.View.AsksForSite == true);
+
+    /// By touch its cells are wider, so it goes down to fewer.
+    public override LayoutSpan? AcrossSpan => Piece.IsSized && Kind.Bar is { } bar ? bar with { Minimum = LeastTouchCells } : Kind.Bar;
 
     /// The least width, widened for each button it holds in view beyond the
     /// first, in whole designed columns.
@@ -135,14 +142,19 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         // Only a field along the window's top or bottom has room for the
         // palette beside it.
         if (piece.StandsInBar) {
-            var atField = AppearanceSwitch.OpensNewTabAtField;
-            yield return new(LayoutPieceSetting.NewTabPalette, new LayoutChoiceControl([
-                new(new SettingsLabelText(SettingsLabel.Centered), !atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: false)]),
-                new(new SettingsLabelText(SettingsLabel.AtTheField), atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: true)])
-            ]));
+            yield return PalettePlace(LayoutPieceSetting.NewTabPalette, piece, AppearanceSwitch.OpensNewTabAtField, centers: false);
+            yield return PalettePlace(LayoutPieceSetting.AddressPalette, piece, AppearanceSwitch.OpensAddressCentered, centers: true);
         }
         yield return piece.Switch(LayoutPieceSetting.TintsPalette, AppearanceSwitch.TintsPaletteWithSpaceAccent);
     }
+
+    /// Where a palette opens: over the window's middle or at the field,
+    /// `choice` standing for the middle where it `centers`.
+    private static LayoutPieceRow PalettePlace(LayoutPieceSetting setting, DescribedPiece piece, AppearanceSwitch choice, bool centers) =>
+        new(setting, new LayoutChoiceControl([
+            new(new SettingsLabelText(SettingsLabel.Centered), choice.IsOn(piece.Appearance) == centers, [new SetAppearanceSwitch(choice, centers)]),
+            new(new SettingsLabelText(SettingsLabel.AtTheField), choice.IsOn(piece.Appearance) != centers, [new SetAppearanceSwitch(choice, !centers)])
+        ]));
 
     private LayoutFieldButtonsControl HeldAt(bool leads) => new(leads, [.. Held.Where(held => held.Leads == leads)]);
 

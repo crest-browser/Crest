@@ -51,13 +51,6 @@ extension BrowserMacApplication {
         return true
     }
 
-    func openSettings(in window: UUID) {
-        guard let host = hostWindow(window) else { return }
-        uncover(host)
-        host.browser.openSettings()
-        host.pages.select()
-    }
-
     /// Opens Settings on the Extensions pane for `space`.
     func openExtensionSettings(for space: BrowserSpaceRuntimeAssignment, in window: UUID) {
         openSettings(.extensions, for: space, in: window)
@@ -106,12 +99,6 @@ extension BrowserMacApplication {
         }
     }
 
-    func openGettingStarted(in window: UUID) {
-        guard let host = hostWindow(window) else { return }
-        host.browser.openGettingStarted()
-        host.pages.select()
-    }
-
     // MARK: - Actions - Lifecycle
 
     /// Returns once every edit the app accepted is on disk and staged for
@@ -127,6 +114,8 @@ extension BrowserMacApplication {
         await BrowserPersistenceFlush().run { [browser] in
             await browser.flushPendingSyncPersistenceUntilSettled()
             for pool in pools { await pool.flushPendingTabStateWrites() }
+            // The process ends without closing the core.
+            _ = try? browser.core.send(LeaveLibrary())
         }
     }
 

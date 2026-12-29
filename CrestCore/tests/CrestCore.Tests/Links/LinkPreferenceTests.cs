@@ -97,7 +97,7 @@ public sealed class LinkPreferenceTests {
         }
 
         // A release without the toggle writes the base table alone.
-        using (var olderStore = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite))
+        using (var olderStore = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite))
             olderStore.Execute("UPDATE device_link_route SET pattern = 'changed.example' WHERE pattern = 'old.example'");
 
         var (relaunched, _, _) = DeviceApp(directory);
@@ -234,6 +234,54 @@ public sealed class LinkPreferenceTests {
         app.Send(new LockSpace(locked));
         app.Send(new SetSpaceAccess(workspace, open, SpaceAccessPolicy.DeviceOwnerAuthentication));
         Assert.Equal(new ExternalLinkPlacement(null, false, false, null, false), Route("https://example.com/a"));
+    }
+
+    /// With one window per Space, a link meant for a Space opens in the window
+    /// that shows it, even behind another window, and only a link for a Space
+    /// no window shows takes the frontmost.
+    [Fact]
+    public void ALinkFromAnotherAppOpensInTheWindowThatShowsItsSpace() {
+        var session = GuardedSession(withOpenSecondSpace: true);
+        var (app, _, _, workspace, front) = PageHost(session);
+        using var disposal = app;
+        var mine = Identity(session).Space;
+        var agents = SpaceId(session["spaces"]![1]!);
+        TestGrants.Unlock(app.Send, workspace, mine);
+        app.Send(new ShowSpace(front, agents));
+        var behind = Guid.NewGuid();
+        app.Send(new OpenWindow(behind, workspace, Saved: false, null, mine, [], RestoresTabs: true));
+        ExternalLinkPlacement Route() => app.Query(new RouteExternalLink([front, behind], "https://example.org/"));
+
+        app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.ChosenSpace, mine));
+        Assert.Equal(new ExternalLinkPlacement(mine, false, false, behind, false), Route());
+        app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.MostRecentSpace, SpaceId: null));
+        Assert.Equal(new ExternalLinkPlacement(agents, false, false, front, false), Route());
+        app.Send(new ShowSpace(behind, agents));
+        app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.ChosenSpace, mine));
+        Assert.Equal(new ExternalLinkPlacement(mine, false, false, front, false), Route());
+    }
+
+    [Fact]
+    public void AKeptPageGoesToAWindowThatIsStillOpenOrToOneThatOpens() {
+        var session = GuardedSession(withOpenSecondSpace: true);
+        var (app, _, _, workspace, from) = PageHost(session);
+        using var disposal = app;
+        var mine = Identity(session).Space;
+        var agents = SpaceId(session["spaces"]![1]!);
+        TestGrants.Unlock(app.Send, workspace, mine);
+        app.Send(new ShowSpace(from, agents));
+        var other = Guid.NewGuid();
+        app.Send(new OpenWindow(other, workspace, Saved: false, null, agents, [], RestoresTabs: true));
+        ReopenedWindow Window(params Guid[] stacked) => app.Query(new WindowForKeptPage(mine, from, stacked));
+
+        Assert.Equal(new ReopenedWindow(from, OpensWindow: false), Window(other, from));
+        app.Send(new ShowSpace(other, mine));
+        Assert.Equal(new ReopenedWindow(other, OpensWindow: false), Window(from, other));
+        app.Send(new ShowSpace(other, agents));
+        app.Send(new CloseWindow(from));
+        Assert.Equal(new ReopenedWindow(other, OpensWindow: false), Window(other));
+        app.Send(new CloseWindow(other));
+        Assert.True(Window().OpensWindow);
     }
 
     [Fact]

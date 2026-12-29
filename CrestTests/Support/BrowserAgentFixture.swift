@@ -10,15 +10,17 @@ final class BrowserAgentFixture {
     // MARK: - Types
 
     /// Answers for the person: allows every agent, lets it delete history
-    /// while `deletesHistory` and open windows as `windows` says, keeping
-    /// each deletion and window it was asked about.
+    /// while `deletesHistory`, use commands that ask while `usesCommands` and
+    /// open windows as `windows` says, keeping each one it was asked about.
     final class Answers: BrowserAgentAsking {
         // MARK: - Variables
 
         var deletesHistory = true
+        var usesCommands = true
         var windows = BrowserAgentAnswer.once
         private(set) var deletions: [BrowserAgentHistoryDeletion] = []
         private(set) var openings: [BrowserAgentWindowOpening] = []
+        private(set) var commands: [BrowserAgentCommandUse] = []
 
         // MARK: - Actions - Questions
 
@@ -41,6 +43,11 @@ final class BrowserAgentFixture {
             openings.append(opening)
             return windows
         }
+
+        func approveCommand(_ use: BrowserAgentCommandUse, dismissal: BrowserPromptDismissal?) async -> Bool {
+            commands.append(use)
+            return usesCommands
+        }
     }
 
     // MARK: - Variables
@@ -58,7 +65,7 @@ final class BrowserAgentFixture {
     // MARK: - Initializers
 
     init() throws {
-        application = try BrowserMacApplication()
+        application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
         windows = BrowserMacWindows(application: application, engineHost: host)
         agents = BrowserMacAgents(
             application: application, windows: windows, approvals: BrowserAgentApprovals(asking: answers))

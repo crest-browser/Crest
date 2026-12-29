@@ -40,6 +40,7 @@ When the program is a general interpreter, such as node or python, allowing it c
 - **Settings > Agents** lists the agents connected now, with what each did lately, such as the tabs it opened and closed. Choose **Disconnect** to end one's connection.
 - Choose **Stop All Agents** in the Crest menu, or in **Settings > Agents**, to disconnect every agent and keep agents out of the tabs they used until Crest quits.
 - Before an agent deletes history, Crest asks you, naming the agent, the address and the Space.
+- An agent can run many of Crest's own commands on a tab it uses, such as pinning or duplicating it. Crest asks you first, every time, before one that clears or closes a lot, and never lets an agent run commands that are only yours.
 - Turning agents off disconnects every agent.
 
 ## What agents can reach
@@ -48,7 +49,7 @@ When the program is a general interpreter, such as node or python, allowing it c
 - Never into a private window, even one an agent opened for you, and never Crest's own pages, such as Settings, a browser or extension page, or a file. An agent opens an address in a private window only when it opens a new one.
 - History only in the Spaces you turned on, never private history.
 - Only `http` and `https` pages, and blank ones.
-- Not your saved passwords. Crest's password and autofill suggestions open and fill only for your own clicks and keys, never an agent's. A password field's value is left out of what agents read, cookies and sign-in headers are hidden in the requests they read, and request and response bodies are never shown.
+- Not your saved passwords. Crest's password and autofill suggestions open and fill only for your own clicks and keys, never an agent's. A password field's value is left out of what agents read, the requests they read show only standard headers, without cookies or a redirect's `#` part, and request and response bodies are never shown.
 - Scripts in a page's own world only when you turn on **Let agents run scripts in pages**. A script runs with the page's own access, so it can read anything the page holds, including a password filled in on it.
 
 Any program that runs as you on your Mac can run an agent you allowed. Crest's question tells agents apart so you can see and control them; it is not a defense against harmful software already on your Mac. Allow only agents you trust, and turn agents off when you don't need them.
@@ -61,7 +62,9 @@ Crest includes a Model Context Protocol server as a helper inside the app, which
 /Applications/Crest.app/Contents/Helpers/crest-browser mcp
 ```
 
-It speaks protocol version 2026-07-28 and the earlier versions that open with `initialize`. Call `identify` first with your name and brand colour as `#RRGGBB`, so the person sees which tabs you use. Then use `list_spaces` and `list_tabs`, and read pages with `take_snapshot`, whose element `uid`s `click`, `hover`, `fill` and `scroll` take. The other tools are `open_tab`, `navigate`, `show_tab`, `close_tab`, `screenshot`, `type_text`, `press_key`, `wait_for`, `list_console_messages`, `list_network_requests`, `get_network_request`, `evaluate_script`, `read_page_text`, `handle_dialog`, `search_history`, `delete_history`, `list_search_providers`, `open_window`, `open_blank_window`, `open_quick_window` and `open_private_window`.
+It speaks protocol version 2026-07-28 and the earlier versions that open with `initialize`. Call `identify` first with your name and brand colour as `#RRGGBB`, so the person sees which tabs you use. Then use `list_spaces` and `list_tabs`, and read pages with `take_snapshot`, whose element `uid`s `click`, `hover`, `fill` and `scroll` take. The other tools are `open_tab`, `navigate`, `show_tab`, `close_tab`, `screenshot`, `type_text`, `press_key`, `wait_for`, `list_console_messages`, `list_network_requests`, `get_network_request`, `evaluate_script`, `read_page_text`, `handle_dialog`, `search_history`, `delete_history`, `list_search_providers`, `open_window`, `open_blank_window`, `open_quick_window`, `open_private_window`, `list_commands` and `run_command`.
+
+`list_commands` answers every Crest command an agent may run on a `tab`, with its `name`, its title, whether Crest asks the person each time, and why it can't run now when it can't. `run_command` runs one by that `name`, as your keys and menus do, whether or not a window shows the tab.
 
 `read_page_text` answers a page's readable text as Markdown, without any form field's value. `handle_dialog` answers a page's alert, confirm or prompt, but never a question about leaving the page. `wait_for` also takes `url`, to wait until the tab's address contains it. Tools that open a window wait while Crest asks the person.
 

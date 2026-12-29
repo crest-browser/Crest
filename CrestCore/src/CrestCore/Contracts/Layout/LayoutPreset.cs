@@ -104,16 +104,17 @@ public sealed class LayoutPreset {
     /// `revision`, where `buttons` say how the platform stands the window's.
     /// Each piece and row takes the identity `shown` hands on to it, and any
     /// other a new one, each group stays together, the address field keeps
-    /// the buttons it holds, and a piece the platform doesn't offer is left
-    /// out.
+    /// the buttons it holds, a piece the platform doesn't offer is left out,
+    /// and a title bar hides as `shown`'s does.
     internal DeviceLayout Layout(LayoutEdge primary, long revision, DeviceLayout shown, WindowButtonsRule buttons) {
         var filled = KeepingGroups(regions(primary, buttons), shown);
         var identities = new LayoutIdentities(shown);
+        var hidesTitleBar = buttons.HasTitleBar && shown.Region(LayoutEdge.Top).AutoHides;
         var layout = new DeviceLayout(DeviceLayout.CurrentSchema, revision, IsCustomized: true, IsReadOnly: false, [
             .. LayoutEdge.All.Select(edge => filled.FirstOrDefault(region => region.Edge == edge) is { } region
                 ? region with { Items = [.. region.Items.Select(item => item.Identified(identities))] }
                 : new LayoutRegion(edge, 0, false, []))
-        ], buttons.Corners(filled)).Offered(buttons);
+        ], buttons.Corners(filled)).Offered(buttons).Revising(LayoutEdge.Top, top => top with { AutoHides = hidesTitleBar || top.AutoHides });
         return HoldingButtons(layout, shown);
     }
 
@@ -155,9 +156,9 @@ public sealed class LayoutPreset {
     /// the open tabs, the widgets, and the Library, Space switcher and Space
     /// manager at its foot; or `fieldOnTop`, with navigation and the field in
     /// a top bar. What starts the top edge keeps the window's leading corner:
-    /// at the head of a sidebar there, or else at the bar's start. Where the
-    /// sidebar's own button stands at its foot, in the Space manager's place,
-    /// it stands toward the page, and the Library toward the window's edge.
+    /// at the head of a sidebar there, or else at the bar's start. At the foot
+    /// the Library stands toward the window's edge, on either side, and the
+    /// Space manager toward the page, or the sidebar's own button in its place.
     internal static IReadOnlyList<LayoutRegion> Today(LayoutEdge primary, bool fieldOnTop, WindowButtonsRule buttons) {
         var lead = Lead(buttons);
         LayoutPiece[] foot = [Bar(BrowserCommand.ToggleLibrary), Bar(LayoutPieceKind.SpaceSwitcher),
@@ -175,7 +176,7 @@ public sealed class LayoutPreset {
             },
             .. fieldOnTop ? [] : new LayoutItem[] { Column(LayoutPieceKind.AddressField), Column(LayoutPieceKind.PinnedExtensions) },
             Column(LayoutPieceKind.PinnedTabs), Column(LayoutPieceKind.OpenTabs), Column(LayoutPieceKind.Widgets),
-            Row([.. buttons.TogglesSidebarAtFoot && primary != LayoutEdge.Leading ? foot.Reverse() : foot])
+            Row([.. primary != LayoutEdge.Leading ? foot.Reverse() : foot])
         ]);
         if (!fieldOnTop) return [side];
         return [side, new(LayoutEdge.Top, 1, false, [

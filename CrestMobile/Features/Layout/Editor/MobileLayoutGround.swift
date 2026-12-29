@@ -7,7 +7,7 @@ import SwiftUI
 /// own sides are the window's left and right whichever way it reads, so its
 /// leading one is the leading edge only where the window reads from the left.
 @MainActor
-struct MobileLayoutGround {
+struct MobileLayoutGround: @MainActor Equatable {
     // MARK: - Static Variables
 
     /// The room the tray leaves at a closed edge, for the button that opens
@@ -15,18 +15,15 @@ struct MobileLayoutGround {
     static let closedEdge: CGFloat = 32
     /// The room between the tray and a bar.
     private static let barGap: CGFloat = 6
-    /// How far in from a closed edge a piece still opens it.
-    private static let closedReach: CGFloat = 30
-    /// How much further in an edge that holds the carried piece keeps it, so
-    /// it doesn't flicker at the border.
-    private static let slack: CGFloat = 24
-    private static let openedReach: CGFloat = 96
     /// The narrowest the system's column stands beside the window.
     private static let leastColumn: CGFloat = 40
 
     // MARK: - Variables
 
     let placement: TouchWindowPlacement
+    /// Whether the sidebar is out of sight, so the bars and the page have its
+    /// room.
+    let hidesSidebar: Bool
     /// The whole window, as the system reports it.
     private let window: CGRect
     private let safeArea: EdgeInsets
@@ -70,10 +67,16 @@ struct MobileLayoutGround {
             height: max(0, page.height - top - bottom))
     }
 
-    /// The edges a person sizes: all but the one the system draws.
+    /// The edges a person sizes: all but the one the system draws, and the
+    /// sidebar's while it is hidden.
     var sizableEdges: [LayoutEdge] {
-        LayoutEdge.all.filter { $0 != placement.column?.edge }
+        LayoutEdge.all.filter { $0 != placement.column?.edge && !(hidesSidebar && $0 == placement.sidebar?.edge) }
     }
+
+    /// Where the system draws its column, or nil where it draws none.
+    var systemColumn: CGRect? { placement.column == nil ? nil : column }
+
+    var readsRightToLeft: Bool { direction == .rightToLeft }
 
     /// Whether the system's column runs across the window's top, as it does
     /// while the window stands upright.
@@ -101,8 +104,9 @@ struct MobileLayoutGround {
     // MARK: - Initializers
 
     /// The window `proxy` measures the room of, within its safe area.
-    init(_ proxy: GeometryProxy, placement: TouchWindowPlacement, direction: LayoutDirection) {
+    init(_ proxy: GeometryProxy, placement: TouchWindowPlacement, hidesSidebar: Bool, direction: LayoutDirection) {
         self.placement = placement
+        self.hidesSidebar = hidesSidebar
         self.direction = direction
         safeArea = proxy.safeAreaInsets
         let room = proxy.frame(in: .global)
@@ -164,40 +168,13 @@ struct MobileLayoutGround {
         return CGRect(x: x, y: 0, width: inward.dx > 0 ? page.minX : size.width - page.maxX, height: size.height)
     }
 
-    // MARK: - Actions - Aiming
-
-    /// The edge a piece carried to `point` would go to, or nil over the page.
-    /// `held` is the one it would go to until now. The system's column may
-    /// stand beside a side, and the sides hold the window's corners.
-    func edge(at point: CGPoint, held: LayoutEdge?) -> LayoutEdge? {
-        let edges =
-            [placement.column?.edge].compactMap(\.self) + LayoutEdge.all.filter(\.isSide)
-            + LayoutEdge.all.filter { !$0.isSide }
-        return edges.first { catchment(of: $0, isHeld: $0 == held).contains(point) }
-    }
-
-    private func catchment(of edge: LayoutEdge, isHeld: Bool) -> CGRect {
-        let room = room(of: edge)
-        guard edge != placement.column?.edge else {
-            return isHeld ? room.insetBy(dx: -Self.slack, dy: -Self.slack) : room
-        }
-        // A bar reaches on into the page for a row of its own there.
-        let open = isHeld || !edge.isSide ? Self.slack : 0
-        let reach = isOpen(edge) ? open : isHeld ? Self.openedReach : Self.closedReach
-        let inward = inward(from: edge)
-        let (across, down) = (inward.dx * reach, inward.dy * reach)
-        return CGRect(
-            x: room.minX + min(0, across), y: room.minY + min(0, down), width: room.width + abs(across),
-            height: room.height + abs(down))
-    }
-
     /// The side of the layout that stands at `edge` of the window.
     private func side(at edge: HorizontalEdge) -> LayoutEdge {
         (edge == .leading) == (direction == .leftToRight) ? .leading : .trailing
     }
 
     private func side(along edge: LayoutEdge) -> TouchSidePlacement? {
-        [placement.sidebar, placement.otherSide].compactMap(\.self).first { $0.edge == edge }
+        [hidesSidebar ? nil : placement.sidebar, placement.otherSide].compactMap(\.self).first { $0.edge == edge }
     }
 
     private func bar(along edge: LayoutEdge) -> TouchBarPlacement? {

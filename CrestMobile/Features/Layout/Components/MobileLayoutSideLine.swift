@@ -10,16 +10,21 @@ struct MobileLayoutSideLine: View {
     var wearsGlass = false
     let context: MobileLayoutPieceContext
 
-    /// Whether the line is a row of buttons, or one button.
+    /// Whether the line is a row of buttons, or one button. Spaces alone in a
+    /// row fill it, as they do a line of their own.
     private var isRow: Bool {
+        if item.pieces.count == 1, case .spaces = MobileLayoutPieceRole(item.pieces[0]) { return false }
         guard case .layoutPiece(let piece) = item else { return true }
-        return piece.command != nil
+        return piece.standsAsButton
     }
 
     var body: some View {
         if isRail {
             ForEach(item.pieces) { piece in
+                // While the window is being arranged the wells of the pinned
+                // and open tabs are as wide as the buttons' beside them.
                 line(of: piece, in: .rail)
+                    .frame(maxWidth: context.isArranging ? MobileLayoutButtonLook.size.width : nil)
             }
         } else if isRow {
             // A row its last button left takes no room.

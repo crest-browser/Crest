@@ -55,7 +55,7 @@ struct MobileLayoutEditorLayer: View {
             // stack stays, so each thing on it comes in on its own.
             ZStack {
                 if session.isActive {
-                    stage(MobileLayoutGround(proxy, placement: placement, direction: direction))
+                    stage(ground(proxy))
                 }
             }
             .frame(
@@ -79,6 +79,9 @@ struct MobileLayoutEditorLayer: View {
         .onChange(of: sidebarStand) { old, stand in
             if let width = stand.width(after: old) { session.follow(sidebarWidth: width) }
         }
+        .onChange(of: session.picked?.edge) { _, edge in
+            if let edge, edge == placement.sidebar?.edge { session.showSidebar() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { session.end() }
         }
@@ -89,6 +92,16 @@ struct MobileLayoutEditorLayer: View {
         .onDisappear { session.end() }
         .sensoryFeedback(.impact(weight: .light), trigger: session.carried?.piece.id) { _, id in id != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: session.refusals)
+        .sensoryFeedback(.selection, trigger: session.hold?.edit) { _, edit in edit != nil }
+    }
+
+    /// The window as the editor sees it, which the session keeps to describe a
+    /// piece by.
+    private func ground(_ proxy: GeometryProxy) -> MobileLayoutGround {
+        let ground = MobileLayoutGround(
+            proxy, placement: placement, hidesSidebar: session.hidesSidebar, direction: direction)
+        session.stand(on: ground, mostPins: browser.availableSpaces.map(\.shownPins.count).max() ?? 0)
+        return ground
     }
 
     /// Everything the layer draws, from the page's cover to the piece in a
@@ -100,7 +113,12 @@ struct MobileLayoutEditorLayer: View {
             .mask { Rectangle().frame(width: cover.width, height: cover.height).position(cover.middle) }
             .accessibilityHidden(true)
             .transition(.opacity)
-        surface(ground)
+        if let column = placement.column, !ground.columnRunsAcross {
+            MobileLayoutEditorColumn(column: column, ground: ground, context: context)
+                .transition(.opacity)
+        }
+        MobileLayoutTouches(session: session, ground: ground)
+            .onChange(of: ground, initial: true) { _, ground in session.ground = ground }
         MobileLayoutEditorTray(
             model: model, ground: ground, appearance: browser.core.state.deviceAppearance, space: space
         )
@@ -118,24 +136,11 @@ struct MobileLayoutEditorLayer: View {
             }
         }
         MobileLayoutRemoveBadge(session: session, ground: ground)
+        MobileLayoutPieceGrips(session: session, ground: ground)
         if let carried = session.carried {
             MobileLayoutCarriedPiece(carried: carried, session: session, space: space)
                 .transition(.opacity)
         }
-    }
-
-    /// Takes every touch the tray and the grips don't, so nothing under it
-    /// acts while its window is being arranged.
-    private func surface(_ ground: MobileLayoutGround) -> some View {
-        Color.clear
-            .contentShape(.rect)
-            .onTapGesture(coordinateSpace: .global) { session.pick(at: ground.reading($0), on: ground) }
-            .gesture(
-                MobileLayoutCarry(
-                    lift: { session.lift(at: ground.reading($0), on: ground) },
-                    move: { session.carry(to: ground.reading($0)) }, drop: session.drop, cancel: session.cancel)
-            )
-            .accessibilityHidden(true)
     }
 }
 
