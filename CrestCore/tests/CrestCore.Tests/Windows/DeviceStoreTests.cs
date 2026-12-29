@@ -492,6 +492,18 @@ public sealed class DeviceStoreTests {
         Assert.Contains(app.Send(opens), change => change is TabsOpened);
         Assert.Empty(app.Send(opens).OfType<TabsOpened>());
         Assert.Empty(TakenNotes(app));
+
+        // Turned off, an update opens none, and turning them on again waits for the next update.
+        app.Send(new SetAppPreferenceSwitch(workspace, AppPreferenceSwitch.OpensReleaseNotesAfterUpdate, false));
+        app.Send(new NoteLaunchRelease("0.10.102"));
+        Assert.Empty(app.Send(opens).OfType<TabsOpened>());
+        app.Send(new NoteLaunchRelease("0.10.103"));
+        Assert.Empty(TakenNotes(app));
+        app.Send(new SetAppPreferenceSwitch(workspace, AppPreferenceSwitch.OpensReleaseNotesAfterUpdate, true));
+        Assert.Empty(app.Send(opens).OfType<TabsOpened>());
+        Assert.Empty(TakenNotes(app));
+        app.Send(new NoteLaunchRelease("0.10.104"));
+        Assert.Contains(app.Send(opens), change => change is TabsOpened);
     }
 
 }
