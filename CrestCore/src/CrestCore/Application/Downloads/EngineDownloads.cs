@@ -185,20 +185,21 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     private void Claim(Tracked download, EngineDownload reported) =>
         download.Owner = download.Owner is { } owner ? Reattached(owner) : OwnerOf(reported);
 
-    /// `owner`, or, when its window closed, the same owner in the window its
-    /// workspace returns to for its Space, while one is open.
+    /// `owner`, or, when its window or Quick Window closed, the same owner in
+    /// the window its workspace returns to for its Space, while one is open.
     private PromptOwner Reattached(PromptOwner owner) =>
-        device.OpenWindow(owner.WindowId) is null && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
+        device.OpenWindow(owner.WindowId) is null && pages.Framed(owner.WindowId) is null
+            && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
             ? owner with { WindowId = window } : owner;
 
     /// Who the questions of the download `reported` describes belong to: the
     /// workspace, window and Space of the page it began on, while that page
     /// lives in a Space of the download's profile the person may see; or else
-    /// as `ProfileOwner` says. It names no page, since the question outlives
-    /// the page.
+    /// as `ProfileOwner` says. A Quick Window's page asks in its own frame.
+    /// The owner names no page, since the question outlives the page.
     private PromptOwner? OwnerOf(EngineDownload reported) =>
         reported.SourcePageId is { } pageId && PageSpaceOf(reported) is { } space && pages.Hosted(pageId) is { } page
-            ? new(page.WorkspaceId, page.WindowId, space, PageId: null)
+            ? new(page.WorkspaceId, page.NativeWindowId, space, PageId: null)
             : ProfileOwner(reported.ProfileId);
 
     /// The one Space of `profileId` the person may see, in the window over its

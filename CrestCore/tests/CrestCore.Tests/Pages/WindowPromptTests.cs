@@ -1001,6 +1001,41 @@ public sealed class WindowPromptTests {
         Assert.Empty(desk.Waiting(frame));
     }
 
+    /// Where a Quick Window's download goes is asked in its own frame, with or
+    /// without a browser window, and goes to a browser window once it closes.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AQuickWindowsFrameAsksWhereItsDownloadGoes(bool standalone) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        var (frame, first, second) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        if (standalone) {
+            desk.App.Send(new CloseWindow(desk.Window));
+            desk.App.Send(new CloseWindow(desk.Other));
+        }
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, standalone ? null : desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Report(desk.Engine, Destination(first, Transfer(profile, frame), "notes.txt"));
+        desk.App.Drain();
+        Assert.Equal([first], desk.Waiting(frame));
+        if (!standalone) Assert.Empty(desk.Waiting(desk.Window));
+        var path = HostFile("notes.txt");
+        desk.App.Send(new AnswerWindowPrompt(frame, new AnswerDownloadDestination(first, path)));
+        Assert.Equal(new SettleDownloadDestination(first, path), desk.Binding.Commands[^1]);
+
+        desk.App.Report(desk.Engine, Destination(second, Transfer(profile, frame) with { DownloadId = "8" }, "more.txt"));
+        desk.App.Drain();
+        Assert.Equal([second], desk.Waiting(frame));
+        desk.App.Send(new ReleaseQuickWindowPage(frame, frame, Archives: false));
+        var browser = desk.Window;
+        if (standalone) {
+            browser = Guid.NewGuid();
+            desk.App.Send(new OpenWindow(browser, desk.Workspace, Saved: false, null, null, [], RestoresTabs: true));
+        }
+        Assert.Equal([second], desk.Waiting(browser));
+    }
+
     /// A question a popup asks before its Quick Window has taken it moves to
     /// that window, and goes with the page once it is kept as a tab.
     [Fact]
