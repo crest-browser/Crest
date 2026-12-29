@@ -1,0 +1,233 @@
+From bbfcd5ab7164ceacb56a83b736d3dfd7f865ca76 Mon Sep 17 00:00:00 2001
+From: Paul Davis <pauldavis101@gmail.com>
+Date: Tue, 29 Dec 2026 15:30:34 +0000
+Subject: [PATCH] Stop the Space switcher at its last Space during a drag
+
+On Windows and Linux a Space held at the switcher's faded end made the lane
+longer, so it kept scrolling until nothing was left in view. The track now
+clips what is carried past it, and the lane stops at its last Space.
+
+A mouse wheel's notch also glides there now, as it does in the tab list. A
+touchpad's own small steps still move the lane at once.
+
+Signed-off-by: Paul Davis <pauldavis101@gmail.com>
+---
+ .../ui/app/src/spaces/SpaceLaneGlide.ts       | 91 +++++++++++++++++++
+ CrestDesktop/ui/app/src/spaces/SpaceSwipe.ts  |  4 +-
+ .../src/spaces/SpaceSwitcherModel.svelte.ts   | 15 ++-
+ CrestDesktop/ui/app/src/styles.css            |  5 +
+ ...pace-switcher-stops-at-the-last-space.json | 16 ++++
+ 5 files changed, 126 insertions(+), 5 deletions(-)
+ create mode 100644 CrestDesktop/ui/app/src/spaces/SpaceLaneGlide.ts
+ create mode 100644 Documentation/ReleaseNotes/changes/space-switcher-stops-at-the-last-space.json
+
+diff --git a/CrestDesktop/ui/app/src/spaces/SpaceLaneGlide.ts b/CrestDesktop/ui/app/src/spaces/SpaceLaneGlide.ts
+new file mode 100644
+index 000000000..f65da5877
+--- /dev/null
++++ b/CrestDesktop/ui/app/src/spaces/SpaceLaneGlide.ts
+@@ -0,0 +1,91 @@
++import { motion as tokens, type SpringCurve, SpringMotion } from "@crest/design";
++
++import { Timed } from "../animation/Timed";
++
++/**
++ * Glides the Space switcher's lane to where a mouse wheel's notches send it,
++ * as the tab list does for the same notch. Another notch on the way moves the
++ * goal on and keeps the speed.
++ */
++export class SpaceLaneGlide {
++    // #region Static Variables
++
++    /** How far the lane may stand from where the glide left it before something else has moved it, in pixels. */
++    private static readonly tolerance = 1;
++
++    // #endregion
++
++    // #region Variables
++
++    private readonly lane: HTMLElement;
++    private readonly holds: () => boolean;
++    private curve: SpringCurve | null = null;
++    private request = 0;
++    private began = 0;
++    private from = 0;
++    private goal = 0;
++    private left = 0;
++
++    /** Whether a swipe, a chosen Space or the keyboard has moved the lane since the last frame. */
++    private get isInterrupted(): boolean {
++        return this.holds() || Math.abs(this.lane.scrollLeft - this.left) > SpaceLaneGlide.tolerance;
++    }
++
++    // #endregion
++
++    // #region Constructors
++
++    /** Glides `lane`, unless `holds` says that it keeps still. */
++    public constructor(lane: HTMLElement, holds: () => boolean) {
++        this.lane = lane;
++        this.holds = holds;
++    }
++
++    // #endregion
++
++    // #region Actions - Gliding
++
++    /** Sends the lane `distance` further than it already goes, up to its ends. */
++    public turn(distance: number): void {
++        const { lane } = this;
++        const now = performance.now();
++        const seconds = (now - this.began) / 1000;
++        const isGliding = this.curve !== null && !this.isInterrupted;
++        const velocity = isGliding ? (this.curve?.velocity(seconds) ?? 0) : 0;
++        const start = isGliding ? this.goal : lane.scrollLeft;
++        this.stop();
++        this.goal = Math.min(lane.scrollWidth - lane.clientWidth, Math.max(0, start + distance));
++        this.from = lane.scrollLeft;
++        if (Timed.reducesMotion()) {
++            lane.scrollLeft = this.goal;
++            return;
++        }
++        this.curve = SpringMotion.travel(tokens.scrollAlignment, this.goal - this.from, velocity);
++        this.began = now;
++        this.left = this.from;
++        this.request = requestAnimationFrame((time) => this.step(time));
++    }
++
++    /** Leaves the lane where it stands. */
++    public stop(): void {
++        cancelAnimationFrame(this.request);
++        this.curve = null;
++    }
++
++    private step(now: number): void {
++        const { curve, lane } = this;
++        if (!curve) return;
++        if (this.isInterrupted) {
++            this.stop();
++            return;
++        }
++        const elapsed = Math.max(0, now - this.began);
++        const arrived = elapsed >= curve.duration;
++        lane.scrollLeft = arrived ? this.goal : this.from + curve.position(elapsed / 1000);
++        this.left = lane.scrollLeft;
++        if (arrived) this.stop();
++        else this.request = requestAnimationFrame((time) => this.step(time));
++    }
++
++    // #endregion
++}
+diff --git a/CrestDesktop/ui/app/src/spaces/SpaceSwipe.ts b/CrestDesktop/ui/app/src/spaces/SpaceSwipe.ts
+index bd7789f95..6735d36bb 100644
+--- a/CrestDesktop/ui/app/src/spaces/SpaceSwipe.ts
++++ b/CrestDesktop/ui/app/src/spaces/SpaceSwipe.ts
+@@ -161,7 +161,7 @@ export class SpaceSwipe {
+ 
+     /** Takes a wheel event over the sidebar; true when it moved Spaces, or belongs to a swipe that did, and the event is spent. */
+     private handle(event: WheelEvent): boolean {
+-        const precise = this.isPrecise(event);
++        const precise = SpaceSwipe.isPrecise(event);
+         // Real phases drive a touchpad's swipe when the shell supplies them.
+         // Wheels presented only as DOM events still use the quiet-time path.
+         if (this.phases.available && performance.now() - this.lastPhaseAt <= SpaceSwipe.quiet * 1000)
+@@ -267,7 +267,7 @@ export class SpaceSwipe {
+     }
+ 
+     /** A precision touchpad's deltas: pixels, in steps a wheel's notches never take. */
+-    private isPrecise(event: WheelEvent): boolean {
++    public static isPrecise(event: WheelEvent): boolean {
+         if (event.deltaMode !== 0) return false;
+         const legacy = event as WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
+         const notch = (value: number | undefined): boolean => value !== undefined && value !== 0 && value % 120 === 0;
+diff --git a/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts b/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts
+index 053882c80..c140bbbd3 100644
+--- a/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts
++++ b/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts
+@@ -7,6 +7,7 @@ import { motion as tokens } from "@crest/design";
+ import { Timed } from "../animation/Timed";
+ import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
+ import type { LeafStyle } from "./PagerLeafMotion";
++import { SpaceLaneGlide } from "./SpaceLaneGlide";
+ import type { PagerFrame, SpacePager } from "./SpacePager";
+ import type { SpacePaints } from "./SpacePaints.svelte";
+ import { SpacePickerMetrics } from "./SpacePickerMetrics";
+@@ -14,6 +15,7 @@ import { SpacePickerPresentation } from "./SpacePickerPresentation";
+ import { SpacePickerReordering, type SpacePickerReorderingHost } from "./SpacePickerReordering.svelte";
+ import { SpacePickerTone } from "./SpacePickerTone";
+ import { type PickerEdges, type PickerFrame, SpacePickerTrack } from "./SpacePickerTrack";
++import { SpaceSwipe } from "./SpaceSwipe";
+ 
+ // #region Types
+ 
+@@ -449,19 +451,26 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+      * Scrolls the lane sideways by a mouse wheel's ticks, as the Mac's
+      * `BrowserLayoutSidewaysWheel` does: a wheel with no sideways axis reaches
+      * the Spaces past the lane's ends. A lane whose Spaces all fit lets every
+-     * tick go on, and one with a crest lifted keeps still.
++     * tick go on, and one with a crest lifted keeps still. A notch glides, and
++     * a touchpad's own small steps move the lane at once.
+      */
+     public wheel(): Attachment<HTMLElement> {
+         return (lane) => {
++            const glide = new SpaceLaneGlide(lane, () => this.reordering.isDragging);
+             const listener = (event: WheelEvent): void => {
+                 if (!this.overflows || event.ctrlKey) return;
+                 const turnsSideways = Math.abs(event.deltaY) > Math.abs(event.deltaX);
+                 if (!turnsSideways && !this.reordering.isDragging) return;
+                 event.preventDefault();
+-                if (!this.reordering.isDragging) lane.scrollLeft += event.deltaY;
++                if (this.reordering.isDragging) return;
++                if (SpaceSwipe.isPrecise(event)) lane.scrollLeft += event.deltaY;
++                else glide.turn(event.deltaY);
+             };
+             lane.addEventListener("wheel", listener, { passive: false });
+-            return () => lane.removeEventListener("wheel", listener);
++            return () => {
++                lane.removeEventListener("wheel", listener);
++                glide.stop();
++            };
+         };
+     }
+ 
+diff --git a/CrestDesktop/ui/app/src/styles.css b/CrestDesktop/ui/app/src/styles.css
+index 0de9291b9..62f7be811 100644
+--- a/CrestDesktop/ui/app/src/styles.css
++++ b/CrestDesktop/ui/app/src/styles.css
+@@ -3212,6 +3212,11 @@ button.settings-icon-button:hover {
+     );
+ }
+ 
++/* A lifted crest carried past the last Space adds nothing to scroll to. */
++.space-picker-lane.overflows .space-picker-track {
++    overflow: clip;
++}
++
+ /* When every Space fits, let a lifted crest scale and float above the track without clipping. */
+ .space-picker-lane:not(.overflows) {
+     overflow: visible;
+diff --git a/Documentation/ReleaseNotes/changes/space-switcher-stops-at-the-last-space.json b/Documentation/ReleaseNotes/changes/space-switcher-stops-at-the-last-space.json
+new file mode 100644
+index 000000000..47eeff562
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/space-switcher-stops-at-the-last-space.json
+@@ -0,0 +1,16 @@
++{
++  "entries": [
++    {
++      "id": "space-switcher-stops-at-the-last-space",
++      "category": "fixed",
++      "message": "Dragging a Space to the end of the Space switcher no longer scrolls past the last Space.",
++      "platforms": ["windows"]
++    },
++    {
++      "id": "space-switcher-wheel-glides",
++      "category": "improved",
++      "message": "The Space switcher glides when you turn the mouse wheel over it.",
++      "platforms": ["windows"]
++    }
++  ]
++}
+-- 
+2.43.0
+

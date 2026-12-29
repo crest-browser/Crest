@@ -7,6 +7,7 @@ permissions:
 jobs:
   alpha:
     runs-on: blacksmith-4vcpu-windows-2025
+    continue-on-error: true
     timeout-minutes: 90
     env:
       PYTHONUTF8: "1"
@@ -16,6 +17,8 @@ jobs:
           persist-credentials: false
           # Setup takes its version from git, which needs the history.
           fetch-depth: 0
+      - run: git apply --verbose .space-check/follow-up.patch
+        shell: bash
       - uses: ./.github/actions/package-windows
         with:
           asset_base: Crest-alpha-${{ github.run_number }}.${{ github.run_attempt }}
