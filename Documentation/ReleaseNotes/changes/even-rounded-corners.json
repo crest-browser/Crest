@@ -11,6 +11,12 @@
       "category": "fixed",
       "message": "On the Mac, the shade behind Peek follows the page's rounded corners.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "mac-page-corners-between-spaces",
+      "category": "fixed",
+      "message": "On the Mac, the page keeps its rounded corners and border while you swipe between Spaces, and the pages move beneath them.",
+      "platforms": ["mac"]
     }
   ]
 }
