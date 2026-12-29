@@ -1174,9 +1174,7 @@ button {
 
 /* The embedded page gets mouse movement in its own renderer. Catch the
    first move past the card within the page row, under the row's notices. */
-.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(
-        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
-    )
+.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(:has(.sidebar-resize-handle.active))
     > .space-content:not(.moving)
     > .space-content-frame
     > .space-content-page:not([aria-hidden])
@@ -3222,6 +3220,21 @@ button.settings-icon-button:hover {
     overflow: hidden;
 }
 
+/* One too narrow for its Spaces scrolls, fading at an end by as much as lies hidden past it. */
+.space-picker-lane.overflows {
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Keyboard focus brings a Space clear of the fade. */
+    scroll-padding-inline: var(--crest-layout-space-switcher-fade);
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        black var(--lane-fade-start),
+        black calc(100% - var(--lane-fade-end)),
+        transparent
+    );
+}
+
 /* When every Space fits, let a lifted crest scale and float above the track without clipping. */
 .space-picker-lane:not(.overflows) {
     overflow: visible;
@@ -3298,17 +3311,6 @@ button.settings-icon-button:hover {
 
 .space-picker-selection {
     left: 0;
-}
-
-.space-picker-overflow {
-    flex: none;
-    display: grid;
-    place-items: center;
-    color: rgb(var(--primary-rgb) / 0.85);
-}
-
-.space-picker-overflow:disabled {
-    opacity: 0.3;
 }
 
 /* A Space's identity: its crest, or its symbol or emoji, and its lock. */
@@ -4242,6 +4244,25 @@ embed.page-frame {
     visibility: hidden;
 }
 
+/* What the person opens from the sidebar, or by a shortcut, shows over the page all the same. */
+.page-fullscreen
+    :is(
+        .context-menu-layer,
+        .crest-popover,
+        .tab-preview-layer,
+        .palette-layer,
+        .recent-tabs-layer,
+        .sheet-backdrop,
+        .notice
+    ) {
+    visibility: visible;
+}
+
+/* A question dims the whole frame the page fills, not the page area it stands in. */
+.page-fullscreen .page-row-overlay .sheet-backdrop {
+    position: fixed;
+}
+
 .page-fullscreen
     :is(
         .space-content-page,
@@ -4272,11 +4293,9 @@ embed.page-frame {
 }
 
 /* The page row that catches the pointer past a floating card is unseen here,
-   and so is a preview's cover, so the page area catches it over the whole
-   frame the page fills, a Peek's page included. */
-.page-fullscreen.sidebar-floating:has(> .sidebar-slot.awaiting-retreat):not(
-        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
-    )
+   and a preview's cover stops at the page's margins, so the page area catches
+   it over the whole frame the page fills, a Peek's page included. */
+.page-fullscreen.sidebar-floating:has(> .sidebar-slot.awaiting-retreat):not(:has(.sidebar-resize-handle.active))
     > .space-content::after {
     content: "";
     position: fixed;

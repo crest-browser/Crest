@@ -429,6 +429,17 @@ public sealed class DesignMotion {
     public static readonly DesignMotion SectionReorder = new(
         name: "sectionReorder", durationMilliseconds: 100, bounce: SnappyBounce);
 
+    /// One clockwise revolution of the reload arrow.
+    public static readonly DesignMotion ReloadTurn = new(
+        name: "reloadTurn", durationMilliseconds: 480, ease: DesignMotionEase.EaseInOut);
+
+    /// The last quarter of the turn, where a waiting Stop can take over.
+    public const int ReloadFinishMilliseconds = 200;
+
+    /// The Stop glyph settling at its full size.
+    public static readonly DesignMotion StopSettle = new(
+        name: "stopSettle", durationMilliseconds: 260, ease: DesignMotionEase.EaseInOut);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -441,7 +452,7 @@ public sealed class DesignMotion {
         Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim,
         ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus,
         DeveloperPress, DragReorder, SelectionGlide, PlateRowsOut, PlateSelection, PeekLinkMenu,
-        OnboardingPresentation, AddressSwap, SectionReorder
+        OnboardingPresentation, AddressSwap, SectionReorder, ReloadTurn, StopSettle
     ];
 
     #endregion

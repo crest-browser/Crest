@@ -85,8 +85,8 @@ export interface MotionTokens {
     readonly downloadFlightTravel: EasedMotion & { readonly delay: number };
     readonly contentState: Spring;
     readonly controlState: EasedMotion;
-    readonly reloadTurnOut: EasedMotion;
-    readonly reloadTurnIn: EasedMotion;
+    readonly reloadTurn: EasedMotion;
+    readonly stopSettle: EasedMotion;
     readonly paletteOpening: Spring;
     /** `CrestMotion.reducedMotionFade`: what a motion becomes where the person asked for less. */
     readonly reducedMotionFade: EasedMotion;
@@ -227,8 +227,8 @@ export class DesignTokens {
             },
             contentState: this.spring(DesignMotion.contentState),
             controlState: this.eased(DesignMotion.controlState),
-            reloadTurnOut: this.eased(DesignMotion.reloadTurnOut),
-            reloadTurnIn: this.eased(DesignMotion.reloadTurnIn),
+            reloadTurn: this.eased(DesignMotion.reloadTurn),
+            stopSettle: this.eased(DesignMotion.stopSettle),
             paletteOpening: this.spring(DesignMotion.paletteOpening),
             reducedMotionFade: this.eased(DesignMotion.reducedMotionFade),
             spaceManagerCrossfade: this.spring(DesignMotion.spaceManagerCrossfade),

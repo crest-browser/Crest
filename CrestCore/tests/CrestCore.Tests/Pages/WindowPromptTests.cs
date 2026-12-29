@@ -243,6 +243,29 @@ public sealed class WindowPromptTests {
         Assert.Empty(Forward(Asks(page)));
     }
 
+    /// Otherwise the second close does nothing, and nothing says why. A Mac's
+    /// close is refused as before.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    public void ClosingAnotherWindowWhileOneAsksShowsTheQuestion(string platform, bool comes) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Send(new PrepareToClosePages(first, [desk.Quick]));
+        var close = new PrepareToClosePages(second, [desk.Shown]);
+        // Until the page asks there is nothing to show.
+        Assert.Equal(new ClosePreparationUnderway(first), Refusal(desk.App, close));
+
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(Guid.NewGuid(), desk.Quick, Dialog(JavaScriptDialogKind.BeforeUnload)));
+        desk.App.Drain();
+        if (comes) Assert.Equal([new WindowBroughtForward(desk.Other), new CloseReady(second, Allowed: false)], desk.App.Send(close));
+        else Assert.Equal(new ClosePreparationUnderway(first), Refusal(desk.App, close));
+
+        // The question that waits still decides its own close.
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Quick, Proceeds: true));
+        Assert.Contains(new CloseReady(first, Allowed: true), desk.App.Drain());
+    }
+
     [Fact]
     public void AHiddenPageCanPrepareItsOwnQuestionButAnotherPageCannotReadIt() {
         using var desk = Desk();

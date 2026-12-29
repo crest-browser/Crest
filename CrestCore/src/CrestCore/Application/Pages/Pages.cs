@@ -230,15 +230,19 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Owners
 
-    /// The placement of a live page in a window that already shows its tab.
+    /// The placement of a live page in another window over its workspace: one
+    /// that already shows its tab, or once the page's own window has closed,
+    /// any, which keeps the page loaded for its tab as a tab not on screen.
     /// The host checks this before reparenting and again before publishing.
     internal MovePage ShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) {
         var page = Known(pageId);
         if (page.WindowId != sourceWindowId || page.Phase != PagePhase.Live || page.TabId is not { } tabId
             || device.OnScreen(destinationWindowId) is not { } destination
-            || destination.WorkspaceId != page.WorkspaceId || !destination.TabIds.Contains(tabId))
+            || destination.WorkspaceId != page.WorkspaceId)
             throw new Rejected(new SelectionChanged());
-        return new MovePage(pageId, page.WorkspaceId, destination.SpaceId, tabId, destinationWindowId);
+        bool shows = destination.TabIds.Contains(tabId);
+        if (!shows && device.OpenWindow(sourceWindowId) is not null) throw new Rejected(new SelectionChanged());
+        return new MovePage(pageId, page.WorkspaceId, shows ? destination.SpaceId : page.SpaceId, tabId, destinationWindowId);
     }
 
     /// Releases abandoned offers, incomplete moves, and promotions whose
