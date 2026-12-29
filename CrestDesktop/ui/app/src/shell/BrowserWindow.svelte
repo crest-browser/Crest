@@ -114,6 +114,7 @@
         style:--sidebar-width="{windowLayout.sideWidth(layout.sidebarWidth)}px"
         style:--title-bar-height="{windowLayout.titleBarHeight}px"
         style:--top-bar-room="{model.edges.topRoom}px"
+        style:--hiding-bar-depth="{windowLayout.titleBarDepth}px"
         style:--top-bar-pace={model.edges.top.pace}
         style:--bottom-bar-height="{windowLayout.bottomBarHeight}px"
         style:--side-top="{windowLayout.sideTop}px"

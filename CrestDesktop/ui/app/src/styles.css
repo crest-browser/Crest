@@ -827,12 +827,14 @@ button {
 }
 
 /* A Peek, as the Mac's pointer arrangement draws it: the page area dimmed,
-   and over it, 24 in, the action bar above the card. */
+   and over it, 24 in, the action bar above the card. Under a top bar that
+   hides it stands clear of the room the bar takes when it comes out. */
 .peek-layer {
     position: relative;
     min-width: 0;
     min-height: 0;
     --peek-margin: var(--crest-space-extraExtraLarge);
+    --peek-top: max(var(--peek-margin), calc(var(--hiding-bar-cover, 0px) + var(--crest-space-medium)));
     --peek-control-height: var(--crest-layout-peek-control-height);
     --peek-gap: var(--crest-layout-peek-control-gap);
     --peek-glass: var(--crest-material-glass);
@@ -861,11 +863,13 @@ button {
 
 .peek-stack {
     position: absolute;
-    inset: calc(
-            var(--peek-margin) + (100% - 2 * var(--peek-margin) - var(--peek-control-height) - var(--peek-gap)) *
-                (1 - var(--peek-share, 1)) / 2
-        )
-        calc(var(--peek-margin) + (100% - 2 * var(--peek-margin)) * (1 - var(--peek-share, 1)) / 2);
+    --peek-spare: calc(
+        (100% - var(--peek-top) - var(--peek-margin) - var(--peek-control-height) - var(--peek-gap)) *
+            (1 - var(--peek-share, 1)) / 2
+    );
+    inset: calc(var(--peek-top) + var(--peek-spare))
+        calc(var(--peek-margin) + (100% - 2 * var(--peek-margin)) * (1 - var(--peek-share, 1)) / 2)
+        calc(var(--peek-margin) + var(--peek-spare));
     display: flex;
     flex-direction: column;
     align-items: flex-end;

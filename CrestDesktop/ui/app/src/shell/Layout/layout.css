@@ -542,6 +542,8 @@
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content {
     /* Ends on a whole pixel, where a page's edge stands beside a bar that always shows. */
     --cut-room: calc(round(up, var(--top-bar-room) + var(--page-seam), 1px) - var(--page-top) - var(--page-seam));
+    /* How much of the pages all of the bar covers, out or not. */
+    --hiding-bar-cover: round(up, var(--hiding-bar-depth) - var(--page-top) - var(--page-seam), 1px);
 }
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
