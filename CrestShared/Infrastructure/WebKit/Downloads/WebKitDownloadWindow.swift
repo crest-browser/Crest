@@ -20,24 +20,25 @@ final class WebKitDownloadWindow: NSObject {
     /// The web view WebKit loads the window's address in.
     let webView: WKWebView
     private weak var opener: WebKitEnginePage?
-    /// Hands the opener the address of a page the window would have shown.
-    private let showsPage: @MainActor (URL) -> Void
+    /// Hands the opener the request for a page the window would have shown.
+    private let showsPage: @MainActor (URLRequest) -> Void
     /// Lets go of this window, which its opener's binding keeps.
     private let ended: @MainActor (WebKitDownloadWindow) -> Void
     private var deadline: Task<Void, Never>?
-    /// The address the window is loading, unless asking for it again would
-    /// leave out what a form sent.
-    private var repeatableAddress: URL?
+    /// The request the window is loading, unless it sends a form, which is
+    /// never sent a second time.
+    private var repeatableRequest: URLRequest?
     private var hasEnded = false
 
     // MARK: - Initializers
 
     /// The window `popup` asks for on behalf of `opener`, which lasts for
     /// `lifetime` at most and then calls `ended`. `showsPage` takes the
-    /// address of a page the window would have shown.
+    /// request for a page the window would have shown, which the site then
+    /// gets a second time.
     init(
         _ popup: WebKitPopup, from opener: WebKitEnginePage, lifetime: Duration = WebKitDownloadWindow.lifetime,
-        showsPage: @escaping @MainActor (URL) -> Void, ended: @escaping @MainActor (WebKitDownloadWindow) -> Void
+        showsPage: @escaping @MainActor (URLRequest) -> Void, ended: @escaping @MainActor (WebKitDownloadWindow) -> Void
     ) {
         webView = WKWebView(frame: .zero, configuration: popup.configuration)
         self.opener = opener
@@ -94,7 +95,7 @@ extension WebKitDownloadWindow: WKNavigationDelegate {
             decisionHandler(.cancel)
             return end()
         }
-        repeatableAddress = navigationAction.request.httpMethod == "GET" ? url : nil
+        repeatableRequest = navigationAction.request.httpMethod == "GET" ? navigationAction.request : nil
         decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
     }
 
@@ -109,7 +110,7 @@ extension WebKitDownloadWindow: WKNavigationDelegate {
         guard policy == .download else {
             decisionHandler(.cancel)
             end()
-            if let repeatableAddress { showsPage(repeatableAddress) }
+            if let repeatableRequest { showsPage(repeatableRequest) }
             return
         }
         decisionHandler(.download)

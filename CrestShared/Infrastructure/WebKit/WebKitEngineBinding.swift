@@ -268,9 +268,9 @@ final class WebKitEngineBinding: EngineBinding {
             if url == "about:blank", window == nil, let source, source.tabID == nil, let space, !space.isLocked {
                 return downloads.openWindow(
                     popup, from: opener,
-                    showsPage: { [weak self, weak opener] url in
+                    showsPage: { [weak self, weak opener] request in
                         guard let self, let opener else { return }
-                        offerAddress(url, from: opener)
+                        offerAddress(of: popup, from: opener, for: request)
                     })
             }
             DiagnosticLog.popups.notice(
@@ -282,15 +282,20 @@ final class WebKitEngineBinding: EngineBinding {
         return page.webView
     }
 
-    /// Offers the core the address a window it gave `opener` no page for went
-    /// on to, which the core has `opener` load itself, as it does for a window
-    /// that opens on its address. One the person kept as a tab since keeps the
-    /// page it shows.
-    private func offerAddress(_ url: URL, from opener: WebKitEnginePage) {
-        guard let source = engines?.core.state.pages[opener.id], source.tabID == nil else { return }
+    /// Offers the core the address `popup`, a window it gave `opener` no page
+    /// for, went on to, which the core has `opener` load itself, as it does for
+    /// a window that opens on its address. One the person kept as a tab since
+    /// keeps the page it shows.
+    private func offerAddress(of popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest) {
+        guard let source = engines?.core.state.pages[opener.id], source.tabID == nil, let url = request.url else {
+            return
+        }
+        let offerID = UUID()
+        offers[offerID] = Offer(popup: popup, space: nil, sourcePageID: opener.id, request: request)
+        defer { offers[offerID] = nil }
         report(
             PageOffered(
-                offerID: UUID(), profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: nil,
+                offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: nil,
                 url: url.absoluteString, foreground: true, placesAsNewTab: false))
     }
 

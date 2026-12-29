@@ -66,16 +66,19 @@ final class WebKitDownloadWindowTests: XCTestCase {
         // one that answers a form, which would be asked for without it.
         try await run(
             """
-            const shown = window.open('');
-            shown.document.write('<form method="post" action="\(start.absoluteString)?sent"></form>');
-            shown.document.forms[0].submit();
+            globalThis.form = window.open('');
+            form.document.write('<form method="post" action="\(start.absoluteString)?sent"></form>');
+            form.document.forms[0].submit();
             """, in: page)
-        try await waitUntil("the form to be sent") { server.requests.contains { $0.query == "sent" } }
+        try await waitUntil("the form's window to close") {
+            try await page.webView.callAsyncJavaScript("return form.closed", contentWorld: .page) as? Bool == true
+        }
         try await run("window.open('').location.href = '\(start.absoluteString)?shown';", in: page)
         try await waitUntil("the page to load in the Quick Window") {
             page.live.documentURL?.query() == "shown" && !page.live.isLoading
         }
         XCTAssertEqual(server.requests.filter { $0.query == "sent" }.count, 1)
+        XCTAssertEqual(server.requests.last { $0.query == "shown" }?.headers["referer"], start.absoluteString)
         XCTAssertEqual(store.shownSpace?.tabs.models.map(\.id), tabs)
     }
 
