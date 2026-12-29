@@ -10,6 +10,7 @@ on:
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
       join: { description: "A full SHA of a reviewed pull request to join onto the commit", default: "" }
       kind: { description: "mac, webkit, ios, desktop or tests", default: "mac" }
+      touch_os: { description: "The macOS that runs the phone steps, 26 or 27", default: "26" }
 permissions:
   contents: read
   actions: read
@@ -88,7 +89,7 @@ jobs:
   touch:
     needs: apple
     if: ${{ !cancelled() && inputs.kind == 'ios' && (needs.apple.result == 'success' || inputs.build_run != '') }}
-    runs-on: blacksmith-6vcpu-macos-26
+    runs-on: blacksmith-6vcpu-macos-${{ inputs.touch_os }}
     continue-on-error: true
     timeout-minutes: 40
     env:

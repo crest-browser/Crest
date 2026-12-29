@@ -7,7 +7,7 @@ where() { for t in 1 2 3 4; do xcrun simctl io "$id" screenshot now.png >/dev/nu
 tap() { p=$(where "$1"); [ -n "$p" ] && ./pointer click $p; sleep ${2:-1.5}; }
 shot() { sleep 0.5; xcrun simctl io "$id" screenshot "out/$kind-$1.png" >/dev/null 2>&1; echo "SAY $1: $(./ocr "out/$kind-$1.png" | cut -d'(' -f1 | grep -iE "zz|saved url|http|search" | tr '\n' '|')"; }
 menu() { ./pointer press $1 1100; sleep 2; tap "Edit Tab"; tap "$2" 2; }
-shot a-start
+./pointer windows | grep -v " 0 0 " | head -8; screencapture -x "out/$kind-screen.png"; shot a-start
 row=$(where "Apple sideb"); echo "row $row"; menu "$row" "Edit URL"; shot b-row; keys 'keystroke "zz"'; shot c-row-typed; keys 'key code 53'; ./pointer click $(pt $((W/2)) $((H-140))); sleep 1.5
 menu "$pin" "Change Icon"; shot d-icon; tap "Search"; keys 'keystroke "zz"'; shot e-icon-typed; ./pointer click $(pt $((W/2)) $((H-140))); sleep 1.5
 ./pointer click $pin; sleep 6; shot f-page; menu "$pin" "Edit URL"; shot g-page-field; keys 'keystroke "zz"'; shot h-page-typed
