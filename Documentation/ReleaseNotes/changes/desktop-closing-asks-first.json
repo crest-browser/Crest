@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-closing-asks-first",
+      "category": "fixed",
+      "message": "Closing a Quick Window or the private window lets a page with unsaved changes ask first.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
