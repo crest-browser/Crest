@@ -1,0 +1,715 @@
+From 0d289b351975799649b7eb6be138b17aa156fc6c Mon Sep 17 00:00:00 2001
+From: Paul Davis <pauldavis101@gmail.com>
+Date: Tue, 29 Dec 2026 16:31:33 +0000
+Subject: [PATCH 1/2] Keep Peek's corners even on every page
+
+A dark page in Peek showed a pale line around its rounded corners, because the card's light ground was clipped on its own beneath the page. On Windows and Linux the ground now stands a pixel in, as a page card's does, and an extension's side panel gets the same. On the Mac the card clips its page and ground as one.
+
+The Mac's shade behind Peek was a square over a rounded page. It now follows the page's corners.
+
+In Settings, the ring around the chosen look reaches over the picture's edge, so no light shows between their corners.
+
+Signed-off-by: Paul Davis <pauldavis101@gmail.com>
+---
+ CrestDesktop/ui/app/src/settings/settings.css    |  4 +++-
+ .../ExtensionActions/ExtensionSidePanel.svelte   | 14 +++++++++++++-
+ CrestDesktop/ui/app/src/styles.css               | 13 ++++++++++++-
+ .../Components/BrowserPeekUnlockedContent.swift  |  2 ++
+ .../Components/Stage/BrowserPeekGroundView.swift |  7 +++++--
+ .../Components/BrowserTransientPageCard.swift    |  3 +++
+ .../BrowserTransientSurface.swift                |  1 +
+ .../BrowserTransientPresentationState.swift      |  3 +++
+ .../Support/BrowserTransientStage.swift          |  3 +++
+ .../changes/even-rounded-corners.json            | 16 ++++++++++++++++
+ 10 files changed, 61 insertions(+), 5 deletions(-)
+ create mode 100644 Documentation/ReleaseNotes/changes/even-rounded-corners.json
+
+diff --git a/CrestDesktop/ui/app/src/settings/settings.css b/CrestDesktop/ui/app/src/settings/settings.css
+index cb9b6ee..5a8cdc9 100644
+--- a/CrestDesktop/ui/app/src/settings/settings.css
++++ b/CrestDesktop/ui/app/src/settings/settings.css
+@@ -2000,8 +2000,10 @@ button.forge-swatch.selected {
+     outline: 1px solid var(--settings-hairline);
+ }
+ 
++/* The ring reaches a pixel over the picture, so the card behind never shows between their corners. */
+ .settings-layout-choices button[aria-checked="true"] .settings-choice-picture > * {
+-    outline: 3px solid var(--settings-accent);
++    outline: 4px solid var(--settings-accent);
++    outline-offset: -1px;
+ }
+ 
+ .settings-layout-choices button:focus-visible {
+diff --git a/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte b/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte
+index 0638566..5b114c6 100644
+--- a/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte
++++ b/CrestDesktop/ui/app/src/shell/ExtensionActions/ExtensionSidePanel.svelte
+@@ -81,22 +81,34 @@
+     }
+ 
+     .extension-side-panel {
++        position: relative;
+         display: grid;
+         grid-template-rows: auto minmax(0, 1fr);
+         min-height: 0;
+         flex: none;
+         overflow: hidden;
++        isolation: isolate;
+         border-radius: var(--page-inner-corner, var(--page-corner));
+-        background: var(--crest-surface);
+         -webkit-app-region: no-drag;
+     }
+ 
++    /* The ground behind the panel's page stands a pixel in, as a page card's does. */
++    .extension-side-panel::before {
++        content: "";
++        position: absolute;
++        inset: 1px;
++        z-index: -1;
++        border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - 1px));
++        background: var(--crest-surface);
++    }
++
+     .extension-side-panel-header {
+         display: flex;
+         gap: var(--panel-header-inset);
+         height: var(--panel-header-height);
+         align-items: center;
+         padding-inline: var(--panel-header-inset);
++        background: var(--crest-surface);
+         border-bottom: var(--crest-hairline) solid var(--crest-divider);
+         font: var(--crest-type-body);
+         white-space: nowrap;
+diff --git a/CrestDesktop/ui/app/src/styles.css b/CrestDesktop/ui/app/src/styles.css
+index ba93e6d..6987063 100644
+--- a/CrestDesktop/ui/app/src/styles.css
++++ b/CrestDesktop/ui/app/src/styles.css
+@@ -973,12 +973,23 @@ button {
+     align-self: stretch;
+     min-height: 0;
+     overflow: hidden;
++    isolation: isolate;
+     border-radius: var(--crest-layout-peek-card-radius);
+-    background: var(--crest-flyout);
+     box-shadow: var(--crest-elevation-floating-page);
+     pointer-events: auto;
+ }
+ 
++/* The card's ground stands a pixel in, as a page card's does: at the edge it
++   lit a dark page's corners with a pale line. */
++.peek-card::before {
++    content: "";
++    position: absolute;
++    inset: 1px;
++    z-index: -1;
++    border-radius: calc(var(--crest-layout-peek-card-radius) - 1px);
++    background: var(--crest-flyout);
++}
++
+ .peek-card .page-frame {
+     opacity: 0;
+ }
+diff --git a/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift b/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
+index 6544f63..07d7bd2 100644
+--- a/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
++++ b/CrestMac/Features/TransientBrowsing/Components/BrowserPeekUnlockedContent.swift
+@@ -28,6 +28,7 @@ struct BrowserPeekUnlockedContent: View {
+     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+     @Environment(\.scenePhase) private var scenePhase
++    @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+     @State private var retainedMotionState: BrowserPeekMotionState?
+     /// The stage the card moves on and the scrim fades on.
+     @State private var stage = BrowserPeekStage()
+@@ -100,6 +101,7 @@ struct BrowserPeekUnlockedContent: View {
+             motionState: model.motionState ?? retainedMotionState,
+             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
+             scrimInsets: frameInsets,
++            scrimCornerRadius: BrowserChromeAppearance.device(windowCornerRadius: windowCornerRadius).pageCornerRadius,
+             reservedTopHeight: reservedTopHeight,
+             cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
+         )
+diff --git a/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift b/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift
+index 4f53cb0..7a97240 100644
+--- a/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift
++++ b/CrestMac/Features/TransientBrowsing/Components/Stage/BrowserPeekGroundView.swift
+@@ -26,6 +26,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
+     override init() {
+         super.init()
+         dim.backgroundColor = NSColor.black.cgColor
++        dim.cornerCurve = .continuous
+         layer?.addSublayer(dim)
+         setAccessibilityElement(false)
+         // Nothing shows until the ground fades in.
+@@ -65,7 +66,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
+         stage?.replayCard()
+     }
+ 
+-    /// Dims the ground inside its insets.
++    /// Dims the ground inside its insets, rounded as the page beneath it.
+     private func placeDim() {
+         let insets = scrim?.insets ?? EdgeInsets()
+         let shown = NSRect(
+@@ -73,10 +74,12 @@ final class BrowserPeekGroundView: BrowserStagePiece {
+             width: max(0, bounds.width - insets.leading - insets.trailing),
+             height: max(0, bounds.height - insets.top - insets.bottom))
+         let frame = convertToLayer(shown)
+-        guard dim.frame != frame else { return }
++        let cornerRadius = scrim?.cornerRadius ?? 0
++        guard dim.frame != frame || dim.cornerRadius != cornerRadius else { return }
+         CATransaction.begin()
+         CATransaction.setDisableActions(true)
+         dim.frame = frame
++        dim.cornerRadius = cornerRadius
+         CATransaction.commit()
+     }
+ 
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift
+index f7e5b78..f1ac4db 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientPageCard.swift
+@@ -151,6 +151,9 @@ private struct BrowserTransientPageCardStyle: ViewModifier {
+ 
+     func body(content: Content) -> some View {
+         content
++            // Clip the page and its ground as one: clipped apart, a light
++            // ground shows as a pale line around a dark page's corners.
++            .compositingGroup()
+             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+             .overlay {
+                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+diff --git a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
+index 9332393..35fdd87 100644
+--- a/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
++++ b/CrestShared/Features/TransientBrowsing/Components/BrowserTransientSurface/BrowserTransientSurface.swift
+@@ -72,6 +72,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: Br
+                 opacity: state.scrimOpacity,
+                 allowsDismissal: state.arrangement.allowsScrimDismissal,
+                 insets: state.scrimInsets,
++                cornerRadius: state.scrimCornerRadius,
+                 fadesIn: state.arrangement.fadesScrim,
+                 reduceMotion: state.reduceMotion,
+                 dismiss: actions.dismiss
+diff --git a/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift b/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift
+index fb88b5c..4355d06 100644
+--- a/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift
++++ b/CrestShared/Features/TransientBrowsing/Models/BrowserTransientPresentationState.swift
+@@ -27,6 +27,9 @@ struct BrowserTransientPresentationState {
+     /// The part of the overlay the scrim covers. Zero wherever the overlay
+     /// owns the whole of its container.
+     var scrimInsets = EdgeInsets()
++    /// The corner radius of the page the scrim covers. Zero wherever the
++    /// overlay owns the whole of its container.
++    var scrimCornerRadius: CGFloat = 0
+     /// How far down the overlay chrome that hides may come out over it, which
+     /// the card and its controls stand clear of whether or not it shows.
+     var reservedTopHeight: CGFloat = 0
+diff --git a/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift b/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift
+index 9a7159c..f54a827 100644
+--- a/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift
++++ b/CrestShared/Features/TransientBrowsing/Support/BrowserTransientStage.swift
+@@ -7,6 +7,9 @@ struct BrowserTransientStageScrim {
+     let allowsDismissal: Bool
+     /// The part of the surface the ground leaves undimmed along each edge.
+     let insets: EdgeInsets
++    /// The corner radius of the page the ground dims, which a shell's own
++    /// stage rounds the ground to.
++    let cornerRadius: CGFloat
+     /// Whether the ground fades to each opacity it is given on its own curve,
+     /// as the card grows, instead of taking the opacity at once.
+     let fadesIn: Bool
+diff --git a/Documentation/ReleaseNotes/changes/even-rounded-corners.json b/Documentation/ReleaseNotes/changes/even-rounded-corners.json
+new file mode 100644
+index 0000000..24f509e
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/even-rounded-corners.json
+@@ -0,0 +1,16 @@
++{
++  "entries": [
++    {
++      "id": "peek-even-corners",
++      "category": "fixed",
++      "message": "A dark page in Peek no longer shows a pale line around its rounded corners.",
++      "platforms": ["mac", "windows", "linux"]
++    },
++    {
++      "id": "peek-shade-follows-page-corners",
++      "category": "fixed",
++      "message": "On the Mac, the shade behind Peek follows the page's rounded corners.",
++      "platforms": ["mac"]
++    }
++  ]
++}
+-- 
+2.43.0
+
+
+From 551abce99676d8df32ccd7f664e666c3d2947ded Mon Sep 17 00:00:00 2001
+From: Paul Davis <pauldavis101@gmail.com>
+Date: Tue, 29 Dec 2026 16:45:04 +0000
+Subject: [PATCH 2/2] Keep the Mac page's corners rounded while Spaces change
+
+On the Mac, swiping between Spaces cut the moving pages along a straight line at the sidebar, so the page lost its rounded corners and edge until it came to rest.
+
+The pages now slide beneath the frame a page has at rest. The frame stands still with its corners, edge and shadow, and cuts the pages to the page's own shape inside the seam, so its curve runs into their straight edges. In a Split View, the focused card's ring lies inside that line while the cards move.
+
+Signed-off-by: Paul Davis <pauldavis101@gmail.com>
+---
+ .../Page/BrowserSpacePageSurface.swift        | 15 +++-
+ .../Components/Page/SpaceContentFrame.swift   | 57 +++++++++++++++
+ .../Page/SpaceContentFrameView.swift          | 70 +++++++++++++++++++
+ .../Page/SpaceContentPagerView.swift          | 35 +++++++++-
+ .../Page/SpaceContentPagesView.swift          | 47 +++++++++++++
+ .../Components/SpacePager/SpacePageHost.swift |  3 +
+ .../Components/BrowserSplitColumnsView.swift  | 14 +++-
+ .../changes/even-rounded-corners.json         |  6 ++
+ 8 files changed, 240 insertions(+), 7 deletions(-)
+ create mode 100644 CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrame.swift
+ create mode 100644 CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrameView.swift
+ create mode 100644 CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagesView.swift
+
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserSpacePageSurface.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserSpacePageSurface.swift
+index eefa849..42c2487 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserSpacePageSurface.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Page/BrowserSpacePageSurface.swift
+@@ -24,15 +24,24 @@ struct BrowserSpacePageSurface: NSViewRepresentable {
+ 
+     func updateNSView(_ view: SpaceContentPagerView<BrowserRootPageSurface>, context: Context) {
+         let objects = pageEnvironment.objects
++        let windowCornerRadius = context.environment.browserWindowCornerRadius
++        let sidebarEdge = context.environment.browserSidebarEdge
++        let layoutDirection = context.environment.layoutDirection
++        let restingFrame = { @MainActor [model] in
++            SpaceContentFrame(
++                .device(windowCornerRadius: windowCornerRadius), docked: model.sidebarDocksBesidePage,
++                at: sidebarEdge, direction: layoutDirection)
++        }
+         view.update(
+             spaces: model.browser.availableSpaces,
+             selectedSpaceID: model.browser.selectedSpaceID,
+             lockedSpaceIDs: model.lockedSpaceIDs,
+             shownPins: shownPins,
+-            layoutDirection: context.environment.layoutDirection,
++            layoutDirection: layoutDirection,
+             presentation: context.environment.spacePagerPresentation,
+             slides: SpacePageMotionPreference.slides(
+-                animatesPages: animatesSpacePages, reduceMotion: context.environment.accessibilityReduceMotion)
++                animatesPages: animatesSpacePages, reduceMotion: context.environment.accessibilityReduceMotion),
++            restingFrame: restingFrame
+         ) { space, isSelected in
+             SpacePageRoot(
+                 content: BrowserRootPageSurface(
+@@ -40,7 +49,7 @@ struct BrowserSpacePageSurface: NSViewRepresentable {
+                     transientBrowsing: transientBrowsing,
+                     tabPromotionNamespace: tabPromotionNamespace,
+                     shortcuts: shortcuts,
+-                    layoutDirection: context.environment.layoutDirection),
++                    layoutDirection: layoutDirection),
+                 assignment: BrowserSpaceRuntimeAssignment(space: space), objects: objects)
+         }
+     }
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrame.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrame.swift
+new file mode 100644
+index 0000000..87e7e67
+--- /dev/null
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrame.swift
+@@ -0,0 +1,57 @@
++import SwiftUI
++
++/// The frame a Space's page has at rest: where it stands in the page area,
++/// its corners and the seam between its edge and the page. It is the frame
++/// `BrowserRootContentSurface` draws around each page.
++struct SpaceContentFrame: Equatable {
++    // MARK: - Variables
++
++    /// The corner of the frame's edge.
++    let cornerRadius: CGFloat
++    /// The gap between the frame's edge and the page inside it.
++    let seamWidth: CGFloat
++    /// How far the frame's edge stands inside the page area.
++    let insets: EdgeInsets
++    /// Whether the frame draws an edge and a shadow.
++    let showsBoundary: Bool
++
++    /// The corner of the page inside the seam.
++    var pageCornerRadius: CGFloat { max(0, cornerRadius - seamWidth) }
++
++    // MARK: - Initializers
++
++    /// No frame, with the page out to the page area's own edges.
++    init() {
++        cornerRadius = 0
++        seamWidth = 0
++        insets = EdgeInsets()
++        showsBoundary = false
++    }
++
++    /// The frame `appearance` gives a page beside a `docked` sidebar at
++    /// `edge`, or beside none.
++    init(_ appearance: BrowserChromeAppearance, docked: Bool, at edge: HorizontalEdge?, direction: LayoutDirection) {
++        cornerRadius = appearance.pageCornerRadius
++        seamWidth = appearance.seamWidth
++        insets = appearance.pageInsets(docked: docked, at: edge, direction: direction)
++        showsBoundary = !appearance.borderless
++    }
++
++    // MARK: - Actions - Layout
++
++    /// Where the page inside the frame shows in `bounds`, measured down from
++    /// the top, on the pixels of a display of `scale` where SwiftUI lays the
++    /// page out at rest. A seam ends between two pixels at some scales.
++    func pageRect(in bounds: CGRect, direction: LayoutDirection, scale: CGFloat) -> CGRect {
++        let left = (direction == .leftToRight ? insets.leading : insets.trailing) + seamWidth
++        let right = (direction == .leftToRight ? insets.trailing : insets.leading) + seamWidth
++        let top = insets.top + seamWidth
++        let bottom = insets.bottom + seamWidth
++        let onPixel = { (edge: CGFloat) in (edge * scale + 0.5).rounded(.down) / scale }
++        let origin = CGPoint(x: onPixel(bounds.minX + left), y: onPixel(bounds.minY + top))
++        return CGRect(
++            x: origin.x, y: origin.y,
++            width: max(0, onPixel(bounds.maxX - right) - origin.x),
++            height: max(0, onPixel(bounds.maxY - bottom) - origin.y))
++    }
++}
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrameView.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrameView.swift
+new file mode 100644
+index 0000000..eafba65
+--- /dev/null
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentFrameView.swift
+@@ -0,0 +1,70 @@
++import AppKit
++import SwiftUI
++
++/// Draws the resting frame's edge and shadow over the page area while the
++/// Spaces' pages slide beneath it. Nothing of it takes the pointer.
++@MainActor
++final class SpaceContentFrameView: NSView {
++    // MARK: - Types
++
++    /// The surface every page wears, with no page in it.
++    private struct Edge: View {
++        let frame: SpaceContentFrame
++
++        var body: some View {
++            BrowserRootContentSurface(
++                cornerRadius: frame.cornerRadius, seamWidth: frame.seamWidth, frameInsets: frame.insets,
++                usesTransparentInnerSurface: true, showsBoundary: frame.showsBoundary
++            ) {
++                Color.clear
++            }
++            .allowsHitTesting(false)
++            .accessibilityHidden(true)
++        }
++    }
++
++    // MARK: - Variables
++
++    private let hostingView = NSHostingView(rootView: Edge(frame: SpaceContentFrame()))
++
++    override var isFlipped: Bool { true }
++
++    // MARK: - Initializers
++
++    init() {
++        super.init(frame: .zero)
++        wantsLayer = true
++        isHidden = true
++        hostingView.sizingOptions = []
++        hostingView.safeAreaRegions = []
++        addSubview(hostingView)
++        setAccessibilityElement(false)
++    }
++
++    required init?(coder: NSCoder) { nil }
++
++    // MARK: - Actions - Layout
++
++    override func layout() {
++        super.layout()
++        if hostingView.frame != bounds { hostingView.frame = bounds }
++    }
++
++    override func hitTest(_ point: NSPoint) -> NSView? { nil }
++
++    // MARK: - Actions - Showing
++
++    /// Shows `frame`, or nothing without one.
++    func show(_ frame: SpaceContentFrame?) {
++        guard let frame else {
++            isHidden = true
++            return
++        }
++        if hostingView.frame != bounds { hostingView.frame = bounds }
++        if hostingView.rootView.frame != frame { hostingView.rootView = Edge(frame: frame) }
++        guard isHidden else { return }
++        isHidden = false
++        // Draw it with the first moving frame, not the one after.
++        hostingView.layoutSubtreeIfNeeded()
++    }
++}
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift
+index cc39b91..49812d1 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift
+@@ -9,7 +9,8 @@ import SwiftUI
+ /// page stands, or how opaque it is where pages fade rather than slide, which
+ /// pages are kept and what each shows; this view hosts the pages and moves
+ /// them with Core Animation, along the pager's position as a finger moves it
+-/// and along its release curve as it settles.
++/// and along its release curve as it settles. While they slide, they pass
++/// beneath the frame a page has at rest, which stands still.
+ @MainActor
+ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+     /// Glides the pager's pages on its layer as the top of the page moves.
+@@ -48,6 +49,12 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+     private var hosts: [BrowserSpaceRuntimeAssignment: SpacePageHost<Content>] = [:]
+     private var makeRoot: ((SpaceModel, Bool) -> SpacePageRoot<Content>)?
+     private lazy var topGlide = TopGlide(pager: self)
++    /// Holds the pages, cut to the resting frame's corners while they slide.
++    private let pagesView = SpaceContentPagesView()
++    /// The edge and shadow of the resting frame, on show while pages slide.
++    private let frameView = SpaceContentFrameView()
++    /// The frame a page has at rest, read as a slide needs it.
++    private var restingFrame: @MainActor () -> SpaceContentFrame = { SpaceContentFrame() }
+     private var lastSize = CGSize.zero
+     private var preparedDestination: UUID?
+     /// Whether the pages slide with the pager, or keep their place and fade.
+@@ -62,6 +69,8 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+         wantsLayer = true
+         clipsToBounds = true
+         setAccessibilityElement(false)
++        addSubview(pagesView)
++        addSubview(frameView)
+     }
+ 
+     required init?(coder: NSCoder) { nil }
+@@ -72,10 +81,12 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+ 
+     /// Shows `spaces`, where `shownPins` is the pinned tab each Space shows,
+     /// for the Spaces that show one. The pages slide with `presentation`'s
+-    /// pager when `slides`, and fade from one to the next with it otherwise.
++    /// pager when `slides`, beneath `restingFrame`, and fade from one to the
++    /// next with it otherwise.
+     func update(
+         spaces: [SpaceModel], selectedSpaceID: UUID, lockedSpaceIDs: Set<UUID>, shownPins: [UUID: UUID],
+         layoutDirection: LayoutDirection, presentation: SpacePagerPresentation?, slides: Bool,
++        restingFrame: @escaping @MainActor () -> SpaceContentFrame,
+         makeRoot: @escaping (SpaceModel, Bool) -> SpacePageRoot<Content>
+     ) {
+         let changedLocks = self.lockedSpaceIDs.symmetricDifference(lockedSpaceIDs)
+@@ -93,6 +104,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+         self.selectedSpaceID = selectedSpaceID
+         self.lockedSpaceIDs = lockedSpaceIDs
+         self.layoutDirection = layoutDirection
++        self.restingFrame = restingFrame
+         // Each page glides on the pager's layer as the top of the page moves.
+         self.makeRoot = { [topGlide] space, isSelected in
+             var root = makeRoot(space, isSelected)
+@@ -117,6 +129,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+             at: current.position, destination: current.destinationID, refresh: current.phase == .idle,
+             preparesNeighbors: current.phase == .idle)
+         if transition == nil { positionHosts(at: current.position) }
++        placeFrame()
+         updateAccessibility()
+     }
+ 
+@@ -131,6 +144,9 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+         super.layout()
+         guard lastSize != bounds.size else { return }
+         lastSize = bounds.size
++        pagesView.frame = bounds
++        frameView.frame = bounds
++        placeFrame()
+         // A sidebar animation resizes this viewport on every frame. A slide
+         // already running keeps going: its pages are re-aimed at the new size
+         // from the moment it began, rather than restarting it every frame.
+@@ -205,6 +221,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+         let jumps = jumps(from: snapshot, to: value)
+         snapshot = value
+         if value.phase == .idle { restingSpaceID = value.destinationID }
++        placeFrame()
+         if let release = value.transition, value.phase == .settling, bounds.width > 0 {
+             if transition == release {
+                 // Admit the next neighbor once the common native animation has
+@@ -242,6 +259,16 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+         updateAccessibility()
+     }
+ 
++    /// Stands the resting frame over the pages while they slide, so its
++    /// corners and edge hold still and the pages pass beneath them. At rest
++    /// the page draws its own.
++    private func placeFrame() {
++        let isSliding = slides && bounds.width > 0 && snapshot.map { $0.phase != .idle } ?? false
++        let frame = isSliding ? restingFrame() : nil
++        pagesView.cut(to: frame, direction: layoutDirection)
++        frameView.show(frame)
++    }
++
+     /// Moves the pages `keys` name along `release`, with the pager's native
+     /// curve.
+     private func slide(_ keys: [BrowserSpaceRuntimeAssignment], along release: SpacePagerSettlement) {
+@@ -333,6 +360,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+                     refresh || host.hostingView.rootView.assignment != key
+                     ? makeRoot(space, space.id == selectedSpaceID) : host.hostingView.rootView
+                 root.contentPresentation = contentPresentation
++                root.passesUnderFrame = slides && contentPresentation != .interactive
+                 // A page off screen is hidden as well: on macOS 26, another
+                 // hosting view beside the selected page can take its clicks.
+                 host.isHidden = contentPresentation == .inactive || yieldsPlace(at: index)
+@@ -352,13 +380,14 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+             } else {
+                 var root = makeRoot(space, space.id == selectedSpaceID)
+                 root.contentPresentation = contentPresentation
++                root.passesUnderFrame = slides && contentPresentation != .interactive
+                 let host = SpacePageHost(root: root)
+                 host.frame = CGRect(origin: origin(for: key, at: position), size: bounds.size)
+                 host.alphaValue = opacity(ofPageAt: index, at: position)
+                 host.hostingView.frame = host.bounds
+                 host.isHidden = contentPresentation == .inactive || yieldsPlace(at: index)
+                 hosts[key] = host
+-                addSubview(host)
++                pagesView.addSubview(host)
+             }
+         }
+     }
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagesView.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagesView.swift
+new file mode 100644
+index 0000000..7c39021
+--- /dev/null
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagesView.swift
+@@ -0,0 +1,47 @@
++import AppKit
++import QuartzCore
++import SwiftUI
++
++/// Holds the Spaces' pages in the page area, and cuts them to the resting
++/// frame's corners while they slide beneath it.
++@MainActor
++final class SpaceContentPagesView: NSView {
++    // MARK: - Variables
++
++    /// What shows of the pages while they slide: the page's own shape at
++    /// rest, seam excluded, so no corner cuts across a page's straight edge.
++    private let opening = CALayer()
++
++    override var isFlipped: Bool { true }
++
++    // MARK: - Initializers
++
++    init() {
++        super.init(frame: .zero)
++        wantsLayer = true
++        clipsToBounds = true
++        opening.backgroundColor = .black
++        opening.cornerCurve = .continuous
++        setAccessibilityElement(false)
++    }
++
++    required init?(coder: NSCoder) { nil }
++
++    // MARK: - Actions - Cutting
++
++    /// Shows the pages only inside `frame`, or all of them without one.
++    func cut(to frame: SpaceContentFrame?, direction: LayoutDirection) {
++        guard let layer, frame != nil || layer.mask != nil else { return }
++        CATransaction.begin()
++        CATransaction.setDisableActions(true)
++        defer { CATransaction.commit() }
++        guard let frame else {
++            layer.mask = nil
++            return
++        }
++        let scale = window?.backingScaleFactor ?? 1
++        opening.frame = convertToLayer(frame.pageRect(in: bounds, direction: direction, scale: scale))
++        opening.cornerRadius = frame.pageCornerRadius
++        if layer.mask !== opening { layer.mask = opening }
++    }
++}
+diff --git a/CrestMac/Features/Chrome/Components/SpacePager/SpacePageHost.swift b/CrestMac/Features/Chrome/Components/SpacePager/SpacePageHost.swift
+index c3ffc56..3cdbd01 100644
+--- a/CrestMac/Features/Chrome/Components/SpacePager/SpacePageHost.swift
++++ b/CrestMac/Features/Chrome/Components/SpacePager/SpacePageHost.swift
+@@ -14,6 +14,8 @@ struct SpacePageRoot<Content: View>: View {
+     let assignment: BrowserSpaceRuntimeAssignment
+     let objects: SpacePageObjects
+     var contentPresentation = SpaceContentPresentation.interactive
++    /// Whether the page slides beneath a frame that stands still over it.
++    var passesUnderFrame = false
+     /// What glides the page as the top of the page moves, where the pager
+     /// moves its pages itself.
+     var topGlide: (any BrowserPageTopGlide)?
+@@ -23,6 +25,7 @@ struct SpacePageRoot<Content: View>: View {
+     var body: some View {
+         content
+             .environment(\.spaceContentPresentation, contentPresentation)
++            .environment(\.browserPagePassesUnderFrame, passesUnderFrame)
+             .environment(\.browserPageTopGlide, topGlide)
+             .environment(\.spacePageSlide, slide)
+             .environment(objects.sidebarInteraction)
+diff --git a/CrestShared/Features/SplitView/Components/BrowserSplitColumnsView.swift b/CrestShared/Features/SplitView/Components/BrowserSplitColumnsView.swift
+index 2ed5138..7deaaee 100644
+--- a/CrestShared/Features/SplitView/Components/BrowserSplitColumnsView.swift
++++ b/CrestShared/Features/SplitView/Components/BrowserSplitColumnsView.swift
+@@ -92,6 +92,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
+     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+     @Environment(\.browserSplitUsesBorderlessFrame) private var borderless
+     @Environment(\.browserBorderlessPageCornerRadius) private var borderlessCornerRadius
++    @Environment(\.browserPagePassesUnderFrame) private var passesUnderFrame
+     @Environment(\.browserSplitInterCardGap) private var interCardGap
+     @Environment(\.browserSplitStacksCards) private var stacksCards
+     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+@@ -235,8 +236,11 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
+                         BrowserSplitCardFocusIndicator(
+                             isFocused: member.id == focusedTabID,
+                             accent: accent,
+-                            cornerRadius: borderless ? borderlessCornerRadius : appearance.framedPageCornerRadius
++                            cornerRadius: borderless
++                                ? borderlessCornerRadius
++                                : max(0, appearance.framedPageCornerRadius - ringInset)
+                         )
++                        .padding(ringInset)
+                     }
+                 }
+                 .accessibilityAction(named: "Focus This Split View Card") {
+@@ -255,6 +259,11 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
+         }
+     }
+ 
++    /// How far inside its card the focus ring lies: on the card's own edge at
++    /// rest, and on the page's while the card slides beneath a still frame,
++    /// which would cut the ring anywhere further out.
++    private var ringInset: CGFloat { passesUnderFrame && !borderless ? appearance.seamWidth : 0 }
++
+     /// The page surface every column wears, member or not. A drop placeholder
+     /// that borrowed a border of its own would read as a different kind of thing
+     /// from the card about to replace it; this is that card's surface, already
+@@ -499,6 +508,9 @@ extension BrowserSplitColumnsView where Panel == EmptyView {
+ // Default preserves the mobile and embedded split presentation.
+ extension EnvironmentValues {
+     @Entry var browserSplitUsesBorderlessFrame = false
++    /// Whether the page slides beneath a frame that stands still over it, as
++    /// Spaces change, rather than wearing its own.
++    @Entry var browserPagePassesUnderFrame = false
+     /// The space between cards: wider where a display's fold runs between
+     /// them, so neither page reaches into the crease.
+     @Entry var browserSplitInterCardGap = BrowserSplitLayoutMetrics.interCardGap
+diff --git a/Documentation/ReleaseNotes/changes/even-rounded-corners.json b/Documentation/ReleaseNotes/changes/even-rounded-corners.json
+index 24f509e..49678ae 100644
+--- a/Documentation/ReleaseNotes/changes/even-rounded-corners.json
++++ b/Documentation/ReleaseNotes/changes/even-rounded-corners.json
+@@ -11,6 +11,12 @@
+       "category": "fixed",
+       "message": "On the Mac, the shade behind Peek follows the page's rounded corners.",
+       "platforms": ["mac"]
++    },
++    {
++      "id": "mac-page-corners-between-spaces",
++      "category": "fixed",
++      "message": "On the Mac, the page keeps its rounded corners and border while you swipe between Spaces, and the pages move beneath them.",
++      "platforms": ["mac"]
+     }
+   ]
+ }
+-- 
+2.43.0
+
