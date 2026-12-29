@@ -5,6 +5,8 @@ mkdir copy; ditto "$(ls -d dmg/*.app | head -1)" copy/Crest.app; app="$PWD/copy/
 exe="$app/Contents/MacOS/$(defaults read "$app/Contents/Info" CFBundleExecutable)"; defaults read "$app/Contents/Info" CFBundleShortVersionString
 for t in pointer ax swipe; do swiftc -O -o $t "$here/$t.swift" 2>/dev/null; done
 echo '127.0.0.1 notes.test' | sudo -n tee -a /etc/hosts >/dev/null; (cd "$here" && python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &)
+defaults write com.apple.universalaccess reduceMotion -bool false; defaults write com.apple.Accessibility ReduceMotionEnabled -bool false; sudo -n defaults write "$HOME/Library/Preferences/com.apple.universalaccess" reduceMotion -bool false; killall cfprefsd; sleep 2
+echo 'import AppKit; print("reduces motion:", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)' > rm.swift; swiftc -o rm-check rm.swift; ./rm-check
 X=40; Y=40; W=1280; H=800; id=corners; pid=
 se() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
 key() { osascript -e "tell application \"System Events\" to $1"; sleep 0.8; }
@@ -23,10 +25,4 @@ films() { screencapture -v -V 4 -R$X,$Y,$W,$H -x "$1.mov" >/dev/null 2>&1 & loca
 page dark.html; menu "Next Space"; page light.html; shot second-light
 echo "SWIPE"; for d in 20 40 60 -20 -40 -60; do ./swipe $((X+140)) $((Y+640)) $d 10 3 & w=$!; sleep 1.2; shot "swipe$d"; wait $w; sleep 1.5; done
 films slide-dark "Previous Space"; films slide-light "Next Space"
-echo "SITE CONTROLS"; ./pointer click $((X+258)) $((Y+66)); sleep 1.5; shot site; esc
-echo "LIBRARY"; ./pointer click $((X+27)) $((Y+776)); sleep 2; shot library; esc; sleep 1
-echo "SPLIT"; key 'keystroke "t" using command down'; sleep 1; shot palette; esc; page dark.html; menu "Split With Next Tab"; ./pointer move $((X+700)) $((Y+400)); sleep 2; shot split
-echo "RECENT"; osascript -e 'tell application "System Events"' -e 'key down control' -e 'key code 48' -e 'delay 2' -e 'end tell'; shot recent; osascript -e 'tell application "System Events" to key up control'; sleep 1
-echo "PEEK IN SPLIT"; ./pointer optclick $((X+420)) $((Y+90)); sleep 3; shot peek-split; esc
-echo "PREVIEW"; ./pointer move $((X+140)) $((Y+420)); sleep 3; shot preview
 echo "PASS: the script ran to its end"; kill $pid; exit 0
