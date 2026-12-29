@@ -27,7 +27,8 @@ open -a "$app"; sleep 5; order "Other fills its own desktop, Crest reopened"; sc
 kill $other; sleep 3
 # Displays to the left and to the right of the main one.
 ./displays > displays.log 2>&1 & screens=$!; sleep 8; cat displays.log
-rounds() { for i in 1 2 3; do put red -1500 $((60 + i * 20)) 900 560; put green $((2000 + i * 20)) 120 960 600; echo "PLACES $1 $i set:"; names; bye; again; echo "PLACES $1 $i after:"; names; [ $i = 1 ] && for d in 1 2 3; do screencapture -x -D$d "out/13-$1-display$d.png"; done; done; }
+kept() { defaults read "com.pauldavis.crest.isolated.pr-dock" 2>/dev/null | grep -c launchFrames; }
+rounds() { for i in 1 2 3; do put red -1500 $((60 + i * 20)) 900 560; put green $((2000 + i * 20)) 120 960 600; echo "PLACES $1 $i set:"; names; bye; echo "saved after quit: $(kept)"; again; echo "saved after launch: $(kept)"; echo "PLACES $1 $i after:"; names; [ $i = 1 ] && for d in 1 2 3; do screencapture -x -D$d "out/13-$1-display$d.png"; done; done; }
 rounds "three displays"
 # The displays go away while Crest is closed.
 put red -1500 100 900 560; put green 2040 120 960 600; echo "PLACES before the displays go:"; names; bye; kill $screens; sleep 8; again; echo "PLACES without the displays:"; names; screencapture -x out/14-gone.png
