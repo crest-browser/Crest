@@ -141,11 +141,16 @@
     />
 {/snippet}
 
-<!-- Each card's lower ring and shadow, under the row, for while a top bar's room moves the card past them (layout.css). -->
+<!-- Each card's ring and shadow, under the row, for while a top bar's room cuts the card (layout.css). -->
 {#each model.entries as { key, member: slot } (key)}
     {#if slot}
         <div
-            class={["page-edge", model.several && "several", slot.tabId === focusedTabId && "focused"]}
+            class={[
+                "page-edge",
+                model.several && "several",
+                model.several && reorder && "under-grip",
+                slot.tabId === focusedTabId && "focused",
+            ]}
             style:--split-accent={BrandColorStyle.css(accent, 0.9)}
             style:position-anchor="--page-{slot.index}"
             aria-hidden="true"

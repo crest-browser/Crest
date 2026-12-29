@@ -49,7 +49,7 @@ export class WindowEdges {
 
     /**
      * How much of the window's top a hiding strip takes while it is out. Unlike the Mac's, which slides in over
-     * the page, it grows the window's top border: the page moves down for it, and back as it goes.
+     * the page on a ground of its own, it grows the window's top border over the pages, and back as it goes.
      */
     public get topRoom(): number {
         return this.top.hides && !this.top.isConcealed ? this.source.layout.titleBarDepth : 0;

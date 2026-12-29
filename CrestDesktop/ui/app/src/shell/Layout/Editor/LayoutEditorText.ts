@@ -51,7 +51,7 @@ export class LayoutEditorText {
 
     public static readonly hides = "Hide Until Pointed At";
     private static readonly slidesIn = "Slides in over the page from the window’s edge.";
-    private static readonly makesRoom = "Comes down from the window’s top, and the page makes room.";
+    private static readonly growsBorder = "Comes down as the window’s top border grows over the page.";
     public static readonly hidesWithSidebar = "Hide with Sidebar";
     public static readonly hidesWithSidebarNote = "Goes when the Sidebar Button hides the sidebar.";
     public static readonly noSidebar = "This layout has no sidebar.";
@@ -79,9 +79,9 @@ export class LayoutEditorText {
         return names.length > 0 ? LayoutEditorText.list.format(names) : piece.kind.title;
     }
 
-    /** How the bar or side at `edge` comes back when it hides: only the top one moves the page. */
+    /** How the bar or side at `edge` comes back when it hides: only the top one grows the window's border. */
     public static hidesNote(edge: LayoutEdge): string {
-        return edge === LayoutEdge.top ? LayoutEditorText.makesRoom : LayoutEditorText.slidesIn;
+        return edge === LayoutEdge.top ? LayoutEditorText.growsBorder : LayoutEditorText.slidesIn;
     }
 
     /** Who holds `corner`, by the side or bar it is. */

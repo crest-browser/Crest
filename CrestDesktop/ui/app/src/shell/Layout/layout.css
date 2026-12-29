@@ -514,113 +514,96 @@
     box-shadow: var(--crest-elevation-panel);
 }
 
-/* One along the top stands in the window's own border, which grows for it. */
+/* One along the top stands in the window's own border, which grows for it. It
+   slides by a property the main thread animates, as the cut below does: a
+   slide on the compositor could be a frame ahead of the page's edge. */
+@property --bar-room {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
 .main-chrome > .title-bar.hiding-bar {
+    --bar-room: var(--top-bar-room);
+    translate: 0 calc(var(--bar-room) - 100%);
     box-shadow: none;
+    transition: --bar-room var(--top-bar-pace);
 }
 
-/* The page area moves down for it as a layer, so no page is laid out again on
-   the way. Each card, the row they stand in and a Peek are cut where their
-   lower edge stands, so what frames them there stays as it is. The cut itself
-   never moves: it is there from the bar's first frame to its last. */
-.main-chrome:not(.page-fullscreen) > .space-content {
-    --page-drop: calc(max(var(--top-bar-room), var(--page-top)) - var(--page-top));
+/* The border grows over the pages, which stay where they are, so what the
+   pointer is about to press never moves. Each card's top edge is cut lower as
+   the bar comes down, corners and all. */
+@property --top-cut {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
 }
 
-.main-chrome:not(.page-fullscreen) > .space-content .page-columns > :not(.page-column),
-.main-chrome:not(.page-fullscreen) > .space-content .page-column > *,
-.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay > :not(.peek-layer),
-.main-chrome:not(.page-fullscreen) > .space-content .peek-scrim,
-.main-chrome:not(.page-fullscreen) > .space-content .peek-stack > * {
-    translate: 0 var(--page-drop);
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content {
+    /* Ends on a whole pixel, where a page's edge stands beside a bar that always shows. */
+    --cut-room: calc(round(up, var(--top-bar-room) + var(--page-seam), 1px) - var(--page-top) - var(--page-seam));
+}
+
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-edge,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-overlay,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
+    /* Past every side, for the shadows, until there is something to cut. */
+    --uncut: min(0px, calc(var(--top-cut) * 1e5 - 100vh));
+    --top-cut: max(0px, calc(var(--cut-room) - var(--card-strip, 0px)));
     transition:
-        translate var(--top-bar-pace),
+        --top-cut var(--top-bar-pace),
         outline-color 100ms ease-in-out;
 }
 
-/* A cut that waits to be needed, then stays until the bar has gone. */
-.main-chrome:not(.page-fullscreen) > .space-content .page-columns,
-.main-chrome:not(.page-fullscreen) > .space-content .page-column,
-.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay,
-.main-chrome:not(.page-fullscreen) > .space-content .peek-stack {
-    --cut-inset: 0px;
-    --cut-corner: var(--page-inner-corner, var(--page-corner));
-    clip-path: none;
-    transition: clip-path var(--top-bar-pace) allow-discrete;
-    transition-timing-function: step-end;
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-overlay {
+    clip-path: inset(calc(var(--top-cut) + var(--uncut)) -100vw -100vh);
 }
 
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-columns,
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-column,
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content > .space-content-overlay,
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .peek-stack {
-    /* Above its lower corners it leaves room for the cards' rings and shadows. */
-    clip-path: shape(
-        from -100vw -100vh,
-        hline to 200vw,
-        vline to calc(100% - var(--cut-inset) - var(--cut-corner)),
-        hline to calc(100% - var(--cut-inset)),
-        arc to calc(100% - var(--cut-inset) - var(--cut-corner)) calc(100% - var(--cut-inset)) of var(--cut-corner) cw,
-        hline to calc(var(--cut-inset) + var(--cut-corner)),
-        arc to var(--cut-inset) calc(100% - var(--cut-inset) - var(--cut-corner)) of var(--cut-corner) cw,
-        hline to -100vw,
-        close
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card {
+    clip-path: inset(
+        calc(var(--top-cut) + var(--uncut)) var(--uncut) var(--uncut) round var(--page-inner-corner, var(--page-corner))
     );
-    transition-timing-function: step-start;
 }
 
-.main-chrome:not(.page-fullscreen) > .space-content > .space-content-overlay {
-    --cut-inset: var(--overlay-frame);
-    --cut-corner: var(--page-corner);
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
+    clip-path: inset(calc(var(--top-cut) + var(--uncut)) var(--uncut) var(--uncut) round var(--page-corner));
 }
 
-.main-chrome:not(.page-fullscreen) > .space-content .peek-stack {
-    --cut-corner: var(--crest-layout-peek-card-radius);
+.split-card-reorderable > .page-column,
+.page-edge.under-grip {
+    --card-strip: var(--crest-space-large);
 }
 
-/* What the cut takes with it: a card's ring and shadow round its lower corners,
-   which stand still in its place while the bar is out. */
+/* The white behind a page stays a pixel in from the cut too. */
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before {
+    top: calc(var(--top-cut) + 1px);
+}
+
+/* A cut card's ring and shadow, which the cut takes from the card itself. */
 .space-content-page {
     anchor-scope: all;
 }
 
-.main-chrome:not(.page-fullscreen) > .space-content .page-edge,
-.main-chrome:not(.page-fullscreen) > .space-content .peek-layer::after {
-    position: absolute;
-    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
-    clip-path: inset(calc(100% - var(--edge-corner)) -100vw -100vh);
-    border-radius: var(--edge-corner);
-    opacity: 0;
-    transition: opacity var(--top-bar-pace);
-    transition-timing-function: step-end;
-    pointer-events: none;
-}
-
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .page-edge,
-.main-chrome.makes-top-room:not(.page-fullscreen) > .space-content .peek-layer::after {
-    opacity: 1;
-    transition-timing-function: step-start;
+.page-column > .page-card {
+    anchor-name: inherit;
 }
 
 .page-edge {
-    --edge-corner: var(--page-inner-corner, var(--page-corner));
+    display: none;
+    position: absolute;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    border-radius: var(--page-inner-corner, var(--page-corner));
+    pointer-events: none;
 }
 
-.peek-layer {
-    anchor-scope: --peek;
-}
-
-.peek-stack {
-    anchor-name: --peek;
-}
-
-.peek-layer::after {
-    --edge-corner: var(--crest-layout-peek-card-radius);
-    content: "";
-    position-anchor: --peek;
-    box-shadow:
-        inset 0 0 0 var(--crest-layout-address-editing-stroke) rgb(255 255 255 / var(--crest-opacity-peek-border)),
-        var(--crest-elevation-floating-page);
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-edge {
+    display: block;
+    margin-top: var(--top-cut);
+    clip-path: inset(calc(-100vh - var(--uncut) * 4) -100vw -100vh);
 }
 
 /* What floats beside the page or at its edge makes room as well. */
@@ -694,7 +677,7 @@
     right: 0;
 }
 
-/* The page moved down beside the bar rather than under it, so its first rows, where the bar still holds, take presses. */
+/* The page's first rows past the bar, where the bar still holds, take presses. */
 .main-chrome:has(> .title-bar.spares-margin):not(:has(> .hiding-bar.tracking-retreat:not(.title-bar))) {
     --retreat-top: max(
         0px,

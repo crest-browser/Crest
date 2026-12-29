@@ -15,7 +15,7 @@
      * buttons clear of the page and leads with what the sidebar put away lends
      * it. It moves the window and ends in the window's buttons, flush with the
      * corner as every Windows window's are. One that hides takes the buttons
-     * with it, and comes down into the room the page makes for it.
+     * with it, and comes down as the window's border grows over the page.
      */
     let { shell, pieces, reveal }: { shell: ShellTransport | null; pieces: LayoutPieces; reveal: EdgeReveal } =
         $props();
@@ -38,8 +38,6 @@
     style:left="{layout.titleBarStart}px"
     style:right="{layout.titleBarEnd}px"
     style:height="{layout.titleBarDepth}px"
-    style:translate={reveal.hides ? reveal.translate : null}
-    style:transition={reveal.hides ? reveal.transition : null}
     inert={reveal.isConcealed}
     onfocusin={() => reveal.focusMoved()}
     onfocusout={() => reveal.focusMoved()}
