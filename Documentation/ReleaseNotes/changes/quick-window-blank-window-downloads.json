@@ -3,7 +3,11 @@
     {
       "id": "quick-window-blank-window-downloads",
       "category": "fixed",
-      "message": "Download buttons that open an empty window first now download their file from a Quick Window or a Peek in pages that run on WebKit. Thanks to Jordan Arnold (@Jordanarnold)."
+      "message": "Buttons that open an empty window first, as some downloads do, now work in a Quick Window or a Peek on WebKit pages: a file downloads, and a page opens there. Thanks to Jordan Arnold (@Jordanarnold).",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
     }
   ]
 }

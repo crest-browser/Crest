@@ -119,15 +119,20 @@ final class WebKitDownloads: NSObject {
     }
 
     /// The web view of an empty window `page`'s document opened that the core
-    /// gave no place, which only a download can come out of. A page has one at
-    /// a time: another takes its place.
-    func openWindow(_ popup: WebKitPopup, from page: WebKitEnginePage) -> WKWebView {
+    /// gave no place, which waits out of sight for a download. A page has one
+    /// at a time: another takes its place. `showsPage` takes the address of a
+    /// page the window would have shown.
+    func openWindow(
+        _ popup: WebKitPopup, from page: WebKitEnginePage, showsPage: @escaping @MainActor (URL) -> Void
+    ) -> WKWebView {
         let pageID = page.id
         windows[pageID]?.end()
-        let window = WebKitDownloadWindow(popup, from: page) { [weak self] window in
-            guard let self, windows[pageID] === window else { return }
-            windows[pageID] = nil
-        }
+        let window = WebKitDownloadWindow(
+            popup, from: page, showsPage: showsPage,
+            ended: { [weak self] window in
+                guard let self, windows[pageID] === window else { return }
+                windows[pageID] = nil
+            })
         windows[pageID] = window
         return window.webView
     }

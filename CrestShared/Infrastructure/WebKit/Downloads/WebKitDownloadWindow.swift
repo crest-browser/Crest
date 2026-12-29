@@ -3,11 +3,11 @@ import WebKit
 
 /// An empty window a page opened that the core gave no place, as a Quick
 /// Window's or a Peek's page gets none. Some sites open such a window first and
-/// then point it at a file, so WebKit gets a web view nobody sees, and only a
-/// download can come out of it: the download runs as the opener's own, under
-/// the opener's site choices. The window never shows a document, plays sound,
-/// asks a question or opens a window, and it ends with its first download, at
-/// its time limit, or when anything else would load in it.
+/// then point it at a file, so WebKit gets a web view nobody sees. A download
+/// it starts runs as the opener's own, under the opener's site choices, and a
+/// page it would show is the opener's to load instead. The window never shows
+/// a document, plays sound, asks a question or opens a window, and it ends
+/// with the first thing it loads or at its time limit.
 @MainActor
 final class WebKitDownloadWindow: NSObject {
     // MARK: - Static Variables
@@ -20,21 +20,28 @@ final class WebKitDownloadWindow: NSObject {
     /// The web view WebKit loads the window's address in.
     let webView: WKWebView
     private weak var opener: WebKitEnginePage?
+    /// Hands the opener the address of a page the window would have shown.
+    private let showsPage: @MainActor (URL) -> Void
     /// Lets go of this window, which its opener's binding keeps.
     private let ended: @MainActor (WebKitDownloadWindow) -> Void
     private var deadline: Task<Void, Never>?
+    /// The address the window is loading, unless asking for it again would
+    /// leave out what a form sent.
+    private var repeatableAddress: URL?
     private var hasEnded = false
 
     // MARK: - Initializers
 
     /// The window `popup` asks for on behalf of `opener`, which lasts for
-    /// `lifetime` at most and then calls `ended`.
+    /// `lifetime` at most and then calls `ended`. `showsPage` takes the
+    /// address of a page the window would have shown.
     init(
         _ popup: WebKitPopup, from opener: WebKitEnginePage, lifetime: Duration = WebKitDownloadWindow.lifetime,
-        ended: @escaping @MainActor (WebKitDownloadWindow) -> Void
+        showsPage: @escaping @MainActor (URL) -> Void, ended: @escaping @MainActor (WebKitDownloadWindow) -> Void
     ) {
         webView = WKWebView(frame: .zero, configuration: popup.configuration)
         self.opener = opener
+        self.showsPage = showsPage
         self.ended = ended
         super.init()
         webView.navigationDelegate = self
@@ -87,6 +94,7 @@ extension WebKitDownloadWindow: WKNavigationDelegate {
             decisionHandler(.cancel)
             return end()
         }
+        repeatableAddress = navigationAction.request.httpMethod == "GET" ? url : nil
         decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow)
     }
 
@@ -100,7 +108,9 @@ extension WebKitDownloadWindow: WKNavigationDelegate {
             canShowMIMEType: navigationResponse.canShowMIMEType, response: navigationResponse.response)
         guard policy == .download else {
             decisionHandler(.cancel)
-            return end()
+            end()
+            if let repeatableAddress { showsPage(repeatableAddress) }
+            return
         }
         decisionHandler(.download)
     }
