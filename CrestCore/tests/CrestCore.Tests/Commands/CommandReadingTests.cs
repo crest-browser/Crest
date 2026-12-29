@@ -65,7 +65,7 @@ public sealed class CommandReadingTests {
 
         foreach (var command in new[] { BrowserCommand.ReloadPage, BrowserCommand.ReloadFromOrigin }) {
             Assert.Null(Reading(device, command, ContextFor(window)).Obstacle);
-            Assert.Equal([new LoadHostTab(space, tab)], PlatformActionsIn(device.Send(new PerformCommand(command, ContextFor(window)))));
+            Assert.Equal([new ReloadHostTab(space, tab)], PlatformActionsIn(device.Send(new PerformCommand(command, ContextFor(window)))));
         }
     }
 

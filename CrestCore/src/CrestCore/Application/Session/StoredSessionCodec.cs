@@ -149,6 +149,7 @@ internal static partial class StoredSessionCodec {
         public const string Reason = "reason";
         public const string Red = "red";
         public const string RenderingVersion = "renderingVersion";
+        public const string ReopensLoadedTabs = "reopensLoadedTabs";
         public const string ResourceId = "resourceID";
         public const string SavedTabFaviconReturnsToSavedUrl = "savedTabFaviconReturnsToSavedURL";
         public const string SavedTabsAfterClosing = "savedTabsAfterClosing";

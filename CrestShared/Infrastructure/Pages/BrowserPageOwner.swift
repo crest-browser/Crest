@@ -40,6 +40,9 @@ protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeletin
     func prepareRelock(of space: SpaceModel)
     /// Releases platform-owned caches under memory pressure.
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel)
+    /// Loads the page of `tab` in `space` in the background, without
+    /// presenting it, unless it has one.
+    func loadPage(for tab: TabStateModel, in space: SpaceModel)
     /// Whether another window still presents the same resident page.
     func isPresentedElsewhere(_ tabID: UUID) -> Bool
     /// Takes away the window's Peeks over the tab in its unloading Space.
@@ -97,17 +100,27 @@ extension BrowserPageOwner {
     /// window asked while it is open, keeping what brings it back unless the
     /// tab returned to its saved address, which drops what it kept. Then lets
     /// go of the open tabs' pages the core unloads for the window, whose cards
-    /// stay.
+    /// stay, and loads those it loads again after a launch.
     func followPutAwayPages() {
         browser.core.follow(TabPagePutAway.self, owner: self) { [weak self] in self?.pagePutAway($0) }
         browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
-            guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID),
-                case .unloadHostTabs(let unloading) = requested.action,
-                let space = browser.spaceModel(unloading.spaceID)
-            else { return }
-            let assignment = BrowserSpaceRuntimeAssignment(space: space)
-            for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
+            guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID) else { return }
+            if case .unloadHostTabs(let unloading) = requested.action { unloadTabs(unloading) }
+            if case .loadHostTab(let loading) = requested.action { loadTab(loading) }
         }
+    }
+
+    private func unloadTabs(_ unloading: UnloadHostTabs) {
+        guard let space = browser.spaceModel(unloading.spaceID) else { return }
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
+    }
+
+    private func loadTab(_ loading: LoadHostTab) {
+        guard let space = browser.spaceModel(loading.spaceID), let tab = space.shownTab(loading.tabID),
+            host.page(for: tab.id) == nil
+        else { return }
+        loadPage(for: tab, in: space)
     }
 
     private func pagePutAway(_ putAway: TabPagePutAway) {

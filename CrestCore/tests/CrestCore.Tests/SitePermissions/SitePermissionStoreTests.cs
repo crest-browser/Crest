@@ -56,6 +56,33 @@ public sealed class SitePermissionStoreTests {
     private static SitePermissionDecision Decided(CrestApp app, Guid space, SitePermission permission, SiteOrigin? origin = null,
         string? detail = null) => app.Query(new SiteDecision(space, origin ?? Conference, permission, detail)).Decision;
 
+    /// An engine is told exactly what the Space chose for each capability it
+    /// enforces, and to ask where the Space chose nothing.
+    [Fact]
+    public void AnEngineEnforcesWhatTheSpaceChose() {
+        using var directory = new StorageDirectory();
+        var (app, _, spaces) = DeviceApp(directory);
+        using var disposal = app;
+        var (first, second) = (SpaceId(spaces[0]!), SpaceId(spaces[1]!));
+        Dictionary<SitePermission, bool?> Enforced(Guid space) =>
+            app.Query(new EnforcedSitePermissions(space, Conference)).ToDictionary(entry => entry.Permission, entry => entry.Allowed);
+
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.CameraAndMicrophone, null, SitePermissionDecision.GrantPersistently));
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.Microphone, null, SitePermissionDecision.DenyPersistently));
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.Notifications, null, SitePermissionDecision.GrantPersistently));
+
+        Assert.Equal(new Dictionary<SitePermission, bool?> {
+            [SitePermission.Camera] = true,
+            [SitePermission.Microphone] = false,
+            [SitePermission.Location] = null,
+            [SitePermission.Notifications] = true
+        }, Enforced(first));
+        Assert.All(Enforced(second).Values, Assert.Null);
+
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.Notifications, null, SitePermissionDecision.Ask));
+        Assert.Null(Enforced(first)[SitePermission.Notifications]);
+    }
+
     [Fact]
     public void TheSitePermissionsAnInstalledReleaseKeptAreAdoptedOnceExactlyAsStored() {
         using var directory = new StorageDirectory();

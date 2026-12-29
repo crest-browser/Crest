@@ -179,7 +179,7 @@ internal sealed class CommandTurn {
             Request(reload(page.Id));
         } else if (Place.ShowsTabsPage && WindowId is { } windowId && Place.ShownSpace is { } space && Place.ShownTab is { } tab) {
             if (App.Device.Platform.Tabs.ManagesTabPageResidency) Commit(new ShowTab(windowId, space.Id, tab.Id));
-            else Request(new LoadHostTab(space.Id, tab.Id));
+            else Request(new ReloadHostTab(space.Id, tab.Id));
         }
     }
 

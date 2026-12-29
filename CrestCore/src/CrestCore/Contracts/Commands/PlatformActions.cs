@@ -144,7 +144,7 @@ public sealed record ReloadHostPageFromOrigin(Guid PageId) : PlatformAction;
 /// Loads the page of the tab `TabId` in `SpaceId` again, which the window
 /// shows without one since it was unloaded. Only a platform that keeps its
 /// tabs' pages itself hears it.
-public sealed record LoadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
+public sealed record ReloadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
 /// Stops loading the host page identified by `PageId`.
 public sealed record StopHostPage(Guid PageId) : PlatformAction;
@@ -241,6 +241,11 @@ public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
 /// Unloads the live host pages for the open tabs `TabIds` of `SpaceId`,
 /// keeping their tabs, once the Peeks over them agreed to go with them.
 public sealed record UnloadHostTabs(Guid SpaceId, IReadOnlyList<Guid> TabIds) : PlatformAction;
+
+/// Loads the page of the unloaded tab `TabId` of `SpaceId` without showing
+/// it, on a platform that hosts its pages itself, as a launch loads again the
+/// tabs that were loaded when Crest ended.
+public sealed record LoadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
 /// Returns `TabId` in `SpaceId` to its saved address and shows it, on a
 /// platform that hosts its pages itself.

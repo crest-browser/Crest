@@ -63,7 +63,7 @@ struct PinnedTabTile: View {
                 capabilities: grid.capabilities
             )
         )
-        .accessibilityLabel(tab.shownTitle)
+        .accessibilityLabel(isLocked ? "" : tab.shownTitle)
         .accessibilityValue(
             isShared
                 ? Text(

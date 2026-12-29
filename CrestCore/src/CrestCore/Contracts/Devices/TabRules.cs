@@ -29,6 +29,15 @@ internal sealed class TabRules {
     /// or iPad stays, since the system closes those.
     internal bool ClosesWindowWithLastTab { get; }
 
+    /// How many of the tabs a launch reopens load at once, so the page the
+    /// person sees loads first and the rest follow without a rush for memory.
+    internal int TabsReopenedAtOnce { get; }
+
+    /// Whether the platform asks before it reopens pages after a launch that
+    /// ended while it reopened them. One that doesn't opens on the Start Page
+    /// then, and no tab loads by itself.
+    internal bool AsksToReopenPages { get; }
+
     #endregion
 
     #region Constructors
@@ -40,13 +49,17 @@ internal sealed class TabRules {
         bool supportsRecentTabSwitcher,
         bool managesTabPageResidency,
         bool opensSpacesWithoutLoading,
-        bool closesWindowWithLastTab) {
+        bool closesWindowWithLastTab,
+        int tabsReopenedAtOnce,
+        bool asksToReopenPages) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         ManagesTabPageResidency = managesTabPageResidency;
         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
         ClosesWindowWithLastTab = closesWindowWithLastTab;
+        TabsReopenedAtOnce = tabsReopenedAtOnce;
+        AsksToReopenPages = asksToReopenPages;
     }
 
     #endregion

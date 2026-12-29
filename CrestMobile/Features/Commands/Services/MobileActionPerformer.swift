@@ -162,7 +162,7 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
     // MARK: - Actions - Page
 
     /// Shows the tab again, whose page comes back at where it was.
-    func loadHostTab(_ value: LoadHostTab) {
+    func reloadHostTab(_ value: ReloadHostTab) {
         guard browser.shownTab?.id == value.tabID, browser.selectedSpaceID == value.spaceID else { return }
         content?.model.activateSelectedTab()
     }

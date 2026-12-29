@@ -167,13 +167,9 @@ internal sealed class Prompts(Device device, Pages pages) {
         if (waiting.Remove(promptId)) changes.Publish(new PromptSettled(promptId));
     }
 
-    /// What Space `spaceId`'s choices say about `permission`. A capture request
-    /// respects a block on either device it asks for, and a combined grant
-    /// answers for each device.
+    /// What Space `spaceId`'s choices say about `permission`.
     internal SitePermissionDecision Decision(Guid spaceId, PermissionQuestion permission) =>
-        (permission.Permission.IsMedia
-            ? device.Answer(new CaptureDecision(spaceId, permission.Origin, permission.Permission))
-            : device.Answer(new SiteDecision(spaceId, permission.Origin, permission.Permission, Detail: null))).Decision;
+        device.Decision(spaceId, permission.Origin, permission.Permission);
 
     /// The page `pageId` names while the core hosts it and its engine still
     /// holds it, so it may ask; null for none.
