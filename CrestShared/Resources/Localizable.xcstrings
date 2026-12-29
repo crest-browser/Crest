@@ -9764,6 +9764,9 @@
         }
       }
     },
+    "Open in %@ in the background" : {
+
+    },
     "Open in another Space" : {
       "localizations" : {
         "ar" : {

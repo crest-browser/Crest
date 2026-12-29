@@ -60,6 +60,10 @@ struct BrowserPeekDestinationPrimaryButton: View {
 
     @Environment(\.browserShortcuts) private var shortcuts
 
+    /// Whether opening now, by letting go or by a click, keeps the page in
+    /// the background.
+    private var opensInBackground: Bool { isHeldForBackground || isModifierHeldForBackground }
+
     /// The keys, unless the person gave them to a command, which then has
     /// them here too.
     private var keys: BrowserShortcut? {
@@ -68,6 +72,7 @@ struct BrowserPeekDestinationPrimaryButton: View {
 
     private var help: LocalizedStringKey {
         let space = selectedSpace?.name ?? "Space"
+        if opensInBackground { return "Open in \(space) in the background" }
         return keys == nil ? "Open in \(space)" : "Open in \(space) (⌘O)"
     }
 
@@ -75,7 +80,7 @@ struct BrowserPeekDestinationPrimaryButton: View {
     /// short when the name is long, or else "Open In…". A held press or held
     /// keys that open in the background say so instead.
     @ViewBuilder private var title: some View {
-        if isHeldForBackground || isModifierHeldForBackground {
+        if opensInBackground {
             Text("Open in Background")
                 .lineLimit(1)
                 .minimumScaleFactor(Self.heldTitleMinimumScale)
