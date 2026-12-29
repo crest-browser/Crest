@@ -27,7 +27,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// relaunch takes on what its file holds, brought up to the address the tab
     /// shows. A history the platform's own
     /// archive brought back expects the platform to restore that engine's
-    /// history.
+    /// history. A page that brings back a tab as Crest starts shows again what
+    /// the person already visited, so that document is no visit.
     internal override void Apply(Pages pages, CoreTurn turn) => Create(pages, turn, quickWindowFrameId: null);
 
     internal void Create(Pages pages, CoreTurn turn, Guid? quickWindowFrameId, bool standalone = false) {
@@ -48,6 +49,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
             openedByPage: opener is not null, openerTabId: TabId is null ? null : opener?.TabId ?? history?.OpenerTabId,
             sourceTabId: opener?.TabId);
         page.QuickWindowFrameId = quickWindowFrameId;
+        if (tab is not null && opener is null && (tab.Url ?? tab.SavedUrl) is { } returned && pages.Reopening.Returns(WorkspaceId, WindowId, tab.Id))
+            page.Returning(returned);
         pages.Add(page);
         var restore = TabId is { } tabId ? pages.Kept.TakeState(WorkspaceId, space, tabId, engine.Kind) : null;
         if (restore is not null) page.Restoring(restore.Url);
