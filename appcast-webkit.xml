@@ -6,6 +6,49 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.14.72</title>
+            <pubDate>Tue, 29 Dec 2026 19:19:26 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>2129</sparkle:version>
+            <sparkle:shortVersionString>0.14.72</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+Showing the 12 most recent highlights from 24 user-facing changes.
+
+### New
+
+- Agents you allow can run Crest's own commands on a tab they use, such as pinning or duplicating it, and Crest asks you each time before one that clears or closes a lot.
+
+### Improved
+
+- A top bar that hides until pointed at now comes down with the window's border as it grows over the page, instead of sliding in as a separate card.
+- Pages opened from an extension's menu follow where Settings puts tabs opened from links.
+
+### Fixed
+
+- Opening a link from another app in a Quick Window no longer brings a Crest window on another display in front of your other apps. Thanks to Vincent Dugard (@VincentDugard).
+- A top bar that hides no longer covers a Peek's buttons when it comes out.
+- Dragging from Back, Forward or another button at the top of the sidebar no longer moves the window, so you can drag straight to a page in the Back or Forward menu.
+- In full screen, a top bar that hides now comes out below the title bar, where its buttons can be reached, and goes again when the pointer returns to the page.
+- Pinned tabs shared across Sub-Spaces now appear active only in the Space where they are selected. Thanks to Clayton Coleman (@claycoleman).
+- Switching to a Space that shows its Start Page puts the keyboard in the search field every time, so you can type right away.
+- Buttons that open an empty window first, as some downloads do, now work in a Quick Window or a Peek on WebKit pages: a file downloads, and a page opens there. Thanks to Jordan Arnold (@Jordanarnold).
+- Opening a link from another app in a Quick Window while Crest is hidden no longer swaps the order of your Crest windows.
+- Tabs that reopen when Crest starts no longer count as new visits in History, so they keep their place there and don't climb in address suggestions.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.14.72/) · [View all changes](https://github.com/crest-browser/Crest/compare/71151e8659f20c8c5c4f4dd7a958150975e43b32...e636ca67aacb723a5dddabff37b9758f2cb3acd5) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.14.72-2026-12-29-2129-r1129.1/Installer-Crest-0.14.72-nightly-2026-12-29-e636ca6.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.14.72-2026-12-29-2129-r1129.1/Installer-Crest-0.14.72-nightly-2026-12-29-e636ca6.dmg" length="445550573" type="application/octet-stream" sparkle:edSignature="1MvoS8dnl83sgMu5ZxyUG978acGRLHzb2dJe8YuY6nBNrP6hoNlosik/opIwnTkjiqY5YekRsLGuQzMgx9UaAA=="/>
+        </item>
+        <item>
             <title>0.14.16</title>
             <pubDate>Mon, 28 Dec 2026 21:15:02 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1328,6 +1371,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: ot457S+iKLwxLhjdW7adK2iXNQ49sP2HdCcCPgG1I9Wu8HdrUOWxmguMCFp1QanDtSRoC54sa98iiluN8rs6Ag==
-length: 127526
+edSignature: 4wZFR/N0Ld6062rriFFAAVnCt7mdzWLScks7XiDzcYYpzb6klYOnTXMmdlS1psDRcU3wDRS+S2l+qgtMsFKrDg==
+length: 130863
 -->

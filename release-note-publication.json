@@ -3,6 +3,6 @@
   "channels": {
     "stable": "docked-toolbar-space-theme",
     "development": "hidden-windows-keep-their-order",
-    "nightly": "desktop-corners-follow-setting"
+    "nightly": "reopened-tabs-no-visits"
   }
 }
