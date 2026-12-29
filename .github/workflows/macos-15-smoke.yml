@@ -83,6 +83,7 @@ jobs:
         timeout-minutes: 35
         shell: bash
         run: mv .check "$RUNNER_TEMP/check" && bash "$RUNNER_TEMP/check/.community-check/desk.sh"
+        env: { STEPS: "${{ inputs.steps }}" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.kind == 'desktop' && !cancelled()
         with: { name: "pictures-${{ inputs.name }}", path: "${{ runner.temp }}/out", retention-days: 7 }
