@@ -15,23 +15,45 @@ struct BrowserLayoutEditorStillPicture<Content: View>: NSViewRepresentable {
 
     // MARK: - Actions - Hosting
 
-    func makeNSView(context: Context) -> BrowserLayoutEditorStillPictureView {
-        BrowserLayoutEditorStillPictureView()
+    func makeNSView(context: Context) -> BrowserLayoutEditorStillPictureView<Content> {
+        BrowserLayoutEditorStillPictureView(still(in: context), of: subject)
     }
 
-    func updateNSView(_ picture: BrowserLayoutEditorStillPictureView, context: Context) {
-        // An image shows only where a change ends, never a step on the way.
-        let still = content.transaction { $0.disablesAnimations = true; $0.animation = nil }
-        picture.show(AnyView(still.environment(\.self, context.environment)), of: subject)
+    func updateNSView(_ picture: BrowserLayoutEditorStillPictureView<Content>, context: Context) {
+        picture.show(still(in: context), of: subject)
+    }
+
+    private func still(in context: Context) -> BrowserLayoutEditorStillContent<Content> {
+        BrowserLayoutEditorStillContent(content: content, environment: context.environment)
+    }
+}
+
+/// The content of an image, in the environment the image stands in.
+struct BrowserLayoutEditorStillContent<Content: View>: View {
+    // MARK: - Variables
+
+    let content: Content
+    let environment: EnvironmentValues
+
+    // MARK: - Actions - Presentation
+
+    var body: some View {
+        content
+            // An image shows only where a change ends, never a step on the way.
+            .transaction { change in
+                change.disablesAnimations = true
+                change.animation = nil
+            }
+            .environment(\.self, environment)
     }
 }
 
 /// The view that shows the image, and has the content drawn again.
-final class BrowserLayoutEditorStillPictureView: NSView {
+final class BrowserLayoutEditorStillPictureView<Content: View>: NSView {
     // MARK: - Types
 
     /// Holds the live content, and says when it has something new to show.
-    private final class Stage: NSHostingView<AnyView> {
+    private final class Stage: NSHostingView<BrowserLayoutEditorStillContent<Content>> {
         var changed: (() -> Void)?
 
         override var needsLayout: Bool {
@@ -43,7 +65,7 @@ final class BrowserLayoutEditorStillPictureView: NSView {
 
     /// Whose the content is.
     private var subject: AnyHashable?
-    private let stage = Stage(rootView: AnyView(EmptyView()))
+    private let stage: Stage
     /// Holds the stage in its window.
     private let wings = NSView()
     /// Never shown: a view draws only in a window.
@@ -56,8 +78,10 @@ final class BrowserLayoutEditorStillPictureView: NSView {
 
     // MARK: - Initializers
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(_ content: BrowserLayoutEditorStillContent<Content>, of subject: AnyHashable?) {
+        stage = Stage(rootView: content)
+        self.subject = subject
+        super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .never
         setAccessibilityElement(false)
@@ -83,7 +107,7 @@ final class BrowserLayoutEditorStillPictureView: NSView {
 
     // MARK: - Actions - Drawing
 
-    func show(_ content: AnyView, of subject: AnyHashable?) {
+    func show(_ content: BrowserLayoutEditorStillContent<Content>, of subject: AnyHashable?) {
         if subject != self.subject {
             self.subject = subject
             layer?.contents = nil
