@@ -57,11 +57,13 @@ internal sealed class CommandTurn {
     #region Actions - Performing
 
     /// Runs the command `call` names when this platform and its engines offer
-    /// it and the place allows it.
+    /// it and the place allows it, or tells the person why it doesn't where
+    /// nothing on screen says so.
     internal void Perform(CommandCall call) {
         var command = call.Command;
-        if (command.IsOffered(App.Device.Platform, App.RegisteredEngines().Offered.Contains) && Place.Allows(command))
-            command.Perform(Directly());
+        if (!command.IsOffered(App.Device, App.RegisteredEngines().Offered.Contains)) return;
+        if (Place.Obstacle(command) is not { } obstacle) command.Perform(Directly());
+        else if (Place.TellsObstacle(command)) Announce(obstacle);
     }
 
     /// Runs `action` when this platform and its engines offer it.
@@ -161,7 +163,25 @@ internal sealed class CommandTurn {
 
     /// Asks the window that hears the turn, or the application when none does,
     /// to perform `action`.
-    internal void Request(PlatformAction action) => Changes.Publish(new PlatformActionRequested(WindowId, action));
+    internal void Request(PlatformAction action) => Changes.Publish(Asking(action));
+
+    /// What asks the window that hears the turn, or the application when none
+    /// does, to perform `action`, for one that waits for an engine first.
+    internal PlatformActionRequested Asking(PlatformAction action) =>
+        new(WindowId, action, WindowId is null ? Place.CommandPage?.Id : null);
+
+    /// Loads the page a command acts on again, as `reload` asks for it. The
+    /// shown tab's page comes back where the tab has none since it was
+    /// unloaded, from the core or from a platform that keeps its tabs' pages
+    /// itself.
+    internal void Reload(Func<Guid, PlatformAction> reload) {
+        if (Place.CommandPage is { } page) {
+            Request(reload(page.Id));
+        } else if (Place.ShowsTabsPage && WindowId is { } windowId && Place.ShownSpace is { } space && Place.ShownTab is { } tab) {
+            if (App.Device.Platform.Tabs.ManagesTabPageResidency) Commit(new ShowTab(windowId, space.Id, tab.Id));
+            else Request(new ReloadHostTab(space.Id, tab.Id));
+        }
+    }
 
     /// Tells the person why `refusal` changed nothing, through the window
     /// that hears the turn.

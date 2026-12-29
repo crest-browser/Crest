@@ -2490,16 +2490,6 @@
         }
       }
     },
-    "Back (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رجوع (السهم)"
-          }
-        }
-      }
-    },
     "Back to %@" : {
 
     },
@@ -3624,6 +3614,9 @@
       }
     },
     "Close Tabs" : {
+
+    },
+    "Close the extension first." : {
 
     },
     "Close Window" : {
@@ -6893,16 +6886,6 @@
         }
       }
     },
-    "Forward (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقدم (السهم)"
-          }
-        }
-      }
-    },
     "forward delete" : {
       "localizations" : {
         "ar" : {
@@ -9131,16 +9114,6 @@
         }
       }
     },
-    "Next Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب التالية (القوس)"
-          }
-        }
-      }
-    },
     "Next Track" : {
 
     },
@@ -11070,16 +11043,6 @@
         }
       }
     },
-    "Previous Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب السابقة (القوس)"
-          }
-        }
-      }
-    },
     "Previous Track" : {
 
     },
@@ -11925,6 +11888,9 @@
           }
         }
       }
+    },
+    "Reopen tabs from last time" : {
+
     },
     "Repeat While Held" : {
 
@@ -16019,6 +15985,9 @@
 
     },
     "This website doesn’t use an encrypted connection." : {
+
+    },
+    "This window has no room for page toolbars." : {
 
     },
     "Those tabs are no longer in the Archive." : {

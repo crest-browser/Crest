@@ -16,23 +16,14 @@ struct MobileSiteControlsContent: View {
 
     // MARK: - Types
 
-    /// What Site Controls show of the window's commands and downloads, which
-    /// they follow while open.
+    /// What the window gives Site Controls anew while they are open.
     private struct WindowState: Equatable {
-        let commandFlags: [Bool]
+        /// The answers its commands read, each of which is observed.
+        let readings: ObjectIdentifier?
         let newDownloadCount: Int
 
-        @MainActor init(commands: MobileBrowserCommandContext?, downloadsAccess: MobileDownloadsMenuAccess?) {
-            commandFlags =
-                commands.map {
-                    [
-                        $0.hasActivePage, $0.hasSelectedTab, $0.isLoading, $0.showsSite, $0.isPrivateBrowsing,
-                        $0.canPerform(.toggleSelectedTabSaved), $0.canPerform(.duplicateTab),
-                        $0.canPerform(.archiveTab),
-                        $0.canToggleReaderMode, $0.canToggleTranslationToolbar, $0.isTranslationToolbarVisible,
-                        $0.hasBlockedElements,
-                    ]
-                } ?? []
+        @MainActor init(commands: MobileCommandActions?, downloadsAccess: MobileDownloadsMenuAccess?) {
+            readings = (commands?.readings).map { ObjectIdentifier($0) }
             newDownloadCount = downloadsAccess?.newItemCount ?? 0
         }
     }
@@ -41,7 +32,7 @@ struct MobileSiteControlsContent: View {
 
     let usesSheet: Bool
     /// The window's commands and downloads as the window gives them now.
-    private let commands: MobileBrowserCommandContext?
+    private let commands: MobileCommandActions?
     private let downloadsAccess: MobileDownloadsMenuAccess?
     /// The page the window shows now, which Site Controls follow only while
     /// it is the one they opened for.
@@ -106,13 +97,14 @@ struct MobileSiteControlsContent: View {
 
     init(
         browser: BrowserStore, pages: MobileSelectedPageActionPort, page: MobileBrowserPage,
-        commands: MobileBrowserCommandContext?, source: CGRect?, hideToolbar: (() -> Void)?,
-        downloadsAccess: MobileDownloadsMenuAccess?, usesSheet: Bool, dismiss: @escaping () -> Void
+        commands: MobileCommandActions?, source: CGRect?, hideToolbar: (() -> Void)?,
+        downloadsAccess: MobileDownloadsMenuAccess?, usesSheet: Bool,
+        destination: SiteControlsPage? = nil, dismiss: @escaping () -> Void
     ) {
         let platform = MobileSiteControls(
             browser: browser, pages: pages, page: page, commands: commands, source: source, hideToolbar: hideToolbar,
             downloadsAccess: downloadsAccess, dismiss: { dismiss() })
-        let model = SiteControlsModel(platform: platform)
+        let model = SiteControlsModel(platform: platform, page: destination)
         platform.openSiteControlsPage = { [weak model] in model?.open($0) }
         self.usesSheet = usesSheet
         self.commands = commands

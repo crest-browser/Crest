@@ -1,4 +1,5 @@
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
@@ -30,6 +31,15 @@ internal sealed class CommandPlace {
     /// such as Reader, translation, the inspector and content blocking still
     /// act on the tab's page underneath it.
     internal CommandPage? ShownPage { get; }
+
+    /// Whether the shown tab shows a page, which a locked Space's doesn't, with
+    /// one loaded or not.
+    internal bool ShowsTabsPage => !hidesPage && ShownTab?.Surface.ShowsPage == true;
+
+    /// Whether closing the shown tab, or there being none, leaves nothing to
+    /// close but the window.
+    internal bool ClosingLeavesOnlyTheWindow => ShownSpace is not { } space || ShownTab is not { } tab
+        || TabDismissalAction.Of(tab.Placement, tab.IsStartPage, space.Tabs.Count).ClosesWindow;
 
     /// What stands in front of the tab, front to back.
     internal IReadOnlyList<CommandFront> InFront { get; }
@@ -94,16 +104,26 @@ internal sealed class CommandPlace {
     /// running, or the first thing it needs is missing. Null while it can run.
     internal Rejection? Obstacle(BrowserCommand command) {
         if (InFront.Select(front => front.Obstacle(command)).OfType<Rejection>().FirstOrDefault() is { } covered) return covered;
-        if (Conditions(command) is not { } conditions) return command.RunsWithoutWindow ? null : new NoWindowOpen();
+        if (Conditions(command) is not { } conditions) return command.WithoutWindow?.Includes(InFront, App.Device.Platform) == true ? null : new NoWindowOpen();
         return command.Missing(conditions)?.Obstacle(conditions)
             ?? (command.ToggleAt(this) is { CanRun: false } ? new NoPageShown() : null);
     }
 
+    /// Whether asking for `command` here while it can't run tells the person
+    /// why, which what stands in front never does.
+    internal bool TellsObstacle(BrowserCommand command) =>
+        InFront.All(front => front.Obstacle(command) is null) && Conditions(command) is { } conditions && command.Missing(conditions)?.Tells == true;
+
+    /// Whether what `of` names is on in the window, or null where the platform
+    /// doesn't say.
+    internal bool? IsOn(CommandSwitch of) => Context.On?.Contains(of);
+
     /// What `call` would do here now, and how what shows it draws it.
     internal CommandReading Reading(CommandCall call) {
         var (face, obstacle) = (call.Command.FaceAt(this), Obstacle(call.Command));
-        return new(call, face?.IsOn, obstacle, ObstacleLasts: obstacle is EngineLacksCapability, face?.Title,
-            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol));
+        return new(call, face?.IsOn ?? (call.Command.Turns is { } turned ? IsOn(turned) : null), obstacle, ObstacleLasts: obstacle is EngineLacksCapability,
+            TellsObstacle: obstacle is not null && TellsObstacle(call.Command), face?.Title,
+            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol), face?.Runs);
     }
 
     /// What `command` reads to know whether it can run here, or null where no

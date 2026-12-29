@@ -477,12 +477,14 @@ export class QuickWindowModel {
                 canOpenNextExtension: this.extensionPopups.canOpen(pageId),
                 canAddToHomeScreen: false,
                 canHideToolbar: false,
+                lacksToolbarRoom: false,
             },
             selectionRevision: null,
             folderTitles: null,
             spaceId: null,
             inFront: [CommandFront.quickWindow],
             fromKeys: false,
+            on: null,
         };
     }
 

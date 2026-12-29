@@ -47,7 +47,6 @@ class ArchitectureGuardTests(unittest.TestCase):
         excluded_paths: list[dict[str, str]] | None = None,
         import_exemptions: list[dict[str, str]] | None = None,
         xcode_exemptions: list[dict[str, str]] | None = None,
-        commands_outside_core: list[dict[str, str]] | None = None,
     ) -> None:
         self.config_path.write_text(
             json.dumps(
@@ -55,7 +54,6 @@ class ArchitectureGuardTests(unittest.TestCase):
                     "excludedPathPrefixes": excluded_paths or [],
                     "importExemptions": import_exemptions or [],
                     "xcode27PatternExemptions": xcode_exemptions or [],
-                    "commandsOutsideCore": commands_outside_core or [],
                 }
             )
         )
@@ -105,25 +103,6 @@ class ArchitectureGuardTests(unittest.TestCase):
             ],
         )
 
-    def test_commands_outside_the_core_are_exactly_the_listed_ones(self) -> None:
-        table = "CrestMac/Features/Commands/Models/BrowserMacCommand.swift"
-        self.write_source(
-            table,
-            "static let back = BrowserMacCommand(\n    .back, run: { $0.goBack() })\n"
-            "static let nextTab = BrowserMacCommand(throughCore: .nextTab)\n"
-            "static let printPage = BrowserMacCommand(.printPage) { $0.printPage() }\n",
-        )
-        self.write_config(
-            commands_outside_core=[
-                {"path": table, "commands": "back nextTab", "reason": "Not moved yet."}
-            ]
-        )
-
-        self.assertEqual(
-            [(violation.rule, violation.detail.split()[0]) for violation in self.violations()],
-            [("command-outside-core", "nextTab"), ("command-outside-core", "printPage")],
-        )
-
     def test_xcode_27_state_and_builder_hazards_are_rejected(self) -> None:
         self.write_source(
             "CrestShared/Features/Compatibility.swift",
@@ -160,7 +139,7 @@ extension Compatibility where Body == TupleView<(Text, Text)> {}
 class CacheHygieneTests(unittest.TestCase):
     CORE_SYMBOLS = "CrestCore.Native.dylib.dSYM"
     MAC_CORE = "CrestCore/artifacts/mac-core"
-    CORE_RELEASE = "CrestCore/src/CrestCore.Native/bin/Release/net10.0"
+    CORE_RELEASE = "CrestCore/src/CrestCore.Native/bin/Release/net11.0"
 
     def setUp(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()

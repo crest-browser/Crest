@@ -103,7 +103,7 @@ internal sealed class MenuSpace {
     /// the keys would not run, and for a row no command does.
     internal KeyCombination? Keys(BrowserCommand? command, params IReadOnlyList<Guid> tabs) {
         if (command is null || WindowId is not { } windowId || App.Device.OpenWindow(windowId) is not { } window) return null;
-        var offered = Engines.OfferedCommands(App.RegisteredEngines(), Platform);
+        var offered = Engines.OfferedCommands(App.RegisteredEngines(), App.Device);
         lock (App.Device.Gate) {
             if (window.ShownSpaceId != Space.Id || window.Tab(Space.Id) is not { } shown || !tabs.Contains(shown)) return null;
             return App.Device.ShortcutOverrides.Effective(command, App.Device.ShortcutCatalog(offered))?.Keys;

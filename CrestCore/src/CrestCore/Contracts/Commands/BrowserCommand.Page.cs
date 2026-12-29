@@ -79,9 +79,9 @@ public sealed partial class BrowserCommand {
         requiredCapability: EngineCapability.Reader, actsOnPage: true,
         needs: [CommandNeed.ShownEngine(EngineCapability.Reader), CommandNeed.Reader],
         pageToggle: (platform, page, _) => {
-            if (!platform.Pages.RequiresReaderFacts) return null;
+            if (page is null && !platform.Pages.RequiresReaderFacts) return null;
             var state = ReaderModeState.Of(page);
-            return new(state.ActionTitle, state.Symbol, state.IsActive, page?.CanToggleReaderMode == true);
+            return new(state.ActionLabel, state.Symbol, state.IsActive, page?.CanToggleReaderMode == true);
         },
         agents: AgentAccess.NotOffered,
         perform: turn => {
@@ -93,7 +93,8 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("l", Command | Shift)), searchTerms: "translate translation language toolbar show hide",
         menuTitle: "Show Translation Toolbar", requiredCapability: EngineCapability.Translation,
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
-        needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Translation), CommandNeed.ReaderClosed],
+        needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Translation), CommandNeed.ReaderClosed, CommandNeed.ToolbarRoom],
+        turns: CommandSwitch.TranslationToolbar,
         formerNames: ["showTranslationControls"],
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new ToggleTranslationToolbar()));
@@ -111,7 +112,7 @@ public sealed partial class BrowserCommand {
     // Shows what the page's site may do and what it keeps.
     public static readonly BrowserCommand ShowSiteControls = new(Kinds.ShowSiteControls, name: "showSiteControls",
         CommandSection.Page, title: "Site Controls", symbol: "slider.horizontal.3", offersInPalette: false,
-        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.WebPage],
+        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.Address],
         actsOnPage: true, summary: "The site’s permissions, identity and passwords.",
         button: new(CommandButtonView.SiteControls, FoldPriority: 0, ShowsWithSite: true), formerNames: ["siteControls"],
         agents: AgentAccess.NotOffered,

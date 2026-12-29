@@ -7,7 +7,14 @@ namespace CrestCore.Contracts;
 #region Types
 
 /// The presentation and live availability of a command that toggles page state.
-internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool IsActive, bool CanRun);
+internal sealed record CommandPageToggle(MenuLabel Label, string Symbol, bool IsActive, bool CanRun) {
+    #region Variables
+
+    /// What it does now, in English, for the search the core ranks.
+    internal string ActionTitle => Label.Text;
+
+    #endregion
+}
 
 #endregion
 
@@ -258,6 +265,10 @@ public sealed partial class BrowserCommand {
     /// every other command puts an open palette away before it runs.
     public bool ManagesPalette { get; }
 
+    /// Whether the command closes what stands in front of the tab before the
+    /// tab itself, so a window knows all that does before it runs.
+    public bool ClosesFront { get; }
+
     /// Whether the palette lists the command only while it can run, for
     /// commands that mean nothing until something else happens first.
     public bool WaitsInPaletteUntilAvailable { get; }
@@ -269,11 +280,20 @@ public sealed partial class BrowserCommand {
     /// Which way the command steps through Spaces, or null for other commands.
     public AdjacentDirection? SpaceDirection { get; }
 
-    /// Whether the command can run when no browser window is open or key.
-    public bool RunsWithoutWindow { get; }
+    /// What of the window the command turns on or off, or null for one that
+    /// turns nothing only the platform knows of.
+    internal CommandSwitch? Turns { get; }
+
+    /// Where the command runs while no browser window has the keyboard, or
+    /// null for one that needs a browser window.
+    internal CommandReach? WithoutWindow { get; }
 
     /// Whether an agent the person approved may run the command.
     internal AgentAccess Agents { get; }
+
+    /// Whether only a device that shows several windows offers the command,
+    /// which an iPhone, unlike an iPad, does not.
+    private readonly bool needsSeveralWindows;
 
     /// The platforms whose capabilities support the command.
     public IReadOnlyList<DevicePlatform> Platforms { get; }
@@ -313,13 +333,14 @@ public sealed partial class BrowserCommand {
         Func<DevicePlatform, bool>? supportedOn = null,
         IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, CommandFace?>? faced = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
-        bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
-        AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
+        bool actsOnPage = false, bool managesPalette = false, bool closesFront = false, bool waitsInPaletteUntilAvailable = false,
+        AdjacentDirection? recentTabDirection = null, CommandReach? withoutWindow = null,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
         AdjacentDirection? spaceDirection = null, IReadOnlyList<string>? formerNames = null, string? shortTitle = null,
         string? summary = null, CommandButton? button = null, bool standsInLayout = true, bool repeatsWhileHeld = false,
         IReadOnlyList<ShortcutDefault>? alternates = null, IReadOnlyList<BrowserCommand>? standsFor = null,
-        IReadOnlyList<CommandTag>? tags = null, bool namesSide = false) {
+        IReadOnlyList<CommandTag>? tags = null, bool namesSide = false, CommandSwitch? turns = null,
+        bool needsSeveralWindows = false) {
         Kind = kind;
         Name = name;
         FormerNames = formerNames ?? [];
@@ -336,6 +357,7 @@ public sealed partial class BrowserCommand {
         DefaultShortcuts = shortcuts ?? [];
         AlternateShortcuts = alternates ?? [];
         NamesSide = namesSide;
+        Turns = turns;
         StandsFor = standsFor ?? [];
         RepeatsWhileHeld = repeatsWhileHeld;
         PaletteRest = paletteRest;
@@ -347,10 +369,12 @@ public sealed partial class BrowserCommand {
         DefaultPreference = reservedFromPages ? ShortcutPreference.PreferCrest : whenPageUsesKeys ?? ShortcutPreference.PreferWebsite;
         ActsOnPage = actsOnPage;
         ManagesPalette = managesPalette;
+        ClosesFront = closesFront;
         WaitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable;
         RecentTabDirection = recentTabDirection;
         SpaceDirection = spaceDirection;
-        RunsWithoutWindow = runsWithoutWindow;
+        WithoutWindow = withoutWindow;
+        this.needsSeveralWindows = needsSeveralWindows;
         this.supportedOn = supportedOn ?? (_ => true);
         Platforms = [.. DevicePlatform.All.Where(SupportsPlatform)];
         this.needs = needs ?? [];
@@ -395,6 +419,10 @@ public sealed partial class BrowserCommand {
         return supportedOn(platform) && IsOffered(supports);
     }
 
+    /// Whether `device` and an engine supporting `supports` offer the command.
+    internal bool IsOffered(Device device, Func<EngineCapability, bool> supports) =>
+        (device.OpensSeveralWindows || !needsSeveralWindows) && IsOffered(device.Platform, supports);
+
     /// Where a numbered command leads among `choices`, or null when there is
     /// nothing at its number or it selects nothing.
     public NumberedSelection? Selecting(NumberedChoices choices) =>
@@ -419,7 +447,7 @@ public sealed partial class BrowserCommand {
     /// What the command is called and drawn with at `place` now, or null for
     /// its own title and symbol.
     internal CommandFace? FaceAt(CommandPlace place) =>
-        ToggleAt(place) is { } toggle ? new(new MenuLiteralTitle(toggle.ActionTitle), toggle.Symbol, toggle.IsActive)
+        ToggleAt(place) is { } toggle ? new(new MenuLabelTitle(toggle.Label), toggle.Symbol, toggle.IsActive)
             : faced?.Invoke(place);
 
     /// The command's live toggle presentation at `place`, when the platform uses it.

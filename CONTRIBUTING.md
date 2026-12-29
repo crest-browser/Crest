@@ -148,8 +148,9 @@ before the agent changes anything and keep it loaded while it works.
 The pull request template has an AI usage section with two boxes: that AI
 tools helped, and that the skill was run and its output reviewed. The
 **Contribution checks** workflow fails a pull request that ticks the first
-without the second, or that removed the section. You remain responsible for
-understanding, validating and explaining everything you submit.
+without the second, or that removed the section. Dependabot's pull requests are
+exempt. You remain responsible for understanding, validating and explaining
+everything you submit.
 
 Pull requests never set Crest's version. Versions use complete `X.Y.Z`
 semantic versioning, and each commit on `main` takes its version from git:

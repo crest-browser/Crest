@@ -344,6 +344,7 @@ export class BrowserWindowModel implements CardHost {
             reader,
             extensionPopups,
             this.layoutEditor,
+            () => layout,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,

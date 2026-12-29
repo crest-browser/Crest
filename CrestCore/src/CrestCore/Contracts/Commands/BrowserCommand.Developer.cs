@@ -15,7 +15,7 @@ public sealed partial class BrowserCommand {
         pageToggle: (platform, facts, page) => {
             if (facts is null) return null;
             bool canShow = facts.HasDocument || (platform.Pages.SupportsFailureCapture && page?.Live.Failure is not null);
-            return new(facts.IsDeveloperModeEnabled ? "Hide Developer Toolbar" : "Show Developer Toolbar",
+            return new(facts.IsDeveloperModeEnabled ? MenuLabel.HideDeveloperToolbar : MenuLabel.ShowDeveloperToolbar,
                 "macbook.and.iphone", facts.IsDeveloperModeEnabled, canShow);
         },
         formerNames: ["showDeveloperToolbar"],

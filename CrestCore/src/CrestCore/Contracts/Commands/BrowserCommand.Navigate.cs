@@ -28,11 +28,9 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand ReloadPage = new(Kinds.ReloadPage, name: "reloadPage", CommandSection.Navigate,
         title: "Reload Page", symbol: "arrow.clockwise", shortcuts: Everywhere(Character("r", Command)),
-        needs: [CommandNeed.WebPage], actsOnPage: true, standsInLayout: false,
+        needs: [CommandNeed.Reloadable], actsOnPage: true, standsInLayout: false,
         agents: AgentAccess.Offered,
-        perform: turn => {
-            if (turn.Place.CommandPageId is { } pageId) turn.Request(new ReloadHostPage(pageId));
-        });
+        perform: turn => turn.Reload(page => new ReloadHostPage(page)));
 
     public static readonly BrowserCommand StopLoading = new(Kinds.StopLoading, name: "stopLoading", CommandSection.Navigate,
         title: "Stop Loading", symbol: "xmark.circle", shortcuts: Everywhere(Character(".", Command)),
@@ -47,7 +45,7 @@ public sealed partial class BrowserCommand {
     // and neither of the two stands in a layout beside it.
     public static readonly BrowserCommand ReloadOrStop = new(Kinds.ReloadOrStop, name: "reloadOrStop",
         CommandSection.Navigate, title: "Reload or Stop", symbol: "arrow.clockwise", offersInPalette: false,
-        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.WebPage],
+        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout || platform.ArrangesByTouch, needs: [CommandNeed.Reloadable],
         actsOnPage: true, shortTitle: "Reload", summary: "Loads the page again, or stops it loading.",
         button: new(CommandButtonView.Reload, FoldPriority: 3), formerNames: ["reload"],
         standsFor: [ReloadPage, StopLoading], faced: place => new CommandFace(ReloadingOrStopping(place)),
@@ -56,18 +54,16 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand ReloadFromOrigin = new(Kinds.ReloadFromOrigin, name: "reloadFromOrigin",
         CommandSection.Navigate, title: "Reload from Origin", symbol: "arrow.trianglehead.2.clockwise.rotate.90",
-        shortcuts: Everywhere(Character("r", Command | Shift)), needs: [CommandNeed.WebPage], actsOnPage: true,
+        shortcuts: Everywhere(Character("r", Command | Shift)), needs: [CommandNeed.Reloadable], actsOnPage: true,
         formerNames: ["reloadIgnoringCache"],
         agents: AgentAccess.Offered,
-        perform: turn => {
-            if (turn.Place.CommandPageId is { } pageId) turn.Request(new ReloadHostPageFromOrigin(pageId));
-        });
+        perform: turn => turn.Reload(page => new ReloadHostPageFromOrigin(page)));
 
     public static readonly BrowserCommand OpenLocation = new(Kinds.OpenLocation, name: "openLocation",
         CommandSection.Navigate, title: "Open Location", symbol: "magnifyingglass",
         shortcuts: Everywhere(Character("l", Command)), searchTerms: "change current tab url address focus",
         offersInPalette: false, whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true, managesPalette: true,
-        runsWithoutWindow: true,
+        withoutWindow: CommandReach.QuickWindow,
         // A locked Space's address stays its own.
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new OpenLocationPalette(
