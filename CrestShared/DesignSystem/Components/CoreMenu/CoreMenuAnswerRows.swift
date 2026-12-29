@@ -27,7 +27,11 @@ extension CrestCore {
     /// Runs the row `choice` of a menu in the window `windowID`, or outside
     /// any. A row whose subject is gone by now does nothing.
     func choose(_ choice: MenuChoice, in windowID: UUID? = nil) {
-        let context = CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false)
+        choose(choice, in: CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false))
+    }
+
+    /// Runs the row `choice` of a menu opened where `context` says.
+    func choose(_ choice: MenuChoice, in context: CommandContext) {
         _ = try? send(ChooseMenuEntry(choice: choice, context: context, surface: nil))
     }
 }

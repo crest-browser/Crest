@@ -293,6 +293,22 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         page(value.pageID)?.showWebInspector()
     }
 
+    func showWebInspectorPanel(_ value: ShowWebInspectorPanel) {
+        page(value.pageID)?.toggleDeveloperPanel(value.panel)
+    }
+
+    func selectDeveloperViewport(_ value: SelectDeveloperViewport) {
+        page(value.pageID)?.showViewport(value.preset)
+    }
+
+    func copyFullPageCapture(_ value: CopyFullPageCapture) {
+        page(value.pageID)?.copyFullPageCapture()
+    }
+
+    func savePortraitCapture(_ value: SavePortraitCapture) {
+        page(value.pageID)?.savePortraitCapture(width: value.width)
+    }
+
     func togglePageCapture(_ value: TogglePageCapture) {
         page(value.pageID)?.toggleRegionCapture()
     }
