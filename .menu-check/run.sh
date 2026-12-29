@@ -16,7 +16,8 @@ launch() { local t0=$SECONDS n; start "$1"; for _ in $(seq 120); do pid=$(pidof_
   if osascript -e 'tell application "System Events" to get subrole of windows of (first process whose unix id is '"$pid"')' | grep -q AXDialog; then echo "  asked to reopen the pages"; front 'key code 36'; sleep 3
     osascript -e 'tell application "System Events" to get subrole of windows of (first process whose unix id is '"$pid"')' | grep -q AXStandardWindow || no "$name: no browser window after Reopen"; fi
   sleep 12
-  echo "  memory $(ps -axo rss,command | grep "$w/$1/Crest.app" | grep -v grep | awk '{ s += $1 } END { print int(s/1024) " MB in " NR " processes" }')"; }
+  echo "  memory $(ps -axo rss,command | grep "$w/$1/Crest.app" | grep -v grep | awk '{ s += $1 } END { print int(s/1024) " MB in " NR " processes" }')"
+  echo "  main process $(sudo footprint "$pid" 2>/dev/null | grep -i 'phys_footprint' | tr -s ' \n' ' ')"; }
 front() { osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is '"$pid"') to true' -e "tell application \"System Events\" to $1"; }
 quit() { front 'keystroke "q" using command down'; for _ in $(seq 40); do kill -0 "$pid" 2>/dev/null || { sleep 2; return; }; sleep 1; done; no "$name: did not quit"; kill -9 "$pid"; sleep 2; }
 shot() { screencapture -x "$1.png"; sips -Z 1100 -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
@@ -26,11 +27,16 @@ whole() { for d in "$f"/Library/*.sqlite "$f/session.sqlite"; do [ -f "$d" ] && 
 newtab() { front 'keystroke "t" using command down'; sleep 3; front "keystroke \"example.com/?$1\""; sleep 1; front 'key code 36'; sleep 8; }
 has() { grep -q "example.com/?$2" "$1.json" && echo "  PASS $1 holds $2" || no "$1 lacks $2"; }
 
-for size in normal; do
+for size in ${SIZES:-normal}; do
   echo "=== $size: update"; setup "sync-$size" $size
   launch old; shot $size-old; newtab before-update; quit; see older $size-1; has $size-1 before-update
   launch new; shot $size-new; quit; [ -d "$f/Library" ] || no "$size: no Library folder"; see show $size-2; whole; same $size-1 $size-2
   launch new; quit; see show $size-3; same $size-2 $size-3
+  echo "=== $size: the copy for older versions, rewritten while Crest runs"
+  launch new; newtab to-close; front 'keystroke "w" using command down'; sleep 2; front 'keystroke "y" using command down'; sleep 3; shot $size-copy
+  before=$(stat -f %m "$f/session.sqlite"); sleep 40; echo "  copy written while running: $([ "$(stat -f %m "$f/session.sqlite")" != "$before" ] && echo yes || echo no)"
+  kill -0 "$pid" 2>/dev/null && echo "  still running" || no "$size: Crest ended by itself"; echo "  main process $(sudo footprint "$pid" 2>/dev/null | grep -i 'phys_footprint' | tr -s ' \n' ' ')"; quit
+  see show $size-3b; whole; same $size-3 $size-3b expected
   echo "=== $size: go back and update again"
   launch new; newtab in-new; quit; see show $size-4; has $size-4 in-new
   see older $size-copy; same $size-4 $size-copy expected
@@ -39,13 +45,14 @@ for size in normal; do
   same $size-4 $size-6 expected
   for n in before-update in-new in-old; do has $size-6 $n; done
 done
-echo "=== forced stops during the move"
-for ms in 0 150 500 1500; do setup "sync-stop" normal; see older stop-before
+stop=${SIZES:-normal}; stop=${stop##* }
+echo "=== forced stops during the move, $stop"
+for ms in 0 150 500 1500 4000; do setup "sync-stop" "$stop"; see older stop-before
   start new; for _ in $(seq 1500); do [ -e "$f/Library.partial" ] || [ -d "$f/Library" ] && break; sleep 0.02; done
   sleep "$(awk "BEGIN{print $ms/1000}")"; ls "$f" | tr '\n' ' '; pkill -9 -f "^$w/new/Crest.app/Contents"; sleep 3
   launch new; quit; see show stop-after; whole; same stop-before stop-after; done
 echo "=== forced stops in use"
-setup sync-use normal; launch new
+setup sync-use "$stop"; launch new
 for i in 1 2 3; do newtab kill$i; sleep 3; pkill -9 -f "^$w/new/Crest.app/Contents"; sleep 3; see show use-$i; whole; for n in $(seq $i); do has use-$i kill$n; done; launch new; shot use-$i; done; quit; see show use-end; for n in 1 2 3; do has use-end kill$n; done
 ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i crest | sed 's/^/CRASH /'
 [ $bad = 0 ] && echo "RESULT PASS" || { echo "RESULT FAIL"; exit 1; }

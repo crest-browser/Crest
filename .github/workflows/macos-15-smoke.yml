@@ -11,6 +11,9 @@ on:
       only:
         description: upgrade or visits
         default: upgrade
+      sizes:
+        description: The made-up libraries to update, normal or large
+        default: normal
       build_run:
         description: The run whose built apps to use, or empty to build them
         default: ""
@@ -29,6 +32,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       OLD: ${{ inputs.old }}
       NEW: ${{ inputs.new }}
+      SIZES: ${{ inputs.sizes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
