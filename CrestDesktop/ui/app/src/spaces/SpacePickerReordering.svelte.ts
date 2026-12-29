@@ -23,7 +23,6 @@ export interface SpacePickerReorderingHost {
     readonly pager: SpacePager;
     reorder(spaceIds: readonly string[]): void;
     scrolled(lane: HTMLElement): void;
-    cancelReveal(): void;
 }
 
 interface SegmentBox {
@@ -254,7 +253,6 @@ export class SpacePickerReordering {
                 lifted = true;
                 releaseHold = PointerHold.shared.take();
                 this.host.pager.setLocked(true);
-                this.host.cancelReveal();
                 boxes = this.measureSegments();
                 if (this.host.overflows) scrollFrame = requestAnimationFrame(stepAutoscroll);
             }

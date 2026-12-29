@@ -140,6 +140,56 @@ internal sealed partial class SqliteConnection : IDisposable {
         });
     }
 
+    /// Stores a part of `length` bytes, which `write` writes a piece at a time.
+    /// Runs in a transaction of the caller's, since the part holds zeros until
+    /// then. Throws `StorageException`, also when `write` leaves some unwritten.
+    public void Write(string part, long length, Action<Stream> write) {
+        if (length is <= 0 or > MaximumPartBytes)
+            throw new StorageException(StorageFailure.Unavailable, $"The part {part} is empty or too large to store.");
+        Query("INSERT INTO checkpoint(part,data) VALUES(?,zeroblob(?)) ON CONFLICT(part) DO UPDATE SET data=excluded.data", statement => {
+            Bind(statement, part);
+            int bound = Sqlite.sqlite3_bind_int64(statement, 2, length);
+            if (bound != Sqlite.Ok) throw Failure(bound);
+            int result = Sqlite.sqlite3_step(statement);
+            return result == Sqlite.Done ? result : throw Failure(result);
+        });
+        using var stream = OpenPart(part, writes: true) ?? throw new StorageException(StorageFailure.Unavailable, $"The part {part} was not stored.");
+        write(stream);
+        if (stream.Position != length) throw new StorageException(StorageFailure.Unavailable, $"The part {part} is shorter than it was to be.");
+    }
+
+    /// Whether the table holds exactly `data` as `part`.
+    public bool Holds(string part, ReadOnlySpan<byte> data) {
+        using var stream = OpenPart(part, writes: false);
+        if (stream is null || stream.Length != data.Length) return false;
+        byte[] piece = new byte[SqlitePartStream.PieceBytes];
+        while (stream.Read(piece) is > 0 and var count) {
+            if (!data[..count].SequenceEqual(piece.AsSpan(0, count))) return false;
+            data = data[count..];
+        }
+        return true;
+    }
+
+    /// The SHA-256 of a part the table holds, in hexadecimal.
+    public string DigestPart(string part) {
+        using var stream = OpenPart(part, writes: false) ?? throw new StorageException(StorageFailure.Damaged, $"The stored part {part} is missing.");
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] piece = new byte[SqlitePartStream.PieceBytes];
+        while (stream.Read(piece) is > 0 and var count) digest.AppendData(piece, 0, count);
+        return Convert.ToHexString(digest.GetHashAndReset());
+    }
+
+    private SqlitePartStream? OpenPart(string part, bool writes) {
+        long? row = Query("SELECT rowid FROM checkpoint WHERE part=?", statement => {
+            Bind(statement, part);
+            int result = Sqlite.sqlite3_step(statement);
+            return result == Sqlite.Row ? Sqlite.sqlite3_column_int64(statement, 0) : result == Sqlite.Done ? (long?)null : throw Failure(result);
+        });
+        if (row is not { } held) return null;
+        int opened = Sqlite.sqlite3_blob_open(handle, "main", "checkpoint", "data", held, writes ? 1 : 0, out var blob);
+        return opened == Sqlite.Ok ? new(blob, writes) : throw Failure(opened);
+    }
+
     public void Remove(string part) => Query("DELETE FROM checkpoint WHERE part=?", statement => {
         Bind(statement, part);
         int result = Sqlite.sqlite3_step(statement);
