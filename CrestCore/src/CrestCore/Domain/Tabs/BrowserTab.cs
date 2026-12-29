@@ -170,6 +170,9 @@ public sealed class BrowserTab {
 
     internal void MarkPosition(DateTimeOffset now) => State = State with { PositionModifiedAt = BrowserEditTimestamp.Normalize(now) };
 
+    /// The tab belongs again to the address it was saved at, as `home` keeps it.
+    internal void Belong(TabHome home) => State = home.Belonging(State);
+
     public void Place(TabPlacement placement, Guid? folder, DateTimeOffset? now = null, bool preservesSplit = false) {
         if (Placement == placement && FolderId == folder) return;
         var savedUrl = placement.IsDurable ? SavedUrl ?? Url : null;

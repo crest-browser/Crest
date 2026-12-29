@@ -51,11 +51,10 @@ public sealed class MoveIntentTests {
         AcceptWrites(directory);
         Record(app.Send(leaving));
         var parts = StoredParts(directory);
-        // The file alone has the tab in its Space's archive, for a launch after Crest ends without closing the window.
+        // The file alone still has the tab at its place, for a launch after Crest ends without closing the window.
         var filed = JsonNode.Parse(parts["core"])!;
-        var archive = filed["spaces"]![0]!["archivedTabs"]!.AsArray();
-        Assert.Equal(fixture.Tab, Guid.Parse(Assert.Single(archive)!["tab"]!["id"]!["rawValue"]!.GetValue<string>()));
-        archive.Clear();
+        var tabs = filed["spaces"]![0]!["tabs"]!.AsArray();
+        Assert.True(tabs.Remove(Assert.Single(tabs, tab => Guid.Parse(tab!["id"]!["rawValue"]!.GetValue<string>()) == fixture.Tab)));
         Assert.True(JsonNode.DeepEquals(filed, JsonNode.Parse(owner.Checkpoint().Read("core"))));
         Assert.True(parts["journal"].AsSpan().SequenceEqual(sync.Snapshot.Read()));
         Assert.DoesNotContain(owner.Current.Spaces[0].Tabs, tab => tab.Id == fixture.Tab);

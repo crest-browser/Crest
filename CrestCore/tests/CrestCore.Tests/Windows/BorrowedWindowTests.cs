@@ -179,16 +179,74 @@ public sealed class BorrowedWindowTests {
         Assert.DoesNotContain(app.Workspace(owner).Current.Spaces.SelectMany(kept => kept.ArchivedTabs), archived => archived.Tab.Id == dragged);
         if (goesBack) app.Send(new DropTabInWindow(borrowed, destination, space.Id, space.ProfileId, dragged, source, null));
 
-        foreach (string file in Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories)) {
-            string target = Path.Combine(copy.Path, Path.GetRelativePath(directory.Path, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
-        }
+        Copy(directory, copy);
         var (relaunched, workspace, _) = DeviceApp(copy);
         using var relaunchedDisposal = relaunched;
         var restored = relaunched.Workspace(workspace).Current.Spaces.Single(kept => kept.Id == space.Id);
         Assert.Equal(goesBack, restored.Tabs.Any(tab => tab.Id == dragged));
         Assert.Equal(!goesBack, restored.ArchivedTabs.Any(archived => archived.Tab.Id == dragged));
+    }
+
+    /// A saved tab belongs to its folder and address, however it comes back.
+    [Theory]
+    [InlineData("window", true)]
+    [InlineData("tab", true)]
+    [InlineData("back", true)]
+    [InlineData("ended", true)]
+    [InlineData("window", false)]
+    [InlineData("back", false)]
+    public void ASavedTabDraggedOutReturnsToItsPlace(string way, bool keepsFolder) {
+        using var directory = new StorageDirectory();
+        using var copy = new StorageDirectory();
+        var (source, destination, folder, last) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Guid[] saved = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        var (app, owner, _) = DeviceApp(directory);
+        using var disposal = app;
+        var space = app.Workspace(owner).Current.Spaces[0];
+        app.Send(new OpenWindow(source, owner, Saved: true, null, space.Id, [], RestoresTabs: false));
+        foreach (var id in saved.Append(last))
+            app.Send(new OpenTab(owner, source, space.Id, id, new TabContent("https://example.org/", null, "Saved"),
+                TabPlacement.Saved, null, true, TabOpening.Beside));
+        app.Send(new CreateFolder(owner, space.Id, folder, TabPlacement.Saved, null, "Folder", null, null, saved, LeavesSplits: false));
+        app.Send(new FileTabs(owner, source, space.Id, new([last], [], [last]), TabPlacement.Saved, null, null, null, LeavesSplits: false));
+        SpaceState Owner() => app.Workspace(owner).Current.Spaces.Single(kept => kept.Id == space.Id);
+        var before = Owner();
+        var dragged = before.Tabs.Where(tab => tab.FolderId == folder).ElementAt(1);
+        var borrowed = TestWorkspaces.Opened(app.Send(new OpenBorrowedWindow(destination, owner, space.Id, space.ProfileId)));
+        app.Send(new DropTabInWindow(owner, source, space.Id, space.ProfileId, dragged.Id, destination, null));
+        Assert.DoesNotContain(Owner().Tabs, tab => tab.Id == dragged.Id);
+        if (!keepsFolder) app.Send(new DeleteFolder(owner, space.Id, folder));
+
+        var ways = new Dictionary<string, Func<SpaceState>> {
+            ["window"] = () => {
+                app.Send(new CloseBorrowedWindow(destination));
+                return Owner();
+            },
+            ["tab"] = () => {
+                app.Send(new CloseTab(borrowed, destination, space.Id, dragged.Id, null));
+                app.Send(new CloseBorrowedWindow(destination));
+                return Owner();
+            },
+            ["back"] = () => {
+                app.Send(new DropTabInWindow(borrowed, destination, space.Id, space.ProfileId, dragged.Id, source, null));
+                return Owner();
+            },
+            ["ended"] = () => {
+                Copy(directory, copy);
+                var (relaunched, workspace, _) = DeviceApp(copy);
+                using var relaunchedDisposal = relaunched;
+                return relaunched.Workspace(workspace).Current.Spaces.Single(kept => kept.Id == space.Id);
+            }
+        };
+        var after = ways[way]();
+
+        var returned = after.Tabs.Single(tab => tab.Id == dragged.Id);
+        Assert.Equal((TabPlacement.Saved, keepsFolder ? folder : null, dragged.SavedUrl),
+            (returned.Placement, returned.FolderId, returned.SavedUrl));
+        var order = before.Tabs.Where(tab => tab.Placement == TabPlacement.Saved).Select(tab => tab.Id);
+        Assert.Equal(keepsFolder ? order : order.Where(id => id != dragged.Id).Append(dragged.Id),
+            after.Tabs.Where(tab => tab.Placement == TabPlacement.Saved).Select(tab => tab.Id));
+        Assert.DoesNotContain(after.ArchivedTabs, archived => archived.Tab.Id == dragged.Id);
     }
 
     [Theory]
@@ -232,5 +290,14 @@ public sealed class BorrowedWindowTests {
         Assert.True(app.Query(new WindowCloseQuits(browser)));
         Assert.Empty(app.TransientFrameRemoved(frame).OfType<WorkspaceClosed>());
         Assert.NotNull(app.Device.Attached(ownerId));
+    }
+
+    /// What is on disk now, as a launch after Crest ended by force finds it.
+    private static void Copy(StorageDirectory directory, StorageDirectory copy) {
+        foreach (string file in Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories)) {
+            string target = Path.Combine(copy.Path, Path.GetRelativePath(directory.Path, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+        }
     }
 }

@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 /// tabs loaded now are the ones that launch loads again, whatever pages the
 /// closing windows let go of. The device store is written before the intent
 /// returns, as a quit needs. A window that isn't saved doesn't reopen, so the
-/// tabs dragged into one go to their Space's archive, all it may publish.
+/// tabs dragged into one go back to their Space, all it may publish.
 public sealed record RememberWindowsForLaunch(IReadOnlyList<Guid> WindowIds) : WindowIntent {
     #region Actions - Device
 

@@ -61,7 +61,7 @@ public sealed partial class CrestApp {
         return new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null);
     }
 
-    /// Archives the tabs dragged into windows that keep nothing in the Space
+    /// Gives the tabs dragged into windows that keep nothing back to the Space
     /// they came from, for a quit, which may close no workspace.
     internal void ReturnVisitingTabs() {
         if (storedSession is not { } owner) return;
@@ -69,7 +69,7 @@ public sealed partial class CrestApp {
     }
 
     /// Closes a workspace and, first, every workspace that borrows from it:
-    /// the tabs that came from another workspace's Space go to its archive,
+    /// the tabs that came from another workspace's Space go back to it,
     /// its session takes no edits, its pages go and their engines close what
     /// they hold, then its windows close, keeping their saved records, and its
     /// sync stops once its queued stages ran. The caller holds the lock.
