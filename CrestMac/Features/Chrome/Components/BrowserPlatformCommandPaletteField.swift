@@ -89,6 +89,12 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             takeKeyboardIfNeeded()
         }
 
+        /// Whether a field that may have the keyboard is being typed in.
+        static func holdsKeyboard(in window: NSWindow?) -> Bool {
+            let editor = window?.firstResponder as? NSTextView
+            return (editor?.delegate as? Field)?.wantsKeyboard == true
+        }
+
         private func takeKeyboardIfNeeded() {
             guard wantsKeyboard, let window else { return }
             if currentEditor() == nil || window.firstResponder !== currentEditor() {
