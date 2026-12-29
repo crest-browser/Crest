@@ -404,7 +404,7 @@ button {
 /* The page area, as the Mac's SpaceContentPagerView: the whole content area
    beside the sidebar, the window's inset included, where each Space's card
    stands in a page of its own. Pages slide a content width a Space, so the
-   cards keep the inset between them; the area clips only while they move. */
+   cards keep the inset between them. */
 .browser-window > .space-content {
     position: relative;
     grid-column: -2;
@@ -415,13 +415,30 @@ button {
     pointer-events: none;
 }
 
-.space-content.moving {
+/* Where a Space's card stands at rest. It stays there while the pages move and
+   clips its own to the card's corners, so the page passes beneath a frame that
+   never moves. */
+.space-content-frame {
+    --frame-top: calc(var(--page-seam) + var(--frame-cut, 0px));
+    --frame-inset: var(--window-inset);
+    position: absolute;
+    inset: var(--frame-top) var(--frame-inset) var(--frame-inset);
+    border-radius: var(--page-inner-corner);
+    -webkit-app-region: initial;
+}
+
+/* A Split View's cards stand below their grips. */
+.space-content-frame:has(> .space-content-page > .page-columns.several) {
+    --frame-top: calc(var(--page-seam) + var(--crest-space-large) + var(--frame-cut, 0px));
+}
+
+.space-content.moving > .space-content-frame {
     overflow: hidden;
 }
 
 .space-content-page {
     position: absolute;
-    inset: 0;
+    inset: calc(-1 * var(--frame-top, 0px)) calc(-1 * var(--frame-inset, 0px)) calc(-1 * var(--frame-inset, 0px));
     display: grid;
     padding: var(--page-seam) var(--window-inset) var(--window-inset);
     /* An invisible prepared Space can overlap the live card. Keep its wrapper
@@ -1154,6 +1171,7 @@ button {
         :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
     )
     > .space-content:not(.moving)
+    > .space-content-frame
     > .space-content-page:not([aria-hidden])
     > .page-columns:has(.page-card:not(.still) embed.page-frame)::before {
     content: "";
@@ -4127,7 +4145,8 @@ button.site-control-row:disabled {
 }
 
 .page-card,
-.page-edge {
+.page-edge,
+.space-content-frame.drawn {
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
      outer line, past the seam, and a light shadow beneath it. */
     outline: 0.5px solid rgb(0 0 0 / 0.12);
@@ -4136,16 +4155,22 @@ button.site-control-row:disabled {
     transition: outline-color 100ms ease-in-out;
 }
 
-.browser-window.borderless :is(.page-card, .page-edge) {
+/* A Split View's cards have no edge of their own, only the focused card's ring. */
+.space-content-frame.drawn:where(:has(> .space-content-page > .page-columns.several)) {
+    outline: none;
+}
+
+.browser-window.borderless :is(.page-card, .page-edge, .space-content-frame.drawn) {
     box-shadow: none;
 }
 
-.browser-window.borderless :is(.page-columns:not(.several) .page-card, .page-edge:not(.several)) {
+.browser-window.borderless
+    :is(.page-columns:not(.several) .page-card, .page-edge:not(.several), .space-content-frame.drawn) {
     outline: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    .browser-window :is(.page-card, .page-edge),
+    .browser-window :is(.page-card, .page-edge, .space-content-frame.drawn),
     .sidebar-card-shadow {
         box-shadow: none;
     }
@@ -4172,10 +4197,16 @@ button.site-control-row:disabled {
 .page-card::before {
     content: "";
     position: absolute;
-    inset: 1px;
+    inset: var(--page-white-inset, 1px);
     z-index: -1;
-    border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - 1px));
+    border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - var(--page-white-inset, 1px)));
     background: rgb(255 255 255);
+}
+
+/* With nothing over it yet, the white is the page, so it fills the card and
+   the frame a moving card passes beneath rounds it as it would the page. */
+.space-content.moving .page-card:not(:has(.page-frame:not([data-hidden], .page-frame-undrawn), .page-still)) {
+    --page-white-inset: 0px;
 }
 
 .page-frame {
