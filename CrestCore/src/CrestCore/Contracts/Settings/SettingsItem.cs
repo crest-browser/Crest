@@ -117,9 +117,6 @@ public sealed class SettingsItem {
     public static readonly SettingsItem TabTidying = new(name: "tabTidying", title: "Offer Tidy for open tabs",
         accessibilityIdentifier: "offer-tab-tidying-toggle");
 
-    /// The sidebar widgets a person turns on or off.
-    public static readonly SettingsItem SidebarWidgets = new(name: "sidebarWidgets", title: "Sidebar widgets");
-
     // Links
 
     /// Where a link from another app opens when no route takes it.
@@ -611,7 +608,7 @@ public sealed class SettingsItem {
         UsesSquarePictureInPictureCorners, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
         FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit, FocusesNewTabs, FollowsMovedTabs,
         NewTabPosition, NewTabsJoinFolder, PinnedTabClose, SavedTabClose, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl,
-        SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, SidebarWidgets, ExternalLinkDestination, ExternalLinkSpace,
+        SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, ExternalLinkDestination, ExternalLinkSpace,
         QuickWindowArchivePolicy, RemembersSpaceBySite, OpensPeekAutomatically, PeekModifier, DragsLinksToPeek, DimsPageBehindPeek,
         PeekSize, PeekOpenLength, TestPeek, LinkRoutes, AppIdentity, SoftwareUpdates, ReleaseNotes, ShareFeedback, ReportIssue,
         ViewRoadmap, RerunOnboarding, ReviewAndCustomizeSetup, ImportFromAnotherBrowser, FeatureFlags, DataPortability,

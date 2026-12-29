@@ -362,6 +362,19 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         windows?.engineHost.openNextExtension(in: space, page: page, window: nativeWindow)
     }
 
+    // MARK: - Actions - Extensions
+
+    func confirmRemoveExtension(_ value: ConfirmRemoveExtension) {
+        windows?.engineHost.extensionMenuAnswers?.confirmRemoval(of: value.extensionID, spaceID: value.spaceID)
+    }
+
+    func openExtensionSidePanel(_ value: OpenExtensionSidePanel) {
+        windows?.engineHost.extensionMenuAnswers?.openMenuSidePanel()
+    }
+
+    /// The extension views follow the core's own record.
+    func refreshExtensionActions(_ value: RefreshExtensionActions) {}
+
     // MARK: - Actions - Clipboard and notices
 
     func copyPlainText(_ value: CopyPlainText) {

@@ -99,7 +99,6 @@ public sealed class DevicePlatform {
             changesAppIcon: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
-            usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: true,
             shapesCorners: true,
             holdsToPreviewTabs: false,
@@ -227,7 +226,6 @@ public sealed class DevicePlatform {
             changesAppIcon: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: true,
-            usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: false,
             shapesCorners: true,
             holdsToPreviewTabs: true,
@@ -351,7 +349,6 @@ public sealed class DevicePlatform {
             changesAppIcon: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
-            usesCoreWidgetPreferences: true,
             revealsOnSpaceShortcut: true,
             shapesCorners: false,
             holdsToPreviewTabs: false,

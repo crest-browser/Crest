@@ -170,6 +170,15 @@
         /// or page opens against when nothing names one.
         static var activeNativeWindow: NSWindow? { shell?.windows?.activeBrowserWindow }
 
+        /// The window whose menus of the core `window` opens: itself, or for a
+        /// Quick Window, which has no tabs a row could open a page among, the
+        /// browser window the person used last.
+        static func menuWindowID(of window: NSWindow?) -> UUID? {
+            guard let windows = shell?.windows else { return nil }
+            return window.flatMap { windows.pageRowWindowID(of: $0) }
+                ?? activeNativeWindow.flatMap { windows.browserWindowID(of: $0) }
+        }
+
         /// Opens an extension's page as a tab of `space` in `window`. Settings
         /// and extension options are core-owned tabs even when no web page is
         /// active, so no opener is made up and no other Space is borrowed.

@@ -115,6 +115,7 @@ export class QuickWindowModel {
     public readonly fullscreen: PageFullscreen;
     public readonly shareSources: WindowShareSources;
     public readonly questions: WindowQuestions;
+    private readonly prompts: WindowPrompts;
     public readonly browsing: Browsing;
 
     /** Menus the core answers for this window, such as Open In's Spaces. */
@@ -135,6 +136,8 @@ export class QuickWindowModel {
     private readonly notifications: WindowWebNotifications;
     public pageHost: HTMLElement | undefined;
     private closing = $state(false);
+    /** Whether the window's page is gone and only its open Save dialog keeps it. */
+    private waitsForChooser = false;
     private promoted = false;
     private promoting = $state(false);
     private attachingAdoptedPage = false;
@@ -288,7 +291,12 @@ export class QuickWindowModel {
         this.session = session;
         this.shareSources = new WindowShareSources(session);
         this.questions = new WindowQuestions(session);
-        new WindowPrompts(session, this.questions, new Downloads(session), (pageId) => this.pageId === pageId);
+        this.prompts = new WindowPrompts(
+            session,
+            this.questions,
+            new Downloads(session),
+            (pageId) => this.pageId === pageId,
+        );
         this.request = request;
         this.shell = shell;
         this.fullscreen = new PageFullscreen(shell);
@@ -622,13 +630,21 @@ export class QuickWindowModel {
 
     /** Archives the page of a window nobody used, or waits again while a locked Space can't take it. */
     private goUnused(): void {
-        if (this.isLocked) this.clock.recordActivity();
+        if (this.isLocked || this.prompts.isAskingWhereToSave) this.clock.recordActivity();
         else void this.close({ archives: true, returnsFocus: false });
     }
 
-    /** A person's close keeps the page in the archive and returns focus to the source app. */
+    /**
+     * A person's close keeps the page in the archive and returns focus to the
+     * source app. The window stays while its Save dialog is open, as the
+     * system keeps a window with a dialog over it.
+     */
     private async closeRequested(reason: ShellCloseReason): Promise<void> {
-        if (this.promoting && reason.asksPerson) {
+        if (this.waitsForChooser && !reason.asksPerson) {
+            await this.shell.close({ returnsFocus: false }).catch(() => undefined);
+            return;
+        }
+        if ((this.promoting || this.prompts.isAskingWhereToSave) && reason.asksPerson) {
             await this.shell.cancelClose().catch(() => undefined);
             return;
         }
@@ -691,6 +707,11 @@ export class QuickWindowModel {
             }
         }
         this.clock.stop();
+        // A page can go while its Save dialog is open, and the person's choice needs this window.
+        if (!how.nativeReason) {
+            this.waitsForChooser = true;
+            await this.prompts.destinationsChosen();
+        }
         await this.shell.close({ returnsFocus: how.returnsFocus }).catch(() => undefined);
     }
 

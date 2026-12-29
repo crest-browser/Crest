@@ -32,8 +32,9 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         XCTAssertTrue(closed.archive.contains(tabID: shown.id))
     }
 
-    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too.
-    func testOnlyClearAllTabsTakesTheShownTab() throws {
+    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too,
+    /// once its page agreed to close.
+    func testOnlyClearAllTabsTakesTheShownTab() async throws {
         let context = try makeContext(placement: .current)
         let browser = context.browser
         let (actions, performer) = commands(in: browser, chrome: BrowserChromeState())
@@ -47,7 +48,7 @@ final class BrowserDurableTabCloseTests: XCTestCase {
 
         actions.perform(.clearAllTabs)
 
-        XCTAssertTrue(try XCTUnwrap(browser.shownSpace).archive.contains(tabID: context.tab.id))
+        try await waitUntil { browser.shownSpace?.archive.contains(tabID: context.tab.id) == true }
     }
 
     /// The window's commands, and what does what the core asks for them.
