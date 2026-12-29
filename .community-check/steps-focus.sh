@@ -1,3 +1,4 @@
+xcodebuild -version | tr "\n" " "; xcrun --sdk iphonesimulator --show-sdk-version; ./pointer windows | grep Simul | head -4; screencapture -x "out/$kind-screen.png"
 xcrun simctl terminate "$id" "$bundle"; mkdir -p Focus.app
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path); xcrun swiftc -parse-as-library -sdk "$sdk" -target arm64-apple-ios26.1-simulator -o Focus.app/Focus "$here/focus-app.swift" 2>&1 | grep -E "error" ; ls -la Focus.app
 cat > Focus.app/Info.plist <<P
