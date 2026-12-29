@@ -1,4 +1,4 @@
-import { ShowPage } from "@crest/contracts";
+import { MovePageToWindow, ShowPage } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { WindowFrameState } from "./WindowFrameState";
@@ -14,6 +14,7 @@ export interface PageInUseSource {
  * Tells the engine which page of the active window is in use, as the Mac's page does when it shows
  * (ChromiumNativePage's `show(in:takingFocus:)`). The engine holds a site's permission question back until its page is
  * the one in use, and takes only a window's first page for that by itself: an embedded page's focus never reaches it.
+ * The keyboard stays with the control of Crest's that holds it, such as Find or a tab in the sidebar.
  */
 export class PageInUse {
     // #region Variables
@@ -36,17 +37,30 @@ export class PageInUse {
 
     // #region Actions - Following
 
-    /** Only the active window reports, since the engine also gives the page's window the keyboard. */
+    /** Only the active window reports, since showing a page also gives the page's window the keyboard. */
     private follow(): (() => void) | void {
         const { shell } = this.session;
         const { pageId, element } = this.source;
         if (!shell || !pageId || !element || !WindowFrameState.frameOf(shell).active) return;
-        const report = (): void => void this.session.core.request(ShowPage({ pageId })).catch(() => undefined);
+        const show = (): void => this.show(pageId);
         const focused = document.activeElement;
+        const isFree = !focused || focused === document.body || focused === element;
+        if (isFree) show();
         // A page that holds the keyboard, such as a Peek over this one, stays the one in use.
-        if (!(focused instanceof HTMLEmbedElement) || focused === element) report();
-        element.addEventListener("focus", report);
-        return () => element.removeEventListener("focus", report);
+        if (!isFree && !(focused instanceof HTMLEmbedElement)) this.select(pageId);
+        element.addEventListener("focus", show);
+        return () => element.removeEventListener("focus", show);
+    }
+
+    /** Makes the page the one in use and gives it the keyboard. */
+    private show(pageId: string): void {
+        void this.session.core.request(ShowPage({ pageId })).catch(() => undefined);
+    }
+
+    /** Makes the page the one in use without the keyboard: a page moved into the window it is in is only selected. */
+    private select(pageId: string): void {
+        const { core, shellWindowId } = this.session;
+        void core.request(MovePageToWindow({ pageId, windowId: shellWindowId })).catch(() => undefined);
     }
 
     // #endregion
