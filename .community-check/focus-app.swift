@@ -34,12 +34,12 @@ struct Row: View {
         VStack {
             Text("Row").frame(width: 200, height: 60).background(.gray.opacity(0.3))
                 .contextMenu {
-                    if variant == "P" { Button("Go") { opens = true } } else {
-                        Menu("Edit") { Button("Go") { say("menu"); opens = true } }
+                    if variant == "P" { Button("Open") { opens = true } } else {
+                        Menu("Edit") { Button("Open") { say("menu"); opens = true } }
                     }
                 }
                 .popover(isPresented: $opens) {
-                    if variant == "H" || variant == "I" {
+                    if ["H", "I", "X"].contains(variant) {
                         Field(close: { opens = false }).presentationBackground { Color.white }.preferredColorScheme(.light)
                             .presentationCompactAdaptation(.popover)
                     } else {
@@ -68,7 +68,7 @@ struct Field: View {
         .onChange(of: draft) { say("draft \(draft)") }
         .onAppear {
             say("appear")
-            if ["A", "K", "H", "I", "P"].contains(variant) { Task { @MainActor in isFocused = true } }
+            if ["A", "K", "H", "I", "P", "X"].contains(variant) { Task { @MainActor in isFocused = true } }
             if variant == "N" { isFocused = true }
         }
         .task {
@@ -79,7 +79,14 @@ struct Field: View {
     }
     @ViewBuilder var input: some View {
         let field = TextField("URL", text: $draft).textFieldStyle(.plain).keyboardType(.URL).focused($isFocused)
-        if variant == "K" { field } else if variant == "D" { field.defaultFocus($isFocused, true) } else {
+        if variant == "X" {
+            TextField("URL", text: $draft).textFieldStyle(.plain).autocorrectionDisabled().keyboardType(.URL)
+                .textInputAutocapitalization(.never).focused($isFocused)
+                .padding(.horizontal, 10).frame(minHeight: 36).background(.gray.opacity(0.2), in: .rect(cornerRadius: 9))
+                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.blue, lineWidth: 3).opacity(isFocused ? 1 : 0).allowsHitTesting(false) }
+                .animation(.easeOut(duration: 0.15), value: isFocused)
+                .onSubmit { say("submit") }.onKeyPress(.escape) { close(); return .handled }
+        } else if variant == "K" { field } else if variant == "D" { field.defaultFocus($isFocused, true) } else {
             field.onSubmit { say("submit") }.onKeyPress(.escape) { close(); return .handled }
         }
     }
