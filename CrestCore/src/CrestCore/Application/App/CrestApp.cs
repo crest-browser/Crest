@@ -113,7 +113,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             storage = SessionStorage.Open(directory, configuration.Platform.WindowButtons, Announce, out loaded, out mended);
         }
         device = new(configuration.Platform, storage, storage?.Device ?? DeviceRecords.Empty, grants, Announce, RequestTurn,
-            CloseBorrower, clock);
+            CloseBorrower, clock) { OpensSeveralWindows = configuration.OpensSeveralWindows };
         if (mended.Count > 0) device.SayInNextWindow(ToastNotice.LibraryRestored);
         downloads = new(device, clock.Now);
         filters = new(configuration.StorageDirectory, configuration.Platform, configuration.Languages, () => device.FilterChoices,

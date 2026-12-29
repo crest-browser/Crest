@@ -30,6 +30,10 @@ final class BrowserStore {
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
+    /// Whether a performer does what the core asks of this window, as every
+    /// window a person browses in has one. A preview's store has none, so its
+    /// menus do what they can themselves.
+    @ObservationIgnored var hasActionPerformer = false
     /// What this window showed when it last read the core, which it keeps
     /// showing once the core no longer has it open.
     @ObservationIgnored private var lastWindow: WindowState
@@ -209,13 +213,6 @@ final class BrowserStore {
     func activateSessionTab(_ id: UUID, in spaceID: UUID) -> Bool {
         guard !isDeleting(spaceID), spaceModel(spaceID)?.shownTab(id) != nil else { return false }
         return sendWindowIntent(ShowTab(windowID: windowID, spaceID: spaceID, tabID: id))
-    }
-
-    /// Shows a tab a person chose away from its row, as by its number, and has
-    /// the sidebar bring the row into view.
-    func revealTab(_ id: UUID, in spaceID: UUID) {
-        guard !isDeleting(spaceID), spaceModel(spaceID)?.shownTab(id) != nil else { return }
-        sendWindowIntent(RevealTab(windowID: windowID, spaceID: spaceID, tabID: id))
     }
 
     /// Stops showing a tab the session keeps: the window returns to the tab it

@@ -28,8 +28,8 @@ struct BrowserMacApplicationAction: Hashable {
     /// is.
     static let translatePage = BrowserMacApplicationAction(
         name: "translate-page", title: "Translate Page", symbol: "translate", offeredWith: .toggleTranslationToolbar,
-        isEnabled: { $0.pageActions?.canPerform(.toggleTranslationToolbar) == true },
-        perform: { $0.pageActions?.translatePage() })
+        isEnabled: { $0.canPerform(.toggleTranslationToolbar) },
+        perform: { $0.keyActions?.translatePage() })
 
     // MARK: - Variables
 

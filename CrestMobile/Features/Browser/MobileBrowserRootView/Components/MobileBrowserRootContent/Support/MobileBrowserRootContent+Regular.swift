@@ -6,7 +6,7 @@ extension MobileBrowserRootContent {
     /// The browser in a wide window: the sidebar beside its page, as `layout`
     /// stands them.
     func regularSurface(
-        _ layout: MobileRegularWindowLayout, _ commandContext: MobileBrowserCommandContext
+        _ layout: MobileRegularWindowLayout, _ commands: MobileCommandActions
     ) -> some View {
         let pieces = layoutPieces
         let sidebarIsDocked = layout.docksSidebar(at: navigation.visibleRegularSidebarPresentation)
@@ -90,7 +90,7 @@ extension MobileBrowserRootContent {
             ) {
                 regularPageSurface(
                     adjoinsSidebar: sidebarStandsBesidePage,
-                    commands: commandContext.paletteRegistry(shortcuts: shownShortcuts)
+                    commands: commands.paletteRegistry(shortcuts: shownShortcuts)
                 )
                 // A Quick Window has the page's place, so the page under
                 // it gives up the keyboard.
@@ -219,29 +219,15 @@ extension MobileBrowserRootContent {
             tabPromotionNamespace: tabPromotionNamespace,
             commandPaletteHandoff: commandPaletteHandoff,
             libraryIsOpen: navigation.utilityPresentation.surface != nil || presentedListSheet != nil,
-            toggleLibrary: toggleRegularLibrary,
+            toggleLibrary: { toggleList(.library) },
             openLibraryList: { presentation.presentList($0, in: self) },
             openLocation: openLocation,
             submitAddress: submitAddress,
             openNewTab: beginNewTab,
             selectTab: selectTab,
             reopenClosedTab: reopenClosedTab,
-            selectSpace: { model.selectSpace($0, beforeSynchronization: prepareForSpaceSwitch) },
-            toggleSidebar: toggleRegularSidebar,
-            togglePrivateBrowsing: togglePrivateBrowsing
+            selectSpace: { model.selectSpace($0, beforeSynchronization: prepareForSpaceSwitch) }
         )
-    }
-
-    /// Opens the Library on all it keeps, or puts it away, down the sidebar or
-    /// in the sheet a window without one shows it in.
-    private func toggleRegularLibrary() {
-        if presentedListSheet != nil {
-            presentedListSheet = nil
-        } else if navigation.utilityPresentation.surface != nil {
-            navigation.utilityPresentation.dismiss()
-        } else {
-            presentation.presentList(.library, in: self)
-        }
     }
 
     // MARK: - Actions - Page

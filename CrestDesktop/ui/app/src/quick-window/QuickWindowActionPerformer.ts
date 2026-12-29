@@ -150,6 +150,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         );
     }
 
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
+    }
+
     // #endregion
 
     // #region Actions - Parts a Quick Window Lacks
@@ -267,6 +271,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
     public loadHostTab(_action: Actions.LoadHostTab): void {}
+
+    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
 
     public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
 

@@ -582,7 +582,7 @@ public sealed class CommandTurnTests {
         var consoleChanges = device.Send(new PerformSiteControlAction(SiteControlAction.ToggleConsole, ContextFor(window, pageId)));
         Assert.Equal([new ShowWebInspectorPanel(pageId, InspectorPanel.Console)], PlatformActionsIn(consoleChanges));
 
-        // Fill the pinned section to its limit, which leaves ToggleSelectedTabPinned nothing to do.
+        // Fill the pinned section to its limit, where ToggleSelectedTabPinned pins nothing and says why.
         for (int index = 0; index < TabPlacement.Pinned.Capacity!.Value; index++) {
             device.Send(new OpenTab(device.Workspace, window, spaceId, Guid.NewGuid(),
                 new TabContent($"https://pin{index}.example/", null, $"Pin {index}"), TabPlacement.Pinned,
@@ -590,7 +590,8 @@ public sealed class CommandTurnTests {
         }
         device.Send(new ShowTab(window, spaceId, tabId));
         Assert.Contains(BrowserCommand.ToggleSelectedTabPinned, device.Shown(window).UnavailableCommands);
-        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window))));
+        Assert.Equal([new ShowRejectionNotice(new PinnedTabsFull(TabPlacement.PinnedCapacity, InLayout: false))],
+            PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window)))));
     }
 
     /// A clear the commands make offers the window its Undo, carrying the
@@ -653,7 +654,9 @@ public sealed class CommandTurnTests {
         Assert.All(reading, command => Assert.Single(Run(command)));
     }
 
-    /// Clearing a site's data by command erases nothing, and leaves the page
+    /// Clearing a site's data by command leaves the page until the engine
+    /// answers, then loads it from its origin and says how it went. It
+    /// erases nothing, and leaves the page
     /// alone, while a locked Space holds the page's profile, though the window
     /// still names the page. It says nothing, as a refused key does.
     [Fact]
@@ -671,7 +674,11 @@ public sealed class CommandTurnTests {
 
         foreach (var command in new[] { BrowserCommand.ClearSiteCookies, BrowserCommand.ClearSiteCache }) {
             var cleared = app.Send(new PerformCommand(command, context));
-            Assert.Equal([new ReloadHostPageFromOrigin(page)], PlatformActionsIn(cleared));
+            Assert.Empty(PlatformActionsIn(cleared));
+            app.Report(engine, new DataErased(binding.Commands.OfType<EraseSiteData>().Last().ErasureId, Erased: false));
+            Assert.Equal([new ReloadHostPageFromOrigin(page), new ShowSiteDataNotice(page,
+                command == BrowserCommand.ClearSiteCookies ? BrowsingDataCategory.SiteData : BrowsingDataCategory.Cache,
+                Cleared: false)], PlatformActionsIn(app.Drain()));
         }
         Assert.Equal(2, binding.Commands.OfType<EraseSiteData>().Count());
 

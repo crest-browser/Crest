@@ -25,32 +25,34 @@ extension BrowserStore {
 
     /// Runs `command` in this window through the core, behind what `inFront`
     /// says stands over its tab, on the page `pageID` names where it acts on
-    /// one. `fromKeys` says a person pressed keys for it.
-    /// Answers what the core asked of the platform before this returned; one
-    /// that closes tabs goes on later once their pages answered.
+    /// one. `fromKeys` says a person pressed keys for it. Answers as
+    /// `perform(_:in:)` does.
     func perform(
         _ command: BrowserCommand, on pageID: UUID? = nil, inFront: [CommandFront],
         direction: InterfaceLayoutDirection, fromKeys: Bool
     ) -> [PlatformAction] {
-        let context = CommandContext(
-            windowID: windowID, pageID: pageID, layoutDirection: direction, pageFacts: nil, inFront: inFront,
-            fromKeys: fromKeys)
+        perform(
+            command,
+            in: CommandContext(
+                windowID: windowID, pageID: pageID, layoutDirection: direction, pageFacts: nil, inFront: inFront,
+                fromKeys: fromKeys))
+    }
+
+    /// Runs `command` through the core where `context` says: in this window,
+    /// or where no browser window has the keyboard, such as in a Quick Window.
+    /// Answers what the core asked of the platform before this returned; one
+    /// that closes tabs goes on later once their pages answered.
+    @discardableResult
+    func perform(_ command: BrowserCommand, in context: CommandContext) -> [PlatformAction] {
+        guard context.windowID == windowID else {
+            return run(PerformCommand(command: command, context: context), in: nil)
+        }
         let shown = window
         let origin = selectedSpaceID
         let actions = run(PerformCommand(command: command, context: context), in: shownSpace)
         if window != shown { showsAnew() }
         if selectedSpaceID != origin { followSpaceMove(from: origin, direction: command.spaceDirection) }
         return actions
-    }
-
-    /// Runs `command` through the core on the page `pageID` names alone, which
-    /// a window with no tabs of its own shows, such as a Quick Window.
-    func perform(
-        _ command: BrowserCommand, onlyOn pageID: UUID, direction: InterfaceLayoutDirection, fromKeys: Bool
-    ) -> [PlatformAction] {
-        let context = CommandContext(
-            windowID: nil, pageID: pageID, layoutDirection: direction, pageFacts: nil, fromKeys: fromKeys)
-        return run(PerformCommand(command: command, context: context), in: nil)
     }
 
     /// Runs `intent`, a row or a command chosen in `space`, and prepares the
@@ -69,9 +71,9 @@ extension BrowserStore {
     func perform(_ action: SelectionMenuAction, for request: BrowserCapturedSelection) {
         let choice = SelectionMenuChoice(
             workspaceID: family.workspaceID, spaceID: request.spaceID, selection: request.selection, action: action)
-        for case .copyLinkURLs(let links) in choose(.selectionMenuChoice(choice), matching: request.assignment) {
-            links.copy()
-        }
+        let requested = choose(.selectionMenuChoice(choice), matching: request.assignment)
+        guard !hasActionPerformer else { return }
+        for case .copyLinkURLs(let links) in requested { links.copy() }
     }
 
     // MARK: - Actions - Following
@@ -110,7 +112,8 @@ extension BrowserStore {
         revision == nil || tabMultiSelection.interactionRevision == revision ? tabMultiSelection : nil
     }
 
-    /// Says in the selection's message why the core refused a row, and shakes
+    /// Says in the selection's message why the core refused a row, unless the
+    /// window's performer says it, and shakes
     /// pinned tabs that have no room for what it would pin. A save that failed
     /// once the pages had answered shows as any failed save does, and a link's
     /// refused route is announced on its own, wherever it came from.
@@ -118,7 +121,7 @@ extension BrowserStore {
         if let failed = rejection.saveFailed {
             localSyncErrorDescription = CoreState.description(of: failed.reason)
         } else if rejection.linkRouteUnavailable == nil {
-            tabMultiSelection.message = rejection.placementExplanation
+            if !hasActionPerformer { tabMultiSelection.message = rejection.placementExplanation }
             shakePins(refusing: rejection)
         }
     }

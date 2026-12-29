@@ -25,6 +25,10 @@ internal sealed class TabRules {
     /// the Space's fallback tab.
     internal bool OpensSpacesWithoutLoading { get; }
 
+    /// Whether closing the last tab closes its window. A window of an iPhone
+    /// or iPad stays, since the system closes those.
+    internal bool ClosesWindowWithLastTab { get; }
+
     /// How many of the tabs a launch reopens load at once, so the page the
     /// person sees loads first and the rest follow without a rush for memory.
     internal int TabsReopenedAtOnce { get; }
@@ -45,6 +49,7 @@ internal sealed class TabRules {
         bool supportsRecentTabSwitcher,
         bool managesTabPageResidency,
         bool opensSpacesWithoutLoading,
+        bool closesWindowWithLastTab,
         int tabsReopenedAtOnce,
         bool asksToReopenPages) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
@@ -52,6 +57,7 @@ internal sealed class TabRules {
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         ManagesTabPageResidency = managesTabPageResidency;
         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
+        ClosesWindowWithLastTab = closesWindowWithLastTab;
         TabsReopenedAtOnce = tabsReopenedAtOnce;
         AsksToReopenPages = asksToReopenPages;
     }

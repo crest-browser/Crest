@@ -260,6 +260,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained);
     }
 
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
+    }
+
     public offerClearUndo(action: Actions.OfferClearUndo): void {
         this.parts.clearUndo.offer(action.spaceId, action.clearId, action.message);
     }
@@ -391,6 +395,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public loadHostTab(action: Actions.LoadHostTab): void {
+        this.neverOffered(action);
+    }
+
+    public reloadHostTab(action: Actions.ReloadHostTab): void {
         this.neverOffered(action);
     }
 

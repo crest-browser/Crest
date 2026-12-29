@@ -24,7 +24,7 @@ internal sealed class CommandMenuSubject {
     /// The rows at `place`. Reading them publishes nothing.
     internal CommandMenuSubject(CommandPlace place) {
         Place = place;
-        var offered = Engines.OfferedCommands(App.RegisteredEngines(), App.Device.Platform);
+        var offered = Engines.OfferedCommands(App.RegisteredEngines(), App.Device);
         lock (App.Device.Gate) bindings = App.Device.Shortcuts(offered).Bindings.ToDictionary(binding => binding.Command);
     }
 

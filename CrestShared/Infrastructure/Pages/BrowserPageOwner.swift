@@ -215,6 +215,7 @@ extension BrowserPageOwner {
     /// workspace, reloading presented pages only when their Space's
     /// protection level changes.
     func reconcileContentBlocking() async {
+        contentBlocking.take(browser.core.state)
         let update = await contentBlocking.reconcile(
             in: browser.workspaceModel, policy: browser.core.state.contentBlockingPolicy)
         let presented = presentedTabIDsAcrossWindows
@@ -397,11 +398,6 @@ extension BrowserPageOwner {
     func goForward() { activePage?.goForward() }
     func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
     func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
-
-    @discardableResult
-    func copyPageLinkAsMarkdown() -> Bool {
-        activePage?.copyPageLinkAsMarkdown() == true
-    }
 
     /// Gives every page the host keeps the new default zoom.
     func defaultPageZoomDidChange(to zoom: CGFloat) {

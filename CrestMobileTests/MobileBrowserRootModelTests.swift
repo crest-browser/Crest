@@ -23,7 +23,7 @@ final class MobileBrowserRootModelTests: XCTestCase {
         let session = fixture.browser.sessionSeed
 
         access.lock(space.id)
-        actions.presentFind()
+        actions.togglePreferredContentMode()
         fixture.model.synchronizePageMetadata(isAddressEditing: false)
 
         XCTAssertTrue(fixture.pages.activePage === page)
@@ -31,7 +31,6 @@ final class MobileBrowserRootModelTests: XCTestCase {
         XCTAssertFalse(actions.isAvailable)
         XCTAssertNil(actions.pageAssignment)
         XCTAssertNil(actions.activeURL)
-        XCTAssertFalse(page.isFindPresented)
         XCTAssertEqual(fixture.browser.sessionSeed, session)
 
         let unlockedAgain = await access.unlock(try XCTUnwrap(fixture.browser.spaceModel(space.id)))

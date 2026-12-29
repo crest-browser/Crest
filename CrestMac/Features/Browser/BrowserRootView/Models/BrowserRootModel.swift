@@ -64,6 +64,8 @@ final class BrowserRootModel {
     var isPrepared = false
     var isBrowserPrepared: Bool { isPrepared }
     @ObservationIgnored private var isPreparingBrowser = false
+    /// What the core last said of the window's commands, which its views draw.
+    @ObservationIgnored private let commandReadings = BrowserCommandReadingsCache()
     /// The window's chrome keeps it, so a command that presents a sidebar list
     /// knows whether the sidebar is already on screen.
     var isFloatingSidebarPresented: Bool {
@@ -552,9 +554,10 @@ extension BrowserRootModel {
 
     /// The commands this window runs, by the same routes as the menu bar.
     func commandActions(windows: BrowserMacWindows?, layoutDirection: LayoutDirection) -> BrowserCommandActions {
-        BrowserCommandActions(
-            browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
-            targetWindowID: windowID, layoutDirection: layoutDirection)
+        commandReadings.reading(
+            for: BrowserCommandActions(
+                browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
+                targetWindowID: windowID, layoutDirection: layoutDirection))
     }
 
     /// Opens Settings at `destination`, which `settings` presents.

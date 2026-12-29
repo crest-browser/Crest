@@ -58,6 +58,10 @@ internal sealed partial class Device {
 
     /// The platform this device runs, whose rules memory pressure follows.
     internal DevicePlatform Platform => platform;
+
+    /// Whether this very device can show more than one window.
+    internal bool OpensSeveralWindows { get; init; } = true;
+
     /// The tabs an older release kept in the session, which a window without a
     /// record adopts during the launch that loaded them.
     private IReadOnlyDictionary<Guid, Guid> legacyTabs = new Dictionary<Guid, Guid>();

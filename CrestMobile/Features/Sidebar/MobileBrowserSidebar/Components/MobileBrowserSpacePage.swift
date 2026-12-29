@@ -32,6 +32,7 @@ struct MobileBrowserSpacePage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mobileSideArrangement) private var arrangement
     @Environment(\.mobileFoldShowsCards) private var foldShowsCards
+    @Environment(\.browserSpaceContentIsLocked) private var isLocked
     /// Keeps the list with the shown tab, and moves the Space's selection
     /// between its rows, its pinned tabs and the list's edge.
     @State private var follower = MobileSidebarListFollower()
@@ -106,12 +107,14 @@ struct MobileBrowserSpacePage: View {
                                 .modifier(MobileListHeadBlur(isOverRows: listRunsUnderHead))
                         }
                         .modifier(MobileListCover())
+                        .lockedSpaceAccessibility(isLocked)
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         VStack(spacing: 0) {
                             ForEach(lines[(list + 1)...]) { line($0.line, of: arrangement, in: listContext) }
                         }
                         .modifier(MobileListCover())
+                        .lockedSpaceAccessibility(isLocked)
                     }
             } else {
                 VStack(spacing: isArranging ? MobileLayoutSideLines.lineSpacing : 0) {
@@ -131,6 +134,7 @@ struct MobileBrowserSpacePage: View {
                             .modifier(MobileListHeadBlur(isOverRows: listRunsUnderHead))
                     }
                     .modifier(MobileListCover())
+                    .lockedSpaceAccessibility(isLocked)
                 }
         }
     }

@@ -5,6 +5,7 @@ import { PagePhase } from "@crest/contracts";
 import type { Session } from "../Session";
 import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { PageFullscreen } from "./PageFullscreen";
+import { PageInUse } from "./PageInUse.svelte";
 import { ShownPage } from "./ShownPage";
 import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 
@@ -87,6 +88,15 @@ export class EmbeddedPageModel {
         this.embedded = initial;
 
         $effect(() => this.resolveSurface());
+        const model = this;
+        new PageInUse(session, {
+            get pageId() {
+                return model.shownPageId;
+            },
+            get element() {
+                return model.element;
+            },
+        });
         $effect(() => this.syncFocus());
     }
 

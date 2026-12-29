@@ -4,9 +4,8 @@ extension BrowserSidebarNavigationPort {
     /// Binds the sidebar's navigation strip to the compact shell's page
     /// actions.
     ///
-    /// The compact shell's page port serves the whole compact chrome — the
-    /// page menu, the share sheet, reader mode, zoom — and the strip is only
-    /// one of its readers. This narrows it to the eleven questions the strip
+    /// The compact shell's page port serves the whole compact chrome, and the
+    /// strip is only one of its readers. This narrows it to the eleven questions the strip
     /// actually asks, so the shared strip never sees the rest.
     ///
     /// The actions are optional because the compact shell has no page at all
