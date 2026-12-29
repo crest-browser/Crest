@@ -40,6 +40,7 @@ final class MenuCheck: XCTestCase {
                 app.coordinate(withNormalizedOffset: .init(dx: c[0], dy: c[1])).tap(); sleep(2)
             case "site": try? arg.write(toFile: "/tmp/menu/site", atomically: true, encoding: .utf8); sleep(1)
             case "command": app.typeKey(arg, modifierFlags: .command); sleep(2)
+            case "home": XCUIDevice.shared.press(.home); sleep(5)
             case "key": app.typeKey(["return": XCUIKeyboardKey.return, "escape": .escape, "space": .space][arg]!, modifierFlags: []); sleep(2)
             case "commandshift": app.typeKey(arg, modifierFlags: [.command, .shift]); sleep(2)
             case "type": app.typeText(arg); sleep(1)

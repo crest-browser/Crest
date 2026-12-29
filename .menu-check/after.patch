@@ -251,10 +251,10 @@ index 5dd96707..9fb8df7c 100644
          engines.report(PageClosed(pageID: pageID, restoreState: keepsState ? page?.restoreState : nil), from: binding)
      }
 diff --git a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
-index 11bff3fa..8c91aa49 100644
+index 11bff3fa..4d63f411 100644
 --- a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
 +++ b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
-@@ -75,12 +75,30 @@ extension BrowserPlatformPage {
+@@ -75,12 +75,37 @@ extension BrowserPlatformPage {
              decisionHandler(.cancel)
              return
          }
@@ -267,6 +267,14 @@ index 11bff3fa..8c91aa49 100644
 +        webKitPage?.formResubmission.withdraw()
 +        if navigationAction.navigationType == .formResubmitted {
 +            guard let webKitPage else { return decisionHandler(.cancel) }
++            guard committedNavigationCount > 0 else {
++                // A tab brought back shows nothing to stay on, so it opens the
++                // address without the form rather than ask as Crest starts.
++                decisionHandler(.cancel)
++                if let destination { corePage.load(destination) }
++                return
+             }
+-            prepareForNavigation(to: navigationAction.request.url)
 +            webKitPage.askToSendFormAgain(to: destination) { [weak self] answer in
 +                switch answer {
 +                case .send:
@@ -278,8 +286,7 @@ index 11bff3fa..8c91aa49 100644
 +                case .withdrawn:
 +                    decisionHandler(.cancel)
 +                }
-             }
--            prepareForNavigation(to: navigationAction.request.url)
++            }
 +            return
 +        }
 +        if navigationAction.navigationType == .linkActivated {

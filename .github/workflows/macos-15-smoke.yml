@@ -23,8 +23,6 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - version: before
-            ref: c3692cc9fe96438e917beca272e55aff3cc13a49
           - version: after
             ref: c3692cc9fe96438e917beca272e55aff3cc13a49
     outputs:
@@ -69,7 +67,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        version: [before, after]
+        version: [after]
     env:
       VERSION: ${{ matrix.version }}
       PART:
@@ -92,8 +90,6 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - version: before
-            ref: c3692cc9fe96438e917beca272e55aff3cc13a49
           - version: after
             ref: c3692cc9fe96438e917beca272e55aff3cc13a49
     outputs:
@@ -135,7 +131,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        version: [before, after]
+        version: [after]
     env:
       VERSION: ${{ matrix.version }}
     steps:

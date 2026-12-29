@@ -17,5 +17,7 @@ m "Escape after Back"; key 'key code 53'; sleep 3; shot g-back-stayed; state bac
 m "A plain page reloads without asking"; go other; again; shot g-plain
 m "Question open, close the tab"; tab form; send; sleep 3; again; key 'keystroke "w" using command down'; sleep 3; shot g-closed; key 'key code 53'; sleep 2; state closed
 m "Quit and open again"; tab form; send; sleep 8; key 'keystroke "q" using command down'; sleep 6; KEEP=1; launch g; shot g-restored; state restored; KEEP=
-m "Escape after opening again"; key 'key code 53'; sleep 3; shot g-restored-stayed; m "Reload there"; again; shot g-restored-reload
+m "Reload there"; again; shot g-restored-reload
+m "Back there"; key 'keystroke "[" using command down'; sleep 5; shot g-restored-back
+m "Send from there, Reload, Return"; send; sleep 3; again; key 'key code 36'; sleep 3; shot g-restored-sent
 site up; launch h; tab form; site down; send; sleep 3; site up; r "form sent while down, Command-R" "command down"; shot h-after
