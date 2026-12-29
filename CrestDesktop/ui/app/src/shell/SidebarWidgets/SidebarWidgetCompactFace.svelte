@@ -58,19 +58,23 @@
         {#if media}
             <div class="compact-transport">
                 {#each media.transport as action (action.isProminent || action.name)}
-                    <ChromeButton
-                        symbol={action.symbol}
-                        label={action.accessibilityLabel}
-                        onClick={() => model.perform(card, action)}
-                    />
+                    <span class:track-step={!action.isProminent}>
+                        <ChromeButton
+                            symbol={action.symbol}
+                            label={action.accessibilityLabel}
+                            onClick={() => model.perform(card, action)}
+                        />
+                    </span>
                 {/each}
             </div>
         {/if}
-        <ChromeButton
-            symbol={WidgetLook.full.chevronSymbol}
-            label={WidgetLook.full.title}
-            onClick={() => model.choose(WidgetLook.full)}
-        />
+        <span {@attach model.keepFocus()}>
+            <ChromeButton
+                symbol={WidgetLook.full.chevronSymbol}
+                label={WidgetLook.full.title}
+                onClick={() => model.choose(WidgetLook.full)}
+            />
+        </span>
     </div>
 </div>
 
@@ -81,6 +85,7 @@
         block-size: calc(var(--compact-height) - 2 * var(--crest-layout-hairline));
         min-inline-size: 0;
         padding-inline-end: var(--crest-space-extraSmall);
+        container: compact-face / inline-size;
     }
 
     /* The dots of the other widgets stand over the face's trailing edge. */
@@ -179,6 +184,13 @@
     .compact-transport {
         display: flex;
         direction: ltr;
+    }
+
+    /* As on a full card with no room for them, play or pause stands alone, clear of the artwork. */
+    @container compact-face (width < 180px) {
+        .track-step {
+            display: none;
+        }
     }
 
     /* A finger can't ask for them. */

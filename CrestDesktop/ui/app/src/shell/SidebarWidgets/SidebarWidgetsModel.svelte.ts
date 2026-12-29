@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import type { TransitionConfig } from "svelte/transition";
 
 import {
@@ -44,6 +45,8 @@ export class SidebarWidgetsModel {
     private wheelAt = -Infinity;
     private wheelTravel = 0;
     private wheelStepped = false;
+    /** Whether the keyboard was on the chevron that changed the look, which the other look's chevron then takes. */
+    private movesFocus = false;
 
     public readonly deckLabel = SidebarChromeLabel.sidebarWidgets.text;
     public readonly stepperLabel = SidebarChromeLabel.chooseSidebarWidget.text;
@@ -140,7 +143,17 @@ export class SidebarWidgetsModel {
 
     /** Shows the deck in `look`, as the layout editor's choice for the widgets does. */
     public choose(look: WidgetLook): void {
+        this.movesFocus = document.activeElement?.matches(":focus-visible") ?? false;
         void this.session.core.sendQuietly(ChooseWidgetLook({ look }));
+    }
+
+    /** Gives a look's chevron the keyboard that the other look's chevron had. */
+    public keepFocus(): Attachment<HTMLElement> {
+        return (chevron) => {
+            if (!this.movesFocus) return;
+            this.movesFocus = false;
+            chevron.querySelector("button")?.focus();
+        };
     }
 
     public stepLabel(card: SidebarWidgetCard, index: number): string {

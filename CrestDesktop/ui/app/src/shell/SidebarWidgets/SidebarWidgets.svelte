@@ -69,7 +69,7 @@
                     </button>
                 {/snippet}
                 {#if model.look.showsCards}
-                    <span class="look-chevron">
+                    <span class="look-chevron" {@attach model.keepFocus()}>
                         <ChromeButton
                             symbol={WidgetLook.compact.chevronSymbol}
                             label={WidgetLook.compact.title}
