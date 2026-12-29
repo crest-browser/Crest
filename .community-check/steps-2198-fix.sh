@@ -12,7 +12,7 @@ move_() { key 'keystroke "t" using command down'; sleep 1.5; key 'keystroke "127
 page red; snap 10-rest; open_; snap 11-open; ./ax "$pid" dump | grep -iE "Address and search|Command Palette" | cut -c1-170 | head; key 'keystroke "exa"'; sleep 1; snap 12-typed; esc; snap 13-escape1; esc; snap 14-escape2
 echo "--- untouched while the page moves"; move_; snap 20-before; sleep 6; snap 21-moved; esc; where "one escape closes it"; snap 22-closed
 echo "--- Return after the move"; move_; sleep 6.5; key 'key code 36'; sleep 2; where "return stays on green"; snap 23-return
-echo "--- caret in the address while the page moves"; move_; key 'key code 124'; sleep 0.3; sleep 6; snap 24-caret-moved; key 'keystroke "z" using command down'; sleep 0.8; snap 25-undo; esc; esc; sleep 0.5; where "closed"
+echo "--- caret in the address while the page moves"; move_; key 'key code 124'; sleep 0.3; sleep 6; snap 24-caret-moved; esc; snap 25-escape-gives-green; esc; sleep 0.5; where "closed"
 echo "--- draft while the page moves"; move_; key 'keystroke "draft"'; sleep 0.8; snap 26-draft; sleep 6; snap 27-draft-moved; esc; snap 28-escape-gives-green; esc; where "closed"
 echo "--- open list while the page moves"; move_; key 'key code 125'; sleep 0.5; key 'key code 125'; sleep 0.5; snap 29-list; sleep 6; snap 30-list-moved; esc; snap 31-escape; esc; where "closed"
 echo "--- tab changes mid-edit"; open_; key 'key code 48 using control down'; sleep 1.5; snap 32-other-tab; where "other tab"; esc; esc
