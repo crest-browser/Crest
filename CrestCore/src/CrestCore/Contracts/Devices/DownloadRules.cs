@@ -20,8 +20,9 @@ internal sealed class DownloadRules {
 
     /// Whether the window that owns a download's question asks and answers it
     /// whichever Space it shows, while the download's Space remains
-    /// accessible. True on Windows, where a window's queue asks; the Apple
-    /// apps ask as soon as the core does.
+    /// accessible. Its question then has no default button, since the person
+    /// may be typing elsewhere. True on Windows, where a window's queue asks;
+    /// the Apple apps ask as soon as the core does.
     internal bool AsksAcrossSpaces { get; }
 
     /// Whether cancelling a download with a waiting question requires its

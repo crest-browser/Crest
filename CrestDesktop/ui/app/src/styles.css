@@ -3413,6 +3413,12 @@ button.settings-icon-button:hover {
     text-align: center;
 }
 
+/* A question with no default button holds the keyboard itself, which its
+   buttons' rings show once Tab reaches them. */
+.sheet:focus {
+    outline: none;
+}
+
 .sheet.wraps {
     text-align: start;
 }

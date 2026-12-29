@@ -1349,6 +1349,7 @@ public sealed class WindowPromptTests {
     }
 
     /// Its warning would otherwise wait out of sight, with the file neither kept nor refused.
+    /// The person may be typing in the other Space, so no button takes Return or Space.
     [Fact]
     public void AWindowsDownloadWarnsAcrossSpacesOnlyInItsWindow() {
         using var desk = Desk(DevicePlatform.Windows);
@@ -1360,12 +1361,16 @@ public sealed class WindowPromptTests {
             Assert.Empty(desk.Waiting(desk.Other));
             return asked;
         }
+        void AssertNothingTypedAnswers(RoutedPrompt asked) => Assert.Equal([
+            (new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(asked.PromptId, Approved: true)), false, false, false),
+            ((object)new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(asked.PromptId, Approved: false)), false, true, false)
+        ], Buttons(asked.Surface));
 
         desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "setup.exe", userInitiated: false) with {
             Facts = new DownloadRiskFacts("setup.exe", "setup.exe", null, ExtensionRunsCode: true, MimeTypeRunsCode: false, TypesRelated: null)
         });
         var risk = Asked();
-        Assert.IsType<ButtonPrompt>(risk.Surface);
+        AssertNothingTypedAnswers(risk);
         var goOn = new AnswerDownloadApproval(risk.PromptId, Approved: true);
         Assert.Equal(new PromptNotInWindow(risk.PromptId, desk.Other), Refusal(desk.App, new AnswerWindowPrompt(desk.Other, goOn)));
         desk.App.Send(new AnswerWindowPrompt(desk.Window, goOn));
@@ -1376,7 +1381,7 @@ public sealed class WindowPromptTests {
         desk.App.Report(desk.Engine, new EngineDownloadChanged(Transfer(profile, desk.Shown, EngineDownloadState.AwaitingApproval,
             warning: EngineDownloadWarning.UncommonContent, token: "uncommon")));
         var warning = Asked();
-        Assert.IsType<ButtonPrompt>(warning.Surface);
+        AssertNothingTypedAnswers(warning);
         desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(warning.PromptId, Approved: false)));
         Assert.Empty(desk.Waiting(desk.Window));
     }
