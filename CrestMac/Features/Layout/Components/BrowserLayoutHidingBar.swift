@@ -33,16 +33,21 @@ struct BrowserLayoutHidingBar: View {
 
     @ViewBuilder private var surface: some View {
         let pieces = BrowserLayoutBarView(bar: bar, context: context).frame(height: bar.height)
+        let depth = bar.height + reveal.clearance
         if bar.region.edge == .top {
             pieces
+                .frame(height: depth, alignment: .bottom)
                 .background { BrowserWindowTitleBarSurface() }
                 .modifier(BrowserLayoutRevealHold(reveal: reveal, edge: bar.region.edge))
                 .modifier(
                     BrowserLayoutGrowingBar(
-                        share: reveal.isRevealed ? 1 : 0, depth: bar.height, model: context.model, ground: ground,
+                        share: reveal.isRevealed ? 1 : 0, depth: depth, model: context.model, ground: ground,
                         windowControls: bar.holdsWindowButtons ? context.windowControls : nil)
                 )
                 .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: reveal.isRevealed)
+                .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: reveal.clearance)
+                // The room over it in full screen reaches down over the page.
+                .frame(height: bar.height, alignment: .top)
         } else {
             pieces
                 .modifier(

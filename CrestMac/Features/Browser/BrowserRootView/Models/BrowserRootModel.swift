@@ -304,7 +304,13 @@ extension BrowserRootModel {
     func synchronizeAfterSpaceChange() {
         guard isPrepared else { return }
         isAddressEditing = false
-        if !browser.showsSpaceManager { AddressFocusAction.resign(in: pages.presentationWindow) }
+        // The Start Page the window arrived at may already hold the keys, as
+        // its field takes them when it shows.
+        if !browser.showsSpaceManager,
+            !BrowserPlatformCommandPaletteField.Field.holdsKeyboard(in: pages.presentationWindow)
+        {
+            AddressFocusAction.resign(in: pages.presentationWindow)
+        }
         if selectedSpaceIsLocked || !pages.isPresentingSelection() {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()

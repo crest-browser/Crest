@@ -34,7 +34,11 @@ const shown = (read) => {
 test("a row shown before its tab's icon is drawn wears the icon once it is", () => {
     const row = shown(() => TabIconImages.cached("moss"));
     const drawing = shown(() => TabIconImages.shared.drawnFor("moss")?.url ?? null);
-    const url = TabIconImages.shared.adopt("moss", "stored|https://moss.example/icon.png", new Uint8Array([1]));
+    const url = TabIconImages.shared.adopt(
+        "moss",
+        { key: "stored", address: "https://moss.example/" },
+        new Uint8Array([1]),
+    );
     flushSync();
     assert.deepEqual(row.values, [null, url]);
     // What draws the icons doesn't follow them.

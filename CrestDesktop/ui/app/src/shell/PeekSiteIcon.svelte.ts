@@ -1,4 +1,4 @@
-import { DesignTabPeekPose, EngineStandInIcon, PageIcon, PagePhase } from "@crest/contracts";
+import { DesignTabPeekPose, PageIcon, PagePhase } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { TabIconImages } from "../TabIconImages";
@@ -50,11 +50,11 @@ export class PeekSiteIcon {
 
     /** Takes what the core knows of the page now; called again whenever that changes. */
     public follow(session: Session): void {
-        const { pages, transientPageIcons } = session.state;
+        const { pages, pageIcons } = session.state;
         const page = pages.get(this.pageId);
         const host = PeekSiteIcon.hostOf(page?.live.url ?? this.address);
         if (host !== this.settledHost) this.wearKnown(session, host);
-        const found = transientPageIcons.get(this.pageId) ?? 0;
+        const found = pageIcons.get(this.pageId) ?? 0;
         if (found > this.asked) {
             this.asked = found;
             void this.ask(session, host);
@@ -66,7 +66,8 @@ export class PeekSiteIcon {
     /** Has `tabId`, which kept the Peek's page, wear the icon from its first frame. */
     public hand(tabId: string, iconAddress: string | null): void {
         if (this.image && iconAddress) {
-            TabIconImages.shared.adopt(tabId, `${this.pageId}|${iconAddress}`, this.image);
+            const source = { key: `${this.pageId}|${iconAddress}`, address: iconAddress };
+            TabIconImages.shared.adopt(tabId, source, this.image);
         }
     }
 
@@ -92,7 +93,7 @@ export class PeekSiteIcon {
     private async ask(session: Session, host: string): Promise<void> {
         const answer = await session.core.request(PageIcon({ pageId: this.pageId })).catch(() => null);
         const image = answer?.image;
-        if (!image || image.length === 0 || (await PeekSiteIcon.standsIn(image))) return;
+        if (!image || image.length === 0 || (await TabIconImages.standsIn(image))) return;
         const url = URL.createObjectURL(new Blob([image as Uint8Array<ArrayBuffer>], { type: "image/png" }));
         // The icon shown stays until the next can be drawn, so the card never empties between them.
         const picture = new Image();
@@ -134,13 +135,6 @@ export class PeekSiteIcon {
 
     private static hostOf(address: string): string {
         return URL.parse(address)?.host ?? "";
-    }
-
-    /** Whether `image` is one an engine shows for a page until its site's own icon arrives. */
-    private static async standsIn(image: Uint8Array): Promise<boolean> {
-        const hash = await crypto.subtle.digest("SHA-256", image as Uint8Array<ArrayBuffer>);
-        const digest = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
-        return EngineStandInIcon.all.some((icon) => icon.digest === digest);
     }
 
     // #endregion

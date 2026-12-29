@@ -145,10 +145,10 @@ struct MobileLayoutPieceContext {
         row.kind == .folder ? space.tabIDs(inFolder: row.id) : row.members
     }
 
-    /// Whether the window shows a tab of `row`.
+    /// Whether the window shows a tab of `row` in `space`.
     func shows(_ row: SidebarRow, in space: SpaceModel) -> Bool {
-        guard let shown = browser.windowModel?.shownTabIDs else { return false }
-        return tabs(of: row, in: space).contains(where: shown.contains)
+        guard let window = browser.windowModel else { return false }
+        return tabs(of: row, in: space).contains { window.showsTab($0, in: space.id) }
     }
 
     /// The first of `rows` with a tab the window shows.

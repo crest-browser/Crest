@@ -9,15 +9,16 @@ struct BrowserLayoutGrowingBar: ViewModifier, Animatable {
 
     /// How much of the bar is out: none of it at 0, all of it at 1.
     nonisolated var share: CGFloat
-    let depth: CGFloat
+    /// How deep all of it stands, with any room the system covers over it.
+    nonisolated var depth: CGFloat
     let model: BrowserRootModel
     let ground: BrowserLayoutGrownBorder.Ground
     /// The window's buttons, where the bar holds them.
     let windowControls: BrowserWindowControlsAnchor?
 
-    nonisolated var animatableData: CGFloat {
-        get { share }
-        set { share = newValue }
+    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(share, depth) }
+        set { (share, depth) = (newValue.first, newValue.second) }
     }
 
     private var isAway: Bool { share <= 0 }

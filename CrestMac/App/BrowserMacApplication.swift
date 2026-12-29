@@ -30,7 +30,7 @@ final class BrowserMacApplication {
     private let catalogWords: BrowserCatalogWords
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     let softwareUpdates: BrowserSoftwareUpdateService
-    let sidebarWidgets: BrowserSidebarWidgetRuntime
+    let sidebarWidgets: BrowserSidebarWidgets
     let pagePoolRegistry: BrowserPagePoolRegistry
     /// Asks the core whether the app may quit, and the person about downloads
     /// in progress.
@@ -146,6 +146,7 @@ final class BrowserMacApplication {
         BrowserSearchCatalog.restore(into: core)
         BrowserAppPreferenceStore.shared.bind(
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
+        BrowserLegacyNowPlayingChoice.move(for: launchEnvironment, into: browser)
         BrowserAppPreferenceStore.shared.reconcileWebKitSpellChecking()
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
@@ -202,14 +203,7 @@ final class BrowserMacApplication {
         {
             softwareUpdates.presentIsolatedSidebarWidgetFixture(fixture)
         }
-        let sidebarWidgetPreferences = BrowserSidebarWidgetPreferenceStore.launch(
-            environment: launchEnvironment
-        )
-        let sidebarWidgets = BrowserSidebarWidgetRuntime(
-            registrations: [.softwareUpdate, .nowPlaying],
-            sources: [softwareUpdates.widgetSource, mediaSessions],
-            preferences: sidebarWidgetPreferences
-        )
+        let sidebarWidgets = BrowserSidebarWidgets(core: core, media: mediaSessions, updater: softwareUpdates.model)
         if launchEnvironment.presentsShowcaseSession, let profileID = browser.shownSpace?.profileID {
             core.addShowcaseDownloads(profileID: profileID)
         }
@@ -375,7 +369,7 @@ final class BrowserMacApplication {
             spaceSettingsPresentation: spaceSettingsPresentation,
             startupBehavior: startPageWindowIDs.contains(model.id)
                 ? .showStartPage : model.id == startupWindowID && !showsItsTab ? startupBehavior : .lastActiveTab,
-            shortcuts: shortcuts, sidebarWidgets: sidebarWidgets, softwareUpdates: softwareUpdates
+            shortcuts: shortcuts, softwareUpdates: softwareUpdates
         )
         .environment(
             \.browserSettingsTabContent,
@@ -387,7 +381,7 @@ final class BrowserMacApplication {
         .environment(agentEndpoint)
         .environment(browser.core)
         .environment(browser.core.engines)
-        .environment(\.browserSidebarWidgetRuntime, sidebarWidgets)
+        .environment(\.browserSidebarWidgets, sidebarWidgets)
         .environment(\.browserSiteControlAnchor, siteControlAnchor)
         .environment(\.filterListUpdater, filterLists)
         .environment(
@@ -413,7 +407,7 @@ final class BrowserMacApplication {
         .environment(privateBrowser.core)
         .environment(privateBrowser.core.engines)
         .environment(
-            \.browserSidebarWidgetRuntime,
+            \.browserSidebarWidgets,
             sidebarWidgets
         )
         .frame(

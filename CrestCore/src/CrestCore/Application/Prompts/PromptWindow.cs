@@ -87,9 +87,11 @@ internal sealed class PromptWindow {
 
     /// Whether the question belongs to this window in an accessible Space
     /// of its workspace. What a Quick Window's page asks belongs to its frame,
-    /// whichever window the page opened beside.
+    /// whichever window the page opened beside, and so does what a download
+    /// that began on it asks, which names the frame and no page.
     internal bool Owns(PromptOwner owner) =>
-        (framedPage is { } framed ? owner.PageId == framed && !owner.IsExtensionReview : IsReviewWindow(owner) && !IsFramed(owner))
+        (framedPage is { } framed ? !owner.IsExtensionReview && (owner.PageId == framed || owner.PageId is null && IsReviewWindow(owner))
+            : IsReviewWindow(owner) && !IsFramed(owner))
         && Space(owner.SpaceId) is not null;
 
     /// Whether a Quick Window's own frame shows the page that asked.
