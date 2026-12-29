@@ -1150,9 +1150,7 @@ button {
 
 /* The embedded page gets mouse movement in its own renderer. Catch the
    first move past the card within the page row, under the row's notices. */
-.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(
-        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
-    )
+.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(:has(.sidebar-resize-handle.active))
     > .space-content:not(.moving)
     > .space-content-page:not([aria-hidden])
     > .page-columns:has(.page-card:not(.still) embed.page-frame)::before {
@@ -4202,6 +4200,25 @@ embed.page-frame {
     visibility: hidden;
 }
 
+/* What the person opens from the sidebar, or by a shortcut, shows over the page all the same. */
+.page-fullscreen
+    :is(
+        .context-menu-layer,
+        .crest-popover,
+        .tab-preview-layer,
+        .palette-layer,
+        .recent-tabs-layer,
+        .sheet-backdrop,
+        .notice
+    ) {
+    visibility: visible;
+}
+
+/* A question dims the whole frame the page fills, not the page area it stands in. */
+.page-fullscreen .page-row-overlay .sheet-backdrop {
+    position: fixed;
+}
+
 .page-fullscreen
     :is(
         .space-content-page,
@@ -4232,11 +4249,9 @@ embed.page-frame {
 }
 
 /* The page row that catches the pointer past a floating card is unseen here,
-   and so is a preview's cover, so the page area catches it over the whole
-   frame the page fills, a Peek's page included. */
-.page-fullscreen.sidebar-floating:has(> .sidebar-slot.awaiting-retreat):not(
-        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
-    )
+   and a preview's cover stops at the page's margins, so the page area catches
+   it over the whole frame the page fills, a Peek's page included. */
+.page-fullscreen.sidebar-floating:has(> .sidebar-slot.awaiting-retreat):not(:has(.sidebar-resize-handle.active))
     > .space-content::after {
     content: "";
     position: fixed;
