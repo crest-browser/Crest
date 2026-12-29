@@ -225,10 +225,17 @@ final class BrowserPeekModel {
             departingPage = nil
             return
         }
-        isKept = true
-        keptTabID = promoted.tabID
         pages?.returnFocus(fromPeek: page)
         browser.interactionObserver?.browserDidOpenBackgroundTab()
+        // Another Space loads the page anew and this one is released, which
+        // leaves the card nothing to show while it waits for its picture.
+        guard promoted.outcome == .adoptedLivePage else {
+            departingPage = nil
+            coordinator.dismissPeek(request)
+            return
+        }
+        isKept = true
+        keptTabID = promoted.tabID
         closeOnceBothAreIn()
     }
 
