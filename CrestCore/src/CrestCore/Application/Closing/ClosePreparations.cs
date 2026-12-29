@@ -111,7 +111,8 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         }
         if (underway is not null) {
             // The person closes a window while another one asks, so the window that asks comes forward.
-            if (completion is null && underway.Awaiting is { } asking && prompts.HasBeforeUnload(asking) && ShowQuestion(asking, turn)) {
+            if (completion is null && (underway.Awaiting is { } asking && prompts.HasBeforeUnload(asking) && ShowQuestion(asking, turn)
+                || ShowDownloadsQuestion(turn))) {
                 turn.Changes.Publish(new CloseReady(requestId, Allowed: false));
                 return;
             }
@@ -299,6 +300,18 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
 
     #region Actions - Downloads
 
+    /// Where only windows answer, the window that quits comes to the front with
+    /// its question about the downloads in progress, since it may be behind the
+    /// window whose page asked before it, or the one the person closes now.
+    /// Answers whether it came forward: a quit no open window asked for has none.
+    private bool ShowDownloadsQuestion(CoreTurn turn) {
+        if (!device.Platform.Prompts.AnswersOnlyThroughWindows || underway is not { PromptId: not null } preparation
+            || device.OpenWindow(preparation.RequestId) is null)
+            return false;
+        turn.Changes.Publish(new WindowBroughtForward(preparation.RequestId));
+        return true;
+    }
+
     /// The person chose to quit and stop the downloads in progress. Each is
     /// stopped on its engine, and the quit goes once none is live, as the
     /// engines report them stopped: an engine handed the quit while one of
@@ -372,6 +385,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         if (preparation.Quits && live > 0) {
             preparation.PromptId = turn.Ids.Next();
             turn.Changes.Publish(new QuitWithDownloadsAsked(preparation.PromptId.Value, preparation.RequestId, live));
+            ShowDownloadsQuestion(turn);
             return;
         }
         Finish(allowed: true, turn);

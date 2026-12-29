@@ -183,7 +183,10 @@ button {
 .page-row-overlay,
 .space-content-overlay,
 .download-flights,
-.tab-preview-layer {
+.tab-preview-layer,
+.lift-preview,
+.lift-note,
+.drop-cluster {
     -webkit-app-region: initial;
 }
 
@@ -997,10 +1000,21 @@ button {
     align-self: stretch;
     min-height: 0;
     overflow: hidden;
+    isolation: isolate;
     border-radius: var(--crest-layout-peek-card-radius);
-    background: var(--crest-flyout);
     box-shadow: var(--crest-elevation-floating-page);
     pointer-events: auto;
+}
+
+/* The card's ground stands a pixel in, as a page card's does: at the edge it
+   lit a dark page's corners with a pale line. */
+.peek-card::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    border-radius: calc(var(--crest-layout-peek-card-radius) - 1px);
+    background: var(--crest-flyout);
 }
 
 .peek-card .page-frame {
