@@ -30,6 +30,7 @@ public sealed class BrowserTab {
 
     public TabIconMode IconMode => State.IconMode;
     public bool KeepsPageLoaded => State.KeepsPageLoaded;
+    public bool StaysOnDevice => State.StaysOnDevice;
 
     #endregion
 
@@ -161,6 +162,12 @@ public sealed class BrowserTab {
     }
 
     public void SetResidency(bool keepLoaded) => State = State with { KeepsPageLoaded = keepLoaded };
+
+    /// Keeps the tab on this device, or lets it sync again. The choice it
+    /// already has changes nothing.
+    public void KeepOnDevice(bool stays) {
+        if (stays != State.StaysOnDevice) State = State with { StaysOnDevice = stays };
+    }
 
     /// Puts the tab in the split `id`, or in none. The split it already has
     /// changes nothing.

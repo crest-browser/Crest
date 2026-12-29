@@ -156,6 +156,35 @@ public sealed class JournalMaterializationContractTests {
         Assert.Empty(materialized["archivedTabs"]!.AsArray());
     }
 
+    /// A device that moved its copy of a tab before it learned this one keeps
+    /// it here sends a newer record in another Space, which must not bring the
+    /// tab back here as a second, syncing copy.
+    [Fact]
+    public void ACopyMovedToAnotherSpaceCannotBringBackATabKeptOnTheDevice() {
+        var kept = TabOf(Fixed(102));
+        kept["staysOnDevice"] = true;
+        var home = SpaceOf(Fixed(100), Fixed(101), tabs: [kept]);
+        var away = SpaceOf(Fixed(110), Fixed(111), "Away");
+        var session = SessionOf(home, away);
+        var journal = new JournalUnderTest(Fixed(1_190));
+        journal.Merge(SavedRecord(SyncRecordKind.Space, SpaceValue(home), 1, Fixed(200)),
+            SavedRecord(SyncRecordKind.Space, SpaceValue(away, orderToken: "b"), 1, Fixed(200)),
+            SavedRecord(SyncRecordKind.Tab, TabValue(TabOf(Fixed(102)), Fixed(110)), 10, Fixed(1_191)),
+            SavedRecord(SyncRecordKind.Archive, new JsonObject {
+                ["tab"] = TabValue(TabOf(Fixed(102)), Fixed(110)),
+                ["archivedAt"] = At(500),
+                ["reason"] = "closed"
+            }, 11, Fixed(1_191)));
+
+        var materialized = journal.Materialize(session);
+
+        Assert.Contains(Fixed(102), Ids(SpaceIn(materialized, Fixed(100))!["tabs"]));
+        // Repair would give a copy here a new identity, so look for its address.
+        var elsewhere = SpaceIn(materialized, Fixed(110))!;
+        Assert.DoesNotContain(elsewhere["tabs"]!.AsArray().Concat(elsewhere["archivedTabs"]!.AsArray().Select(archived => archived!["tab"])),
+            tab => tab!["url"]?.GetValue<string>() == "https://example.com");
+    }
+
     [Theory]
     [InlineData("pinned")]
     [InlineData("saved")]

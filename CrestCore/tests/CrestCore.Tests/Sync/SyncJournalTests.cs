@@ -16,7 +16,8 @@ public sealed class SyncJournalTests {
     /// syncs, with no tab archived and no Space being deleted.
     private static NativeSyncJournal Staging(NativeSyncJournal journal, SyncDeletionReason reason, double now, params JsonNode[] payloads) =>
         journal.Stage(new JsonArray([.. payloads.Select(payload => (JsonNode?)payload.DeepClone())]), new Dictionary<Guid, ArchiveReason>(),
-            new HashSet<Guid>(), reason, now, removals: null, emptied: null, preservedHistory: null, out _);
+            new HashSet<Guid>(), reason, now, removals: null, emptied: null, preservedHistory: null,
+            keptOnDevice: new HashSet<Guid>(), out _);
 
     [Fact]
     public void UUIDLetterCaseDoesNotCreateEditsButCaseChangesInTitlesStillDo() {

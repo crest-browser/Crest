@@ -60,6 +60,8 @@ public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
             .Separator()
             .Add(TabMenuAction.KeepLoaded.Row(subject))
             .Add(TabMenuAction.StopKeepingLoaded.Row(subject))
+            .Add(TabMenuAction.KeepOnDevice.Row(subject))
+            .Add(TabMenuAction.SyncWithICloud.Row(subject))
             .Add(TabMenuAction.Unload.Row(subject))
             .Add(TabMenuAction.PutPageAway.Row(subject))
             .Add(TabMenuAction.Duplicate.Row(subject))

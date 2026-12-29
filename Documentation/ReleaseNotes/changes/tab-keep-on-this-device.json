@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "tab-keep-on-this-device",
+      "category": "new",
+      "message": "Keep any tab, pinned or not, on one device: choose Keep on This Device and it stops syncing through iCloud and disappears from your other devices.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

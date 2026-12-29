@@ -35,6 +35,15 @@ public sealed partial class TabMenuAction {
         symbol: "lock.open", (subject, _) => new KeepPageLoaded(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, Keeps: false),
         offers: subject => subject.Tab.NativeContent is null && subject.Tab.KeepsPageLoaded);
 
+    /// Keeps the tab on this device: it stops syncing and leaves the others.
+    public static readonly TabMenuAction KeepOnDevice = Committing(name: "keepOnDevice", MenuLabel.KeepOnThisDevice,
+        symbol: "icloud.slash", (subject, _) => new KeepTabOnDevice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, Stays: true),
+        offers: subject => subject.Scope.Platform.SupportsCloudSync && !subject.Tab.StaysOnDevice);
+
+    public static readonly TabMenuAction SyncWithICloud = Committing(name: "syncWithICloud", MenuLabel.SyncWithICloud,
+        symbol: "icloud", (subject, _) => new KeepTabOnDevice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, Stays: false),
+        offers: subject => subject.Scope.Platform.SupportsCloudSync && subject.Tab.StaysOnDevice);
+
     /// Lets an open tab's loaded page go, keeping the tab.
     public static readonly TabMenuAction Unload = new(name: "unload", MenuLabel.UnloadTab, symbol: "minus",
         offers: subject => subject.Page is not null && !subject.Tab.Placement.IsDurable && subject.Tab.NativeContent is null,
