@@ -53,7 +53,7 @@ export class SiteControlsPopover {
     /** The waiting request Site Controls last opened for, or null. */
     private request: string | null;
     /** Whether the open Site Controls were opened for a request rather than by the person. */
-    private openedForRequest: boolean;
+    public openedForRequest: boolean;
 
     /** The trigger's gesture and the visible request at its start. */
     private readonly triggerPress = new PointerPress();

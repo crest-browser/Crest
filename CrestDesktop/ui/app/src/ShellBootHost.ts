@@ -255,6 +255,7 @@ export class ShellBootHost extends BootHost {
             const plan = await core.query(LaunchWindows({ environment: LaunchEnvironmentStatics.installed }));
             await shell.adoptWindow(plan.startupWindowId);
             this.windowId = plan.startupWindowId;
+            this.shellWindowId = plan.startupWindowId;
             if (plan.setup) held = { entry: plan.setup, plan };
             else {
                 await core.send(BeginReopeningPages({ reopens: true })).catch(() => undefined);

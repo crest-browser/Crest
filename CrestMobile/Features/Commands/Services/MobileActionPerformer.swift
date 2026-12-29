@@ -74,6 +74,10 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         }
     }
 
+    func closePrivateBrowsing(_ value: ClosePrivateBrowsing) {
+        content?.closePrivateBrowsing()
+    }
+
     func closeHostWindow(_ value: CloseHostWindow) {
         guard let session = content?.windowAnchor?.window?.windowScene?.session else { return }
         UIApplication.shared.requestSceneSessionDestruction(session, options: nil)

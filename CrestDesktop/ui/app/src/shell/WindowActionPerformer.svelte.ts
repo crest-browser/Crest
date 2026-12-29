@@ -522,6 +522,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.revealForSpaceShortcut();
     }
 
+    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
+
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
         this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);
     }
