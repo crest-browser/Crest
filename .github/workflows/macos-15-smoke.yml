@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   memory:
-    name: Memory ${{ matrix.app }} ${{ matrix.version }}
+    name: Build ${{ matrix.app }} ${{ matrix.version }}
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 85
@@ -13,7 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: ios, version: before, ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
           - { app: mac, version: before, ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
           - { app: mac, version: after, ref: 07b9d4369373bea0e8484f2a204c4640cf296cd3 }
     env:
@@ -40,9 +39,35 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
           ls "$RUNNER_TEMP"/dd/Build/Products/*
-      - name: Measure
-        timeout-minutes: 25
+      - name: Keep the app
+        id: keep
+        run: ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/app.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-${{ matrix.version }}
+          path: ${{ runner.temp }}/app.zip
+          retention-days: 2
+  measure: # the screen of a macOS 27 runner is locked, and a locked Mac opens no page
+    name: Measure mac ${{ matrix.version }}
+    needs: memory
+    runs-on: blacksmith-6vcpu-macos-26
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .memory-check
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-${{ matrix.version }}
+          path: got
+      - timeout-minutes: 20
         shell: bash
         run: |
-          if [ "${{ matrix.app }}" = mac ]; then app="$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app"; else app=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/*.app | grep -v Runner | head -1); fi
-          bash checks/.memory-check/measure.sh ${{ matrix.app }} "$app"
+          ditto -x -k got/app.zip "$RUNNER_TEMP/smoke"
+          bash .memory-check/measure.sh mac "$RUNNER_TEMP/smoke/CrestNativeCore.app"
