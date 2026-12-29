@@ -255,12 +255,7 @@ export class SidebarSlotModel {
                 };
                 const root = document.documentElement;
                 // A field that goes while it has the keyboard says so in the middle of the update that takes it away.
-                const movedFocus = (): void =>
-                    queueMicrotask(() => {
-                        const active = document.activeElement;
-                        this.isFieldFocused =
-                            active instanceof HTMLInputElement && this.slot?.contains(active) === true;
-                    });
+                const movedFocus = (): void => queueMicrotask(() => this.followField());
                 const leftSlotFocus = (event: FocusEvent): void => {
                     movedFocus();
                     if (event.target instanceof HTMLElement && this.slot?.contains(event.target))
@@ -299,6 +294,14 @@ export class SidebarSlotModel {
                     stopFrame?.();
                 };
             });
+        });
+
+        $effect(() => {
+            if (!this.isFieldFocused || !this.slot) return;
+            // Once a press has given the page the keyboard, a field that goes says nothing.
+            const removal = new MutationObserver(() => this.followField());
+            removal.observe(this.slot, { childList: true, subtree: true });
+            return () => removal.disconnect();
         });
 
         $effect(() => {
@@ -370,6 +373,17 @@ export class SidebarSlotModel {
 
     private keepsCard(): boolean {
         return this.held() || (this.isActive() && (this.onCard() || this.outside));
+    }
+
+    /**
+     * Follows the keyboard into and out of a field in the card. The card goes with the field, before the press on the
+     * page that ended it is let go, so nothing comes between the page and the rest of its click.
+     */
+    private followField(): void {
+        const active = document.activeElement;
+        const wasFocused = this.isFieldFocused;
+        this.isFieldFocused = active instanceof HTMLInputElement && this.slot?.contains(active) === true;
+        if (wasFocused && !this.isFieldFocused) this.retreat();
     }
 
     /** Lets the card retreat unless the pointer or a menu holds it out. */

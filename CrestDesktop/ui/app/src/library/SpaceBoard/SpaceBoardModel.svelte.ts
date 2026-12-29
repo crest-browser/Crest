@@ -53,6 +53,8 @@ export interface SpaceBoardSource {
     readonly sidebarWidth: number;
     /** The window's own view, which recedes under the board. */
     readonly windowRoot: HTMLElement | null;
+    /** Whether a page still fills the screen. */
+    readonly pageFillsScreen: boolean;
     /** The window's menus, which the core answers. */
     readonly menus: CoreMenuPresenter;
     readonly contents: WindowContents;
@@ -335,6 +337,8 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
         });
         $effect(() => {
             const presented = this.state.isPresented;
+            // Under a page that fills the screen the board is unseen and can't take the keys, so it takes them after.
+            if (presented && this.source.pageFillsScreen) return;
             untrack(() => (presented ? this.takeKeys() : this.letGo()));
         });
         $effect(() => {
