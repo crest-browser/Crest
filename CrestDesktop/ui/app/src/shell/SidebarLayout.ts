@@ -1,4 +1,4 @@
-import { DesignLayout } from "@crest/contracts";
+import { DesignLayout, LayoutEdge } from "@crest/contracts";
 
 /**
  * Sidebar geometry and layout calculations, matching the Mac's
@@ -10,9 +10,13 @@ export class SidebarLayout {
 
     /**
      * How wide the sidebar may be and the width a window opens with when it
-     * keeps none of its own, as the Mac's `BrowserChromeLayout` sets them.
+     * keeps none of its own, as the core sets them.
      */
-    public static readonly widths = { minimum: 164, ideal: 289, maximum: 380 } as const;
+    public static readonly widths = {
+        minimum: LayoutEdge.sidebarMinimumWidth,
+        ideal: LayoutEdge.standardSideWidth,
+        maximum: LayoutEdge.sidebarMaximumWidth,
+    } as const;
 
     /** A row's favicon box, as the Mac's `TabFaviconMetrics.defaultSize`. */
     public static readonly rowIconSize = DesignLayout.sidebarFaviconSize;
