@@ -1,0 +1,11 @@
+sm-clear-all launch=CREST_SHOWCASE_SESSION;tap=space-actions;tap=Clear All Tabs;wait=1;dump=a;shot=a;tap=space-actions;menu=again;shot=b
+g4-tile launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=page-actions-menu;wait=2;dump=open;shot=a;press=Copy Link;menu=a;shot=b;tap=Move Right;wait=1;dump=right;press=Copy Link;menu=b;tap=Remove from Actions;wait=1;dump=removed
+g4-replace launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=page-actions-menu;wait=2;press=Copy Link;tap=Replace With;wait=1;menu=a;shot=a;tap=Print…;wait=1;dump=a
+g4-edit launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=page-actions-menu;wait=2;press=Copy Link;tap=Edit Actions…;wait=2;dump=a;shot=a
+g4-chip launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=page-actions-menu;wait=2;tap=site-control-open-in-space;menu=a;shot=a;tap=Personal;wait=6;dump=a;shot=b
+g4-perm launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=page-actions-menu;wait=2;tap=site-control-permissions;wait=1;dump=page;tap=site-permission-camera;menu=camera;shot=a;tap=Block;wait=1;dump=blocked;shot=b;tap=site-permission-popups;menu=popups
+g4-pip launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=example.com@@;wait=7;tap=page-actions-menu;wait=2;tap=site-control-site-settings;wait=1;tap=site-automatic-picture-in-picture;menu=a;shot=a;tap=Block;wait=1;dump=a
+g5-list launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;dump=open;shot=a;press=Personal;menu=a;shot=b;tap=Edit Crest…;wait=2;dump=crest;shot=c
+g5-actions launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;tap=space-settings-actions;menu=a;shot=a;tap=New Sub-Space;wait=2;dump=sub;shot=b;tap=space-settings-actions;menu=b
+mo-more launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;tap=Space Actions;tap=Rename;wait=2;dump=rename;shot=a
+mo-lock launch=CREST_SHOWCASE_SESSION;tap=space-settings-button;wait=3;tap=Spaces;wait=2;tap=Space Actions;tap=Lock Space;wait=3;dump=lock;shot=a

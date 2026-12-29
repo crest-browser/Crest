@@ -1,0 +1,90 @@
+# sm
+menubar() { osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to set frontmost to true' -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to click menu item "Customize Layout…" of menu 1 of menu item "Layout" of menu "View" of menu bar 1'; sleep 3; }
+launch sm-hidden; menubar; ./pointer click 384 560; sleep 2; shot editor; state editor
+./pointer click 1607 579; sleep 2; shot toggled;
+click "Done"; sleep 2; state hidden; ./pointer move 384 560; sleep 1; shot hidden; ./pointer move 384 556; sleep 1; ./ax "$pid" dump | grep -A1 -B1 "Space actions"; click "Space actions"; menu hidden; shot hidden-menu; row "New Folder"; state folder; shot hidden-folder
+
+# g2
+
+bg() { at=$(./ax "$pid" find "Sidebar background" | sed -n "${1:-1}p"); [ -z "$at" ] && { echo "MISSING background"; return; }; ./pointer right $at; sleep 2; }
+rclick() { at=$(./ax "$pid" find "$1" | sed -n "1p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer right $at; sleep 2; }
+launch g2-bg; ./ax "$pid" dump | grep "Sidebar background"; bg; menu plain; shot bg; row "Edit Space…"; state edit; shot bg-edit
+launch g2-bg-collapse; bg; row "Collapse All Folders"; state a; bg; menu again
+launch g2-bg-new; bg; row "New Space…"; state a; shot bg-new
+launch g2-bg-sub; bg; row "New Sub-Space"; state a; shot bg-sub
+launch g2-bg-layout; bg; row "Customize Layout…"; state a; shot bg-layout
+launch g2-bg-private; key 'keystroke "n" using {command down, shift down}'; sleep 4; bg; menu private; shot bg-private
+launch g2-bg-blank; key 'keystroke "n" using {command down, option down}'; sleep 4; bg; menu blank; shot bg-blank
+launch g2-bg-manager; click "Show Spaces"; sleep 2; bg 1; menu card; shot bg-card; row "Edit Space…"; state a; shot bg-card-edit
+launch g2-bg-manager-new; click "Show Spaces"; sleep 2; bg 2; row "New Space…"; state a; shot bg-card-new
+launch g2-lib; rclick "library-button"; menu a; shot lib; row "Archive"; state archive; shot lib-archive; rclick "library-button"; row "History"; state history; rclick "library-button"; row "Downloads"; state downloads
+launch g2-quick; key 'keystroke "n" using {command down, option down, shift down}'; sleep 4; state open; click "Choose Destination Space"; menu a; shot quick
+key 'key code 53'; sleep 1; key 'keystroke "example.com"'; key 'key code 36'; sleep 6; state page; click "Choose Destination Space"; row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | tail -1)"; sleep 2; state moved; shot quick-moved
+launch g2-peek; key 'keystroke "t" using command down'; sleep 2; key 'keystroke "example.com"'; key 'key code 36'; sleep 7; at=$(./ax "$pid" find "Learn more" | head -1); [ -z "$at" ] && at=$(./ax "$pid" find "More information..." | head -1); echo "link $at"; ./pointer shift $at; sleep 6; shot peek; state peek; click "Choose Destination Space"; menu a; shot peek-menu; row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | tail -1)"; sleep 3; state moved; shot peek-moved
+
+# g5
+
+rclick() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer right $at; sleep 2; }
+lib() { rclick "library-button"; row "$1"; sleep 1; }
+rowlike() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | grep "^$1" | head -1)"; }
+walkpage() { key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; click "Learn more"; sleep 6; }
+page() { key 'keystroke "t" using command down'; sleep 2; key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; }
+controls() { page; click "Site Controls"; sleep 2; }
+last() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | tail -1)"; }
+settings() { key 'keystroke "," using command down'; sleep 4; }
+spacepage() { click "Show Spaces"; sleep 3; click "space-board-settings" 2; sleep 3; }
+launch g5-page; spacepage; state space; shot page; click "space-settings-menu"; menu a; shot page-menu; row "Rename"; sleep 1; state rename; click "space-settings-menu"; row "Edit Crest…"; sleep 1; state crest; click "space-settings-menu"; row "Move Up"; sleep 1; state up; click "space-settings-menu"; menu b; row "Artwork Credits"; sleep 1; state credits; shot credits
+launch g5-sub; spacepage; click "space-settings-menu"; row "New Sub-Space"; sleep 3; state added; shot sub; ./ax "$pid" dump | grep space-group; click "space-settings-menu"; menu a; shot sub-menu; rowlike "Separate"; sleep 1; state separate; shot separate
+launch g5-delete; spacepage; click "space-settings-menu"; rowlike "Delete"; sleep 1; state a; shot delete
+launch g5-join; spacepage; click "space-settings-menu"; at=$(./ax "$pid" item "Make Sub-Space of" | head -1); ./pointer click $at; sleep 2; menu a; shot join; row "Work"; sleep 1; state a; shot join-ask
+launch g5-lock; spacepage; click "space-settings-menu"; row "Lock Space"; sleep 2; click "space-settings-menu"; menu a; state a; shot lock
+launch g5-keys; settings; click "Shortcuts"; sleep 2; ./ax "$pid" dump | grep -i "actions for" | head -12; click "Actions for Back"; menu a; shot keys; row "Clear Shortcut"; sleep 1; state cleared; click "Actions for Back"; menu b; row "Reset to Default"; sleep 1; state reset; click "Actions for Back"; row "Repeat While Held"; sleep 1; click "Actions for Back"; menu c
+launch g5-board; click "Show Spaces"; sleep 3; ./ax "$pid" dump | grep -i "board\|Move Space" | head; rclick "Move Space"; menu a; shot board; row "Rename"; sleep 2; state rename; shot board-rename
+
+# k5
+
+rclick() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer right $at; sleep 2; }
+lib() { rclick "library-button"; row "$1"; sleep 1; }
+rowlike() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | grep "^$1" | head -1)"; }
+walkpage() { key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; click "Learn more"; sleep 6; }
+page() { key 'keystroke "t" using command down'; sleep 2; key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; }
+controls() { page; click "Site Controls"; sleep 2; }
+last() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | tail -1)"; }
+settings() { key 'keystroke "," using command down'; sleep 4; }
+spacepage() { click "Show Spaces"; sleep 3; click "space-board-settings" 2; sleep 3; }
+launch k5-crest; spacepage; click "space-settings-menu"; row "New Sub-Space"; sleep 3; rclick "Personal 2"; menu a; shot crest; rowlike "Separate"; sleep 1; state a; shot crest-separate
+launch k5-numbers; settings; click "Shortcuts"; sleep 2; click "Search shortcuts"; key 'keystroke "tab"'; sleep 2; ./ax "$pid" dump | grep "Actions for"; at=$(./ax "$pid" dump | grep "Actions for" | grep -iE "tab 1|through|number|1 " | head -1 | sed 's/.*Actions for \([^|]*\)|.*/\1/'); echo "ROW $at"; shot numbers-list; click "Actions for $at"; menu a; at=$(./ax "$pid" item "Change One Number" | head -1); [ -n "$at" ] && ./pointer click $at; sleep 2; menu sub; shot numbers
+launch k5-site; controls; click "site-control-permissions"; sleep 1; click "site-permission-camera"; row "Block"; sleep 1; key 'key code 53'; key 'key code 53'; settings; click "Privacy"; sleep 3; ./ax "$pid" dump | grep -iE "menubutton|remove data|permission" | head -40; shot site-page; click "Block"; menu a; shot site; row "Allow"; sleep 1; state allowed; click "Allow"; row "Ask Again"; sleep 1; state asked; shot site-asked
+
+# g6
+
+rclick() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer right $at; sleep 2; }
+lib() { rclick "library-button"; row "$1"; sleep 1; }
+rowlike() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | grep "^$1" | head -1)"; }
+walkpage() { key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; click "Learn more"; sleep 6; }
+page() { key 'keystroke "t" using command down'; sleep 2; key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; }
+controls() { page; click "Site Controls"; sleep 2; }
+last() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | tail -1)"; }
+settings() { key 'keystroke "," using command down'; sleep 4; }
+proc() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to $1"; }
+dev() { page; proc 'click (first menu item of menu 1 of menu bar item "Develop" of menu bar 1 whose name contains "Developer Toolbar")'; sleep 2; }
+splitdev() { key 'keystroke "l" using command down'; sleep 2; key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; proc 'click (first menu item of menu 1 of menu bar item "Develop" of menu bar 1 whose name contains "Developer Toolbar")'; sleep 2; narrow 900; ./ax "$pid" dump | grep -iE "develop" | head; }
+narrow() { proc "set size of window 1 to {${1:-820}, 760}"; sleep 2; }
+view() { click "Viewport Preview"; }
+launch g6-view; dev; ./ax "$pid" dump | grep -iE "develop|viewport|capture" | head -20; view; menu a; shot view; row "Phone — 390 × 844"; sleep 2; state phone; shot phone; view; menu b; row "Custom"; sleep 2; state custom; shot custom; key 'key code 53'; sleep 1; view; menu c; row "Normal — Preview Off"; sleep 2; view; menu d; shot normal
+launch g6-tools; splitdev; shot narrow; click "Developer Tools"; menu a; shot tools; row "Copy Page Link"; sleep 1; state copied; echo "PASTE $(pbpaste)"; click "Developer Tools"; row "Capture"; sleep 2; state capture; shot capture; key 'key code 53'; sleep 1; click "Developer Tools"; at=$(./ax "$pid" item "Capture Window" | head -1); ./pointer click $at; sleep 2; menu sub; shot sub; row "Copy Full Page Capture"; sleep 3; state full; echo "CLIP $(osascript -e 'clipboard info')"; click "Developer Tools"; at=$(./ax "$pid" item "Capture Window" | head -1); ./pointer click $at; sleep 2; row "Capture in Portrait Mode"; sleep 4; state portrait; shot portrait
+launch g6-inspect; splitdev; click "Developer Tools"; row "Toggle Console"; sleep 4; state console; shot console; click "Developer Tools"; row "Inspect Element"; sleep 3; shot elements
+launch g6-quick; key 'keystroke "n" using {command down, option down, shift down}'; sleep 4; key 'keystroke "example.com"'; key 'key code 36'; sleep 8; proc 'click (first menu item of menu 1 of menu bar item "Develop" of menu bar 1 whose name contains "Developer Toolbar")'; sleep 2; shot quick; view; menu a; row "Phone — 390 × 844"; sleep 2; state phone; shot quick-phone; click "Developer Tools"; menu b; row "Copy Page Link"; sleep 1; state copied
+
+
+rclick() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer right $at; sleep 2; }
+lib() { rclick "library-button"; row "$1"; sleep 1; }
+rowlike() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | grep "^$1" | head -1)"; }
+walkpage() { key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; click "Learn more"; sleep 6; }
+page() { key 'keystroke "t" using command down'; sleep 2; key 'keystroke "example.com"'; key 'key code 36'; sleep 7; ./ax "$pid" state >/dev/null; sleep 2; }
+controls() { page; click "Site Controls"; sleep 2; }
+last() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | tail -1)"; }
+settings() { key 'keystroke "," using command down'; sleep 4; }
+spacepage() { click "Show Spaces"; sleep 3; click "space-board-settings" 2; sleep 3; }
+work() { click "Show Spaces"; sleep 3; click "space-board-settings" 1; sleep 3; }
+launch numbers; settings; click "Shortcuts"; sleep 2; ./pointer click 1100 173; sleep 1; key 'keystroke "Select Tab"'; sleep 2; click "Actions for Select Tab 1–9"; rowlike "Select Tab 3"; sleep 2; state picked; shot numbers-picked; key 'keystroke "8" using {command down, option down}'; sleep 2; state recorded; shot numbers-recorded; click "Actions for Select Tab 1–9"; menu after; shot numbers-after
