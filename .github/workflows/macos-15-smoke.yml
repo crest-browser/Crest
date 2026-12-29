@@ -4,16 +4,19 @@ on:
     inputs:
       new:
         description: The published release to update to
-        required: true
+        default: ""
       old:
         description: The published release to start from
         default: v0.14.0
       only:
-        description: upgrade or visits
+        description: upgrade or app
         default: upgrade
       sizes:
         description: The made-up libraries to update, normal or large
         default: normal
+      commit:
+        description: The commit to build the test app from
+        default: 7ab7da85ca7ec0dcce7c61f73aa351bf7eda60a3
       build_run:
         description: The run whose built apps to use, or empty to build them
         default: ""
@@ -40,8 +43,8 @@ jobs:
           persist-credentials: false
       - run: bash .menu-check/run.sh
         timeout-minutes: 60
-  build-webkitmain:
-    if: inputs.only == 'visits' && true
+  build:
+    if: inputs.only == 'app' && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 80
@@ -50,15 +53,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a50a51a47c210b986c5ee52c256cc9d1f6251f68
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
-      - run: rm -rf checks
       - uses: ./.github/actions/prepare-apple-build
       - run: mise run --skip-tools package:mac-core
+        timeout-minutes: 25
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Build
-        timeout-minutes: 55
+        timeout-minutes: 45
         shell: bash
         run: |
           set -o pipefail
@@ -66,97 +70,32 @@ jobs:
             -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
             CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
             DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
-          grep -E "Crest(Shared|Mac).*warning:" build.log | sort -u | head
           ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "visits-webkitmain", path: "${{ runner.temp }}/CrestSmoke.zip", retention-days: 3 }
+        with: { name: candidate, path: "${{ runner.temp }}/CrestSmoke.zip", retention-days: 5 }
       - id: done
         run: echo "ok=true" >> "$GITHUB_OUTPUT"
-  build-webkitold:
-    if: inputs.only == 'visits' && true
-    runs-on: blacksmith-6vcpu-macos-27
-    continue-on-error: true
-    timeout-minutes: 80
-    outputs:
-      ok: ${{ steps.done.outputs.ok }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: b8e02b0f74aa76ad5187a85b62673e39a5dec2fc
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
-      - run: rm -rf checks
-      - uses: ./.github/actions/prepare-apple-build
-      - run: mise run --skip-tools package:mac-core
-      - name: Build
-        timeout-minutes: 55
-        shell: bash
-        run: |
-          set -o pipefail
-          xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Debug \
-            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
-            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
-            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
-          grep -E "Crest(Shared|Mac).*warning:" build.log | sort -u | head
-          ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "visits-webkitold", path: "${{ runner.temp }}/CrestSmoke.zip", retention-days: 3 }
-      - id: done
-        run: echo "ok=true" >> "$GITHUB_OUTPUT"
-  visits-webkitmain:
-    needs: build-webkitmain
-    if: ${{ !cancelled() && inputs.only == 'visits' && (needs.build-webkitmain.outputs.ok == 'true' || inputs.build_run != '') }}
+  look:
+    name: ${{ matrix.script }}
+    needs: build
+    if: ${{ !cancelled() && inputs.only == 'app' && (needs.build.outputs.ok == 'true' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-15
     continue-on-error: true
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [.topbar-check/mac.sh, .topbar-check/more.sh, .topbar-check/last.sh, .topbar-check/fs2.sh, .menu-check/visits3.sh, .menu-check/visits4.sh]
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      APP: webkitmain
-      KIND: webkit
-      TAG: ${{ inputs.new }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: .menu-check, persist-credentials: false }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "visits-webkitmain", path: "${{ runner.temp }}", run-id: "${{ github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .menu-check/visits4.sh
-        timeout-minutes: 30
-  visits-webkitold:
-    needs: build-webkitold
-    if: ${{ !cancelled() && inputs.only == 'visits' && (needs.build-webkitold.outputs.ok == 'true' || inputs.build_run != '') }}
-    runs-on: blacksmith-6vcpu-macos-15
-    continue-on-error: true
-    timeout-minutes: 45
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      APP: webkitold
-      KIND: webkit
-      TAG: ${{ inputs.new }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: .menu-check, persist-credentials: false }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "visits-webkitold", path: "${{ runner.temp }}", run-id: "${{ github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .menu-check/visits4.sh
-        timeout-minutes: 30
-  visits-webkit:
-    if: ${{ inputs.only == 'visits' }}
-    runs-on: blacksmith-6vcpu-macos-15
-    continue-on-error: true
-    timeout-minutes: 45
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+      VERSION: candidate
       APP: webkit
       KIND: webkit
-      TAG: ${{ inputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { sparse-checkout: .menu-check, persist-credentials: false }
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "visits-webkit", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .menu-check/visits4.sh
+        with: { name: candidate, path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - run: bash ${{ matrix.script }}
         timeout-minutes: 30
