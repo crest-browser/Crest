@@ -49,8 +49,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: mac, version: "main", ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
-          - { app: ios, version: "main", ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
+          - { app: mac, version: "main", ref: 7ab7da85ca7ec0dcce7c61f73aa351bf7eda60a3 }
+          - { app: ios, version: "main", ref: 7ab7da85ca7ec0dcce7c61f73aa351bf7eda60a3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
