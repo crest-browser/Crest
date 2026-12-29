@@ -295,6 +295,56 @@ public sealed class LibraryTests {
         Assert.True(again.Query(new LaunchWindows(LaunchEnvironment.Installed)).QuitWhileReopening);
     }
 
+    /// A phone may have no block of memory the size of a large journal, so the
+    /// copy takes it a piece at a time.
+    [Fact]
+    public void ALargeJournalReachesTheCopyWithoutBeingHeldWhole() {
+        using var directory = new StorageDirectory();
+        var session = SeedSession();
+        var space = session.Spaces[0];
+        session = session with {
+            Spaces = [space with {
+                History = [.. Enumerable.Range(0, 5000).Select(index => space.History[0] with {
+                    Id = Guid.NewGuid(), Url = $"https://example.com/{index}/{new string('a', 800)}"
+                })]
+            }]
+        };
+        var journal = NativeSyncJournal.Fresh(Guid.NewGuid()).Stage(session, SyncDeletionReason.ExplicitDelete, now: 0);
+        byte[] whole = journal.Read();
+        using var file = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite | Sqlite.OpenCreate);
+        file.CreateSessionTables();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        file.InTransaction(() => journal.Write(file));
+        string digest = file.DigestPart(StoragePart.Journal.Name);
+        long taken = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(whole, file.Read(StoragePart.Journal.Name));
+        Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(whole)), digest);
+        Assert.True(taken < whole.Length / 2, $"Storing a journal of {whole.Length} bytes took {taken}.");
+    }
+
+    /// The copy is only a spare: whatever fails while it is written, the app
+    /// goes on, and the library and the copy stay as they were.
+    [Fact]
+    public void ACopyThatCannotBeMadeLeavesTheAppTheLibraryAndTheCopy() {
+        using var directory = new StorageDirectory();
+        InstalledFile(directory);
+        using (var app = Launch(directory)) _ = TestWorkspaces.OpenStored(app);
+        var copy = StoredParts(directory.File);
+        SessionState kept;
+        using (var storage = SessionStorage.Open(directory.Path, WindowButtonsRule.Caption, _ => { }, out var loaded, out _)) {
+            // No session file can hold a Space twice, which fails as nothing the disk does.
+            var space = loaded.Session!.Spaces[0] with { History = [] };
+            kept = loaded.Session with { Spaces = [space, space] };
+            storage.Save(kept, revision: 1);
+            storage.LeaveOlderCopy();
+        }
+
+        AssertSameParts(copy, StoredParts(directory.File));
+        Assert.Equal(kept.Spaces.Count, StoredLibrary(directory).Ledger.Session!.Spaces.Count);
+    }
+
     #endregion
 
     #region Actions - Fixtures

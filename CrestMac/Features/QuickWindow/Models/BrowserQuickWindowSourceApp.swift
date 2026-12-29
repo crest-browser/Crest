@@ -77,8 +77,13 @@ struct BrowserQuickWindowSourceApp {
         let listed = Self.windowsOnScreen()
         guard let front = frontWindow(among: listed) else { return }
         let over = Set(listed.prefix { $0.number != front.number }.map(\.number))
-        for window in windows.reversed() where over.contains(window.windowNumber) {
-            window.order(.below, relativeTo: front.number)
+        // Each goes below the one before it. While macOS is still bringing
+        // back the windows of a hidden Crest, several placed below the app's
+        // own window come out in reverse.
+        var above = front.number
+        for window in windows where over.contains(window.windowNumber) {
+            window.order(.below, relativeTo: above)
+            above = window.windowNumber
         }
     }
 
