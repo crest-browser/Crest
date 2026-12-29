@@ -51,7 +51,7 @@ struct BrowserPeekOverlay: View {
         BrowserTransientOverlayContent(
             requestID: model.request.id,
             space: model.spaceModel,
-            spaces: model.availableSpaceModels,
+            browser: model.browser,
             spaceAccess: spaceAccess,
             unavailableSpacePresentation: BrowserPeekVocabulary.unavailableSpace,
             selectSpace: model.selectLockedSpace,

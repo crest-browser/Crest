@@ -3,8 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows a Space's header and the sidebar's empty area offer beside the
-/// commands they show, as `BrowserSpaceHeaderActionsMenu` and
-/// `BrowserSidebarBackgroundAction` offer them. A compact shell's header
+/// commands they show. A compact shell's header
 /// carries its own window, password, private-tabs and settings entries,
 /// which a desktop's shell offers elsewhere.
 public sealed partial class SpaceMenuAction {
@@ -54,10 +53,11 @@ public sealed partial class SpaceMenuAction {
         scope => new OpenSpaceAppearance(scope.Space.Id), offers: Shows);
 
     /// Makes a Space at the end, which the window shows, and opens its
-    /// settings with its name ready to type.
+    /// settings with its name ready to type. A window that borrows its Space
+    /// makes none.
     public static readonly SpaceMenuAction NewSpace = Committing(name: "newSpace", MenuLabel.NewSpace, symbol: "plus",
         (scope, ids) => new CreateSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next()),
-        offers: scope => Shows(scope) && scope.WindowId is not null,
+        offers: scope => MakesSpaces(scope),
         then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
 
     /// Makes a Sub-Space after this Space, sharing its sign-ins, which the
@@ -65,7 +65,7 @@ public sealed partial class SpaceMenuAction {
     public static readonly SpaceMenuAction NewSubSpaceHere = Committing(name: "newSubSpaceHere", MenuLabel.NewSubSpace,
         symbol: "plus.square.on.square",
         (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
-        offers: scope => Shows(scope) && !scope.IsPrivate && scope.WindowId is not null, announces: true);
+        offers: scope => MakesSpaces(scope) && !scope.IsPrivate, announces: true);
 
     #endregion
 
@@ -78,6 +78,11 @@ public sealed partial class SpaceMenuAction {
     #endregion
 
     #region Actions - Spaces
+
+    /// Whether the window that asked can add a Space beside this one, which a
+    /// workspace that borrows its Space can't.
+    private static bool MakesSpaces(MenuSpace scope) =>
+        Shows(scope) && scope.WindowId is not null && scope.Workspace.Kind.OwnsSpaces;
 
     /// Opens the settings of the Space `spaceId` a row just made, on its
     /// appearance page with its name ready to type.

@@ -15,19 +15,19 @@ struct BrowserSidebarChromeActions {
     /// it and the reader reaches passwords through settings instead.
     let presentPasswords: (() -> Void)?
 
-    /// Adds a Space and opens it for editing. Absent where the sidebar offers
-    /// no create affordance of its own.
-    let createSpace: (() -> Void)?
+    /// Opens the settings of a Space just made, its name ready to type. Absent
+    /// where the sidebar makes none.
+    let presentNewSpace: ((BrowserSpaceRuntimeAssignment) -> Void)?
 
     init(
         presentSpaceSettings: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
         presentHistory: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil,
         presentPasswords: (() -> Void)? = nil,
-        createSpace: (() -> Void)? = nil
+        presentNewSpace: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil
     ) {
         self.presentSpaceSettings = presentSpaceSettings
         self.presentHistory = presentHistory
         self.presentPasswords = presentPasswords
-        self.createSpace = createSpace
+        self.presentNewSpace = presentNewSpace
     }
 }

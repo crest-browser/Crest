@@ -10,8 +10,7 @@ struct SpaceSidebarContent: View {
     let openNewTab: () -> Void
     let commandSurfaceNamespace: Namespace.ID
     let tabPromotionNamespace: Namespace.ID
-    let editSpace: () -> Void
-    let createSpace: (() -> Void)?
+    let chromeActions: BrowserSidebarChromeActions
     let utilitySurface: BrowserUtilitySurface?
     @Binding var utilitySearchText: String
     let downloadCenter: BrowserDownloadCenter
@@ -117,8 +116,7 @@ struct SpaceSidebarContent: View {
                 toggleSavedTabs: toggleSavedTabs,
                 openNewTab: openNewTab,
                 tabPromotionNamespace: tabPromotionNamespace,
-                editSpace: editSpace,
-                createSpace: createSpace
+                chromeActions: chromeActions
             )
         }
         .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in

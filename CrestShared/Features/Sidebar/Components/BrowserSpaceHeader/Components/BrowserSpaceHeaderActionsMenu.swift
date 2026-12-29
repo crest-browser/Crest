@@ -21,7 +21,8 @@ struct BrowserSpaceHeaderActionsMenu: View {
 
     private var surface: SidebarMenuSurface {
         SidebarMenuSurface(
-            selectsItems: true, picksByTapping: capabilities.picksByTapping, opensTabs: capabilities.opensNewTabs)
+            selectsItems: true, picksByTapping: capabilities.picksByTapping, opensTabs: capabilities.opensNewTabs,
+            customizesLayout: true)
     }
 
     // MARK: - Actions - Presentation

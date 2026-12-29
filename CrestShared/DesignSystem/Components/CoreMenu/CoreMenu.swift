@@ -21,7 +21,7 @@ struct CoreMenu<Question: Query, Face: View>: View where Question.Answer == Menu
 
     var body: some View {
         Menu {
-            CoreMenuAnswer(
+            CoreMenuContent(
                 browser: browser, assignment: assignment, surface: surface, follow: follow, question: question)
         } label: {
             face()
@@ -29,15 +29,19 @@ struct CoreMenu<Question: Query, Face: View>: View where Question.Answer == Menu
     }
 }
 
-/// The rows of the open menu. They are a view of their own so that the core is
-/// asked as the menu opens, not whenever its button is drawn.
-private struct CoreMenuAnswer<Question: Query>: View where Question.Answer == MenuAnswer {
+/// The rows of an open menu the core lays out for one Space, in a `Menu` or a
+/// `contextMenu`. They are a view of their own so that the core is asked as the
+/// menu opens, not whenever what it opens from is drawn.
+struct CoreMenuContent<Question: Query>: View where Question.Answer == MenuAnswer {
     // MARK: - Variables
 
     let browser: BrowserStore
+    /// The Space the menu was drawn for, so a row can never act on another.
     let assignment: BrowserSpaceRuntimeAssignment
-    let surface: SidebarMenuSurface
-    let follow: (PlatformAction) -> Void
+    /// What the core leaves out or dims because this surface can't do it.
+    var surface: SidebarMenuSurface?
+    /// Does what only the view with the menu can of what a row asks for.
+    var follow: (PlatformAction) -> Void = { _ in }
     let question: (CommandContext) -> Question
 
     @Environment(\.browserCommandRunner) private var commands

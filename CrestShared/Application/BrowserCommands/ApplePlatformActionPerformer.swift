@@ -143,6 +143,10 @@ extension ApplePlatformActionPerformer {
     /// `BrowserSpaceHeaderActionsMenu` does these on the sidebar it is in.
     func showPasswords(_ value: ShowPasswords) {}
     func tidyOpenTabs(_ value: TidyOpenTabs) {}
+    /// `BrowserSidebarBackgroundInteractionView` does these on the sidebar it is
+    /// in.
+    func beginSpaceRename(_ value: BeginSpaceRename) {}
+    func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
 }
 
 // MARK: - Actions - What the window's own parts follow
@@ -173,7 +177,6 @@ extension ApplePlatformActionPerformer {
     func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles) { neverAsked(value) }
     func beginDownloadShare(_ value: BeginDownloadShare) { neverAsked(value) }
     func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) { neverAsked(value) }
-    func beginSpaceRename(_ value: BeginSpaceRename) { neverAsked(value) }
     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
     func chooseUtilityFilter(_ value: ChooseUtilityFilter) { neverAsked(value) }
     func confirmDeleteSpace(_ value: ConfirmDeleteSpace) { neverAsked(value) }
@@ -186,7 +189,6 @@ extension ApplePlatformActionPerformer {
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
     func openLinkInPeek(_ value: OpenLinkInPeek) { neverAsked(value) }
-    func openSpaceAppearance(_ value: OpenSpaceAppearance) { neverAsked(value) }
     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }

@@ -153,6 +153,10 @@ public sealed record MenuDownloadDestinationTitle(DownloadDestination Destinatio
 [LocalizedSource(nameof(UtilitySurface.Title))]
 public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
 
+/// A title naming a view of the Library, `UtilitySurface.LibraryViewTitle`.
+[LocalizedSource(nameof(UtilitySurface.LibraryViewTitle))]
+public sealed record MenuLibraryViewTitle(UtilitySurface Surface) : MenuTitle;
+
 #endregion
 
 #region Choices

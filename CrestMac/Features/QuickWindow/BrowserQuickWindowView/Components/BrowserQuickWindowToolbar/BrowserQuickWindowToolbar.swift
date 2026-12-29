@@ -37,7 +37,7 @@ struct BrowserQuickWindowToolbar: View {
             // Names the Space while there is room, and is cut short before
             // the address field gives up its minimum.
             BrowserPeekDestinationControl(
-                spaces: model.availableSpaceModels.map(\.identity),
+                browser: model.browser,
                 selectedSpaceID: model.selectedAssignment.spaceID,
                 style: .toolbar,
                 openInSpace: promote

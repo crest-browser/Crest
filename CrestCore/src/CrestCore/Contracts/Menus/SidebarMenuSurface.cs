@@ -5,8 +5,11 @@ namespace CrestCore.Contracts;
 /// sidebar's selection where the platform's menus select. One that
 /// `PicksByTapping` picks them in a mode of its own, which a menu's Select
 /// starts. One that `OpensTabs` keeps the rows that open one enabled; the Mac's
-/// Space manager doesn't, since a new tab would leave it.
-public sealed record SidebarMenuSurface(bool SelectsItems = true, bool PicksByTapping = false, bool OpensTabs = true) {
+/// Space manager doesn't, since a new tab would leave it. One that
+/// `CustomizesLayout` stands in the window's layout, whose menus offer the
+/// layout editor; a card of the Space manager stands in none.
+public sealed record SidebarMenuSurface(bool SelectsItems = true, bool PicksByTapping = false, bool OpensTabs = true,
+    bool CustomizesLayout = true) {
     #region Static Variables
 
     /// A surface that does everything, as a row or a choice that names none.

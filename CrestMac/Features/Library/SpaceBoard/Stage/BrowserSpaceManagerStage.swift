@@ -118,10 +118,12 @@ struct BrowserSpaceManagerStage: NSViewRepresentable {
         capabilities.movesWindowFromEmptySpace = false
         // A new tab would take the person out of the Space manager.
         capabilities.opensNewTabs = false
-        let createSpace: (() -> Void)? = browser.isTemporaryWorkspace ? nil : { actions.addSpace() }
         let chromeActions = BrowserSidebarChromeActions(
             presentSpaceSettings: { actions.openSettings(for: $0.spaceID) },
-            createSpace: createSpace)
+            presentNewSpace: { [model] in
+                model.pages.select()
+                actions.openSettings(for: $0.spaceID, intent: .newSpace)
+            })
         let utilityActions = BrowserSidebarUtilityCoordinator(
             browser: browser, pages: model.pages, spaceAccess: model.spaceAccess
         ).actions

@@ -138,7 +138,7 @@ export class SidebarMenus {
         if (event.target !== event.currentTarget) return;
         const { workspaceId } = this.session;
         const context = this.presenter.commandContext;
-        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context }));
+        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context, surface: null }));
     }
 
     /**

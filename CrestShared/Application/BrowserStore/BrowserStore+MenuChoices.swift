@@ -8,7 +8,8 @@ extension BrowserStore {
     /// Runs the row `choice` on the Space `assignment` names, over the
     /// selection as it stands, and prepares the pages of the copies it made.
     /// Answers what the core asked of the platform before this returned; a
-    /// row that closes tabs goes on later once their pages answered.
+    /// row that closes tabs goes on later once their pages answered. A row that
+    /// put a Space in a group says once what other devices need.
     @discardableResult
     func choose(
         _ choice: MenuChoice, matching assignment: BrowserSpaceRuntimeAssignment,
@@ -20,7 +21,10 @@ extension BrowserStore {
             selectionRevision: tabMultiSelection.interactionRevision,
             folderTitles: NewFolderTitles(folder: Self.newFolderTitle, group: Self.newGroupTitle),
             fromKeys: false)
-        return run(ChooseMenuEntry(choice: choice, context: context, surface: surface), in: space)
+        let subSpaces = spaceModels.filter(isSubSpace).count
+        let requested = run(ChooseMenuEntry(choice: choice, context: context, surface: surface), in: space)
+        if spaceModels.filter(isSubSpace).count > subSpaces { BrowserSpaceGroupUpdateNotice.showIfDue() }
+        return requested
     }
 
     /// Runs `command` in this window through the core, behind what `inFront`

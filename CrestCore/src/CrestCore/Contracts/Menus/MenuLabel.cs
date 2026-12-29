@@ -111,7 +111,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel CloseSplit = new(name: "closeSplit", text: "Close Split");
 
     // A Space's header and the sidebar's empty area (BrowserSpaceHeaderActionsMenu,
-    // BrowserSidebarBackgroundAction).
+    // SidebarBackgroundMenu).
     public static readonly MenuLabel TidyOpenTabs = new(name: "tidyOpenTabs", text: "Tidy Open Tabs");
     public static readonly MenuLabel PasswordsOffInPrivateBrowsing = new(
         name: "passwordsOffInPrivateBrowsing",

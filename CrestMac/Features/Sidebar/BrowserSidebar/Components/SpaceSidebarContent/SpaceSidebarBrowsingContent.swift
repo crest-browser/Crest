@@ -25,8 +25,7 @@ struct SpaceSidebarBrowsingContent: View {
     let toggleSavedTabs: () -> Void
     let openNewTab: () -> Void
     let tabPromotionNamespace: Namespace.ID
-    let editSpace: () -> Void
-    let createSpace: (() -> Void)?
+    let chromeActions: BrowserSidebarChromeActions
 
     /// The clear-current-tabs control appears while a pointer rests anywhere
     /// over the list. Kept in an observable leaf box so pointer entry/exit
@@ -198,20 +197,7 @@ struct SpaceSidebarBrowsingContent: View {
             context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
         ) {
             BrowserSidebarBackgroundInteractionView(
-                editSpace: editSpace,
-                collapseAllFolders: { _ = tabActions.collapseAllFolders() },
-                canCollapseAllFolders: { tabActions.canCollapseAllFolders },
-                createSpace: createSpace,
-                createSubSpace: browser.isPrivateBrowsing
-                    ? nil
-                    : { [space = listContext.space.id] in
-                        do throws(Rejection) {
-                            try browser.addSubSpace(after: space)
-                            BrowserSpaceGroupUpdateNotice.showIfDue()
-                        } catch {
-                            BrowserNoticeCenter.shared.post(.failure(error.explanation))
-                        }
-                    }
+                browser: browser, assignment: tabActions.assignment, chromeActions: chromeActions
             )
             .modifier(
                 BrowserSidebarEmptySpaceNewTabGesture(

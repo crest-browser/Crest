@@ -23,7 +23,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
 
     let state: BrowserTransientPresentationState
     let pageStatus: BrowserTransientPageStatus
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpaceID: UUID
     let vocabulary: BrowserTransientOverlayVocabulary
     let availableSize: CGSize
@@ -92,7 +92,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
 
     private var actionBar: some View {
         BrowserPeekActionBar(
-            spaces: spaces,
+            browser: browser,
             selectedSpaceID: selectedSpaceID,
             closeAccessibilityLabel: vocabulary.closeAccessibilityLabel,
             dismiss: actions.dismiss,

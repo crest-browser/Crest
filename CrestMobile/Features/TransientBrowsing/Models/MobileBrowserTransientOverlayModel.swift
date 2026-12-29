@@ -49,12 +49,6 @@ final class MobileBrowserTransientOverlayModel {
         browser.spaceModel(matching: request.spaceAssignment)
     }
 
-    /// The Spaces the overlay may move to or unlock: none being deleted, and
-    /// none locked but its own.
-    var availableSpaceModels: [SpaceModel] {
-        browser.transientSpaces(forRequestIn: request.spaceID, isLocked: spaceAccess.isLocked)
-    }
-
     var page: MobileBrowserPage? {
         pageLease?.page
     }

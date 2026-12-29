@@ -122,20 +122,6 @@ struct BrowserSidebarTabActions {
         syncPagesAfterMutation()
     }
 
-    /// Whether the actions may act on the Space and it has a folder open to
-    /// collapse.
-    var canCollapseAllFolders: Bool {
-        actingSpace?.folders.models.contains(where: \.collapsesWithAll) == true
-    }
-
-    /// Collapses every open folder of the Space, however deep, leaving its
-    /// tabs be.
-    @discardableResult
-    func collapseAllFolders() -> Bool {
-        actingSpace != nil
-            && browser.collapseAllFolders(matching: assignment)
-    }
-
     /// Routes an empty-background gesture through the host's existing New Tab
     /// command. Recheck ownership when the gesture ends, after any Space change.
     @discardableResult
