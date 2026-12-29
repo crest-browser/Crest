@@ -56,12 +56,7 @@ struct BrowserLayoutEditorActionTile: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, BrowserLayoutEditorTray.badgeReach)
-        .modifier(
-            BrowserLayoutEditorTitleCut(
-                titleHeight: titleHeight, plateFoot: Self.plateFoot,
-                grip: BrowserLayoutEditorTileGrip(
-                    part: part, lifts: takesChanges && !isPlaced, session: session,
-                    click: press, hoverChanged: { isHovering = $0 })))
+        .modifier(BrowserLayoutEditorTitleCut(titleHeight: titleHeight, plateFoot: Self.plateFoot, grip: grip))
         .animation(CrestMotion.hover, value: isHovering)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(part.title))
@@ -69,6 +64,12 @@ struct BrowserLayoutEditorActionTile: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { press() }
         .commandHelp(offer.command, titled: String(localized: part.title))
+    }
+
+    private var grip: BrowserLayoutEditorTileGrip {
+        BrowserLayoutEditorTileGrip(
+            part: part, lifts: takesChanges && !isPlaced, session: session,
+            click: press, hoverChanged: { isHovering = $0 })
     }
 
     // MARK: - Actions - Pressing
