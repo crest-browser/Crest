@@ -61,6 +61,7 @@ import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
 import { PageAddressLoads } from "../shell/Sidebar/PageAddressLoads.svelte";
 import { WindowCloseGate } from "../shell/WindowCloseGate";
+import { WindowForwarding } from "../shell/WindowForwarding";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowWebNotifications } from "../shell/WindowWebNotifications.svelte";
 import { SpaceAccess } from "../spaces/SpaceAccess";
@@ -310,6 +311,7 @@ export class QuickWindowModel {
         });
         $effect(() => () => this.clock.stop());
         $effect(() => untrack(() => this.start()));
+        $effect(() => WindowForwarding.follow(session));
         $effect(() => untrack(() => SpaceAccess.shared.lockWhenCrestInactive(session)));
         $effect(() => {
             if (this.isLocked) untrack(() => this.palette.dismiss());

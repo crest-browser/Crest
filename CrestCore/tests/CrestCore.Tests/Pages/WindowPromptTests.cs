@@ -196,6 +196,53 @@ public sealed class WindowPromptTests {
         Assert.Empty(desk.Waiting(desk.Window));
     }
 
+    /// The person may be closing another window, with the one that asks behind
+    /// it or minimized. A question that comes on its own, a tab's own close and
+    /// a Mac, whose sheets show themselves, bring nothing forward.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    public void AWindowWhosePageAsksBeforeAWindowOrTheAppClosesComesToTheFront(string platform, bool comes) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var frame = Guid.NewGuid();
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Drain();
+        IReadOnlyList<Change> Asks(Guid page) {
+            desk.App.Report(desk.Engine, new ScriptDialogOpened(Guid.NewGuid(), page, Dialog(JavaScriptDialogKind.BeforeUnload)));
+            return desk.App.Drain();
+        }
+        static IEnumerable<Guid> Forward(IReadOnlyList<Change> changes) =>
+            changes.OfType<WindowBroughtForward>().Select(change => change.WindowId);
+
+        // A page the person only leaves asks where it is.
+        Assert.Empty(Forward(Asks(desk.Shown)));
+
+        // One that must answer before windows close comes forward in its own window or frame, as it asks.
+        Assert.Empty(Forward(desk.App.Send(new PrepareToClosePages(Guid.NewGuid(), [desk.Quick, frame]))));
+        Assert.Equal(comes ? [desk.Other] : [], Forward(Asks(desk.Quick)));
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Quick, Proceeds: true));
+        desk.App.Drain();
+        Assert.Equal(comes ? [frame] : [], Forward(Asks(frame)));
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(frame, Proceeds: false));
+        desk.App.Drain();
+
+        // So does one that already asked when the close came to it.
+        Assert.Equal(comes ? [desk.Window] : [], Forward(desk.App.Send(new PrepareToClosePages(Guid.NewGuid(), [desk.Shown]))));
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Shown, Proceeds: false));
+        desk.App.Drain();
+
+        // A tab's own close asks in the window that shows it.
+        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://example.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        desk.App.Send(new OpenPage(page, desk.Workspace, desk.First, tab, desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(page));
+        desk.App.Drain();
+        Assert.Empty(Forward(desk.App.Send(new CloseTab(desk.Workspace, desk.Window, desk.First, tab))));
+        Assert.Empty(Forward(Asks(page)));
+    }
+
     [Fact]
     public void AHiddenPageCanPrepareItsOwnQuestionButAnotherPageCannotReadIt() {
         using var desk = Desk();
