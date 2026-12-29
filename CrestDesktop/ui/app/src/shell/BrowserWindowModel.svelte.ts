@@ -425,6 +425,10 @@ export class BrowserWindowModel implements CardHost {
             const { hidesSidebar } = windowLayout;
             if (hidesSidebar !== null) untrack(() => layout.followSidebar(hidesSidebar));
         });
+        // The layout editor and the Space manager take the whole window, so a page gives it back.
+        $effect(() => {
+            if (this.layoutEditor.isPresented || this.spaceBoard.isPresented) untrack(() => layout.fullscreen.exit());
+        });
         const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {

@@ -154,8 +154,8 @@ export class Downloads {
     public async chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): Promise<boolean> {
         const shell = this.session.shell;
         if (!shell) return true;
-        const { promptId, surface } = question;
-        const folder = this.folderFor(promptId)?.path ?? null;
+        const { promptId, spaceId, surface } = question;
+        const folder = this.folderFor(spaceId)?.path ?? null;
         const answer = await shell.downloadDestination(
             promptId,
             surface.suggestedFilename,
@@ -168,14 +168,14 @@ export class Downloads {
     }
 
     /**
-     * The folder the Space whose download the prompt `promptId` asks about
-     * chose, as the Mac's `BrowserPlatformDownloadDirectory` resolves it, or
-     * null for the Downloads folder.
+     * The folder the Space `spaceId` names chose, as the Mac's
+     * `BrowserPlatformDownloadDirectory` resolves it, or null for the
+     * Downloads folder.
      */
-    private folderFor(promptId: string): DownloadFolderPath | null {
-        const { state } = this.session.core;
-        const spaceId = state.downloadDestinationPrompts.get(promptId)?.spaceId;
-        const preferences = state.downloadPreferences.find((candidate) => candidate.spaceId === spaceId);
+    private folderFor(spaceId: string): DownloadFolderPath | null {
+        const preferences = this.session.core.state.downloadPreferences.find(
+            (candidate) => candidate.spaceId === spaceId,
+        );
         return DownloadFolderPath.of(preferences?.folder);
     }
 

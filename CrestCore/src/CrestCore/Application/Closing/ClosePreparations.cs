@@ -276,8 +276,12 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// asked for does this: a tab or an engine move asks where it is.
     internal void ShowQuestion(Guid pageId, CoreTurn turn) {
         if (device.Platform.Prompts.AnswersOnlyThroughWindows && underway is { Completion: null, Canceled: false }
-            && underway.Awaiting == pageId && pages.Hosted(pageId) is { } page)
+            && underway.Awaiting == pageId && pages.Hosted(pageId) is { } page) {
+            // A question the window can't list yet waits for the person in its page's Space.
+            if (page.QuickWindowFrameId is null && device.OpenWindow(page.WindowId) is not null && pages.Shown(page) is null)
+                new ShowSpace(page.WindowId, page.SpaceId).Apply(device, turn);
             turn.Changes.Publish(new WindowBroughtForward(page.NativeWindowId));
+        }
     }
 
     #endregion

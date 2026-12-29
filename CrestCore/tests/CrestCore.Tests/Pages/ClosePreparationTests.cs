@@ -149,6 +149,36 @@ public sealed class ClosePreparationTests {
         Assert.Equal(page, Assert.IsType<ClosePage>(binding.Commands[^1]).PageId);
     }
 
+    /// Otherwise the last window stays open and nothing says why.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AQuestionThatHoldsUpClosingIsReachableFromTheWindowThatHasItsPage(bool movedFromAClosedWindow) {
+        var session = TwoSpaceSession();
+        var (space, tab, other) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0), SpaceId(session["spaces"]![1]!));
+        var (app, engine, _, workspace, source) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (window, page, prompt) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, other, [], RestoresTabs: true));
+        app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Unlock(app.Send, workspace, space);
+        app.Send(new OpenPage(page, workspace, space, tab, movedFromAClosedWindow ? source : window));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+        app.Send(new CloseWindow(source));
+        if (movedFromAClosedWindow) app.CommitShownPageHandoff(page, source, window);
+        app.Send(new LockSpace(space));
+
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new ScriptDialogOpened(prompt, page, new ScriptDialogQuestion(JavaScriptDialogKind.BeforeUnload, "", "", "")));
+        Assert.Contains(new WindowBroughtForward(window), app.Drain());
+        Assert.Equal(space, app.Device.OnScreen(window)!.Value.SpaceId);
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Waiting);
+
+        Unlock(app.Send, workspace, space);
+        Assert.Equal(prompt, Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting).PromptId);
+    }
+
     [Fact]
     public void CancelingAWindowQuitDoesNotLetAnOldEngineReplyApproveTheNextQuit() {
         var (app, engine, _, page, _, window, _, _) = LivePage();

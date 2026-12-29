@@ -324,6 +324,27 @@ public sealed partial class FilterLibraryTests {
     }
 
     [Fact]
+    public void WorkersThatReadEveryListRunOneAtATime() {
+        var gate = new Lock();
+        var workers = new FilterWorkers(gate);
+        int running = 0, most = 0;
+        lock (gate) {
+            for (int index = 0; index < 3; index++) {
+                workers.Start(() => {
+                    most = Math.Max(most, Interlocked.Increment(ref running));
+                    Thread.Sleep(20);
+                    Interlocked.Decrement(ref running);
+                    throw new InvalidOperationException("One that fails holds up none after it.");
+                });
+            }
+        }
+        workers.Stop();
+
+        Assert.Equal(1, most);
+        Assert.Equal(0, running);
+    }
+
+    [Fact]
     public void AListThePersonAddedAndTheirOwnFiltersApplyLikeAnyList() {
         var library = new Library();
         var added = new CustomFilterList(Guid.NewGuid(), "https://lists.example/mine.txt", IsOn: true);
