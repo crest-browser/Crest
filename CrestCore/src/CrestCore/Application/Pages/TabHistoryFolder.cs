@@ -7,9 +7,10 @@ namespace CrestCore.Application;
 /// file costs one tab its history.
 ///
 /// Called under the core's lock. Files are written and removed behind the
-/// caller by one worker at a time, which writes only the newest contents of
-/// each; `Read` sees contents the worker has not written yet. A device that
-/// cannot write a history goes without it.
+/// caller by one worker at a time, on a thread of its own so that no other
+/// work holds a write up. It writes only the newest contents of each; `Read`
+/// sees contents it has not written yet. A device that cannot write a history
+/// goes without it.
 internal sealed class TabHistoryFolder : IDisposable {
     #region Static Variables
 
@@ -39,7 +40,8 @@ internal sealed class TabHistoryFolder : IDisposable {
     /// What each file is to hold, by path, until the worker has written it:
     /// null for a file to remove.
     private readonly Dictionary<string, byte[]?> unwritten = [];
-    private Task worker = Task.CompletedTask;
+    /// The thread that writes, or wrote last; null before the first write.
+    private Thread? worker;
     private bool isWorking;
     private bool isClosed;
 
@@ -115,7 +117,8 @@ internal sealed class TabHistoryFolder : IDisposable {
             unwritten[path] = contents;
             if (isWorking) return;
             isWorking = true;
-            worker = Task.Run(WriteAll);
+            worker = new Thread(WriteAll) { IsBackground = true, Name = "Crest tab histories" };
+            worker.Start();
         }
     }
 
@@ -163,12 +166,12 @@ internal sealed class TabHistoryFolder : IDisposable {
 
     /// Finishes every write asked for so far. The folder takes none afterwards.
     public void Dispose() {
-        Task last;
+        Thread? last;
         lock (gate) {
             isClosed = true;
             last = worker;
         }
-        last.Wait();
+        last?.Join();
     }
 
     #endregion
