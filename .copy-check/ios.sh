@@ -3,9 +3,9 @@ here="$PWD/.copy-check"; cd "$RUNNER_TEMP"; ditto -x -k CopyCheck.zip products
 run=$(find "$PWD/products" -name "*.xctestrun" | head -1); app=$(find "$PWD/products" -maxdepth 4 -name "*.app" | grep -v Runner | head -1); bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 dev=$(bash "$here/device.sh"); xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null; xcrun simctl install "$dev" "$app"
 go() { env ${1:+SIMCTL_CHILD_DOTNET_GCHeapHardLimit=$1} SIMCTL_CHILD_CREST_USE_IN_MEMORY_CREDENTIALS=1 xcrun simctl launch "$dev" "$bundle" -crest.onboarding.completed YES | awk '{print $NF}'; }
-go "" >/dev/null; sleep 15; xcrun simctl terminate "$dev" "$bundle"; sleep 1
-data=$(xcrun simctl get_app_container "$dev" "$bundle" data); library=$(find "$data" -name spaces.sqlite -path "*Library/spaces.sqlite" | head -1)
-[ -n "$library" ] || { echo "no library found"; exit 1; }
+go "" ; root=~/Library/Developer/CoreSimulator/Devices/$dev/data; library=""
+for i in $(seq 40); do library=$(find "$root/Containers" -name spaces.sqlite -path "*Library/spaces.sqlite" 2>/dev/null | head -1); [ -n "$library" ] && break; sleep 2; done; sleep 12; xcrun simctl terminate "$dev" "$bundle"; sleep 1; data="$root/Containers"
+[ -n "$library" ] || { echo "no library found"; find "$root/Containers" -name "*.sqlite*" | head; ls ~/Library/Logs/DiagnosticReports | head; xcrun simctl io "$dev" screenshot s.png; sips -Z 700 -s format jpeg s.png --out s.jpg >/dev/null; echo "SHOT $VERSION-none $(base64 -i s.jpg | tr -d '\n')"; exit 1; }
 home=$(dirname "$(dirname "$library")"); echo "home ${home#"$data"}"; ls "$home"
 fresh() { xcrun simctl terminate "$dev" "$bundle" 2>/dev/null; rm -rf "${home:?}/Library"; rm -f "${home:?}"/session.sqlite*; cp -a made/Library made/session.sqlite "${home:?}/"; }
 stack() { f=$(ls -t ~/Library/Logs/DiagnosticReports/Crest*.ips 2>/dev/null | head -1); [ -n "$f" ] || { echo "no crash report"; return; }; python3 -c '
