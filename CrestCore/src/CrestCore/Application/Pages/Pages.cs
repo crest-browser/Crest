@@ -597,6 +597,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The page `pageId` names while the core hosts it, or null.
     public Page? Hosted(Guid pageId) => open.GetValueOrDefault(pageId);
 
+    /// The page the Quick Window frame `shellWindowId` shows, or null for any other window.
+    internal Page? Framed(Guid shellWindowId) => open.Values.FirstOrDefault(page => page.QuickWindowFrameId == shellWindowId);
+
     /// Whether the core hosts the page `pageId` names.
     internal bool IsOpen(Guid pageId) => open.ContainsKey(pageId);
 
