@@ -90,3 +90,30 @@ test("a press on the interface keeps the keyboard, and an embed that takes it sh
     element.dispatchEvent(new Event("focus"));
     assert.deepEqual(shown, ["page-1"]);
 });
+
+test("a window's frame message during a drag leaves the keyboard with the drag", async () => {
+    const { PointerHold } = await server.ssrLoadModule("/src/shell/PointerHold.ts");
+    const told = [];
+    const element = new EventTarget();
+    globalThis.window = new EventTarget();
+    globalThis.HTMLEmbedElement = class {};
+    // The dragged row has left its list, so nothing in the interface holds the focus.
+    const body = {};
+    globalThis.document = { activeElement: body, body };
+    const page = Object.create(PageInUse.prototype);
+    Object.defineProperty(page, "sized", { value: element });
+    Object.assign(page, {
+        session: { shell: { frame: { active: true }, subscribeFrame: () => () => {} }, core: {} },
+        source: { pageId: "page-1", element },
+        select: () => told.push("select"),
+        show: () => told.push("show"),
+    });
+
+    const release = PointerHold.shared.take();
+    page.follow()();
+    assert.deepEqual(told, ["select"]);
+
+    release();
+    page.follow()();
+    assert.deepEqual(told, ["select", "show"]);
+});
