@@ -40,6 +40,7 @@ import {
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { Browsing } from "../core/Browsing";
 import { ReadingDirection } from "../core/ReadingDirection";
+import { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -53,7 +54,7 @@ import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailure
 import { PageFullscreen } from "../shell/PageFullscreen";
 import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
-import { ExternalApplicationPrompts } from "../shell/prompts/ExternalApplicationPrompts.svelte";
+import { WindowPrompts } from "../shell/prompts/WindowPrompts.svelte";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
@@ -90,8 +91,8 @@ interface QuickWindowClose {
  * Space's archive, as does going unused for as long as the person's archive
  * policy allows; a page that closes itself, as a sign-in window's does once
  * it is done, closes it and keeps nothing. The window is no window of the
- * core's: its commands and menus speak for its own page, under the identity
- * the shell gives it. While its Space is locked it shows none of its page.
+ * core's: its commands, menus and prompts speak for its own page, under the
+ * identity the shell gives it. While its Space is locked it shows none of its page.
  */
 export class QuickWindowModel {
     // #region Static Variables
@@ -285,7 +286,7 @@ export class QuickWindowModel {
         this.session = session;
         this.shareSources = new WindowShareSources(session);
         this.questions = new WindowQuestions(session);
-        this.questions.present(new ExternalApplicationPrompts(session, (pageId) => this.pageId === pageId));
+        new WindowPrompts(session, this.questions, new Downloads(session), (pageId) => this.pageId === pageId);
         this.request = request;
         this.shell = shell;
         this.fullscreen = new PageFullscreen(shell);

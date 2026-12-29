@@ -116,9 +116,11 @@ internal sealed class Prompts(Device device, Pages pages) {
 
     /// Whether `prompt`, which `owner` holds, can no longer be answered where
     /// it was asked: its page moved, the window it belongs to closed, or its
-    /// engine's binding retired.
+    /// engine's binding retired. A Quick Window's own frame shows its page
+    /// with no browser window open.
     private bool Stranded(Waiting prompt, PromptOwner owner, Page page) =>
-        !owner.StillHolds(page) || device.OpenWindow(owner.WindowId) is null || prompt.Engine.IsRetired;
+        !owner.StillHolds(page) || prompt.Engine.IsRetired
+            || page.QuickWindowFrameId is null && device.OpenWindow(owner.WindowId) is null;
 
     #endregion
 

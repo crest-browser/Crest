@@ -71,6 +71,9 @@ public sealed class WindowPromptTests {
     private static AuthenticationQuestion SignInQuestion(string url = "https://intranet.example/", int failures = 0) =>
         new(url, "intranet.example", 443, "Staff", AuthenticationScheme.Basic, IsProxy: false, failures);
 
+    private static PermissionQuestion CameraQuestion() =>
+        new(SitePermission.Camera, new SiteOrigin("https", "example.com", 443), new SiteOrigin("https", "example.com", 443));
+
     /// The display a surface carries, for the cases that show one.
     private static PromptDisplay DisplayOf(PromptSurface surface) => surface switch {
         ButtonPrompt button => button.Display,
@@ -920,6 +923,64 @@ public sealed class WindowPromptTests {
             Assert.Equal(refuses, desk.App.Drain().Contains(new PromptSettled(prompt)));
             Assert.Equal(!refuses, desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
         }
+    }
+
+    /// What a Quick Window's page asks shows in its own frame, beside a browser
+    /// window or with none open, and nowhere else. Closing the browser window
+    /// it opened beside leaves the question there.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AQuickWindowsFrameListsAndAnswersWhatItsPageAsks(bool standalone) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var (frame, prompt) = (Guid.NewGuid(), Guid.NewGuid());
+        Assert.Equal(new WindowNotOpen(frame),
+            Refusal(desk.App, new AnswerWindowPrompt(frame, new AnswerPermission(prompt, Grants: true, Remembers: false))));
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, standalone ? null : desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Report(desk.Engine, new PermissionRequested(prompt, frame, CameraQuestion()));
+        desk.App.Drain();
+
+        Assert.Equal([prompt], desk.Waiting(frame));
+        Assert.Empty(desk.Waiting(desk.Window));
+        Assert.Equal(frame, Assert.Single(desk.Queue(frame).Waiting).WindowId);
+        Assert.Equal(new PromptNotInWindow(prompt, desk.Window),
+            Refusal(desk.App, new AnswerWindowPrompt(desk.Window, new AnswerPermission(prompt, Grants: true, Remembers: false))));
+
+        desk.App.Send(new CloseWindow(desk.Window));
+        Assert.Equal([prompt], desk.Waiting(frame));
+        desk.App.Send(new AnswerWindowPrompt(frame, new AnswerPermission(prompt, Grants: true, Remembers: false)));
+        Assert.Equal(new SettlePermission(prompt, Grants: true, Remembers: false), desk.Binding.Commands[^1]);
+        Assert.Empty(desk.Waiting(frame));
+    }
+
+    /// A question a popup asks before its Quick Window has taken it moves to
+    /// that window, and goes with the page once it is kept as a tab.
+    [Fact]
+    public void AQuestionFollowsAPopupIntoItsQuickWindowAndThenIntoItsTab() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = desk.App.Pages.Hosted(desk.Shown)!.ProfileId;
+        desk.App.Report(desk.Engine, new PageOffered(Guid.NewGuid(), profile, desk.Shown, WindowId: null, SpaceId: desk.First,
+            "https://popup.example/", Foreground: true));
+        var popup = Assert.Single(desk.App.Drain().OfType<OfferedWindowAdopted>()).PageId;
+        desk.App.Report(desk.Engine, new PageCreated(popup));
+        var (frame, prompt) = (Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Report(desk.Engine, new PermissionRequested(prompt, popup, CameraQuestion()));
+        desk.App.Drain();
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+
+        desk.App.Send(new AssignOfferedWindow(popup, frame));
+        var completed = desk.App.Send(new CompleteOfferedWindow(popup, frame));
+        Assert.Contains(completed, change => change is PageChanged);
+        Assert.Equal([prompt], desk.Waiting(frame));
+        Assert.Empty(desk.Waiting(desk.Window));
+
+        var tab = Guid.NewGuid();
+        desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://popup.example/", View: null, Title: null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        desk.App.Send(new MovePage(popup, desk.Workspace, desk.First, tab, desk.Window));
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+        Assert.Equal(new WindowNotOpen(frame), Assert.Throws<Rejected>(() => desk.Queue(frame)).Rejection);
     }
 
     /// A review's Cancel stops it only from the window that shows it; its
