@@ -19,7 +19,7 @@
     {
       "id": "keyboard-commands-act-on-the-peek",
       "category": "fixed",
-      "message": "On iPad, Close Tab's keys close an open Peek again, and commands such as Reload Page and Find in Page act on the Peek instead of the page behind it.",
+      "message": "On iPhone and iPad, Close Tab's keys close an open Peek again, and the Back, Forward and Reload buttons, their keys and Find in Page act on the Peek instead of the page behind it.",
       "platforms": [
         "ios"
       ]

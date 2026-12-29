@@ -20,9 +20,10 @@ extension MobileBrowserRootContent {
     // MARK: - Variables
 
     /// The Peek open over the shown tab, which shows in front of it. A Peek
-    /// still staged by a held link is not open yet.
+    /// still staged by a held link is not open yet, and a locked Space shows
+    /// none.
     private var peekPage: MobileBrowserPage? {
-        guard let tab = browser.shownTab else { return nil }
+        guard !model.selectedSpaceIsLocked, let tab = browser.shownTab else { return nil }
         return model.pages.host.peekPage(over: tab.id) {
             $0.isSelected(in: browser) && transientBrowsing.presentationPhase(for: $0) == .committed
         }

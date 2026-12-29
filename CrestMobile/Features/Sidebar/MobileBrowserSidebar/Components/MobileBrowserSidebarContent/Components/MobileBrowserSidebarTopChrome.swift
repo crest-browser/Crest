@@ -123,7 +123,6 @@ struct MobileBrowserSidebarTopChrome: View {
 
     private var navigationPort: BrowserSidebarNavigationPort {
         BrowserSidebarNavigationPort(
-            pageActions: selectedPageActions,
             commands: commands,
             showHistory: { [context = configuration.context] in
                 guard let space = context.browser.shownSpace else { return }

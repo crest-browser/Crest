@@ -71,7 +71,7 @@ struct MobileBarPieceView: View {
     // MARK: - Actions - Drawing the page's buttons
 
     @ViewBuilder private var historyStep: some View {
-        let port = context.historyPort(running: commands)
+        let port = context.navigationPort(running: commands)
         let directions = [BrowserSidebarNavigationControl.back, .forward]
         if let direction = directions.first(where: { $0.command == piece.command }) {
             if place.isToolbar {
@@ -112,22 +112,23 @@ struct MobileBarPieceView: View {
     }
 
     @ViewBuilder private var reload: some View {
-        let isLoading = pageActions?.activePage?.live.isLoading == true
-        let isAvailable = pageActions?.isAvailable == true || isArranging
+        let port = context.navigationPort(running: commands)
+        let isLoading = port.isLoading()
+        let isAvailable = commands?.content?.commandPage != nil || isArranging
         if place.isToolbar {
             // A system button, which the bar can stand on end; the reload
             // control is a custom view the bar keeps horizontal.
             Button(isLoading ? "Stop" : "Reload", systemImage: isLoading ? "xmark" : piece.symbol) {
-                context.run { commands?.perform(.reloadOrStop) }
+                context.run { port.perform(.reloadOrStop) }
             }
             .disabled(!isAvailable)
             .accessibilityIdentifier(BrowserMobileAccessibilityID.reloadControl)
         } else {
             BrowserReloadControl(
                 isLoading: isLoading,
-                isDeveloperMode: place == .address && pageActions?.activeURL?.isLocalDevelopmentAddress == true,
-                perform: { commands?.perform($0) },
-                clearCookiesAndReload: { await pageActions?.clearSiteData(.siteData) },
+                isDeveloperMode: place == .address && port.activeURL()?.isLocalDevelopmentAddress == true,
+                perform: port.perform,
+                clearCookiesAndReload: port.clearCookiesAndReload,
                 isEnabled: isAvailable,
                 reloadControlSize: place.controlSize,
                 menuControlSize: MobileCompactAddressBarLayout.reloadMenuControlSize
