@@ -173,7 +173,8 @@ internal sealed partial class SqliteConnection : IDisposable {
             PaletteMemories = ReadPaletteMemories(),
             SearchCatalog = ReadSearchCatalog(),
             Agents = ReadAgents(),
-            ReopeningPages = ReadReopeningPages(),
+            EarlyEnds = ReadEarlyEnds(),
+            LoadedTabs = ReadLoadedTabs(),
             LaunchedRelease = ReadLaunchedRelease(),
             SaidNotices = ReadSaidNotices(),
             ContentBlockingLevel = ReadContentBlockingLevel(),
@@ -538,12 +539,23 @@ internal sealed partial class SqliteConnection : IDisposable {
         return completed;
     }
 
-    /// Whether a launch was reopening its windows' pages: not, until the store
-    /// says so.
-    private bool ReadReopeningPages() {
-        bool reopening = false;
-        Rows("SELECT reopening_pages FROM device_launch", statement => reopening = Sqlite.sqlite3_column_int(statement, 0) != 0);
-        return reopening;
+    /// How many launches in a row ended while they reopened their windows'
+    /// pages: none, until the store says so. An earlier version kept 1 for one
+    /// that did, and reads any count as that.
+    private int ReadEarlyEnds() {
+        int ends = 0;
+        Rows("SELECT reopening_pages FROM device_launch", statement => ends = Sqlite.sqlite3_column_int(statement, 0));
+        return ends;
+    }
+
+    /// The tabs loaded when Crest last ended.
+    private List<LoadedTab> ReadLoadedTabs() {
+        var tabs = new List<LoadedTab>();
+        Rows("SELECT window, space, tab FROM device_loaded_tab ORDER BY tab, window", statement => {
+            if (Identity(statement, 0) is { } window && Identity(statement, 1) is { } space && Identity(statement, 2) is { } tab)
+                tabs.Add(new(window, space, tab));
+        });
+        return tabs;
     }
 
     /// The release this device launched last, or null before one was kept.
@@ -918,10 +930,19 @@ internal sealed partial class SqliteConnection : IDisposable {
         Insert("INSERT INTO device_custom_filters(id, text) VALUES(0,?)", statement => Bind(statement, 1, text));
     }
 
-    internal void WriteReopeningPages(bool reopening) {
+    internal void WriteEarlyEnds(int ends) {
         Execute("DELETE FROM device_launch");
         Insert("INSERT INTO device_launch(id, reopening_pages) VALUES(0,?)",
-            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, reopening ? 1 : 0)));
+            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, ends)));
+    }
+
+    internal void WriteLoadedTabs(IReadOnlyList<LoadedTab> tabs) {
+        Execute("DELETE FROM device_loaded_tab");
+        InsertInOrder("INSERT INTO device_loaded_tab(window, space, tab) VALUES(?,?,?)", tabs, (statement, tab, _) => {
+            Bind(statement, 1, Spelling(tab.WindowId));
+            Bind(statement, 2, Spelling(tab.SpaceId));
+            Bind(statement, 3, Spelling(tab.TabId));
+        });
     }
 
     /// The release launched last, or no row before one was kept.

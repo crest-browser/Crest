@@ -442,6 +442,7 @@ final class CrestCore {
         if !batch.pageRecords.isEmpty { tell([batch.pageRecords]) }
         tell(batch.take(SitePermissionsChanged.self))
         tell(batch.take(SiteZoomChanged.self))
+        tell(batch.take(AppPreferencesChanged.self))
         tell(batch.take((any CorePromptChange).self))
         tell(batch.take(DownloadUpdated.self))
         tell(batch.take(DownloadStarted.self))
@@ -457,6 +458,7 @@ final class CrestCore {
         tell(batch.take(TabsOpened.self))
         tell(batch.take(WindowBroughtForward.self))
         tell(batch.take(OfferedWindowAdopted.self))
+        tell(batch.take(TransientPageIconFound.self))
         tell(batch.take(TransientPageClosed.self))
         tell(batch.take(PlatformActionRequested.self))
         if let appearance = batch.deviceAppearance { tell([appearance]) }

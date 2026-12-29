@@ -51,13 +51,6 @@ extension BrowserMacApplication {
         return true
     }
 
-    func openSettings(in window: UUID) {
-        guard let host = hostWindow(window) else { return }
-        uncover(host)
-        host.browser.openSettings()
-        host.pages.select()
-    }
-
     /// Opens Settings on the Extensions pane for `space`.
     func openExtensionSettings(for space: BrowserSpaceRuntimeAssignment, in window: UUID) {
         openSettings(.extensions, for: space, in: window)
@@ -104,12 +97,6 @@ extension BrowserMacApplication {
             window.makeKeyAndOrderFront(nil)
             return
         }
-    }
-
-    func openGettingStarted(in window: UUID) {
-        guard let host = hostWindow(window) else { return }
-        host.browser.openGettingStarted()
-        host.pages.select()
     }
 
     // MARK: - Actions - Lifecycle

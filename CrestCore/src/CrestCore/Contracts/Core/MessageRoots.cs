@@ -55,6 +55,8 @@ public abstract record Configuration;
 /// lists a device has on before the person chooses. `FilterResourcesUrl`
 /// replaces where the content filter's scriptlet and redirect resources come
 /// from, for an isolated launch that tests a copy not yet published.
+/// `OpensSeveralWindows` says whether this very device can show more than one
+/// window, which an iPhone can't and an iPad can.
 public sealed record AppConfiguration(string? StorageDirectory, DevicePlatform Platform,
     IReadOnlyList<ImportSpaceNames>? ImportNames = null, IReadOnlyList<string>? Languages = null,
-    string? FilterResourcesUrl = null) : Configuration;
+    string? FilterResourcesUrl = null, bool OpensSeveralWindows = true) : Configuration;

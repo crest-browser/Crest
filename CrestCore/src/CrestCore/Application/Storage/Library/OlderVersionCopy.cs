@@ -201,7 +201,7 @@ internal sealed class OlderVersionCopy {
     /// `device` as an older version is to find it: that version never ended
     /// while this one reopened its windows' pages, so it has nothing to ask
     /// about, even when this one ends without closing the library.
-    private static DeviceRecords Left(DeviceRecords device) => device with { ReopeningPages = false };
+    private static DeviceRecords Left(DeviceRecords device) => device with { EarlyEnds = 0 };
 
     private void Write(SessionState session, NativeSyncJournal journal, DeviceRecords device, CloudTransportRecord? transport,
         IReadOnlyDictionary<string, byte[]> receipts) {

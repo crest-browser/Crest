@@ -29,7 +29,7 @@ public sealed class AppPreferenceTests {
         using (var device = new TestDevice(session)) {
             var authority = device.Authority;
             device.Send(new AdoptSetupCompletion(Completed: true));
-            Assert.Equal(StartupBehavior.ShowStartPage, device.Query(LaunchPlan(device.Workspace)).Startup);
+            Assert.Null(authority.Current.AppPreferences);
             device.Send(new ImportAppPreferences(device.Workspace, LegacyPreferences()));
             saved = authority.Checkpoint().Read("core");
         }
@@ -121,6 +121,7 @@ public sealed class AppPreferenceTests {
             Assert.True(preferences.RedocksVideoOnFocus);
             Assert.False(preferences.FloatsMutedVideo);
             Assert.True(preferences.PausesVideoOnPictureInPictureClose);
+            Assert.True(preferences.ReopensLoadedTabs);
 
             var appSwitch = preferences with { FloatsVideoOnAppSwitch = true };
             device.Send(new SetAppPreferences(device.Workspace, appSwitch));
@@ -130,7 +131,8 @@ public sealed class AppPreferenceTests {
                 FloatsVideoOnDesktopSwitch = true,
                 RedocksVideoOnFocus = false,
                 FloatsMutedVideo = true,
-                PausesVideoOnPictureInPictureClose = false
+                PausesVideoOnPictureInPictureClose = false,
+                ReopensLoadedTabs = false
             };
             device.Send(new SetAppPreferences(device.Workspace, desktopSwitch));
             Assert.Equal(desktopSwitch, device.Authority.Current.AppPreferences);
@@ -145,6 +147,7 @@ public sealed class AppPreferenceTests {
         Assert.False(restored.RedocksVideoOnFocus);
         Assert.True(restored.FloatsMutedVideo);
         Assert.False(restored.PausesVideoOnPictureInPictureClose);
+        Assert.False(restored.ReopensLoadedTabs);
     }
 
     [Fact]
