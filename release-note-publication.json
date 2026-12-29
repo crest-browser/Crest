@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "reload-button-feedback",
+    "development": "space-switcher-mouse-wheel",
     "nightly": "reopened-tabs-no-visits"
   }
 }
