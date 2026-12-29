@@ -5,7 +5,7 @@ namespace CrestCore.Contracts;
 /// The person answered, in the window `WindowId`, the question `Answer`
 /// answers, as a question that window's `WindowPromptQueue` lists says to.
 /// The core runs `Answer` while that window lists the question. On a platform
-/// that answers destinations across Spaces, the chooser of a Quick Window whose
+/// that asks about downloads across Spaces, the chooser of a Quick Window whose
 /// page closed itself answers too. Whether to quit with downloads in progress is the device's
 /// question, which any of its open windows answers. The core refuses other
 /// waiting questions with `PromptNotInWindow`, questions that no longer wait

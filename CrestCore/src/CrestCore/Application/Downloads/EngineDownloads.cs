@@ -173,13 +173,13 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
             .Select(entry => (entry.Value.Arrival, window.Route(entry.Key, entry.Value.Download.Owner!, address: null, entry.Value.Describe)));
 
     /// Whether `prompt` asks in `window` now, which may then answer it. A
-    /// destination needs no page or Space on screen, so on a platform that
-    /// answers those across Spaces its window asks whichever Space it shows,
-    /// and the file is saved without waiting for the person to come back.
+    /// download needs no page or Space on screen and its warning names its
+    /// Space, so on a platform that asks across Spaces its window asks
+    /// whichever Space it shows, and the download goes on without waiting for
+    /// the person to come back.
     internal bool Asks(Waiting prompt, PromptWindow window) =>
         prompt.Download.Owner is { } owner
-            && (prompt.Question.AsksForDestination && device.Platform.Downloads.AnswersDestinationsAcrossSpaces
-                ? window.Owns(owner) : window.Lists(owner));
+            && (device.Platform.Downloads.AsksAcrossSpaces ? window.Owns(owner) : window.Lists(owner));
 
     /// Hands the questions of each download that waits on the person to a
     /// window that may show them: one whose window closed goes to the window
@@ -245,7 +245,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// belongs to another window, or waits for one, but the person's choice
     /// counts while they may still use the download's Space.
     internal bool IsChosenAfterClosing(Guid promptId, Guid windowId) =>
-        device.Platform.Downloads.AnswersDestinationsAcrossSpaces
+        device.Platform.Downloads.AsksAcrossSpaces
             && pages.Framed(windowId) is null && waiting.TryGetValue(promptId, out var prompt) && prompt.Question.AsksForDestination
             && prompt.Download is { Owner: { } owner } download && download.ChooserFrameId == windowId
             && PromptContext.AccessibleSpace(device, owner.WorkspaceId, owner.SpaceId) is not null;

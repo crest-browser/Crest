@@ -1348,6 +1348,39 @@ public sealed class WindowPromptTests {
         Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App, new AnswerWindowPrompt(desk.Window, answer)));
     }
 
+    /// Its warning would otherwise wait out of sight, with the file neither kept nor refused.
+    [Fact]
+    public void AWindowsDownloadWarnsAcrossSpacesOnlyInItsWindow() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        RoutedPrompt Asked() {
+            var asked = Assert.Single(desk.Queue(desk.Window).Waiting);
+            Assert.Equal(desk.First, asked.SpaceId);
+            Assert.Empty(desk.Waiting(desk.Other));
+            return asked;
+        }
+
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "setup.exe", userInitiated: false) with {
+            Facts = new DownloadRiskFacts("setup.exe", "setup.exe", null, ExtensionRunsCode: true, MimeTypeRunsCode: false, TypesRelated: null)
+        });
+        var risk = Asked();
+        Assert.IsType<ButtonPrompt>(risk.Surface);
+        var goOn = new AnswerDownloadApproval(risk.PromptId, Approved: true);
+        Assert.Equal(new PromptNotInWindow(risk.PromptId, desk.Other), Refusal(desk.App, new AnswerWindowPrompt(desk.Other, goOn)));
+        desk.App.Send(new AnswerWindowPrompt(desk.Window, goOn));
+        var place = Asked();
+        desk.App.Send(new AnswerWindowPrompt(desk.Window,
+            new AnswerDownloadDestination(place.PromptId, Path.Combine(Path.GetTempPath(), "setup.exe"))));
+
+        desk.App.Report(desk.Engine, new EngineDownloadChanged(Transfer(profile, desk.Shown, EngineDownloadState.AwaitingApproval,
+            warning: EngineDownloadWarning.UncommonContent, token: "uncommon")));
+        var warning = Asked();
+        Assert.IsType<ButtonPrompt>(warning.Surface);
+        desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(warning.PromptId, Approved: false)));
+        Assert.Empty(desk.Waiting(desk.Window));
+    }
+
     /// A Windows download with a waiting question can be canceled only from
     /// its window. On Apple platforms the other window may still cancel it.
     [Theory]
