@@ -12,8 +12,8 @@ let started = Date()
 /// presented sheet beside it, b the popover on a background view.
 let parts = variant.lowercased() == variant ? Set(variant) : []
 let like = parts.isEmpty ? variant : "X"
-struct Commands { let run: () -> Void }
-extension FocusedValues { @Entry var commands: Commands? }
+struct Runs { let run: () -> Void }
+extension FocusedValues { @Entry var commands: Runs? }
 @MainActor func say(_ text: String) {
     let line = String(format: "%.2f %@ %@\n", Date().timeIntervalSince(started), variant, text)
     let url = URL.documentsDirectory.appending(path: "log.txt")
@@ -32,8 +32,26 @@ extension FocusedValues { @Entry var commands: Commands? }
     return "none"
 }
 
+final class Delegate: UIResponder, UIApplicationDelegate {
+    override func buildMenu(with builder: any UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        let item = UIKeyCommand(title: "Go", action: #selector(go), input: UIKeyCommand.inputRightArrow, modifierFlags: .command, attributes: .hidden)
+        builder.insertChild(UIMenu(options: .displayInline, children: [item]), atEndOfMenu: .view)
+    }
+    @objc func go() {}
+}
+struct Menus: SwiftUI.Commands {
+    @FocusedValue(\.commands) private var commands
+    var body: some SwiftUI.Commands { CommandMenu("Crest") { Button("Run") { commands?.run() }.keyboardShortcut("j").disabled(commands == nil) } }
+}
+struct Request: Codable, Hashable { var id = UUID() }
+
 @main struct FocusApp: App {
-    var body: some Scene { WindowGroup { Row() } }
+    @UIApplicationDelegateAdaptor private var delegate: Delegate
+    var body: some Scene {
+        WindowGroup(for: Request.self) { $request in Row() } defaultValue: { Request() }.commands { Menus() }
+    }
 }
 
 struct Row: View {
@@ -44,7 +62,7 @@ struct Row: View {
     var body: some View {
         list
             .preferredColorScheme(variant == "I" || parts.contains("d") ? .dark : nil)
-            .when(parts.contains("s")) { $0.focusedSceneValue(\.commands, Commands { taps += 1 }) }
+            .when(parts.contains("s")) { $0.focusedSceneValue(\.commands, Runs { taps += 1 }) }
             .when(parts.contains("e")) { $0.sheet(isPresented: $sheet) { Text("Sheet") } }
             .task { while true { let r = responder(); if r != last { last = r; say("responder \(r)") }; try? await Task.sleep(for: .milliseconds(50)) } }
     }

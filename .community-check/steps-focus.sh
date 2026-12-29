@@ -8,7 +8,7 @@ keys() { osascript -e 'tell application "Simulator" to activate' -e 'delay 0.3' 
 [ -x ocr ] || swiftc -O -o ocr "$here/ocr.swift"
 if [ $kind = iPhone ]; then W=402; H=874; pt() { echo $((759+$1)) $((138+$2)); }; else W=820; H=1180; pt() { python3 -c "print(815+$1*.7627, 151+$2*.7627)"; }; fi
 tap() { for t in 1 2 3 4 5; do xcrun simctl io "$id" screenshot now.png >/dev/null 2>&1; f=$(./ocr now.png "$1"); [ -n "$f" ] && { ./pointer click $(pt $(echo $f | awk -v w=$W -v h=$H '{printf "%d %d", $1*w, $2*h}')); return; }; sleep 0.6; done; echo "MISSING $1"; }
-for v in X s m g r l d e b smgrlde; do echo "=== $kind $v"
+for v in X s smgrlde; do echo "=== $kind $v"
   SIMCTL_CHILD_VARIANT=$v xcrun simctl launch "$id" test.focus >/dev/null; sleep 4; ./ax "$sim" state >/dev/null
   p=$(./ax "$sim" find Row | head -1); ./pointer press $p 1100; sleep 1.5; [ $v = P ] || { tap Edit; sleep 1; }; tap Open; sleep 3.5; keys 'keystroke "zz"'
   xcrun simctl io "$id" screenshot "out/$kind-focus-$v.png" >/dev/null 2>&1; sleep 0.5; f=$(xcrun simctl get_app_container "$id" test.focus data)/Documents/log.txt; sed 's/^/SAY /' "$f"; rm -f "$f"; xcrun simctl terminate "$id" test.focus; sleep 1; done
