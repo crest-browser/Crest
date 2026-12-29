@@ -1036,6 +1036,41 @@ public sealed class WindowPromptTests {
         Assert.Equal([second], desk.Waiting(browser));
     }
 
+    /// A page can close itself while its Quick Window's Save dialog is open.
+    /// The question goes to a browser window, but the dialog still answers it,
+    /// unless its Space locked meanwhile. No other closed window answers it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASaveDialogAnswersAfterItsPageClosedItself(bool standalone) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var (frame, prompt) = (Guid.NewGuid(), Guid.NewGuid());
+        if (standalone) {
+            desk.App.Send(new CloseWindow(desk.Window));
+            desk.App.Send(new CloseWindow(desk.Other));
+        }
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, standalone ? null : desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Report(desk.Engine,
+            Destination(prompt, Transfer(ProfileOf(desk.App, desk.Workspace, desk.First), frame), "notes.txt"));
+        desk.App.Drain();
+        desk.App.Send(new ReleaseQuickWindowPage(frame, frame, Archives: false));
+        if (!standalone) Assert.Equal([prompt], desk.Waiting(desk.Window));
+
+        var path = HostFile("notes.txt");
+        var stranger = Guid.NewGuid();
+        Assert.Equal(new WindowNotOpen(stranger),
+            Refusal(desk.App, new AnswerWindowPrompt(stranger, new AnswerDownloadDestination(prompt, path))));
+        desk.App.Send(new SetSpaceAccess(desk.Workspace, desk.First, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Equal(new WindowNotOpen(frame),
+            Refusal(desk.App, new AnswerWindowPrompt(frame, new AnswerDownloadDestination(prompt, path))));
+        var unlocking = Guid.NewGuid();
+        desk.App.Send(new BeginUnlockingSpace(desk.Workspace, desk.First, unlocking));
+        desk.App.Send(new FinishUnlockingSpace(desk.First, unlocking, Authenticated: true));
+        desk.App.Send(new AnswerWindowPrompt(frame, new AnswerDownloadDestination(prompt, path)));
+        Assert.Equal(new SettleDownloadDestination(prompt, path), desk.Binding.Commands[^1]);
+    }
+
     /// A question a popup asks before its Quick Window has taken it moves to
     /// that window, and goes with the page once it is kept as a tab.
     [Fact]
