@@ -51,11 +51,8 @@ struct MobileLayoutHistoryButton: View {
     @ViewBuilder private func menu(
         _ direction: BrowserSidebarNavigationControl, _ port: BrowserSidebarNavigationPort
     ) -> some View {
-        BrowserNavigationHistoryMenu(
-            items: direction.history(port), emptyTitle: direction.emptyHistoryTitle,
-            action: { direction.navigateToItem(port, $0) }, showFullHistory: port.showHistory
-        )
-        .tint(.primary)
+        BrowserNavigationHistoryMenu(direction: direction, port: port)
+            .tint(.primary)
         MobileLayoutMenuEnding(context: context)
     }
 }

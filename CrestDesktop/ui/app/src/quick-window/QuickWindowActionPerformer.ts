@@ -212,6 +212,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
 
+    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
+
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}

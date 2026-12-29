@@ -8,15 +8,12 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
 
     static let back = BrowserSidebarNavigationControl(
         name: "back", systemImage: "chevron.backward", accessibilityLabel: "Back",
-        accessibilityIdentifier: "browser-back-control", command: .back, emptyHistoryTitle: "No Earlier Pages",
-        isAvailable: { $0.canGoBack() }, history: { $0.backHistory() }, navigate: { $0.goBack() },
-        navigateToItem: { $0.goBackToHistoryItem($1) })
+        accessibilityIdentifier: "browser-back-control", command: .back, menu: .back,
+        isAvailable: { $0.canGoBack() }, navigate: { $0.goBack() })
     static let forward = BrowserSidebarNavigationControl(
         name: "forward", systemImage: "chevron.forward", accessibilityLabel: "Forward",
-        accessibilityIdentifier: "browser-forward-control", command: .forward,
-        emptyHistoryTitle: "No Later Pages",
-        isAvailable: { $0.canGoForward() }, history: { $0.forwardHistory() }, navigate: { $0.goForward() },
-        navigateToItem: { $0.goForwardToHistoryItem($1) })
+        accessibilityIdentifier: "browser-forward-control", command: .forward, menu: .forward,
+        isAvailable: { $0.canGoForward() }, navigate: { $0.goForward() })
 
     let name: String
     let systemImage: String
@@ -27,18 +24,13 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     /// shows.
     let command: BrowserCommand
 
-    let emptyHistoryTitle: LocalizedStringResource
+    /// Which of the core's history menus lists the pages in this direction.
+    let menu: HistoryMenuDirection
 
     /// Whether there is anywhere to go in this direction.
     let isAvailable: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Bool
 
-    /// The pages in this direction, nearest first.
-    let history: @MainActor @Sendable (BrowserSidebarNavigationPort) -> [BrowserNavigationHistoryItem]
-
     let navigate: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Void
-
-    /// Jumps straight to one entry in this direction.
-    let navigateToItem: @MainActor @Sendable (BrowserSidebarNavigationPort, BrowserNavigationHistoryItem) -> Void
 
     // MARK: - Actions - Identity
 

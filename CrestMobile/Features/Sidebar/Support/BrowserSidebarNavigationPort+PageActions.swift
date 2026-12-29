@@ -5,23 +5,22 @@ extension BrowserSidebarNavigationPort {
     /// actions.
     ///
     /// The compact shell's page port serves the whole compact chrome, and the
-    /// strip is only one of its readers. This narrows it to the eleven questions the strip
+    /// strip is only one of its readers. This narrows it to the few questions the strip
     /// actually asks, so the shared strip never sees the rest.
     ///
     /// The actions are optional because the compact shell has no page at all
     /// between tabs. Absent, every question answers the way an empty strip
     /// needs it to.
-    init(pageActions: MobileSelectedPageActionPort?, showHistory: @escaping () -> Void) {
+    init(pageActions: MobileSelectedPageActionPort?, browser: BrowserStore, showHistory: @escaping () -> Void) {
         self.init(
             canGoBack: { pageActions?.canGoBack == true },
             canGoForward: { pageActions?.canGoForward == true },
-            backHistory: { pageActions?.backHistory ?? [] },
-            forwardHistory: { pageActions?.forwardHistory ?? [] },
+            historyMenu: { browser.historyMenu($0, of: pageActions?.activePage, in: browser.windowID) },
             goBack: { pageActions?.goBack() },
             goForward: { pageActions?.goForward() },
-            goBackToHistoryItem: { item in pageActions?.goBack(to: item) },
-            goForwardToHistoryItem: { item in
-                pageActions?.goForward(to: item)
+            goToHistoryEntry: { entry in
+                guard pageActions?.activePage?.corePage.id == entry.pageID else { return }
+                browser.goToHistoryEntry(entry, in: browser.windowID)
             },
             showHistory: showHistory,
             isLoading: { pageActions?.activePage?.live.isLoading == true },

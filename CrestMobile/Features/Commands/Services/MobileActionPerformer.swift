@@ -159,6 +159,17 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.model.openSettings()
     }
 
+    // MARK: - Actions - Library
+
+    func showRestoredTab(_ value: ShowRestoredTab) {
+        guard browser.selectedSpaceID == value.spaceID else { return }
+        content?.selectTab(value.tabID)
+    }
+
+    func openDownload(_ id: UUID, in destination: DownloadDestination) {
+        pages.openDownload(id, in: destination)
+    }
+
     // MARK: - Actions - Page
 
     /// Shows the tab again, whose page comes back at where it was.

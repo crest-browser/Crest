@@ -47,7 +47,7 @@ struct BrowserQuickWindowToolbar: View {
 
     private var port: BrowserSidebarNavigationPort {
         BrowserSidebarNavigationPort(
-            page: { [model] in model.page },
+            page: { [model] in model.page }, browser: model.browser, windowID: nil,
             recordActivity: { [model] in model.recordUserActivity() },
             showHistory: showHistory
         )

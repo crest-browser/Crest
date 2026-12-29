@@ -79,7 +79,9 @@ struct MobileLayoutPieceContext {
     }
 
     var navigationPort: BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(pageActions: pageActions) { [openLibraryList] in openLibraryList(.history) }
+        BrowserSidebarNavigationPort(pageActions: pageActions, browser: browser) { [openLibraryList] in
+            openLibraryList(.history)
+        }
     }
 
     /// The end of the window's top edge that holds its own buttons, which the

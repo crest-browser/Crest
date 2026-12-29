@@ -59,14 +59,6 @@ struct MobileSelectedPageActionPort {
         activePage?.live.canGoForward == true
     }
 
-    var backHistory: [BrowserNavigationHistoryItem] {
-        activePage?.backHistory ?? []
-    }
-
-    var forwardHistory: [BrowserNavigationHistoryItem] {
-        activePage?.forwardHistory ?? []
-    }
-
     var blockedPopupNotice: BrowserBlockedPopupNotice? {
         activePage?.blockedPopupNotice
     }
@@ -81,14 +73,6 @@ struct MobileSelectedPageActionPort {
 
     func goForward() {
         activePage?.goForward()
-    }
-
-    func goBack(to item: BrowserNavigationHistoryItem) {
-        activePage?.goToHistory(item)
-    }
-
-    func goForward(to item: BrowserNavigationHistoryItem) {
-        activePage?.goToHistory(item)
     }
 
     func reloadOrStop() {

@@ -192,6 +192,20 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         if browser.showsSpaceManager { browser.presentSpaceManager(false) }
     }
 
+    // MARK: - Actions - Library
+
+    func showRestoredTab(_ value: ShowRestoredTab) {
+        guard browser.selectedSpaceID == value.spaceID else { return }
+        browser.selectTab(value.tabID)
+        pages.select()
+    }
+
+    func openDownload(_ id: UUID, in destination: DownloadDestination) {
+        guard let download = pages.downloadCenter.item(id), download.phase.isComplete, let url = download.destinationURL
+        else { return }
+        destination.send(url, to: BrowserWorkspaceFileOpener())
+    }
+
     // MARK: - Actions - Page
 
     /// Shows the tab again, whose page comes back at where it was.

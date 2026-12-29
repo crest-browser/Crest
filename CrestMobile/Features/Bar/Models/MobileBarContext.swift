@@ -68,7 +68,7 @@ struct MobileBarContext {
 
     /// The history the shown page walks.
     var historyPort: BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(pageActions: pageActions, showHistory: { run(showHistory) })
+        BrowserSidebarNavigationPort(pageActions: pageActions, browser: browser, showHistory: { run(showHistory) })
     }
 
     /// Opens the tab list from the address, or nil where a button on screen
