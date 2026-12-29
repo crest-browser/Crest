@@ -61,7 +61,15 @@ struct BrowserSavedAddressEditPopover: ViewModifier {
 private struct BrowserSavedAddressField: View {
     // MARK: - Static Variables
 
-    private static let width: CGFloat = 320
+    /// A popover beside a tab on iPhone has less room than one on the Mac.
+    #if os(macOS)
+        private static let width: CGFloat = 320
+    #else
+        private static let width: CGFloat = 260
+    #endif
+
+    private static let focusAttempts = 10
+    private static let focusInterval = Duration.milliseconds(100)
 
     // MARK: - Variables
 
@@ -115,10 +123,19 @@ private struct BrowserSavedAddressField: View {
         }
         .frame(width: Self.width)
         .padding(CrestSpacing.medium)
-        .onAppear {
-            // The field joins the popover's window on the next pass, which
-            // is when it can take the focus.
-            Task { @MainActor in isFocused = true }
+        .task { await takeFocus() }
+    }
+
+    // MARK: - Actions - Focus
+
+    /// The field can take the focus once it has joined the popover's window,
+    /// and on iPhone and iPad once the menu that opened the popover is gone, so
+    /// it asks until it has it.
+    private func takeFocus() async {
+        for _ in 0..<Self.focusAttempts where !isFocused {
+            await Task.yield()
+            isFocused = true
+            do { try await Task.sleep(for: Self.focusInterval) } catch { return }
         }
     }
 
