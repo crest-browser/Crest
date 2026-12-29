@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-sidebar-tabs-drag",
+      "category": "fixed",
+      "message": "Tabs in the sidebar can be dragged again after using a page, and also by their site's icon.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
