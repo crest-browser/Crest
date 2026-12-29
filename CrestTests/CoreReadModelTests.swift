@@ -211,7 +211,7 @@ final class CoreReadModelTests: XCTestCase {
             readers[name] = {
                 _ = space.tabs.model(id)?.value
                 _ = state.favicons.icon(of: id)
-                _ = window.shownTabIDs.contains(id)
+                _ = window.showsTab(id, in: space.id)
             }
         }
 
