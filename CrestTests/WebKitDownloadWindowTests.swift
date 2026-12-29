@@ -56,7 +56,11 @@ final class WebKitDownloadWindowTests: XCTestCase {
             DecideSitePermission(
                 spaceID: try XCTUnwrap(store.shownSpace?.id), origin: try XCTUnwrap(SiteOrigin(url: start)),
                 permission: .automaticDownloads, detail: nil, decision: .denyPersistently))
-        try await run("window.open('').location.href = '\(file)?blocked';", in: page)
+        // WebKit counts what a script does within a second of a click as the
+        // person's own, so the file waits longer than that.
+        try await run(
+            "const blocked = window.open(''); setTimeout(() => blocked.location.href = '\(file)?blocked', 1500);",
+            in: page)
         try await waitUntil("the site's choice to stop the file") {
             store.core.state.downloads.contains { $0.phase == .blockedAutomaticDownload }
         }
