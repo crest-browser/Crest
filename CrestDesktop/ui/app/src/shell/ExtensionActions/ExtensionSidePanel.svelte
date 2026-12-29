@@ -80,7 +80,10 @@
         inset: 0;
     }
 
+    /* The panel stands on Crest's paper, so its button takes the paper's ink, not the Space's. */
     .extension-side-panel {
+        --fg: var(--crest-display-ink);
+        --fg-secondary: var(--crest-secondary-ink);
         position: relative;
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
