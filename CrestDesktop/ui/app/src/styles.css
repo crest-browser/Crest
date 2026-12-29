@@ -4283,6 +4283,13 @@ embed.page-frame {
     visibility: visible;
 }
 
+/* Find stands in the frame's own corner, over the page it searches. */
+.page-fullscreen .page-card:has(.page-frame-fullscreen) > .find-bar {
+    position: fixed;
+    visibility: visible;
+    -webkit-app-region: no-drag;
+}
+
 /* A question dims the whole frame the page fills, not the page area it stands in. */
 .page-fullscreen .page-row-overlay .sheet-backdrop {
     position: fixed;
