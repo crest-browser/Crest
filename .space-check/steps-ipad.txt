@@ -1,3 +1,1 @@
-fit launch=CREST_SHOWCASE_SESSION,CREST_TEST_SPACES:14;shot=start;dump=start;drag=space-switcher-picker,-0.25;wait=1;shot=dragged;tap=Space 12;wait=2;shot=picked
-fixed launch=CREST_SHOWCASE_SESSION,CREST_TEST_SPACES:14,CREST_TEST_FIXED;shot=start;drag=space-switcher-picker,-0.25;wait=1;shot=dragged
-few launch=CREST_SHOWCASE_SESSION,CREST_TEST_SPACES:5;shot=start
+swipe launch=CREST_SHOWCASE_SESSION,CREST_TEST_SPACES:14;shot=start;drag=space-switcher-picker,-0.25;shot=dragged;drag=space-switcher-picker,-0.25;shot=dragged2

@@ -11,20 +11,22 @@ shot() { screencapture -x -R20,40,1100,700 "$1.png"; sips -s format jpeg -s form
   screencapture -x -R20,655,330,85 c.png; sips -s format jpeg -s formatOptions 85 c.png --out c.jpg >/dev/null; echo "SHOT $VERSION-$name-$1 $(base64 -i c.jpg | tr -d '\n')"; }
 spaces() { grep -E "AXButton\|\|?(Work|Personal|Space [0-9]+)\|" dump.txt | tail -${1:-12}; }
 pick() { at=$(./ax "$pid" find "$1" | tail -1); echo "pick $1 $at"; ./pointer click $at; sleep 2; ./pointer move 700 300; }
-launch fixed 9 fixed; FULL=1 shot start; spaces
+[ "$VERSION" = before ] && exit 0
+strip() { screencapture -x -R60,690,215,52 c.png; sips -s format jpeg -s formatOptions 85 c.png --out c.jpg >/dev/null; echo "SHOT $VERSION-$name-$1 $(base64 -i c.jpg | tr -d '\n')"; }
+cat > style.swift <<'S'
+import AppKit
+print("scroller style", NSScroller.preferredScrollerStyle == .legacy ? "always (legacy)" : "overlay")
+S
+swiftc -o style style.swift
 PX=150; PY=700
-./pointer tick $PX $PY -1 3; sleep 1; shot tick; ./ax "$pid" dump > dump.txt; spaces
-./pointer tick $PX $PY -3 12; sleep 1; shot tick-end; ./pointer tick $PX $PY 3 14; sleep 1; shot tick-back
-./pointer swipe $PX $PY -12 8; sleep 1; shot swipe
-osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set frontmost to true"
-for n in 1 2 3 4; do osascript -e 'tell application "System Events" to key code 124 using {command down, option down}'; sleep 1.5; done; shot next4
-for n in 1 2 3 4; do osascript -e 'tell application "System Events" to key code 124 using {command down, option down}'; sleep 1.5; done; shot next8
-osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set size of window 1 to {800, 700}"; sleep 2; shot narrow
-launch fit 7; shot start; launch many 14; FULL=1 shot start
-ARGS="-AppleTextDirection YES -NSForceRightToLeftWritingDirection YES" launch rtl 9 fixed; FULL=1 shot start
-if [ "$VERSION" = after ]; then
-  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
-  defaults write com.apple.universalaccess reduceTransparency -bool true || true; defaults write com.apple.universalaccess increaseContrast -bool true || true
-  launch access 9 fixed; FULL=1 shot start
-fi
+for mode in Always WhenScrolling; do
+  defaults write -g AppleShowScrollBars -string $mode; sleep 1; ./style
+  launch "bars-$mode" 9 fixed; FULL=1 shot start; echo "scroll bars in the switcher: $(grep -A40 'space-switcher-picker' dump.txt | grep -c AXScrollBar), in the window: $(grep -c AXScrollBar dump.txt)"
+  grep -B3 -A3 AXScrollBar dump.txt | head -30
+  for k in 1 2 3 4 5 6; do ./pointer swipe $PX $PY -8 12 & sleep 0.15; strip "during$k"; wait $!; done
+  sleep 2; strip after; ./pointer swipe $PX $PY 12 40; sleep 1; ./pointer tick $PX $PY -1 2 & sleep 0.2; strip tick; wait $!
+done
+# Carry a Space to another place while the lane is scrolled.
+./pointer swipe $PX $PY 12 40; ./pointer swipe $PX $PY -8 12; sleep 1; ./ax "$pid" dump > dump.txt; spaces 9; strip lift-before
+./pointer carry 230 716 110 716 & sleep 1.6; strip lifted; wait $!; sleep 2; strip lift-after; ./ax "$pid" dump > dump.txt; spaces 9
 kill "$pid"; exit 0
