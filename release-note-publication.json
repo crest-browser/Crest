@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "reload-after-stopped-first-load",
+    "development": "older-version-copy-memory",
     "nightly": "reopened-tabs-no-visits"
   }
 }
