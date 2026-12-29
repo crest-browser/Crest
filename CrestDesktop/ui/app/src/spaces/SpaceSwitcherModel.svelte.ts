@@ -451,8 +451,9 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
      * Scrolls the lane sideways by a mouse wheel's ticks, as the Mac's
      * `BrowserLayoutSidewaysWheel` does: a wheel with no sideways axis reaches
      * the Spaces past the lane's ends. A lane whose Spaces all fit lets every
-     * tick go on, and one with a crest lifted keeps still. A notch glides, and
-     * a touchpad's own small steps move the lane at once.
+     * tick go on, and one with a crest lifted keeps still. A notch glides, until
+     * a press takes the Space under it, and a touchpad's own small steps move
+     * the lane at once.
      */
     public wheel(): Attachment<HTMLElement> {
         return (lane) => {
@@ -466,9 +467,12 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
                 if (SpaceSwipe.isPrecise(event)) lane.scrollLeft += event.deltaY;
                 else glide.turn(event.deltaY);
             };
+            const press = (): void => glide.stop();
             lane.addEventListener("wheel", listener, { passive: false });
+            lane.addEventListener("pointerdown", press, true);
             return () => {
                 lane.removeEventListener("wheel", listener);
+                lane.removeEventListener("pointerdown", press, true);
                 glide.stop();
             };
         };
