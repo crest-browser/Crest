@@ -180,6 +180,34 @@ public sealed class LibraryTests {
         Assert.Equal(StoredParts(directory)[part], StoredParts(directory.File)[part]);
     }
 
+    /// The library's own files hold nothing the person removed either, logs
+    /// included, while the app runs on.
+    [Fact]
+    public void WhatThePersonRemovesLeavesTheLibrarysLogs() {
+        using var directory = new StorageDirectory();
+        InstalledFile(directory);
+        using var app = Launch(directory);
+        var (workspace, _) = TestWorkspaces.OpenStored(app);
+        var space = app.Workspace(workspace).Current.Spaces[0];
+        string address = space.History[0].Url;
+        Assert.True(Holds(LibraryFile.History));
+        app.Send(new RemoveHistoryAddress(workspace, space.Id, address));
+        app.StoredSync!.Flush();
+        Assert.True(SpinWait.SpinUntil(() => app.Query(new PendingSave()).Revision is null, TimeSpan.FromSeconds(10)));
+
+        app.Send(new LeaveLibrary());
+
+        Assert.False(Holds(LibraryFile.History));
+        Assert.All(LibraryFile.All, file => Assert.Equal(0, new FileInfo(directory.InLibrary(file) + SessionStorage.WalSuffix).Length));
+
+        bool Holds(LibraryFile file) => new[] { "", SessionStorage.WalSuffix }.Any(suffix => {
+            using var stored = new FileStream(directory.InLibrary(file) + suffix, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var bytes = new MemoryStream();
+            stored.CopyTo(bytes);
+            return bytes.ToArray().AsSpan().IndexOf(Encoding.UTF8.GetBytes(address)) >= 0;
+        });
+    }
+
     [Fact]
     public void WhatAnOlderVersionChangedComesBackBesideWhatChangedHere() {
         using var directory = new StorageDirectory();

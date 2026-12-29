@@ -95,6 +95,8 @@ internal sealed partial class SessionStorage {
                     RequireOpen();
                     StampOlderCopy(stamp with { Owed = forgetting != forgettingSaves });
                     copiedDevice = device;
+                    // What the copy dropped leaves the library's logs too.
+                    library.EmptyLogs();
                 }
                 return true;
             } catch (Exception) {
