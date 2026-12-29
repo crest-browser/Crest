@@ -228,8 +228,11 @@ final class WebKitEngineBinding: EngineBinding {
     // MARK: - Actions - Offered pages
 
     /// Offers the core `popup`, the page WebKit made for `opener`'s document
-    /// to load `request`, as `PageOffered` from its opener, and answers the
-    /// page the core adopted it as, or nil when the core refused it. The core
+    /// to load `request`, as `PageOffered` from its opener, and answers the web
+    /// view WebKit loads it in: the page's the core adopted it as, or nil when
+    /// the core refused it. A window with no address that the core gave no
+    /// place may still be about to download a file, so it waits for that out
+    /// of sight (see `WebKitDownloadWindow`). The core
     /// decides where the page shows, and it runs on WebKit, its opener's
     /// engine; one the core keeps in the opener instead, as a Quick Window or
     /// Peek keeps what it opens, loads `request` there. A window asked for
@@ -242,7 +245,7 @@ final class WebKitEngineBinding: EngineBinding {
     /// navigations, before WebKit starts the first one.
     func offer(
         _ popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest, foreground: Bool
-    ) -> WebKitEnginePage? {
+    ) -> WKWebView? {
         guard let engines else { return nil }
         let offerID = UUID()
         let source = engines.core.state.pages[opener.id]
@@ -262,13 +265,16 @@ final class WebKitEngineBinding: EngineBinding {
                 offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: window,
                 url: url, foreground: foreground, placesAsNewTab: false))
         guard let page = adoptedOffers.removeValue(forKey: offerID) else {
+            if url == "about:blank", window == nil, let space, !space.isLocked {
+                return downloads.openWindow(popup, from: opener)
+            }
             DiagnosticLog.popups.notice(
                 "The core gave the window page \(opener.id) asked for no page of its own "
                     + "(window: \(popup.wantsWindow))")
             return nil
         }
         engines.core.drain()
-        return page
+        return page.webView
     }
 
     // MARK: - Actions - Pages

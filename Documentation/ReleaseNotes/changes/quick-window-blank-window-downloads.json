@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-blank-window-downloads",
+      "category": "fixed",
+      "message": "Download buttons that open an empty window first now download their file from a Quick Window or a Peek in pages that run on WebKit. Thanks to Jordan Arnold (@Jordanarnold)."
+    }
+  ]
+}
