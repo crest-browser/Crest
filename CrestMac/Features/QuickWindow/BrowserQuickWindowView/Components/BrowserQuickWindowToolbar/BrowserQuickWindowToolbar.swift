@@ -50,6 +50,7 @@ struct BrowserQuickWindowToolbar: View {
         BrowserSidebarNavigationPort(
             page: { [model] in model.page },
             commands: { [model, chrome, windows] in model.commands(chrome: chrome, windows: windows) },
+            browser: model.browser, windowID: nil,
             recordActivity: { [model] in model.recordUserActivity() },
             showHistory: showHistory
         )

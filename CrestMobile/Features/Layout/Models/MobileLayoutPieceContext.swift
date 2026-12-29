@@ -79,7 +79,7 @@ struct MobileLayoutPieceContext {
     }
 
     func navigationPort(running commands: MobileCommandActions?) -> BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(commands: commands) { [openLibraryList] in
+        BrowserSidebarNavigationPort(commands: commands, browser: browser) { [openLibraryList] in
             openLibraryList(.history)
         }
     }

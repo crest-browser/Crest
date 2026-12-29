@@ -123,7 +123,11 @@ export abstract class BootHost {
     }
 
     /** Opens the window’s Start Page if the core permits it. */
-    protected async showStartPage(core: CrestCore, workspaceId: string): Promise<void> {
+    protected async showStartPage(
+        core: CrestCore,
+        workspaceId: string,
+        { outsideSplits = false }: { outsideSplits?: boolean } = {},
+    ): Promise<void> {
         const { windowId } = this;
         const spaceId = core.state.windows.get(windowId)?.shownSpaceId;
         if (!spaceId) return;
@@ -134,7 +138,7 @@ export abstract class BootHost {
                     windowId,
                     spaceId,
                     tabId: crypto.randomUUID(),
-                    outsideSplits: false,
+                    outsideSplits,
                     placesAsNewTab: false,
                 }),
             )

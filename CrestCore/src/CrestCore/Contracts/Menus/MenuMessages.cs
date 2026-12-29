@@ -27,7 +27,8 @@ public sealed record AppMenuReading(AppMenuAction Action, bool CanChoose);
 [ContractUnion(HasVisitor = true)]
 public abstract record MenuRow;
 
-/// An actionable menu row that performs `Choice` when selected.
+/// An actionable menu row that performs `Choice` when selected. `Hint` says
+/// more where the pointer rests on the row, such as a page's whole address.
 public sealed record MenuActionRow(
     MenuTitle Title,
     MenuIcon Icon,
@@ -35,7 +36,8 @@ public sealed record MenuActionRow(
     bool IsEnabled = true,
     bool IsDestructive = false,
     KeyCombination? Keys = null,
-    bool IsOptionAlternate = false) : MenuRow;
+    bool IsOptionAlternate = false,
+    string? Hint = null) : MenuRow;
 
 /// A checkable menu row whose state is `IsChecked` and that performs `Choice`
 /// when toggled.

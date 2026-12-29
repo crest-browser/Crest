@@ -290,7 +290,7 @@ public sealed class LibraryTests {
             app.Send(new BeginReopeningPages());
         }
 
-        using (var copy = SqliteConnection.OpenStored(directory.File)) Assert.False(copy.ReadDevice(WindowButtonsRule.Caption).ReopeningPages);
+        using (var copy = SqliteConnection.OpenStored(directory.File)) Assert.Equal(0, copy.ReadDevice(WindowButtonsRule.Caption).EarlyEnds);
         using var again = Launch(directory);
         Assert.True(again.Query(new LaunchWindows(LaunchEnvironment.Installed)).QuitWhileReopening);
     }

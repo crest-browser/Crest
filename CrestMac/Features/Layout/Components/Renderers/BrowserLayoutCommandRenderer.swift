@@ -186,9 +186,11 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         let showHistory = { model.chrome.presentUtility(.history) }
         guard pages.peekPage == nil else {
             return BrowserSidebarNavigationPort(
-                page: { pages.peekPage }, commands: { commands }, showHistory: showHistory)
+                page: { pages.peekPage }, commands: { commands }, browser: model.browser,
+                windowID: model.browser.windowID, showHistory: showHistory)
         }
-        return BrowserSidebarNavigationPort(pages: pages, commands: commands, showHistory: showHistory)
+        return BrowserSidebarNavigationPort(
+            pages: pages, commands: commands, browser: model.browser, showHistory: showHistory)
     }
 
     private var metrics: BrowserSidebarNavigationControlMetrics {

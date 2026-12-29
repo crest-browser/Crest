@@ -387,15 +387,10 @@ extension BrowserPageOwner {
 extension BrowserPageOwner {
     var canGoBack: Bool { activePage?.live.canGoBack == true }
     var canGoForward: Bool { activePage?.live.canGoForward == true }
-    var backHistory: [BrowserNavigationHistoryItem] { activePage?.backHistory ?? [] }
-    var forwardHistory: [BrowserNavigationHistoryItem] { activePage?.forwardHistory ?? [] }
 
     var pageZoomLabel: String {
         (activePage?.pageZoom ?? 1).pageZoomPercentage
     }
-
-    func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
-    func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
 
     /// Gives every page the host keeps the new default zoom.
     func defaultPageZoomDidChange(to zoom: CGFloat) {

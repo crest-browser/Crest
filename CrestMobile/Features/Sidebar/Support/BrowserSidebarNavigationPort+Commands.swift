@@ -7,16 +7,17 @@ extension BrowserSidebarNavigationPort {
     ///
     /// The page is optional because the compact shell has none at all between
     /// tabs. Absent, every question answers the way an empty strip needs it to.
-    init(commands: MobileCommandActions?, showHistory: @escaping () -> Void) {
+    init(commands: MobileCommandActions?, browser: BrowserStore, showHistory: @escaping () -> Void) {
         let page: () -> MobileBrowserPage? = { commands?.content?.commandPage }
         self.init(
             canGoBack: { page()?.live.canGoBack == true },
             canGoForward: { page()?.live.canGoForward == true },
-            backHistory: { page()?.backHistory ?? [] },
-            forwardHistory: { page()?.forwardHistory ?? [] },
+            historyMenu: { browser.historyMenu($0, of: page(), in: browser.windowID) },
             perform: { commands?.perform($0) },
-            goBackToHistoryItem: { page()?.goToHistory($0) },
-            goForwardToHistoryItem: { page()?.goToHistory($0) },
+            goToHistoryEntry: { entry in
+                guard page()?.corePage.id == entry.pageID else { return }
+                browser.goToHistoryEntry(entry, in: browser.windowID)
+            },
             showHistory: showHistory,
             isLoading: { page()?.live.isLoading == true },
             // A Start Page is a page of its own with nothing to load again.

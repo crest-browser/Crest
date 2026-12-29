@@ -14,6 +14,8 @@ protocol ApplePlatformActionPerformer: AnyObject, PlatformActionPerformer {
 
     /// The loaded page the core calls `id`, while the place shows it.
     func page(_ id: UUID) -> BrowserPlatformPage?
+    /// Hands the finished file of the download `id` to `destination`.
+    func openDownload(_ id: UUID, in destination: DownloadDestination)
     /// Says `notice` where the person asked.
     func show(_ notice: BrowserNotice)
 }
@@ -110,6 +112,16 @@ extension ApplePlatformActionPerformer {
     }
 }
 
+// MARK: - Actions - Downloads
+
+extension ApplePlatformActionPerformer {
+    func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles) { openDownload(value.downloadID, in: .files) }
+    func beginDownloadShare(_ value: BeginDownloadShare) { openDownload(value.downloadID, in: .share) }
+    func openDownloadFile(_ value: OpenDownloadFile) { openDownload(value.downloadID, in: .open) }
+    func revealDownloadInFolder(_ value: RevealDownloadInFolder) { openDownload(value.downloadID, in: .revealInFinder) }
+    func showDownloadPreview(_ value: ShowDownloadPreview) { openDownload(value.downloadID, in: .quickLook) }
+}
+
 // MARK: - Actions - Picking
 
 extension ApplePlatformActionPerformer {
@@ -147,6 +159,8 @@ extension ApplePlatformActionPerformer {
     /// in.
     func beginSpaceRename(_ value: BeginSpaceRename) {}
     func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
+    /// `BrowserLibraryRowMenu` filters the list it is in.
+    func chooseUtilityFilter(_ value: ChooseUtilityFilter) {}
 }
 
 // MARK: - Actions - What the window's own parts follow
@@ -174,18 +188,14 @@ extension ApplePlatformActionPerformer {
 // for these. Windows and Linux show those; the Mac, iPhone and iPad draw
 // their own, which do the work where they are.
 extension ApplePlatformActionPerformer {
-    func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles) { neverAsked(value) }
-    func beginDownloadShare(_ value: BeginDownloadShare) { neverAsked(value) }
     func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) { neverAsked(value) }
     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
-    func chooseUtilityFilter(_ value: ChooseUtilityFilter) { neverAsked(value) }
     func confirmDeleteSpace(_ value: ConfirmDeleteSpace) { neverAsked(value) }
     func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) { neverAsked(value) }
     func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) { neverAsked(value) }
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension) { neverAsked(value) }
     func confirmSeparateSpace(_ value: ConfirmSeparateSpace) { neverAsked(value) }
     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
-    func openDownloadFile(_ value: OpenDownloadFile) { neverAsked(value) }
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
     func openLinkInPeek(_ value: OpenLinkInPeek) { neverAsked(value) }
@@ -195,12 +205,10 @@ extension ApplePlatformActionPerformer {
     func presentSetup(_ value: PresentSetup) { neverAsked(value) }
     func promotePeekToSpace(_ value: PromotePeekToSpace) { neverAsked(value) }
     func refreshExtensionActions(_ value: RefreshExtensionActions) { neverAsked(value) }
-    func revealDownloadInFolder(_ value: RevealDownloadInFolder) { neverAsked(value) }
     func savePortraitCapture(_ value: SavePortraitCapture) { neverAsked(value) }
     func selectDeveloperViewport(_ value: SelectDeveloperViewport) { neverAsked(value) }
     func showAbout(_ value: ShowAbout) { neverAsked(value) }
     func showArtworkCredits(_ value: ShowArtworkCredits) { neverAsked(value) }
-    func showDownloadPreview(_ value: ShowDownloadPreview) { neverAsked(value) }
     func showWebInspectorPanel(_ value: ShowWebInspectorPanel) { neverAsked(value) }
     func translateHostPage(_ value: TranslateHostPage) { neverAsked(value) }
     func verifySpaceProtection(_ value: VerifySpaceProtection) { neverAsked(value) }

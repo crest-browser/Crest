@@ -113,7 +113,7 @@ internal sealed partial class Device {
         agents = records.Agents;
         keptSetupDraft = platform.KeepsSetupDraft ? records.SetupDraft : null;
         setupCompleted = records.SetupCompleted;
-        reopeningPages = quitWhileReopening = records.ReopeningPages;
+        earlyEnds = previousEarlyEnds = records.EarlyEnds;
         loadedTabs = records.LoadedTabs;
         launchedRelease = records.LaunchedRelease;
         saidNotices.UnionWith(records.SaidNotices);
@@ -394,7 +394,7 @@ internal sealed partial class Device {
         PaletteMemories = paletteMemories,
         SearchCatalog = searchCatalog,
         Agents = agents,
-        ReopeningPages = reopeningPages,
+        EarlyEnds = earlyEnds,
         LoadedTabs = loadedTabs,
         LaunchedRelease = launchedRelease,
         SaidNotices = new HashSet<ToastNotice>(saidNotices),

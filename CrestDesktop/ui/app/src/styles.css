@@ -827,12 +827,14 @@ button {
 }
 
 /* A Peek, as the Mac's pointer arrangement draws it: the page area dimmed,
-   and over it, 24 in, the action bar above the card. */
+   and over it, 24 in, the action bar above the card. Under a top bar that
+   hides it stands clear of the room the bar takes when it comes out. */
 .peek-layer {
     position: relative;
     min-width: 0;
     min-height: 0;
     --peek-margin: var(--crest-space-extraExtraLarge);
+    --peek-top: max(var(--peek-margin), calc(var(--hiding-bar-cover, 0px) + var(--crest-space-medium)));
     --peek-control-height: var(--crest-layout-peek-control-height);
     --peek-gap: var(--crest-layout-peek-control-gap);
     --peek-glass: var(--crest-material-glass);
@@ -861,11 +863,13 @@ button {
 
 .peek-stack {
     position: absolute;
-    inset: calc(
-            var(--peek-margin) + (100% - 2 * var(--peek-margin) - var(--peek-control-height) - var(--peek-gap)) *
-                (1 - var(--peek-share, 1)) / 2
-        )
-        calc(var(--peek-margin) + (100% - 2 * var(--peek-margin)) * (1 - var(--peek-share, 1)) / 2);
+    --peek-spare: calc(
+        (100% - var(--peek-top) - var(--peek-margin) - var(--peek-control-height) - var(--peek-gap)) *
+            (1 - var(--peek-share, 1)) / 2
+    );
+    inset: calc(var(--peek-top) + var(--peek-spare))
+        calc(var(--peek-margin) + (100% - 2 * var(--peek-margin)) * (1 - var(--peek-share, 1)) / 2)
+        calc(var(--peek-margin) + var(--peek-spare));
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -4120,6 +4124,10 @@ button.site-control-row:disabled {
     border-radius: var(--page-inner-corner, var(--page-corner));
     overflow: hidden;
     isolation: isolate;
+}
+
+.page-card,
+.page-edge {
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
      outer line, past the seam, and a light shadow beneath it. */
     outline: 0.5px solid rgb(0 0 0 / 0.12);
@@ -4128,16 +4136,16 @@ button.site-control-row:disabled {
     transition: outline-color 100ms ease-in-out;
 }
 
-.browser-window.borderless .page-card {
+.browser-window.borderless :is(.page-card, .page-edge) {
     box-shadow: none;
 }
 
-.browser-window.borderless .page-columns:not(.several) .page-card {
+.browser-window.borderless :is(.page-columns:not(.several) .page-card, .page-edge:not(.several)) {
     outline: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    .browser-window .page-card,
+    .browser-window :is(.page-card, .page-edge),
     .sidebar-card-shadow {
         box-shadow: none;
     }
@@ -4150,12 +4158,14 @@ button.site-control-row:disabled {
 /* In a Split View the card the window's chrome speaks for wears a 2-point
    ring in the Space's colour on that outer line, over the seam, as the Mac's
    BrowserSplitCardFocusIndicator does. */
-.page-columns.several > .page-column > .page-card {
+.page-columns.several > .page-column > .page-card,
+.page-edge.several {
     outline: 2px solid transparent;
     outline-offset: -0.5px;
 }
 
-.page-columns.several > .page-column.focused > .page-card {
+.page-columns.several > .page-column.focused > .page-card,
+.page-edge.several.focused {
     outline-color: var(--split-accent);
 }
 

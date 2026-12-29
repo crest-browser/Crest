@@ -233,6 +233,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ExcludeWebsite = new(name: "excludeWebsite", text: "Exclude %@");
     public static readonly MenuLabel RemoveHistoryEntry = new(name: "removeHistoryEntry", text: "Remove from History");
     public static readonly MenuLabel RemoveArchivedTab = new(name: "removeArchivedTab", text: "Remove from Archive");
+    public static readonly MenuLabel RestoreSyncedTabs = new(name: "restoreSyncedTabs", text: "Restore All %lld Tabs from This Sync");
 
     public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
 
@@ -305,7 +306,7 @@ public sealed class MenuLabel {
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
         Select, SelectTabs, Save, Group, Move, Archive, More,
         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
-        StartSelectingTabs
+        StartSelectingTabs, RestoreSyncedTabs
     ];
 
     #endregion

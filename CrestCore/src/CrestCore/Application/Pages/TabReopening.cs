@@ -51,8 +51,9 @@ internal sealed class TabReopening {
     private bool begun;
     private bool settled;
 
-    /// Whether this launch leaves every tab unloaded because the previous one
-    /// ended while it reopened its pages, on a platform that doesn't ask.
+    /// Whether this launch loads no tab but the one each window shows, because
+    /// the previous one ended while it reopened its pages, on a platform that
+    /// doesn't ask.
     internal bool HoldsBack => device.QuitWhileReopening && !device.Platform.Tabs.AsksToReopenPages;
 
     #endregion

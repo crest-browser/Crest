@@ -68,7 +68,7 @@ struct MobileBarContext {
 
     /// The history and the loading of the page the window's `commands` act on.
     func navigationPort(running commands: MobileCommandActions?) -> BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(commands: commands, showHistory: { run(showHistory) })
+        BrowserSidebarNavigationPort(commands: commands, browser: browser, showHistory: { run(showHistory) })
     }
 
     /// Opens the tab list from the address, or nil where a button on screen

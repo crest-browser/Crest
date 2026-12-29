@@ -51,9 +51,10 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// Whether agents may use Crest, and what the person allowed them.
     public AgentPreferences Agents { get; init; } = AgentPreferences.Off;
 
-    /// A launch is reopening its windows' pages, which it does until they
-    /// settle or the person agrees to quit.
-    public bool ReopeningPages { get; init; }
+    /// How many launches in a row ended while they reopened their windows'
+    /// pages, counting one that reopens them now until they settle or the
+    /// person agrees to quit.
+    public int EarlyEnds { get; init; }
 
     /// The tabs loaded now, or still to load again since the launch.
     public IReadOnlyList<LoadedTab> LoadedTabs { get; init; } = [];

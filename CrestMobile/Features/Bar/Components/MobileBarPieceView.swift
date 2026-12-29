@@ -80,13 +80,8 @@ struct MobileBarPieceView: View {
                 Button(piece.title, systemImage: piece.symbol) { direction.navigate(port) }
                     .disabled(!direction.isAvailable(port) && !isArranging)
                     .contextMenu {
-                        BrowserNavigationHistoryMenu(
-                            items: direction.history(port),
-                            emptyTitle: direction.emptyHistoryTitle,
-                            action: { direction.navigateToItem(port, $0) },
-                            showFullHistory: port.showHistory
-                        )
-                        .tint(.primary)
+                        BrowserNavigationHistoryMenu(direction: direction, port: port)
+                            .tint(.primary)
                     }
                     .accessibilityIdentifier(direction.accessibilityIdentifier)
             }

@@ -276,7 +276,7 @@ export class ShellBootHost extends BootHost {
 
     public async windowOpened(core: CrestCore, workspaceId: string): Promise<void> {
         if (this.savesWindow) await this.shell.browserReady();
-        if (this.launches) await this.presentLaunchChoice(core, workspaceId);
+        if (this.savesWindow) await this.presentLaunchChoice(core, workspaceId);
         // Private browsing opens on a Start Page, as the Mac's private window does.
         if (this.role.startsOnStartPage && !core.state.windows.get(this.windowId)?.shownTabs.some((tab) => tab.tabId))
             await this.showStartPage(core, workspaceId);
@@ -288,7 +288,8 @@ export class ShellBootHost extends BootHost {
      * The launch's frontmost window opens as the person chose: on a Start Page,
      * which the core chooses or opens in the Space the window shows without
      * making it the tab the session remembers, or on the tab it left. Every other
-     * window opens on the tab it left, as on the Mac.
+     * window opens on the tab it left, as on the Mac, unless the core holds back
+     * every page after launches that kept ending early.
      */
     private async presentLaunchChoice(core: CrestCore, workspaceId: string): Promise<void> {
         const plan = await core.query(
@@ -298,7 +299,10 @@ export class ShellBootHost extends BootHost {
                 environment: LaunchEnvironmentStatics.installed,
             }),
         );
-        if (plan.startup === StartupBehavior.showStartPage) await this.showStartPage(core, workspaceId);
+        const chosen = this.launches && plan.startup === StartupBehavior.showStartPage;
+        if (!plan.holdsBackEveryPage && !chosen) return;
+        // Held back, a Start Page in a split would bring the pages beside it.
+        await this.showStartPage(core, workspaceId, { outsideSplits: plan.holdsBackEveryPage });
     }
 
     public override startServices(core: CrestCore): void {
