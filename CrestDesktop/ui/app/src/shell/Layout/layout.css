@@ -558,20 +558,10 @@
     --uncut: min(0px, calc(var(--top-cut) * 1e5 - 100vh));
     /* A page may end between two pixels, which the cut would draw half through, so it reaches the next. */
     --past-edge: calc(var(--uncut) - 0.5px);
-    /* The corners still curve into the page's own sides, not into the reach
-       past them, where a side would meet its curve at an angle. */
-    --cut-line: calc(var(--top-cut) + var(--uncut));
-    --cut-shape: shape(
-        from var(--past-edge) calc(100% - var(--past-edge)),
-        vline to calc(var(--cut-line) + var(--cut-corner)),
-        hline to 0px,
-        arc to var(--cut-corner) var(--cut-line) of var(--cut-corner) cw,
-        hline to calc(100% - var(--cut-corner)),
-        arc to 100% calc(var(--cut-line) + var(--cut-corner)) of var(--cut-corner) cw,
-        hline to calc(100% - var(--past-edge)),
-        vline to calc(100% - var(--past-edge)),
-        close
-    );
+    /* The sides are cut where the page is drawn, which DrawnEdges measures, so
+       the corners curve into them as the page's own do. */
+    --cut-inset: calc(var(--top-cut) + var(--uncut)) calc(var(--uncut) + var(--drawn-right, -0.5px)) var(--past-edge)
+        calc(var(--uncut) + var(--drawn-left, -0.5px));
     --top-cut: max(0px, calc(var(--cut-room) - var(--card-strip, 0px)));
     transition:
         --top-cut var(--top-bar-pace),
@@ -584,13 +574,11 @@
 }
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card {
-    --cut-corner: var(--page-inner-corner, var(--page-corner));
-    clip-path: var(--cut-shape);
+    clip-path: inset(var(--cut-inset) round var(--page-inner-corner, var(--page-corner)));
 }
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
-    --cut-corner: var(--page-corner);
-    clip-path: var(--cut-shape);
+    clip-path: inset(var(--cut-inset) round var(--page-corner));
 }
 
 /* The frame moving cards pass beneath starts where the bar ends. */
