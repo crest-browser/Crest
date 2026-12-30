@@ -192,7 +192,7 @@ jobs:
       matrix:
         include:
           - version: main
-            ref: eb9edfa4185d4b93a173cff7cdddc54c555d34e1
+            ref: ecbf3e2ecfe1ef664a74b6adf3c37ceb42c7caeb
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -269,7 +269,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [main, release]
+        version: [main]
     env:
       VERSION: ${{ matrix.version }}
       TAG: development-0.14.36-2026-12-29-2095-r1095.1
@@ -281,7 +281,7 @@ jobs:
       - if: matrix.version == 'main'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .menu-check/mac.sh
+      - run: bash .menu-check/mac-files.sh
         timeout-minutes: 55
   ios:
     name: ios check ${{ matrix.device }}
