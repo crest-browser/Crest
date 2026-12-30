@@ -56,16 +56,16 @@ class App:
     def renew(self):
         if self.crest and os.path.exists(self.dir + ".kept"): shutil.rmtree(self.dir); shutil.copytree(self.dir + ".kept", self.dir)
     def start(self):
-        c = ["open", "-n"]; watch = None
+        c = ["open", "-n"]; watch = own = None
         if E("PROFILE"): watch = subprocess.Popen(["sample", "Crest", "10", "1", "-wait", "-mayDie", "-file", f"{W}/launch-{self.name}.txt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
         if self.crest: c += ["--env", "CREST_ISOLATED_SESSION=1", "--env", "CREST_ISOLATED_PERSISTENCE_ID=" + self.name, "--env", "CREST_USE_IN_MEMORY_CREDENTIALS=1", self.path, "--args", f"--user-data-dir={W}/profile-{self.name}", "--no-first-run", "--use-mock-keychain", "--crest-control-plane", "-ApplePersistenceIgnoreState", "YES"] + E("FLAGS", "").split()
         elif self.tag == "chrome": c += [self.path, "--args", f"--user-data-dir={W}/profile-chrome", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"]
         else: c = ["open", self.path]
         if self.crest and E("BLOCK"):  # a sandbox profile that keeps the person's own library out of reach; the app starts without `open`, which would leave the sandbox
             i = c.index(self.path); env = dict(os.environ, **dict(x.split("=", 1) for x in c[2:i] if "=" in x)); b = plistlib.load(open(self.path + "/Contents/Info.plist", "rb"))["CFBundleExecutable"]
-            t = time.time(); subprocess.Popen(["sandbox-exec", "-f", E("BLOCK"), f"{self.path}/Contents/MacOS/{b}", *c[i + 2:]], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            t = time.time(); own = subprocess.Popen(["sandbox-exec", "-f", E("BLOCK"), f"{self.path}/Contents/MacOS/{b}", *c[i + 2:]], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         else: t = time.time(); sh(*c)
-        pid, seen, w, h, x, y = (float(v) for v in (tool("window", self.path if self.crest or self.tag == "chrome" else "/", 60) or "0 0 0 0 0 0").split())
+        pid, seen, w, h, x, y = (float(v) for v in (tool("window", own.pid if own else self.path if self.crest or self.tag == "chrome" else "/", 60) or "0 0 0 0 0 0").split())
         if self.tag == "safari": pid = float(sh("pgrep", "-x", "Safari").split()[0])
         self.pid = int(pid); os.environ["ONLY"] = str(self.pid); self.box = (x, y, w, h); return seen - t
     def front(self): return tool("front", self.pid)

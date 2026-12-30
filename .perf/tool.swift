@@ -37,12 +37,12 @@ func allowed() -> Bool { only == nil || NSWorkspace.shared.frontmostApplication?
 if ["key", "text", "ctrltab", "wheel", "move"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
 switch a[1] {
 case "procs": procs(pid_t(a[2])!)
-case "window": // window <path prefix> <seconds>: the time its first real window is on screen
+case "window": // window <path prefix or process id> <seconds>: the time its first real window is on screen
     let end = Date().addingTimeInterval(Double(a[3])!)
     while Date() < end {
         for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] {
             guard let b = w[kCGWindowBounds as String] as? [String: Double], b["Width"]! > 400, b["Height"]! > 300, (w[kCGWindowLayer as String] as? Int) == 0,
-                  let o = w[kCGWindowOwnerPID as String] as? pid_t, path(o).hasPrefix(a[2]) else { continue }
+                  let o = w[kCGWindowOwnerPID as String] as? pid_t, pid_t(a[2]).map({ $0 == o }) ?? path(o).hasPrefix(a[2]) else { continue }
             print(o, Date().timeIntervalSince1970, Int(b["Width"]!), Int(b["Height"]!), Int(b["X"]!), Int(b["Y"]!)); exit(0)
         }
         usleep(4000)
