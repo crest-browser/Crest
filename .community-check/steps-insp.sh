@@ -4,8 +4,15 @@ insp() { key 'keystroke "i" using {command down, option down}'; sleep ${1:-3}; }
 w() { key 'keystroke "w" using command down'; sleep 2.5; }
 front() { se 'get name of value of attribute "AXFocusedWindow"'; }
 say() { echo "SAY $VERSION $1 | key window: $(front) | windows: $(se 'get name of every window') | tabs: $(./ax "$pid" dump | grep -cE "sidebar-tab|tab-row")"; screencapture -x "out/$2.png"; }
-back() { se 'perform action "AXRaise" of (first window whose name contains "'"$1"'")' > /dev/null; ./pointer click 300 90; sleep 1.5; se 'perform action "AXRaise" of (first window whose name contains "'"$1"'")' > /dev/null; sleep 1; }
-apart() { key 'keystroke "d" using {command down, shift down}'; sleep 3; for n in "Detach into separate window" "Detach into separate window (⇧⌘D)" "Undock into separate window"; do ./ax "$pid" press "$n"; done; sleep 3; }
+back() { for i in 1 2; do se 'perform action "AXRaise" of (first window whose name is "'"$1"'")' > /dev/null; se 'set value of attribute "AXMain" of (first window whose name is "'"$1"'") to true' > /dev/null; sleep 1; done; }
+isapart() { se 'get name of value of attribute "AXFocusedWindow"' | grep -qE "DevTools|Web Inspector"; }
+apart() { isapart && { echo "APART already"; return; }
+  for try in 1 2; do
+    at=$(./ax "$pid" find "Customize and control DevTools" | tail -1)
+    if [ -n "$at" ]; then ./pointer click $at; sleep 2; ./ax "$pid" dump | grep -iE "dock" | head -6; at=$(./ax "$pid" find "Undock into separate window" | head -1); [ -n "$at" ] && ./pointer click $at
+    else ./ax "$pid" press "Detach into separate window"; ./ax "$pid" dump | grep -iE "detach" | head -2; fi
+    sleep 4; isapart && { echo "APART yes"; return; }; key 'key code 53'; sleep 1
+  done; echo "WRONG could not undock"; }
 launch insp
 page red; say "1 a page" 01-page
 insp 5; say "1 docked inspector opened" 01-docked; insp; say "1 docked, pressed again" 01-docked-again; insp 5
