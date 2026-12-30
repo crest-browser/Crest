@@ -18,6 +18,9 @@ export class PointerHold {
     /** Keeps the floating sidebar visible while an extension's popup is open. */
     public static readonly extensionPopup = new PointerHold();
 
+    /** Keeps the bar or floating sidebar that a widget's card hangs from visible while the card is open. */
+    public static readonly widgetCard = new PointerHold();
+
     // #endregion
 
     // #region Variables

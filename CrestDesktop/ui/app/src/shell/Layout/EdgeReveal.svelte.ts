@@ -21,7 +21,7 @@ export interface EdgeRevealSource {
     readonly hides: boolean;
     /** Whether something in the bar needs the person, such as a site's request or the palette at its field. */
     readonly isNeeded: boolean;
-    /** Whether a menu shows, which holds a bar that is out. */
+    /** Whether a menu or a widget's card shows, which holds a bar that is out. */
     readonly showsMenu: boolean;
 }
 

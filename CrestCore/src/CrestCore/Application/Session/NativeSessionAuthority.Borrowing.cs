@@ -4,11 +4,22 @@ using CrestCore.Domain;
 namespace CrestCore.Application;
 
 public sealed partial class NativeSessionAuthority {
+    #region Types
+
+    /// A tab dragged out of the Space `SpaceId` names into the workspace
+    /// `Holder`, as that Space's archive takes it.
+    private sealed record LentTab(NativeSessionAuthority Holder, Guid SpaceId, Guid ProfileId, ArchivedTabState Archived);
+
+    #endregion
+
     #region Variables
 
     private readonly NativeSessionAuthority? borrowedSource;
     private readonly Guid borrowedSpace, borrowedProfile;
     private bool released;
+    /// The tabs a move took from here to a workspace that borrows a Space, by
+    /// identity. Always empty in a session that borrows.
+    private readonly Dictionary<Guid, LentTab> lentTabs = [];
 
     /// The session takes no edits: its workspace closed.
     internal bool IsReleased {
@@ -148,6 +159,88 @@ public sealed partial class NativeSessionAuthority {
     /// up to date as soon as its owner changes. The caller holds the gate.
     private bool TakesEdits() => !released && replacement is null
         && (borrowedSource is not { } source || Lent(source) is { } original && ShowsCurrent(original, session));
+
+    /// Archives in the owner's Space the tabs that came from it and never went
+    /// back, as this workspace is about to close: each open one as closed at
+    /// `now`, and each the person already closed here as it was archived.
+    /// Tabs first opened here go with the workspace, as does everything once
+    /// the owner no longer lends its Space.
+    internal void ReturnVisitingTabs(DateTimeOffset now) {
+        if (borrowedSource is not { } owner) return;
+        ArchivedTabState[] returning;
+        lock (Gate) {
+            if (released) return;
+            var visiting = owner.lentTabs.Where(lent => ReferenceEquals(lent.Value.Holder, this)).Select(lent => lent.Key).ToHashSet();
+            if (visiting.Count == 0) return;
+            returning = [.. visiting.Select(tabId => Leaving(tabId, StoredSessionCodec.Stamp(now))).OfType<ArchivedTabState>()
+                .Where(archived => !archived.Tab.IsStartPage)];
+            foreach (var tabId in visiting) owner.lentTabs.Remove(tabId);
+        }
+        if (returning.Length > 0) owner.Archive(returning, borrowedSpace, borrowedProfile);
+    }
+
+    /// Adds `returning`, tabs a workspace that borrows the Space `spaceId`
+    /// names held, to that Space's archive, saved behind and staged soon. A
+    /// Space that is gone, uses another profile or is being deleted takes none.
+    private void Archive(IReadOnlyList<ArchivedTabState> returning, Guid spaceId, Guid profileId) {
+        SessionState previous, next;
+        lock (Gate) {
+            if (!TakesEdits() || session.PendingDeletion(spaceId) is not null
+                || session.Space(spaceId) is not { } space || space.ProfileId != profileId) return;
+            var held = session.Spaces.SelectMany(kept => kept.Tabs.Select(tab => tab.Id)
+                .Concat(kept.ArchivedTabs.Select(archived => archived.Tab.Id))).ToHashSet();
+            ArchivedTabState[] added = [.. returning.Where(archived => !held.Contains(archived.Tab.Id))];
+            if (added.Length == 0) return;
+            next = Finished(session, session.Replacing(space with { ArchivedTabs = [.. space.ArchivedTabs, .. added] }));
+            previous = Accept(next, Durability.WriteBehind);
+        }
+        Published(previous, next, followUp: null, SessionTabEvents.None);
+        QueueStage(previous, next, SyncStaging.Creation);
+    }
+
+    /// The tab `tabId` names as its owner's archive takes it, closed at `at`
+    /// unless the person closed it here before, or null once it is gone from
+    /// here. It is in no folder or split, since those stay behind. The caller
+    /// holds the gate.
+    private ArchivedTabState? Leaving(Guid tabId, DateTimeOffset at) {
+        var local = session.Spaces.Single();
+        var archived = local.ArchivedTabs.FirstOrDefault(closed => closed.Tab.Id == tabId)
+            ?? (local.Tabs.FirstOrDefault(open => open.Id == tabId) is { } tab ? new(tab, at, ArchiveReason.Closed) : null);
+        return archived is null ? null : archived with { Tab = Unplaced(archived.Tab) };
+    }
+
+    private static TabState Unplaced(TabState tab) =>
+        tab.SavedAt(null) with { Placement = TabPlacement.Current, FolderId = null, SplitGroupId = null };
+
+    /// Tells the owner what became of the tabs it lent here, so its file holds
+    /// them as they are now. The caller holds the gate.
+    private void ReportVisitingTabs() {
+        if (borrowedSource is not { lentTabs.Count: > 0 } owner || released) return;
+        bool changed = false;
+        foreach (var (tabId, lent) in owner.lentTabs.Where(lent => ReferenceEquals(lent.Value.Holder, this)).ToArray()) {
+            if (Leaving(tabId, lent.Archived.ArchivedAt) is not { } archived) changed |= owner.lentTabs.Remove(tabId);
+            else if (archived != lent.Archived) {
+                owner.lentTabs[tabId] = lent with { Archived = archived };
+                changed = true;
+            }
+        }
+        if (changed && owner is { replacement: null, mergesSaving: 0, released: false }) _ = owner.Accept(owner.session, Durability.Deferred);
+    }
+
+    /// `state` as the file keeps it: with the tabs lent to a workspace that
+    /// keeps nothing in their Space's archive, where the next launch finds them
+    /// if Crest ends before that workspace closes. The caller holds the gate.
+    private SessionState Filed(SessionState state) {
+        foreach (var lent in lentTabs.Values) {
+            var tabId = lent.Archived.Tab.Id;
+            if (lent.Archived.Tab.IsStartPage || state.PendingDeletion(lent.SpaceId) is not null
+                || state.Space(lent.SpaceId) is not { } space || space.ProfileId != lent.ProfileId
+                || state.Spaces.Any(kept => kept.Tabs.Any(tab => tab.Id == tabId)
+                    || kept.ArchivedTabs.Any(archived => archived.Tab.Id == tabId))) continue;
+            state = state.Replacing(space with { ArchivedTabs = [.. space.ArchivedTabs, lent.Archived] });
+        }
+        return state;
+    }
 
     /// Takes no more edits. The core then drops the workspace's pages and
     /// windows and publishes that it closed.

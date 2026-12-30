@@ -164,6 +164,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public beginFolderRename(_action: Actions.BeginFolderRename): void {}
 
+    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
+
     public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
     public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}

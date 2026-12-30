@@ -75,12 +75,37 @@ extension BrowserPlatformPage {
             decisionHandler(.cancel)
             return
         }
-        if navigationAction.targetFrame?.isMainFrame == true {
-            if navigationAction.navigationType == .linkActivated {
-                navigationHistory.recordLink(to: navigationAction.request.url, in: webView.backForwardList)
+        guard navigationAction.targetFrame?.isMainFrame == true else { return decisionHandler(.allow) }
+        let destination = navigationAction.request.url
+        // Another navigation replaced the one that asked.
+        webKitPage?.formResubmission.withdraw()
+        if navigationAction.navigationType == .formResubmitted {
+            guard let webKitPage else { return decisionHandler(.cancel) }
+            guard committedNavigationCount > 0 else {
+                // A tab brought back shows nothing to stay on, so it opens the
+                // address without the form rather than ask as Crest starts.
+                decisionHandler(.cancel)
+                if let destination { corePage.load(destination) }
+                return
             }
-            prepareForNavigation(to: navigationAction.request.url)
+            webKitPage.askToSendFormAgain(to: destination) { [weak self] answer in
+                switch answer {
+                case .send:
+                    self?.prepareForNavigation(to: destination)
+                    decisionHandler(.allow)
+                case .stay:
+                    decisionHandler(.cancel)
+                    self?.navigationReporter?.stayed()
+                case .withdrawn:
+                    decisionHandler(.cancel)
+                }
+            }
+            return
         }
+        if navigationAction.navigationType == .linkActivated {
+            navigationHistory.recordLink(to: destination, in: webView.backForwardList)
+        }
+        prepareForNavigation(to: destination)
         decisionHandler(.allow)
     }
 

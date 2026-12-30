@@ -45,7 +45,7 @@ export class SidebarWidgetsModel {
     private wheelAt = -Infinity;
     private wheelTravel = 0;
     private wheelStepped = false;
-    /** Whether the keyboard was on the chevron that changed the look, which the other look's chevron then takes. */
+    /** Whether a key pressed the chevron that changed the look, which the other look's chevron then takes. */
     private movesFocus = false;
 
     public readonly deckLabel = SidebarChromeLabel.sidebarWidgets.text;
@@ -142,8 +142,9 @@ export class SidebarWidgetsModel {
     }
 
     /** Shows the deck in `look`, as the layout editor's choice for the widgets does. */
-    public choose(look: WidgetLook): void {
-        this.movesFocus = document.activeElement?.matches(":focus-visible") ?? false;
+    public choose(look: WidgetLook, press: MouseEvent): void {
+        // A key presses a button with no click counted.
+        this.movesFocus = press.detail === 0;
         void this.session.core.sendQuietly(ChooseWidgetLook({ look }));
     }
 

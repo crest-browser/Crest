@@ -106,6 +106,21 @@ public sealed class BrowserTab {
         if (State.IsAwayFromSavedAddress) State = State.SavedAt(Url);
     }
 
+    /// Makes `url` the address the tab belongs to, whose title and favicon it
+    /// learns from the page there. A loaded page stays where it is. A tab at
+    /// its saved address whose page is not loaded goes with it, so it loads
+    /// there next, named by that address's host until its page says more.
+    /// Refused with `NoSavedAddress` for a tab that belongs nowhere.
+    public void EditSavedAddress(string url, bool isLoaded) {
+        _ = RequiredSavedAddress();
+        var follows = !isLoaded && !State.IsAwayFromSavedAddress;
+        State = State.SavedAt(url);
+        if (!follows) return;
+        // The page it showed is not the one it goes to, so its title is not either.
+        if (State.IsAwayFromSavedAddress) State = State with { Title = new WebAddress(url).HostTitle };
+        State = State.ReturnedTo(url);
+    }
+
     /// Returns the tab to the address it belongs to, which its page then
     /// loads, showing that page's title and favicon meanwhile where it knows
     /// them. Refused with `NoSavedAddress` for a tab that belongs nowhere.

@@ -27,5 +27,12 @@ export class ShownPage {
         shown?.focus();
     }
 
+    /** Gives the keyboard back to `previous` where the focused card holds it, as a button in Settings, or to the page. */
+    public static focusAgain(previous: Element | null): void {
+        const isInPage = previous?.isConnected && previous.closest(ShownPage.focusedCard);
+        if (isInPage && previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+        if (!isInPage || document.activeElement !== previous) ShownPage.focus();
+    }
+
     // #endregion
 }

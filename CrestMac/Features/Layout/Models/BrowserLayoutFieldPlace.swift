@@ -29,7 +29,7 @@ final class BrowserLayoutFieldPlace {
     /// The field that stands there, or nil while no bar shows one. One going
     /// away as another arrives, as a field moved between bars does, leaves
     /// the other's place alone.
-    @ObservationIgnored private var field: UUID?
+    private var field: UUID?
 
     // MARK: - Actions - Presentation
 

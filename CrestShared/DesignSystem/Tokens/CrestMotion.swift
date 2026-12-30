@@ -82,6 +82,9 @@ enum CrestMotion {
     static let sidebarDockAttachment = DesignMotion.sidebarDockAttachment.animation
     static let sidebarRetreat = DesignMotion.sidebarRetreat.animation
     static let spaceSwipe = DesignMotion.spaceSwipe.animation
+    static let addressEdit = DesignMotion.addressEdit.animation
+    static let leftAddressEdit = addressEdit.speed(DesignMotion.leftAddressEditSpeed)
+    static let addressResultsDismissal = dismissal.speed(DesignMotion.addressResultsDismissalSpeed)
     static let addressSwap = DesignMotion.addressSwap.animation
     static let addressSwapOut = DesignMotion.addressSwapOut.animation
     static let addressSwapIn = DesignMotion.addressSwapIn.animation

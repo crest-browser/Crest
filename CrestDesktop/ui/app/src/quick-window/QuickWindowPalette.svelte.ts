@@ -60,7 +60,7 @@ export class QuickWindowPalette implements PaletteHost {
             this.dismiss();
             return;
         }
-        if (this.window.isLocked) return;
+        if (this.window.isLocked || this.window.questions.current) return;
         this.window.recordActivity();
         this.model = new PaletteInteraction(
             this,

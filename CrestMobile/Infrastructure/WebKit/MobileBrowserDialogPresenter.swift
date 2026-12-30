@@ -119,6 +119,24 @@ struct MobileBrowserDialogPresenter {
         present(alert, dismissal: dismissal) { completion(false) }
     }
 
+    /// Asks whether to send a form again. The button that keeps the page is
+    /// the cancel and answers a keyboard's Return too, so no key sends it.
+    func presentFormResubmission(
+        _ prompt: FormResubmissionPrompt,
+        dismissal: BrowserPromptDismissal? = nil,
+        completion: @escaping @MainActor (Bool) -> Void
+    ) {
+        let alert = UIAlertController(title: prompt.title, message: prompt.detail, preferredStyle: .alert)
+        for choice in prompt.buttons {
+            let action = UIAlertAction(title: choice.title, style: choice.sends ? .destructive : .cancel) { _ in
+                completion(choice.sends)
+            }
+            alert.addAction(action)
+            if choice.isDefault { alert.preferredAction = action }
+        }
+        present(alert, dismissal: dismissal) { completion(false) }
+    }
+
     func presentPrompt(
         message: String,
         defaultText: String?,
