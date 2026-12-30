@@ -16,6 +16,8 @@ switch a[2] {
 case "trusted": print(AXIsProcessTrusted())
 case "dump": walk(app, 0) { e, d in let t = [str(e, "AXRole"), str(e, "AXIdentifier"), str(e, "AXDescription"), str(e, "AXTitle")]; if t[1...].contains(where: { !$0.isEmpty }) { print(String(repeating: " ", count: d), t.joined(separator: "|"), frame(e)) } }
 case "find": walk(app, 0) { e, _ in if [str(e, "AXIdentifier"), str(e, "AXDescription"), str(e, "AXTitle"), str(e, "AXRole") == "AXStaticText" ? str(e, "AXValue") : ""].contains(a[3]) { let f = frame(e); print(f.midX, f.midY) } }
+case "sheets": walk(app, 0) { e, _ in if ["AXSheet", "AXDialog"].contains(str(e, "AXRole")) || str(e, "AXSubrole") == "AXDialog" {
+    print("  sheet"); walk(e, 0) { k, _ in let r = str(k, "AXRole"); if ["AXButton", "AXStaticText", "AXTextField", "AXCheckBox"].contains(r) { print("   ", r.dropFirst(2), str(k, "AXTitle"), str(k, "AXValue"), str(k, "AXDescription"), (get(k, "AXFocused") as? Bool) == true ? "FOCUSED" : "") } } } }
 case "item": walk(app, 0) { e, _ in if str(e, "AXRole") == "AXMenuItem", str(e, "AXTitle") == a[3] { let f = frame(e); print(f.midX, f.midY) } }
 case "state": walk(app, 0) { e, d in
     let role = str(e, "AXRole"), name = [str(e, "AXDescription"), str(e, "AXTitle"), role == "AXTextField" ? "text:" + str(e, "AXValue") : ""].filter { !$0.isEmpty }.joined(separator: "|")

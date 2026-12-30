@@ -11,6 +11,7 @@ func at(_ i: Int) -> CGPoint { CGPoint(x: Double(a[i])!, y: Double(a[i + 1])!) }
 switch a[1] {
 case "move": post(.mouseMoved, at(2)); post(.mouseMoved, at(2))
 case "click": post(.mouseMoved, at(2)); post(.leftMouseDown, at(2)); post(.leftMouseUp, at(2))
+case "double": post(.mouseMoved, at(2)); post(.leftMouseDown, at(2)); post(.leftMouseUp, at(2)); post(.leftMouseDown, at(2), 2); post(.leftMouseUp, at(2), 2)
 case "right":
     post(.mouseMoved, at(2))
     for t in [CGEventType.rightMouseDown, .rightMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .right)?.post(tap: .cghidEventTap); usleep(60000) }

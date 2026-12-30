@@ -1,4 +1,5 @@
 set -uo pipefail
+SHOWCASE=1
 here="$PWD/.menu-check"; cd "$RUNNER_TEMP"; ditto -x -k CrestSmoke.zip smoke; app="$PWD/smoke/CrestNativeCore.app"; xattr -cr "$app"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
@@ -9,7 +10,7 @@ state() { echo "STATE $VERSION mac $name $1"; ./ax "$pid" state; }
 menu() { echo "MENU $VERSION mac $name $1"; ./ax "$pid" menu; }
 row() { at=$(./ax "$pid" item "$1" | head -1); [ -z "$at" ] && { echo "MISSING row $1"; return; }; ./pointer click $at; sleep 2; }
 shot() { screencapture -x "$1.png"; sips -Z 1300 -s format jpeg -s formatOptions 60 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $VERSION-mac-$1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-click() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer click $at; sleep 2; }
+click() { at=; for try in 1 2 3 4; do at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -n "$at" ] && break; sleep 2; done; [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer click $at; sleep 2; }
 key() { osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to set frontmost to true' -e "tell application \"System Events\" to $1"; }
 python3 "$here/site.py" & site=$!; sleep 1
 . "$here/steps-mac.sh"
