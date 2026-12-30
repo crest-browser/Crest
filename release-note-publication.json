@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "extension-notification-names",
+    "development": "dragged-out-tab-stays-single",
     "nightly": "reopened-tabs-no-visits"
   }
 }
