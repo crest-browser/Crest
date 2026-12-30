@@ -125,8 +125,9 @@ def main():
     say("MACHINE", os=sh("sw_vers", "-productVersion"), cpu=sh("sysctl", "-n", "machdep.cpu.brand_string"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"), chrome=sh("defaults", "read", "/Applications/Google Chrome.app/Contents/Info", "CFBundleShortVersionString"), safari=sh("defaults", "read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"))
     apps = [App(t, e, l) for l in E("LIBS", "s426").split() for e in E("ENGINES", "chromium webKit").split() for t in E("APPS", "v0.14.0").split() if t not in ("safari", "chrome")] + [App(t, "", "") for t in E("APPS", "").split() if t in ("safari", "chrome")]
     for a in apps:
-        a.install(); a.prepare(); wait = a.start(); time.sleep(float(E("WARM", "75"))); p = total(a.pid) if a.pid else []
+        a.install(); a.prepare(); wait = a.start(); time.sleep(float(E("WARM", "60"))); p = total(a.pid) if a.pid else []
         say("FIRST", app=a.label, window_ms=round(wait * 1000), cpu_ms=round(add(p, "cpu")), peak_app=round(max([x["peak"] for x in p] or [0])), mem_by=group(p), version=sh("defaults", "read", a.path + "/Contents/Info", "CFBundleShortVersionString")); shot("first-" + a.name)
+        if a.pid and a.crest: a.front(); tool("key", 13, "cmd"); time.sleep(2)
         if a.pid: a.stop()
         a.keep()
     begun = time.time()

@@ -40,5 +40,6 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.note(self.rfile.read(int(self.headers["Content-Length"])).decode()); self.send(200, "text/plain", b"ok")
     def log_message(self, *a): pass
-class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True; allow_reuse_address = True; request_queue_size = 128
+# HTTPServer looks its own name up on the network, which makes macOS ask a question over the browser.
+class S(socketserver.ThreadingMixIn, socketserver.TCPServer): daemon_threads = True; allow_reuse_address = True; request_queue_size = 128
 S(("127.0.0.1", 8123), H).serve_forever()
