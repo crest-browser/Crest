@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "desktop-dragged-out-tab-archive",
+    "development": "ask-before-sending-forms-again",
     "nightly": "reopened-tabs-no-visits"
   }
 }
