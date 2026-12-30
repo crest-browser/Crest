@@ -13,6 +13,11 @@ func frame(_ e: AXUIElement) -> CGRect {
     return CGRect(origin: p, size: s)
 }
 switch a[2] {
+case "focus":
+    if let v = get(app, "AXFocusedUIElement") {
+        let e = v as! AXUIElement, f = frame(e)
+        print(str(e, "AXRole"), "|", [str(e, "AXIdentifier"), str(e, "AXDescription"), str(e, "AXTitle")].filter { !$0.isEmpty }.joined(separator: ","), "| value:", str(e, "AXValue").prefix(90), "| selected:", str(e, "AXSelectedText").prefix(90), "| at", Int(f.minX), Int(f.minY), Int(f.width), Int(f.height))
+    } else { print("nothing focused") }
 case "trusted": print(AXIsProcessTrusted())
 case "dump": walk(app, 0) { e, d in let t = [str(e, "AXRole"), str(e, "AXIdentifier"), str(e, "AXDescription"), str(e, "AXTitle")]; if t[1...].contains(where: { !$0.isEmpty }) { print(String(repeating: " ", count: d), t.joined(separator: "|"), frame(e)) } }
 case "find": walk(app, 0) { e, _ in if [str(e, "AXIdentifier"), str(e, "AXDescription"), str(e, "AXTitle"), str(e, "AXRole") == "AXStaticText" ? str(e, "AXValue") : ""].contains(a[3]) { let f = frame(e); print(f.midX, f.midY) } }

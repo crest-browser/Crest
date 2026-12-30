@@ -10,7 +10,7 @@ on:
         description: The published release to update from
         default: v0.14.75
       only:
-        description: upgrade or dragged
+        description: upgrade, dragged or address
         default: upgrade
       sizes:
         default: normal
@@ -51,4 +51,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { sparse-checkout: .click-check, persist-credentials: false }
       - run: bash .click-check/dragged.sh
+        timeout-minutes: 30
+  address:
+    name: address editing
+    if: inputs.only == 'address'
+    runs-on: blacksmith-6vcpu-macos-${{ inputs.os }}
+    continue-on-error: true
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ENGINE: chromium
+      TAG: ${{ inputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: .click-check, persist-credentials: false }
+      - run: bash .click-check/address.sh
         timeout-minutes: 30

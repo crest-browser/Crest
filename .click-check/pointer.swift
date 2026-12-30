@@ -14,6 +14,15 @@ case "click": post(.mouseMoved, at(2)); post(.leftMouseDown, at(2)); post(.leftM
 case "right":
     post(.mouseMoved, at(2))
     for t in [CGEventType.rightMouseDown, .rightMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .right)?.post(tap: .cghidEventTap); usleep(60000) }
+case "middle":
+    post(.mouseMoved, at(2))
+    for t in [CGEventType.otherMouseDown, .otherMouseUp] { let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .center); e?.setIntegerValueField(.mouseEventClickState, value: 1); e?.post(tap: .cghidEventTap); usleep(60000) }
+case "cmdclick":
+    post(.mouseMoved, at(2))
+    for t in [CGEventType.leftMouseDown, .leftMouseUp] {
+        let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .left)
+        e?.flags = .maskCommand; e?.setIntegerValueField(.mouseEventClickState, value: 1); e?.post(tap: .cghidEventTap); usleep(60000)
+    }
 case "optclick":
     post(.mouseMoved, at(2))
     for t in [CGEventType.leftMouseDown, .leftMouseUp] {
