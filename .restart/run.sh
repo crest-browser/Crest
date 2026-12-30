@@ -7,7 +7,7 @@ plain() { xattr -cr "$1"; codesign --force --deep --sign - "$1" 2>&1 | tail -1; 
 get "$OLD" old; get "$BASE" new
 lib=$(find new/Crest.app -name 'CrestCore.Native.dylib' | head -1); echo "core in the app: $lib"; cp "$RUNNER_TEMP/core/CrestCore.Native.dylib" "$lib"; plain new/Crest.app
 [ "$MODE" = real ] && plain old/Crest.app
-app=/tmp/crest-app/Crest.app; use() { rm -rf /tmp/crest-app; mkdir -p /tmp/crest-app; ditto "$1/Crest.app" "$app"; label=$1; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"; }
+app=/private/tmp/crest-app/Crest.app; use() { rm -rf /tmp/crest-app; mkdir -p /tmp/crest-app; ditto "$1/Crest.app" "$app"; label=$1; /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"; }
 for t in ax pointer; do swiftc -O -o $t "$here/$t.swift" || exit 1; done; python3 "$here/heavy.py" web.log & sleep 1
 if [ "$MODE" = real ]; then f="$HOME/Library/Application Support/Crest"; domain=com.pauldavis.crest; envs=(); else
   f="$HOME/Library/Application Support/Crest/ControlPlane/Isolated/$(printf %s restart | shasum -a 256 | cut -d' ' -f1)"; domain=com.pauldavis.crest.isolated.restart; envs=(--env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=restart --env CREST_USE_IN_MEMORY_CREDENTIALS=1); fi
@@ -18,7 +18,7 @@ roles() { osascript -e 'tell application "System Events" to get subrole of windo
 memory() { echo "  $label $1: $(pgrep -f "^$app/Contents" | wc -l | xargs) processes, $(for p in $(pgrep -f "^$app/Contents"); do sudo footprint $p 2>/dev/null | grep -m1 'phys_footprint:' | awk '{print $2, $3}'; done | awk '{ m = $1; if ($2 == "KB") m /= 1024; if ($2 == "GB") m *= 1024; s += m } END { print int(s) " MB" }')"; }
 launch() { : > web.log; open -n ${envs[@]+"${envs[@]}"} "$app" --args --use-mock-keychain --no-first-run -ApplePersistenceIgnoreState YES; pid=
   for _ in $(seq 60); do pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); [ -n "$pid" ] && [ -n "$(roles)" ] && break; sleep 1; done
-  [ -n "$pid" ] || { no "$1: no window"; shot "$1-none"; return; }; echo "START $1 ($label): windows $(roles)"
+  [ -n "$pid" ] || { no "$1: no window"; ps -axo command | grep "[C]rest.app" | head -3; shot "$1-none"; exit 1; }; echo "START $1 ($label): windows $(roles)"
   if roles | grep -q AXDialog; then echo "  asked to reopen the pages, answered Reopen"; sleep 1; key 'key code 36'; fi; }
 asked() { echo "  $1: pages asked for $(wc -l < web.log | xargs), different $(awk '{print $2}' web.log | sort -u | wc -l | xargs): $(awk '{print $2}' web.log | sort -V | uniq | tr '\n' ' ' | cut -c1-200)"; }
 want() { n=$(awk '{print $2}' web.log | sort -u | wc -l | xargs); all=$(wc -l < web.log | xargs); [ "$n" = "$2" ] && [ "$all" = "$2" ] && echo "  PASS $1: $2 pages" || no "$1: wanted $2 pages, got $n ($all requests)"; }
