@@ -1,0 +1,4 @@
+same site=mark same address;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/leave@@;wait=5;at=0.5,0.3;type=ab;shot=typed;site=leave same address;command=l;wait=2;type=http://127.0.0.1:8810/green@@;wait=5;shot=after;dump=after
+other site=mark other address;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/leave@@;wait=5;at=0.5,0.3;type=ab;shot=typed;site=leave other address;command=l;wait=2;type=http://localhost:8811/green@@;wait=5;shot=after;dump=after
+link site=mark other link;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/leave@@;wait=5;at=0.5,0.3;type=ab;shot=typed;site=leave other link;tap=other site;wait=4;shot=after;dump=after
+close site=mark close;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/leave@@;wait=5;at=0.5,0.3;type=ab;shot=typed;site=leave close;command=w;wait=5;shot=after;dump=after

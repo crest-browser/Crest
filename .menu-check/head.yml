@@ -8,9 +8,10 @@ on:
         default: both
 permissions:
   contents: read
+  actions: read
 jobs:
   probe:
-    name: leaving a page ${{ matrix.os }}
+    name: safari ${{ matrix.os }}
     runs-on: blacksmith-6vcpu-macos-${{ matrix.os }}
     continue-on-error: true
     timeout-minutes: 20
@@ -24,3 +25,45 @@ jobs:
           persist-credentials: false
       - run: bash .menu-check/run.sh
         timeout-minutes: 12
+  mac:
+    name: mac check ${{ matrix.version }}
+    runs-on: blacksmith-6vcpu-macos-26
+    continue-on-error: true
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: old, run: "52514746228" }
+          - { version: after, run: "52674936445" }
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ matrix.run }}", github-token: "${{ github.token }}" }
+      - run: bash .menu-check/mac.sh
+        timeout-minutes: 45
+  ios:
+    name: ios check ${{ matrix.version }}
+    runs-on: blacksmith-6vcpu-macos-26
+    continue-on-error: true
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: old, run: "52514746228" }
+          - { version: after, run: "52674936445" }
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "ios-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ matrix.run }}", github-token: "${{ github.token }}" }
+      - run: bash .menu-check/ios.sh
+        timeout-minutes: 45
