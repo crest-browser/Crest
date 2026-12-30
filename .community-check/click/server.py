@@ -16,7 +16,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         if path == "/say": log.write(urllib.parse.unquote(query) + "\n"); body = b""
-        elif path == "/nettle": body = b"<!doctype html><title>Nettle page</title><h1>Nettle page</h1>"
+        elif path in ("/nettle", "/"): body = b"<!doctype html><title>Nettle page</title><h1>Nettle page</h1>"
         elif path == "/keys": body = KEYS.encode()
         elif path.startswith("/p"): body = (PAGE % (path[2:], path[2:])).encode()
         else: self.send_response(404); self.end_headers(); return
