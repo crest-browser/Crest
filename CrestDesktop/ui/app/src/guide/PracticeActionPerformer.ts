@@ -277,6 +277,10 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
     public openGettingStarted(action: Actions.OpenGettingStarted): void {
         this.neverOffered(action);
     }

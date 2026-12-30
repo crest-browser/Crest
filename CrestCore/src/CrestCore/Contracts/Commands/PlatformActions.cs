@@ -442,6 +442,9 @@ public sealed record RefreshExtensionActions() : PlatformAction;
 /// Opens the side panel for `ExtensionId` in `SpaceId`.
 public sealed record OpenExtensionSidePanel(Guid SpaceId, string ExtensionId) : PlatformAction;
 
+/// Closes the side panel for `ExtensionId` in `SpaceId`.
+public sealed record CloseExtensionSidePanel(Guid SpaceId, string ExtensionId) : PlatformAction;
+
 #endregion
 
 #region Settings

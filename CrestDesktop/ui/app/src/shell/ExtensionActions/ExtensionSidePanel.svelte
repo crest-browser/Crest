@@ -86,6 +86,8 @@
         --fg-secondary: var(--crest-secondary-ink);
         position: relative;
         display: grid;
+        /* A long name shortens in the header instead of widening the column past the panel's edge. */
+        grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr);
         min-height: 0;
         flex: none;

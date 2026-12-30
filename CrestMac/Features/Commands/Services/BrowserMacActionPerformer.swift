@@ -372,6 +372,10 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         windows?.engineHost.extensionMenuAnswers?.openMenuSidePanel()
     }
 
+    func closeExtensionSidePanel(_ value: CloseExtensionSidePanel) {
+        windows?.engineHost.extensionMenuAnswers?.closeMenuSidePanel()
+    }
+
     /// The extension views follow the core's own record.
     func refreshExtensionActions(_ value: RefreshExtensionActions) {}
 

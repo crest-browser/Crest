@@ -592,6 +592,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.extensionPanels.open(action);
     }
 
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
+        this.parts.extensionPanels.closeFromMenu(action);
+    }
+
     // #endregion
 
     // #region Actions - Settings
