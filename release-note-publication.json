@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "unsaved-text-other-site",
+    "development": "page-menu-split-says-why",
     "nightly": "reopened-tabs-no-visits"
   }
 }
