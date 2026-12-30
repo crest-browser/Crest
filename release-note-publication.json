@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "ask-before-sending-forms-again",
+    "development": "edit-address-in-place",
     "nightly": "reopened-tabs-no-visits"
   }
 }
