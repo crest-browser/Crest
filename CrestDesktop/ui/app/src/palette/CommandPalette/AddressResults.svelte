@@ -2,6 +2,7 @@
     import { AddressEdit } from "../AddressEdit.svelte";
     import type { PaletteMorph } from "../PaletteMorph.svelte";
     import { PaletteListView, type PaletteProps } from "./PaletteListView";
+    import PaletteScrim from "./PaletteScrim.svelte";
     import ProviderChips from "./ProviderChips.svelte";
     import ResultList from "./ResultList.svelte";
 
@@ -16,8 +17,7 @@
 </script>
 
 <div class="palette-layer dropping address-results" {@attach edit.placement(morph)}>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="palette-scrim" onmousedown={() => edit.dismiss()}></div>
+    <PaletteScrim opensOverPages dismiss={() => edit.dismiss()} />
     {#if drop && edit.showsResults && !edit.closing}
         <div
             class={["palette-card", "dropping", narrow && "narrow"]}

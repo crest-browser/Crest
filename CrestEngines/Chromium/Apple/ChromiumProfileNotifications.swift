@@ -58,7 +58,8 @@
             posted[identifier] = Posted(generation: generation, notification: notification)
             let delivery = BrowserHostedWebNotificationDelivery(
                 identifier: systemIdentifier(identifier, generation), title: notification.title,
-                body: notification.body, origin: notification.origin, isSilent: notification.silent)
+                body: notification.body, origin: notification.origin, isSilent: notification.silent,
+                extensionName: extensionName(of: notification))
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let isAsked = asking.map { isCurrent($0.identifier, $0.generation) } ?? false
@@ -82,6 +83,14 @@
             let identifier = identifier(profileID: profileID, notificationID: notificationID)
             guard let item = posted.removeValue(forKey: identifier) else { return }
             remove(identifier, item.generation)
+        }
+
+        /// The name of the extension that posted `notification`, once the core
+        /// lists the profile's extensions, and nil for a worker's.
+        private func extensionName(of notification: ProfileNotificationPosted) -> String? {
+            guard notification.source == .extension else { return nil }
+            return core.state.installedExtensions[.chromium]?[notification.profileID]?
+                .first { $0.id == notification.origin.host }?.name
         }
 
         // MARK: - Actions - Authorization

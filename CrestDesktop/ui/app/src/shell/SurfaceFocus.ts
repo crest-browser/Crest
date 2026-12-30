@@ -1,6 +1,7 @@
 import type { Attachment } from "svelte/attachments";
 
 import { SpecialKey } from "../core/SpecialKey";
+import { PagePress } from "./PagePress";
 import { ShownPage } from "./ShownPage";
 import { WindowShortcuts } from "./WindowShortcuts.svelte";
 
@@ -72,7 +73,8 @@ export class SurfaceFocus {
             };
             const contain = (event: FocusEvent): void => {
                 if (!SurfaceFocus.isFront(element) || !(event.target instanceof Element)) return;
-                if (!contains(event.target) && !event.target.closest('[role="menu"]')) focusInitial();
+                if (contains(event.target) || event.target.closest('[role="menu"]')) return;
+                if (!PagePress.shared.mayHaveReached(event.target, focusInitial)) focusInitial();
             };
             const cycle = (event: KeyboardEvent): void => {
                 if (event.defaultPrevented || !SpecialKey.tab.matches(event) || !SurfaceFocus.isFront(element)) return;

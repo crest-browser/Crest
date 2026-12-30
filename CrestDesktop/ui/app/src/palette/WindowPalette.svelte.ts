@@ -1,4 +1,4 @@
-import { untrack } from "svelte";
+import { flushSync, untrack } from "svelte";
 
 import {
     type BrowserCommand,
@@ -48,6 +48,13 @@ export interface StartPageFocus {
  * the palette it shows: the commands it lists and runs are the window's.
  */
 export class WindowPalette implements PaletteHost {
+    // #region Static Variables
+
+    /** Where a press on a page, or on what stands over it, leaves the keyboard. */
+    private static readonly pageArea = ".page-card, .peek-card";
+
+    // #endregion
+
     // #region Variables
 
     /** The window session whose palette this owns. */
@@ -160,12 +167,19 @@ export class WindowPalette implements PaletteHost {
         this.open(false, this.isLocked ? "" : shown);
     }
 
+    /** Whether `active` gets the keyboard back: not a button that has it only from being pressed, as the address. */
+    private static keepsKeyboard(active: Element | null): active is HTMLElement {
+        return (
+            active instanceof HTMLElement && !(active instanceof HTMLButtonElement && !active.matches(":focus-visible"))
+        );
+    }
+
     /** A question already up is answered first, as a sheet holds the Mac's window. */
     private open(opensNewTab: boolean, text: string): void {
         const space = this.contents.space;
         if (!space || WindowQuestions.of(this.session)?.current) return;
         const active = document.activeElement;
-        if (!this.model) this.returnFocus = active instanceof HTMLElement ? active : null;
+        if (!this.model) this.returnFocus = WindowPalette.keepsKeyboard(active) ? active : null;
         this.morph.cancelEdit();
         this.model?.close();
         this.opensNewTab = opensNewTab;
@@ -237,14 +251,11 @@ export class WindowPalette implements PaletteHost {
     /** Returns to the invoking control when the palette closes over the same page. */
     public dismiss(): void {
         const model = this.model;
-        if (!model) return;
-        this.morph.endEdit();
-        model.close();
-        this.model = null;
         const previous = this.returnFocus;
-        this.returnFocus = null;
+        if (!this.putAway() || !model) return;
         requestAnimationFrame(() => {
-            if (this.model) return;
+            // A press on the page, or on what stands over it, already gave the keyboard there.
+            if (this.model || document.activeElement?.closest(WindowPalette.pageArea)) return;
             const restorable =
                 this.showsOrigin(model.origin) &&
                 previous?.isConnected &&
@@ -253,6 +264,21 @@ export class WindowPalette implements PaletteHost {
             if (restorable) previous.focus({ preventScroll: true });
             if (!restorable || document.activeElement !== previous) ShownPage.focus();
         });
+    }
+
+    /** Puts the palette away for what takes the keyboard next, as the recent-tab switcher does. */
+    public giveWay(): void {
+        // The palette holds the keyboard until it is drawn as gone.
+        if (this.putAway()) flushSync();
+    }
+
+    private putAway(): boolean {
+        if (!this.model) return false;
+        this.morph.endEdit();
+        this.model.close();
+        this.model = null;
+        this.returnFocus = null;
+        return true;
     }
 
     /** Puts an overlay model away, leaving the Start Page's own field in place. */

@@ -3,8 +3,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
 using static CrestCore.Tests.SessionFixtures;
 using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
 
 namespace CrestCore.Tests;
 
@@ -185,6 +187,41 @@ public sealed class BorrowedWindowTests {
         var restored = relaunched.Workspace(workspace).Current.Spaces.Single(kept => kept.Id == space.Id);
         Assert.Equal(goesBack, restored.Tabs.Any(tab => tab.Id == dragged));
         Assert.Equal(!goesBack, restored.ArchivedTabs.Any(archived => archived.Tab.Id == dragged));
+    }
+
+    /// The cloud still holds a tab dragged out as open, which must not open it a second time.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ATabDraggedOutStaysOutWhenCloudRecordsArrive(bool saved, bool goesBack) {
+        using var directory = new StorageDirectory();
+        var (source, destination, dragged, arriving) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, owner, _) = DeviceApp(directory);
+        using var disposal = app;
+        var space = app.Workspace(owner).Current.Spaces[0];
+        app.Send(new OpenWindow(source, owner, Saved: true, null, space.Id, [], RestoresTabs: false));
+        app.Send(new OpenTab(owner, source, space.Id, dragged, new TabContent("https://example.org/", null, "Dragged"),
+            saved ? TabPlacement.Saved : TabPlacement.Current, null, true, TabOpening.Beside));
+        app.StoredSync!.Flush();
+        var borrowed = TestWorkspaces.Opened(app.Send(new OpenBorrowedWindow(destination, owner, space.Id, space.ProfileId)));
+        app.Send(new DropTabInWindow(owner, source, space.Id, space.ProfileId, dragged, destination, null));
+
+        app.Send(new MergeSyncRecords([Cloud(SavedRecord(SyncRecordKind.Tab, TabValue(TabOf(arriving), space.Id), clock: 5, Guid.NewGuid()))]));
+
+        SpaceState Owner() => app.Workspace(owner).Current.Spaces.Single(kept => kept.Id == space.Id);
+        Assert.Contains(Owner().Tabs, tab => tab.Id == arriving);
+        Assert.DoesNotContain(Owner().Tabs, tab => tab.Id == dragged);
+        Assert.Contains(app.Workspace(borrowed).Current.Spaces[0].Tabs, tab => tab.Id == dragged);
+
+        if (goesBack) app.Send(new DropTabInWindow(borrowed, destination, space.Id, space.ProfileId, dragged, source, null));
+        else app.Send(new CloseBorrowedWindow(destination));
+        bool open = saved || goesBack;
+        Assert.Equal(open ? 1 : 0, Owner().Tabs.Count(tab => tab.Id == dragged));
+        Assert.Equal(open ? 0 : 1, Owner().ArchivedTabs.Count(archived => archived.Tab.Id == dragged));
+        app.StoredSync!.Flush();
+        Assert.Equal(open, Journaled(app.StoredSync, SyncRecordKind.Tab.Name, dragged)["tombstone"] is null);
     }
 
     /// A saved tab belongs to its folder and address, however it comes back.
