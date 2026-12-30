@@ -58,10 +58,10 @@ jobs:
           set -eo pipefail
           git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git config user.name check; git config user.email check@localhost
           read -ra joins <<< "$JOIN"; last="${joins[${#joins[@]}-1]}"
-          for one in "${joins[@]}"; do git fetch -q --filter=blob:none origin "$one"; [ "$one" = "$last" ] || git merge -q --no-ff -m "Join $one" "$one"; done
-          git merge --no-commit --no-ff "$last" || true
+          for one in "${joins[@]}"; do git fetch -q --no-filter origin "$one"; [ "$one" = "$last" ] || git merge -q --no-ff -m "Join $one" "$one"; done
+          git merge --no-commit --no-ff "$last" || true; git rev-parse -q --verify MERGE_HEAD; [ "$(git rev-parse MERGE_HEAD)" = "$last" ]
           git rm -rq --cached --ignore-unmatch Crest.xcodeproj/project.pbxproj; rm -f Crest.xcodeproj/project.pbxproj
-          git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
+          git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat; ! git diff --cached --quiet
         env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
       - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
@@ -152,10 +152,10 @@ jobs:
           set -eo pipefail
           git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git config user.name check; git config user.email check@localhost
           read -ra joins <<< "$JOIN"; last="${joins[${#joins[@]}-1]}"
-          for one in "${joins[@]}"; do git fetch -q --filter=blob:none origin "$one"; [ "$one" = "$last" ] || git merge -q --no-ff -m "Join $one" "$one"; done
-          git merge --no-commit --no-ff "$last" || true
+          for one in "${joins[@]}"; do git fetch -q --no-filter origin "$one"; [ "$one" = "$last" ] || git merge -q --no-ff -m "Join $one" "$one"; done
+          git merge --no-commit --no-ff "$last" || true; git rev-parse -q --verify MERGE_HEAD; [ "$(git rev-parse MERGE_HEAD)" = "$last" ]
           git rm -rq --cached --ignore-unmatch Crest.xcodeproj/project.pbxproj; rm -f Crest.xcodeproj/project.pbxproj
-          git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
+          git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat; ! git diff --cached --quiet
         env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
       - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
