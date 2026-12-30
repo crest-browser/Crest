@@ -1,0 +1,267 @@
+diff --git a/CrestMac/Infrastructure/WebKit/BrowserPage+WKUIDelegate.swift b/CrestMac/Infrastructure/WebKit/BrowserPage+WKUIDelegate.swift
+index daaa9e22..436da9d4 100644
+--- a/CrestMac/Infrastructure/WebKit/BrowserPage+WKUIDelegate.swift
++++ b/CrestMac/Infrastructure/WebKit/BrowserPage+WKUIDelegate.swift
+@@ -59,6 +59,7 @@ extension BrowserPage: WKUIDelegate {
+         completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
+     ) {
+         let engine = webKitEngine
++        if engine?.hasAgreedToLeave == true { return completionHandler(true) }
+         engine?.beforeUnloadPanelWillAppear()
+         askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
+             completionHandler(leaving)
+diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
+index 31d567f5..d065854e 100644
+--- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
++++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
+@@ -174,6 +174,7 @@ extension MobileBrowserPage: WKUIDelegate {
+         completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
+     ) {
+         let engine = webKitEngine
++        if engine?.hasAgreedToLeave == true { return completionHandler(true) }
+         engine?.beforeUnloadPanelWillAppear()
+         askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
+             completionHandler(leaving)
+diff --git a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+index 1ec7055c..69134c02 100644
+--- a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
++++ b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+@@ -69,6 +69,8 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     @ObservationIgnored private weak var supersededStoppedNavigation: WKNavigation?
+     @ObservationIgnored private var closeCompletion: (@MainActor (Bool) -> Void)?
+     @ObservationIgnored private var closeTimeout: Task<Void, Never>?
++    /// The page's leave for another site, which its document may question.
++    @ObservationIgnored let departure = WebKitPageDeparture()
+ 
+     /// The binding's page this port serves, which stages links through the
+     /// core.
+@@ -246,6 +248,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     }
+ 
+     func navigationDidStart(_ navigation: WKNavigation?) {
++        departure.navigationStarted()
+         if historyTraversal?.navigation === navigation {
+             historyTraversal?.isProvisional = true
+             // WebKit's place is the new step's from here on.
+@@ -259,6 +262,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     /// committed. Answers whether it replaces the history a stopped step
+     /// left, which the core must hear before this turn ends.
+     func documentDidCommit(_ navigation: WKNavigation?) -> Bool {
++        departure.documentCommitted(at: webView.url)
+         let isTraversal = historyTraversal.map { $0.navigation === navigation } ?? false
+         let hadStoppedHistory = stoppedHistory != nil || historyTraversal?.pinnedOriginOnStop == true
+         retireHistoryTraversal()
+@@ -277,6 +281,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     }
+ 
+     func clearHistoryTraversal() {
++        departure.navigationFailed()
+         retireHistoryTraversal()
+         stoppedHistory = nil
+     }
+@@ -296,6 +301,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     /// Finishes the stopped traversal after the host has reported its failure.
+     /// A retry can now use the same item even while it is the native cursor.
+     func provisionalNavigationFailed(_ navigation: WKNavigation?, error: any Error) {
++        departure.navigationFailed()
+         guard let traversal = historyTraversal, traversal.navigation === navigation else { return }
+         historyTraversal = nil
+         guard traversal.stopRequested else { return }
+@@ -409,12 +415,17 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+         }
+     #endif
+ 
++    /// Whether the person already answered the question WebKit asks now, for
++    /// the navigation Crest asked about first.
++    var hasAgreedToLeave: Bool { closeCompletion == nil && departure.hasAgreed }
++
+     /// The person is deciding; a prompt has no time limit.
+     func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
+ 
+     /// Staying ends the close here: WebKit sends nothing more. Leaving still
+     /// waits for WebKit's close callback.
+     func beforeUnloadPanelDidFinish(leaving: Bool) {
++        if leaving { departure.agree() }
+         guard closeCompletion != nil else { return }
+         if leaving { scheduleCloseTimeout() } else { finishClose(false) }
+     }
+diff --git a/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift b/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
+index 9fb8df7c..317eaee1 100644
+--- a/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
++++ b/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
+@@ -8,6 +8,7 @@ extension ClosePage {
+         let page = binding.pages.removeValue(forKey: pageID)?.value
+         binding.declinePrompts(of: pageID)
+         page?.formResubmission.withdraw()
++        page?.engine.departure.withdraw()
+         binding.stagedLinks = binding.stagedLinks.filter { $0.value.sourcePageID != pageID }
+         engines.report(PageClosed(pageID: pageID, restoreState: keepsState ? page?.restoreState : nil), from: binding)
+     }
+diff --git a/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift b/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
+new file mode 100644
+index 00000000..f5112ea7
+--- /dev/null
++++ b/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
+@@ -0,0 +1,90 @@
++import Foundation
++
++/// A page's leave for an address on another site, which its document may
++/// question. WebKit opens such an address in a new process and never runs the
++/// old document's beforeunload handlers, so Crest runs them first. WebKit runs
++/// them itself for an address of the document's own origin.
++@MainActor
++final class WebKitPageDeparture {
++    // MARK: - Types
++
++    enum Answer {
++        /// Nothing on the page objects, or the person chose to leave.
++        case leave
++        /// The person kept the page as it is.
++        case stay
++        /// Another navigation replaced the one that asked, or the page closed.
++        case withdrawn
++    }
++
++    private enum State {
++        case staying
++        /// The person agreed to go, and the navigation has yet to begin.
++        case agreed
++        /// The navigation they agreed to runs. Its redirects ask nothing more.
++        case leaving
++    }
++
++    // MARK: - Variables
++
++    private var state = State.staying
++    /// Where the document on screen came from. WebKit's own `url` already
++    /// names the address the page heads to.
++    private var documentURL: URL?
++    private var isAsking = false
++    private var waiting: (@MainActor (Answer) -> Void)?
++    /// Whether the person just agreed to go, so WebKit's own question about
++    /// the same navigation is already answered.
++    var hasAgreed: Bool { state == .agreed }
++
++    // MARK: - Actions - Asking
++
++    /// Answers whether the document may be left for `destination`, once its
++    /// handlers and, where they object, the person have spoken.
++    func ask(to destination: URL?, through engine: BrowserWebKitPageEngine, answer: @escaping @MainActor (Answer) -> Void)
++    {
++        withdraw()
++        guard state != .leaving else { return answer(.leave) }
++        state = .staying
++        guard leavesOrigin(for: destination) else { return answer(.leave) }
++        waiting = answer
++        // The document answers one question for whichever navigation is latest.
++        guard !isAsking else { return }
++        isAsking = true
++        engine.prepareToClose { [self] leaves in
++            isAsking = false
++            guard let waiting else { return }
++            self.waiting = nil
++            waiting(leaves ? .leave : .stay)
++        }
++    }
++
++    /// Answers the navigation that waits, if one does, without leaving.
++    func withdraw() {
++        let answer = waiting
++        waiting = nil
++        answer?(.withdrawn)
++    }
++
++    private func leavesOrigin(for destination: URL?) -> Bool {
++        guard let documentURL, let destination else { return false }
++        return documentURL.scheme != destination.scheme || documentURL.host() != destination.host()
++            || documentURL.port != destination.port
++    }
++
++    // MARK: - Actions - Navigation
++
++    /// The person chose to leave when the document objected.
++    func agree() { state = .agreed }
++
++    func navigationStarted() {
++        if state == .agreed { state = .leaving }
++    }
++
++    func navigationFailed() { state = .staying }
++
++    func documentCommitted(at url: URL?) {
++        state = .staying
++        documentURL = url
++    }
++}
+diff --git a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
+index 4d63f411..b4a98433 100644
+--- a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
++++ b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
+@@ -91,8 +91,8 @@ extension BrowserPlatformPage {
+             webKitPage.askToSendFormAgain(to: destination) { [weak self] answer in
+                 switch answer {
+                 case .send:
+-                    self?.prepareForNavigation(to: destination)
+-                    decisionHandler(.allow)
++                    guard let self else { return decisionHandler(.cancel) }
++                    self.leave(for: navigationAction, in: webView, decisionHandler: decisionHandler)
+                 case .stay:
+                     decisionHandler(.cancel)
+                     self?.navigationReporter?.stayed()
+@@ -102,11 +102,36 @@ extension BrowserPlatformPage {
+             }
+             return
+         }
+-        if navigationAction.navigationType == .linkActivated {
+-            navigationHistory.recordLink(to: destination, in: webView.backForwardList)
++        leave(for: navigationAction, in: webView, decisionHandler: decisionHandler)
++    }
++
++    /// Lets the page go where `navigationAction` leads, once its document
++    /// agrees to be left.
++    private func leave(
++        for navigationAction: WKNavigationAction,
++        in webView: WKWebView,
++        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
++    ) {
++        let destination = navigationAction.request.url
++        let followsLink = navigationAction.navigationType == .linkActivated
++        let proceed: @MainActor (BrowserPlatformPage) -> Void = { page in
++            if followsLink { page.navigationHistory.recordLink(to: destination, in: webView.backForwardList) }
++            page.prepareForNavigation(to: destination)
++            decisionHandler(.allow)
++        }
++        guard let engine = webKitEngine else { return proceed(self) }
++        engine.departure.ask(to: destination, through: engine) { [weak self] answer in
++            switch answer {
++            case .leave:
++                guard let self else { return decisionHandler(.cancel) }
++                proceed(self)
++            case .stay:
++                decisionHandler(.cancel)
++                self?.navigationReporter?.stayed()
++            case .withdrawn:
++                decisionHandler(.cancel)
++            }
+         }
+-        prepareForNavigation(to: destination)
+-        decisionHandler(.allow)
+     }
+ 
+     /// Answers WebKit for a navigation's response: a media file the page opened
+diff --git a/Documentation/ReleaseNotes/changes/unsaved-text-other-site.json b/Documentation/ReleaseNotes/changes/unsaved-text-other-site.json
+new file mode 100644
+index 00000000..c230d6f8
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/unsaved-text-other-site.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "unsaved-text-other-site",
++      "category": "fixed",
++      "message": "Leaving a page with unsaved text now asks first when you go to another site, too.",
++      "platforms": ["mac", "ios"]
++    }
++  ]
++}
