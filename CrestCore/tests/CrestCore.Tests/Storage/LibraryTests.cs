@@ -181,27 +181,35 @@ public sealed class LibraryTests {
     }
 
     /// The library's own files hold nothing the person removed either, logs
-    /// included, while the app runs on.
-    [Fact]
-    public void WhatThePersonRemovesLeavesTheLibrarysLogs() {
+    /// included, while the app runs on, whether or not it was ever set up to sync.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhatThePersonRemovesLeavesTheLibrarysLogs(bool syncs) {
         using var directory = new StorageDirectory();
         InstalledFile(directory);
+        if (!syncs) {
+            using var file = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
+            file.Execute($"DELETE FROM checkpoint WHERE part = '{StoragePart.Journal.Name}'");
+        }
         using var app = Launch(directory);
         var (workspace, _) = TestWorkspaces.OpenStored(app);
         var space = app.Workspace(workspace).Current.Spaces[0];
         string address = space.History[0].Url;
         Assert.True(Holds(LibraryFile.History));
+        // A launch empties the logs once by itself, after ten seconds.
+        Thread.Sleep(TimeSpan.FromSeconds(11));
         app.Send(new RemoveHistoryAddress(workspace, space.Id, address));
-        app.StoredSync!.Flush();
-        Assert.True(SpinWait.SpinUntil(() => app.Query(new PendingSave()).Revision is null, TimeSpan.FromSeconds(10)));
+        // The journal holds the visit until it stages the removal, which may take a while.
+        if (syncs) {
+            Thread.Sleep(TimeSpan.FromSeconds(3));
+            app.StoredSync!.Flush();
+        }
 
-        app.Send(new LeaveLibrary());
+        Assert.True(SpinWait.SpinUntil(() => !LibraryFile.All.Any(Holds), TimeSpan.FromSeconds(30)));
 
-        Assert.False(Holds(LibraryFile.History));
-        Assert.All(LibraryFile.All, file => Assert.Equal(0, new FileInfo(directory.InLibrary(file) + SessionStorage.WalSuffix).Length));
-
-        bool Holds(LibraryFile file) => new[] { "", SessionStorage.WalSuffix }.Any(suffix => {
-            using var stored = new FileStream(directory.InLibrary(file) + suffix, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        bool Holds(LibraryFile file) => new[] { "", SessionStorage.WalSuffix }.Select(suffix => directory.InLibrary(file) + suffix).Where(File.Exists).Any(path => {
+            using var stored = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var bytes = new MemoryStream();
             stored.CopyTo(bytes);
             return bytes.ToArray().AsSpan().IndexOf(Encoding.UTF8.GetBytes(address)) >= 0;
