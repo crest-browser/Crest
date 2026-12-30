@@ -303,13 +303,7 @@ final class BrowserMacApplication {
         }
         downloadNotices = BrowserDownloadNotices(core: core, access: spaceAccess)
         engineMoveNotices = BrowserEngineMoveNotices(core: core)
-        let downloadDialogs = BrowserDialogPresenter()
-        downloadPrompts = BrowserDownloadPrompts(core: core) { asked, dismissal in
-            let spaceName = asked.spaceID.flatMap {
-                browser.spaceModel($0)?.settings.name ?? privateBrowser.spaceModel($0)?.settings.name
-            }
-            return await downloadDialogs.approveDownload(asked, spaceName: spaceName, dismissal: dismissal)
-        }
+        downloadPrompts = BrowserDownloadPrompts(core: core)
         self.startupBehavior = startupBehavior
         self.launchEnvironment = launchEnvironment.coreEnvironment
         memoryPressure =

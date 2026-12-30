@@ -14,6 +14,9 @@ public sealed class PromptLabel {
     /// How the words spell an argument.
     private const string TextPlaceholder = "%@";
 
+    /// How the words spell a count.
+    private const string CountPlaceholder = "%lld";
+
     /// What a question names when the server that asked has no host, as
     /// `BrowserDialogPresenter.sourceLabel` falls back to the product's name.
     public static readonly PromptLabel Product = new(name: "product", text: "Crest");
@@ -164,6 +167,24 @@ public sealed class PromptLabel {
     /// The button that sends it.
     public static readonly PromptLabel SendFormAgain = new(name: "sendFormAgain", text: "Send Again");
 
+    /// Where a download came from, when its Space is not known.
+    public static readonly PromptLabel DownloadSource = new(name: "downloadSource", text: "Source: %@");
+
+    /// What an iPhone or iPad asks of the person before a dangerous download.
+    public static readonly PromptLabel TrustedSource =
+        new(name: "trustedSource", text: "Open this file only if you trust its source.");
+
+    /// The heading of the question whether to quit with downloads in
+    /// progress, with how many there are.
+    public static readonly PromptLabel QuitWithDownloadsQuestion =
+        new(name: "quitWithDownloadsQuestion", text: "Quit and cancel %lld downloads in progress?");
+
+    /// The button that keeps Crest and its downloads running.
+    public static readonly PromptLabel KeepBrowsing = new(name: "keepBrowsing", text: "Keep Browsing");
+
+    /// The button that quits and stops the downloads.
+    public static readonly PromptLabel Quit = new(name: "quit", text: "Quit");
+
     /// Every label, in wire order.
     public static IReadOnlyList<PromptLabel> All { get; } = [
         Product, ScriptSource, Okay, Cancel, LeavePageQuestion, UnsavedChanges, LeavePage, StayOnPage,
@@ -172,7 +193,8 @@ public sealed class PromptLabel {
         DownloadQuestion, KeepQuestion, Download, KeepDownload, DownloadSourceAndSpace, DownloadSpace, MacQuarantine, WindowsMarking,
         RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace,
         ExternalApplicationQuestion, ExternalApplicationDestination, ExternalApplicationScope, OpenExternalApplication,
-        RememberExternalApplication, SendFormAgainQuestion, SendFormAgainDetail, SendFormAgain
+        RememberExternalApplication, SendFormAgainQuestion, SendFormAgainDetail, SendFormAgain,
+        TrustedSource, QuitWithDownloadsQuestion, KeepBrowsing, Quit, DownloadSource
     ];
 
     #endregion
@@ -227,6 +249,11 @@ public sealed class PromptLabel {
         Require(placeholders: 2);
         return new PromptPairText(this, first, second);
     }
+
+    /// The label's words with `count` in their one placeholder for it.
+    public PromptText WithCount(int count) =>
+        Text.Split(CountPlaceholder).Length == 2 ? new PromptCountText(this, count)
+            : throw new InvalidOperationException($"{Name} does not take a count.");
 
     /// Refuses words that do not spell `placeholders` arguments.
     private void Require(int placeholders) {

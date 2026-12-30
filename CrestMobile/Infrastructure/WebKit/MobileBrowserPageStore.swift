@@ -50,7 +50,6 @@ final class MobileBrowserPageStore:
     /// copied link.
     let notices = BrowserNotices()
     let downloadCenter: BrowserDownloadCenter
-    let downloadRiskConfirmation: MobileDownloadRiskConfirmationCoordinator
     /// The answers to the core's questions about this mode's downloads, which
     /// a store made on its own keeps while it lives.
     @ObservationIgnored private let downloadPrompts: BrowserDownloadPrompts
@@ -120,7 +119,7 @@ final class MobileBrowserPageStore:
                 workspaceKind: workspaceKind,
                 permissionCenter: permissionCenter
             )
-        downloadRiskConfirmation = downloads.riskConfirmation
+        if let windowAnchor { browser.core.questions.show(questionsOf: browser.windowID, in: windowAnchor) }
         downloadCenter = downloads.center
         downloadPrompts = downloads.prompts
         contentBlocking = BrowserContentBlockingController(rules: browser.core.engines.webKit?.contentRules)

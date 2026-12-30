@@ -391,16 +391,12 @@
             }
 
             guard var decision = plan(nil) else { return }
-            if decision.prompt != nil {
+            if let prompt = decision.prompt {
                 let dismissal = BrowserPromptDismissal()
                 externalApplication = (dismissal, isCurrent)
                 defer { externalApplication = nil }
-                let response = await owner.dialogPresenter.presentExternalApplicationPermission(
-                    origin: origin, destinationURL: destination, spaceName: owner.spaceName,
-                    on: window, dismissal: dismissal)
-                guard !dismissal.isDismissed, response.opens,
-                    let confirmed = plan(response.remembers ? .alwaysAllow : .open)
-                else { return }
+                let choice = await owner.choose(prompt, dismissal: dismissal)
+                guard !dismissal.isDismissed, choice.grants, let confirmed = plan(choice) else { return }
                 decision = confirmed
             }
             guard decision.opens else { return }

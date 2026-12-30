@@ -260,17 +260,10 @@ final class BrowserPage: NSObject {
     /// external-scheme navigation takes.
     @ObservationIgnored private(set) lazy var externalSchemeCoordinator = BrowserExternalSchemeCoordinator(
         spaceID: spaceID,
-        spaceName: spaceName,
         permissionCenter: permissionCenter,
         canAsk: { [corePage] in corePage.canAskQuestions },
-        prompt: { [weak self, dialogPresenter] origin, destinationURL, requestedSpaceName, dismissal in
-            await dialogPresenter.presentExternalApplicationPermission(
-                origin: origin,
-                destinationURL: destinationURL,
-                spaceName: requestedSpaceName,
-                on: self?.nativeView.window,
-                dismissal: dismissal
-            )
+        prompt: { [weak self] origin, destination, dismissal in
+            await self?.askToOpen(destination, from: origin, dismissal: dismissal) ?? .cancel
         },
         opensExternalURL: opensExternalURL
     )

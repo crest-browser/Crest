@@ -282,6 +282,38 @@ public sealed class WindowPromptTests {
         Assert.Equal(new UnknownPrompt(prompt), Assert.Throws<Rejected>(() => desk.App.Query(question)).Rejection);
     }
 
+    /// The Mac, iPhone and iPad show every question wherever its page is, so
+    /// one of a hidden page or a closed window is listed too, in the order it
+    /// was asked, and answered without naming a window.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    public void AnAppleAppListsEveryWaitingQuestionOldestFirstAndAnswersItAnywhere(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var (hidden, quick, signIn, camera) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(hidden, desk.Hidden, Dialog(JavaScriptDialogKind.BeforeUnload)));
+        desk.App.Report(desk.Engine, new PermissionRequested(camera, desk.Shown, CameraQuestion()));
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(ProfileOf(desk.App, desk.Workspace, desk.First), desk.Shown),
+            "setup.pkg", userInitiated: false) with {
+            Facts = new DownloadRiskFacts("setup.pkg", "setup.pkg", null, ExtensionRunsCode: true, MimeTypeRunsCode: false, TypesRelated: null)
+        });
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(quick, desk.Quick, Dialog(JavaScriptDialogKind.Prompt)));
+        desk.App.Report(desk.Engine, new AuthenticationChallenged(signIn, desk.Shown, SignInQuestion()));
+        desk.App.Send(new CloseWindow(desk.Other));
+
+        var questions = desk.App.Query(new WaitingQuestions()).Questions;
+        var download = questions[1].PromptId;
+        Assert.Equal([(hidden, desk.Hidden, true), (download, null, false), (quick, desk.Quick, false), (signIn, (Guid?)desk.Shown, false)],
+            questions.Select(question => (question.PromptId, question.PageId, question.ComesForward)));
+        Assert.Equal(desk.Window, questions[1].WindowId);
+
+        foreach (var question in questions) {
+            var declining = Assert.Single(DisplayOf(question.Surface).Actions, action => action.AnswersEscape);
+            Assert.Contains(new PromptSettled(question.PromptId), desk.App.Send(Assert.IsType<PromptCommitMove>(declining.Move).Intent));
+        }
+        Assert.Empty(desk.App.Query(new WaitingQuestions()).Questions);
+    }
+
     [Theory]
     [InlineData("desktop")]
     [InlineData("mobile")]

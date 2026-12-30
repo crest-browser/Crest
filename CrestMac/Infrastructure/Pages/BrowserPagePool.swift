@@ -164,17 +164,7 @@ final class BrowserPagePool:
         self.activateHostedNotificationSource = activateHostedNotificationSource
         self.downloadCenter =
             downloadCenter
-            ?? BrowserDownloadCenter(
-                core: core,
-                approveRiskyDownload: { assessment, sourceURL, spaceName, _ in
-                    await dialogPresenter.approveRiskyDownload(
-                        assessment: assessment,
-                        sourceURL: sourceURL,
-                        spaceName: spaceName
-                    )
-                },
-                permissionCenter: permissionCenter
-            )
+            ?? BrowserDownloadCenter(core: core, permissionCenter: permissionCenter)
         pageZoomPreferences.register(self)
         self.runtimeStore.register(self)
         core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.restyleVisitedLinks(after: $0) }
