@@ -47,6 +47,11 @@
     grid-area: auto;
     top: 0;
     margin: 0;
+}
+
+/* Each part takes its own place, so the window's buttons stand over what
+   covers the rest of the strip, such as the command palette's scrim. */
+.main-chrome > .title-bar > :not(.title-bar-controls) {
     z-index: 2;
 }
 
