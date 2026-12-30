@@ -28,6 +28,7 @@ se 'set frontmost to true'; se "set position of window 1 to {$X, $Y}"; se "set s
 go 1; go 2; layout "Top Bar"; ./ax "$pid" state | grep -iE "address|text:" ; sleep 1; ./ax "$pid" state >/dev/null
 box=$(./ax "$pid" find "Write here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); blank="${box%% *} $(echo "${link##* } + 80" | bc)"; echo "PLACES box $box link $link blank $blank"
 round() { echo "=== $1"; away
+  open_; open_; want "$1: Command-L twice keeps it open and selects all" "8123/p2 | at" "$(focus)"; type "127.0.0.1:8123/p3"; enter; want "$1: typing after Command-L twice lands there" "Page 3" "$(title)"; open_; type "127.0.0.1:8123/p2"; enter; away
   open_; f=$(focus); want "$1: Command-L selects the whole address" "8123/p2 | at" "$f"; shot "$2-1-open"
   field="$(echo "$f" | sed -E 's/.* at (-?[0-9]+) (-?[0-9]+) ([0-9]+) ([0-9]+)$/\1 \2 \3 \4/' | awk '{print $1+$3/2, $2+$4/2}')"; echo "  field at $field"
   type exam; want "$1: typing replaces it" "value: exam" "$(focus)"; shot "$2-2-typed"
