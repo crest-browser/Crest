@@ -172,6 +172,12 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         waiting.Where(entry => Asks(entry.Value, window))
             .Select(entry => (entry.Value.Arrival, window.Route(entry.Key, entry.Value.Download.Owner!, address: null, entry.Value.Describe)));
 
+    /// Every prompt waiting, whichever window its download belongs to, each
+    /// with its place among every prompt asked.
+    internal IEnumerable<(long Arrival, WaitingQuestion Question)> Asked() =>
+        waiting.Select(entry => (entry.Value.Arrival, new WaitingQuestion(entry.Key, PageId: null, entry.Value.Download.Owner?.WindowId,
+            entry.Value.Describe(PromptContext.Of(device, entry.Key, entry.Value.Download.Owner, address: null)), ComesForward: false)));
+
     /// Whether `prompt` asks in `window` now, which may then answer it. A
     /// download needs no page or Space on screen and its warning names its
     /// Space, so on a platform that asks across Spaces its window asks
@@ -218,7 +224,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// The one Space of `profileId` the person may see, in the window over its
     /// workspace that shows it, else any window over that workspace; null
     /// while no such window is open.
-    private PromptOwner? ProfileOwner(Guid profileId) =>
+    internal PromptOwner? ProfileOwner(Guid profileId) =>
         device.ShowableSpaceOf(profileId) is { } showable
             && device.ReturnWindow(showable.WorkspaceId, showable.SpaceId, hostId: Guid.Empty) is { } window
             ? new(showable.WorkspaceId, window, showable.SpaceId, PageId: null) : null;

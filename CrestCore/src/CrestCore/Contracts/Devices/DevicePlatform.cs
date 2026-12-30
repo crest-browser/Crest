@@ -132,6 +132,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
             supportsFailureCapture: true),
@@ -204,7 +205,7 @@ public sealed class DevicePlatform {
             handlesExternalApplications: false),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
-            marking: null,
+            marking: PromptLabel.TrustedSource,
             requiresDestinationFilename: false,
             asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
@@ -261,6 +262,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: true,
             opensInspectorNetworkPanel: false,
             supportsFullPageCapture: false,
             supportsFailureCapture: false));
@@ -388,6 +390,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
             requiresMainFrameForElementPicker: true,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
             supportsFailureCapture: true),
@@ -749,9 +752,8 @@ public sealed class DevicePlatform {
     /// sign-in it is.
     internal PromptLabel SignInScope(bool secure) => signInScope(secure);
 
-    /// Whose sign-in it is where Crest keeps sign-ins, as the Mac's
-    /// `BrowserDialogPresenter.authenticationMessage` says it: Crest saves one
-    /// only from a secure connection.
+    /// Whose sign-in it is where Crest keeps sign-ins: Crest saves one only
+    /// from a secure connection.
     private static PromptLabel KeptSignInScope(bool secure) => secure ? PromptLabel.SignInKept : PromptLabel.SignInNotKept;
 
     #endregion
