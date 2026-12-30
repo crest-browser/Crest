@@ -27,6 +27,15 @@ class H(socketserver.StreamRequestHandler):
         if path == "/move":
             body = b"<!doctype html><title>move</title><body style='background:#c62828;color:#fff;font:40px sans-serif'><h1>moves in 6 s</h1><script>setTimeout(()=>location='/green',6000)</script>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        if path == "/wrap":
+            body = b"""<!doctype html><title>wrap</title><style>body{margin:0;background:#fff;font:24px sans-serif}.c{display:contents}#corner{position:fixed;left:0;top:0;width:150px;height:60px;font-size:20px}#log{position:fixed;right:20px;top:10px;color:#c62828}main{padding:90px 40px}.card{width:320px;height:70px;background:#1565c0;color:#fff;padding:20px;margin:16px 0}</style>
+<button id=corner onclick="note('the CORNER button')">Corner</button><b id=log>nothing clicked</b><main>
+<div class=c><h2>Wrapped heading</h2><button onclick="note('Wrapped button')">Wrapped button</button> <input aria-label="Wrapped field"> <input type=password aria-label=Secret value=hunter2></div>
+<div class=c style="visibility:hidden"><button>UNSEEN visibility</button></div><div style="display:none"><div class=c>UNSEEN none</div></div><div class=c aria-hidden=true><button>UNSEEN label</button></div>
+<filled-card>Given words</filled-card> <empty-card></empty-card>
+<a class=c href="#card" onclick="note('Card')"><div class=card>Card</div></a><p>Read <a class=c href="#words" onclick="note('Words')">Words</a></p><div style="height:1800px"></div><a class=c href="#far" onclick="note('Far card')"><div class=card>Far card</div></a></main>
+<script>function note(t){log.textContent='clicked: '+t;fetch('/say/clicked '+t)}for(const[n,w]of[['filled-card','UNSEEN default'],['empty-card','Shown default']])customElements.define(n,class extends HTMLElement{constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<slot>'+w+'</slot>'}})</script>"""
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
         if path == "/hot":
             body = b"<!doctype html><title>hot</title><body style='margin:0'><a href='https://www.hotstar.com/us' style='display:block;height:700px;font-size:60px'>Hotstar</a>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)

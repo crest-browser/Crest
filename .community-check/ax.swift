@@ -22,5 +22,7 @@ case "state": walk(app, 0) { e, d in
     if ["AXButton", "AXMenuButton", "AXTextField", "AXStaticText", "AXWindow", "AXSheet", "AXPopover", "AXCheckBox"].contains(role), !name.isEmpty || role == "AXStaticText" {
         print("  ", role.dropFirst(2), String((name.isEmpty ? str(e, "AXValue") : name).prefix(70)), (get(e, "AXSelected") as? Bool) == true ? "SELECTED" : "", (get(e, "AXFocused") as? Bool) == true ? "FOCUSED" : "") } }
 case "menu": walk(app, 0) { e, _ in if str(e, "AXRole") == "AXMenuItem" { print("  [\((get(e, "AXEnabled") as? Bool) == true ? "on " : "off")]", str(e, "AXTitle"), "|", str(e, "AXMenuItemCmdChar"), get(e, "AXMenuItemCmdModifiers") as? Int ?? -1) } }
+case "switches": walk(app, 0) { e, _ in if ["AXCheckBox", "AXSwitch"].contains(str(e, "AXRole")) || str(e, "AXSubrole") == "AXSwitch" { let on = (get(e, "AXValue") as? NSNumber)?.intValue ?? -1; if on == 0 { AXUIElementPerformAction(e, "AXPress" as CFString); usleep(600_000) }; print("  switch", str(e, "AXIdentifier"), str(e, "AXTitle"), str(e, "AXDescription"), "was", on, frame(e)) } }
+case "press": walk(app, 0) { e, _ in if str(e, "AXRole") == "AXButton", [str(e, "AXTitle"), str(e, "AXDescription")].contains(a[3]) { print("pressed", a[3], AXUIElementPerformAction(e, "AXPress" as CFString).rawValue) } }
 default: break
 }
