@@ -73,6 +73,9 @@ class App:
         else: t = time.time(); sh(*c)
         pid, seen, w, h, x, y = (float(v) for v in (tool("window", own.pid if own else self.path if self.crest or self.tag == "chrome" else "/", 60) or "0 0 0 0 0 0").split())
         if self.tag == "safari": pid = float(sh("pgrep", "-x", "Safari").split()[0])
+        if not pid and self.crest:  # the app may run without `window` recognizing it: a second copy beside it would spoil every later start
+            for l in sh("ps", "-axo", "pid=,comm=").splitlines():
+                if self.path in l and "/MacOS/" in l and "Helper" not in l: pid = float(l.split()[0]); say("UNSEEN", app=self.label, pid=int(pid)); break
         self.pid = int(pid); os.environ["ONLY"] = str(self.pid); self.box = (x, y, w, h); return seen - t
     def front(self): return tool("front", self.pid)
     def stop(self):

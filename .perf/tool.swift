@@ -8,7 +8,7 @@ let a = CommandLine.arguments
 var tb = mach_timebase_info_data_t(); mach_timebase_info(&tb)
 typealias Resp = @convention(c) (pid_t) -> pid_t
 let responsible: Resp? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid").map { unsafeBitCast($0, to: Resp.self) }
-func path(_ p: pid_t) -> String { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 ? String(cString: b) : "" }
+func path(_ p: pid_t) -> String { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 ? String(cString: b) : NSRunningApplication(processIdentifier: p)?.executableURL?.path ?? "" }  // now and then the kernel no longer knows a running app's path
 func pids() -> [pid_t] { var l = [pid_t](repeating: 0, count: 8192); let n = proc_listallpids(&l, Int32(l.count * 4)); return Array(l.prefix(Int(max(n, 0)))).filter { $0 > 0 } }
 func parent(_ p: pid_t) -> pid_t { var i = proc_bsdinfo(); return proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &i, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 ? pid_t(i.pbi_ppid) : 0 }
 func procs(_ root: pid_t) {
