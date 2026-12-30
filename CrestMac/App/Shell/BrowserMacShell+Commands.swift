@@ -63,9 +63,8 @@ extension BrowserMacShell {
         // still held from bringing it forward leave it open.
         let context = windows.activeContext
         guard context != nil || windows.isQuickWindowKey else {
-            guard windows.isInspectorWindowKey,
-                let command = application.shortcuts.command(for: event, isEnabled: { $0 == .showWebInspector }),
-                !application.shortcuts.yieldsToTextEditing(command)
+            guard let command = application.shortcuts.command(for: event, isEnabled: { $0 == .showWebInspector }),
+                !application.shortcuts.yieldsToTextEditing(command), windows.isInspectorWindowKey
             else { return false }
             if !event.isARepeat { perform(.closeTabOrWindow, fromKeys: true) }
             return true

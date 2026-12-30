@@ -93,8 +93,8 @@
         /// Whether `window` is one the engine opened on its own while this
         /// page's inspector is in such a window.
         private func inspectorOccupies(_ window: AnyObject) -> Bool {
-            // ponytail: the host names no inspector window, so any window of
-            // its own the engine built counts. Ask the host once it answers.
+            // The host names no inspector window, so any window of its own the
+            // engine built counts.
             guard offersNoDockedInspector, let host, let window = window as? NSWindow, window.parent == nil,
                 window.sheetParent == nil
             else { return false }
