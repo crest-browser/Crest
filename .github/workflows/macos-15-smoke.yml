@@ -40,5 +40,5 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
         run: |
-          set -- $CASE; export ENGINES="$1" LIBS="$2"
+          set -- $CASE; export ENGINES="$1" LIBS="$2"; shift 2; [ $# = 0 ] || export APPS="$*"
           python3 -u .perf/perf.py "$MODE" || echo "the script stopped"
