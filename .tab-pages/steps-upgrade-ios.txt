@@ -1,0 +1,2 @@
+before-old installed=;shot=start;wait=2;tap=new-tab;wait=2;type=127.0.0.1:8123/a/1@@;wait=5;tap=Next page;wait=2;tap=Next page;wait=3;web=a3;tap=Tabs;wait=2;tap=new-tab;wait=2;type=127.0.0.1:8123/b/1@@;wait=5;web=b1;home=;wait=3
+after-new installed=;shot=start;wait=3;shot=first;dump=first;web=first-new;tap=Tabs;wait=2;tap=Page a3;wait=4;web=a;tap=Back;wait=3;web=a-back;shot=back;home=;relaunch=;wait=3;web=again;tap=Page a2;wait=4;web=a-again;tap=Back;wait=3;web=a-again-back
