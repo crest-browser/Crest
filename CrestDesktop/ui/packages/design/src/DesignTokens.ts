@@ -40,6 +40,9 @@ export interface MotionTokens {
     readonly navigation: Spring;
     readonly chrome: Spring;
     readonly sidebarMorph: Spring;
+    readonly addressEdit: Spring;
+    readonly addressResultsDismissalSpeed: number;
+    readonly leftAddressEditSpeed: number;
     readonly floatingPane: Spring;
     readonly sidebarDrawer: Spring;
     readonly sidebarDockApproach: Spring;
@@ -185,6 +188,9 @@ export class DesignTokens {
             navigation: this.spring(DesignMotion.navigation),
             chrome: this.spring(DesignMotion.chrome),
             sidebarMorph: this.spring(DesignMotion.sidebarMorph),
+            addressEdit: this.spring(DesignMotion.addressEdit),
+            addressResultsDismissalSpeed: DesignMotion.addressResultsDismissalSpeed,
+            leftAddressEditSpeed: DesignMotion.leftAddressEditSpeed,
             floatingPane: this.spring(DesignMotion.floatingPane),
             sidebarDrawer: this.spring(DesignMotion.sidebarDrawer),
             sidebarDockApproach: this.spring(DesignMotion.sidebarDockApproach),

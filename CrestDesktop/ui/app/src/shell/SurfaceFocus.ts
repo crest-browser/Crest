@@ -53,6 +53,7 @@ export class SurfaceFocus {
         initial?: string,
         invoker?: HTMLElement | null,
         opensItself = false,
+        companion?: () => HTMLElement | null,
     ): Attachment<HTMLElement> {
         return (element) => {
             const host = element.ownerDocument;
@@ -60,30 +61,38 @@ export class SurfaceFocus {
             const leavesFocus =
                 opensItself && (previous instanceof HTMLEmbedElement || WindowShortcuts.editsText(previous));
             SurfaceFocus.open.push(element);
+            // Some surfaces render their controls in a separate overlay.
+            const contains = (target: Node | null): boolean =>
+                element.contains(target) || !!companion?.()?.contains(target);
             const focusInitial = (): void => {
-                if (!element.isConnected || element.contains(host.activeElement)) return;
+                if (!element.isConnected || contains(host.activeElement)) return;
                 const target = initial ? element.querySelector<HTMLElement>(initial) : null;
                 (target ?? element).focus({ preventScroll: true });
                 if (target instanceof HTMLInputElement && target.hasAttribute("data-autofocus")) target.select();
             };
             const contain = (event: FocusEvent): void => {
                 if (!SurfaceFocus.isFront(element) || !(event.target instanceof Element)) return;
-                if (!element.contains(event.target) && !event.target.closest('[role="menu"]')) focusInitial();
+                if (!contains(event.target) && !event.target.closest('[role="menu"]')) focusInitial();
             };
             const cycle = (event: KeyboardEvent): void => {
                 if (event.defaultPrevented || !SpecialKey.tab.matches(event) || !SurfaceFocus.isFront(element)) return;
-                const items = [...element.querySelectorAll<HTMLElement>(SurfaceFocus.candidates)].filter(
-                    (item) =>
-                        item.tabIndex >= 0 &&
-                        !item.matches(":disabled") &&
-                        !item.closest("[inert], [aria-hidden=true]") &&
-                        item.getClientRects().length > 0 &&
-                        getComputedStyle(item).visibility === SurfaceFocus.visible,
-                );
+                const other = companion?.();
+                const roots = other ? [element, other] : [element];
+                const items = roots
+                    .flatMap((root) => [...root.querySelectorAll<HTMLElement>(SurfaceFocus.candidates)])
+                    .filter(
+                        (item) =>
+                            item.tabIndex >= 0 &&
+                            !item.matches(":disabled") &&
+                            !item.closest("[inert], [aria-hidden=true]") &&
+                            item.getClientRects().length > 0 &&
+                            getComputedStyle(item).visibility === SurfaceFocus.visible,
+                    );
                 const index = items.indexOf(host.activeElement as HTMLElement);
-                if (index >= 0 && (event.shiftKey ? index > 0 : index < items.length - 1)) return;
+                const adjacent = index >= 0 ? items[index + (event.shiftKey ? -1 : 1)] : undefined;
+                if (adjacent && !other) return;
                 event.preventDefault();
-                const next = event.shiftKey ? items.at(-1) : items[0];
+                const next = adjacent ?? (event.shiftKey ? items.at(-1) : items[0]);
                 (next ?? element).focus({ preventScroll: true });
             };
             const enter = (event: FocusEvent): void => {
@@ -91,9 +100,10 @@ export class SurfaceFocus {
                 if (from instanceof Element && !element.contains(from)) previous = from;
             };
             if (opensItself) element.addEventListener("focusin", enter);
+            const keyboard = companion ? host.documentElement : element;
             if (modal) {
                 host.addEventListener("focusin", contain);
-                element.addEventListener("keydown", cycle);
+                keyboard.addEventListener("keydown", cycle);
             }
             queueMicrotask(() => {
                 if (!leavesFocus && SurfaceFocus.isFront(element)) focusInitial();
@@ -102,13 +112,13 @@ export class SurfaceFocus {
                 const index = SurfaceFocus.open.indexOf(element);
                 SurfaceFocus.open.splice(index, 1);
                 host.removeEventListener("focusin", contain);
-                element.removeEventListener("keydown", cycle);
+                keyboard.removeEventListener("keydown", cycle);
                 element.removeEventListener("focusin", enter);
                 const target = previous;
                 if (!(target instanceof HTMLElement) || index !== SurfaceFocus.open.length) return;
                 queueMicrotask(() => {
                     const active = host.activeElement;
-                    if (active !== host.body && !element.contains(active)) return;
+                    if (active !== host.body && !contains(active)) return;
                     if (opensItself && (!target.isConnected || target === host.body)) {
                         ShownPage.focus();
                         return;

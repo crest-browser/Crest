@@ -1660,6 +1660,84 @@ button.settings-icon-button:hover {
     }
 }
 
+/* The summary keeps the address slot's width and baseline while the top bar edits it. */
+.address-text {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    -webkit-app-region: no-drag;
+}
+
+.address-aligns-left :is(.title-bar, .layout-corner.top) .address-summary,
+.address-aligns-left :is(.title-bar, .layout-corner.top) .address-summary .address-swap {
+    align-items: flex-start;
+    text-align: left;
+}
+
+.address-aligns-left :is(.title-bar, .layout-corner.top) .address-field.one-line .address-summary .address-swap {
+    align-items: center;
+}
+
+.address-text:has(.address-editor) {
+    --editor-extension: max(0px, calc(var(--editor-space, 0px) - var(--crest-space-medium)));
+    overflow: visible;
+    clip-path: inset(0 calc(-1 * var(--editor-extension)) 0 0);
+}
+
+.address-text:has(.address-editor):dir(rtl) {
+    clip-path: inset(0 0 0 calc(-1 * var(--editor-extension)));
+}
+
+.address-editor {
+    position: absolute;
+    inset: 0;
+    inset-inline-end: calc(-1 * var(--editor-extension));
+}
+
+.address-editor .palette-field {
+    min-height: 0;
+    height: 100%;
+    padding: 0;
+    gap: var(--crest-layout-address-field-gap);
+}
+
+.address-editor .palette-input {
+    height: 100%;
+}
+
+.address-editor .palette-input :is(input, .palette-mirror, .palette-suffix) {
+    font: var(--crest-type-label);
+}
+
+.address-field.editing .address-summary,
+.address-field.editing > .address-text ~ .address-swap-slot {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.palette-layer.address-results {
+    display: block;
+    padding: 0;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+
+.address-results .palette-scrim {
+    clip-path: var(--field-cutout);
+    pointer-events: auto;
+}
+
+.address-results .palette-reveal {
+    opacity: var(--results-opacity, 1);
+}
+
+.address-results .palette-card {
+    -webkit-app-region: no-drag;
+}
+
 /* The site centred over the rest of its address, a point closer than their
    lines, as the Mac's two-line address. */
 .address-summary {
@@ -1733,6 +1811,7 @@ button.settings-icon-button:hover {
 /* The lock or search glyph a page without a live site's controls shows,
    centred where its lock would stand, so the address keeps its place. */
 .address-glyph {
+    grid-area: 1 / 1;
     flex: none;
     display: grid;
     place-items: center;
@@ -5057,8 +5136,31 @@ embed.page-frame {
     color: var(--pal-secondary);
 }
 
-.palette-row-trailing:empty {
+.palette-row-trailing:empty,
+.palette-card.narrow .palette-row-trailing > :not(.palette-row-opening) {
     display: none;
+}
+
+/* A narrow list gives its rows' ends to their names, which take a second line when one isn't enough. */
+.palette-card.narrow .palette-row {
+    gap: 8px;
+    padding: 4px 8px;
+}
+
+.palette-card.narrow .palette-row-text {
+    flex: 1;
+}
+
+.palette-card.narrow :is(.palette-row-spacer, .palette-row-end) {
+    display: none;
+}
+
+.palette-card.narrow .palette-row-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
 }
 
 .palette-row-end > span,
@@ -5801,6 +5903,45 @@ embed.page-frame {
             calc(sign(var(--address-border, 0)) * var(--crest-layout-hairline))
         )
         color-mix(in srgb, var(--field-accent) calc(var(--address-border, 0) * 100%), transparent);
+}
+
+.address-field.editing,
+.address-results .palette-glass {
+    --edit-edge: var(--pal-edge);
+    background: var(--overlay-material);
+    backdrop-filter: var(--crest-material-glass-filter);
+    box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--edit-edge);
+}
+
+.address-accent-editing .address-field.editing,
+.address-accent-editing .address-results .palette-glass {
+    --edit-edge: var(--chrome-accent);
+}
+
+.address-field.editing .address-progress {
+    visibility: hidden;
+}
+
+.address-field.joined {
+    border-bottom-left-radius: var(--join-radius, 0);
+    border-bottom-right-radius: var(--join-radius, 0);
+    box-shadow: inset 0 var(--crest-layout-hairline) 0 var(--crest-layout-hairline) var(--edit-edge);
+}
+
+.palette-layer.address-results .palette-card.dropping {
+    border-radius: 0 0 var(--address-radius) var(--address-radius);
+    outline: none;
+}
+
+/* The rows are clipped apart from the glass, which shrinks with them: a clip
+   on the card around both would leave the glass no page to blur. */
+.address-results .palette-reveal {
+    clip-path: inset(0 0 var(--results-inset, 0) 0 round 0 0 var(--address-radius) var(--address-radius));
+}
+
+.address-results .palette-glass {
+    bottom: var(--results-inset, 0);
+    box-shadow: inset 0 calc(-1 * var(--crest-layout-hairline)) 0 var(--crest-layout-hairline) var(--edit-edge);
 }
 
 .address-field.one-line .address-summary .address-swap {

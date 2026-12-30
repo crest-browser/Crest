@@ -4,7 +4,7 @@
     import { LayoutEdge, type SpaceState } from "@crest/contracts";
 
     import SpaceBoard from "../library/SpaceBoard/SpaceBoard.svelte";
-    import { CommandPalette } from "../palette/CommandPalette";
+    import { AddressResults, CommandPalette } from "../palette/CommandPalette";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
@@ -90,6 +90,7 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
+        class:address-aligns-left={layout.appearance.address.alignsLeft}
         class:layout-editing={model.layoutEditor.isPresented}
         class:space-board-presented={model.spaceBoard.isPresented}
         class:space-board-covered={model.spaceBoard.hidesWindow}
@@ -269,7 +270,14 @@
         <!-- The sidebar's edge comes after the page area, whose margin moves the
          window: Chromium lays each box's drag area over those before it. -->
         <div bind:this={layout.edgeHost} class="sidebar-edge-host"></div>
-        {#if palette.model}
+        {#if palette.morph.edit}
+            <AddressResults
+                edit={palette.morph.edit}
+                morph={palette.morph}
+                bindings={model.bindings}
+                tabs={space.tabs}
+            />
+        {:else if palette.model}
             {@const bindings = model.currentBindings}
             <CommandPalette model={palette.model} morph={palette.morph} bindings={bindings ?? []} tabs={space.tabs} />
         {/if}
