@@ -1,0 +1,1 @@
+{"manifest_version": 3, "name": "Sometimes on", "version": "1.0", "permissions": ["tabs"], "host_permissions": ["http://127.0.0.1/*"], "background": {"service_worker": "b.js"}, "icons": {"128": "i.png"}, "action": {"default_popup": "p.html", "default_icon": {"128": "i.png"}}}

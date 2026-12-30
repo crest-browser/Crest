@@ -21,6 +21,7 @@ for case in ${CASES:-s25:chromium s25:chromium:few s25:chromium:ext s426:chromiu
   open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$name" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args "--user-data-dir=$w/profile-$name" --no-first-run --use-mock-keychain --crest-control-plane $more -ApplePersistenceIgnoreState YES
   sleep 15; pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); engine="$engine$ext"; echo "=== $lib $engine (pid $pid)"
   front 'keystroke "t" using command down'; sleep 2; front 'keystroke "127.0.0.1:8123/"'; sleep 1; front 'key code 36'; sleep 6; ./pointer click 900 600; sleep 1
+  if [ "$ext" = cycle ]; then . "$here/walk.sh"; continue; fi
   shot "$name-page"
   measure "$name rest" none 1
   measure "$name newtab-and-5-letters" newtab 8
