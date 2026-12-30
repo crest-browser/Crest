@@ -20,13 +20,14 @@ steps() { for n in 1 2 3 4 5; do one; [ -n "${ONLYFIRST:-}" ] && continue
   reset; ./press cmd+l 900 cmd+l 600 esc 700; f="$(focus)"; ./press z; sleep 0.4; p="$(got)"; snap 4; [ "$p" = z ] && r=yes || r=no; say "4 $n" $r "page got '$p' [$f]"
   reset; ./press cmd+l 50 cmd+l 50 cmd+l 700 a 90 b 90 c; field 5 abc
   gap=$(echo "20 50 100 150 250" | cut -d' ' -f$n); reset; ./press cmd+l 900 esc $gap cmd+l 800 a 90 b 90 c; field "6 (${gap} ms)" abc
-  reset; ./press cmd+l 900 cmd+l 600; : > page.log; ./pointer click $box; sleep 0.7; m=$(grep -c 'mousedown Write here' page.log); ./press z; sleep 0.4; p="$(got)"; snap 8; [ "$m$p" = 1z ] && r=yes || r=no; say "8 $n" $r "presses on the box $m, page got '$p'"
+  reset; ./press cmd+l 900 cmd+l 600; case "$(focus)" in *"|command-palette-field"*) card=1 ;; *) card= ;; esac; : > page.log; ./pointer click $box; sleep 0.7; m=$(grep -c 'mousedown Write here' page.log); ./press z; sleep 0.4; p="$(got)"; snap 8; case "$m$p" in 1z) r=yes ;; 0z) [ -n "$card" ] && r=yes || r=no ;; *) r=no ;; esac; say "8 $n" $r "presses on the box $m, page got '$p'${card:+ (dimmed card: the first click only closes it)}"
   [ "$where" = quick ] && continue
   reset; ./press cmd+t; sleep 1; a="$(focus)"; snap 7-card; ./press cmd+t; sleep 1; ./press z; sleep 0.4; p="$(got)"; [ "$p" = z ] && r=yes || r=no; say "7 closes $n" $r "card had [$a], then the page got '$p'"
   reset; ./press cmd+t; sleep 1; ./press cmd+l; sleep 1; f="$(focus)"; snap 7-address; echo "$f" | cut -d'|' -f3 | grep -q '127.0.0.1:8123/keys' && r=yes || r=no; say "7 address $n" $r "[$f]"
 done; }
 key 'keystroke "t" using command down'; sleep 1.5; key 'keystroke "127.0.0.1:8123/keys"'; sleep 0.5; key 'key code 36'; sleep 5
-for place in "top:Top Bar" "sidebar:Sidebar" "hidden:Icons"; do where=${place%%:*}; echo "--- $where"; layout "${place#*:}"; ./ax "$pid" state > /dev/null; sleep 1; box="$(./ax "$pid" find "Write here" | head -1)"; echo "box at $box"; steps; done
+for place in ${PLACES:-top:Top_Bar sidebar:Sidebar icons:Icons minimal:Minimal}; do place="${place//_/ }"; where=${place%%:*}; echo "--- $where"; layout "${place#*:}"; ./ax "$pid" state > /dev/null; sleep 1; box="$(./ax "$pid" find "Write here" | head -1)"; box="$(echo "${box%% *} - 170" | bc) ${box##* }"; echo "box at $box, clear of the dimmed card"; steps; done
+[ -n "${PLACES:-}" ] && { echo "ENDED: $good right, $bad wrong"; kill $pages $pid; exit 0; }
 where=quick; echo "--- quick"; layout "Top Bar"; open -a "$app" "http://127.0.0.1:8123/keys"; sleep 6; ./ax "$pid" state > /dev/null; sleep 1
 osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {name, position, size} of every window"; ./ax "$pid" find "Write here"
 at=$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get position of window 1" | tr -d ,); set -- $at; box="$(($1 + 260)) $(($2 + 504))"; echo "box at $box"; screencapture -x out/quick.png; steps
