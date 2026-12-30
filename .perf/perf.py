@@ -48,7 +48,7 @@ class App:
         if not self.crest: return
         old = self.tag in ("v0.12.0", "v0.13.8", "v0.14.0"); shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
         tarfile.open(f"{HERE}/{self.lib}{'-0.14.0' if old else ''}.txz").extractall(self.dir)
-        c = sqlite3.connect(self.dir + ("/session.sqlite" if old else "/Library/device.sqlite")); c.execute("delete from device_engine"); c.execute("insert into device_engine(id,engine) values(0,?)", (self.engine,))
+        c = sqlite3.connect(self.dir + ("/session.sqlite" if old else "/Library/device.sqlite")); c.execute("delete from device_engine"); c.execute("insert into device_engine(id,engine) values(0,?)", (self.engine.lower(),))  # an unknown name, such as "webKit", quietly leaves Chromium
         if E("BLOCKING"): c.execute("delete from device_content_blocking"); c.execute("insert into device_content_blocking(id,level) values(0,?)", (E("BLOCKING"),))
         c.commit(); c.close(); sh("defaults", "write", "com.pauldavis.crest.isolated." + self.name, "crest.onboarding.completed", "-bool", "YES")
     def keep(self): 
@@ -131,9 +131,10 @@ def bench(app, r, test):
     limit = int(E("LIMIT", "900")); lit = False; sampled = False
     while time.time() - t < limit and not done:
         time.sleep(3); new = open(LOG).read()[mark:]; done = next((l for l in new.splitlines() if l.startswith("RESULT")), "")
-        if time.time() - t > 60 and not lit: shot(f"bench-{test}-{app.name}-{r}"); lit = True
+        if time.time() - t > 25 and not lit: shot(f"bench-{test}-{app.name}-{r}"); lit = True
+        if time.time() - t > 14 and not sampled: sampled = True; r == 0 and E("PROFILE") and sample(app, f"during-{test}-{app.name}", 8)
     time.sleep(4); new = open(LOG).read()[mark:]; done = ([l for l in new.splitlines() if l.startswith("RESULT")] or [""])[-1]
-    b = total(app.pid); u = used(a, b); say("BENCH", app=app.label, test=test, round=r, blocking=E("BLOCKING", "default"), result=done[:1800], seconds=round(time.time() - t), cpu_s={k: round(v[0] / 1000, 1) for k, v in u.items()}, mem=round(add(b, "mem")))
+    b = total(app.pid); u = used(a, b); say("BENCH", app=app.label, test=test, round=r, blocking=E("BLOCKING", "default"), result=done[:1800], seconds=round(time.time() - t), cpu_s={k: round(v[0] / 1000, 1) for k, v in u.items()}, mem=round(add(b, "mem")), mem_by=group(b))
     if not done or r == 0: print("LOG", new[:2500], flush=True)
     app.stop()
 def main():
