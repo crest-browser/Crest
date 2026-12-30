@@ -1,11 +1,11 @@
 """A made-up site on ports 8810 and 8811 for comparing two published builds. Prints what it was asked for and by which engine."""
 import http.server, os, pathlib, socketserver, sys, threading, time, urllib.parse
-BASE = '<!doctype html><meta name=viewport content="width=device-width"><title>%s</title><style>body{margin:0;font:20px system-ui}a,button,p,input,img,video,textarea{position:absolute;left:5vw;width:90vw;height:10vh;box-sizing:border-box;margin:0;font:20px system-ui}a{background:#cde}</style>'
+BASE = '<!doctype html><meta name=viewport content="width=device-width"><title>%s</title><style>body{margin:0;font:20px system-ui}a,button,p,input,img,video,textarea{position:absolute;left:5vw;width:90vw;height:10vh;box-sizing:border-box;margin:0;font:20px system-ui}a{background:#cde}p{font-size:9vh!important;line-height:10vh}</style>'
 def rows(title, *items):
     return BASE % title + "".join(i.replace(" ", f" style=\"top:{2 + n * 12}vh\" ", 1) if " " in i.split(">")[0] else i.replace(">", f" style=\"top:{2 + n * 12}vh\">", 1) for n, i in enumerate(items)) + "<script>function said(w,a){fetch('/said?'+encodeURIComponent(w+' = '+a))}</script>"
 B = lambda label, js: f"<button onclick=\"{js}\">{label}</button>"
 PAGES = {
- "links": rows("links", "<a href='http://localhost:8811/green'>linked page</a>", "<p style2>pineapple</p>", "<input value='wrods'>", "<a href='mailto:someone@made-up.example'>mail link</a>", "<img src='/dot.svg'>", "<video controls></video>"),
+ "links": rows("links", "<a href='http://localhost:8811/green'>linked page</a>", "<p x>pineapple</p>", "<input value='wrods'>", "<a href='mailto:someone@made-up.example'>mail link</a>", "<img src='/dot.svg'>", "<video controls></video>"),
  "ask": rows("ask", B("alert", "said('alert',alert('The page has a message.'))"), B("confirm", "said('confirm',confirm('Go ahead?'))"), B("prompt", "said('prompt',prompt('Your colour?','green'))"), "<a href='mailto:someone@made-up.example'>mail link</a>", B("place", "navigator.geolocation.getCurrentPosition(p=>said('place','given'),e=>said('place',e.code))"), B("notes", "Notification.requestPermission().then(a=>said('notes',a))"), B("microphone", "navigator.mediaDevices.getUserMedia({audio:true}).then(()=>said('microphone','given'),e=>said('microphone',e.name))"), B("window", "said('window',!!window.open('/green','_blank','width=500,height=400'))")),
  "files": rows("files", "<a href='/holiday'>risky file</a>", "<a href='/slow'>slow file</a>", "<a href='/secret'>sign-in</a>"),
  "form": rows("form", "<form method=post action=/posted><button>send it</button></form>".replace("<button>", "<button type=submit style='top:2vh'>")),

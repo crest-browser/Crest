@@ -1,6 +1,6 @@
 start menus; tab links; shot links
 nth 0 right; menu link
-nth 1 double; nth 1 right; menu selection
+nth 1 double 36; nth 1 right 36; menu selection
 nth 2 right; menu field
 nth 2 double; nth 2 right; menu misspelled
 nth 3 right; menu mail
