@@ -29,6 +29,7 @@ whole() { for d in "$f"/Library/*.sqlite "$f/session.sqlite"; do [ -f "$d" ] && 
 newtab() { front 'keystroke "t" using command down'; sleep 3; front "keystroke \"example.com/?$1\""; sleep 1; front 'key code 36'; sleep 8; }
 has() { grep -q "example.com/?$2" "$1.json" && echo "  PASS $1 holds $2" || no "$1 lacks $2"; }
 
+if [ "${SIZES:-}" = settings ]; then . "$here/settings.sh"; [ $bad = 0 ] && echo "RESULT PASS" || echo "RESULT FAIL"; exit $bad; fi
 quick=0; case "${SIZES:-}" in *quick*) quick=1; SIZES=$(echo "${SIZES/quick/}" | xargs);; esac
 for size in ${SIZES:-normal}; do
   echo "=== $size: update"; setup "sync-$size" $size
