@@ -4,19 +4,6 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
-    name: what a different refusal does
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - timeout-minutes: 8
-        env: { SHOTS: "1", SITE: "https://app.employes.nl/" }
-        run: |
-          mkdir "$RUNNER_TEMP/p"; cp .menu-check/probe2.js "$RUNNER_TEMP/p"; cd "$RUNNER_TEMP/p"; npm init -y >/dev/null; npm i --no-fund --no-audit playwright-core@1.55.0 | tail -1
-          export CHROME=$(command -v google-chrome); "$CHROME" --version; xvfb-run -a node probe2.js; exit 0
   mac:
     name: mac ${{ matrix.v }}
     runs-on: blacksmith-6vcpu-macos-26
@@ -27,7 +14,6 @@ jobs:
       matrix:
         include:
           - { v: "0.14.75", tag: "v0.14.75" }
-          - { v: "0.14.123", tag: "development-0.14.123-2026-12-30-2181-r1181.1" }
     env: { V: "${{ matrix.v }}", TAG: "${{ matrix.tag }}", GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

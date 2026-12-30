@@ -19,11 +19,10 @@ key 'keystroke "t" using command down'; sleep 2; key 'keystroke "http://127.0.0.
 read -r x y w h <<< "$(frame)"; echo "window $x $y $w $h"; shot own-loaded
 own() { click_b() { at $((x + w*62/100)) $((y + h*$1/100)); sleep 4; wins "$2"; shot "$2"; }; click_b 40 "$1-own-fedcm"; click_b 57 "$1-own-fedcm-open"; key 'keystroke "w" using command down'; sleep 2; wins "$1 after close"; click_b 22 "$1-own-open"; key 'keystroke "w" using command down'; sleep 2; wins "$1 after close"; }
 employes() { go "https://app.employes.nl/" 14; ./ax "$pid" state >/dev/null; sleep 2; find_google; shot "$1-site"; wins "$1 site before"
-  place=$(./ax "$pid" dump | grep -iE "AXButton.*google|AXLink.*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); echo "google at $place"; [ -z "$place" ] && return
+  place=$(./ax "$pid" dump | grep -iE "AXButton.*google|AXLink.*google.*(new tab|Log in)" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); echo "google at $place"; [ -z "$place" ] && return
   set -- $1 $place; at $(python3 -c "print($2+$4/2, $3+$5/2)"); sleep 9; wins "$1 site after"; shot "$1-site-pressed"; }
 press() { ./ax "$pid" press "$1"; sleep 6; }
-pin() { ./ax "$pid" state >/dev/null; sleep 3; place=$(./ax "$pid" dump | grep -iE "AX(Button|Link|Group)[|].*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); ./ax "$pid" dump | grep -i google; echo "google at $place"; shot "$1"
+pin() { ./ax "$pid" state >/dev/null; sleep 3; place=$(./ax "$pid" dump | grep -iE "AX(Button|Link|Group)[|].*google.*(new tab|Log in)" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); ./ax "$pid" dump | grep -i google; echo "google at $place"; shot "$1"
 [ -n "$place" ] && { set -- $1 $place; at $(python3 -c "print($2+$4/2, $3+$5/2)"); sleep 9; wins "$1 after"; shot "$1-pressed"; }; }
-go "https://www.pinterest.com/login/" 14; pin pinterest-chromium
-press "Page > Open Page in WebKit"; sleep 10; pin pinterest-webkit
+go "https://www.pinterest.com/login/" 14; press "Page > Open Page in WebKit"; sleep 12; pin pinterest-webkit
 kill $site; exit 0
