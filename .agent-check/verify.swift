@@ -11,8 +11,10 @@ _ = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, ca
 listen(listener, 8)
 while true {
     let client = accept(listener, nil, nil)
+    // Time for a program that connected to turn into another one.
+    if CommandLine.arguments.count > 3 { sleep(2) }
     var token = audit_token_t(); var length = socklen_t(MemoryLayout<audit_token_t>.size)
     getsockopt(client, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length)
-    print("CHECK pid \(token.val.5) inside=\(requirement.isInsideApp(token)) replaced=\(requirement.isReplaced(token)) accepted=\(requirement.isSatisfied(by: token))")
+    print("CHECK pid \(token.val.5) inside=\(requirement.isInsideApp(token)) released=\(requirement.isReleased(token)) older=\(requirement.startedBeforeCrest(token)) accepted=\(requirement.isSatisfied(by: token))")
     close(client)
 }

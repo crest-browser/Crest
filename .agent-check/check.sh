@@ -4,7 +4,8 @@ here="$PWD/.agent-check"; source="$PWD/product/CrestMac/Infrastructure/Agents/Br
 cd "$RUNNER_TEMP"; sw_vers -productVersion; app=/Applications/Crest.app; helper="$app/Contents/Helpers/crest-browser"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
 { printf 'import Darwin\nimport Foundation\nimport LightweightCodeRequirements\nimport Security\n'
-  sed -n '/^\/\/\/ What the program at the other end/,$p' "$source" | sed -E 's/private (let|func)/\1/'; } > requirement.swift
+  echo 'struct BrowserAgentPeer {'; sed -n '/When `processID` started, in microseconds/,/^    \/\/\/ The running code of process/p' "$source"; echo '}'
+  sed -n '/^\/\/\/ What the program at the other end/,$p' "$source"; } | sed -E 's/(fileprivate|private) (static |let|func)/\2/' > requirement.swift
 mkdir -p v; cp "$here/verify.swift" v/main.swift; swiftc -o verify requirement.swift v/main.swift || { echo "FAIL the check does not compile"; exit 0; }
 gh release download "$FROM" --repo crest-browser/Crest --pattern 'Installer-*.dmg' --dir dmg || exit 1
 hdiutil attach -nobrowse -readonly -mountpoint "$PWD/mnt" dmg/*.dmg >/dev/null; ditto mnt/Crest.app "$app"; hdiutil detach "$PWD/mnt" >/dev/null
@@ -42,6 +43,10 @@ cp "$helper" forged; codesign --force --sign - --identifier com.pauldavis.crest.
 python3 "$here/client.py" "$PWD/forged" forged.pipe --socket /tmp/agent-check.sock > forged.txt 2>&1 & sleep 3; echo "list_spaces forged" > forged.pipe; sleep 4; echo "FORGED $(tail -1 verify.txt)"
 other=$(command -v node); codesign -dvv "$(readlink -f "$other")" 2>&1 | grep -E '^(Identifier|TeamIdentifier|Authority=Dev)'
 "$other" -e 'require("net").connect("/tmp/agent-check.sock").on("close", () => process.exit()).on("error", () => process.exit()); setTimeout(() => process.exit(), 4000)'; sleep 1; echo "OTHER $(tail -1 verify.txt)"
+# A genuine helper copied elsewhere and started later by another program, and a program that connects and then becomes the helper.
+cp "$helper" copied; mkfifo copied.pipe; python3 "$here/client.py" "$PWD/copied" copied.pipe --socket /tmp/agent-check.sock > copied.txt 2>&1 & sleep 3; echo "list_spaces copied" > copied.pipe; sleep 4; echo "COPIED $(tail -1 verify.txt)"
+./verify /tmp/agent-swap.sock "$app" slow > swap.txt 2>&1 & sleep 1
+python3 -c 'import os, socket, sys; s = socket.socket(socket.AF_UNIX); s.connect("/tmp/agent-swap.sock"); s.set_inheritable(True); os.execv(sys.argv[1], [sys.argv[1], "mcp"])' "$helper" < <(sleep 6); echo "SWAPPED $(tail -1 swap.txt)"
 if [ -f CrestSmoke.zip ]; then
   quit; cp "$helper" signed-helper; ditto -x -k CrestSmoke.zip fixed; mv "$app" replaced.app; ditto fixed/CrestNativeCore.app "$app"; xattr -cr "$app"
   # The released helper inside the test app, as in a release.
