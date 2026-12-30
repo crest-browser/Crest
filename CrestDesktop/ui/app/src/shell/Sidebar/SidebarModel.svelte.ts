@@ -297,6 +297,10 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             untrack(() => this.owner.present(id, visible, selectable));
         });
 
+        $effect.pre(() => {
+            this.owner.hasRoomForFields = !this.source.side?.form.isRail;
+        });
+
         $effect(() => {
             const visibleSpaces = this.source.spaces;
             untrack(() => this.owner.visibility.prune(visibleSpaces));

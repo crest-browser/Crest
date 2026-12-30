@@ -1,29 +1,21 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { TabState } from "@crest/contracts";
-
-    import type { Session } from "../Session";
-    import { PinnedTabRenameModel } from "./PinnedTabRenameModel.svelte";
     import { Sheet } from "./prompts/PromptSheet";
+    import type { SidebarDialog } from "./Sidebar/WindowSidebar.svelte";
+    import { SidebarRenameModel } from "./SidebarRenameModel.svelte";
 
-    /** A pinned tile has no room for a field, so its rename asks in a dialog, as the Mac's does. */
+    /** Renames what has no room for a field of its own, a pinned tile or a rail's icon, in a dialog. */
     let {
-        session,
-        spaceId,
-        tab,
+        dialog,
         onDone,
     }: {
-        session: Session;
-        spaceId: string;
-        tab: TabState;
+        dialog: SidebarDialog;
         onDone: () => void;
     } = $props();
 
-    const model = new PinnedTabRenameModel(
-        untrack(() => session),
-        untrack(() => spaceId),
-        untrack(() => tab),
+    const model = new SidebarRenameModel(
+        untrack(() => dialog),
         {
             done() {
                 onDone();
