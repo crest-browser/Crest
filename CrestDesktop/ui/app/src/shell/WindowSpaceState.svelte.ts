@@ -168,7 +168,7 @@ export class WindowSpaceState {
         this.contents = contents;
         // Links and documents other apps hand Crest open where the core places
         // them, once the window shows the browser rather than first-run Setup;
-        // the private window opens only what another window hands it.
+        // a private window opens only what another window hands it.
         $effect(() => untrack(() => this.session.role.hearOpens(this.session)));
 
         // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.

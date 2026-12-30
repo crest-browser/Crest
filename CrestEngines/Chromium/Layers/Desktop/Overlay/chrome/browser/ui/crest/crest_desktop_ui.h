@@ -225,7 +225,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void OpenExternal(base::ListValue urls, base::ListValue stack);
   void OfferExternalApplication(const std::string& request, const std::string& page,
                                 const GURL& url, const url::Origin& origin);
-  // Addresses this window opens in new tabs, as the private window opens
+  // Addresses this window opens in new tabs, as a private window opens
   // Open Page in Private Window's.
   void OpenAddresses(base::ListValue urls);
   // Chromium's context menu for `page`, which this window embeds, for the

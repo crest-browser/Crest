@@ -961,7 +961,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /**
      * Closes this window once the interface has told the core. A Quick Window
      * another app's link opened gives that app the focus back when it
-     * `returnsFocus`; the private window names the profiles of its Spaces,
+     * `returnsFocus`; a private window names the profiles of its Spaces,
      * which the engine lets go of once it has gone.
      */
     public close(

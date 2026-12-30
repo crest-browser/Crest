@@ -2327,7 +2327,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
           base::JSONReader::ReadDict(StringAt(arguments, 3), base::JSON_PARSE_RFC);
       const bool returns_focus =
           frame->kind() == WindowKind::kQuick && options && options->FindBool("returnFocus").value_or(false);
-      // The private window names the profiles of its Spaces.
+      // A private window names the profiles of its Spaces.
       const base::ListValue* profiles = options ? options->FindList("releasesProfiles") : nullptr;
       if (frame->kind() == WindowKind::kPrivate && profiles) {
         std::vector<std::string> released;

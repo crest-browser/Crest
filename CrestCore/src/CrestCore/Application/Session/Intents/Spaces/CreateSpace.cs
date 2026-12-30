@@ -19,7 +19,7 @@ public sealed record CreateSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId) 
 
     internal override void Commit(CrestApp app, ChangeFeed changes) {
         var workspace = app.Device.Workspace(WorkspaceId);
-        var intent = workspace.Kind.IsPrivate && app.Device.Platform != DevicePlatform.Mobile
+        var intent = workspace.Kind.IsPrivate && !app.Device.Platform.BrowsesPrivatelyInPlace
             ? this with { UsedPrivateNames = app.Device.PrivateSpaceNames() }
             : this;
         workspace.Handle(intent, app.Clock.Now, app.Ids, app.Pages);

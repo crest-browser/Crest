@@ -128,7 +128,7 @@ class DesktopFrame : public views::WidgetDelegate,
   // Gives that window the focus back, if it is still there.
   void ReturnFocus();
 
-  // The private window's profiles, which the engine lets go of once the
+  // A private window's profiles, which the engine lets go of once the
   // window has gone, as the interface named them when it closed it.
   void set_released_profiles(std::vector<std::string> profiles) { released_profiles_ = std::move(profiles); }
   const std::vector<std::string>& released_profiles() const { return released_profiles_; }

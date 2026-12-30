@@ -4,7 +4,7 @@ import type { ShellTransport } from "@crest/core-client";
 import type { Session } from "./Session";
 
 /**
- * The addresses another window hands the private window, as the Mac's
+ * The addresses another window hands a private window, as the Mac's
  * `openInPrivateWindow` does for Open Page in Private Window: those it
  * queued until its session starts, then any that arrive while it is open, each
  * in a new tab after the one it shows, in the Space it shows.

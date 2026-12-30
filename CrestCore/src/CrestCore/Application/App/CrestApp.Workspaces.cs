@@ -53,14 +53,14 @@ public sealed partial class CrestApp {
 
     /// The session a workspace of `kind` starts with when it keeps no file and
     /// has no seed: one Space of its kind's template, or the practice Space
-    /// for the practice, stamped as the session stores the time. On desktop
-    /// platforms each open private workspace takes its window's number (or the
-    /// lowest unused number), keeping Space names distinct across open private
-    /// windows; mobile platforms keep a single `"Private"` Space.
+    /// for the practice, stamped as the session stores the time. Each open
+    /// private workspace takes its window's number (or the lowest unused
+    /// number), keeping Space names distinct across open private windows; a
+    /// platform that browses privately in place keeps a single `"Private"` Space.
     internal (SessionState Session, int? PrivateNumber) Template(WorkspaceKind kind, int? preferredNumber = null) {
         var now = StoredSessionCodec.Stamp(clock.Now);
         var template = kind.IsPractice ? SpaceTemplate.Practice : SpaceTemplate.For(kind.IsPrivate);
-        int? privateNumber = kind.IsPrivate && device.Platform != DevicePlatform.Mobile
+        int? privateNumber = kind.IsPrivate && !device.Platform.BrowsesPrivatelyInPlace
             ? ClaimPrivateWorkspaceNumber(preferredNumber) : null;
         var space = template.Make(ids.Next(), ids.Next(), ids.Next, privateNumber ?? 1, now);
         return (new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null),
