@@ -47,10 +47,22 @@ static NSString *chain(NSEvent *e) {
     }
 }
 @end
+static void tell(NSString *name, SEL sel) {
+    Class k = NSClassFromString(name); Method m = class_getInstanceMethod(k, sel);
+    if (!m) { say([NSString stringWithFormat:@"no %@ %@", name, NSStringFromSelector(sel)]); return; }
+    IMP old = method_getImplementation(m); BOOL returns = method_getTypeEncoding(m)[0] != 'v';
+    IMP new = returns ? imp_implementationWithBlock(^BOOL(id me, id arg) { BOOL r = ((BOOL (*)(id, SEL, id))old)(me, sel, arg); say([NSString stringWithFormat:@"      %@ %@ says %d", name, NSStringFromSelector(sel), r]); return r; })
+        : imp_implementationWithBlock(^(id me, id arg) { BOOL press = ![arg isKindOfClass:NSEvent.class] || ((NSEvent *)arg).type == NSEventTypeLeftMouseDown || ((NSEvent *)arg).type == NSEventTypeLeftMouseUp; if (press) say([NSString stringWithFormat:@"      %@ %@ type %ld on %p", name, NSStringFromSelector(sel), [arg isKindOfClass:NSEvent.class] ? (long)((NSEvent *)arg).type : -1L, me]); ((void (*)(id, SEL, id))old)(me, sel, arg); });
+    if (!class_addMethod(k, sel, new, method_getTypeEncoding(m))) method_setImplementation(m, new);
+}
 static void swap(Class k, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(k, a), class_getInstanceMethod(k, b)); }
 __attribute__((constructor)) static void start(void) {
     if (![NSProcessInfo.processInfo.arguments.firstObject hasSuffix:[NSString stringWithUTF8String:getenv("UNDER_APP")]]) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         swap(NSWindow.class, @selector(layoutIfNeeded), @selector(under_layout)); swap(NSApplication.class, @selector(sendEvent:), @selector(under_send:)); say(@"ready");
+        NSString *r = @"RenderWidgetHostViewCocoa", *b = @"CrestChromiumUI.BrowserMacWindow";
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            tell(b, @selector(sendEvent:)); tell(b, @selector(makeFirstResponder:)); tell(r, @selector(mouseDown:)); tell(r, @selector(mouseUp:)); tell(r, NSSelectorFromString(@"mouseEvent:")); tell(r, NSSelectorFromString(@"shouldIgnoreMouseEvent:")); tell(r, @selector(acceptsFirstMouse:)); tell(@"NSView", @selector(mouseDown:)); say(@"told");
+        });
     });
 }
