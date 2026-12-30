@@ -1,18 +1,20 @@
-at() { read -r x y w h <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {position, size} of window 1" | tr -d ',')"; ./pointer click $((x + w * 65 / 100)) $((y + h * $1 / 100)); sleep 1; }
-site() { echo "$*" > /tmp/menu/site; sleep 1; }
-enter() { key 'keystroke "l" using command down'; sleep 1; key "keystroke \"http://$1\""; sleep 1; key 'key code 36'; sleep 5; }
-open_page() { site "mark $VERSION $1"; key 'keystroke "t" using command down'; sleep 3; key "keystroke \"http://${2:-127.0.0.1:8810/leave}\""; sleep 1; key 'key code 36'; sleep 5; }
-typed() { at 30; key 'keystroke "ab"'; sleep 1; site "typed $VERSION $1"; }
-asked() { shot "$1"; ./ax "$pid" find "Leave Page" | grep -q . && site "ASKED $1" || site "NOT ASKED $1"; }
-stay() { click "Stay on Page"; shot "$1-stay"; site "stayed $1"; }
-leave() { asked "$1-again"; click "Leave Page"; sleep 3; asked "$1-left"; }
-both() { asked "$1"; stay "$1"; eval "$2"; leave "$1"; }
-launch u
-open_page busy "127.0.0.1:8810/leave?busy"; typed busy; enter localhost:8811/green; both busy "enter localhost:8811/green"
-open_page busy-close "127.0.0.1:8810/leave?busy"; typed busy-close; key 'keystroke "w" using command down'; sleep 4; both busy-close "key 'keystroke \"w\" using command down'; sleep 4"
-open_page other-link; typed other-link; at 72; sleep 3; both other-link "at 72; sleep 3"
-open_page hop; typed hop; at 82; sleep 3; both hop "at 82; sleep 3"
-open_page close-tab; typed close-tab; key 'keystroke "w" using command down'; sleep 4; both close-tab "key 'keystroke \"w\" using command down'; sleep 4"
-open_page close-window; typed close-window; key 'keystroke "w" using {command down, shift down}'; sleep 4; asked close-window
-osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to click (first menu item of menu 1 of menu bar item "File" of menu bar 1 whose name starts with "New Window")'; sleep 5; asked reopened; ./ax "$pid" state | head -60
-click leave; sleep 2; shot reopened-text
+frame() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {position, size} of window ${1:-1}" | tr -d ','; }
+# spot kind x% y% of the front window
+spot() { read -r x y w h <<< "$(frame)"; ./pointer $1 $((x + w * $2 / 100)) $((y + h * $3 / 100)); sleep 2; }
+links() { key 'keystroke "t" using command down'; sleep 3; key 'keystroke "127.0.0.1:8810/links"'; sleep 1; key 'key code 36'; sleep 6; }
+windows() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {name, position, size} of windows"; }
+rowlike() { row "$(./ax "$pid" menu | sed -n 's/^  \[on \] \(.*\) | .*/\1/p' | grep "^$1" | head -1)"; }
+hover() { at=$(./ax "$pid" item "$1" | head -1); [ -z "$at" ] && { echo "MISSING row $1"; return; }; ./pointer click $at; sleep 2; }
+L="65 13"; P="50 32"; F="65 52"; M="65 72"; B="65 92"
+launch link; links; shot page; spot right $L; menu link; shot link-menu; row "Open Link in New Tab"; sleep 3; state newtab; shot newtab
+launch peek; links; spot right $L; row "Open Link in Peek"; sleep 5; shot peek; spot right 55 30; menu in-peek; shot in-peek-menu; row "Open Link in New Quick Window"; sleep 6; windows; shot from-peek
+launch split; links; spot right $L; row "Open Link in Split View"; sleep 5; state split; shot split
+launch space; links; spot right $L; hover "Open Link in"; menu spaces; shot spaces; row "Personal"; sleep 6; windows; state quick; shot space-quick
+launch search; links; spot click $P; ./pointer double $(read -r x y w h <<< "$(frame)"; echo $((x + w * 45 / 100)) $((y + h * 32 / 100))); sleep 1; spot right 45 32; menu selected; shot selected; rowlike "Search with"; sleep 6; state searched; shot searched
+launch block; links; spot right $B; menu blank; shot blank; row "Block Element"; sleep 4; shot blocking
+launch field; links; spot click $F; spot right $F; menu field; shot field; key 'key code 53'; sleep 1; spot right $M; menu mail; shot mail
+launch quick; key 'keystroke "n" using {command down, option down, shift down}'; sleep 4; key 'keystroke "127.0.0.1:8810/links"'; sleep 1; key 'key code 36'; sleep 6; spot right 50 18; menu quick; shot quick; row "Open Link in New Quick Window"; sleep 6; windows; shot quick-two
+key 'keystroke "w" using command down'; sleep 2; windows
+launch quick-alone; key 'keystroke "n" using {command down, option down, shift down}'; sleep 4; key 'keystroke "127.0.0.1:8810/links"'; sleep 1; key 'key code 36'; sleep 6; ./pointer click $(read -r x y w h <<< "$(frame 2)"; echo $((x + 14)) $((y + 14))); sleep 3; windows; shot alone; spot right 50 18; menu alone; row "Open Link in New Quick Window"; sleep 6; windows; shot alone-two
+launch private; key 'keystroke "n" using {command down, shift down}'; sleep 5; key 'keystroke "127.0.0.1:8810/links"'; sleep 1; key 'key code 36'; sleep 6; spot right $L; menu private; shot private; row "Open Link in Split View"; sleep 5; state private-split; shot private-split
+launch pinned; links; at=$(./ax "$pid" find links | tail -1); ./pointer right $at; sleep 2; row "Pin Tab"; sleep 2; spot right $L; menu pinned; shot pinned; row "Open Link in Split View"; sleep 5; state pinned-split; shot pinned-split

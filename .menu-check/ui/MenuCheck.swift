@@ -25,6 +25,11 @@ final class MenuCheck: XCTestCase {
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
                 e.isHittable ? e.tap() : e.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); sleep(2)
+            case "rclick":
+                let e = find(arg)
+                guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
+                guard XCUIDevice.shared.supportsPointerInteraction else { say("no pointer"); continue }
+                e.rightClick(); sleep(3)
             case "press":
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }

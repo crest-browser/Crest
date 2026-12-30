@@ -1,4 +1,5 @@
 set -uo pipefail
+SHOWCASE=1
 here="$PWD/.menu-check"; cd "$RUNNER_TEMP"; ditto -x -k CrestSmoke.zip smoke; app="$PWD/smoke/CrestNativeCore.app"; xattr -cr "$app"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
