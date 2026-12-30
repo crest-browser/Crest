@@ -210,6 +210,20 @@ def address(app, r):
     act(app, r, "paste", 4, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 9, "cmd"), time.sleep(.7), tool("key", 53), time.sleep(.4), tool("key", 53), time.sleep(.6)))
     act(app, r, "open", 5, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 9, "cmd"), time.sleep(.7), tool("key", 36), time.sleep(2))); shot(f"opened-{r}-" + app.name)
     app.stop()
+def parts(app, r):
+    """What Crest's own memory is made of: on the Start Page, after some use, and with two pages."""
+    app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    def show(state):
+        say("REST", app=app.label, state=state, cpu_ms_s=0, mem=round(sum(p["mem"] for p in total(app.pid) if short(p["name"]) == "app")))
+        print("PARTS", app.label, r, state, flush=True); out = sh("footprint", str(app.pid), timeout=60); print("\n".join(l for l in out.splitlines() if "MB" in l or "phys_footprint" in l), flush=True)
+        out = sh("vmmap", "-summary", str(app.pid), timeout=120); k = out.find("MALLOC ZONE"); print(out[k:k + 2500] if k > 0 else out[-1500:], flush=True)
+    time.sleep(max(0, 25 - wait)); app.front(); x, y, w, h = app.box; shot(f"parts-{r}-" + app.name); show("start")
+    for i in range(6): tool("key", 17, "cmd"); time.sleep(.8); tool("text", "river stone"); time.sleep(.6); tool("key", 53); time.sleep(.3); tool("key", 53); time.sleep(.6)
+    for i in range(6): tool("key", 1, "cmd"); time.sleep(.9)
+    time.sleep(20); show("used")
+    for i in range(2): app.go(f"127.0.0.1:8123/a/{i}?p{r}"); time.sleep(3)
+    time.sleep(20); show("two pages"); app.stop()
 def still(app, r):
     """Crest with no page open: only the Start Page. Every step a person feels, its cost on the main thread and the frames drawn."""
     app.renew(); wait = app.start()
@@ -267,7 +281,7 @@ def main():
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
                 if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
-                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address}.get(mode, resources)(a, r)
+                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address, "parts": parts}.get(mode, resources)(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
 main()
