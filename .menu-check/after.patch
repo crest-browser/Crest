@@ -1,0 +1,176 @@
+diff --git a/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift b/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
+index da10f3fe..bd05a431 100644
+--- a/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
++++ b/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
+@@ -57,11 +57,19 @@ extension BrowserPlatformPage {
+         return cleared
+     }
+ 
++    // Reload and Stop leave a question about where the page goes open: WebKit
++    // drops the navigation that waits for it on either, and the answer would
++    // then do nothing.
++
+     func performReload(_ mode: BrowserPageReloadMode) {
++        guard !isAskingToNavigate else { return }
+         mode.perform(on: enginePage, isLoading: live.isLoading)
+     }
+ 
+-    func stopLoading() { enginePage.stop() }
++    func stopLoading() {
++        guard !isAskingToNavigate else { return }
++        enginePage.stop()
++    }
+ 
+     func retryAfterNavigationFailure() {
+         guard let url = live.displayURL else { return }
+diff --git a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+index b397afbc..98c11ec6 100644
+--- a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
++++ b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+@@ -73,6 +73,8 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     @ObservationIgnored private var isConfirmingClose = false
+     /// The page's leave for another site, which its document may question.
+     @ObservationIgnored let departure = WebKitPageDeparture()
++    /// Whether the person has yet to answer the page's question before it is left.
++    @ObservationIgnored private(set) var isAskingToLeave = false
+ 
+     /// The binding's page this port serves, which stages links through the
+     /// core.
+@@ -426,11 +428,15 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     var hasAgreedToLeave: Bool { closeCompletion == nil && departure.hasAgreed }
+ 
+     /// The person is deciding; a prompt has no time limit.
+-    func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
++    func beforeUnloadPanelWillAppear() {
++        isAskingToLeave = true
++        closeTimeout?.cancel()
++    }
+ 
+     /// Staying ends the close here: WebKit sends nothing more. Leaving still
+     /// waits for WebKit's close callback.
+     func beforeUnloadPanelDidFinish(leaving: Bool) {
++        isAskingToLeave = false
+         if leaving { departure.agree() }
+         guard closeCompletion != nil else { return }
+         guard leaving, !isConfirmingClose else { return finishClose(leaving) }
+diff --git a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
+index b4a98433..b9022682 100644
+--- a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
++++ b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
+@@ -5,6 +5,11 @@ import WebKit
+ extension BrowserPlatformPage {
+     /// The WebKit port behind this page, or nil when another engine hosts it.
+     var webKitEngine: BrowserWebKitPageEngine? { (pageEngine as any BrowserPageEngine) as? BrowserWebKitPageEngine }
++    /// Whether the person has yet to answer a question that WebKit's
++    /// navigation waits for: to send a form again, or to leave the page.
++    var isAskingToNavigate: Bool {
++        webKitEnginePage?.formResubmission.isAsking == true || webKitEngine?.isAskingToLeave == true
++    }
+ 
+     /// Tells the core WebKit ended the page's web content process. The core
+     /// decides whether WebKit reloads it now, once a window shows it, or
+@@ -77,8 +82,9 @@ extension BrowserPlatformPage {
+         }
+         guard navigationAction.targetFrame?.isMainFrame == true else { return decisionHandler(.allow) }
+         let destination = navigationAction.request.url
+-        // Another navigation replaced the one that asked.
+-        webKitPage?.formResubmission.withdraw()
++        // Another navigation replaces the one that asked. A page that reloads
++        // itself meanwhile waits for the same answer.
++        if navigationAction.navigationType != .formResubmitted { webKitPage?.formResubmission.withdraw() }
+         if navigationAction.navigationType == .formResubmitted {
+             guard let webKitPage else { return decisionHandler(.cancel) }
+             guard committedNavigationCount > 0 else {
+diff --git a/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift b/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
+index 61b6b6fb..7d582938 100644
+--- a/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
++++ b/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
+@@ -2,7 +2,8 @@ import Foundation
+ 
+ /// A page's question whether to send a form again, which WebKit's navigation
+ /// waits for. It is answered once: by the person, or withdrawn when another
+-/// navigation replaces the one that asked or the page closes.
++/// navigation replaces the one that asked or the page closes. When the page
++/// reloads itself meanwhile, the question stays and that reload waits for it.
+ @MainActor
+ final class WebKitFormResubmission {
+     // MARK: - Types
+@@ -18,22 +19,38 @@ final class WebKitFormResubmission {
+ 
+     private struct Waiting {
+         let id: UUID
++        let destination: URL?
+         let dismissal: BrowserPromptDismissal
+-        let answer: @MainActor (Answer) -> Void
++        var answer: @MainActor (Answer) -> Void
+     }
+ 
+     // MARK: - Variables
+ 
+     private var waiting: Waiting?
++    /// Whether the person has yet to answer.
++    var isAsking: Bool { waiting != nil }
+ 
+     // MARK: - Actions - Asking
+ 
+-    /// Shows `prompt` on `host`, in place of a question that still waits.
++    /// Whether a question about sending a form to `destination` still waits,
++    /// which `answer` then waits for too, in place of the navigation that asked
++    /// first.
++    func joins(_ destination: URL?, answer: @escaping @MainActor (Answer) -> Void) -> Bool {
++        guard let waiting, waiting.destination == destination else { return false }
++        self.waiting?.answer = answer
++        waiting.answer(.withdrawn)
++        return true
++    }
++
++    /// Shows `prompt` on `host` before the form goes to `destination`, in place
++    /// of a question that still waits.
+     func ask(
+-        _ prompt: FormResubmissionPrompt, on host: any WebKitPageHosting, answer: @escaping @MainActor (Answer) -> Void
++        _ prompt: FormResubmissionPrompt, to destination: URL?, on host: any WebKitPageHosting,
++        answer: @escaping @MainActor (Answer) -> Void
+     ) {
+         withdraw()
+-        let question = Waiting(id: UUID(), dismissal: BrowserPromptDismissal(), answer: answer)
++        let question = Waiting(
++            id: UUID(), destination: destination, dismissal: BrowserPromptDismissal(), answer: answer)
+         waiting = question
+         host.ask(prompt, dismissal: question.dismissal) { [weak self] sends in
+             self?.settle(question.id, with: sends ? .send : .stay)
+diff --git a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
+index 93e06eaa..c19c39bd 100644
+--- a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
++++ b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
+@@ -190,12 +190,13 @@ final class WebKitEnginePage: EngineHostedPage {
+ 
+     /// Asks the person whether to send the form that `url` answers again, as
+     /// the core words it. `answer` runs once, and the form stays unsent when
+-    /// nobody can give one.
++    /// nobody can give one. A question that already waits for that form stays.
+     func askToSendFormAgain(to url: URL?, answer: @escaping @MainActor (WebKitFormResubmission.Answer) -> Void) {
++        if formResubmission.joins(url, answer: answer) { return }
+         guard let host, let url, let core = binding?.engines?.core,
+             let prompt = try? core.query(FormResubmission(pageID: id, address: url.absoluteString)).prompt
+         else { return answer(.stay) }
+-        formResubmission.ask(prompt, on: host, answer: answer)
++        formResubmission.ask(prompt, to: url, on: host, answer: answer)
+     }
+ 
+     // MARK: - Actions - Downloads
+diff --git a/Documentation/ReleaseNotes/changes/reload-again-while-asking.json b/Documentation/ReleaseNotes/changes/reload-again-while-asking.json
+new file mode 100644
+index 00000000..02d5dccc
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/reload-again-while-asking.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "reload-again-while-asking",
++      "category": "fixed",
++      "message": "Reloading again while Crest asks whether to send a form again leaves the question open, and Send Again sends the form.",
++      "platforms": ["mac", "ios"]
++    }
++  ]
++}
