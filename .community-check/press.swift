@@ -1,7 +1,7 @@
 // press <key or cmd+key or milliseconds>...: real key events in order, with the waits given.
 import CoreGraphics
 import Foundation
-let codes: [String: CGKeyCode] = ["a": 0, "s": 1, "x": 7, "c": 8, "z": 6, "e": 14, "w": 13, "t": 17, "b": 11, "n": 45, "l": 37, "right": 124, "esc": 53]
+let codes: [String: CGKeyCode] = ["a": 0, "s": 1, "x": 7, "c": 8, "z": 6, "e": 14, "w": 13, "t": 17, "b": 11, "n": 45, "l": 37, "right": 124, "esc": 53, "return": 36]
 let src = CGEventSource(stateID: .hidSystemState)
 func post(_ code: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) { let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down); e?.flags = flags; e?.post(tap: .cghidEventTap); usleep(8000) }
 for word in CommandLine.arguments.dropFirst() {
