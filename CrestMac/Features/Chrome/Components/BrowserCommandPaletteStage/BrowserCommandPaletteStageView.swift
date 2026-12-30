@@ -44,8 +44,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
 
     /// What a click outside the palette lands on, which closes it: the scrim
     /// that dims the window behind a palette centered over it, or nothing to
-    /// see around one grown out of an address field, which leaves a press on
-    /// a page to the page.
+    /// see around one grown out of an address field.
     final class Backdrop: BrowserStagePiece {
         var dismiss: () -> Void = {}
         var color = NSColor.clear {
@@ -95,8 +94,8 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     /// and goes at once.
     private var spring: Spring?
     private var finishTimer: Timer?
-    /// Sees a press before AppKit looks for the view under it.
-    private var pressMonitor: Any?
+    /// Hands a press on a page beside the palette to the page.
+    private let pressLanding = BrowserPalettePressLanding()
 
     override var isFlipped: Bool { true }
 
@@ -134,7 +133,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     required init?(coder: NSCoder) { nil }
 
     isolated deinit {
-        stop()
+        finishTimer?.invalidate()
     }
 
     // MARK: - Actions - Hits
@@ -146,50 +145,24 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
 
     override func isAccessibilityElement() -> Bool { false }
 
-    /// Whether the page under `event` takes the press itself, which also
-    /// closes the palette: one grown out of an address field leaves the page
-    /// around it in plain sight, while a centered one dims it.
-    private func leavesToPage(_ event: NSEvent) -> Bool {
-        guard isShowing, backdrop.color == .clear, event.window === window, view(under: event) === backdrop else {
-            return false
-        }
-        backdrop.isAway = true
-        defer { backdrop.isAway = false }
-        return BrowserWebHostView.isPageContent(view(under: event))
-    }
-
-    private func view(under event: NSEvent) -> NSView? {
-        guard let content = window?.contentView else { return nil }
-        return content.hitTest(
-            content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
-    }
-
     // MARK: - Actions - Window
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         (window as? BrowserMacWindow)?.commandPaletteCard = card
-        stopWatchingPresses()
-        guard window != nil else { return }
-        // The view a press goes to keeps the drags and the release that
-        // follow, so the palette leaves before AppKit looks for that view.
-        pressMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
-            [weak self] event in
-            if let self, leavesToPage(event) { dismiss() }
-            return event
+        // A centered palette dims the page, and a press there only closes it.
+        pressLanding.watch(backdrop) { [weak self] in
+            self.map { $0.isShowing && $0.backdrop.color == .clear } ?? false
+        } leave: { [weak self] in
+            self?.dismiss()
         }
-    }
-
-    private func stopWatchingPresses() {
-        if let pressMonitor { NSEvent.removeMonitor(pressMonitor) }
-        pressMonitor = nil
     }
 
     /// Lets go of everything the stage holds, as it leaves the window.
     func stop() {
         finishTimer?.invalidate()
         finishTimer = nil
-        stopWatchingPresses()
+        pressLanding.stop()
     }
 
     // MARK: - Actions - Content
