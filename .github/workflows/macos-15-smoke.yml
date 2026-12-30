@@ -90,8 +90,6 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - version: base
-            ref: a379acf611293824f2084a846c920ba03f187f72
           - version: after
             ref: a379acf611293824f2084a846c920ba03f187f72
     outputs:
@@ -133,7 +131,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        version: [base, after]
+        version: [after]
     env:
       VERSION: ${{ matrix.version }}
     steps:
