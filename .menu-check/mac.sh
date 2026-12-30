@@ -21,9 +21,13 @@ own() { click_b() { at $((x + w*62/100)) $((y + h*$1/100)); sleep 4; wins "$2"; 
 employes() { go "https://app.employes.nl/" 14; ./ax "$pid" state >/dev/null; sleep 2; find_google; shot "$1-site"; wins "$1 site before"
   place=$(./ax "$pid" dump | grep -iE "AXButton.*google|AXLink.*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); echo "google at $place"; [ -z "$place" ] && return
   set -- $1 $place; at $(python3 -c "print($2+$4/2, $3+$5/2)"); sleep 9; wins "$1 site after"; shot "$1-site-pressed"; }
-own chromium; employes chromium
-go "http://127.0.0.1:8810/" 5
-./pointer right $((x + w*90/100)) $((y + h*70/100)); sleep 2; ./ax "$pid" menu; shot context
-row=$(./ax "$pid" item "Open Page in WebKit" | head -1); echo "row $row"; [ -n "$row" ] && ./pointer click $row; sleep 6; shot webkit-own
-own webkit; employes webkit
-kill $site; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 0
+press() { ./ax "$pid" press "$1"; sleep 6; }
+osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to get name of menu items of menu 1 of menu bar item "Page" of menu bar 1'
+press "Page > Open Page in WebKit"; shot webkit-own
+own_wk() { at $((x + w*62/100)) $((y + h*22/100)); sleep 4; wins webkit-own-open; shot webkit-own-open; key 'keystroke "w" using command down'; sleep 2; }
+own_wk
+go "https://app.employes.nl/" 14; press "Page > Open Page in WebKit"; sleep 8
+./ax "$pid" state >/dev/null; sleep 2; find_google; shot webkit-site
+place=$(./ax "$pid" dump | grep -iE "AXButton.*google|AXLink.*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); echo "google at $place"
+[ -n "$place" ] && { set -- $place; at $(python3 -c "print($1+$3/2, $2+$4/2)"); sleep 9; wins "webkit site after"; shot webkit-site-pressed; }
+kill $site; exit 0
