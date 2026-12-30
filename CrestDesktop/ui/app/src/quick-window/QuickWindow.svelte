@@ -177,10 +177,6 @@
             {/key}
         {/if}
     </div>
-    <!-- A question must take input over the open address field too. -->
-    <div class="window-dialog-layer">
-        <QuestionSheets questions={model.questions} />
-    </div>
     <div class="quick-overlay">
         <Notices model={notices} />
     </div>
@@ -192,6 +188,10 @@
             tabs={space?.tabs ?? []}
         />
     {/if}
+    <!-- A question must take input over the open address field too, and leaves the window's buttons in front. -->
+    <div class="window-dialog-layer over-palette">
+        <QuestionSheets questions={model.questions} />
+    </div>
     <FullscreenDisclosure fullscreen={model.fullscreen} />
 </div>
 
@@ -211,14 +211,17 @@
     }
 
     .quick-bar {
-        position: relative;
-        z-index: 2;
         display: flex;
         align-items: center;
         gap: var(--crest-space-small);
         min-width: 0;
         padding-block-start: var(--crest-space-small);
         padding-inline-start: var(--crest-space-small);
+    }
+
+    /* Each part takes its own place, so the window's buttons stand over what covers the rest of the bar. */
+    .quick-bar > :global(:not(.window-controls)) {
+        z-index: 2;
     }
 
     .quick-bar :global(button) {
