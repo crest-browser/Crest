@@ -7,6 +7,7 @@ import { motion as tokens } from "@crest/design";
 import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import type { LeafStyle } from "./PagerLeafMotion";
+import { SpaceLaneGlide } from "./SpaceLaneGlide";
 import type { PagerFrame, SpacePager } from "./SpacePager";
 import type { SpacePaints } from "./SpacePaints.svelte";
 import { SpacePickerMetrics } from "./SpacePickerMetrics";
@@ -14,6 +15,7 @@ import { SpacePickerPresentation } from "./SpacePickerPresentation";
 import { SpacePickerReordering, type SpacePickerReorderingHost } from "./SpacePickerReordering.svelte";
 import { SpacePickerTone } from "./SpacePickerTone";
 import { type PickerEdges, type PickerFrame, SpacePickerTrack } from "./SpacePickerTrack";
+import { SpaceSwipe } from "./SpaceSwipe";
 
 // #region Types
 
@@ -449,19 +451,30 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
      * Scrolls the lane sideways by a mouse wheel's ticks, as the Mac's
      * `BrowserLayoutSidewaysWheel` does: a wheel with no sideways axis reaches
      * the Spaces past the lane's ends. A lane whose Spaces all fit lets every
-     * tick go on, and one with a crest lifted keeps still.
+     * tick go on, and one with a crest lifted keeps still. A notch glides, until
+     * a press takes the Space under it, and a touchpad's own small steps move
+     * the lane at once.
      */
     public wheel(): Attachment<HTMLElement> {
         return (lane) => {
+            const glide = new SpaceLaneGlide(lane, () => this.reordering.isDragging);
             const listener = (event: WheelEvent): void => {
                 if (!this.overflows || event.ctrlKey) return;
                 const turnsSideways = Math.abs(event.deltaY) > Math.abs(event.deltaX);
                 if (!turnsSideways && !this.reordering.isDragging) return;
                 event.preventDefault();
-                if (!this.reordering.isDragging) lane.scrollLeft += event.deltaY;
+                if (this.reordering.isDragging) return;
+                if (SpaceSwipe.isPrecise(event)) lane.scrollLeft += event.deltaY;
+                else glide.turn(event.deltaY);
             };
+            const press = (): void => glide.stop();
             lane.addEventListener("wheel", listener, { passive: false });
-            return () => lane.removeEventListener("wheel", listener);
+            lane.addEventListener("pointerdown", press, true);
+            return () => {
+                lane.removeEventListener("wheel", listener);
+                lane.removeEventListener("pointerdown", press, true);
+                glide.stop();
+            };
         };
     }
 

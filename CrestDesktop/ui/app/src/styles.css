@@ -3249,6 +3249,11 @@ button.settings-icon-button:hover {
     );
 }
 
+/* A lifted crest carried past the last Space adds nothing to scroll to. */
+.space-picker-lane.overflows .space-picker-track {
+    overflow: clip;
+}
+
 /* When every Space fits, let a lifted crest scale and float above the track without clipping. */
 .space-picker-lane:not(.overflows) {
     overflow: visible;
@@ -3425,6 +3430,12 @@ button.settings-icon-button:hover {
         var(--crest-elevation-floating-page);
     backdrop-filter: var(--crest-material-regular-filter);
     text-align: center;
+}
+
+/* A question with no default button holds the keyboard itself, which its
+   buttons' rings show once Tab reaches them. */
+.sheet:focus {
+    outline: none;
 }
 
 .sheet.wraps {

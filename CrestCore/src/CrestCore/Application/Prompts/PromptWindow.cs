@@ -14,7 +14,7 @@ namespace CrestCore.Application;
 /// window, such as a download's or a review begun from Settings, is shown
 /// while the window shows its Space. Windows also lists its extension reviews
 /// across Spaces and the question from a page that is preparing to close, and
-/// `EngineDownloads.Asks` lists where a download goes across Spaces there. Other
+/// `EngineDownloads.Asks` lists what a download asks across Spaces there. Other
 /// hidden questions keep waiting and are listed again when the window shows them.
 internal sealed class PromptWindow {
     #region Variables
