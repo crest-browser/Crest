@@ -1590,6 +1590,25 @@ public sealed class WindowPromptTests {
         Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
     }
 
+    /// Return and Escape both keep the page, so no key sends a form again,
+    /// and a page nobody can answer for sends nothing.
+    [Fact]
+    public void NoKeySendsAFormAgain() {
+        using var desk = Desk();
+        var request = new FormResubmission(desk.Shown, "https://shop.example:8443/order?item=1");
+
+        var prompt = Assert.IsType<FormResubmissionPrompt>(desk.App.Query(request).Prompt);
+        var keyed = Assert.Single(prompt.Buttons, button => button.IsDefault || button.AnswersEscape);
+        Assert.False(keyed.Sends);
+        Assert.True(keyed is { IsDefault: true, AnswersEscape: true });
+        Assert.Single(prompt.Buttons, button => button.Sends);
+        Assert.Equal(PromptLabel.SendFormAgainDetail.Naming(new PromptLiteralText("shop.example:8443")), prompt.Detail);
+
+        Assert.Null(desk.App.Query(request with { PageId = Guid.NewGuid() }).Prompt);
+        desk.App.Send(new ReleasePage(desk.Shown, KeepsState: false));
+        Assert.Null(desk.App.Query(request).Prompt);
+    }
+
     [Theory]
     [InlineData("desktop")]
     [InlineData("windows")]
