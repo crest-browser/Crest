@@ -4,6 +4,10 @@ import AppKit
 /// view under a press beside it. The view a press goes to keeps the drags and
 /// the release that follow, so only a press a page takes itself can click,
 /// drag or select there. A press on anything else only closes the palette.
+///
+/// The press then goes round again rather than on from here. A monitor that
+/// heard it while the palette was open left it to the palette, as Split View's
+/// does, which selects the card under the pointer.
 @MainActor
 final class BrowserPalettePressLanding {
     // MARK: - Variables
@@ -28,7 +32,12 @@ final class BrowserPalettePressLanding {
             // The page takes no input until the window's views know the palette
             // has left, which they otherwise do only after this press.
             window.layoutIfNeeded()
-            return BrowserWebHostView.isPageContent(Self.view(under: event, in: window)) ? event : nil
+            if let page = BrowserWebHostView.host(ofPageContent: Self.view(under: event, in: window)) {
+                (window as? BrowserMacWindow)?.topAddressEditor = nil
+                page.takeFocusFromPress()
+                NSApp.postEvent(event, atStart: true)
+            }
+            return nil
         }
     }
 
