@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 /// Closes a palette grown out of an address field before AppKit looks for the
 /// view under a press beside it. The view a press goes to keeps the drags and
@@ -15,8 +16,10 @@ final class BrowserPalettePressLanding {
 
     /// The middle one of the mouse's buttons, as events number them.
     private static let middleButton = 2
-    /// How many turns of the run loop a press waits for the page at most.
-    private static let longestWait = 4
+    /// How long a press on a page waits for the page to take it, at most.
+    private static let longestWait: CFTimeInterval = 0.1
+    /// How long one turn of the run loop waits for something to do.
+    private static let turn: CFTimeInterval = 0.01
 
     // MARK: - Variables
 
@@ -44,8 +47,11 @@ final class BrowserPalettePressLanding {
             // Before macOS 26 they learn it only as the run loop turns, which
             // takes no other event meanwhile.
             var page = Self.page(under: event, in: window)
-            for _ in 0..<Self.longestWait where page == nil {
-                CFRunLoopRunInMode(.defaultMode, 0, true)
+            let limit = CACurrentMediaTime() + Self.longestWait
+            while page == nil, CACurrentMediaTime() < limit,
+                BrowserWebHostView.isDrawn(at: event.locationInWindow, in: window)
+            {
+                CFRunLoopRunInMode(.defaultMode, Self.turn, true)
                 page = Self.page(under: event, in: window)
             }
             guard let page else {
