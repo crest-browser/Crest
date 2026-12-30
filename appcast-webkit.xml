@@ -6,6 +6,40 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.14.138</title>
+            <pubDate>Wed, 30 Dec 2026 22:39:18 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:version>2201</sparkle:version>
+            <sparkle:shortVersionString>0.14.138</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+This release makes Crest lighter after a restart and quicker with extensions. Crest no longer loads all your tabs again when it opens, which could take a lot of memory. Your tabs stay where they are and load when you select them.
+
+### Changed
+
+- Crest no longer loads all your tabs again when it opens, so it uses much less memory after a restart. To load them all again, turn on Reopen tabs from last time in Settings, General.
+
+### Fixed
+
+- Shortcuts such as Command-T no longer lag when you use several extensions, and Crest does less work while pages load.
+- On macOS 15, the first click on the page while you edit the address now reaches it. A middle click there works too, on every Mac.
+
+### Upgrading
+
+- Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later.
+
+---
+
+Stable releases are signed, notarized, and ready for everyday use.
+
+[Release notes](https://crestbrowser.com/releases/mac/stable/0.14.138/) · [View all changes](https://github.com/crest-browser/Crest/compare/d49c19f1bc887049488ed3b9c8ef892b42e90693...a29c0f09f0267ce0c3365c7bf461c86556d07ac7) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/v0.14.138/Installer-Crest-0.14.138.dmg)
+
+[Browse Stable releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Afalse)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/v0.14.138/Installer-Crest-0.14.138.dmg" length="446266796" type="application/octet-stream" sparkle:edSignature="M9zJUTGGRTz5JCENNgpdUm0KPZ4VZrRDB248MUAemnNwsaJWBvMwmGzR/QQzQBQZYbKBeA4/0tL9MRFny/p+DA=="/>
+        </item>
+        <item>
             <title>0.14.129</title>
             <pubDate>Wed, 30 Dec 2026 19:18:47 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1570,6 +1604,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: F+WONl06CXrTBP2yJ/ITOFYZvtdqZVNoqmh/AbrMEDHkxO9aWoJICDcVgo7ooXOcQt/6q2zTLE9HyMOhi2piCw==
-length: 147825
+edSignature: AIzhE3hTzsOpkdeTy9Jh49Y4T8Yz7QE+hpXZMrMMe7066M/Z6kTFrcsC1HJu8XXKmsuFmmqHf0LFgb5NjwE1Bg==
+length: 149954
 -->
