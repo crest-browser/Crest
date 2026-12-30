@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "edit-address-in-place",
+    "development": "desktop-saved-tab-returns",
     "nightly": "reopened-tabs-no-visits"
   }
 }
