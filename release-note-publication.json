@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "typing-with-many-saved-tabs",
-    "development": "shortcuts-with-extensions",
+    "development": "reopen-tabs-off-by-default",
     "nightly": "desktop-interface-lint-tooling-minimatch-11-0-31"
   }
 }
