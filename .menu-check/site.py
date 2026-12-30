@@ -13,7 +13,7 @@ PAGE = """<!doctype html><meta name=viewport content="width=device-width"><title
 <script>function said(w,a){const t=w+' = '+JSON.stringify(a);out.textContent=t;fetch('/said?'+encodeURIComponent(t))}</script>"""
 TIMED = """<!doctype html><meta name=viewport content="width=device-width"><title>%(n)s</title><body style="font:30px system-ui;background:%(c)s"><p id=out>page %(n)s waits</p><script>
 const q=new URLSearchParams(location.search);function said(t){out.textContent=t;fetch('/said?'+encodeURIComponent(t))}
-const at=+q.get('at');const go=()=>{if(q.get('mail')){location='mailto:%(n)s@made-up.example';setTimeout(()=>location='http://localhost:8810/green?left-%(n)s',6000)}else said('page %(n)s confirm = '+confirm('Question of page %(n)s'))};
+const at=+q.get('at');const go=()=>{if(q.get('mail')){location='mailto:%(n)s@made-up.example';if(!q.get('stay'))setTimeout(()=>location='http://localhost:8810/green?left-%(n)s',6000)}else said('page %(n)s confirm = '+confirm('Question of page %(n)s'))};
 const tick=setInterval(()=>{if(Date.now()/1000%%60>=at&&Date.now()/1000%%60<at+8){clearInterval(tick);go()}},200)</script>"""
 def pdf():
     objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]>>"]
@@ -36,7 +36,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if path == "/secret" and not self.headers.get("Authorization"):
             return self.send(b"<title>refused</title>no sign-in", status=401, WWW_Authenticate='Basic realm="Made-up garden"')
         if path == "/secret": return self.send(b"<!doctype html><title>secret</title><meta name=viewport content='width=device-width'><h1>signed in</h1>")
-        if path == "/holiday.jpg": return self.send(b"\xcf\xfa\xed\xfe" + b"0" * 4000, "application/x-mach-binary", Content_Disposition='attachment; filename="holiday.jpg"')
+        if path == "/holiday.jpg": return self.send(b"\xcf\xfa\xed\xfe" + b"0" * 4000, "application/x-mach-binary", Content_Disposition="attachment; filename*=UTF-8''holiday%E2%80%AEgpj.command")
         if path == "/paper.command": return self.send(pdf(), "application/pdf")
         if path == "/slow":
             self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Disposition", 'attachment; filename="slow.zip"'); self.send_header("Content-Length", "90000000"); self.end_headers()
