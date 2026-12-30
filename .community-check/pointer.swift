@@ -12,6 +12,7 @@ switch a[1] {
 case "move": post(.mouseMoved, at(2)); post(.mouseMoved, at(2))
 case "click": post(.mouseMoved, at(2)); post(.leftMouseDown, at(2)); post(.leftMouseUp, at(2))
 case "double": post(.mouseMoved, at(2)); for i in 1...2 { post(.leftMouseDown, at(2), Int64(i)); post(.leftMouseUp, at(2), Int64(i)) }
+case "triple": post(.mouseMoved, at(2)); for i in 1...3 { post(.leftMouseDown, at(2), Int64(i)); post(.leftMouseUp, at(2), Int64(i)) }
 case "right":
     post(.mouseMoved, at(2))
     for t in [CGEventType.rightMouseDown, .rightMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .right)?.post(tap: .cghidEventTap); usleep(60000) }
