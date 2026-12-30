@@ -177,7 +177,10 @@
             {/key}
         {/if}
     </div>
-    <QuestionSheets questions={model.questions} />
+    <!-- A question must take input over the open address field too. -->
+    <div class="window-dialog-layer">
+        <QuestionSheets questions={model.questions} />
+    </div>
     <div class="quick-overlay">
         <Notices model={notices} />
     </div>

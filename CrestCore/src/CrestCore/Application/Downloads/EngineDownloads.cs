@@ -169,8 +169,17 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// The prompts waiting in `window`, each with its place among every
     /// prompt asked.
     internal IEnumerable<(long Arrival, RoutedPrompt Prompt)> Routed(PromptWindow window) =>
-        waiting.Where(entry => entry.Value.Download.Owner is { } owner && window.Lists(owner))
+        waiting.Where(entry => Asks(entry.Value, window))
             .Select(entry => (entry.Value.Arrival, window.Route(entry.Key, entry.Value.Download.Owner!, address: null, entry.Value.Describe)));
+
+    /// Whether `prompt` asks in `window` now, which may then answer it. A
+    /// download needs no page or Space on screen and its warning names its
+    /// Space, so on a platform that asks across Spaces its window asks
+    /// whichever Space it shows, and the download goes on without waiting for
+    /// the person to come back.
+    internal bool Asks(Waiting prompt, PromptWindow window) =>
+        prompt.Download.Owner is { } owner
+            && (device.Platform.Downloads.AsksAcrossSpaces ? window.Owns(owner) : window.Lists(owner));
 
     /// Hands the questions of each download that waits on the person to a
     /// window that may show them: one whose window closed goes to the window
@@ -236,7 +245,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// belongs to another window, or waits for one, but the person's choice
     /// counts while they may still use the download's Space.
     internal bool IsChosenAfterClosing(Guid promptId, Guid windowId) =>
-        device.Platform.Downloads.AnswersDestinationsAcrossSpaces
+        device.Platform.Downloads.AsksAcrossSpaces
             && pages.Framed(windowId) is null && waiting.TryGetValue(promptId, out var prompt) && prompt.Question.AsksForDestination
             && prompt.Download is { Owner: { } owner } download && download.ChooserFrameId == windowId
             && PromptContext.AccessibleSpace(device, owner.WorkspaceId, owner.SpaceId) is not null;

@@ -243,6 +243,29 @@ public sealed class WindowPromptTests {
         Assert.Empty(Forward(Asks(page)));
     }
 
+    /// Otherwise the second close does nothing, and nothing says why. A Mac's
+    /// close is refused as before.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    public void ClosingAnotherWindowWhileOneAsksShowsTheQuestion(string platform, bool comes) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Send(new PrepareToClosePages(first, [desk.Quick]));
+        var close = new PrepareToClosePages(second, [desk.Shown]);
+        // Until the page asks there is nothing to show.
+        Assert.Equal(new ClosePreparationUnderway(first), Refusal(desk.App, close));
+
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(Guid.NewGuid(), desk.Quick, Dialog(JavaScriptDialogKind.BeforeUnload)));
+        desk.App.Drain();
+        if (comes) Assert.Equal([new WindowBroughtForward(desk.Other), new CloseReady(second, Allowed: false)], desk.App.Send(close));
+        else Assert.Equal(new ClosePreparationUnderway(first), Refusal(desk.App, close));
+
+        // The question that waits still decides its own close.
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Quick, Proceeds: true));
+        Assert.Contains(new CloseReady(first, Allowed: true), desk.App.Drain());
+    }
+
     [Fact]
     public void AHiddenPageCanPrepareItsOwnQuestionButAnotherPageCannotReadIt() {
         using var desk = Desk();
@@ -1298,18 +1321,18 @@ public sealed class WindowPromptTests {
         Assert.Equal(commands, desk.Binding.Commands.Count);
     }
 
-    /// A Windows chooser can answer after its window changes Spaces. Its
-    /// question is hidden there and still belongs to that window.
+    /// A download can begin after its window shows another Space. That window
+    /// asks where the file goes all the same, so the file is saved, and answers.
     [Fact]
-    public void AWindowsDownloadChooserCanAnswerAcrossSpacesOnlyInItsWindow() {
+    public void AWindowsDownloadAsksAndIsAnsweredAcrossSpacesOnlyInItsWindow() {
         using var desk = Desk(DevicePlatform.Windows);
         var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
         var prompt = Guid.NewGuid();
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
         desk.App.Report(desk.Engine, Destination(prompt, Transfer(profile, desk.Shown), "notes.txt"));
         desk.App.Drain();
-        Assert.Equal([prompt], desk.Waiting(desk.Window));
-        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
-        Assert.Empty(desk.Waiting(desk.Window));
+        var asked = Assert.Single(desk.Queue(desk.Window).Waiting);
+        Assert.Equal((prompt, desk.First), (asked.PromptId, asked.SpaceId));
         Assert.Empty(desk.Waiting(desk.Other));
 
         var path = Path.Combine(Path.GetTempPath(), "notes.txt");
@@ -1323,6 +1346,44 @@ public sealed class WindowPromptTests {
         desk.App.Send(new ShowSpace(desk.Window, desk.First));
         Assert.Empty(desk.Waiting(desk.Window));
         Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App, new AnswerWindowPrompt(desk.Window, answer)));
+    }
+
+    /// Its warning would otherwise wait out of sight, with the file neither kept nor refused.
+    /// The person may be typing in the other Space, so no button takes Return or Space.
+    [Fact]
+    public void AWindowsDownloadWarnsAcrossSpacesOnlyInItsWindow() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        RoutedPrompt Asked() {
+            var asked = Assert.Single(desk.Queue(desk.Window).Waiting);
+            Assert.Equal(desk.First, asked.SpaceId);
+            Assert.Empty(desk.Waiting(desk.Other));
+            return asked;
+        }
+        void AssertNothingTypedAnswers(RoutedPrompt asked) => Assert.Equal([
+            (new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(asked.PromptId, Approved: true)), false, false, false),
+            ((object)new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(asked.PromptId, Approved: false)), false, true, false)
+        ], Buttons(asked.Surface));
+
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "setup.exe", userInitiated: false) with {
+            Facts = new DownloadRiskFacts("setup.exe", "setup.exe", null, ExtensionRunsCode: true, MimeTypeRunsCode: false, TypesRelated: null)
+        });
+        var risk = Asked();
+        AssertNothingTypedAnswers(risk);
+        var goOn = new AnswerDownloadApproval(risk.PromptId, Approved: true);
+        Assert.Equal(new PromptNotInWindow(risk.PromptId, desk.Other), Refusal(desk.App, new AnswerWindowPrompt(desk.Other, goOn)));
+        desk.App.Send(new AnswerWindowPrompt(desk.Window, goOn));
+        var place = Asked();
+        desk.App.Send(new AnswerWindowPrompt(desk.Window,
+            new AnswerDownloadDestination(place.PromptId, Path.Combine(Path.GetTempPath(), "setup.exe"))));
+
+        desk.App.Report(desk.Engine, new EngineDownloadChanged(Transfer(profile, desk.Shown, EngineDownloadState.AwaitingApproval,
+            warning: EngineDownloadWarning.UncommonContent, token: "uncommon")));
+        var warning = Asked();
+        AssertNothingTypedAnswers(warning);
+        desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(warning.PromptId, Approved: false)));
+        Assert.Empty(desk.Waiting(desk.Window));
     }
 
     /// A Windows download with a waiting question can be canceled only from

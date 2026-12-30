@@ -9,7 +9,9 @@ namespace CrestCore.Application;
 /// dangerous, before it has a place, leads with Download, the default, and
 /// says what the system does with the finished file. Keeping a file its engine
 /// warned about leads with Cancel, the default, so Return keeps nothing.
-/// Cancel answers Escape in both.
+/// Cancel answers Escape in both. Where the question can come up while the
+/// person types in another Space, neither button is the default, so nothing
+/// typed answers it, and Cancel is the first one Tab reaches.
 internal sealed class DownloadApprovalSurface {
     #region Static Variables
 
@@ -62,12 +64,13 @@ internal sealed class DownloadApprovalSurface {
             ? PromptLabel.DownloadSourceAndSpace.Pairing(PromptLiteral.Host.Text(host), context.Space)
             : PromptLabel.DownloadSpace.Naming(context.Space));
         if (notesMarking && context.Platform.Downloads.Marking is { } marking) paragraphs.Add(marking.Plain());
-        var goesOn = new PromptAction(approve.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: approvesByDefault,
+        var hasDefault = !context.Platform.Downloads.AsksAcrossSpaces;
+        var goesOn = new PromptAction(approve.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: hasDefault && approvesByDefault,
             AnswersEscape: false, context.Answering(new AnswerDownloadApproval(asked.PromptId, Approved: true)));
         var cancels = new PromptAction(PromptLabel.Cancel.Plain(), AccessibilityTitle: null, IsDestructive: false,
-            IsDefault: !approvesByDefault, AnswersEscape: true, context.Answering(new AnswerDownloadApproval(asked.PromptId, Approved: false)));
+            IsDefault: hasDefault && !approvesByDefault, AnswersEscape: true, context.Answering(new AnswerDownloadApproval(asked.PromptId, Approved: false)));
         return new ButtonPrompt(new(title.Naming(PromptLiteral.Filename.Text(asked.Filename)), paragraphs,
-            approvesByDefault ? [goesOn, cancels] : [cancels, goesOn], Warns: true));
+            approvesByDefault || !hasDefault ? [goesOn, cancels] : [cancels, goesOn], Warns: true));
     }
 
     #endregion
