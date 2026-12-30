@@ -38,7 +38,7 @@ typed() { address; key 'keystroke "exam"' 0.8; }
 newtab() { key 'keystroke "t" using command down' 1; }
 drag() { x=${blank%% *}; y=${blank##* }; l=$(echo "$x-205" | bc); t=$(echo "$y-14" | bc); ./pointer hold $l $t $x $t; ./pointer release $x $t; }
 title() { se 'get name of first window whose subrole is "AXStandardWindow"'; }
-row() { ./ax "$pid" find "$1" | awk '$1 < 300' | head -1; }
+row() { case "$1" in "Page 2") echo "$((X+65)) $((Y+419))";; *) echo "$((X+65)) $((Y+461))";; esac; }
 dimmed() { for n in 1 2 3; do newtab; : > web.log; [ $n = 1 ] && shot dimmed; ./pointer click $blank; echo "  dimmed card $n, first click (closes only): $(said)"; ./pointer click $blank; echo "       second click | $(said)"; done; }
 layout "Top Bar"; find_all
 [ -n "${SHORT:-}" ] || { tries nothing plain; tries address address; tries typed typed; dimmed; }
