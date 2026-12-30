@@ -17,8 +17,8 @@ said() { sleep 0.6; tr '\n' ';' < web.log; : > web.log; }
 go() { key 'keystroke "t" using command down' 1.5; key "keystroke \"127.0.0.1:8123/p$1\""; key 'key code 36' 4; }
 find_all() { ./ax "$pid" state >/dev/null; sleep 1; box=$(./ax "$pid" find "Write here" | head -1); button=$(./ax "$pid" find "Press here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); echo "PLACES box $box button $button link $link"; blank="${box%% *} $(echo "${link##* } + 80" | bc)"; }
 : > web.log; python3 "$here/server.py" web.log & server=$!; sleep 1
-[ -n "${PID:-}" ] || { open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$id" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES; sleep 16; }
-pid=${PID:-$(pgrep -f "^$app/Contents/MacOS/" | head -1)}; echo "launched $pid"
+[ -n "${PID:-}" ] || { open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$id" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args --crest-control-plane "--user-data-dir=$PWD/profile-$id" --no-first-run --no-default-browser-check --use-mock-keychain -ApplePersistenceIgnoreState YES; sleep 16; }
+pid=${PID:-$(pgrep -f "$app/Contents/MacOS/" | head -1)}; echo "launched $pid"
 se 'set frontmost to true'; se "set position of window 1 to {$X, $Y}"; se "set size of window 1 to {$W, $H}"; sleep 1
 go 1; go 2; shot opened
 pass=0; bad=0

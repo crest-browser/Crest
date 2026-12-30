@@ -93,6 +93,6 @@ jobs:
       - shell: bash
         timeout-minutes: 40
         run: |
-          case "$SCRIPT" in halves) export STEPS=clickz ;; quick) export STEPS=clickw ;; esac
+          case "$SCRIPT" in halves) export STEPS=clickz ;; quick) export STEPS=clickw ;; first) export STEPS=first ;; esac
           if [ -n "${STEPS:-}" ]; then bash .community-check/look.sh
           else mv "$RUNNER_TEMP/CrestChromium.zip" "$RUNNER_TEMP/CrestSmoke.zip"; bash ".click-check/$SCRIPT.sh"; fi

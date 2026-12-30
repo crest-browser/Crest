@@ -23,8 +23,8 @@ pass=0; bad=0
 want() { case "$3" in *"$2"*) echo "  ok   $1 | $3"; pass=$((pass+1)) ;; *) echo "  FAIL $1 | wanted: $2 | $3"; bad=$((bad+1)) ;; esac; }
 away() { esc; esc; esc; ./pointer click $blank; sleep 0.5; : > web.log; }
 : > web.log; python3 "$here/server.py" web.log & server=$!; sleep 1
-open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$id" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES; sleep 16
-pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); echo "launched $pid"
+open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$id" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args --crest-control-plane "--user-data-dir=$PWD/profile-$id" --no-first-run --no-default-browser-check --use-mock-keychain -ApplePersistenceIgnoreState YES; sleep 16
+pid=$(pgrep -f "$app/Contents/MacOS/" | head -1); echo "launched $pid"
 se 'set frontmost to true'; se "set position of window 1 to {$X, $Y}"; se "set size of window 1 to {$W, $H}"; sleep 1
 ./pointer windows | grep may; go 1; go 2; layout "Top Bar"; ./ax "$pid" state | grep -iE "address|text:" ; sleep 1; ./ax "$pid" state >/dev/null
 box=$(./ax "$pid" find "Write here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); blank="${box%% *} $(echo "${link##* } + 80" | bc)"; echo "PLACES box $box link $link blank $blank"
