@@ -22,7 +22,7 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: ecbf3e2ecfe1ef664a74b6adf3c37ceb42c7caeb, persist-credentials: false }
+        with: { ref: 3a783374b9bdbee633dd0ac774aa0c30b8c9d1c4, persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: checks, sparse-checkout: .app-tests, persist-credentials: false }
       - uses: ./.github/actions/setup-mise
@@ -193,7 +193,7 @@ jobs:
       matrix:
         include:
           - version: main
-            ref: ecbf3e2ecfe1ef664a74b6adf3c37ceb42c7caeb
+            ref: 3a783374b9bdbee633dd0ac774aa0c30b8c9d1c4
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -233,7 +233,7 @@ jobs:
       matrix:
         include:
           - version: main
-            ref: ecbf3e2ecfe1ef664a74b6adf3c37ceb42c7caeb
+            ref: 3a783374b9bdbee633dd0ac774aa0c30b8c9d1c4
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
