@@ -22,7 +22,7 @@ struct BrowserAddressResults: View {
             let height = max(0, proxy.size.height - BrowserCommandPaletteMetrics.fieldRegionMargin - field.maxY)
             let animation = BrowserCommandSurfaceMorph.commandPaletteAnimation(reduceMotion: reduceMotion)
             ZStack(alignment: .topLeading) {
-                BrowserPlatformCommandPaletteDismissLayer(dismiss: { edit.dismiss(model) })
+                BrowserPlatformCommandPaletteDismissLayer(dismiss: { edit.dismiss(model) }, leave: model.dismiss)
                     .accessibilityHidden(true)
                 VStack(spacing: 0) {
                     if showsResults && height > 0 {
