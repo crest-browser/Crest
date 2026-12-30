@@ -22,12 +22,8 @@ employes() { go "https://app.employes.nl/" 14; ./ax "$pid" state >/dev/null; sle
   place=$(./ax "$pid" dump | grep -iE "AXButton.*google|AXLink.*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); echo "google at $place"; [ -z "$place" ] && return
   set -- $1 $place; at $(python3 -c "print($2+$4/2, $3+$5/2)"); sleep 9; wins "$1 site after"; shot "$1-site-pressed"; }
 press() { ./ax "$pid" press "$1"; sleep 6; }
-osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to get name of menu items of menu 1 of menu bar item "Page" of menu bar 1'
-press "Page > Open Page in WebKit"; shot webkit-own
-own_wk() { at $((x + w*62/100)) $((y + h*22/100)); sleep 4; wins webkit-own-open; shot webkit-own-open; key 'keystroke "w" using command down'; sleep 2; }
-own_wk
-go "https://app.employes.nl/" 14; press "Page > Open Page in WebKit"; sleep 8
-./ax "$pid" state >/dev/null; sleep 2; find_google; shot webkit-site
-place=$(./ax "$pid" dump | grep -iE "AXButton.*google|AXLink.*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); echo "google at $place"
-[ -n "$place" ] && { set -- $place; at $(python3 -c "print($1+$3/2, $2+$4/2)"); sleep 9; wins "webkit site after"; shot webkit-site-pressed; }
+pin() { ./ax "$pid" state >/dev/null; sleep 3; place=$(./ax "$pid" dump | grep -iE "AX(Button|Link|Group)[|].*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); ./ax "$pid" dump | grep -i google; echo "google at $place"; shot "$1"
+[ -n "$place" ] && { set -- $1 $place; at $(python3 -c "print($2+$4/2, $3+$5/2)"); sleep 9; wins "$1 after"; shot "$1-pressed"; }; }
+go "https://www.pinterest.com/login/" 14; pin pinterest-chromium
+press "Page > Open Page in WebKit"; sleep 10; pin pinterest-webkit
 kill $site; exit 0

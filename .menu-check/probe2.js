@@ -15,10 +15,10 @@ const one = async (b, name, url, kind) => { const c = await b.newContext({ viewp
   const p = await c.newPage(); let opened = 0; p.on('popup', q => { opened++; });
   p.on('console', m => { const t = m.text(); if (/PROBE|GSI|FedCM|identity/i.test(t)) say('  ' + t.slice(0,220)) });
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(e => say('goto ' + e.message.slice(0,90))); await p.waitForTimeout(6000);
-  let hit; for (const f of p.frames()) for (const s of ['[role=button]:has-text("Google")','button:has-text("Google")','a:has-text("Google")','[aria-label*="Google"]']) { if (hit) break; for (const h of await f.$$(s).catch(()=>[])) { const bx = await h.boundingBox().catch(()=>null); if (bx && bx.width > 30 && bx.y < 900) { hit = bx; break } } }
+  let hit; for (const f of p.frames()) for (const s of ['[role=button]:has-text("Google")','button:has-text("Google")','a:has-text("Google")','[aria-label*="Google"]','text=/google/i']) { if (hit) break; for (const h of await f.$$(s).catch(()=>[])) { const bx = await h.boundingBox().catch(()=>null); if (bx && bx.width > 30 && bx.y < 900) { hit = bx; break } } }
   const at = p.url(); if (hit) { await p.mouse.click(hit.x+hit.width/2, hit.y+hit.height/2); await p.waitForTimeout(6000) }
   const s = (kind === 'now' && process.env.SHOTS) ? await p.screenshot({ type:'jpeg', quality:35, scale:'css' }).catch(()=>null) : null;
   console.log(`RESULT ${name} ${kind}: button ${hit ? 'pressed':'NOT FOUND'}, windows opened ${opened}, page ${p.url()===at?'stayed':'went to '+p.url().slice(0,60)} [${(await p.title().catch(()=>'')).slice(0,40)}]`); [...new Set(out)].slice(0,9).forEach(t => console.log(t)); if (s) console.log('SHOT', 'site-'+name, s.toString('base64')); await c.close() };
 (async () => { const b = await chromium.launch({ executablePath: process.env.CHROME, headless: false, args: ['--no-sandbox'] });
-  for (const kind of ['plain','now','policy','nomode']) await Promise.all(sites.map(([n,u],i) => (i > 2 && !['now','nomode'].includes(kind)) ? null : one(b, n, u, kind).catch(e => console.log('ERR', n, e.message.slice(0,100)))));
+  for (const kind of ['now','nomode','policy']) await Promise.all(sites.map(([n,u],i) => (i !== 0 && !(i > 8 && kind !== 'policy')) ? null : one(b, n, u, kind).catch(e => console.log('ERR', n, e.message.slice(0,100)))));
   await b.close(); process.exit(0) })();
