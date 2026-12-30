@@ -4,6 +4,10 @@
 #import <objc/runtime.h>
 static NSEvent *current; static BOOL busy; static int layouts;
 static void say(NSString *s) { FILE *f = fopen(getenv("UNDER_LOG"), "a"); fprintf(f, "LOOK %s\n", s.UTF8String); fclose(f); }
+static void hosts(NSView *v, NSPoint p, NSMutableString *s) {
+    if ([NSStringFromClass(v.class) containsString:@"BrowserWebHostView"]) [s appendFormat:@"[host hidden %d visible %@ holds %d]", v.isHiddenOrHasHiddenAncestor, NSStringFromRect(v.visibleRect), NSPointInRect([v convertPoint:p fromView:nil], v.visibleRect)];
+    for (NSView *c in v.subviews) hosts(c, p, s);
+}
 static NSString *chain(NSEvent *e) {
     NSWindow *w = e.window; if (!w) return @"no window";
     NSView *c = w.contentView; NSPoint p = c.superview ? [c.superview convertPoint:e.locationInWindow fromView:nil] : e.locationInWindow;
@@ -29,12 +33,18 @@ static NSString *chain(NSEvent *e) {
 @interface NSApplication (Under) - (void)under_send:(NSEvent *)e; @end
 @implementation NSApplication (Under)
 - (void)under_send:(NSEvent *)e {
+    CFTimeInterval began = CACurrentMediaTime();
     BOOL press = e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeRightMouseDown || e.type == NSEventTypeOtherMouseDown;
     BOOL end = e.type == NSEventTypeLeftMouseUp || e.type == NSEventTypeRightMouseUp || e.type == NSEventTypeOtherMouseUp;
     if (!press && !end) { [self under_send:e]; return; }
     say([NSString stringWithFormat:@"%@ #%ld key %d window %@: %@", press ? @"PRESS" : @"release", (long)e.eventNumber, e.window.isKeyWindow, NSStringFromClass(e.window.class), chain(e)]);
     current = press ? e : nil; layouts = 0; [self under_send:e]; current = nil;
     if (press) say([NSString stringWithFormat:@"  sent, layouts %d: %@", layouts, chain(e)]);
+    if (press && getenv("UNDER_LATER")) {
+        NSMutableString *h = [NSMutableString string]; hosts(e.window.contentView, e.locationInWindow, h);
+        say([NSString stringWithFormat:@"  took %.0f ms, %@", 1000 * (CACurrentMediaTime() - began), h]);
+        for (NSNumber *ms in @[@0, @20, @50, @100, @200, @300, @500, @800]) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ms.intValue * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ say([NSString stringWithFormat:@"  %@ ms later: %@", ms, chain(e)]); });
+    }
 }
 @end
 static void swap(Class k, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(k, a), class_getInstanceMethod(k, b)); }

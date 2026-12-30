@@ -1,7 +1,7 @@
 # Test only: what lies under a press beside the open address, read with the debugger. Ends green when it could look.
 set -uo pipefail
 here="$PWD/.click-check"; cd "$RUNNER_TEMP"; sw_vers | tail -2
-gh release download "$TAG" --dir dl --pattern 'Installer-*.dmg' || exit 1; mkdir -p mnt; hdiutil attach -nobrowse -readonly -quiet -mountpoint mnt dl/Installer-*.dmg; ditto mnt/Crest.app Crest.app; hdiutil detach -quiet mnt; app="$PWD/Crest.app"
+ditto -x -k CrestSmoke.zip smoke; app="$(ls -d "$PWD"/smoke/*.app | head -1)"; xattr -cr "$app"
 echo "APP $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") build $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
@@ -24,17 +24,11 @@ away() { esc; esc; esc; ./pointer click $blank; sleep 0.5; : > web.log; }
 : > web.log; python3 "$here/server.py" web.log & server=$!; sleep 1
 clang -dynamiclib -fobjc-arc -framework AppKit -framework QuartzCore -o under.dylib "$here/under.m" || exit 1
 codesign -f -s - "$app" 2>&1 | tail -1; bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
-for turns in "" 1; do
-echo "=== turns [$turns]"; rm -f under.log; touch under.log; export UNDER_LOG="$PWD/under.log" UNDER_APP="/$(basename "$bin")"; [ -n "$turns" ] && export UNDER_TURNS=1
-CREST_ISOLATED_SESSION=1 CREST_ISOLATED_PERSISTENCE_ID=$id$turns CREST_USE_IN_MEMORY_CREDENTIALS=1 DYLD_INSERT_LIBRARIES="$PWD/under.dylib" "$bin" -ApplePersistenceIgnoreState YES > app.log 2>&1 & pid=$!
-defaults write "com.pauldavis.crest.isolated.$id$turns" crest.onboarding.completed -bool YES
-sleep 18; echo "launched $pid $(ps -p $pid -o comm= | tail -1)"; cat under.log; tail -3 app.log
-se 'set frontmost to true'; se "set position of window 1 to {$X, $Y}"; se "set size of window 1 to {$W, $H}"; sleep 1
-go 1; go 2; layout "Top Bar"; ./ax "$pid" state >/dev/null; sleep 1; ./ax "$pid" state >/dev/null
-box=$(./ax "$pid" find "Write here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); echo "PLACES box $box link $link"
-for how in closed click click right middle; do
-  esc; esc; [ $how = closed ] || open_; [ $how = middle ] && shot "open$turns"; : > under.log; : > web.log
-  h=$how; [ $how = closed ] && h=click; ./pointer $h $box; sleep 1; echo "--- $how, page heard: $(said)"; cut -c1-420 under.log
-done
-kill $pid; sleep 3; done
-echo "RESULT looked"; kill $server; exit 0
+rm -f under.log; touch under.log; export UNDER_LOG="$PWD/under.log" UNDER_APP="/$(basename "$bin")" UNDER_LATER=1
+defaults write "com.pauldavis.crest.isolated.$id" crest.onboarding.completed -bool YES
+CREST_ISOLATED_SESSION=1 CREST_ISOLATED_PERSISTENCE_ID=$id CREST_USE_IN_MEMORY_CREDENTIALS=1 DYLD_INSERT_LIBRARIES="$PWD/under.dylib" "$bin" --crest-control-plane "--user-data-dir=$PWD/profile" --no-first-run --no-default-browser-check --use-mock-keychain -ApplePersistenceIgnoreState YES > app.log 2>&1 & pid=$!
+sleep 18; echo "launched $pid"; se 'set frontmost to true'; se "set position of window 1 to {60, 60}"; se "set size of window 1 to {1200, 760}"; sleep 1
+go 4; layout "Top Bar"; open -a "$app" "http://127.0.0.1:8123/p6"; sleep 6; ps ax | grep -c "[C]rest.*MacOS/Chromium$"
+./ax "$pid" state >/dev/null; sleep 1; box=$(./ax "$pid" find "Write here" | head -1); echo "PLACES box $box"; shot quick
+for n in 1 2 3 4 5 6; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1.5; [ $n = 1 ] && shot quick-open; : > under.log; : > web.log; ./pointer click $box; sleep 1.5; echo "--- $n, page heard: $(said)"; cut -c1-560 under.log; done
+kill $pid $server; echo "RESULT looked"; exit 0
