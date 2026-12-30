@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "sidebar-starts-at-window-top",
+    "development": "peek-open-in-background-on-mac",
     "nightly": "reopened-tabs-no-visits"
   }
 }
