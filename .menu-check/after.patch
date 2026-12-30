@@ -1763,10 +1763,10 @@ index 36f155c3..397c35c9 100644
                  NSApp.stopModal(withCode: .cancel)
 diff --git a/CrestMac/Infrastructure/BrowserPlatformQuestionSheet.swift b/CrestMac/Infrastructure/BrowserPlatformQuestionSheet.swift
 new file mode 100644
-index 00000000..b5cb9e48
+index 00000000..7cd0cff4
 --- /dev/null
 +++ b/CrestMac/Infrastructure/BrowserPlatformQuestionSheet.swift
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,147 @@
 +import AppKit
 +
 +typealias BrowserPlatformWindow = NSWindow
@@ -1868,7 +1868,9 @@ index 00000000..b5cb9e48
 +        escape.keyEquivalent = "\u{1b}"
 +        escape.isBordered = false
 +        escape.refusesFirstResponder = true
++        // Its cell is what VoiceOver would name.
 +        escape.setAccessibilityElement(false)
++        escape.cell?.setAccessibilityElement(false)
 +        escape.frame = .zero
 +        alert.window.contentView?.addSubview(escape)
 +    }
