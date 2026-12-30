@@ -26,7 +26,7 @@ steps() { for n in 1 2 3 4 5; do one; [ -n "${ONLYFIRST:-}" ] && continue
   reset; ./press cmd+t; sleep 1; ./press cmd+l; sleep 1; f="$(focus)"; snap 7-address; echo "$f" | cut -d'|' -f3 | grep -q '127.0.0.1:8123/keys' && r=yes || r=no; say "7 address $n" $r "[$f]"
 done; }
 key 'keystroke "t" using command down'; sleep 1.5; key 'keystroke "127.0.0.1:8123/keys"'; sleep 0.5; key 'key code 36'; sleep 5
-for place in ${PLACES:-top:Top_Bar sidebar:Sidebar icons:Icons minimal:Minimal}; do place="${place//_/ }"; where=${place%%:*}; echo "--- $where"; layout "${place#*:}"; ./ax "$pid" state > /dev/null; sleep 1; box="$(./ax "$pid" find "Write here" | head -1)"; box="$(echo "${box%% *} - 170" | bc) ${box##* }"; echo "box at $box, clear of the dimmed card"; steps; done
+for place in ${PLACES:-top:Top_Bar sidebar:Sidebar icons:Icons minimal:Minimal}; do place="${place//_/ }"; where=${place%%:*}; echo "--- $where"; ./press esc 700 esc 700; layout "${place#*:}"; ./ax "$pid" state > /dev/null; sleep 1; box="$(./ax "$pid" find "Write here" | head -1)"; box="$(echo "${box%% *} - 170" | bc) ${box##* }"; echo "box at $box, clear of the dimmed card"; steps; done
 [ -n "${PLACES:-}" ] && { echo "ENDED: $good right, $bad wrong"; kill $pages $pid; exit 0; }
 where=quick; echo "--- quick"; layout "Top Bar"; open -a "$app" "http://127.0.0.1:8123/keys"; sleep 6; ./ax "$pid" state > /dev/null; sleep 1
 osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {name, position, size} of every window"; ./ax "$pid" find "Write here"
