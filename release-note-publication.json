@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "channels": {
-    "stable": "open-location-at-moved-address",
+    "stable": "typing-with-many-saved-tabs",
     "development": "typing-with-many-saved-tabs",
     "nightly": "desktop-interface-lint-tooling-minimatch-11-0-31"
   }
