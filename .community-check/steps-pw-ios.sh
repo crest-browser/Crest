@@ -6,7 +6,8 @@ see() { echo "STATE $VERSION $kind $1"; ./ax "$sim" state | grep -iE "strong|ran
 : > web.log
 xcrun simctl openurl "$id" 'crest://open?url=http%3A%2F%2F127.0.0.1%3A8810%2Fpw1'; sleep 10
 for i in 1 2 3 4; do ./ax "$sim" state >/dev/null; sleep 4; click Open && break; done; sleep 12; see 1-page
-tap $mid 5; see 2-popup
-for n in 1 2 3; do click "Another Password" 2; see 3-another-$n; done
-./ax "$sim" dump | grep -iE "random|strong" | head; at=$(./ax "$sim" find "Random with Symbols" | head -1); [ -n "$at" ] || at=$(./ax "$sim" dump | grep "Random with Symbols" | head -1 | grep -oE "\([0-9., ]+\)$" | tr -d '(),' | awk '{print $1+$3/2, $2+$4/2}'); echo "row at $at"; [ -n "$at" ] && ./pointer click $at; sleep 4; see 4-filled
-sed "s/^SAY/SAY $kind/" web.log | grep "pw1"
+# Crest offers passwords in tabs, so the page moves out of its Quick Window first.
+if [ $kind = iPhone ]; then tap 214 813 9; else tap 610 1016 9; fi; see 2-tab
+tap $mid 6; see 3-keyboard; click "Use Strong Password"; sleep 2; see 4-offer
+for n in 1 2 3; do click "Another Password" 2; see 5-another-$n; done
+click "Random with Symbols"; sleep 3; see 6-filled; sed "s/^SAY/SAY $kind/" web.log | grep "pw1"
