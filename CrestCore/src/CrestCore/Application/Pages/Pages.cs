@@ -419,6 +419,15 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         return true;
     }
 
+    /// A page kept its document, as the load it was asked for never began. A
+    /// tab sent back to its saved address already names that one, so it names
+    /// the page it still shows again.
+    internal void KeepTab(Page page, ChangeFeed changes) {
+        if (page.TakeKeptDocument() is not var (url, title) || Tab(page) is not { NativeContent: null, Url: { } named } tab
+            || new WebAddress(named).IsSamePage(new WebAddress(url))) return;
+        Edit(page, new StayRecord(page.Id, page.SpaceId, Clock.Now, tab.Id, url, title, page.Icon), changes);
+    }
+
     /// Applies a page's edit to the session of the workspace it lives in, then
     /// has the windows there follow it; a workspace that is gone takes nothing.
     internal void Edit(Page page, PageEdit edit, ChangeFeed changes) {

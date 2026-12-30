@@ -82,6 +82,11 @@ public sealed class BrowserTab {
         return leaves;
     }
 
+    /// The tab was sent to another address, and its page stayed at `url`
+    /// titled `title`. Its saved page's own title and icon stay as kept.
+    public void StayAt(string url, string title) =>
+        State = State with { Url = url, Title = title.Length == 0 ? new WebAddress(url).HostTitle : title };
+
     /// A closed saved tab reopens at the address it was saved with, showing
     /// that page's title and favicon meanwhile where it knows them.
     public void ReturnToSavedUrl() {

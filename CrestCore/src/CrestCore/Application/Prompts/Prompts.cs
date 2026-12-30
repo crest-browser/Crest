@@ -151,7 +151,9 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// The person stays on the page that asked `prompt`, so the load it was
     /// asked for never begins.
     internal void Stay(Waiting prompt, ChangeFeed changes) {
-        if (Asking(prompt.PageId) is { } page) pages.Update(page, changes, page.Stay);
+        if (Asking(prompt.PageId) is not { } page) return;
+        pages.Update(page, changes, page.Stay);
+        pages.KeepTab(page, changes);
     }
 
     #endregion
