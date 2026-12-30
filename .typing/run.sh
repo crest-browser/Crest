@@ -24,7 +24,7 @@ for case in ${CASES:-s25:chromium s25:webKit s426:chromium s1281:chromium s1281:
   sleep 15; pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); engine="$engine$ext"; echo "=== $lib $engine (pid $pid)"
   front 'keystroke "t" using command down'; sleep 2; front 'keystroke "127.0.0.1:8123/"'; sleep 1; front 'key code 36'; sleep 6; ./pointer click 900 600; sleep 1
   : > r.log; typed "$lib $engine page" ${KEYS:-60} 120; echo "RESULT $lib $engine page $(tail -1 r.log)"
-  : > r.log; typed "$lib $engine page-fast" ${KEYS:-60} 33; echo "RESULT $lib $engine page-fast $(tail -1 r.log)"
+  : > r.log; typed "$lib $engine page-fast" ${FAST:-240} 40; echo "RESULT $lib $engine page-fast $(tail -1 r.log)"
   for try in 1 2; do sample "$pid" 7 1 -mayDie -file "sample-$lib-$engine-$try.txt" >/dev/null 2>&1 & sm=$!; sleep 1; : > r.log; ./typekeys 40 110; wait $sm; sleep 2; echo "keys during the sample: $(tail -1 r.log)"; python3 -I "$here/hot.py" "sample-$lib-$engine-$try.txt" "$lib $engine" 40; done
   shot "$lib-$engine"
   front 'keystroke "l" using command down'; sleep 1; typed "$lib $engine address" 40 120; front 'key code 53'

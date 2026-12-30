@@ -5,6 +5,12 @@ on:
       tags:
         description: The published builds to measure
         default: '["v0.14.75","development-0.14.122-2026-12-30-2180-r1180.1"]'
+      build_run:
+        description: "'build' to build and measure, a run id to measure its builds, or empty for the published builds"
+        default: ""
+      versions:
+        description: The built versions to measure
+        default: '["main","main-fixed","candidate-fixed"]'
       cases:
         description: Library, engine and extensions of each case, or empty for all
         default: ""
@@ -17,6 +23,7 @@ permissions:
 jobs:
   published:
     name: ${{ matrix.tag }}
+    if: inputs.build_run == ''
     runs-on: ${{ inputs.mac }}
     continue-on-error: true
     timeout-minutes: 45
@@ -34,5 +41,82 @@ jobs:
         with:
           sparse-checkout: .typing
           persist-credentials: false
+      - run: bash .typing/run.sh
+        timeout-minutes: 35
+  build-chromium:
+    name: build-chromium ${{ matrix.version }}
+    if: inputs.build_run == 'build'
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: main, ref: 6de2782c20404c2ac4bb35a110693ed38b9d1970, fix: "" }
+          - { version: main-fixed, ref: 3370a7a7bdf522e4d00cff8db78117af1a344fcd, fix: "" }
+          - { version: candidate-fixed, ref: 0fe91d800c63cbba982e6af55afd343b44869b7e, fix: 3370a7a7bdf522e4d00cff8db78117af1a344fcd }
+    outputs:
+      ok: ${{ steps.done.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .typing
+          persist-credentials: false
+      - run: rm -rf .typing && cp -R checks/.typing . && rm -rf checks
+      - name: Bring the fix's own commit onto the candidate
+        if: matrix.fix != ''
+        run: git fetch -q --depth 2 origin ${{ matrix.fix }} && git -c user.name=test -c user.email=test@example.com cherry-pick -n ${{ matrix.fix }} && git diff --cached --stat
+      - uses: ./.github/actions/prepare-apple-build
+      - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
+      - run: mise run --skip-tools package:mac-core
+      - name: Build
+        timeout-minutes: 55
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          core="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
+          xcodebuild build -project Crest.xcodeproj -scheme CrestChromiumUI -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            CREST_CORE_LIBRARY_DIR="$(dirname "$core")" CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          tag="$(python3 .config/mise/tasks/engine/key.py tag)"; asset="$(python3 .config/mise/tasks/engine/key.py asset)"; echo "$tag $asset"
+          mkdir "$RUNNER_TEMP/engine"; gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --pattern "$asset.sha256" --dir "$RUNNER_TEMP/engine"
+          (cd "$RUNNER_TEMP/engine" && shasum -a 256 -c "$asset.sha256" && ditto -x -k "$asset" .)
+          # This machine is thrown away and the app uses a mock keychain, so an ad-hoc signature will do.
+          sed -i '' 's/^\( *\)parser.error("Use a stable signing identity.*/\1pass/' .config/mise/tasks/package/chromium-host.py
+          python3 .config/mise/tasks/package/chromium-host.py --browser "$RUNNER_TEMP/engine/Chromium.app" --ui "$RUNNER_TEMP/dd/Build/Products/Release/CrestChromiumUI.framework" \
+            --core "$core" --signing-identity - --output "$RUNNER_TEMP/Crest Check.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Crest Check.app" "$RUNNER_TEMP/CrestChromium.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "chromium-${{ matrix.version }}", path: "${{ runner.temp }}/CrestChromium.zip", retention-days: 1 }
+      - id: done
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
+  built:
+    name: built ${{ matrix.version }}
+    needs: build-chromium
+    if: ${{ !cancelled() && inputs.build_run != '' && (needs.build-chromium.outputs.ok == 'true' || inputs.build_run != 'build') }}
+    runs-on: ${{ inputs.mac }}
+    continue-on-error: true
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(inputs.versions) }}
+    env:
+      CASES: ${{ inputs.cases }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .typing
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "chromium-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run == 'build' && github.run_id || inputs.build_run }}", github-token: "${{ github.token }}" }
       - run: bash .typing/run.sh
         timeout-minutes: 35
