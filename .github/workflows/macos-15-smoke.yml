@@ -10,14 +10,367 @@ on:
         description: The published release to update from
         default: v0.14.75
       only:
-        description: upgrade, dragged or address
+        description: upgrade, dragged, address, places, launch, compare or load
         default: upgrade
       sizes:
         default: normal
       os:
         default: "15"
+      parts:
+        default: '["bars","tabs","menus","k0","k1","k2","k3"]'
 permissions:
   contents: read
+env:
+  # windows <pid>: number, width, height, title. prompts: windows of the
+  # system processes that ask a person something. quit <pid>: as Cmd-Q does.
+  # clicks: whether this machine lets a script press another app's buttons.
+  MAC_SWIFT: |
+    import AppKit
+    import ApplicationServices
+    let arguments = CommandLine.arguments
+    let windows = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+    func size(_ window: [String: Any], _ side: String) -> Int {
+        Int((window[kCGWindowBounds as String] as? [String: Double])?[side] ?? 0)
+    }
+    switch arguments[1] {
+    case "windows":
+        for window in windows where window[kCGWindowOwnerPID as String] as? Int32 == Int32(arguments[2])! {
+            guard window[kCGWindowLayer as String] as? Int == 0, size(window, "Height") > 300,
+                window[kCGWindowIsOnscreen as String] as? Bool == true else { continue }
+            print(window[kCGWindowNumber as String]!, size(window, "Width"), size(window, "Height"),
+                window[kCGWindowName as String] as? String ?? "")
+        }
+    case "prompts":
+        let asking = ["SecurityAgent", "CoreServicesUIAgent", "UserNotificationCenter", "universalAccessAuthWarn", "Problem Reporter", "ReportCrash"]
+        for window in windows where asking.contains(window[kCGWindowOwnerName as String] as? String ?? "") {
+            guard window[kCGWindowIsOnscreen as String] as? Bool == true, size(window, "Height") > 60 else { continue }
+            print(window[kCGWindowNumber as String]!, window[kCGWindowOwnerName as String]!)
+        }
+    case "quit":
+        print(NSRunningApplication(processIdentifier: Int32(arguments[2])!)?.terminate() == true ? "asked" : "not running")
+    case "press":
+        // press <pid> <prompt> <text>: the button showing <text> in the
+        // prompt with that identifier, once it is there. "any" looks in
+        // every window.
+        func value(_ element: AXUIElement, _ name: String) -> AnyObject? {
+            var result: AnyObject?
+            AXUIElementCopyAttributeValue(element, name as CFString, &result)
+            return result
+        }
+        func all(_ element: AXUIElement, _ depth: Int = 0) -> [AXUIElement] {
+            guard depth < 60, value(element, kAXRoleAttribute) as? String != "AXWebArea" else { return [element] }
+            return [element] + (value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).flatMap { all($0, depth + 1) }
+        }
+        func says(_ element: AXUIElement) -> String {
+            [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].compactMap { value(element, $0) as? String }.joined(separator: " ")
+        }
+        let app = AXUIElementCreateApplication(Int32(arguments[2])!)
+        for _ in 0..<40 {
+            let prompts = (value(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).flatMap { all($0) }
+                .filter { value($0, arguments[3] == "any" ? kAXRoleAttribute : "AXIdentifier") as? String == (arguments[3] == "any" ? "AXWindow" : arguments[3]) }
+            for button in prompts.flatMap({ all($0) }) where value(button, kAXRoleAttribute) as? String == "AXButton" {
+                guard all(button).contains(where: { says($0).contains(arguments[4]) }) else { continue }
+                print(AXUIElementPerformAction(button, kAXPressAction as CFString) == .success ? "pressed" : "refused")
+                exit(0)
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        print("not shown"); exit(1)
+    default:
+        print(AXIsProcessTrusted())
+    }
+  # Signs a browser in with a cookie that lasts a year, then says in the page
+  # and its title whether the browser still sends it. /login is a form for a
+  # made-up name and password, which it forgets.
+  SITE_PY: |
+    import http.server, secrets, urllib.parse
+    from http.cookies import SimpleCookie
+    PAGE = """<!doctype html><meta charset=utf-8><title>{0}</title><h1 id=state>{0}</h1><script>
+    if (location.pathname === '/signedin') localStorage.setItem('made-up', 'kept');
+    document.body.dataset.script = 'ran ' + 6 * 7;</script>"""
+    LOGIN = """<!doctype html><meta charset=utf-8><title>Made-up login</title><form method=post action=/login>
+    <input id=name name=name autocomplete=username><input id=word name=word type=password autocomplete=current-password>
+    <button id=send>Sign in</button></form>"""
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            path = urllib.parse.urlsplit(self.path).path
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get("session")
+            print(path, cookie.value if cookie else "-", flush=True)
+            if path == "/signin":
+                self.send_response(302)
+                self.send_header("Set-Cookie", f"session=made-up-{secrets.token_hex(4)}; Max-Age=31536000; Path=/; SameSite=Lax")
+                self.send_header("Location", "/signedin")
+                self.end_headers()
+                return
+            body = (LOGIN if path == "/login" else PAGE.format(f"Signed in as {cookie.value}" if cookie else "Signed out")).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.send_response(303)
+            self.send_header("Location", "/welcome")
+            self.end_headers()
+        def log_message(self, *arguments):
+            pass
+    http.server.ThreadingHTTPServer(("127.0.0.1", 8490), Site).serve_forever()
+  # page.mjs <url part> <expression>: its value in the newest page whose
+  # address holds <url part>, waiting up to a minute for that page.
+  PAGE_MJS: |
+    const [part, expression] = process.argv.slice(2);
+    const base = "http://127.0.0.1:9333/json";
+    const find = async () => (await (await fetch(`${base}/list`)).json())
+      .find((target) => target.webSocketDebuggerUrl && target.url.includes(part));
+    let page;
+    for (let tries = 0; !page && tries < 60; tries += 1) {
+      page = await find().catch(() => undefined);
+      if (!page) await new Promise((done) => setTimeout(done, 1000));
+    }
+    if (!page) { console.error(`no page at ${part}`); process.exit(1); }
+    const socket = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((done, failed) => { socket.onopen = done; socket.onerror = failed; });
+    setTimeout(() => { console.error("the page did not answer"); process.exit(1); }, 30000);
+    // The page may still be loading, so ask until it has an answer.
+    const ask = () => socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
+    let tries = 0;
+    socket.onmessage = ({ data }) => {
+      const { result } = JSON.parse(data);
+      const value = result?.exceptionDetails ? undefined : result?.result?.value;
+      if (!value && ++tries < 25) { setTimeout(ask, 1000); return; }
+      if (result?.exceptionDetails) { console.error(JSON.stringify(result.exceptionDetails)); process.exit(1); }
+      console.log(value);
+      process.exit(0);
+    };
+    ask();
+  # login.mjs save <word>: types a made-up login as a person would and sends
+  # it. login.mjs focus: puts the cursor in the password field, by a click.
+  LOGIN_MJS: |
+    const [task, word] = process.argv.slice(2);
+    let page;
+    for (let tries = 0; !page && tries < 60; tries += 1) {
+      page = (await fetch("http://127.0.0.1:9333/json/list").then((answer) => answer.json()).catch(() => []))
+        .find((target) => target.webSocketDebuggerUrl && target.url.endsWith("127.0.0.1:8490/login"));
+      if (!page) await new Promise((done) => setTimeout(done, 1000));
+    }
+    if (!page) { console.error("no login page"); process.exit(1); }
+    const socket = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((done, failed) => { socket.onopen = done; socket.onerror = failed; });
+    const waiting = new Map(); let last = 0;
+    socket.onmessage = ({ data }) => { const { id, result } = JSON.parse(data); waiting.get(id)?.(result); };
+    const call = (method, params) => new Promise((done) => { waiting.set(++last, done); socket.send(JSON.stringify({ id: last, method, params })); });
+    const pause = (time) => new Promise((done) => setTimeout(done, time));
+    const click = async (id) => {
+      const { result } = await call("Runtime.evaluate", { returnByValue: true,
+        expression: `(() => { const box = document.getElementById("${id}").getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })()` });
+      const [x, y] = result.value;
+      for (const type of ["mousePressed", "mouseReleased"]) await call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+      await pause(700);
+    };
+    const type = async (text) => { for (const letter of text) {
+      await call("Input.dispatchKeyEvent", { type: "keyDown", key: letter, text: letter });
+      await call("Input.dispatchKeyEvent", { type: "keyUp", key: letter });
+    } };
+    if (task === "save") {
+      await click("name"); await type("made-up-person");
+      await click("word"); await type(word);
+      await click("send");
+    } else { await click("word"); }
+    process.exit(0);
+  # Every Space with its folders and tabs, one line each, from a copy.
+  TABS_PY: |
+    import glob, json, os, shutil, sqlite3, sys, tempfile
+    found = glob.glob(os.path.expanduser("~/Library/Application Support/Crest/**/session.sqlite"), recursive=True)
+    if len(found) != 1:
+        sys.exit(f"expected one saved session, found {found}")
+    folder = tempfile.mkdtemp()
+    for suffix in ("", "-wal", "-shm"):
+        if os.path.exists(found[0] + suffix):
+            shutil.copy(found[0] + suffix, os.path.join(folder, "session.sqlite" + suffix))
+    rows = sqlite3.connect(os.path.join(folder, "session.sqlite")).execute("select data from checkpoint where part='core'")
+    for space in json.loads(rows.fetchone()[0])["spaces"]:
+        identity = json.dumps(space["id"], sort_keys=True)
+        print("space", identity, space["name"])
+        for kind in ("folders", "tabs"):
+            for item in space.get(kind, []):
+                print(kind, identity, json.dumps(item["id"], sort_keys=True), item.get("title") if kind == "folders" else item.get("url"))
+  # The parts of a crash report that say what died, when and why.
+  CRASH_PY: |
+    import json, sys
+    for path in sys.argv[1:]:
+        head, _, body = open(path).read().partition("\n")
+        head, body = json.loads(head), json.loads(body)
+        print("crash:", path.rsplit("/", 1)[-1], head.get("app_version"), head.get("build_version"))
+        for key in ("procLaunch", "captureTime", "procPath", "parentProc", "parentPid", "pid", "cpuType", "translated", "exception", "termination", "asi", "vmRegionInfo"):
+            if key in body:
+                print(" ", key, json.dumps(body[key])[:400])
+        images = body.get("usedImages", [])
+        for thread in body.get("threads", []):
+            if thread.get("triggered"):
+                print("  thread", thread.get("name"), thread.get("queue"))
+                for frame in thread["frames"][:25]:
+                    image = images[frame["imageIndex"]] if frame.get("imageIndex", -1) < len(images) else {}
+                    print("   ", image.get("name"), frame.get("imageOffset"), frame.get("symbol", ""))
+  KIT_SH: |
+    set -euo pipefail
+    kit="$RUNNER_TEMP/kit"; shots="$RUNNER_TEMP/results"; app=/Applications/Crest.app
+    fail() { echo "::error::$*"; exit 1; }
+    version() { /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist" 2>/dev/null || true; }
+    # The version in a tag: v0.13.8, or development-0.13.74-2026-12-26-….
+    from_version() { sed -E 's/^(v|development-)([0-9.]+).*/\2/' <<< "$FROM"; }
+    # left <when>: every process still running from the installed app.
+    left() {
+      echo "$(date -u +%T) processes $1:"
+      ps -axww -o pid,ppid,lstart,command | grep "$app/Contents" | grep -v grep | sed -E 's/(--type=[a-z-]+).*(--utility-sub-type=[^ ]+)?.*/\1 \2/' | cut -c1-260 || true
+    }
+    # clones <when>: the copies of the app Chromium keeps while it runs, and
+    # the free space, which shows what a copy left behind costs.
+    clones() {
+      local folder; folder="$(getconf DARWIN_USER_TEMP_DIR)"; folder="$(dirname "$folder")/X"
+      echo "$(date -u +%T) app copies $1:"
+      for copy in "$folder"/*.code_sign_clone/*; do
+        [[ -e "$copy" ]] || continue
+        echo "  $(du -sm "$copy" | cut -f1) MB, made $(stat -f %Sm "$copy"), $(basename "$copy")"
+      done
+      echo "  free: $(df -m "$HOME" | awk 'NR == 2 { print $4 }') MB"
+    }
+    # weigh: what the copies left behind really cost, as free space before
+    # and after deleting them. The first two readings show the usual drift.
+    weigh() {
+      local folder; folder="$(dirname "$(getconf DARWIN_USER_TEMP_DIR)")/X"
+      free() { sync; df -k "$HOME" | awk 'NR == 2 { print $4 }'; }
+      local first second after; first=$(free); sleep 15; second=$(free)
+      rm -rf "$folder"/com.pauldavis.crest.code_sign_clone
+      sleep 15; after=$(free)
+      echo "free space drifted $(((second - first) / 1024)) MB by itself, and deleting the copies gave back $(((after - second) / 1024)) MB"
+    }
+    running() { pgrep -f "^$app/Contents/MacOS/" | head -1 || true; }
+    # download <tag>: the installer, held to its published checksum.
+    download() {
+      local folder="$RUNNER_TEMP/download-$1"
+      gh release download "$1" --dir "$folder" --pattern 'Installer-*.dmg' --pattern 'Checksum-*.sha256'
+      local expected actual
+      expected=$(awk '{ print $1; exit }' "$folder"/Checksum-*.sha256)
+      actual=$(shasum -a 256 "$folder"/Installer-*.dmg | awk '{ print $1 }')
+      [[ -n "$expected" && "$expected" == "$actual" ]] || fail "$1 does not match its checksum"
+      echo "$1 matches its published checksum"
+    }
+    install_app() {
+      local mount="$RUNNER_TEMP/mount"
+      mkdir -p "$mount"
+      hdiutil attach -nobrowse -readonly -quiet -mountpoint "$mount" "$RUNNER_TEMP/download-$1"/Installer-*.dmg
+      ditto "$mount/Crest.app" "$app"
+      hdiutil detach -quiet "$mount"
+      check_signature
+    }
+    check_signature() {
+      codesign --verify --deep --strict "$app" || fail "the signature is not valid"
+      local verdict; verdict=$(spctl --assess --type execute --verbose=2 "$app" 2>&1 || true)
+      echo "$(version): $verdict" | tee -a "$shots/gatekeeper.txt"
+      [[ "$verdict" == *"source=Notarized Developer ID"* ]] || fail "macOS does not accept the app as notarized"
+      echo "Crest $(version) is signed and notarized"
+    }
+    # shot <name>: every Crest window, and never a reason to fail.
+    shot() {
+      local number rest
+      while read -r number rest; do
+        perl -e 'alarm 20; exec @ARGV' screencapture -x -o -l "$number" "$shots/$1-$number.png" || true
+      done < <("$kit/mac" windows "$(running)")
+      perl -e 'alarm 20; exec @ARGV' screencapture -x "$shots/$1-screen.png" || true
+    }
+    no_prompts() {
+      local asked; asked=$("$kit/mac" prompts)
+      [[ -z "$asked" ]] && return 0
+      shot "prompt-${1// /-}"
+      # A keychain question means Crest lost its access. Others can come from
+      # the machine's own scripts, so the picture decides.
+      [[ "$asked" != *SecurityAgent* ]] || fail "macOS asked for a password $1"
+      echo "::warning::macOS asked something $1: $asked"
+    }
+    # launch <architecture>: opens Crest as the Dock does and waits for its
+    # window and its engine. `open --arch x86_64` still ran arm64 code when
+    # tried before, so Rosetta starts the executable itself.
+    launch() {
+      if [[ "$1" == arm64 ]]; then
+        open -a "$app" --args --remote-debugging-port=9333
+      else
+        local name; name=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+        nohup arch "-$1" "$app/Contents/MacOS/$name" --remote-debugging-port=9333 > "$shots/crest-$1.txt" 2>&1 &
+      fi
+      local start=$SECONDS limit=90
+      # Rosetta translates the whole engine the first time.
+      [[ "$1" == arm64 ]] || limit=480
+      while (( SECONDS - start < limit )); do
+        [[ -n "$(running)" && -n "$("$kit/mac" windows "$(running)")" ]] \
+          && curl -sf http://127.0.0.1:9333/json/version > "$shots/engine.json" \
+          && { echo "Crest $(version) showed its window and engine after $((SECONDS - start)) seconds"; sleep 8; return 0; }
+        sleep 1
+      done
+      echo "Crest processes:"; ps -axww -o pid,stat,time,command | grep "$app" | grep -v grep | cut -c1-200 || true
+      echo "windows: $([[ -z "$(running)" ]] || "$kit/mac" windows "$(running)")"
+      echo "engine: $(curl -s http://127.0.0.1:9333/json/version || echo 'not listening')"
+      tail -40 "$shots/crest-$1.txt" 2>/dev/null || true
+      find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports -type f 2>/dev/null || true
+      shot no-window; fail "Crest $(version) showed no window in $limit seconds"
+    }
+    engine() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["Browser"].split("/")[1])' "$shots/engine.json"; }
+    page() { node "$kit/page.mjs" "$@"; }
+    quit() {
+      local process; process=$(running); [[ -n "$process" ]] || fail "Crest had already quit"
+      "$kit/mac" quit "$process"
+      for _ in $(seq 60); do kill -0 "$process" 2>/dev/null || return 0; sleep 1; done
+      shot stuck; fail "Crest did not quit in a minute"
+    }
+    # save_password and password_fills: a made-up login for the local site,
+    # kept in this machine's own keychain by Crest.
+    save_password() {
+      open -a "$app" http://127.0.0.1:8490/login
+      sleep 3
+      node "$kit/login.mjs" save made-up-word-1
+      "$kit/mac" press "$(running)" crest-password-save Save || { shot no-save-prompt; fail "Crest did not offer to save the password"; }
+      sleep 3; shot password-saved
+    }
+    password_fills() {
+      open -a "$app" http://127.0.0.1:8490/login
+      sleep 3
+      node "$kit/login.mjs" focus
+      "$kit/mac" press "$(running)" crest-password-suggestions made-up-person || { shot no-fill; fail "Crest did not offer the saved password"; }
+      local filled
+      for _ in $(seq 10); do
+        filled=$(page 127.0.0.1:8490/login "document.getElementById('name').value + ' ' + document.getElementById('word').value")
+        [[ "$filled" == "made-up-person made-up-word-1" ]] && { echo "The saved password fills"; return 0; }
+        sleep 1
+      done
+      shot not-filled; fail "the saved password did not fill"
+    }
+    no_crashes() {
+      sleep 5
+      local reports; reports=$(find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports \
+        \( -name 'Crest*' -o -name 'Chromium*' -o -name 'chrome_crashpad*' \) 2>/dev/null || true)
+      [[ -z "$reports" ]] || { while read -r report; do cp "$report" "$shots/" || true; done <<< "$reports"; python3 "$kit/crash.py" "$shots"/*.ips || true; fail "a crash was reported: $reports"; }
+      echo "No crash reports"
+    }
+  PREPARE: |
+    set -euo pipefail
+    kit="$RUNNER_TEMP/kit"; mkdir -p "$kit" "$RUNNER_TEMP/results"
+    sw_vers; uname -m
+    [[ "$(sw_vers -productVersion | cut -d. -f1)" == 15 ]] || { echo "::error::This is not macOS 15"; exit 1; }
+    [[ ! -e /Applications/Crest.app ]] || { echo "::error::Crest is already installed here"; exit 1; }
+    printf '%s' "$KIT_SH" > "$kit/kit.sh"
+    printf '%s' "$SITE_PY" > "$kit/site.py"
+    printf '%s' "$PAGE_MJS" > "$kit/page.mjs"
+    printf '%s' "$TABS_PY" > "$kit/tabs.py"
+    printf '%s' "$LOGIN_MJS" > "$kit/login.mjs"
+    printf '%s' "$CRASH_PY" > "$kit/crash.py"
+    printf '%s' "$MAC_SWIFT" > "$kit/mac.swift"
+    swiftc -O -o "$kit/mac" "$kit/mac.swift"
+    node -e 'if (typeof WebSocket === "undefined") process.exit(1)' || { echo "::error::This Node has no WebSocket"; exit 1; }
+    echo "Scripts may press buttons in other apps here: $("$kit/mac" clicks)"
+    nohup python3 "$kit/site.py" > "$RUNNER_TEMP/results/site.txt" 2>&1 &
+    for _ in $(seq 20); do curl -sf http://127.0.0.1:8490/state > /dev/null && exit 0; sleep 0.5; done
+    echo "::error::The local site did not start"; exit 1
 jobs:
   upgrade:
     name: upgrade from ${{ inputs.old }} ${{ inputs.sizes }}
@@ -68,3 +421,156 @@ jobs:
         with: { sparse-checkout: .click-check, persist-credentials: false }
       - run: bash .click-check/address.sh
         timeout-minutes: 30
+  places:
+    name: window places
+    if: inputs.only == 'places'
+    runs-on: blacksmith-6vcpu-macos-${{ inputs.os }}
+    continue-on-error: true
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ENGINE: chromium
+      TAG: ${{ inputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: .click-check, persist-credentials: false }
+      - run: bash .click-check/places.sh
+        timeout-minutes: 30
+  compare:
+    name: compare ${{ matrix.version }} ${{ matrix.part }}
+    if: inputs.only == 'compare'
+    runs-on: blacksmith-6vcpu-macos-26
+    continue-on-error: true
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        version: [before, after]
+        part: ${{ fromJSON(inputs.parts) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ matrix.version }}
+      PART: ${{ matrix.part }}
+      TAG: ${{ matrix.version == 'before' && inputs.old || inputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .stable-check
+          persist-credentials: false
+      - run: bash .stable-check/compare.sh
+        timeout-minutes: 75
+  load:
+    name: load ${{ matrix.version }} ${{ matrix.part }}
+    if: inputs.only == 'load'
+    runs-on: blacksmith-6vcpu-macos-26
+    continue-on-error: true
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        version: [before, after]
+        part: [tabs]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ matrix.version }}
+      PART: ${{ matrix.part }}
+      TAG: ${{ matrix.version == 'before' && inputs.old || inputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .stable-check
+          persist-credentials: false
+      - run: bash .stable-check/load.sh
+        timeout-minutes: 75
+  launch:
+    if: inputs.only == 'launch'
+    name: First launch (${{ matrix.machine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - machine: Apple silicon
+            architecture: arm64
+          - machine: Intel code under Rosetta
+            architecture: x86_64
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.new }}
+      FROM: ${{ inputs.old }}
+      ENGINE: 159.0.8154.113
+      ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+      - name: Prepare the machine
+        shell: bash
+        run: eval "$PREPARE"
+
+      - name: Install the published build
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/kit/kit.sh"
+          download "$TAG"
+          install_app "$TAG"
+          identity=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Contents/Info.plist")
+          defaults write "$identity" crest.onboarding.completed -bool YES
+          defaults write "$identity" SUAutomaticallyUpdate -bool NO
+
+      - name: Launch it, load pages and reopen it
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/kit/kit.sh"
+          arch "-$ARCHITECTURE" /usr/bin/true || fail "this machine cannot run $ARCHITECTURE code"
+          launch "$ARCHITECTURE"
+          lsappinfo info -only arch "$(lsappinfo find pid="$(running)" | head -1)" | tee "$shots/architecture.txt"
+          grep -q "$ARCHITECTURE" "$shots/architecture.txt" || fail "Crest is not running as $ARCHITECTURE"
+          [[ "$(engine)" == "$ENGINE" ]] || fail "the engine is $(engine), not $ENGINE"
+          echo "Crest $(version) runs Chromium $(engine)"
+          shot first
+          no_prompts "at first launch"
+
+          before=$("$kit/mac" windows "$(running)" | wc -l)
+          open -a "$app" http://127.0.0.1:8490/signin
+          [[ "$(page 127.0.0.1:8490 document.body.dataset.script)" == "ran 42" ]] || fail "the page's script did not run"
+          signed=$(page 127.0.0.1:8490 document.title)
+          [[ "$signed" == "Signed in as made-up-"* ]] || fail "the local site says: $signed"
+          sleep 3
+          [[ "$("$kit/mac" windows "$(running)" | wc -l)" -gt "$before" ]] || echo "::warning::The link did not add a window"
+          open -a "$app" https://example.com
+          [[ "$(page example.com document.title)" == "Example Domain" ]] || fail "example.com did not load"
+          shot pages
+          sleep 120
+          [[ -n "$(running)" ]] || fail "Crest quit by itself"
+          no_prompts "while browsing"
+
+          quit
+          launch "$ARCHITECTURE"
+          open -a "$app" http://127.0.0.1:8490/state
+          again=$(page 127.0.0.1:8490/state document.title)
+          [[ "$again" == "$signed" ]] || fail "after reopening, the local site says: $again"
+          shot reopened
+          no_prompts "after reopening"
+          quit
+          no_crashes
+
+      - name: Print the pictures
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/results"
+          for f in *.png; do sips -Z 1300 -s format jpeg -s formatOptions 60 "$f" --out "${f%.png}.jpg" >/dev/null; echo "SHOT ${f%.png} $(base64 -i "${f%.png}.jpg" | tr -d '\n')"; done
+
+      - name: Keep the pictures and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launch-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/results
+          retention-days: 14
