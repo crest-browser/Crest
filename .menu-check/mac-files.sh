@@ -12,11 +12,16 @@ launch() { defaults write "com.pauldavis.crest.isolated.$name" crest.onboarding.
 go() { key 'keystroke "l" using command down'; sleep 1; key "keystroke \"127.0.0.1:8123/keep/$1\""; key 'key code 36'; sleep 4; }
 click() { p=$(./ax "$pid" find "$1" | tail -1); echo "click $1 at $p"; [ -n "$p" ] && ./pointer click $p; sleep 2; }
 disk() { echo "DISK $1: kinds $(sqlite3 "$f/Library/spaces.sqlite" 'select kind, count(*) from library_entry group by kind' | tr '\n' ' ')"; (cd "$f/Library" && ls -l | awk '{print "   ",$5,$9}'; for p in keep/a keep/b keep/c keep/d; do echo "  $p in: $(grep -laF "$p" * 2>/dev/null | tr '\n' ' ')"; done); }
-clear() { key 'keystroke "," using command down'; sleep 3; click "Privacy & Permissions"; shot "$1-privacy"; ./pointer wheel ${2:-900 500} -3000; sleep 1; shot "$1-down"; click "Clear…"; shot "$1-ask"; click "Clear"; }
-launch 16; find "$HOME/Library/Application Support/Crest" -name "spaces.sqlite" | head; go a; shot start; go b; sleep 12; disk visited
-clear one; sleep 6; disk cleared; shot cleared
-key 'keystroke "w" using command down'; sleep 1; go c; go d; sleep 12; disk visited-again
-clear two; pkill -9 -f "$app/Contents"; sleep 2; disk killed-at-once
+clear() { key 'keystroke "," using command down'; sleep 3; click Privacy; shot "$1-privacy"; read -r x y < <(./ax "$pid" find Privacy | tail -1); n=0
+  while [ -z "$(./ax "$pid" find "Clear…")" ] || [ $n -lt 3 ]; do ./pointer wheel "$(python3 -c "print($x + 500)")" "$(python3 -c "print($y + 100)")" -4000; sleep 1; n=$((n + 1)); [ $n = 8 ] && break; done
+  shot "$1-down"; click "Clear…"; shot "$1-ask"; ./ax "$pid" dump > "out/$1-ask.dump"; click "Clear"; }
+quit() { key 'keystroke "q" using command down'; for _ in $(seq 30); do kill -0 "$pid" 2>/dev/null || return; sleep 1; done; echo "still open"; pkill -9 -f "$app/Contents"; sleep 2; }
+launch 16; go a; shot start; go b; sleep 12; disk visited
+clear one; sleep 6; disk cleared; shot cleared; quit; disk quit
+sqlite3 "$f/Library/spaces.sqlite" "delete from library_entry where kind in ('journal','record','clock','older_copy')"; rm -f "$f"/session*; rm -rf "$f/Library.recovery"
+launch 16; go c; go d; sleep 12; disk plain-visited
+clear two; sleep 6; disk plain-cleared; shot plain
+go a; go b; sleep 12; disk visited-again; clear three; pkill -9 -f "$app/Contents"; sleep 2; disk ended-at-once
 launch 25; disk launched; shot launched; cat web.log; ls ~/Library/Logs/DiagnosticReports | grep -i crest
 } > out/all.log 2>&1
 tar czf out.tgz out; openssl rand -hex 32 > k; openssl enc -aes-256-cbc -pbkdf2 -in out.tgz -out out.enc -pass file:k

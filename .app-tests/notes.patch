@@ -1,8 +1,18 @@
 diff --git a/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs b/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs
-index 6cd0fc2b..cf49d838 100644
+index 6cd0fc2b..a976d2f4 100644
 --- a/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs
 +++ b/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs
-@@ -129,7 +129,10 @@ internal sealed class Library : IDisposable {
+@@ -60,8 +60,7 @@ internal sealed class Library : IDisposable {
+                 var connection = connections[file] = SqliteConnection.Open(Path.Combine(folder, file.FileName), Sqlite.OpenReadWrite);
+                 if (!string.Equals(connection.ReadJournalMode(), "wal", StringComparison.OrdinalIgnoreCase)) connection.Execute("PRAGMA journal_mode=WAL");
+                 connection.Execute("PRAGMA synchronous=FULL");
+-                // A row that goes is written over, not only given up for reuse.
+-                connection.Execute("PRAGMA secure_delete=ON");
++                connection.OverwriteWhatGoes();
+             }
+             // An earlier version made the store without the tables added since.
+             Device.InTransaction(Device.CreateDeviceTables);
+@@ -129,7 +128,10 @@ internal sealed class Library : IDisposable {
              Spaces.InTransaction(() => Spaces.RemoveHandOvers(taken));
              taken.Clear();
          }
@@ -14,11 +24,31 @@ index 6cd0fc2b..cf49d838 100644
      }
  
      #endregion
+diff --git a/CrestCore/src/CrestCore/Application/Storage/Library/LibraryFolder.cs b/CrestCore/src/CrestCore/Application/Storage/Library/LibraryFolder.cs
+index c2921c66..d6aa5573 100644
+--- a/CrestCore/src/CrestCore/Application/Storage/Library/LibraryFolder.cs
++++ b/CrestCore/src/CrestCore/Application/Storage/Library/LibraryFolder.cs
+@@ -99,6 +99,7 @@ internal sealed class LibraryFolder {
+             var own = new LibraryChanges();
+             journal.Recovered(Guid.NewGuid()).Write(own, journal);
+             using var connection = SqliteConnection.Open(Path.Combine(partial, LibraryFile.Spaces.FileName), Sqlite.OpenReadWrite);
++            connection.OverwriteWhatGoes();
+             connection.InTransaction(() => connection.WriteEntries(own.In(LibraryFile.Spaces)));
+         }
+         if (File.Exists(Path.Combine(directory, OlderVersionCopy.FileName) + OlderVersionCopy.CloudRecoverySuffix))
+@@ -110,6 +111,7 @@ internal sealed class LibraryFolder {
+     /// device's holding the device store of the session file at `older`.
+     private static void MakeFile(string parent, LibraryFile file, IReadOnlyList<LibraryEntry> entries, string? older = null) {
+         using var connection = SqliteConnection.Open(Path.Combine(parent, file.FileName), Sqlite.OpenReadWrite | Sqlite.OpenCreate | Sqlite.OpenUri);
++        connection.OverwriteWhatGoes();
+         connection.Execute("PRAGMA synchronous=FULL");
+         if (!file.HoldsSession && older is not null) connection.CopyDeviceStore(older);
+         connection.InTransaction(() => {
 diff --git a/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs b/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs
-index 435b3720..09011245 100644
+index 435b3720..b70e5332 100644
 --- a/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs
 +++ b/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs
-@@ -52,6 +52,15 @@ internal sealed partial class SqliteConnection : IDisposable {
+@@ -52,11 +52,24 @@ internal sealed partial class SqliteConnection : IDisposable {
  
      #region Actions - Statements
  
@@ -34,11 +64,20 @@ index 435b3720..09011245 100644
      public void Execute(string sql) {
          int result = Sqlite.sqlite3_exec(handle, sql, 0, 0, 0);
          if (result != Sqlite.Ok) throw Failure(result);
+     }
+ 
++    /// Has a row that goes, or that moves within the file, written over from
++    /// now on, not only given up for reuse.
++    public void OverwriteWhatGoes() => Execute("PRAGMA secure_delete=ON");
++
+     /// Runs `body` inside `BEGIN IMMEDIATE … COMMIT`; any failure rolls back.
+     public void InTransaction(Action body) => InTransaction(() => {
+         body();
 diff --git a/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs b/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs
-index 587f81fe..0c002d95 100644
+index 587f81fe..cbaa434b 100644
 --- a/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs
 +++ b/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs
-@@ -206,7 +206,10 @@ public sealed class LibraryTests {
+@@ -206,7 +206,22 @@ public sealed class LibraryTests {
              app.StoredSync!.Flush();
          }
  
@@ -46,6 +85,18 @@ index 587f81fe..0c002d95 100644
 +        SqliteConnection.Note("REMOVED " + syncs + " " + directory.Path);
 +        bool gone = SpinWait.SpinUntil(() => !LibraryFile.All.Any(Holds), TimeSpan.FromSeconds(30));
 +        SqliteConnection.Note("GONE " + gone + " " + string.Join(" ", LibraryFile.All.Where(Holds).Select(x => x.FileName)) + " " + string.Join(" ", new DirectoryInfo(Path.Combine(directory.Path, "Library")).GetFiles().Select(x => x.Name + ":" + x.Length)));
++        foreach (var file in LibraryFile.All.Where(Holds)) {
++            using var stored = new FileStream(directory.InLibrary(file), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
++            using var copy = new MemoryStream();
++            stored.CopyTo(copy);
++            byte[] all = copy.ToArray();
++            int page = all[16] << 8 | all[17], from = 0;
++            while (all.AsSpan(from).IndexOf(Encoding.UTF8.GetBytes(address)) is >= 0 and var next) {
++                int at = from + next, start = at / page * page, head = start == 0 ? 100 : 0;
++                SqliteConnection.Note($"LEFT {file.FileName} page {at / page + 1} of {all.Length / page} offset {at - start} kind {all[start + head]} cells {all[start + head + 3] << 8 | all[start + head + 4]} content from {all[start + head + 5] << 8 | all[start + head + 6]} free block {all[start + head + 1] << 8 | all[start + head + 2]} freelist {all[39]}");
++                from = at + 1;
++            }
++        }
 +        Assert.True(gone);
  
          bool Holds(LibraryFile file) => new[] { "", SessionStorage.WalSuffix }.Select(suffix => directory.InLibrary(file) + suffix).Where(File.Exists).Any(path => {
