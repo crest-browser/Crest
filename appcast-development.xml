@@ -6,28 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.14.87</title>
-            <pubDate>Wed, 30 Dec 2026 00:07:56 +0000</pubDate>
+            <title>0.14.89</title>
+            <pubDate>Wed, 30 Dec 2026 00:43:18 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>2144</sparkle:version>
-            <sparkle:shortVersionString>0.14.87</sparkle:shortVersionString>
+            <sparkle:version>2146</sparkle:version>
+            <sparkle:shortVersionString>0.14.89</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-### New
+### Maintenance
 
-- Choose whether Crest opens What's New after an update, with Open What's New after an update in Settings, About. It is on until you turn it off.
+- Reliability and internal improvements.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.14.87/) · [View all changes](https://github.com/crest-browser/Crest/compare/bef7004aa739a01e83f3717c9ce6ce039e690feb...76b68bf8e9113c1e36363ea9afbe456a5963d4c1) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.87-2026-12-29-2144-r1144.1/Installer-Crest-0.14.87-development-2026-12-29-76b68bf.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.14.89/) · [View all changes](https://github.com/crest-browser/Crest/compare/76b68bf8e9113c1e36363ea9afbe456a5963d4c1...83721af79951c77c65b4d530316f39bf9dd6a6ae) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.89-2026-12-30-2146-r1146.1/Installer-Crest-0.14.89-development-2026-12-30-83721af.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.87-2026-12-29-2144-r1144.1/Installer-Crest-0.14.87-development-2026-12-29-76b68bf.dmg" length="445618166" type="application/octet-stream" sparkle:edSignature="iIFHC0mO98+iF876EYRxedTEg90lez1UenI7Y0NvWW2V52J1IpGQ3Gn9JZU6TknxrJvkWzqgInNuo6MlIFoQCw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.89-2026-12-30-2146-r1146.1/Installer-Crest-0.14.89-development-2026-12-30-83721af.dmg" length="445604854" type="application/octet-stream" sparkle:edSignature="OpjpevXoDcT+XHlcpqolrU+CGGPEQAnQD8JLnGAnuU6r+i7ZvDkA2LUgGdYHdRLFiKs5GM8zLM+qWUWZc5f/Ag=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: U81cgiZ0pnD8oNiyqDDiZFSrRMVJyCUMV73+drYJu4vMXzPQCN29yUnLGm6nxz4IFqqm6JTmD/SSrwFUyFQwCw==
-length: 6870
+edSignature: 4qm8aPvYpTQbufZ5FFMGHUBS4omqS5c75VlNsOAJEzX3Gr5EvveJcgY9LYytNjPsNCkQSk5h0shCwEaiPnrBAg==
+length: 6773
 -->
