@@ -21,7 +21,7 @@ start() { open "$app" "$@"; for _ in $(seq 60); do findpid; [ -n "$pid" ] && bre
 quit() { osascript -e "tell application id \"$bid\" to quit" & for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done; kill -0 "$pid" 2>/dev/null && echo "FAIL Crest did not quit"; }
 ask() { echo "list_spaces $1" > agent.pipe; for _ in $(seq 45); do grep -q "ANSWER $1:" agent.txt && break; sleep 1; ./ax "$pid" find Allow | grep -q . && { shot "question-$1"; click Allow; }; done; grep "ANSWER $1:" agent.txt || echo "ANSWER $1: none"; }
 where() { echo "WHERE $1"; ps -o pid,ppid,lstart,command -p "$old"; lsof -p "$old" 2>/dev/null | grep txt | grep crest-browser; ls -li "$helper"; }
-answered() { cat agent.txt "$1.txt" 2>/dev/null | grep "ANSWER $1:" | grep -q " $2 "; }
+answered() { { cat agent.txt "$1.txt" 2>/dev/null || true; } | grep "ANSWER $1:" | grep -q " $2 "; }
 probe() { echo "PROBE $1"; echo "list_spaces probe-$1" > probe.pipe; sleep 4; tail -1 verify.txt; }
 
 allow_agents() { osascript -e 'tell application "System Events" to keystroke "," using command down'; sleep 5; click Agents; sleep 2; click agents-enabled; sleep 2; shot "agents-on-$1"; ls "$HOME/Library/Application Support/Crest/Agents"; }
