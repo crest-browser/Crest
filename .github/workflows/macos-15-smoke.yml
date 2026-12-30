@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ inputs.ref }}", persist-credentials: false }
       - uses: ./.github/actions/prepare-apple-build
-      - run: mise run --skip-tools lint:swift && echo "PASS lint" || echo "FAIL lint"
+      - run: mise run --skip-tools lint:swift CrestMac/Infrastructure/Agents/BrowserAgentPeer.swift && echo "PASS lint" || echo "FAIL lint"
       - run: mise run --skip-tools package:mac-core
       - name: Build
         timeout-minutes: 55

@@ -2,6 +2,7 @@
 set -uo pipefail
 here="$PWD/.agent-check"; source="$PWD/product/CrestMac/Infrastructure/Agents/BrowserAgentPeer.swift"
 cd "$RUNNER_TEMP"; sw_vers -productVersion; app=/Applications/Crest.app; helper="$app/Contents/Helpers/crest-browser"
+xcrun swift-format lint --strict --configuration "$here/../product/.swift-format" "$source" && echo "PASS lint" || echo "FAIL lint"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
 { printf 'import Darwin\nimport Foundation\nimport LightweightCodeRequirements\nimport Security\n'
 sed -n '/^\/\/\/ What the program at the other end/,$p' "$source"; } | sed -E 's/(fileprivate|private) (static |let|func)/\2/' > requirement.swift

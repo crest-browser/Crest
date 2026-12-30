@@ -1,5 +1,8 @@
 // Listens at a socket and says how the app's own check answers for each program that connects. The requirement itself
 // is cut out of the app's source beside this file.
+import Darwin
+import Foundation
+
 setvbuf(stdout, nil, _IONBF, 0)
 let requirement = BrowserAgentHelperRequirement(bundle: Bundle(path: CommandLine.arguments[2])!)!
 print("requirement for replaced helpers:", requirement.replaced == nil ? "none" : "made")
