@@ -389,6 +389,18 @@ index b34931f3..6450dae0 100644
  
      #endregion
  }
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Intents/CompleteOfferedWindow.cs b/CrestCore/src/CrestCore/Application/Pages/Intents/CompleteOfferedWindow.cs
+index 6443bba2..495c06cd 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Intents/CompleteOfferedWindow.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Intents/CompleteOfferedWindow.cs
+@@ -12,6 +12,7 @@ public sealed record CompleteOfferedWindow(Guid PageId, Guid ShellWindowId) : Pa
+         if (page.WindowHandoff?.Complete(ShellWindowId) != true || page.QuickWindowFrameId == ShellWindowId) return;
+         page.QuickWindowFrameId = ShellWindowId;
+         turn.Changes.Publish(new PageChanged(page.State));
++        turn.App.TransientWindows.Present(page, ShellWindowId, turn);
+     }
+ 
+     #endregion
 diff --git a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs b/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
 index dbd33e88..d482d3d2 100644
 --- a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
@@ -413,6 +425,49 @@ index dbd33e88..d482d3d2 100644
          if (TabId is { } reopening && opener is null) pages.Recall(WorkspaceId, space, reopening);
          var history = TabId is { } kept && opener is null ? pages.Kept.TakeHistory(WorkspaceId, space, kept) : null;
          var engine = (history?.History is { Shown: not null, Engine: { } shown } ? pages.Engines.Registered(shown) : null) ?? pages.Opening(space, tab, opener)
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenQuickWindowPage.cs b/CrestCore/src/CrestCore/Application/Pages/Intents/OpenQuickWindowPage.cs
+index a954cb33..a349cf59 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenQuickWindowPage.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Intents/OpenQuickWindowPage.cs
+@@ -14,6 +14,7 @@ public sealed record OpenQuickWindowPage(Guid ShellWindowId, Guid WorkspaceId, G
+         new OpenPage(ShellWindowId, WorkspaceId, SpaceId, TabId: null,
+             WindowId ?? ShellWindowId, TransientPresentation.QuickWindow)
+             .Create(pages, turn, ShellWindowId, standalone: WindowId is null);
++        turn.App.TransientWindows.Present(pages.Known(ShellWindowId), ShellWindowId, turn);
+     }
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Intents/ReleaseQuickWindowPage.cs b/CrestCore/src/CrestCore/Application/Pages/Intents/ReleaseQuickWindowPage.cs
+index e5d27a33..04ad254d 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Intents/ReleaseQuickWindowPage.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Intents/ReleaseQuickWindowPage.cs
+@@ -4,12 +4,16 @@ namespace CrestCore.Contracts;
+ 
+ /// Releases the transient page still owned by this frame. A lost reply
+ /// during promotion may leave the page already owned by the browser tab.
+-/// When archiving, a refusal leaves the page with its frame.
++/// When archiving, a refusal leaves the page with its frame. The Quick Window
++/// the frame showed closes with its page.
+ public sealed record ReleaseQuickWindowPage(Guid PageId, Guid ShellWindowId, bool Archives = false) : PageIntent {
+     #region Actions - Pages
+ 
+     internal override void Apply(Pages pages, CoreTurn turn) {
+-        if (pages.Hosted(PageId) is not { TabId: null } page) return;
++        if (pages.Hosted(PageId) is not { TabId: null } page) {
++            turn.App.TransientWindows.Left(ShellWindowId, turn);
++            return;
++        }
+         var owner = page.QuickWindowFrameId ?? page.WindowHandoff?.Notice.ShellWindowId;
+         if (owner != ShellWindowId) return;
+         if (Archives) {
+@@ -21,6 +25,7 @@ public sealed record ReleaseQuickWindowPage(Guid PageId, Guid ShellWindowId, boo
+             }
+         }
+         new ReleasePage(PageId, KeepsState: false).Apply(pages, turn);
++        turn.App.TransientWindows.Left(ShellWindowId, turn);
+     }
+ 
+     #endregion
 diff --git a/CrestCore/src/CrestCore/Application/Pages/Page.cs b/CrestCore/src/CrestCore/Application/Pages/Page.cs
 index 9e1173fb..dd198c84 100644
 --- a/CrestCore/src/CrestCore/Application/Pages/Page.cs
@@ -721,7 +776,7 @@ index 00000000..ae694d8b
 +}
 diff --git a/CrestCore/src/CrestCore/Application/Transients/Intents/KeepTransientWindow.cs b/CrestCore/src/CrestCore/Application/Transients/Intents/KeepTransientWindow.cs
 new file mode 100644
-index 00000000..37f6b57a
+index 00000000..e54862b8
 --- /dev/null
 +++ b/CrestCore/src/CrestCore/Application/Transients/Intents/KeepTransientWindow.cs
 @@ -0,0 +1,27 @@
@@ -739,8 +794,8 @@ index 00000000..37f6b57a
 +
 +    internal override void Apply(TransientWindows windows, CoreTurn turn) {
 +        var window = windows.Known(Id);
-+        var address = windows.Address(window);
-+        if (address is not null && window.State.PageId is { } pageId) {
++        if (windows.Keepable(window) is { } pageId) {
++            var address = windows.Address(window);
 +            turn.Commit(new PromoteTransientPage(window.State.WorkspaceId, WindowId, pageId, SpaceId, TabPlacement.Current, Shows));
 +            windows.Remember(window, SpaceId, address, turn);
 +        } else {
@@ -945,10 +1000,10 @@ index 00000000..02d5018e
 +}
 diff --git a/CrestCore/src/CrestCore/Application/Transients/TransientWindows.cs b/CrestCore/src/CrestCore/Application/Transients/TransientWindows.cs
 new file mode 100644
-index 00000000..cc2bf791
+index 00000000..e684218a
 --- /dev/null
 +++ b/CrestCore/src/CrestCore/Application/Transients/TransientWindows.cs
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,229 @@
 +using CrestCore.Contracts;
 +using CrestCore.Domain;
 +
@@ -999,10 +1054,19 @@ index 00000000..cc2bf791
 +    /// window, it and that window's Peeks take each other's place.
 +    internal void Open(TransientWindowState state, CoreTurn turn) {
 +        if (open.ContainsKey(state.Id)) throw new Rejected(new DuplicateTransientWindow(state.Id));
-+        var space = RequireUsable(state.WorkspaceId, state.SpaceId);
++        Present(state, RequireUsable(state.WorkspaceId, state.SpaceId).ProfileId, turn);
++    }
++
++    /// A frame of its own shows `page` as a Quick Window, which takes the
++    /// frame's identity.
++    internal void Present(Page page, Guid frameId, CoreTurn turn) =>
++        Present(new TransientWindowState(frameId, page.WorkspaceId, page.SpaceId, TransientPresentation.QuickWindow,
++            page.IsStandaloneQuickWindow ? null : page.WindowId, SourceTabId: null, Address: null, page.Id), page.ProfileId, turn);
++
++    private void Present(TransientWindowState state, Guid profileId, CoreTurn turn) {
 +        foreach (var other in open.Values.Where(other => GivesWay(other.State, state)).ToArray())
 +            Close(other, TransientWindowClosing.Replaced, turn);
-+        var window = new TransientWindow(state, space.ProfileId, turn.Now);
++        var window = new TransientWindow(state, profileId, turn.Now);
 +        open[state.Id] = window;
 +        Wait(window, turn);
 +        turn.Changes.Publish(new TransientWindowChanged(state));
@@ -1075,6 +1139,12 @@ index 00000000..cc2bf791
 +    internal string? Address(TransientWindow window) =>
 +        (window.State.PageId is { } pageId ? pages.Transient(pageId)?.Address : null) ?? window.State.Address;
 +
++    /// The page of `window` a tab can keep: one that shows an address, or is
++    /// on its way to one.
++    internal Guid? Keepable(TransientWindow window) =>
++        window.State.PageId is { } pageId && (Address(window) is not null || pages.Hosted(pageId)?.Live.IsLoading == true)
++            ? pageId : null;
++
 +    /// Remembers `spaceId` for the site at `address`, when the person moved a
 +    /// Quick Window's page there. A Peek belongs to its tab's Space and
 +    /// teaches nothing.
@@ -1099,6 +1169,12 @@ index 00000000..cc2bf791
 +            }
 +        }
 +        Forget(window, reason, turn.Changes.Publish);
++    }
++
++    /// The frame of the Quick Window `id` let its page go, with what belongs in
++    /// the archive already there. One already closed changes nothing.
++    internal void Left(Guid id, CoreTurn turn) {
++        if (open.GetValueOrDefault(id) is { } window) Forget(window, TransientWindowClosing.Dismissed, turn.Changes.Publish);
 +    }
 +
 +    private void Forget(TransientWindow window, TransientWindowClosing reason, Action<Change> publish) {
@@ -1786,10 +1862,10 @@ index 3109f6aa..a8fa8892 100644
      /// the window to quit, then each menu of commands as a
 diff --git a/CrestCore/tests/CrestCore.Tests/Pages/TransientWindowTests.cs b/CrestCore/tests/CrestCore.Tests/Pages/TransientWindowTests.cs
 new file mode 100644
-index 00000000..95467cb5
+index 00000000..2f4d25a3
 --- /dev/null
 +++ b/CrestCore/tests/CrestCore.Tests/Pages/TransientWindowTests.cs
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,213 @@
 +using CrestCore.Contracts;
 +
 +using Xunit;
@@ -1909,6 +1985,39 @@ index 00000000..95467cb5
 +        var id = fixture.Quick("https://quick.example/");
 +        var moved = Assert.Single(fixture.Device.Send(new MoveTransientWindow(id, fixture.Second)).OfType<TransientWindowChanged>()).Window;
 +        Assert.Equal((fixture.Second, "https://quick.example/", null), (moved.SpaceId, moved.Address, moved.PageId));
++    }
++
++    [Fact]
++    public void AQuickWindowInAFrameOfItsOwnArchivesOnceHoweverItCloses() {
++        using var fixture = new Fixture(DevicePlatform.Windows);
++        var device = fixture.Device;
++        device.Send(new ChooseQuickWindowArchivePolicy(QuickWindowArchivePolicy.After1Hour));
++        int kept = fixture.Archive.Count;
++
++        var unused = Frame();
++        device.Clock.Advance(TimeSpan.FromHours(1));
++        Assert.Equal((unused, TransientWindowClosing.Unused), Reason(device.Drain()));
++        Assert.Empty(device.Send(new ReleaseQuickWindowPage(unused, unused)).OfType<TransientWindowClosed>());
++        Assert.Equal(kept + 1, fixture.Archive.Count);
++
++        var closed = Frame();
++        Assert.Equal((closed, TransientWindowClosing.Dismissed),
++            Reason(device.Send(new ReleaseQuickWindowPage(closed, closed, Archives: true))));
++        Assert.Equal(kept + 2, fixture.Archive.Count);
++
++        // A page still on its way to its first address is something to keep.
++        var loading = Frame(PageSnapshot.Blank with { PendingUrl = "https://slow.example/", IsLoading = true });
++        Assert.Single(device.Send(new KeepTransientWindow(loading, fixture.Window, fixture.First, Shows: true))
++            .OfType<TransientPagePromoted>());
++
++        Guid Frame(PageSnapshot? shows = null) {
++            var id = Guid.NewGuid();
++            device.Send(new OpenQuickWindowPage(id, device.Workspace, fixture.First, fixture.Window));
++            device.Report(new PageCreated(id));
++            device.Report(new PageStateChanged(id, shows ?? PageSnapshot.Blank with { Url = "https://quick.example/" }));
++            device.Drain();
++            return id;
++        }
 +    }
 +
 +    #endregion
@@ -2043,6 +2152,528 @@ index cd606610..05c6d1a2 100644
      public WindowState Shown(Guid window) {
          Record(app.Drain());
          return windows[window];
+diff --git a/CrestDesktop/ui/app/src/quick-window/QuickWindow.svelte b/CrestDesktop/ui/app/src/quick-window/QuickWindow.svelte
+index 078e1ba4..c39fc968 100644
+--- a/CrestDesktop/ui/app/src/quick-window/QuickWindow.svelte
++++ b/CrestDesktop/ui/app/src/quick-window/QuickWindow.svelte
+@@ -62,8 +62,6 @@
+     class:borderless={model.borderless}
+     style:--chrome-accent={model.accent}
+     style:--quick-page-inset={model.pageInset}
+-    onpointerdown={() => model.recordActivity()}
+-    onkeydown={() => model.recordActivity()}
+ >
+     <SpaceBanner spaces={model.backdropSpaces} spaceId={space?.id ?? ""} paints={session.paints} />
+     <header class="quick-bar">
+diff --git a/CrestDesktop/ui/app/src/quick-window/QuickWindowModel.svelte.ts b/CrestDesktop/ui/app/src/quick-window/QuickWindowModel.svelte.ts
+index e5d832fc..e45dd537 100644
+--- a/CrestDesktop/ui/app/src/quick-window/QuickWindowModel.svelte.ts
++++ b/CrestDesktop/ui/app/src/quick-window/QuickWindowModel.svelte.ts
+@@ -6,6 +6,7 @@ import {
+     type CommandContext,
+     CommandFront,
+     CompleteOfferedWindow,
++    KeepTransientWindow,
+     messageOfRejection,
+     MovePage,
+     MovePageToWindow,
+@@ -15,16 +16,15 @@ import {
+     type PageState,
+     PeekDestinationMenu,
+     PeekLabel,
+-    PromoteTransientPage,
+     readEnginePresentation,
+     ReleaseQuickWindowPage,
+-    RememberQuickWindowSpace,
+     ShowSpace,
+     SpacePickerLabel,
+     type SpaceState,
+     SpaceWell,
+-    TabPlacement,
+     TextFormat,
++    TransientWindowClosing,
++    UseTransientWindow,
+     WindowToReopen,
+     WireReader,
+ } from "@crest/contracts";
+@@ -73,7 +73,6 @@ import type { QuickWindowRequest } from "./QuickWindowRequest";
+ import { QuickWindowShortcuts } from "./QuickWindowShortcuts.svelte";
+ import { QuickWindowSidePanels } from "./QuickWindowSidePanels";
+ import { QuickWindowStill } from "./QuickWindowStill.svelte";
+-import { TransientActivityClock } from "./TransientActivityClock";
+ 
+ // #region Types
+ 
+@@ -91,8 +90,8 @@ interface QuickWindowClose {
+  * in a compact window beside the browser window it came from. Its bar holds
+  * the page's navigation, its address, which edits in the palette, and Open In,
+  * which keeps the page as a tab of a Space. Closing it files the page in the
+- * Space's archive, as does going unused for as long as the person's archive
+- * policy allows; a page that closes itself, as a sign-in window's does once
++ * Space's archive, as the core does once nobody used it for as long as the
++ * person's archive policy allows; a page that closes itself, as a sign-in window's does once
+  * it is done, closes it and keeps nothing. The window is no window of the
+  * core's: its commands, menus and prompts speak for its own page, under the
+  * identity the shell gives it. While its Space is locked it shows none of its page.
+@@ -132,7 +131,6 @@ export class QuickWindowModel {
+         this.pageId && !this.isLocked ? new ReaderModeControl(this.session, this, this.pageId) : null,
+     );
+ 
+-    private readonly clock: TransientActivityClock;
+     private readonly addressLoads: PageAddressLoads;
+     private readonly notifications: WindowWebNotifications;
+     public pageHost: HTMLElement | undefined;
+@@ -182,11 +180,16 @@ export class QuickWindowModel {
+         return !!failure && (failure.replacedDocument || !this.page?.live.url);
+     }
+ 
+-    /** A page that closed itself, or that its engine closed, which takes the window with it. */
++    /**
++     * Whether the window's page closed, or the core closed the window: unused,
++     * or with its Space. A page kept as a tab still has to move there first.
++     */
+     private readonly pageGone: boolean = $derived.by(() => {
++        const state = this.session.state;
++        const reason = state.closedTransientWindows.get(this.session.shellWindowId);
++        if (reason && reason !== TransientWindowClosing.kept) return true;
+         const pageId = this.pageId ?? this.request.pageId;
+         if (!pageId) return false;
+-        const state = this.session.state;
+         return state.closedTransientPages.has(pageId) || !state.pages.has(pageId);
+     });
+ 
+@@ -311,14 +314,7 @@ export class QuickWindowModel {
+         this.still = new QuickWindowStill(session.core);
+         this.addressLoads = new PageAddressLoads();
+         this.notifications = new WindowWebNotifications(session);
+-        this.clock = new TransientActivityClock(() => this.goUnused());
+-        $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
+-        $effect(() => this.clock.use(this.frame.active));
+-        $effect(() => {
+-            void this.page?.live.url;
+-            untrack(() => this.clock.recordActivity());
+-        });
+-        $effect(() => () => this.clock.stop());
++        $effect(() => this.use(this.frame.active || this.prompts.isAskingWhereToSave));
+         $effect(() => untrack(() => this.start()));
+         $effect(() => WindowForwarding.follow(session));
+         $effect(() => untrack(() => SpaceAccess.shared.lockWhenCrestInactive(session)));
+@@ -445,9 +441,15 @@ export class QuickWindowModel {
+ 
+     // #region Actions - Activity
+ 
+-    /** The person worked the window, which restarts the archive's wait. */
+-    public recordActivity(): void {
+-        this.clock.recordActivity();
++    /**
++     * Tells the core whether the window is the one in use, which never goes
++     * unused, since what the person does in its page stays the page's.
++     */
++    private use(held: boolean): void {
++        if (!this.pageId || this.closing) return;
++        void this.session.core
++            .send(UseTransientWindow({ id: this.session.shellWindowId, held }))
++            .catch(() => undefined);
+     }
+ 
+     // #endregion
+@@ -456,7 +458,6 @@ export class QuickWindowModel {
+ 
+     /** Shows the locked Space in its browser window, which asks for the owner and keeps the Space's passwords. */
+     public async unlock(): Promise<void> {
+-        this.recordActivity();
+         const windowId = await this.browserForPromotion();
+         if (!windowId || this.closing) return;
+         await this.session.core.send(ShowSpace({ windowId, spaceId: this.spaceId })).catch(() => undefined);
+@@ -526,44 +527,29 @@ export class QuickWindowModel {
+ 
+     /** Opens the core's list of Spaces the page may be kept in, below Open In's chevron. */
+     public chooseDestination(button: HTMLElement): void {
+-        this.recordActivity();
+         this.menus.openBelow(button, PeekDestinationMenu({ workspaceId: this.request.workspaceId }), 4);
+     }
+ 
+     /**
+      * Keeps the page as a tab of `spaceId`, which the browser window then
+      * shows, as the Mac's `promote`: the tab takes the live page where it
+-     * can, or loads it afresh. The window closes, keeping nothing more, and
+-     * a page kept in another Space remembers that Space for its site.
++     * can, or loads it afresh. The window closes, keeping nothing more.
+      */
+     public async keep(spaceId: string): Promise<void> {
+         const pageId = this.pageId;
+         if (!pageId || this.promoting || this.closing) return;
+         this.promoting = true;
+-        const { core, workspaceId } = this.session;
+-        const url = this.page?.live.url ?? null;
++        const { core, workspaceId, shellWindowId } = this.session;
+         try {
+             await this.still.hold(pageId, this.pageHost);
+             if (this.closing) return;
+             const windowId = await this.browserForPromotion();
+             if (!windowId || this.closing) return;
+-            await core.send(
+-                PromoteTransientPage({
+-                    workspaceId,
+-                    windowId,
+-                    pageId,
+-                    spaceId,
+-                    placement: TabPlacement.current,
+-                    shows: true,
+-                }),
+-            );
+-            const outcome = core.state.promotedTransientPages.get(pageId);
+-            if (!outcome) return;
++            await core.send(KeepTransientWindow({ id: shellWindowId, windowId, spaceId, shows: true }));
+             this.promoted = true;
+-            if (spaceId !== this.request.spaceId && url && core.state.links?.remembersSpaceBySite) {
+-                void core.send(RememberQuickWindowSpace({ url, spaceId })).catch(() => undefined);
+-            }
+-            if (outcome.adoptsPage) {
++            // An empty window keeps no tab, and only took the browser window to the Space.
++            const outcome = core.state.promotedTransientPages.get(pageId);
++            if (outcome?.adoptsPage) {
+                 const moved = await this.moveToTab(pageId, workspaceId, spaceId, outcome.tabId, windowId);
+                 if (moved) {
+                     this.ownedPageId = null;
+@@ -579,7 +565,6 @@ export class QuickWindowModel {
+             this.promoting = false;
+             if (!this.closing) {
+                 this.still.reset();
+-                this.clock.recordActivity();
+                 if (this.pageGone) await this.close({ archives: false, returnsFocus: this.frame.active });
+             }
+         }
+@@ -637,12 +622,6 @@ export class QuickWindowModel {
+ 
+     // #region Actions - Closing
+ 
+-    /** Archives the page of a window nobody used, or waits again while a locked Space can't take it. */
+-    private goUnused(): void {
+-        if (this.isLocked || this.prompts.isAskingWhereToSave) this.clock.recordActivity();
+-        else void this.close({ archives: true, returnsFocus: false });
+-    }
+-
+     /**
+      * A person's close keeps the page in the archive and returns focus to the
+      * source app. The window stays while its Save dialog is open, as the
+@@ -704,7 +683,6 @@ export class QuickWindowModel {
+                             this.closing = false;
+                             this.session.closing.current = false;
+                             this.still.reset();
+-                            this.clock.recordActivity();
+                             const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
+                             if (message) WindowNotices.shared.postFailure(message);
+                             return;
+@@ -715,7 +693,6 @@ export class QuickWindowModel {
+                 void this.release(pageId);
+             }
+         }
+-        this.clock.stop();
+         // A page can go while its Save dialog is open, and the person's choice needs this window.
+         if (!how.nativeReason) {
+             this.waitsForChooser = true;
+diff --git a/CrestDesktop/ui/app/src/quick-window/QuickWindowPalette.svelte.ts b/CrestDesktop/ui/app/src/quick-window/QuickWindowPalette.svelte.ts
+index 2bf3c239..a5a73937 100644
+--- a/CrestDesktop/ui/app/src/quick-window/QuickWindowPalette.svelte.ts
++++ b/CrestDesktop/ui/app/src/quick-window/QuickWindowPalette.svelte.ts
+@@ -61,7 +61,6 @@ export class QuickWindowPalette implements PaletteHost {
+             return;
+         }
+         if (this.window.isLocked || this.window.questions.current) return;
+-        this.window.recordActivity();
+         this.model = new PaletteInteraction(
+             this,
+             {
+@@ -125,7 +124,6 @@ export class QuickWindowPalette implements PaletteHost {
+     public async openNatively(move: PaletteNativeOpenMove): Promise<boolean> {
+         const pageId = this.window.pageId;
+         if (!pageId) return false;
+-        this.window.recordActivity();
+         return this.session.core.sendQuietly(Navigate({ pageId, input: move.address })).catch(() => false);
+     }
+ 
+diff --git a/CrestDesktop/ui/app/src/quick-window/QuickWindowShortcuts.svelte.ts b/CrestDesktop/ui/app/src/quick-window/QuickWindowShortcuts.svelte.ts
+index ff7c55d9..51536f9a 100644
+--- a/CrestDesktop/ui/app/src/quick-window/QuickWindowShortcuts.svelte.ts
++++ b/CrestDesktop/ui/app/src/quick-window/QuickWindowShortcuts.svelte.ts
+@@ -63,7 +63,6 @@ export class QuickWindowShortcuts {
+     private run(name: string): void {
+         const command = BrowserCommand.named(name);
+         if (!command) return;
+-        this.window.recordActivity();
+         void this.window.session.core
+             .send(PerformCommand({ command, context: this.window.current() }))
+             .catch((error: unknown) => {
+diff --git a/CrestDesktop/ui/app/src/quick-window/TransientActivityClock.ts b/CrestDesktop/ui/app/src/quick-window/TransientActivityClock.ts
+deleted file mode 100644
+index 15d03677..00000000
+--- a/CrestDesktop/ui/app/src/quick-window/TransientActivityClock.ts
++++ /dev/null
+@@ -1,66 +0,0 @@
+-/**
+- * When a Quick Window has gone unused for as long as the person's
+- * `QuickWindowArchivePolicy` allows, as the Mac's `BrowserTransientActivityClock`
+- * and its archive timer decide: it calls `due`, and the window archives its
+- * page and closes. Activity restarts the wait: the window coming into use,
+- * its page going somewhere, a Space chosen, the person working its controls.
+- * While the window is the one in use it is never due, since what the person
+- * does in its page stays the page's.
+- */
+-export class TransientActivityClock {
+-    // #region Static Variables
+-
+-    private static readonly millisecondsPerSecond = 1000;
+-
+-    // #endregion
+-
+-    // #region Variables
+-
+-    private readonly due: () => void;
+-    private timer: ReturnType<typeof setTimeout> | null = null;
+-    /** How long the window may go unused, in milliseconds, or null to keep it. */
+-    private lifetime: number | null = null;
+-    private inUse = false;
+-
+-    // #endregion
+-
+-    // #region Constructors
+-
+-    public constructor(due: () => void) {
+-        this.due = due;
+-    }
+-
+-    // #endregion
+-
+-    // #region Actions - Activity
+-
+-    /** Follows the policy's lifetime, in seconds, or none to never archive. */
+-    public follow(seconds: number | null): void {
+-        const lifetime = seconds === null ? null : seconds * TransientActivityClock.millisecondsPerSecond;
+-        if (lifetime === this.lifetime) return;
+-        this.lifetime = lifetime;
+-        this.recordActivity();
+-    }
+-
+-    /** Whether the window is the one in use, which holds the wait until it no longer is. */
+-    public use(inUse: boolean): void {
+-        if (inUse === this.inUse) return;
+-        this.inUse = inUse;
+-        this.recordActivity();
+-    }
+-
+-    /** Starts the wait again from now. */
+-    public recordActivity(): void {
+-        this.stop();
+-        if (this.inUse || this.lifetime === null) return;
+-        this.timer = setTimeout(this.due, this.lifetime);
+-    }
+-
+-    /** Stops waiting, as a closing window does. */
+-    public stop(): void {
+-        if (this.timer !== null) clearTimeout(this.timer);
+-        this.timer = null;
+-    }
+-
+-    // #endregion
+-}
+diff --git a/CrestDesktop/ui/app/src/shell/WindowPeek.svelte.ts b/CrestDesktop/ui/app/src/shell/WindowPeek.svelte.ts
+index cdf01d81..99641f23 100644
+--- a/CrestDesktop/ui/app/src/shell/WindowPeek.svelte.ts
++++ b/CrestDesktop/ui/app/src/shell/WindowPeek.svelte.ts
+@@ -2,17 +2,19 @@ import { tick, untrack } from "svelte";
+ import { SvelteMap } from "svelte/reactivity";
+ 
+ import {
++    CloseTransientWindow,
+     DiscardStagedLink,
++    KeepTransientWindow,
+     LoadAddress,
+     MovePage,
+     NativeView,
+     OpenPage,
++    OpenTransientWindow,
+     type PeekRequested,
+-    PromoteTransientPage,
+     ReleasePage,
+     StageLink,
+-    TabPlacement,
+     TransientPresentation,
++    TransientWindowClosing,
+ } from "@crest/contracts";
+ import type { ShellLinkBounds, ShellLinkPull } from "@crest/core-client";
+ 
+@@ -307,13 +309,13 @@ export class WindowPeek implements PeekExit {
+                 return;
+             }
+         }
+-        if (!this.endOpening(key, pageId) || pull?.cancelled || !this.sourceAvailable(spaceId, sourceTabId)) {
++        if (!this.endOpening(key, pageId) || pull?.cancelled) {
+             this.release(pageId);
+             return;
+         }
+         const previous = this.peeks.get(key);
+         if (previous) this.remove(previous);
+-        this.peeks.set(key, {
++        const peek: Peek = {
+             pageId,
+             sourcePageId,
+             sourceTabId,
+@@ -322,7 +324,24 @@ export class WindowPeek implements PeekExit {
+             source,
+             pull,
+             icon: new PeekSiteIcon(pageId, sourceTabId, url),
+-        });
++        };
++        this.peeks.set(key, peek);
++        const window = {
++            id: pageId,
++            workspaceId,
++            spaceId,
++            presentation: TransientPresentation.peek,
++            windowId,
++            sourceTabId,
++            address: url,
++            pageId,
++        };
++        try {
++            await core.send(OpenTransientWindow({ window }));
++        } catch {
++            this.remove(peek);
++            return;
++        }
+         void core.send(LoadAddress({ pageId, url })).catch(() => undefined);
+     }
+ 
+@@ -390,18 +409,18 @@ export class WindowPeek implements PeekExit {
+         if (releases) this.release(peek.pageId);
+     }
+ 
+-    /** A Peek whose page was released or whose source tab left goes at once, even offscreen. */
++    /** A Peek the core closed, or whose Space is locked, goes at once, even offscreen. */
+     private closeWhenGone(): void {
+         const state = this.session.state;
+         const promoting = this.promoting;
+         for (const peek of this.peeks.values()) {
+             if (peek === promoting) continue;
+-            const closed = state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId);
+-            const orphaned = !this.sourceAvailable(peek.spaceId, peek.sourceTabId);
+-            if (!closed && !orphaned) continue;
++            const reason = state.closedTransientWindows.get(peek.pageId);
++            const isPageGone = reason === TransientWindowClosing.pageClosed || !state.pages.has(peek.pageId);
++            if (!reason && !isPageGone && !this.isLocked(peek.spaceId)) continue;
+             untrack(() => {
+-                this.remove(peek, !closed);
+-                if (closed) this.forgetReadiness(peek.pageId);
++                this.remove(peek, !isPageGone);
++                if (isPageGone) this.forgetReadiness(peek.pageId);
+             });
+         }
+     }
+@@ -428,16 +447,7 @@ export class WindowPeek implements PeekExit {
+             await layer?.preparePromotion(interruption.signal);
+             if (interruption.signal.aborted || this.shown !== current) return;
+             this.interruption = null;
+-            await core.send(
+-                PromoteTransientPage({
+-                    workspaceId,
+-                    windowId,
+-                    pageId: current.pageId,
+-                    spaceId,
+-                    placement: TabPlacement.current,
+-                    shows: true,
+-                }),
+-            );
++            await core.send(KeepTransientWindow({ id: current.pageId, windowId, spaceId, shows: true }));
+             const outcome = core.state.promotedTransientPages.get(current.pageId);
+             if (!outcome) return;
+             kept = true;
+@@ -487,7 +497,9 @@ export class WindowPeek implements PeekExit {
+ 
+     private release(pageId: string): void {
+         this.forgetReadiness(pageId);
+-        void this.session.core.send(ReleasePage({ pageId, keepsState: false })).catch(() => undefined);
++        const { core } = this.session;
++        void core.send(CloseTransientWindow({ id: pageId })).catch(() => undefined);
++        void core.send(ReleasePage({ pageId, keepsState: false })).catch(() => undefined);
+     }
+ 
+     private forgetReadiness(pageId: string): void {
+@@ -500,13 +512,9 @@ export class WindowPeek implements PeekExit {
+         void this.session.core.send(DiscardStagedLink({ sourcePageId, stagedLinkId })).catch(() => undefined);
+     }
+ 
+-    private sourceAvailable(spaceId: string, tabId: string): boolean {
++    private isLocked(spaceId: string): boolean {
+         const space = this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
+-        return (
+-            !!space &&
+-            !SpaceAccess.shared.isLocked(this.session.core, space) &&
+-            space.tabs.some((tab) => tab.id === tabId)
+-        );
++        return !!space && SpaceAccess.shared.isLocked(this.session.core, space);
+     }
+ 
+     private sourceKey(spaceId: string, tabId: string): string {
+diff --git a/CrestDesktop/ui/packages/core-client/src/CoreState.ts b/CrestDesktop/ui/packages/core-client/src/CoreState.ts
+index a08ff4f5..8f61409a 100644
+--- a/CrestDesktop/ui/packages/core-client/src/CoreState.ts
++++ b/CrestDesktop/ui/packages/core-client/src/CoreState.ts
+@@ -38,6 +38,7 @@ import {
+     type SpaceLockChanged,
+     type SpaceState,
+     type TransientPagePromoted,
++    type TransientWindowClosing,
+     type WebsiteDataRead,
+     type WindowState,
+     type WorkspaceKind,
+@@ -162,6 +163,8 @@ export class CoreState {
+     public pageIcons = new Map<string, number>();
+     /** The transient pages their page or engine closed. */
+     public closedTransientPages = new Set<string>();
++    /** Why each Quick Window and Peek closed, until its page is gone too. */
++    public closedTransientWindows = new Map<string, TransientWindowClosing>();
+     /**
+      * Adopted Quick Window pages, by page ID, with the frame that took each
+      * page once the opener hands it over.
+diff --git a/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts b/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts
+index a4ccdbb5..4da746c8 100644
+--- a/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts
++++ b/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts
+@@ -61,6 +61,8 @@ import {
+     type TransientPageClosed,
+     type TransientPageIconFound,
+     type TransientPagePromoted,
++    type TransientWindowChanged,
++    type TransientWindowClosed,
+     type WebsiteDataRead,
+     type WindowChanged,
+     type WindowClosed,
+@@ -343,6 +345,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
+         this.state.pages.delete(change.pageId);
+         this.state.adoptedWindows.delete(change.pageId);
+         this.state.closedTransientPages.delete(change.pageId);
++        this.state.closedTransientWindows.delete(change.pageId);
+         this.state.pageIcons.delete(change.pageId);
+         this.state.promotedTransientPages.delete(change.pageId);
+     }
+@@ -366,6 +369,16 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
+         this.state.closedTransientPages.add(change.pageId);
+     }
+ 
++    /** A Quick Window or Peek opened, which whatever shows it already knows. */
++    public transientWindowChanged(change: TransientWindowChanged): void {
++        this.state.closedTransientWindows.delete(change.window.id);
++    }
++
++    /** Records that the core closed a Quick Window or Peek, and why. */
++    public transientWindowClosed(change: TransientWindowClosed): void {
++        this.state.closedTransientWindows.set(change.id, change.reason);
++    }
++
+     /** Records a popup adoption or updates it with the frame that took the page. */
+     public offeredWindowAdopted(change: OfferedWindowAdopted): void {
+         this.state.adoptedWindows.set(change.pageId, change);
 diff --git a/CrestEngines/Chromium/Apple/ChromiumNativePage.swift b/CrestEngines/Chromium/Apple/ChromiumNativePage.swift
 index 7cc4a19a..c62ad556 100644
 --- a/CrestEngines/Chromium/Apple/ChromiumNativePage.swift
@@ -2880,7 +3511,7 @@ index 9db756b8..18659379 100644
      }
  #endif
 diff --git a/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Models/BrowserQuickWindowModel.swift b/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Models/BrowserQuickWindowModel.swift
-index 8ee649e5..60c94afd 100644
+index 8ee649e5..a24fee21 100644
 --- a/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Models/BrowserQuickWindowModel.swift
 +++ b/CrestMac/Features/QuickWindow/BrowserQuickWindowView/Models/BrowserQuickWindowModel.swift
 @@ -1,22 +1,16 @@
@@ -2950,7 +3581,7 @@ index 8ee649e5..60c94afd 100644
 -    /// The Space the page pool opens the Quick Window's page in.
 -    private var leaseSpace: SpaceModel? {
 -        browser.spaceModel(matching: selectedAssignment)
-+        browser.transientSpaces(forRequestIn: assignment.spaceID, isLocked: \.isLocked)
++        browser.availableSpaces.filter { $0.id == assignment.spaceID || !$0.isLocked }
      }
  
 -    var page: BrowserPage? {
@@ -9545,6 +10176,28 @@ index 4bba513b..00000000
 -            supportsLiveAdoption && promoted.adoptsPage
 -            && adoptPage(promoted.tabID, currentDestination)
 -        return PromotedPage(outcome: adoptedLivePage ? .adoptedLivePage : .openedNewPage, tabID: promoted.tabID)
+-    }
+-}
+diff --git a/CrestShared/Features/TransientBrowsing/Support/BrowserStore+TransientSpaces.swift b/CrestShared/Features/TransientBrowsing/Support/BrowserStore+TransientSpaces.swift
+deleted file mode 100644
+index 60e83235..00000000
+--- a/CrestShared/Features/TransientBrowsing/Support/BrowserStore+TransientSpaces.swift
++++ /dev/null
+@@ -1,16 +0,0 @@
+-import Foundation
+-
+-extension BrowserStore {
+-    // MARK: - Actions - Transient Pages
+-
+-    /// The Spaces of this workspace a transient page may move to or unlock:
+-    /// none being deleted, and none locked but the request's own.
+-    func transientSpaces(
+-        forRequestIn requestSpaceID: UUID,
+-        isLocked: @MainActor (SpaceModel) -> Bool
+-    ) -> [SpaceModel] {
+-        self.availableSpaces.filter {
+-            $0.id == requestSpaceID || !isLocked($0)
+-        }
 -    }
 -}
 diff --git a/CrestShared/Features/TransientBrowsing/Support/BrowserTransientLeaseDisposition.swift b/CrestShared/Features/TransientBrowsing/Support/BrowserTransientLeaseDisposition.swift
