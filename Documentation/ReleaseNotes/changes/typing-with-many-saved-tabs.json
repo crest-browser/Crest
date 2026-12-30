@@ -3,7 +3,7 @@
     {
       "id": "typing-with-many-saved-tabs",
       "category": "fixed",
-      "message": "Typing on a page no longer lags in a Space with hundreds of saved tabs.",
+      "message": "Typing on a page no longer lags when you use several extensions or have hundreds of saved tabs.",
       "platforms": ["mac"]
     }
   ]
