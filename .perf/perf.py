@@ -304,6 +304,11 @@ def starts(app, r):
     time.sleep(5); app.stop(); ms, asked, shown = [], [], []
     for i in range(int(E("STARTS", "5"))):
         size = os.path.getsize(LOG); begun = time.time(); wait = app.start(); ms.append(round(wait * 1000)); time.sleep(10)
+        if wait < 0:  # no window within a minute: what is there instead?
+            pids = [l.split(None, 1) for l in sh("ps", "-axo", "pid=,comm=").splitlines() if app.path in l and "Helper" not in l and "MacOS/" in l]
+            say("LOST", app=app.label, round=r, start=i, running=pids); print(tool("list", app.path), flush=True); shot(f"lost-{r}-{i}-" + app.name)
+            for q in pids: print(sh("sample", q[0], "2", "-mayDie", timeout=40)[:6000], flush=True)
+            if pids: app.pid = int(pids[0][0]); os.environ["ONLY"] = str(app.pid); print(tool("front", app.pid), flush=True); time.sleep(3); shot(f"lost-front-{r}-{i}-" + app.name); print(tool("list", app.path), flush=True)
         with open(LOG) as f: f.seek(size); lines = [l.split() for l in f]
         for k, into in (("asked", asked), ("shown", shown)): into.append(next((round((float(l[1]) - begun) * 1000) for l in lines if l[0] == k), None)); app.front(); time.sleep(1)
         if i == 0 and r == 0: shot("starts-" + app.name)

@@ -86,6 +86,10 @@ case "window": // window <path prefix or process id> <seconds>: the time its fir
         usleep(4000)
     }
     print("0 0 0 0 0 0")
+case "list": // list <path prefix>: every window it has, on screen or not
+    for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? [] {
+        if let o = w[kCGWindowOwnerPID as String] as? pid_t, path(o).hasPrefix(a[2]) { print("WINDOW", o, w[kCGWindowLayer as String] ?? "", w[kCGWindowIsOnscreen as String] ?? 0, w[kCGWindowAlpha as String] ?? "", w[kCGWindowBounds as String] ?? "") }
+    }
 case "front": NSRunningApplication(processIdentifier: pid_t(a[2])!)?.activate(options: [.activateAllWindows]); usleep(500000); print("front", NSWorkspace.shared.frontmostApplication?.localizedName ?? "?", NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0)
 case "hide": print("hide", NSRunningApplication(processIdentifier: pid_t(a[2])!)?.hide() ?? false)
 case "key": press(CGKeyCode(a[2])!, a.count > 3 ? CGEventFlags(rawValue: a[3].split(separator: ",").reduce(0) { $0 | ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "ctrl": .maskControl, "alt": .maskAlternate][String($1)]!.rawValue }) : [])
