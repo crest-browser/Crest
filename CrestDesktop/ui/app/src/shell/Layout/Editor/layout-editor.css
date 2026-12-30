@@ -78,9 +78,16 @@
     background: var(--field);
 }
 
-/* The window's own chrome waits out of sight; the caption buttons stay. */
+/* The window's own chrome waits out of sight; the caption buttons and what the window asks stay. */
 .browser-window.layout-editing
-    > :not(.layout-editor, .space-banner, .title-bar, .fullscreen-disclosure, :has(> .crest-popover)),
+    > :not(
+        .layout-editor,
+        .space-banner,
+        .title-bar,
+        .fullscreen-disclosure,
+        .window-dialog-layer,
+        :has(> .crest-popover)
+    ),
 .browser-window.layout-editing > .title-bar > :not(.title-bar-controls) {
     opacity: 0 !important;
     pointer-events: none !important;
