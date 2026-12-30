@@ -4,8 +4,7 @@ here="$PWD/.agent-check"; source="$PWD/product/CrestMac/Infrastructure/Agents/Br
 cd "$RUNNER_TEMP"; sw_vers -productVersion; app=/Applications/Crest.app; helper="$app/Contents/Helpers/crest-browser"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
 { printf 'import Darwin\nimport Foundation\nimport LightweightCodeRequirements\nimport Security\n'
-  echo 'struct BrowserAgentPeer {'; sed -n '/When `processID` started, in microseconds/,/^    \/\/\/ The running code of process/p' "$source"; echo '}'
-  sed -n '/^\/\/\/ What the program at the other end/,$p' "$source"; } | sed -E 's/(fileprivate|private) (static |let|func)/\2/' > requirement.swift
+sed -n '/^\/\/\/ What the program at the other end/,$p' "$source"; } | sed -E 's/(fileprivate|private) (static |let|func)/\2/' > requirement.swift
 mkdir -p v; cp "$here/verify.swift" v/main.swift; swiftc -o verify requirement.swift v/main.swift || { echo "FAIL the check does not compile"; exit 0; }
 gh release download "$FROM" --repo crest-browser/Crest --pattern 'Installer-*.dmg' --dir dmg || exit 1
 hdiutil attach -nobrowse -readonly -mountpoint "$PWD/mnt" dmg/*.dmg >/dev/null; ditto mnt/Crest.app "$app"; hdiutil detach "$PWD/mnt" >/dev/null
