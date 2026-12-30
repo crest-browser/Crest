@@ -212,15 +212,15 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
         }
     }
 
-    /// Starts the palette's departure now, ahead of SwiftUI taking it away,
-    /// and sends it to the screen at once, before the window is drawn again
-    /// without the palette.
-    func leaveAtOnce() {
+    /// Starts the palette's departure now, ahead of SwiftUI taking it away.
+    /// With `aheadOfWindow` it goes to the screen at once, before the window
+    /// is drawn again without the palette.
+    func leave(aheadOfWindow: Bool) {
         guard isShowing else { return }
         isShowing = false
         arriving = nil
         leave(at: CACurrentMediaTime())
-        CATransaction.flush()
+        if aheadOfWindow { CATransaction.flush() }
     }
 
     // MARK: - Actions - Layout

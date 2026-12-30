@@ -31,6 +31,10 @@ struct BrowserCommandPaletteStageLayer<Palette: View>: View {
     /// Whether the card comes up into place from below, as one over a field
     /// at the window's bottom does, rather than down from above.
     var comesFromBelow = false
+    /// Whether the window still shows what the palette opened over, asked as
+    /// the palette closes. A pick that brought another tab or Space forward
+    /// has the whole window to draw again.
+    var windowIsUnchanged: () -> Bool = { true }
     let dismiss: () -> Void
     /// The palette opened for a mode, given how it closes: through the stage
     /// first.
@@ -64,10 +68,13 @@ struct BrowserCommandPaletteStageLayer<Palette: View>: View {
         }
     }
 
-    /// Closes the palette, starting its departure on the stage first.
+    /// Closes the palette, starting its departure on the stage first. Over a
+    /// window with another tab to draw, the departure goes to the screen with
+    /// that drawing: sent ahead, it would have the window drawn twice, the
+    /// first time with a new palette for the new tab.
     private var closeThroughStage: () -> Void {
-        { [handle, dismiss] in
-            handle.view?.leaveAtOnce()
+        { [handle, windowIsUnchanged, dismiss] in
+            handle.view?.leave(aheadOfWindow: windowIsUnchanged())
             dismiss()
         }
     }
