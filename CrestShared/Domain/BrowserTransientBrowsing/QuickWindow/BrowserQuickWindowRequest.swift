@@ -1,6 +1,6 @@
 import Foundation
 
-struct BrowserQuickWindowRequest: Hashable, Identifiable, Sendable {
+struct BrowserQuickWindowRequest: Equatable, Identifiable, Sendable {
     private static let emptyLookupURL: URL = {
         var components = URLComponents()
         components.scheme = "crest"
@@ -9,7 +9,7 @@ struct BrowserQuickWindowRequest: Hashable, Identifiable, Sendable {
     }()
 
     let id: UUID
-    var url: URL
+    let url: URL
     let spaceAssignment: BrowserSpaceRuntimeAssignment
     let targetWindowID: UUID?
     let sourcePresentation: BrowserPeekSourcePresentation?
@@ -59,29 +59,5 @@ struct BrowserQuickWindowRequest: Hashable, Identifiable, Sendable {
 
     var initialURL: URL? {
         url == Self.emptyLookupURL ? nil : url
-    }
-
-    /// Two requests for the same address in the same Space ask for the same
-    /// window, except a popup window's: every window a page asks for is one
-    /// of its own.
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        guard lhs.openedPageID == nil, rhs.openedPageID == nil else { return lhs.id == rhs.id }
-        return switch (lhs.initialURL, rhs.initialURL) {
-        case (.some(let lhsURL), .some(let rhsURL)):
-            lhs.assignment == rhs.assignment && lhsURL == rhsURL
-        case (.none, .none):
-            lhs.id == rhs.id
-        default:
-            false
-        }
-    }
-
-    func hash(into hasher: inout Hasher) {
-        if openedPageID == nil, let initialURL {
-            hasher.combine(assignment)
-            hasher.combine(initialURL)
-        } else {
-            hasher.combine(id)
-        }
     }
 }

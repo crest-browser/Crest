@@ -15,7 +15,7 @@ extension MobileBrowserTransientOverlayModel {
                 title: String(localized: "Open in New Tab"), systemImage: "plus.square.on.square"
             ) { [weak self] in
                 guard let self else { return }
-                promote(to: request.spaceAssignment)
+                promote(to: window.assignment)
             },
             BrowserPeekLinkMenuItem(title: String(localized: "Copy Link"), systemImage: "link") { [weak self] in
                 BrowserPageLinkClipboard.copy(self?.linkToCopy)

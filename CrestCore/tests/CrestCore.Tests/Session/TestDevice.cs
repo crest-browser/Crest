@@ -130,6 +130,13 @@ internal sealed class TestDevice : IDisposable {
         return changes;
     }
 
+    /// What the core changed by itself since the last batch.
+    public IReadOnlyList<Change> Drain() {
+        var changes = app.Drain();
+        Record(changes);
+        return changes;
+    }
+
     public WindowState Shown(Guid window) {
         Record(app.Drain());
         return windows[window];

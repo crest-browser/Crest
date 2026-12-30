@@ -10,7 +10,7 @@ struct BrowserPlatformSetupLiveCopy: Identifiable {
     let store: BrowserStore
     let pages: BrowserPagePool
     let chrome = BrowserChromeState(sidebarIsPresented: true)
-    let transientBrowsing = BrowserTransientBrowsingCoordinator()
+    let transientBrowsing: BrowserTransientBrowsingCoordinator
     let spaceSettingsPresentation = BrowserSpaceSettingsPresentationState()
 
     // MARK: - Initializers
@@ -20,6 +20,7 @@ struct BrowserPlatformSetupLiveCopy: Identifiable {
     /// device keeps it.
     init(store: BrowserStore) {
         self.store = store
+        transientBrowsing = BrowserTransientBrowsingCoordinator(browser: store)
         let onRight = BrowserDeviceAppearanceStore.shared.sidebarOnRight
         _ = try? store.core.send(SetAppearanceSwitch(choice: .sidebarOnRight, isOn: onRight))
         _ = try? store.core.send(AdoptDeviceLayout())

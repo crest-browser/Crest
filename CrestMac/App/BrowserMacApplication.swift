@@ -158,7 +158,7 @@ final class BrowserMacApplication {
         core.syncJournalChangeHandler = { [weak cloudSync] in
             Task { await cloudSync?.localChangesDidStage() }
         }
-        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator()
+        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator(browser: privateBrowser)
         let spaceAccess = BrowserSpaceAccessController()
         spaceAccess.announce = { message in
             BrowserNoticeCenter.shared.post(BrowserNotice(message: message, systemImage: "lock.fill"))

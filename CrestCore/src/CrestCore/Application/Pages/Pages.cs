@@ -275,6 +275,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (page.TabId is null) {
             if (!workspace.IsDeleting(page.SpaceId) && workspace.Current.Space(page.SpaceId) is not null)
                 turn.Changes.Publish(new TransientPageClosed(page.Id, page.WorkspaceId));
+            turn.App.TransientWindows.PageClosed(page.Id, turn);
             if (page.HasQuickWindowFrame) new ReleasePage(page.Id, KeepsState: false).Apply(this, turn);
             return;
         }

@@ -48,6 +48,11 @@ internal sealed class PageRules {
     /// Whether the platform can capture the navigation failure view it draws over the page.
     internal bool SupportsFailureCapture { get; }
 
+    /// Whether a Quick Window covers the browser window it opened from, so it
+    /// and that window's Peeks take each other's place, rather than opening as
+    /// a window of its own.
+    internal bool QuickWindowCoversBrowser { get; }
+
     #endregion
 
     #region Constructors
@@ -65,7 +70,8 @@ internal sealed class PageRules {
         bool opensMenuLinksInTabs,
         bool opensInspectorNetworkPanel,
         bool supportsFullPageCapture,
-        bool supportsFailureCapture) {
+        bool supportsFailureCapture,
+        bool quickWindowCoversBrowser) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
@@ -78,6 +84,7 @@ internal sealed class PageRules {
         OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
         SupportsFullPageCapture = supportsFullPageCapture;
         SupportsFailureCapture = supportsFailureCapture;
+        QuickWindowCoversBrowser = quickWindowCoversBrowser;
     }
 
     #endregion

@@ -119,9 +119,6 @@ struct MobileBrowserRootSurface<Compact: View, Regular: View, Palette: View>:
             BrowserNoticeCenter.shared.post(
                 BrowserNotice(message: message, systemImage: "exclamationmark.triangle"), for: browser.windowID)
         }
-        .onChange(of: transientBrowsing.orphanedPeeks(in: browser), initial: true) {
-            transientBrowsing.reconcilePeeks(in: browser)
-        }
         .onChange(of: transientBrowsing.peekRequests, initial: true) {
             pages.retainPeekPages(for: transientBrowsing.peekRequests)
         }

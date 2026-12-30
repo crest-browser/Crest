@@ -127,7 +127,7 @@ private final class BrowserMobileApplication {
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
         BrowserLegacyNowPlayingChoice.move(for: launchEnvironment, into: browser)
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
-        let transientBrowsing = BrowserTransientBrowsingCoordinator()
+        let transientBrowsing = BrowserTransientBrowsingCoordinator(browser: browser)
         let cloudSync =
             usesIsolatedLaunch
             ? BrowserCloudSyncController.isolated(core: core)

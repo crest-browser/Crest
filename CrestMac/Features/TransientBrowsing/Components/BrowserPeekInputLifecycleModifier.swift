@@ -27,7 +27,7 @@ struct BrowserPeekInputLifecycleModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onDisappear(perform: model.releaseForDisappearance)
+            .onDisappear(perform: model.window.disappeared)
             .onChange(of: scenePhase) { _, phase in
                 model.setActive(phase == .active)
             }
