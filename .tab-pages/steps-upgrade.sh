@@ -8,11 +8,8 @@ rclick() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { ec
 start() { launch "$1"; open_tab a; next; next; open_tab b; open_tab c; shows opened; }
 files() { echo "FILES $1"; find "$HOME/Library/Application Support/Crest" -name "*.webarchive-state" | wc -l; find "$HOME/Library/Application Support/Crest" -type d -ipath "*histor*" | head -5; find "$HOME/Library/Application Support/Crest" -type f -ipath "*histor*" | wc -l; }
 quit() { key 'keystroke "q" using command down'; gone; }
-for end in quit kill; do
-use before; start "up$end"; click "Page a3"; sleep 3; files "old app open"; quit; files "old app quit"
-use after; KEEP=1 launch "up$end"; shows first-new; files "new app, first launch"; shot "$end-first"
-[ $end = kill ] && { kill -9 "$pid"; gone; KEEP=1 launch "up$end"; shot "$end-second"; shows second-new; }
-click "Page a3"; sleep 4; shows a; back; shows a-back; back; shows a-back-2; shot "$end-back"
-click "Page c1"; sleep 3; shows c; quit; KEEP=1 launch "up$end"; shows again; click "Page a1"; sleep 3; shows a-again; key 'keystroke "]" using command down'; sleep 3; shows a-forward
-quit; files "new app quit"
-done
+use before; start back; next; shows "c on"; quit; files "today's app quit"
+use after; KEEP=1 launch back; shows updated; quit; files "new app quit"
+use before; KEEP=1 launch back; shows older; click "Page a3"; sleep 3; shows older-a; back; shows older-a-back; next; next; shows older-a-on; shot older; quit; files "older app quit"
+use after; KEEP=1 launch back; shows updated-again; files "new app again"; click "Page a5"; sleep 4; shows a; for n in 1 2 3; do back; shows "a-back-$n"; done; shot again
+click "Page c2"; sleep 4; shows c; back; shows c-back; key 'keystroke "]" using command down'; sleep 3; shows c-forward; quit; files "end"

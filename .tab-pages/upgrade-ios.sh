@@ -10,9 +10,11 @@ bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' after.app/Info.p
 mkdir -p /tmp/menu; : > /tmp/menu/web.log; python3 "$here/server.py" /tmp/menu/web.log & sleep 1
 check() {
   dev=$(xcrun simctl create "$1" "$2" "$runtime"); xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
-  answers() { while :; do [ -f /tmp/menu/ask ] && { what=$(cat /tmp/menu/ask); rm /tmp/menu/ask; sleep 1; xcrun simctl terminate "$dev" "$bundle"
-    [ "$what" = before ] && xcrun simctl uninstall "$dev" "$bundle"
-    [ "$what" = again ] || { use "$what"; xcrun simctl install "$dev" "$target"; }
+  answers() { while :; do [ -f /tmp/menu/ask ] && { what=$(cat /tmp/menu/ask); rm /tmp/menu/ask; sleep 1; version=
+    case $what in before|older) version=before;; after|fresh) version=after;; esac
+    if [ "$what" = kill ]; then kill -9 "$(xcrun simctl spawn "$dev" launchctl list | awk -v b="$bundle" 'index($3, b) {print $1; exit}')" && echo "forced end"; sleep 2; else xcrun simctl terminate "$dev" "$bundle"; fi
+    case $what in before|fresh) xcrun simctl uninstall "$dev" "$bundle";; esac
+    [ -z "$version" ] || { use "$version"; xcrun simctl install "$dev" "$target"; }
     data=$(xcrun simctl get_app_container "$dev" "$bundle" data)
     count() { echo "$1: old files $(find "$data" -name '*.webarchive-state' | wc -l), core files $(find "$data" -type f -path '*TabHistory/*' | wc -l)"; }
     { count "$what, before it starts"; xcrun simctl launch "$dev" "$bundle" -crest.onboarding.completed YES; sleep 9; count "$what, running"; echo "installed $(sum "$(xcrun simctl get_app_container "$dev" "$bundle" app)"), before $(sum "$RUNNER_TEMP/before.app"), after $(sum "$RUNNER_TEMP/after.app")"; } > /tmp/menu/part 2>&1; mv /tmp/menu/part /tmp/menu/answer; }; sleep 1; done; }
