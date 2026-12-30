@@ -50,10 +50,28 @@ final class Frames: NSObject, SCStreamOutput {
         print(String(format: "{\"frames\":%d,\"moving_ms\":%.0f,\"late_ms\":%.0f,\"over25\":%d,\"over50\":%d,\"over100\":%d,\"worst\":%.0f}", f.times.count, moving, gaps.reduce(0) { $0 + max(0, $1 - 17) }, gaps.filter { $0 > 25 }.count, gaps.filter { $0 > 50 }.count, gaps.filter { $0 > 100 }.count, gaps.max() ?? 0))
     }
 }
+ /// How long after each step the screen first changed, and when it came to rest before the next step.
+extension Frames {
+    static func answer(_ steps: [(String, () -> Void)], every: Double) async throws {
+        let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let c = SCStreamConfiguration(); c.width = 960; c.height = 600; c.minimumFrameInterval = CMTime(value: 1, timescale: 120); c.queueDepth = 8; c.showsCursor = false
+        let f = Frames(), s = SCStream(filter: SCContentFilter(display: all.displays[0], excludingWindows: []), configuration: c, delegate: nil)
+        try s.addStreamOutput(f, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames")); try await s.startCapture(); try await Task.sleep(nanoseconds: 700_000_000)
+        let now = { Double(mach_absolute_time()) * Double(tb.numer) / Double(tb.denom) / 1e6 }
+        var at: [Double] = []
+        for (_, act) in steps { let t = now(); at.append(t); act(); let left = every - (now() - t); if left > 0 { try await Task.sleep(nanoseconds: UInt64(left * 1e6)) } }
+        at.append(now()); try await Task.sleep(nanoseconds: 300_000_000); try await s.stopCapture()
+        let rows = steps.indices.map { i -> String in
+            let own = f.times.filter { $0 > at[i] && $0 < at[i + 1] }
+            return String(format: "[\"%@\",%.0f,%.0f,%d]", steps[i].0, own.first.map { $0 - at[i] } ?? -1, own.last.map { $0 - at[i] } ?? -1, own.count)
+        }
+        print("[" + rows.joined(separator: ",") + "]")
+    }
+}
 // On a person's own Mac, ONLY names the one app that may receive keys and wheel turns; anything else in front stops them.
 let only = ProcessInfo.processInfo.environment["ONLY"].flatMap { pid_t($0) }
 func allowed() -> Bool { only == nil || NSWorkspace.shared.frontmostApplication?.processIdentifier == only }
-if ["key", "text", "ctrltab", "wheel", "move", "sweep", "click"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
+if ["key", "text", "ctrltab", "wheel", "move", "sweep", "click", "answers"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
 switch a[1] {
 case "procs": procs(pid_t(a[2])!)
 case "window": // window <path prefix or process id> <seconds>: the time its first real window is on screen
@@ -86,5 +104,16 @@ case "click":
     let p = CGPoint(x: Double(a[2])!, y: Double(a[3])!)
     for t in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(60000) }
 case "frames": _ = NSApplication.shared; let gate = DispatchSemaphore(value: 0); Task.detached { do { try await Frames.watch(Double(a[2])!) } catch { print("ERROR frames", error) }; gate.signal() }; while gate.wait(timeout: .now()) != .success { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+case "answers": // answers <milliseconds between steps> <step>...: a letter, or T, V, X, A for Command with that letter, E for Escape
+    let codes: [Character: CGKeyCode] = ["T": 17, "V": 9, "A": 0, "L": 37]
+    let steps = a[3...].map { word -> (String, () -> Void) in
+        let c = Character(word); if c == "E" { return ("escape", { press(53, []) }) }
+        if c == "-" { return ("rest", {}) }
+        if let code = codes[c] { return ("cmd" + word, { press(code, .maskCommand) }) }
+        return (word, { press(0, [], word) })
+    }
+    _ = NSApplication.shared; let gate = DispatchSemaphore(value: 0); let pace = Double(a[2])!
+    Task.detached { do { try await Frames.answer(steps, every: pace) } catch { print("ERROR answers", error) }; gate.signal() }
+    while gate.wait(timeout: .now()) != .success { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 default: break
 }

@@ -4,7 +4,7 @@ import hashlib, json, os, plistlib, shutil, sqlite3, subprocess, sys, tarfile, t
 HERE = os.path.dirname(os.path.abspath(__file__)); W = os.environ.get("RUNNER_TEMP", "/tmp") + "/w"; os.makedirs(W, exist_ok=True); HOME = os.path.expanduser("~")
 TOOL = W + "/tool"; LOG = W + "/site.log"; E = os.environ.get
 def sh(*c, **k):
-    try: return subprocess.run(c, capture_output=True, text=True, timeout=k.pop("timeout", 90), stdin=subprocess.DEVNULL, **k).stdout.strip()
+    try: return subprocess.run(c, capture_output=True, text=True, timeout=k.pop("timeout", 90), **({} if "input" in k else {"stdin": subprocess.DEVNULL}), **k).stdout.strip()
     except subprocess.TimeoutExpired: print("ERROR timed out:", *map(str, c[:4]), flush=True); return ""
 def tool(*c): return sh(TOOL, *map(str, c))
 def say(kind, **k): print(kind, json.dumps(k), flush=True)
@@ -48,8 +48,10 @@ class App:
         if self.tag == "chrome" and E("CI"): sh("xattr", "-dr", "com.apple.quarantine", self.path)  # macOS asks about a downloaded app, which nobody can answer here
         if not self.crest: return
         old = self.tag in ("v0.12.0", "v0.13.8", "v0.14.0"); shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
-        tarfile.open(f"{HERE}/{self.lib}{'-0.14.0' if old or E("UP") else ''}.txz").extractall(self.dir)
-        c = sqlite3.connect(self.dir + ("/session.sqlite" if old or E("UP") else "/Library/device.sqlite")); c.execute("delete from device_engine"); c.execute("insert into device_engine(id,engine) values(0,?)", (self.engine.lower(),))  # an unknown name, such as "webKit", quietly leaves Chromium
+        made = self.lib.startswith("jl"); up = E("UP") or made
+        tarfile.open(f"{HERE}/{'s25' if made else self.lib}{'-0.14.0' if old or up else ''}.txz").extractall(self.dir)
+        if made: made_up(self.dir + "/session.sqlite", int(self.lib[2:] or 5000))
+        c = sqlite3.connect(self.dir + ("/session.sqlite" if old or up else "/Library/device.sqlite")); c.execute("delete from device_engine"); c.execute("insert into device_engine(id,engine) values(0,?)", (self.engine.lower(),))  # an unknown name, such as "webKit", quietly leaves Chromium
         if E("BLOCKING"): c.execute("delete from device_content_blocking"); c.execute("insert into device_content_blocking(id,level) values(0,?)", (E("BLOCKING"),))
         c.commit(); c.close(); sh("defaults", "write", "com.pauldavis.crest.isolated." + self.name, "crest.onboarding.completed", "-bool", "YES")
     def keep(self): 
@@ -88,6 +90,22 @@ class App:
         elif not self.crest:
             time.sleep(6)
             if "GET" not in open(LOG).read().rsplit("---", 1)[-1]: sh("open", "-a", self.path, "http://" + url)
+def made_up(path, history):
+    """Two Spaces with 14 tabs each, some pinned, and `history` visited pages in each, in the form 0.14.0 keeps; later versions take it over as they do at an update."""
+    import random, uuid
+    rnd = random.Random(7); new = lambda: str(uuid.UUID(int=rnd.getrandbits(128), version=4)).upper(); c = sqlite3.connect(path); core = json.loads(c.execute("select data from checkpoint where part='core'").fetchone()[0]); base = core["spaces"][0]; tab = base["tabs"][0]; core["spaces"] = []
+    c.execute("delete from checkpoint where part != 'core'"); words = "river stone cloud garden window letter market bridge summer paper winter candle forest engine harbor".split()
+    for n, name in enumerate(("Home", "Office")):
+        sp = json.loads(json.dumps(base)); sid = new(); sp.update(id={"rawValue": sid}, name=name, folders=[]); sp["profile"]["id"] = new(); sp["tabs"] = []
+        for i in range(14):
+            t = json.loads(json.dumps(tab)); t.pop("folderID", None); u = f"https://{words[i]}.example/{words[(i * 3 + n) % 15]}"; t.update(id={"rawValue": new()}, title=f"{words[i].title()} {name}", url=u, placement="pinned" if i < 6 else "current", lastActivatedAt=820000000.0 + i, faviconURL=f"https://{words[i]}.example/favicon.ico")
+            t["savedURL"] = u if i < 6 else None
+            if i >= 6: t.pop("savedURL")
+            sp["tabs"].append(t)
+        core["spaces"].append(sp); now = time.time() - 978307200
+        visits = [{"id": new(), "url": f"https://{rnd.choice(words)}{rnd.randrange(60)}.example/{rnd.choice(words)}/{rnd.choice(words)}-{i}", "title": " ".join(rnd.choice(words) for _ in range(6)).title(), "firstVisitedAt": now - i * 700 - 90000, "lastVisitedAt": now - i * 700 - 60, "visitCount": rnd.randrange(1, 9)} for i in range(history)]
+        c.execute("insert into checkpoint(part,data) values(?,?)", ("history." + sid, json.dumps(visits).encode()))
+    core["defaultSpaceID"] = core["spaces"][0]["id"]; c.execute("update checkpoint set data=? where part='core'", (json.dumps(core).encode(),)); c.commit(); c.close()
 def seen(): return sum(1 for x in open(LOG) if x.startswith("seen"))
 def measure(app, name, seconds):
     a = total(app.pid); t = time.time(); time.sleep(seconds); b = total(app.pid); s = time.time() - t; u = used(a, b)
@@ -171,6 +189,21 @@ def smooth(name, app, r, seconds, one, times):
     try: out = p.communicate(timeout=30)[0].strip()
     except subprocess.TimeoutExpired: p.kill(); out = "none"
     say("FRAMES", app=app.label, round=r, act=name, times=times, drew=json.loads(out) if out.startswith("{") else out[:200])
+def address(app, r):
+    """Command-T, an address typed letter by letter, and one pasted, with four tabs loaded."""
+    app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    time.sleep(max(0, 20 - wait)); app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .8)
+    for i in range(4): app.go(f"127.0.0.1:8123/a/{i}?d{r}"); time.sleep(1.5)
+    time.sleep(8); shot(f"before-{r}-" + app.name); word1 = "river1.ex"; sh("pbcopy", input="https://stone.example/paper/forest")
+    typed = ["T", *word1, "E", "E", "-"]; pasted = ["T", "-", "V", "-", "E", "E", "-"]
+    for pace in (150, 400):
+        say("ANSWERS", app=app.label, round=r, pace=pace, first_and_last_ms=json.loads(tool("answers", pace, *typed) or "null")); time.sleep(1); tool("key", 53); time.sleep(1.5)
+    for i in range(3): say("PASTE", app=app.label, round=r, first_and_last_ms=json.loads(tool("answers", 700, *pasted) or "null")); time.sleep(1); tool("key", 53); time.sleep(1.5)
+    act(app, r, "command-t", 5, lambda i: (tool("key", 17, "cmd"), time.sleep(1.2), tool("key", 53), time.sleep(.8)))
+    tool("key", 17, "cmd"); time.sleep(1.2); act(app, r, "letters", 9, lambda i: (tool("text", word1[i]), time.sleep(.3))); shot(f"typed-{r}-" + app.name); tool("key", 53); time.sleep(.5); tool("key", 53); time.sleep(1)
+    act(app, r, "paste", 4, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 9, "cmd"), time.sleep(.7), tool("key", 53), time.sleep(.4), tool("key", 53), time.sleep(.6)))
+    app.stop()
 def still(app, r):
     """Crest with no page open: only the Start Page. Every step a person feels, its cost on the main thread and the frames drawn."""
     app.renew(); wait = app.start()
@@ -228,7 +261,7 @@ def main():
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
                 if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
-                try: bench(a, r, t) if t else {"session": session, "still": still}.get(mode, resources)(a, r)
+                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address}.get(mode, resources)(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
 main()
