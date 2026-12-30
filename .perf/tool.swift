@@ -86,6 +86,7 @@ case "window": // window <path prefix or process id> <seconds>: the time its fir
         usleep(4000)
     }
     print("0 0 0 0 0 0")
+case "quit": print(NSRunningApplication(processIdentifier: pid_t(a[2])!)?.terminate() ?? false)  // the quit a log-out or an update sends
 case "list": // list <path prefix>: every window it has, on screen or not
     for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? [] {
         if let o = w[kCGWindowOwnerPID as String] as? pid_t, path(o).hasPrefix(a[2]) { print("WINDOW", o, w[kCGWindowLayer as String] ?? "", w[kCGWindowIsOnscreen as String] ?? 0, w[kCGWindowAlpha as String] ?? "", w[kCGWindowBounds as String] ?? "") }

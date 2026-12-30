@@ -314,6 +314,37 @@ def starts(app, r):
         if i == 0 and r == 0: shot("starts-" + app.name)
         app.stop()
     say("STARTS", app=app.label, round=r, window_ms=ms, asked_ms=asked, shown_ms=shown)
+def flag(app):
+    """What the device store says of the last start: 1 or more when it ended while its pages reopened."""
+    f = app.dir + ("/session.sqlite" if app.tag == "v0.14.0" else "/Library/device.sqlite")
+    try: c = sqlite3.connect(f"file:{f}?mode=ro", uri=True, timeout=5); v = c.execute("select reopening_pages from device_launch").fetchone(); c.close(); return v[0] if v else 0
+    except Exception as x: return repr(x)
+def running(app): return [l.strip()[:110] for l in sh("ps", "-axo", "pid=,ppid=,etime=,comm=").splitlines() if app.path in l and "/MacOS/" in l and "Helper" not in l]
+def crashes(): return sorted(x for d in (os.path.expanduser("~/Library/Logs/DiagnosticReports"), "/Library/Logs/DiagnosticReports") if os.path.isdir(d) for x in os.listdir(d) if "rest" in x)
+def quits(app, r):
+    """Start, a few seconds, quit, again and again: is each normal quit written down as one?"""
+    import random
+    rnd = random.Random(f"{app.tag}{r}"); app.renew(); app.start(); time.sleep(10); app.front(); app.go(f"127.0.0.1:8123/a/{r}?q"); time.sleep(4); rows = []; how = E("QUIT", "key")
+    for i in range(int(E("QUITS", "20"))):
+        during = flag(app); known = crashes(); pid = app.pid; before = running(app); t = time.time()
+        if how == "key": app.front(); tool("key", 12, "cmd")
+        else: tool("quit", pid)
+        marks = []
+        while sh("ps", "-p", str(pid), "-o", "pid=") and time.time() - t < 20: marks.append(flag(app)); time.sleep(.1)
+        left = round(time.time() - t, 1); after = flag(app); time.sleep(2); later = flag(app); new = [x for x in crashes() if x not in known]; rows.append([during, later])
+        if later or new or left >= 20 or running(app):
+            say("ODDQUIT", app=app.label, round=r, turn=i, how=how, during=during, marks=marks, after=after, later=later, seconds=left, before=before, running=running(app), crashes=new); shot(f"odd-{r}-{i}-" + app.name)
+            for l in sh("log", "show", "--last", "40s", "--info", "--style", "compact", "--predicate", f"processID == {pid} AND (subsystem CONTAINS[c] 'crest' OR messageType >= 16)", timeout=80).splitlines()[-40:]: print("LOG", l[:300], flush=True)
+            for x in new[:1]:
+                for d in (os.path.expanduser("~/Library/Logs/DiagnosticReports/"), "/Library/Logs/DiagnosticReports/"):
+                    if os.path.exists(d + x): print("CRASH", open(d + x, errors="replace").read()[:9000].replace("\n", "\nCRASH "), flush=True)
+            for q in running(app): sh("kill", "-9", q.split()[0])
+        begun = os.path.getsize(LOG); app.start()
+        if not app.pid or later:
+            q = running(app); print(tool("list", app.path), flush=True); shot(f"after-odd-{r}-{i}-" + app.name)
+            if q: app.pid = int(q[0].split()[0]); os.environ["ONLY"] = str(app.pid); app.front(); time.sleep(1); tool("key", 36); time.sleep(6); shot(f"answered-{r}-{i}-" + app.name); print(tool("list", app.path), flush=True); say("ANSWERED", app=app.label, flag=flag(app), windows=tool("window", app.pid, 5))
+        time.sleep(rnd.uniform(1, float(E("HOLD", "9"))))
+    say("QUITS", app=app.label, round=r, how=how, during_after=rows); app.stop()
 def main():
     if not E("CI") and "/" in E("APPS", "") and not E("BLOCK"): sys.exit("Set BLOCK to the sandbox profile that keeps the person's library out of reach")
     mode = sys.argv[1]; subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
@@ -331,7 +362,7 @@ def main():
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
                 if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
-                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address, "parts": parts, "check": check, "starts": starts}.get(mode, resources)(a, r)
+                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address, "parts": parts, "check": check, "starts": starts, "quits": quits}.get(mode, resources)(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
 main()
