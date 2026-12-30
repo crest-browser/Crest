@@ -4,6 +4,7 @@ using CrestCore.Contracts;
 using Xunit;
 
 using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
 using static CrestCore.Tests.SessionFixtures;
 using static CrestCore.Tests.StorageFixtures;
 using static CrestCore.Tests.SyncFixtures;
@@ -78,11 +79,10 @@ public sealed class BorrowedWindowTests {
         var source = Guid.NewGuid();
         var destination = Guid.NewGuid();
         var tab = Guid.NewGuid();
-        var page = Guid.NewGuid();
         app.Send(new OpenWindow(source, owner, Saved: false, null, space.Id, [], RestoresTabs: false));
         app.Send(new OpenTab(owner, source, space.Id, tab, new TabContent("https://example.org/", null, "Tab"),
             TabPlacement.Current, null, true, TabOpening.Beside));
-        app.Send(new OpenPage(page, owner, space.Id, tab, source));
+        var page = HostedPage(app, owner, space.Id, tab, source);
         app.Report(engine, new PageCreated(page));
         var borrowed = TestWorkspaces.Opened(app.Send(new OpenBorrowedWindow(destination, owner, space.Id, space.ProfileId)));
 

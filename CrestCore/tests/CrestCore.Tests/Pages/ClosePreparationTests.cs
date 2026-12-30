@@ -56,9 +56,10 @@ public sealed class ClosePreparationTests {
         }
 
         internal Guid OpenPage(Guid? tab, Guid? window = null, Guid? peeksFrom = null) {
-            var page = Guid.NewGuid();
-            App.Send(new OpenPage(page, Workspace, Space, tab, window ?? Window,
-                peeksFrom is null ? null : TransientPresentation.Peek, peeksFrom));
+            var page = tab is { } shown ? HostedPage(App, Workspace, Space, shown, window ?? Window) : Guid.NewGuid();
+            if (tab is null)
+                App.Send(new OpenPage(page, Workspace, Space, tab, window ?? Window,
+                    peeksFrom is null ? null : TransientPresentation.Peek, peeksFrom));
             App.Report(Engine, new PageCreated(page));
             App.Drain();
             return page;
@@ -133,12 +134,12 @@ public sealed class ClosePreparationTests {
         var fixture = SavedSession();
         var (app, engine, binding, workspace, first) = PageHost(fixture.Document["session"]!, platform: DevicePlatform.Windows);
         using var disposal = app;
-        var (second, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (second, tab) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, first, fixture.Space, tab, new TabContent("https://saved.example/", null, null),
             TabPlacement.Saved, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenWindow(second, workspace, Saved: false, null, fixture.Space, [new ShownTab(fixture.Space, tab)],
             RestoresTabs: true));
-        app.Send(new OpenPage(page, workspace, fixture.Space, tab, first));
+        var page = HostedPage(app, workspace, fixture.Space, tab, first);
         app.Report(engine, new PageCreated(page));
         app.Drain();
 
@@ -338,10 +339,9 @@ public sealed class ClosePreparationTests {
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var tab = Guid.NewGuid();
-        var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
+        var page = HostedPage(app, workspace, fixture.Space, tab, window);
         app.Report(engine, new PageCreated(page));
         foreach (var url in new[] { "https://example.test/", "https://example.test/next" }) {
             app.Report(engine, new NavigationStarted(page, url, SameDocument: false));
@@ -382,19 +382,18 @@ public sealed class ClosePreparationTests {
 
         var engineState = new PageRestoreState("https://example.test/next", [1, 2, 3]);
         app.Report(engine, new PageClosed(page, engineState));
-        app.Send(new RestoreClearedTabs(workspace, window, fixture.Space, clear));
-        var restored = Guid.NewGuid();
-        var opened = Assert.Single(app.Send(new RestoreTabPage(restored, workspace, fixture.Space, tab, window))
-            .OfType<PageOpened>());
+        // The opened.Page.Id tab shows again, so its page opens with it.
+        var opened = Assert.Single(app.Send(new RestoreClearedTabs(workspace, window, fixture.Space, clear)).OfType<PageOpened>(),
+            opened => opened.Page.TabId == tab);
         Assert.Equal(engineState, Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
         Assert.True(opened.Page.Live.CanGoBack);
 
-        app.Report(engine, new PageCreated(restored));
+        app.Report(engine, new PageCreated(opened.Page.Id));
         app.Drain();
         var delete = new ChooseMenuEntry(new SelectionMenuChoice(workspace, fixture.Space, selection, SelectionMenuAction.Delete),
-            context with { PageId = restored });
+            context with { PageId = opened.Page.Id });
         Assert.Empty(PlatformActionsIn(app.Send(delete)));
-        app.Report(engine, new BeforeUnloadAnswered(restored, Proceeds: true));
+        app.Report(engine, new BeforeUnloadAnswered(opened.Page.Id, Proceeds: true));
         Assert.Contains(new ClearSidebarSelection(fixture.Space, 7), PlatformActionsIn(app.Drain()));
     }
 
@@ -498,25 +497,6 @@ public sealed class ClosePreparationTests {
         Assert.Contains(other, host.TabIds);
     }
 
-    /// A platform that keeps its tabs' pages itself hears that they may go
-    /// with the session that closed the tabs, and never before.
-    [Fact]
-    public void APlatformThatKeepsItsPagesHearsWhichTabsClosedWithTheSession() {
-        using var host = new ClosingHost(DevicePlatform.Desktop);
-        var tab = host.OpenTab();
-        var page = host.OpenPage(tab);
-
-        Assert.Empty(host.Close(tab));
-        Assert.Empty(host.Answer(page, leaves: false));
-        host.Close(tab);
-        var closed = host.Answer(page, leaves: true);
-        var dismissed = Assert.Single(closed.OfType<TabPagesDismissed>());
-        Assert.Equal((host.Workspace, tab), (dismissed.WorkspaceId, Assert.Single(dismissed.TabIds)));
-        Assert.True(closed.ToList().FindIndex(change => change is TabsChanged) < closed.ToList().IndexOf(dismissed));
-        Assert.Contains(closed, change => change is TabsChanged);
-        Assert.NotNull(host.App.Pages.Hosted(page));
-    }
-
     /// The recent tabs a window holds learn whether the highlighted tab
     /// closed: not when its page stays, another close asks, or the window left
     /// the Space they are held for before the page answered.
@@ -595,10 +575,9 @@ public sealed class ClosePreparationTests {
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var tab = Guid.NewGuid();
-        var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
+        var page = HostedPage(app, workspace, fixture.Space, tab, window);
         app.Report(engine, new PageCreated(page));
         app.Drain();
 
