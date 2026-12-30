@@ -526,6 +526,28 @@ index 8efb41ff..6ebcecec 100644
          var app = clock is null && ids is null ? new CrestApp(configuration)
              : new CrestApp(configuration, clock ?? new SystemClock(), ids ?? new TestIds());
          var answered = app.Send(Adoption(session, journal));
+diff --git a/CrestMobileTests/MobileTransientBrowsingTests.swift b/CrestMobileTests/MobileTransientBrowsingTests.swift
+index 0a482946..d48648d2 100644
+--- a/CrestMobileTests/MobileTransientBrowsingTests.swift
++++ b/CrestMobileTests/MobileTransientBrowsingTests.swift
+@@ -4,7 +4,7 @@ import XCTest
+ 
+ @MainActor
+ final class MobileTransientBrowsingTests: XCTestCase {
+-    func testMobileCrossSpaceMoveRebuildsTheTabWithTheDestinationProfile() throws {
++    func testMobileCrossSpaceMoveRebuildsTheTabWithTheDestinationProfile() async throws {
+         let browser = BrowserStore.hostingPages(SessionState.Seed.preview)
+         let source = try XCTUnwrap(browser.spaceModels.first)
+         let destination = try XCTUnwrap(browser.spaceModels.last)
+@@ -19,6 +19,8 @@ final class MobileTransientBrowsingTests: XCTestCase {
+         XCTAssertTrue(
+             browser.moveTab(tab.id, from: source.id, into: destination.id)
+         )
++        // The page is asked first, so the tab moves once it agreed to go.
++        try await waitUntil("the tab to move") { browser.spaceModel(destination.id)?.shownTab(tab.id) != nil }
+         pages.reconcile()
+         browser.activateSessionTab(tab.id, in: destination.id)
+         pages.select()
 diff --git a/Documentation/ReleaseNotes/changes/closed-tab-pages-let-go.json b/Documentation/ReleaseNotes/changes/closed-tab-pages-let-go.json
 new file mode 100644
 index 00000000..6c0184d4
