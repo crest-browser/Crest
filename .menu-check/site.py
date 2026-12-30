@@ -1,7 +1,7 @@
 import http.server, sys, threading, time
-LEAVE = b"""<!doctype html><meta name=viewport content="width=device-width"><title>leave</title><style>body{margin:0;font:20px system-ui}textarea{position:absolute;left:5vw;top:5vh;width:90vw;height:45vh;box-sizing:border-box}a{position:absolute;left:5vw;width:90vw;height:9vh;background:#cde}</style>
+LEAVE = b"""<!doctype html><meta name=viewport content="width=device-width"><title>leave</title><style>body{margin:0;font:20px system-ui}textarea{font:20px system-ui;position:absolute;left:5vw;top:5vh;width:90vw;height:45vh;box-sizing:border-box}a{position:absolute;left:5vw;width:90vw;height:9vh;background:#cde}</style>
 <textarea></textarea><a style="top:55vh" href="/green">same site</a><a style="top:66vh" href="http://localhost:8811/green">other site</a><a style="top:77vh" href="/hop">hop site</a><a style="top:88vh" href="http://localhost:8811/file">file site</a>
-<script>addEventListener('beforeunload',e=>{let t=document.querySelector('textarea').value;navigator.sendBeacon('/fired?'+encodeURIComponent(t));if(t){e.preventDefault();e.returnValue='x'}})</script>"""
+<script>let k;document.querySelector('textarea').oninput=e=>{clearTimeout(k);k=setTimeout(()=>e.target.blur(),700)};addEventListener('beforeunload',e=>{let t=document.querySelector('textarea').value;navigator.sendBeacon('/fired?'+encodeURIComponent(t));if(t){e.preventDefault();e.returnValue='x'}})</script>"""
 class H(http.server.BaseHTTPRequestHandler):
     def reply(self):
         if self.path == "/hop":
