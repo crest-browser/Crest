@@ -662,5 +662,17 @@
   "components/web_modal/modal_dialog_host.h": {
     "before": "e7b474ebd8e660ba129502c45a403c5c4ed6cba7d645fa348f5632a88b77fbd2",
     "after": "941fbff2752a165047e9b4a955195443b160b81cb40e1bd7c710d041d97a43db"
+  },
+  "third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc": {
+    "before": "c32c90bcd94ba5f0ca1d615b19e8b75ddd9c7a467609b96420ae9393fd2c1e24",
+    "after": "500b9c0d2a8657fb575c0784e12b150bbcf9ea1685b55f1c443e975a0f1da808"
+  },
+  "third_party/blink/renderer/modules/credentialmanagement/identity_credential_request_options.idl": {
+    "before": "85e49ec7a8e862cbac77f8a82b80b4a8a6b8e9601cf368a78b717b9c728edb6b",
+    "after": "cf0ceb68009c5d616f0482db576264a4c49d8a04f0e3f0d7b6aad3896a44ac71"
+  },
+  "third_party/blink/renderer/platform/runtime_enabled_features.json5": {
+    "before": "07559f6e893761e267b31e51a8b9dff3683cd30397a4484f188c2ec744734b9c",
+    "after": "cd243363598b15042d6db72a8b0ac667053ae3621439a37a508b7d2589a3fbab"
   }
 }

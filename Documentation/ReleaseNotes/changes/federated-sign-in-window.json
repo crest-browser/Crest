@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "federated-sign-in-window",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows"
+      ],
+      "message": "A site’s Google sign-in button opens its window again in Chromium pages where pressing it did nothing."
+    }
+  ]
+}

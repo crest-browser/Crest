@@ -1,0 +1,64 @@
+# Crest: sites that ask Chromium's federated sign-in (FedCM) open their own
+# sign-in window again. Crest has no account chooser, so it refuses each
+# request, while pages keep the API that fraud checks look for. The refusal
+# used to come after a random delay as a network error, and Google's sign-in
+# libraries then did nothing. It now comes at once, as from a document whose
+# permissions policy turns FedCM off, and pages no longer find the button
+# mode, so both of Google's libraries fall back to their own window.
+
+--- a/third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc
++++ b/third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc
+@@ -8,6 +8,7 @@
+ #include <optional>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/notreached.h"
+ #include "base/types/expected.h"
+@@ -2460,6 +2461,18 @@
+     resolver->RejectWithTypeError("Need at least one identity provider.");
+     return;
+   }
++  // Crest has no account chooser to show. It answers at once, as a document
++  // whose permissions policy turns FedCM off does, because sites handle that
++  // answer: Google's sign-in library then opens its own window, which it can
++  // only do while the person's click still counts.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "crest-control-plane")) {
++    resolver->Reject(MakeGarbageCollected<DOMException>(
++        DOMExceptionCode::kNotAllowedError,
++        "The 'identity-credentials-get' feature is not enabled in this "
++        "document."));
++    return;
++  }
+ 
+   ExecutionContext* context = ExecutionContext::From(script_state);
+ 
+--- a/third_party/blink/renderer/modules/credentialmanagement/identity_credential_request_options.idl
++++ b/third_party/blink/renderer/modules/credentialmanagement/identity_credential_request_options.idl
+@@ -20,7 +20,7 @@
+     required sequence<IdentityProviderRequestOptions> providers;
+     IdentityCredentialRequestOptionsContext context = "signin";
+     // Allows an RP to select between the two modes of operation: active or passive.
+-    [MeasureAs=FedCmButtonMode] IdentityCredentialRequestOptionsMode mode = "passive";
++    [MeasureAs=FedCmButtonMode, RuntimeEnabled=FedCmActiveMode] IdentityCredentialRequestOptionsMode mode = "passive";
+     // This is a debugging aid string instead of an actual member of this dictionary.
+     // `mediation` could be accidentally set by web developers here and this helps
+     // with showing debugging info to developers when it happens.
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -3091,6 +3091,13 @@
+       base_feature: "none",
+     },
+     {
++      // Crest: off, since Crest has no account chooser to show. Google's
++      // button looks for the `mode` member before it relies on the chooser.
++      name: "FedCmActiveMode",
++      depends_on: ["FedCm"],
++      base_feature: "none",
++    },
++    {
+       name: "FedCmActiveModeMultipleIdentityProviders",
+       depends_on: ["FedCmMultipleIdentityProviders"],
+       status: "experimental",
