@@ -29,6 +29,15 @@ jobs:
           ref: ${{ inputs.commit }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Join the reviewed pull request
+        if: inputs.join != ''
+        shell: bash
+        run: |
+          set -eo pipefail
+          git config user.name check; git config user.email check@localhost
+          for one in $JOIN; do git fetch -q origin "$one"; git merge -q --no-ff -m "Join $one" "$one"; git merge-base --is-ancestor "$one" HEAD; done
+          git diff --stat "$COMMIT" HEAD | tail -1; ! git diff --quiet "$COMMIT" HEAD
+        env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
       - name: Keep the shared cache as it is
         shell: bash
         run: |
