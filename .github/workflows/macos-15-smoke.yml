@@ -437,6 +437,22 @@ jobs:
         with: { sparse-checkout: .click-check, persist-credentials: false }
       - run: bash .click-check/places.sh
         timeout-minutes: 30
+  clicks:
+    name: clicks with the address open
+    if: inputs.only == 'clicks'
+    runs-on: blacksmith-6vcpu-macos-${{ inputs.os }}
+    continue-on-error: true
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ENGINE: chromium
+      TAG: ${{ inputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: .click-check, persist-credentials: false }
+      - run: bash .click-check/clicks.sh
+        timeout-minutes: 30
   compare:
     name: compare ${{ matrix.version }} ${{ matrix.part }}
     if: inputs.only == 'compare'
