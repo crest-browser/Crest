@@ -47,6 +47,7 @@ def library(app):
     """What the library on disk holds, to see that the seed was taken."""
     print("LIBRARY", sh("bash", "-c", f"cd '{app.dir}'; ls -l . Library 2>/dev/null | awk '{{print $5, $9}}'; for f in Library/*.sqlite; do sqlite3 $f 'select kind, count(*) from library_entry group by kind' 2>/dev/null; done; sqlite3 session.sqlite 'select part, length(data) from checkpoint' 2>/dev/null | head -20"), flush=True)
 def detail(app, name):
+    look(app)
     f = sh("sudo", "vmmap", "-summary", str(app.pid), timeout=120); i = f.find("REGION TYPE"); print("VMMAP", name, flush=True); print("\n".join(l for l in f[max(0, i - 300):].splitlines() if l.strip())[:6500], flush=True)
     h = sh("sudo", "heap", "-s", str(app.pid), timeout=180); print("HEAP", name, flush=True); print("\n".join(h.splitlines()[:75])[:7500], flush=True)
 def leaks(app):
@@ -63,6 +64,9 @@ def rounds(app, part, n, every, one, after=None):
 def soak(app):
     app.renew(); app.start()
     if not app.pid: say("NOWINDOW", app=app.label); shot("nowindow-" + app.name); return
+    if E("SCREEN"):
+        read(app, "small window", 0, 25); sw, sh_ = map(int, E("SCREEN").split("x")); print("SIZE", sh(W + "/size", str(app.pid), str(sw), str(sh_ - 40)), flush=True); time.sleep(3)
+        box = tool("window", app.pid, 5).split(); app.box = tuple(float(v) for v in (box[4], box[5], box[2], box[3])); print("BOX", app.box, flush=True)
     app.front(); x, y, w, h = app.box; mid = (x + w * .6, y + h * .6); tool("move", *mid); time.sleep(40); read(app, "start", 0); shot("start-" + app.name)
     app.go("127.0.0.1:8123/a/0?anchor"); time.sleep(3); read(app, "one tab", 0); 
     if E("DETAIL", "1") == "1": detail(app, "start")
@@ -102,8 +106,14 @@ def soak(app):
         app.stop()
     library(app)
     print(sh("bash", "-c", "ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | grep -iE 'crest|jetsam' | head"), flush=True)
+def look(app):
+    """Where the app's own memory is, by region."""
+    f = sh("sudo", "footprint", "-p", str(app.pid), timeout=90); print("FOOTPRINT", flush=True); print("\n".join(f.splitlines()[:40]), flush=True)
 def run():
     subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
+    if E("SCREEN"):
+        subprocess.run(["clang", "-fobjc-arc", "-framework", "AppKit", "-o", W + "/screen", HERE + "/screen.m"], check=True); subprocess.run(["swiftc", "-O", "-o", W + "/size", HERE + "/size.swift"], check=True)
+        screen = subprocess.Popen([W + "/screen", *E("SCREEN").split("x")], stdout=subprocess.PIPE, text=True); print(screen.stdout.readline(), screen.stdout.readline(), flush=True); time.sleep(3)
     say("MACHINE", os=sh("sw_vers", "-productVersion"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"))
     for a in [App(t, e, l) for l in E("LIBS", "s25").split() for e in E("ENGINES", "chromium").split() for t in E("APPS", "v0.14.0").split()]:
         a.install(); a.prepare(); more_spaces(a, 4, 5000, 1500) if E('LIVED') else more_spaces(a, 2) if 'spaces' in E('PARTS', 'spaces') else None; a.start(); time.sleep(30)
