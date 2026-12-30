@@ -32,8 +32,9 @@ class App:
         self.label = f"{tag}/{engine}/{lib}" if self.crest else tag
         if tag == "safari": self.path = "/Applications/Safari.app"
         elif tag == "chrome": self.path = "/Applications/Google Chrome.app"
+        elif tag.startswith("/"): self.path = tag  # an app already on this Mac
         else: self.path = f"{W}/apps/{tag}/Crest.app"
-        self.name = f"perf-{tag}-{engine}-{lib}".replace(".", "-"); self.dir = f"{HOME}/Library/Application Support/Crest/ControlPlane/Isolated/{hashlib.sha256(self.name.encode()).hexdigest()}"
+        self.name = f"perf-{tag}-{engine}-{lib}".replace(".", "-").replace("/", "-").replace(" ", "-"); self.dir = f"{HOME}/Library/Application Support/Crest/ControlPlane/Isolated/{hashlib.sha256(self.name.encode()).hexdigest()}"
     def install(self):
         if not self.crest or os.path.exists(self.path): return
         d = f"{W}/apps/{self.tag}"; os.makedirs(d); 
@@ -43,6 +44,7 @@ class App:
         sh("hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", d + "/m", f"{d}/{dmg}"); sh("ditto", d + "/m/Crest.app", self.path, timeout=400); sh("hdiutil", "detach", "-quiet", d + "/m"); os.remove(f"{d}/{dmg}")
         if E("PROFILE"): sh("gh", "release", "download", self.tag, "--dir", d, "--pattern", "Debug-Symbols-*.zip", timeout=300); [sh("ditto", "-x", "-k", f"{d}/{z}", f"{d}/sym") for z in os.listdir(d) if z.endswith(".zip")]; print("SYMBOLS", sh("find", f"{d}/sym", "-name", "*.dSYM")[:900]); [shutil.move(x, d) for x in sh("find", f"{d}/sym", "-name", "*.dSYM", "-prune").splitlines()]
     def prepare(self):
+        if self.tag == "chrome" and E("CI"): sh("xattr", "-dr", "com.apple.quarantine", self.path)  # macOS asks about a downloaded app, which nobody can answer here
         if not self.crest: return
         old = self.tag in ("v0.12.0", "v0.13.8", "v0.14.0"); shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
         tarfile.open(f"{HERE}/{self.lib}{'-0.14.0' if old else ''}.txz").extractall(self.dir)
@@ -59,9 +61,13 @@ class App:
         if self.crest: c += ["--env", "CREST_ISOLATED_SESSION=1", "--env", "CREST_ISOLATED_PERSISTENCE_ID=" + self.name, "--env", "CREST_USE_IN_MEMORY_CREDENTIALS=1", self.path, "--args", f"--user-data-dir={W}/profile-{self.name}", "--no-first-run", "--use-mock-keychain", "--crest-control-plane", "-ApplePersistenceIgnoreState", "YES"] + E("FLAGS", "").split()
         elif self.tag == "chrome": c += [self.path, "--args", f"--user-data-dir={W}/profile-chrome", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"]
         else: c = ["open", self.path]
-        t = time.time(); sh(*c); pid, seen, w, h, x, y = (float(v) for v in (tool("window", self.path if self.crest or self.tag == "chrome" else "/", 60) or "0 0 0 0 0 0").split())
+        if self.crest and E("BLOCK"):  # a sandbox profile that keeps the person's own library out of reach; the app starts without `open`, which would leave the sandbox
+            i = c.index(self.path); env = dict(os.environ, **dict(x.split("=", 1) for x in c[2:i] if "=" in x)); b = plistlib.load(open(self.path + "/Contents/Info.plist", "rb"))["CFBundleExecutable"]
+            t = time.time(); subprocess.Popen(["sandbox-exec", "-f", E("BLOCK"), f"{self.path}/Contents/MacOS/{b}", *c[i + 2:]], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        else: t = time.time(); sh(*c)
+        pid, seen, w, h, x, y = (float(v) for v in (tool("window", self.path if self.crest or self.tag == "chrome" else "/", 60) or "0 0 0 0 0 0").split())
         if self.tag == "safari": pid = float(sh("pgrep", "-x", "Safari").split()[0])
-        self.pid = int(pid); self.box = (x, y, w, h); return seen - t
+        self.pid = int(pid); os.environ["ONLY"] = str(self.pid); self.box = (x, y, w, h); return seen - t
     def front(self): return tool("front", self.pid)
     def stop(self):
         self.front(); tool("key", 12, "cmd")
@@ -131,10 +137,12 @@ def bench(app, r, test):
     if not done or r == 0: print("LOG", new[:2500], flush=True)
     app.stop()
 def main():
+    if not E("CI") and "/" in E("APPS", "") and not E("BLOCK"): sys.exit("Set BLOCK to the sandbox profile that keeps the person's library out of reach")
     mode = sys.argv[1]; subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
     say("MACHINE", os=sh("sw_vers", "-productVersion"), cpu=sh("sysctl", "-n", "machdep.cpu.brand_string"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"), chrome=sh("defaults", "read", "/Applications/Google Chrome.app/Contents/Info", "CFBundleShortVersionString"), safari=sh("defaults", "read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"))
     apps = [App(t, e, l) for l in E("LIBS", "s426").split() for e in E("ENGINES", "chromium webKit").split() for t in E("APPS", "v0.14.0").split() if t not in ("safari", "chrome")] + [App(t, "", "") for t in E("APPS", "").split() if t in ("safari", "chrome")]
     for a in apps:
+        if a.tag == "safari" and not E("CI"): sys.exit("Safari would use the person's own profile; measure it on a cloud Mac")
         a.install(); a.prepare(); wait = a.start(); time.sleep(float(E("WARM", "60"))); p = total(a.pid) if a.pid else []
         say("FIRST", app=a.label, window_ms=round(wait * 1000), cpu_ms=round(add(p, "cpu")), peak_app=round(max([x["peak"] for x in p] or [0])), mem_by=group(p), version=sh("defaults", "read", a.path + "/Contents/Info", "CFBundleShortVersionString")); shot("first-" + a.name)
         if a.pid and a.crest: a.front(); tool("key", 13, "cmd"); time.sleep(2)

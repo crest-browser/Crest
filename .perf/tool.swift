@@ -12,7 +12,9 @@ func pids() -> [pid_t] { var l = [pid_t](repeating: 0, count: 8192); let n = pro
 func parent(_ p: pid_t) -> pid_t { var i = proc_bsdinfo(); return proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &i, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 ? pid_t(i.pbi_ppid) : 0 }
 func procs(_ root: pid_t) {
     var out: [[String: Any]] = []
-    for p in pids() where p == root || responsible?(p) == root || parent(p) == root {
+    // Started from a terminal, an app answers to the terminal, and so do the WebKit processes it starts.
+    let answers = responsible?(root) ?? root
+    for p in pids() where p == root || responsible?(p) == root || parent(p) == root || (answers != root && responsible?(p) == answers && path(p).contains("com.apple.WebKit")) {
         var r = rusage_info_v6()
         let ok = withUnsafeMutablePointer(to: &r) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(p, RUSAGE_INFO_V6, $0) } }
         guard ok == 0 else { continue }
@@ -29,6 +31,10 @@ func press(_ code: CGKeyCode, _ flags: CGEventFlags, _ text: String? = nil) {
         e.post(tap: .cghidEventTap); usleep(12000)
     }
 }
+// On a person's own Mac, ONLY names the one app that may receive keys and wheel turns; anything else in front stops them.
+let only = ProcessInfo.processInfo.environment["ONLY"].flatMap { pid_t($0) }
+func allowed() -> Bool { only == nil || NSWorkspace.shared.frontmostApplication?.processIdentifier == only }
+if ["key", "text", "ctrltab", "wheel", "move"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
 switch a[1] {
 case "procs": procs(pid_t(a[2])!)
 case "window": // window <path prefix> <seconds>: the time its first real window is on screen
@@ -51,7 +57,7 @@ case "ctrltab": // a real tap: Control goes down, Tab is pressed, Control comes 
         let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down)!
         e.flags = code == 59 && !down ? [] : .maskControl; e.post(tap: .cghidEventTap); usleep(20000)
     }
-case "text": for c in a[2] { press(0, [], String(c)) }
+case "text": for c in a[2] { guard allowed() else { exit(3) }; press(0, [], String(c)) }
 case "move": CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: Double(a[2])!, y: Double(a[3])!), mouseButton: .left)?.post(tap: .cghidEventTap)
 case "wheel": for _ in 0..<Int(a[2])! { CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(a[3])!, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap); usleep(16000) }
 default: break
