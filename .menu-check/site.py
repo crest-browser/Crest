@@ -1,30 +1,13 @@
-"""A made-up site on port 8124 that /tmp/menu/site turns on and off. Prints what it was asked for."""
-import http.server, os, socketserver, sys, threading, time
-form = "<form method=post action=/posted><input name=words value='made up words' size=16><br><button style='font:inherit;position:fixed;inset:45% 0 0 0;width:100%'>Send it</button></form>"
-def say(*a): print("SITE", *a, flush=True)
+import http.server, sys, threading, time
+LEAVE = b"""<!doctype html><title>leave</title><style>body{margin:0;font:20px system-ui}#w{position:absolute;left:20px;top:20px;width:400px;height:40px}a{position:absolute;left:20px;width:400px;height:40px;background:#cde}</style>
+<input id=w><a style="top:80px" href="/green">same site</a><a style="top:140px" href="http://localhost:8811/green">other site</a>
+<script>addEventListener('beforeunload',e=>{navigator.sendBeacon('/fired');try{webkit.messageHandlers.probe.postMessage('fired')}catch(_){}e.preventDefault();e.returnValue='x'})</script>"""
 class H(http.server.BaseHTTPRequestHandler):
-    def do_GET(self): self.answer("GET")
-    def do_POST(self): self.answer("POST")
-    def answer(self, method):
-        name = self.path.strip("/")
-        if "." in name or "icon" in name: self.send_response(404); self.end_headers(); return
-        sent = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode(); say(method, name, sent)
-        if name == "slow": time.sleep(25)
-        body = f"<!doctype html><title>{name}</title><body style='font:600 44px system-ui;padding:60px'>{name}{form if name == 'form' else ''}".encode()
-        try:
-            self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-        except OSError: pass
+    def reply(self):
+        self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers()
+        self.wfile.write(LEAVE if self.path.startswith("/leave") else b"<!doctype html><title>green</title><body style='background:#2e7d32'>green page")
+    def do_GET(self): print("SITE", self.server.server_port, "GET", self.path, flush=True); self.reply()
+    def do_POST(self): print("SITE", self.server.server_port, "POST", self.path, flush=True); self.rfile.read(int(self.headers.get("Content-Length") or 0)); self.reply()
     def log_message(self, *a): pass
-class S(socketserver.ThreadingMixIn, socketserver.TCPServer): daemon_threads = True; allow_reuse_address = True
-server, seen = None, None
-os.makedirs("/tmp/menu", exist_ok=True)
-while True:
-    try: want = open("/tmp/menu/site").read().strip()
-    except OSError: want = ""
-    if want and want != seen:
-        seen = want; word, _, rest = want.partition(" ")
-        if word == "up" and not server:
-            server = S(("127.0.0.1", 8124), H); threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .05}, daemon=True).start()
-        if word == "down" and server: server.shutdown(); server.server_close(); server = None
-        say("--", want)
-    time.sleep(.1)
+for p in (8810, 8811): threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", p), H).serve_forever, daemon=True).start()
+while True: time.sleep(60)
