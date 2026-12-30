@@ -41,8 +41,8 @@ export interface TabCover {
  * for a field of its own: a pinned tile, or a row down a rail.
  */
 export interface SidebarDialog {
-    /** The tab, folder or split it renames. */
-    readonly id: string;
+    /** The Space of the tab, folder or split it renames, which another Space shown puts away. */
+    readonly spaceId: string;
     readonly heading: string;
     readonly fieldLabel: string;
     /** The title it starts from. */
@@ -58,6 +58,8 @@ export interface SidebarMotion {
     toggle(): void;
     /** Reveals the sidebar independently of the pointer's reveal strip. */
     revealNow(): void;
+    /** Reveals the sidebar for a field about to take the keyboard, and keeps it out until the field has it. */
+    revealForField(): void;
     /** Shows the sidebar after switching Spaces with a keyboard shortcut. */
     revealForSpaceShortcut(): void;
 }
@@ -261,7 +263,7 @@ export class WindowSidebar {
         if (tab.placement === TabPlacement.pinned || !this.hasRoomForFields) {
             const { workspaceId } = this.session;
             this.ask({
-                id: tabId,
+                spaceId,
                 heading: SidebarChromeLabel.renameTab.text,
                 fieldLabel: SidebarChromeLabel.tabName.text,
                 title: tab.displayTitle,
@@ -281,7 +283,7 @@ export class WindowSidebar {
         if (!this.hasRoomForFields) {
             const { workspaceId } = this.session;
             this.ask({
-                id: folderId,
+                spaceId,
                 heading: folder.isGroup ? MenuLabel.renameGroup.text : MenuLabel.renameFolder.text,
                 fieldLabel: folder.isGroup ? SidebarChromeLabel.groupName.text : SidebarChromeLabel.folderName.text,
                 title: folder.title,
@@ -304,7 +306,7 @@ export class WindowSidebar {
         if (!this.hasRoomForFields) {
             const group = this.space?.splitGroups.find((candidate) => candidate.id === groupId);
             this.ask({
-                id: groupId,
+                spaceId,
                 heading: SidebarChromeLabel.splitViewName.text,
                 fieldLabel: SidebarChromeLabel.splitViewName.text,
                 title: group?.displayTitle ?? SplitGroupStateTexts.defaultTitle.text,
@@ -318,7 +320,7 @@ export class WindowSidebar {
 
     /** Makes way for a field in a row, with a hiding sidebar out: its menu may have closed past the card, which lets it go. */
     private beginInPlace(): void {
-        this.revealForFocus();
+        this.morph.current?.revealForField();
         this.endRename();
     }
 
@@ -348,7 +350,13 @@ export class WindowSidebar {
         if (folderId !== null) this.send(RenameFolder({ workspaceId, spaceId, folderId, title }));
     }
 
-    /** Lets a rename go without renaming, as showing another Space does. */
+    /** Lets a rename go as another Space than `spaceId` comes to show, in its row or its dialog. */
+    public showsSpace(spaceId: string): void {
+        this.endRename();
+        if (this.dialog && this.dialog.spaceId !== spaceId) this.answered();
+    }
+
+    /** Lets a rename in a row go without renaming. */
     public endRename(): void {
         this.renamedTab = null;
         this.renamedFolder = null;

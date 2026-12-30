@@ -1,6 +1,4 @@
 <script lang="ts">
-    import { untrack } from "svelte";
-
     import { Sheet } from "./prompts/PromptSheet";
     import type { SidebarDialog } from "./Sidebar/WindowSidebar.svelte";
     import { SidebarRenameModel } from "./SidebarRenameModel.svelte";
@@ -14,13 +12,13 @@
         onDone: () => void;
     } = $props();
 
-    const model = new SidebarRenameModel(
-        untrack(() => dialog),
-        {
+    /** Another row's rename, asked meanwhile, starts from its own title. */
+    const model = $derived(
+        new SidebarRenameModel(dialog, {
             done() {
                 onDone();
             },
-        },
+        }),
     );
 </script>
 
@@ -31,12 +29,15 @@
     onPrimary={() => model.commit()}
     onEscape={() => model.cancel()}
 >
-    <input
-        class="sheet-field"
-        placeholder={model.fieldLabel}
-        aria-label={model.fieldLabel}
-        bind:value={model.title}
-        onfocusin={(event) => event.currentTarget.select()}
-        data-autofocus="true"
-    />
+    {#key model}
+        <input
+            class="sheet-field"
+            placeholder={model.fieldLabel}
+            aria-label={model.fieldLabel}
+            bind:value={model.title}
+            onfocusin={(event) => event.currentTarget.select()}
+            data-autofocus="true"
+            {@attach model.focus()}
+        />
+    {/key}
 </Sheet>

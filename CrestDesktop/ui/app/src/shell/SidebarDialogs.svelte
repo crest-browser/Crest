@@ -21,11 +21,9 @@
 </script>
 
 {#each shown as entry (entry.key)}
-    <div class="sheet-backdrop">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="sheet-backdrop" onmousedown={(event) => SheetModel.keepKeyboard(event)}>
         <div class="sheet-scrim" transition:Presence.surface|global={SheetModel.backdrop}></div>
-        <!-- Another row's rename starts from its own title. -->
-        {#key entry.dialog.id}
-            <SidebarRename dialog={entry.dialog} {onDone} />
-        {/key}
+        <SidebarRename dialog={entry.dialog} {onDone} />
     </div>
 {/each}

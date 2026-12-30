@@ -307,8 +307,8 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         });
 
         $effect(() => {
-            void this.spaceId;
-            untrack(() => this.owner.endRename());
+            const id = this.spaceId;
+            untrack(() => this.owner.showsSpace(id));
         });
     }
 

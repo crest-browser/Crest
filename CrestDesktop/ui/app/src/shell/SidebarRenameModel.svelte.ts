@@ -1,3 +1,5 @@
+import type { Attachment } from "svelte/attachments";
+
 import { MenuLabel, SidebarChromeLabel } from "@crest/contracts";
 
 import type { SidebarDialog } from "./Sidebar/WindowSidebar.svelte";
@@ -46,6 +48,15 @@ export class SidebarRenameModel {
         this.dialog = dialog;
         this.host = host;
         this.title = $state(dialog.title);
+    }
+
+    // #endregion
+
+    // #region Actions - Focus
+
+    /** Gives the field the keyboard, once the sheet that comes with it knows where to give it back. */
+    public focus(): Attachment<HTMLInputElement> {
+        return (field) => queueMicrotask(() => field.focus({ preventScroll: true }));
     }
 
     // #endregion
