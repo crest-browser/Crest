@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "page-menu-split-says-why",
+    "development": "questions-escape-key",
     "nightly": "reopened-tabs-no-visits"
   }
 }
