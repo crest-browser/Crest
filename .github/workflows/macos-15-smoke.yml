@@ -9,6 +9,7 @@ on:
       tests: { default: "speedometer" }
       blocking: { default: "" }
       flags: { default: "" }
+      profile: { default: "" }
       mac: { default: blacksmith-6vcpu-macos-26 }
 permissions:
   contents: read
@@ -30,6 +31,7 @@ jobs:
       TESTS: ${{ inputs.tests }}
       BLOCKING: ${{ inputs.blocking }}
       FLAGS: ${{ inputs.flags }}
+      PROFILE: ${{ inputs.profile }}
       CASE: ${{ matrix.case }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

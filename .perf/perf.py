@@ -41,6 +41,7 @@ class App:
         subprocess.run(["gh", "release", "download", self.tag, "--dir", d, "--pattern", "Installer-*.dmg"], check=True)
         dmg = [x for x in os.listdir(d) if x.endswith(".dmg")][0]; os.makedirs(d + "/m")
         sh("hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", d + "/m", f"{d}/{dmg}"); sh("ditto", d + "/m/Crest.app", self.path, timeout=400); sh("hdiutil", "detach", "-quiet", d + "/m"); os.remove(f"{d}/{dmg}")
+        if E("PROFILE"): sh("gh", "release", "download", self.tag, "--dir", d, "--pattern", "Debug-Symbols-*.zip", timeout=300); [sh("ditto", "-x", "-k", f"{d}/{z}", f"{d}/sym") for z in os.listdir(d) if z.endswith(".zip")]; print("SYMBOLS", sh("find", f"{d}/sym", "-name", "*.dSYM")[:900]); [shutil.move(x, d) for x in sh("find", f"{d}/sym", "-name", "*.dSYM", "-prune").splitlines()]
     def prepare(self):
         if not self.crest: return
         old = self.tag in ("v0.12.0", "v0.13.8", "v0.14.0"); shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
@@ -53,7 +54,8 @@ class App:
     def renew(self):
         if self.crest and os.path.exists(self.dir + ".kept"): shutil.rmtree(self.dir); shutil.copytree(self.dir + ".kept", self.dir)
     def start(self):
-        c = ["open", "-n"]
+        c = ["open", "-n"]; watch = None
+        if E("PROFILE"): watch = subprocess.Popen(["sample", "Crest", "10", "1", "-wait", "-mayDie", "-file", f"{W}/launch-{self.name}.txt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
         if self.crest: c += ["--env", "CREST_ISOLATED_SESSION=1", "--env", "CREST_ISOLATED_PERSISTENCE_ID=" + self.name, "--env", "CREST_USE_IN_MEMORY_CREDENTIALS=1", self.path, "--args", f"--user-data-dir={W}/profile-{self.name}", "--no-first-run", "--use-mock-keychain", "--crest-control-plane", "-ApplePersistenceIgnoreState", "YES"] + E("FLAGS", "").split()
         elif self.tag == "chrome": c += [self.path, "--args", f"--user-data-dir={W}/profile-chrome", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"]
         else: c = ["open", self.path]
@@ -89,6 +91,7 @@ def resources(app, r):
     time.sleep(max(0, 10 - wait)); p = total(app.pid); say("LAUNCH", app=app.label, round=r, window_ms=round(wait * 1000), cpu_ms_10s=round(add(p, "cpu")), app_cpu=round(sum(x["cpu"] for x in p if short(x["name"]) == "app")), mem=round(add(p, "mem")), mem_by=group(p), peak_app=round(max(x["peak"] for x in p)))
     app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .6); time.sleep(20)
     if r == 0: shot("start-" + app.name)
+    if E("PROFILE"): print("SAMPLE launch", flush=True); print(sh(sys.executable, "-I", f"{HERE}/tree.py", f"{W}/launch-{app.name}.txt", "60"), flush=True); profile(app); return
     measure(app, "start", 30)
     n = seen(); a = total(app.pid); t = time.time()
     for i in range(10): app.go(f"127.0.0.1:8123/a/{i}?r{r}"); time.sleep(2.5)
@@ -98,9 +101,9 @@ def resources(app, r):
     measure(app, "10 tabs", 30)
     if r == 0 and app.crest: sample(app, f"rest-{app.name}")
     a = total(app.pid)
-    for i in range(20): tool("key", 48, "ctrl"); time.sleep(.6)
+    for i in range(20): tool("ctrltab"); time.sleep(.6)
     b = total(app.pid); u = used(a, b); say("SWITCH", app=app.label, round=r, cpu_ms_each=round(sum(v[0] for v in u.values()) / 20, 1), by={k: round(v[0] / 20, 1) for k, v in u.items()})
-    a = total(app.pid)
+    time.sleep(1); tool("move", x + w * .6, y + h * .6); time.sleep(.3); a = total(app.pid)
     for i in range(4): tool("wheel", 60, -30); tool("wheel", 60, 30)
     b = total(app.pid); u = used(a, b); say("SCROLL", app=app.label, round=r, cpu_ms_s=round(sum(v[0] for v in u.values()) / 7.7, 1), by={k: round(v[0] / 7.7, 1) for k, v in u.items()})
     if r == 0:
@@ -108,6 +111,13 @@ def resources(app, r):
         time.sleep(25); p = total(app.pid); say("CHURN", app=app.label, mem=round(add(p, "mem")), mem_by=group(p), processes=len(p)); shot("churn-" + app.name)
     tool("hide", app.pid); time.sleep(15); measure(app, "hidden", 45)
     app.stop()
+def profile(app):
+    """Where the time goes while tabs open, switch, scroll and close."""
+    def during(name, act):
+        f = f"{W}/{name}-{app.name}.txt"; p = subprocess.Popen(["sample", str(app.pid), "9", "1", "-mayDie", "-file", f], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.5); act(); p.wait(60)
+        print("SAMPLE", name, flush=True); print(sh(sys.executable, "-I", f"{HERE}/tree.py", f, "50"), flush=True)
+    during("open", lambda: [(app.go(f"127.0.0.1:8123/a/{i}?p"), time.sleep(1.4)) for i in range(3)]); during("switch", lambda: [(tool("ctrltab"), time.sleep(.6)) for i in range(12)])
+    during("close", lambda: [(tool("key", 13, "cmd"), time.sleep(1.5)) for i in range(3)]); tool("hide", app.pid); time.sleep(10); during("hidden", lambda: None); app.stop()
 def bench(app, r, test):
     app.renew(); open(LOG, "a").write("---\n"); app.start(); time.sleep(12); app.front()
     paths = {"speedometer": "Speedometer3.1/?startAutomatically=true", "jetstream": "JetStream2.2/", "jetstream3": "JetStream3.0/", "motionmark": "MotionMark1.3.1/"}

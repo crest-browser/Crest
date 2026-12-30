@@ -45,6 +45,12 @@ case "window": // window <path prefix> <seconds>: the time its first real window
 case "front": NSRunningApplication(processIdentifier: pid_t(a[2])!)?.activate(options: [.activateAllWindows]); usleep(500000); print("front", NSWorkspace.shared.frontmostApplication?.localizedName ?? "?", NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0)
 case "hide": print("hide", NSRunningApplication(processIdentifier: pid_t(a[2])!)?.hide() ?? false)
 case "key": press(CGKeyCode(a[2])!, a.count > 3 ? CGEventFlags(rawValue: a[3].split(separator: ",").reduce(0) { $0 | ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "ctrl": .maskControl, "alt": .maskAlternate][String($1)]!.rawValue }) : [])
+case "ctrltab": // a real tap: Control goes down, Tab is pressed, Control comes up
+    let src = CGEventSource(stateID: .hidSystemState)
+    for (code, down) in [(59, true), (48, true), (48, false), (59, false)] as [(CGKeyCode, Bool)] {
+        let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down)!
+        e.flags = code == 59 && !down ? [] : .maskControl; e.post(tap: .cghidEventTap); usleep(20000)
+    }
 case "text": for c in a[2] { press(0, [], String(c)) }
 case "move": CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: Double(a[2])!, y: Double(a[3])!), mouseButton: .left)?.post(tap: .cghidEventTap)
 case "wheel": for _ in 0..<Int(a[2])! { CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(a[3])!, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap); usleep(16000) }
