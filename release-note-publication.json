@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "mac-restore-window-display",
+    "development": "agent-snapshot-unboxed-wrappers",
     "nightly": "reopened-tabs-no-visits"
   }
 }
