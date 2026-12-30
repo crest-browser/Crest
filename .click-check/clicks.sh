@@ -35,6 +35,7 @@ typed() { open_; type exam; }
 names() { ./ax "$pid" state >/dev/null; for q in 1 2 7 8; do ./ax "$pid" find "Page $q" | awk -v x=$((X+230)) -v q=$q '$1<x{print "Page " q; exit}'; done | tr '\n' ' '; }
 for state in closed typed open_; do go 7; go 8; away; before="$(names)"; at=$(./ax "$pid" find "Page 7" | awk -v x=$((X+230)) '$1<x' | head -1); $state; ./pointer middle $at; sleep 1.5; echo "  SIDEBAR middle click on Page 7 at $at, $state: tabs before $before after $(names) | $(title)"; [ $state = open_ ] && shot sidebar-middle; away; key 'keystroke "w" using command down' 1; done
 go 2; sleep 1; ./ax "$pid" state >/dev/null; box=$(./ax "$pid" find "Write here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); blank="${box%% *} $(echo "${link##* } + 80" | bc)"; echo "PLACES box $box link $link blank $blank"
+[ -n "${ONLY_SIDEBAR:-}" ] && { echo "RESULT looked"; kill $server $pid; exit 0; }
 for n in 1 2 3; do for state in closed open_ typed; do for how in click cmdclick middle right; do for what in link box blank; do
   away; $state; : > web.log; ./pointer $how ${!what}; sleep 1; echo "  CLICK $n $state $how $what: $(said) | $(title)"; key 'key code 53' 0.4
 done; done; done; done

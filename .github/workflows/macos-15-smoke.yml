@@ -84,6 +84,8 @@ jobs:
       ENGINE: ${{ matrix.engine }}
       VERSION: ${{ matrix.engine }}
       SCRIPT: ${{ matrix.script }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,5 +96,6 @@ jobs:
         timeout-minutes: 40
         run: |
           case "$SCRIPT" in halves) export STEPS=clickz ;; quick) export STEPS=clickw ;; first) export STEPS=first ;; esac
-          if [ -n "${STEPS:-}" ]; then bash .community-check/look.sh
+          if [ "$SCRIPT" = published ]; then rm "$RUNNER_TEMP/CrestChromium.zip"; ONLY_SIDEBAR=1 TAG=development-0.14.118-2026-12-30-2176-r1176.1 bash .click-check/clicks.sh
+          elif [ -n "${STEPS:-}" ]; then bash .community-check/look.sh
           else mv "$RUNNER_TEMP/CrestChromium.zip" "$RUNNER_TEMP/CrestSmoke.zip"; bash ".click-check/$SCRIPT.sh"; fi
