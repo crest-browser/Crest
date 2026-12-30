@@ -39,6 +39,9 @@ class H(socketserver.StreamRequestHandler):
         if path == "/hot":
             body = b"<!doctype html><title>hot</title><body style='margin:0'><a href='https://www.hotstar.com/us' style='display:block;height:700px;font-size:60px'>Hotstar</a>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        if path == "/leave":
+            body = b"<!doctype html><title>asks first</title><style>body{background:#1565c0;color:#fff;font:30px sans-serif;margin:60px}input{font-size:30px}a{color:#fff}</style><h1>page A asks first</h1><input aria-label=box><p><a href='http://localhost:8811/green'>to page B</a><script>addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue=''})</script>"
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
         if path == "/links":
             body = b"<!doctype html><title>links</title><style>body{background:#c62828;font:30px sans-serif;margin:90px}a{color:#fff}</style><p><a href='/slow'>slow link</a><p><a href='/form'>form link</a><p><a href='/green'>peek link</a>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
@@ -64,4 +67,5 @@ class H(socketserver.StreamRequestHandler):
         body = f"<!doctype html><title>{'Signed in' if signed else 'Signed out'}</title><style>body{{font:28px sans-serif;margin:70px}}button{{font-size:24px}}</style><h1>{'Signed in' if signed else 'Signed out'}</h1><p>{path}</p><p id=k></p><button onclick=\"open('/popup','p','width=520,height=420')\">open popup</button><script>if(location.pathname=='/signin')localStorage.k='kept';k.textContent='Local storage: '+(localStorage.k||'empty')</script>".encode()
         self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n" + extra + b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
 class S(socketserver.ThreadingMixIn, socketserver.TCPServer): allow_reuse_address = True; daemon_threads = True
+import threading; threading.Thread(target=S(("127.0.0.1", 8811), H).serve_forever, daemon=True).start()
 S(("127.0.0.1", 8810), H).serve_forever()
