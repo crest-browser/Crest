@@ -59,7 +59,6 @@ final class MobileBrowserPageStore:
     /// profile.
     @ObservationIgnored let serverTrustOverrides = BrowserServerTrustOverrideStore()
     @ObservationIgnored let mediaSessionStore: BrowserMediaSessionStore?
-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
     /// Shows the Peeks this scene's pages open, or nil where they open none.
     @ObservationIgnored private let transientBrowsing: BrowserTransientBrowsingCoordinator?
@@ -91,7 +90,6 @@ final class MobileBrowserPageStore:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         tabPictureArchive: (any BrowserTabPictureArchiving)? = nil,
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
         windowAnchor: MobileWindowAnchor? = nil
@@ -110,7 +108,6 @@ final class MobileBrowserPageStore:
         self.permissionCenter = permissionCenter
         self.loadHTTPAuthenticationCredential = loadHTTPAuthenticationCredential
         self.saveHTTPAuthenticationCredential = saveHTTPAuthenticationCredential
-        self.linkDestinationHost = linkDestinationHost
         self.openModifiedLink = openModifiedLink
         self.transientBrowsing = transientBrowsing
         self.windowAnchor = windowAnchor
@@ -138,15 +135,15 @@ final class MobileBrowserPageStore:
         followPutAwayPages()
     }
 
-    /// A standard window's store: its pages' saved sign-ins, link destinations
-    /// and modified clicks go through `browser`, and `transientBrowsing` shows
+    /// A standard window's store: its pages' saved sign-ins and modified clicks
+    /// go through `browser`, and `transientBrowsing` shows
     /// their Peeks.
     convenience init(
         window browser: BrowserStore, usesEphemeralWebsiteDataStores: Bool,
         permissionCenter: BrowserSitePermissionCenter, mediaSessionStore: BrowserMediaSessionStore?,
         downloads: MobileBrowserDownloads?, tabStateArchive: (any BrowserTabStateArchiving)?,
         tabPictureArchive: (any BrowserTabPictureArchiving)?,
-        spaceAccess: BrowserSpaceAccessController, transientBrowsing: BrowserTransientBrowsingCoordinator,
+        transientBrowsing: BrowserTransientBrowsingCoordinator,
         windowAnchor: MobileWindowAnchor? = nil
     ) {
         self.init(
@@ -161,7 +158,6 @@ final class MobileBrowserPageStore:
                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
             },
             tabStateArchive: tabStateArchive, tabPictureArchive: tabPictureArchive,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
@@ -486,7 +482,6 @@ final class MobileBrowserPageStore:
             saveHTTPAuthenticationCredential: { [saveHTTPAuthenticationCredential] request in
                 try await saveHTTPAuthenticationCredential(request, space.id)
             },
-            linkDestinationHost: linkDestinationHost,
             openModifiedLink: openModifiedLink,
             transientBrowsing: transientBrowsing,
             windowAnchor: windowAnchor

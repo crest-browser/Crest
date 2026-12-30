@@ -191,10 +191,12 @@ public sealed class MenuLabel {
     public static readonly MenuLabel TranslatePage = new(name: "translatePage", text: "Translate Page");
     public static readonly MenuLabel OpenPageIn = new(name: "openPageIn", text: "Open Page in %@");
 
-    // A page's context menu (BrowserPageContextMenuAction, BrowserPageContextMenu).
+    // A page's context menu.
     public static readonly MenuLabel OpenLinkInPeek = new(name: "openLinkInPeek", text: "Open Link in Peek");
     public static readonly MenuLabel OpenLinkInSplitView = new(name: "openLinkInSplitView", text: "Open Link in Split View");
     public static readonly MenuLabel OpenLinkIn = new(name: "openLinkIn", text: "Open Link in");
+    public static readonly MenuLabel OpenInCurrentSpace = new(name: "openInCurrentSpace", text: "Open in Current Space");
+    public static readonly MenuLabel OpenInOtherSpace = new(name: "openInOtherSpace", text: "Open in Other Space");
     public static readonly MenuLabel OpenLinkInNewQuickWindow = new(
         name: "openLinkInNewQuickWindow",
         text: "Open Link in New Quick Window");
@@ -315,7 +317,8 @@ public sealed class MenuLabel {
         Select, SelectTabs, Save, Group, Move, Archive, More,
         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
         StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize,
-        EditUrl, CloseSidePanel
+        EditUrl, CloseSidePanel,
+        OpenInCurrentSpace, OpenInOtherSpace
     ];
 
     #endregion

@@ -91,7 +91,6 @@ final class MobileBrowserPage: NSObject {
 
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private let pullToRefreshControl = UIRefreshControl()
-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let openModifiedLink: MobileBrowserPageStore.ModifiedLinkOpener
     @ObservationIgnored let downloadCenter: BrowserDownloadCenter
     let sitePermissionRequests = BrowserPagePermissionController()
@@ -208,7 +207,6 @@ final class MobileBrowserPage: NSObject {
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.SaveCredential = { _ in },
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping MobileBrowserPageStore.ModifiedLinkOpener = {
             _, _, _ in nil
         },
@@ -224,7 +222,6 @@ final class MobileBrowserPage: NSObject {
         self.downloadCenter = downloadCenter
         self.permissionCenter = permissionCenter
         self.serverTrustOverrides = serverTrustOverrides
-        self.linkDestinationHost = linkDestinationHost
         self.openModifiedLink = openModifiedLink
         self.transientBrowsing = transientBrowsing
         let dialogPresenter = MobileBrowserDialogPresenter(for: webKitPage.webView, in: windowAnchor)

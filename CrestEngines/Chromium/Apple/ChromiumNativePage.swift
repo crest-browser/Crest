@@ -459,12 +459,11 @@
         /// menu for this page, led by the engine's row that opens the link in
         /// a new tab, the first of its rows for a link.
         func addMenuItems(to menu: NSMenu, link: URL?, selection: String?) {
-            guard !disposed, let pageHost else { return }
+            guard !disposed, let pageHost, let answer = pageHost.contentMenu(link: link, selection: selection)
+            else { return }
             let newTab = link == nil ? nil : menu.items.first { !$0.isSeparatorItem }
-            BrowserPageContextMenu(
-                actions: pageHost.contextMenuActions(linkURL: link, selectionText: selection), host: pageHost,
-                view: surface
-            ).insert(into: menu, leading: newTab, opening: link)
+            BrowserPageContextMenu(answer: answer, page: pageHost, view: surface)
+                .insert(into: menu, leading: newTab, opening: link)
         }
 
         /// Starts Crest's own drag of the link to `url` out of the page; false

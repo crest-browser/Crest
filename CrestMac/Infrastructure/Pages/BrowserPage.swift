@@ -291,8 +291,6 @@ final class BrowserPage: NSObject {
     /// cleared as WebKit builds that menu.
     @ObservationIgnored var linkContextCapture = BrowserLinkContextCapture()
     @ObservationIgnored var downloadSourceStore = BrowserDownloadSourceStore()
-    @ObservationIgnored var splitLinkHost: BrowserSplitLinkHost
-    @ObservationIgnored var linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored var mediaSessionCoordinator: BrowserMediaSessionPageCoordinator?
     @ObservationIgnored private(set) var userActivityHandler: (() -> Void)?
     /// Whether a window brought the page on screen and the person has not
@@ -402,8 +400,6 @@ final class BrowserPage: NSObject {
         openModifiedLink: @escaping (URLRequest, UUID, Bool) -> Void = { _, _, _ in },
         openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
         handleLinkDrag: @escaping (BrowserPeekInteractionEvent) -> Void = { _ in },
-        splitLinkHost: BrowserSplitLinkHost = .unavailable,
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         opensExternalURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
         let pageInterval = Self.lifecycleSignposter.beginInterval("Initialize Browser Page")
@@ -437,8 +433,6 @@ final class BrowserPage: NSObject {
         self.openModifiedLink = openModifiedLink
         self.openPeek = openPeek
         self.handleLinkDrag = handleLinkDrag
-        self.splitLinkHost = splitLinkHost
-        self.linkDestinationHost = linkDestinationHost
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
             allowsCredentialSaving: allowsCredentialAccess
                 && isCredentialAccessEnabled,

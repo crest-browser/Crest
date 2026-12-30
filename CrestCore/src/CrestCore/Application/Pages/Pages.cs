@@ -188,6 +188,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             ? opener
             : null;
 
+    /// The page whose menu the person opened the new tab `tabId` from, which
+    /// opens only that tab's first page, or null when none did.
+    internal Page? TakeMenuOpener(Guid? tabId) {
+        if (tabId is null || open.Values.FirstOrDefault(page => page.MenuLinkTab == tabId) is not { } opener) return null;
+        opener.MenuLinkTab = null;
+        return opener;
+    }
+
     /// The registered engine chosen for the site `tab` shows, or null when
     /// none is, or for a page without a tab, which opens before it has an
     /// address.

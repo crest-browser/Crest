@@ -102,7 +102,7 @@ final class MobileBrowserWindowSceneModel {
             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter,
             mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
-            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing,
+            tabPictureArchive: tabPictureArchive, transientBrowsing: transientBrowsing,
             windowAnchor: windowAnchor)
         browser.tabCopying = pages
         self.browser = browser
@@ -112,7 +112,7 @@ final class MobileBrowserWindowSceneModel {
         self.windowAnchor = windowAnchor
         openingKeyboard = MobileOpeningKeyboard(anchor: windowAnchor)
         privateRuntime = Self.openPrivateBrowsing(
-            core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented, spaceAccess: spaceAccess,
+            core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented,
             downloads: privateDownloads, windowAnchor: windowAnchor)
         self.privateDownloads = privateDownloads
         self.windowState = windowState
@@ -257,8 +257,7 @@ final class MobileBrowserWindowSceneModel {
 
     /// A new private workspace in `core` and what shows it in this window.
     private static func openPrivateBrowsing(
-        core: CrestCore, sidebarIsPresented: Bool, spaceAccess: BrowserSpaceAccessController,
-        downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
+        core: CrestCore, sidebarIsPresented: Bool, downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
     ) -> PrivateBrowsingRuntime {
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
         let privateNavigation = MobileBrowserNavigationState(
@@ -271,7 +270,6 @@ final class MobileBrowserWindowSceneModel {
             workspaceKind: .private,
             permissionCenter: downloads?.center.permissionCenter ?? BrowserSitePermissionCenter(),
             downloads: downloads,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess),
             openModifiedLink: { url, spaceID, selecting in
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
@@ -302,7 +300,7 @@ final class MobileBrowserWindowSceneModel {
         guard isClosed else { return }
         isClosed = false
         privateRuntime = Self.openPrivateBrowsing(
-            core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true, spaceAccess: spaceAccess,
+            core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true,
             downloads: privateDownloads, windowAnchor: windowAnchor)
     }
 

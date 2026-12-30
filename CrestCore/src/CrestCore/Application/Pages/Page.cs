@@ -72,6 +72,10 @@ internal sealed class Page {
     /// not opened it.
     internal string? MenuLink { get; set; }
 
+    /// The tab the person last opened from a link in the page's own menu, while no page shows it. Its page opens as one
+    /// this page opened, so it runs on this page's engine.
+    internal Guid? MenuLinkTab { get; set; }
+
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;

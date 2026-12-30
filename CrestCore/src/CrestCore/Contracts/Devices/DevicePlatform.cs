@@ -131,6 +131,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
             supportsFailureCapture: true),
@@ -259,6 +260,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: true,
             opensInspectorNetworkPanel: false,
             supportsFullPageCapture: false,
             supportsFailureCapture: false));
@@ -385,6 +387,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
             requiresMainFrameForElementPicker: true,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
             supportsFailureCapture: true),
