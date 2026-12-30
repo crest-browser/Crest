@@ -12,25 +12,21 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build-mac:
-    name: build-mac ${{ matrix.version }}
-    if: inputs.build_run == '' && contains('mac both', inputs.only)
+  unit:
+    name: unit ${{ matrix.app }} ${{ matrix.version }}
+    if: inputs.only == 'unit'
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 3
       matrix:
-        include:
-          - version: after
-            ref: b6baca4009a2416147810900d08b9373cf0a37ea
-    outputs:
-      ok: ${{ steps.done.outputs.ok }}
+        app: [mac, ios]
+        version: [after]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.ref }}
+          ref: b6baca4009a2416147810900d08b9373cf0a37ea
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,107 +34,8 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/after.patch
+      - if: matrix.version != 'main'
+        run: git apply .menu-check/${{ matrix.version }}.patch
       - uses: ./.github/actions/prepare-apple-build
-      - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
-      - run: mise run --skip-tools package:mac-core
-      - name: Build
-        timeout-minutes: 55
-        shell: bash
-        run: |
-          xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Debug \
-            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
-            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
-            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
-          ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}/CrestSmoke.zip", retention-days: 3 }
-      - id: done
-        run: echo "ok=true" >> "$GITHUB_OUTPUT"
-  mac:
-    name: mac check ${{ matrix.version }}
-    needs: build-mac
-    if: ${{ !cancelled() && contains('mac both', inputs.only) && (needs.build-mac.outputs.ok == 'true' || inputs.build_run != '') }}
-    runs-on: blacksmith-6vcpu-macos-26
-    continue-on-error: true
-    timeout-minutes: 80
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        version: [after]
-    env:
-      VERSION: ${{ matrix.version }}
-      PART:
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .menu-check/mac.sh
-        timeout-minutes: 55
-  build-ios:
-    name: build-ios ${{ matrix.version }}
-    if: inputs.build_run == '' && inputs.only != 'mac'
-    runs-on: blacksmith-6vcpu-macos-27
-    continue-on-error: true
-    timeout-minutes: 80
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        include:
-          - version: after
-            ref: b6baca4009a2416147810900d08b9373cf0a37ea
-    outputs:
-      ok: ${{ steps.done.outputs.ok }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ matrix.ref }}
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: checks
-          sparse-checkout: .menu-check
-          persist-credentials: false
-      - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/after.patch
-      - uses: ./.github/actions/prepare-apple-build
-      - name: Build
-        timeout-minutes: 55
-        shell: bash
-        run: |
-          xcodebuild build-for-testing -project Crest.xcodeproj -scheme CrestMenuCheck -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
-          ditto -c -k "$RUNNER_TEMP/dd/Build/Products" "$RUNNER_TEMP/MenuCheck.zip"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "ios-${{ matrix.version }}", path: "${{ runner.temp }}/MenuCheck.zip", retention-days: 3 }
-      - id: done
-        run: echo "ok=true" >> "$GITHUB_OUTPUT"
-  ios:
-    name: ios check ${{ matrix.version }}
-    needs: build-ios
-    if: ${{ !cancelled() && inputs.only != 'mac' && (needs.build-ios.outputs.ok == 'true' || inputs.build_run != '') }}
-    runs-on: blacksmith-6vcpu-macos-26
-    continue-on-error: true
-    timeout-minutes: 80
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        version: [after]
-    env:
-      VERSION: ${{ matrix.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "ios-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .menu-check/ios.sh
+      - run: bash .menu-check/unit.sh ${{ matrix.app }}
         timeout-minutes: 55
