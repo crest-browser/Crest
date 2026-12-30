@@ -3,13 +3,21 @@ import AppKit
 /// Closes a palette grown out of an address field before AppKit looks for the
 /// view under a press beside it. The view a press goes to keeps the drags and
 /// the release that follow, so only a press a page takes itself can click,
-/// drag or select there. A press on anything else only closes the palette.
+/// drag or select there. A left or right press on anything else only closes the
+/// palette.
 ///
 /// The press then goes round again rather than on from here. A monitor that
 /// heard it while the palette was open left it to the palette, as Split View's
 /// does, which selects the card under the pointer.
 @MainActor
 final class BrowserPalettePressLanding {
+    // MARK: - Static Variables
+
+    /// The middle one of the mouse's buttons, as events number them.
+    private static let middleButton = 2
+    /// How many turns of the run loop a press waits for the page at most.
+    private static let longestWait = 4
+
     // MARK: - Variables
 
     private var monitor: Any?
@@ -23,20 +31,31 @@ final class BrowserPalettePressLanding {
     func watch(_ ground: NSView, isOpen: @escaping @MainActor () -> Bool, leave: @escaping @MainActor () -> Void) {
         stop()
         guard ground.window != nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
             [weak ground] event in
-            guard let ground, let window = ground.window, event.window === window, window.isKeyWindow, isOpen(),
+            guard Self.isClick(event), let ground, let window = ground.window, event.window === window,
+                window.isKeyWindow, isOpen(),
                 Self.view(under: event, in: window) === ground
             else { return event }
             leave()
             // The page takes no input until the window's views know the palette
             // has left, which they otherwise do only after this press.
             window.layoutIfNeeded()
-            if let page = BrowserWebHostView.host(ofPageContent: Self.view(under: event, in: window)) {
-                (window as? BrowserMacWindow)?.topAddressEditor = nil
-                page.takeFocusFromPress()
-                NSApp.postEvent(event, atStart: true)
+            // Before macOS 26 they learn it only as the run loop turns, which
+            // takes no other event meanwhile.
+            var page = Self.page(under: event, in: window)
+            for _ in 0..<Self.longestWait where page == nil {
+                CFRunLoopRunInMode(.defaultMode, 0, true)
+                page = Self.page(under: event, in: window)
             }
+            guard let page else {
+                // A middle click beside the page, as on a tab, does there what
+                // it does without a palette.
+                return event.type == .otherMouseDown ? event : nil
+            }
+            (window as? BrowserMacWindow)?.topAddressEditor = nil
+            page.takeFocusFromPress()
+            NSApp.postEvent(event, atStart: true)
             return nil
         }
     }
@@ -44,6 +63,17 @@ final class BrowserPalettePressLanding {
     func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+    }
+
+    /// Whether `event` presses the left, right or middle button, rather than
+    /// one of the buttons on a mouse's side.
+    private static func isClick(_ event: NSEvent) -> Bool {
+        event.type != .otherMouseDown || event.buttonNumber == middleButton
+    }
+
+    /// The page that takes `event`, if one lies under it.
+    private static func page(under event: NSEvent, in window: NSWindow) -> BrowserWebHostView? {
+        BrowserWebHostView.host(ofPageContent: view(under: event, in: window))
     }
 
     private static func view(under event: NSEvent, in window: NSWindow) -> NSView? {
