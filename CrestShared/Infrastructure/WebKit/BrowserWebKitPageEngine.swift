@@ -73,6 +73,8 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     @ObservationIgnored private var isConfirmingClose = false
     /// The page's leave for another site, which its document may question.
     @ObservationIgnored let departure = WebKitPageDeparture()
+    /// Whether the person has yet to answer the page's question before it is left.
+    @ObservationIgnored private(set) var isAskingToLeave = false
 
     /// The binding's page this port serves, which stages links through the
     /// core.
@@ -426,11 +428,15 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     var hasAgreedToLeave: Bool { closeCompletion == nil && departure.hasAgreed }
 
     /// The person is deciding; a prompt has no time limit.
-    func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
+    func beforeUnloadPanelWillAppear() {
+        isAskingToLeave = true
+        closeTimeout?.cancel()
+    }
 
     /// Staying ends the close here: WebKit sends nothing more. Leaving still
     /// waits for WebKit's close callback.
     func beforeUnloadPanelDidFinish(leaving: Bool) {
+        isAskingToLeave = false
         if leaving { departure.agree() }
         guard closeCompletion != nil else { return }
         guard leaving, !isConfirmingClose else { return finishClose(leaving) }
