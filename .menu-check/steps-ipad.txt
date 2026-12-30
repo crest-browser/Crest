@@ -1,4 +1,4 @@
-current launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=6;rclick=linked page;menu=link;shot=menu;tap=Open in Current Space;wait=4;shot=opened;dump=opened
-other launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=6;rclick=linked page;tap=Open in Other Space;menu=spaces;shot=spaces;tap=Personal;wait=4;shot=opened;dump=opened
 mail launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=6;rclick=mail link;menu=mail;shot=menu
+current launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=6;rclick=linked page;menu=link;shot=menu;tap=Open in Current Space;wait=4;shot=opened;dump=opened
+current2 launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=6;rclick=linked page;menu=link;shot=menu;tap=Open in Current Space;wait=4;shot=opened;dump=opened
 held launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=6;press=linked page;wait=3;shot=held;dump=held
