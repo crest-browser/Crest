@@ -99,11 +99,6 @@ struct BrowserAgentPeer: Sendable {
         return nil
     }
 
-    /// When `processID` started, in microseconds.
-    fileprivate static func started(_ processID: pid_t) -> UInt64? {
-        parent(of: processID)?.1
-    }
-
     /// The parent of `processID` and when the process started, which tells a
     /// process from one that took its number later.
     private static func parent(of processID: pid_t) -> (pid_t, UInt64)? {
@@ -296,12 +291,24 @@ struct BrowserAgentHelperRequirement: @unchecked Sendable {
         return (try? SecTaskValidateForRequirement(task: task, requirement: replaced)) ?? false
     }
 
-    /// Whether the process `token` names started before this Crest. Any helper
-    /// an agent starts later comes from inside this app.
+    /// Whether the process `token` names started before this Crest, as every
+    /// helper an update left running did. The signature is what keeps other
+    /// programs out; this only turns away released copies started since.
     private func startedBeforeCrest(_ token: audit_token_t) -> Bool {
-        guard let helper = BrowserAgentPeer.started(pid_t(bitPattern: token.val.5)),
-            let crest = BrowserAgentPeer.started(getpid())
+        guard let helper = Self.started(pid_t(bitPattern: token.val.5)), let crest = Self.started(getpid())
         else { return false }
         return helper < crest
+    }
+
+    /// When process `processID` started, on the Mac's own clock since it
+    /// booted, which setting the time does not move.
+    private static func started(_ processID: pid_t) -> UInt64? {
+        var usage = rusage_info_v0()
+        let result = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(processID, RUSAGE_INFO_V0, $0)
+            }
+        }
+        return result == 0 ? usage.ri_proc_start_abstime : nil
     }
 }
