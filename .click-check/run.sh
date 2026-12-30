@@ -3,7 +3,7 @@
 set -uo pipefail
 here="$PWD/.click-check"; cd "$RUNNER_TEMP"; sw_vers | tail -2
 if [ -n "${APP_PATH:-}" ]; then app="$APP_PATH"
-elif [ "$ENGINE" = webkit ]; then ditto -x -k CrestSmoke.zip smoke; app="$(ls -d "$PWD"/smoke/*.app | head -1)"; xattr -cr "$app"
+elif [ -f CrestSmoke.zip ]; then rm -rf smoke; ditto -x -k CrestSmoke.zip smoke; app="$(ls -d "$PWD"/smoke/*.app | head -1)"; xattr -cr "$app"
 else gh release download "$TAG" --dir dl --pattern 'Installer-*.dmg' || exit 1; mkdir -p mnt; hdiutil attach -nobrowse -readonly -quiet -mountpoint mnt dl/Installer-*.dmg; ditto mnt/Crest.app Crest.app; hdiutil detach -quiet mnt; app="$PWD/Crest.app"; fi
 echo "APP $ENGINE $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") build $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"

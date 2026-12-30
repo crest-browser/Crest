@@ -1,47 +1,98 @@
 name: macOS 15 smoke
+# Temporary, on a test-only branch: builds one commit without secrets and clicks in it.
 on:
   workflow_dispatch:
     inputs:
-      engines:
-        default: '["chromium","webkit"]'
-      tag:
-        default: v0.14.75
-      build_run:
-        description: The run whose WebKit test app to use
-        default: "52585826445"
-      short:
-        default: ""
-      os:
-        default: "26"
-      script:
-        default: run.sh
+      commit: { description: "The full SHA to build", required: true }
+      build_run: { description: "The run whose built apps to use, or empty to build them", default: "" }
+      engines: { default: '["chromium","webkit"]' }
+      systems: { default: '["15","26"]' }
+      scripts: { default: '["clicks","run","halves","quick"]' }
 permissions:
   contents: read
   actions: read
 jobs:
-  click:
-    name: ${{ inputs.script }} ${{ matrix.engine }}
-    runs-on: blacksmith-6vcpu-macos-${{ inputs.os }}
+  build:
+    if: inputs.build_run == ''
+    name: build ${{ matrix.engine }}
+    runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         engine: ${{ fromJSON(inputs.engines) }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      ENGINE: ${{ matrix.engine }}
-      TAG: ${{ inputs.tag }}
-      SHORT: ${{ inputs.short }}
-      SCRIPT: ${{ inputs.script }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .click-check
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.1
+          cache: false
+      - run: git rev-parse HEAD && mise run bootstrap
+      - name: Build the WebKit app
+        timeout-minutes: 45
+        if: matrix.engine == 'webkit'
+        shell: bash
+        run: |
+          set -eo pipefail
+          xcodebuild build -project Crest.xcodeproj -scheme Crest -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          app="$(find "$RUNNER_TEMP/dd/Build/Products/Release" -maxdepth 1 -name '*.app' | head -1)"; echo "$app"
+          ditto "$app" "$RUNNER_TEMP/Crest Check.app"; codesign --force --deep --sign - "$RUNNER_TEMP/Crest Check.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Crest Check.app" "$RUNNER_TEMP/CrestChromium.zip"
+      - run: mise run --skip-tools package:mac-core
+        if: matrix.engine == 'chromium'
+      - name: Build
+        if: matrix.engine == 'chromium'
+        timeout-minutes: 45
+        shell: bash
+        run: |
+          set -eo pipefail
+          core="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
+          xcodebuild build -project Crest.xcodeproj -scheme CrestChromiumUI -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            CREST_CORE_LIBRARY_DIR="$(dirname "$core")" CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          tag="$(python3 .config/mise/tasks/engine/key.py tag)"; asset="$(python3 .config/mise/tasks/engine/key.py asset)"; echo "$tag $asset"
+          mkdir "$RUNNER_TEMP/engine"; cd "$RUNNER_TEMP/engine"
+          for f in "$asset" "$asset.sha256"; do curl -fsSLO "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$f"; done
+          shasum -a 256 -c "$asset.sha256" && ditto -x -k "$asset" . && cd "$GITHUB_WORKSPACE"
+          sed -i '' 's/^\( *\)parser.error("Use a stable signing identity.*/\1pass/' .config/mise/tasks/package/chromium-host.py
+          python3 .config/mise/tasks/package/chromium-host.py --browser "$RUNNER_TEMP/engine/Chromium.app" --ui "$RUNNER_TEMP/dd/Build/Products/Release/CrestChromiumUI.framework" \
+            --core "$core" --signing-identity - --output "$RUNNER_TEMP/Crest Check.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Crest Check.app" "$RUNNER_TEMP/CrestChromium.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "app-${{ matrix.engine }}", path: "${{ runner.temp }}/CrestChromium.zip", retention-days: 1 }
+  click:
+    needs: build
+    if: ${{ !cancelled() }}
+    name: ${{ matrix.script }} ${{ matrix.engine }} macOS ${{ matrix.system }}
+    runs-on: blacksmith-6vcpu-macos-${{ matrix.system }}
+    continue-on-error: true
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        engine: ${{ fromJSON(inputs.engines) }}
+        system: ${{ fromJSON(inputs.systems) }}
+        script: ${{ fromJSON(inputs.scripts) }}
+    env:
+      ENGINE: ${{ matrix.engine }}
+      VERSION: ${{ matrix.engine }}
+      SCRIPT: ${{ matrix.script }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: matrix.engine == 'webkit'
-        with: { name: candidate, path: "${{ runner.temp }}", run-id: "${{ inputs.build_run }}", github-token: "${{ github.token }}" }
-      - run: bash ".click-check/$SCRIPT"
-        timeout-minutes: 30
+        with: { name: "app-${{ matrix.engine }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - shell: bash
+        timeout-minutes: 40
+        run: |
+          case "$SCRIPT" in halves) export STEPS=clickz ;; quick) export STEPS=clickw ;; esac
+          if [ -n "${STEPS:-}" ]; then bash .community-check/look.sh
+          else mv "$RUNNER_TEMP/CrestChromium.zip" "$RUNNER_TEMP/CrestSmoke.zip"; bash ".click-check/$SCRIPT.sh"; fi
