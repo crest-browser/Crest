@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "desktop-quit-shows-downloads-question",
+    "development": "desktop-download-warning-other-space",
     "nightly": "reopened-tabs-no-visits"
   }
 }
