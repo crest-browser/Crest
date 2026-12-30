@@ -22,5 +22,9 @@ case "state": walk(app, 0) { e, d in
     if ["AXButton", "AXMenuButton", "AXTextField", "AXStaticText", "AXWindow", "AXSheet", "AXPopover", "AXCheckBox"].contains(role), !name.isEmpty || role == "AXStaticText" {
         print("  ", role.dropFirst(2), String((name.isEmpty ? str(e, "AXValue") : name).prefix(70)), (get(e, "AXSelected") as? Bool) == true ? "SELECTED" : "", (get(e, "AXFocused") as? Bool) == true ? "FOCUSED" : "") } }
 case "menu": walk(app, 0) { e, _ in if str(e, "AXRole") == "AXMenuItem" { print("  [\((get(e, "AXEnabled") as? Bool) == true ? "on " : "off")]", str(e, "AXTitle"), "|", str(e, "AXMenuItemCmdChar"), get(e, "AXMenuItemCmdModifiers") as? Int ?? -1) } }
+case "press":
+    var found: AXUIElement?
+    walk(app, 0) { e, _ in if str(e, "AXRole") == "AXButton", [str(e, "AXDescription"), str(e, "AXTitle")].contains(a[3]) { found = e } }
+    if let found { AXUIElementPerformAction(found, "AXScrollToVisible" as CFString); usleep(500000); print("pressed", a[3], AXUIElementPerformAction(found, "AXPress" as CFString).rawValue, frame(found)) } else { print("no button", a[3]) }
 default: break
 }
