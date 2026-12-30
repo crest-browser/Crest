@@ -151,14 +151,19 @@ export class SidebarSlotModel {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
-    /** Whether a gesture or an extension's popup keeps the card out. */
+    /** Whether an extension's popup or a widget's card, which opened from the card, keeps it out. */
+    private get popupHoldsSidebar(): boolean {
+        return PointerHold.extensionPopup.isHeld || PointerHold.widgetCard.isHeld;
+    }
+
+    /** Whether a gesture or something that opened from the card keeps it out. */
     private get holdsSidebar(): boolean {
-        return this.gestureHoldsSidebar || PointerHold.extensionPopup.isHeld;
+        return this.gestureHoldsSidebar || this.popupHoldsSidebar;
     }
 
     /**
      * Whether the pointer going past the float is worth knowing, as a page that fills the screen covers a preview too.
-     * Under an extension's popup, or while a field in the card has the keyboard, only the first move past it is: the
+     * Under a popup of its own, or while a field in the card has the keyboard, only the first move past it is: the
      * card goes once that ends, and the press on the page that ends it stays the page's.
      */
     public get awaitsRetreat(): boolean {
@@ -167,7 +172,7 @@ export class SidebarSlotModel {
             !this.morphing &&
             this.spaceHold === undefined &&
             !this.gestureHoldsSidebar &&
-            !((PointerHold.extensionPopup.isHeld || this.isFieldFocused) && this.isPastCard) &&
+            !((this.popupHoldsSidebar || this.isFieldFocused) && this.isPastCard) &&
             !this.props.menuLayer.isOpen
         );
     }

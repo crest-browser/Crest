@@ -57,13 +57,13 @@
     </div>
 {:else if card}
     <button
-        bind:this={flyout.button}
         type="button"
         class="chrome-button widget-cell"
         aria-label={card.kind.title}
         aria-haspopup="dialog"
         aria-expanded={flyout.anchor !== null}
         onclick={() => flyout.toggle()}
+        {@attach flyout.hang()}
         {@attach CommandTooltip.of(() => ({ title: card.kind.title }))}
     >
         {@render artwork(card.kind.symbol)}
@@ -156,7 +156,10 @@
         background: var(--crest-accent);
     }
 
+    /* The card stands on the flyout, so its buttons take the flyout's ink, not the Space's. */
     .flyout-card {
+        --fg: var(--prompt-ink);
+        --fg-secondary: var(--prompt-ink-secondary);
         max-inline-size: 100%;
     }
 </style>
