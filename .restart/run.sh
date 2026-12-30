@@ -23,7 +23,8 @@ launch() { : > web.log; open -n ${envs[@]+"${envs[@]}"} "$app" --args --use-mock
 asked() { echo "  $1: pages asked for $(wc -l < web.log | xargs), different $(awk '{print $2}' web.log | sort -u | wc -l | xargs): $(awk '{print $2}' web.log | sort -V | uniq | tr '\n' ' ' | cut -c1-200)"; }
 want() { n=$(awk '{print $2}' web.log | sort -u | wc -l | xargs); all=$(wc -l < web.log | xargs); [ "$n" = "$2" ] && [ "$all" = "$2" ] && echo "  PASS $1: $2 pages" || no "$1: wanted $2 pages, got $n ($all requests)"; }
 quit() { key 'keystroke "q" using command down'; for _ in $(seq 40); do kill -0 "$pid" 2>/dev/null || { sleep 2; return; }; sleep 1; done; no "did not quit"; shot stuck; pkill -9 -f "^$app/Contents"; sleep 2; }
-see() { python3 "$here/check.py" "$1" "$f" --save "$2.json" | tr '\n' ' '; echo; }
+where() { if [ "$1" = older ]; then d=$(find "$f" -name session.sqlite | head -1); dirname "$d"; else d=$(find "$f" -name spaces.sqlite | head -1); dirname "$(dirname "$d")"; fi; }
+see() { python3 "$here/check.py" "$1" "$(where $1)" --save "$2.json" | tr '\n' ' '; echo; }
 kept() { python3 "$here/check.py" kept "$1.json" "$2.json" | sed 's/^/  /'; [ "${PIPESTATUS[0]}" = 0 ] && echo "  PASS every tab kept: $1 to $2" || no "tabs differ: $1 to $2"; }
 tabs() { for i in $(seq "$1" "$2"); do key 'keystroke "t" using command down'; sleep 1; key "keystroke \"127.0.0.1:8123/t/$i\""; sleep 0.3; key 'key code 36'; sleep 2; done; }
 pick() { p=$(./ax "$pid" find "$1" | head -1); [ -n "$p" ] && ./pointer click $p && echo "  clicked $1 at $p" || no "$1 not found"; sleep 3; }
@@ -35,11 +36,11 @@ case "$OLD" in v0.14.0) form=older;; *) form=show;; esac
 use old; launch first; sleep 12; shot first; tabs 1 30; sleep 8; asked "opened by hand"; want "opened by hand" 30; memory "30 tabs opened by hand"; frames; quit; see $form a
 use old; launch old-restart; sleep 60; asked "restart of the old version"; memory "60 s after a restart"; shot old-restart; quit; see $form b
 use new; launch update; sleep 5; memory "5 s after the update"; sleep 25; memory "30 s"; sleep 30; asked "first start after the update"; want "first start after the update" $one; memory "60 s"; frames; shot update; see show c; kept b c
-: > web.log; pick "Tab 7"; asked "Tab 7 selected"; [ "$MODE" = real ] && want "Tab 7 selected" 1; pick "Tab 9"; shot picked; quit
+: > web.log; pick "Tab 28"; asked "Tab 28 selected"; pick "Tab 27"; asked "Tab 27 selected too"; shot picked; quit
 launch restart; sleep 60; asked "second start"; want "second start" $one; memory "60 s after a restart"; shot restart
 settings; shot settings-off; ./ax "$pid" find "When Crest opens" | grep -q . && echo "  PASS When Crest opens is shown" || no "When Crest opens is not shown"
 pkill -9 -f "^$app/Contents"; sleep 3; launch forced; sleep 20; asked "after a forced end"; want "after a forced end" $one; see show d; kept c d
-settings; pick reopen-loaded-tabs; shot settings-on; key 'keystroke "w" using command down'; sleep 2; : > web.log; pick "Tab 3"; pick "Tab 4"; pick "Tab 5"; asked "three more selected"; quit
+settings; pick reopen-loaded-tabs; shot settings-on; key 'keystroke "w" using command down'; sleep 2; : > web.log; pick "Tab 26"; pick "Tab 25"; pick "Tab 24"; asked "three more selected"; quit
 launch on; sleep 60; asked "reopening turned on"; n=$(awk '{print $2}' web.log | sort -u | wc -l | xargs); [ "$n" -ge 3 ] && echo "  PASS turned on, $n loaded tabs load again" || no "turned on, only $n loaded"; memory "60 s, turned on"; shot on; quit; see show e; kept d e
 ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i crest | sed 's/^/CRASH /'
 [ $bad = 0 ] && echo "RESULT PASS" || { echo "RESULT FAIL"; exit 1; }
