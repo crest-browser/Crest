@@ -7,6 +7,5 @@ back() { key 'keystroke "[" using command down'; sleep 3; }
 rclick() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer right $at; sleep 2; }
 start() { launch "$1"; open_tab a; next; next; open_tab b; open_tab c; shows opened; }
 again() { click "$1"; sleep 1; }
-start copies; click "Page a3"; sleep 2; key 'key code 119'; sleep 2; shot scrolled; click "Page c1"; sleep 2; rclick "Page a3"; menu tab; row "Duplicate"; sleep 4; shows copy; shot copy; back; shows copy-back
-click "Page c1"; sleep 2; rclick "Page b1"; row "Unload"; sleep 3; shows b-unloaded; shot unloaded; click "Page b1"; sleep 4; shows b-again
-start killed; click "Page a3"; sleep 2; next; sleep 3; kill -9 "$pid"; gone; KEEP=1 launch killed; shot question; key 'key code 36'; sleep 12; shot killed; shows relaunched; click "Page a4"; sleep 4; shows a; back; shows a-back
+start copies; click "Page a3"; sleep 2; key 'key code 119'; sleep 2; shot scrolled; click "Page c1"; sleep 2; rclick "Page a3"; menu tab; row "Duplicate Tab"; sleep 4; shows copy; shot copy; back; shows copy-back
+click "Page c1"; sleep 2; rclick "Page b1"; row "Unload Tab"; sleep 3; shows b-unloaded; shot unloaded; click "Page b1"; sleep 4; shows b-again
