@@ -32,5 +32,5 @@ layout "Top Bar"; go 4; ./ax "$pid" state >/dev/null; sleep 1; b=$(./ax "$pid" f
 for n in 1 2; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1.8; ./pointer click $b; echo "main $n: $(said)"; done
 open -a "$app" "http://127.0.0.1:8123/p6"; sleep 6; ps ax | grep -c "[C]rest.*MacOS/Chromium$"
 ./ax "$pid" state >/dev/null; sleep 1; box=$(./ax "$pid" find "Write here" | head -1); echo "PLACES box $box"; shot quick
-for n in 1 2 3 4 5 6; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1.8; [ $n = 1 ] && shot quick-open; : > under.log; : > web.log; ./pointer click $box; sleep 1.5; echo "--- $n, page heard: $(said)"; sed -E 's/_TtGCC15CrestChromiumUI30BrowserCommandPaletteStageView8Backdrop.*/BACKDROP/; s/RenderWidgetHostViewCocoa.*/PAGE/' under.log | cut -c1-330; done
+for n in 1 2 3 4 5 6; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1.8; [ $n = 1 ] && shot quick-open; : > under.log; : > web.log; ./pointer click $box; sleep 1.5; echo "--- $n, page heard: $(said)"; sed -E 's/_TtGCC15CrestChromiumUI30BrowserCommandPaletteStageView8Backdrop.*/BACKDROP/; /ASKED/!s/RenderWidgetHostViewCocoa.*/PAGE/' under.log | cut -c1-1500; done
 kill $pid $server; echo "RESULT looked"; exit 0

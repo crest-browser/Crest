@@ -55,6 +55,27 @@ static void tell(NSString *name, SEL sel) {
         : imp_implementationWithBlock(^(id me, id arg) { BOOL press = ![arg isKindOfClass:NSEvent.class] || ((NSEvent *)arg).type == NSEventTypeLeftMouseDown || ((NSEvent *)arg).type == NSEventTypeLeftMouseUp; if (press) say([NSString stringWithFormat:@"      %@ %@ type %ld on %p", name, NSStringFromSelector(sel), [arg isKindOfClass:NSEvent.class] ? (long)((NSEvent *)arg).type : -1L, me]); ((void (*)(id, SEL, id))old)(me, sel, arg); });
     if (!class_addMethod(k, sel, new, method_getTypeEncoding(m))) method_setImplementation(m, new);
 }
+static void away(NSView *v, NSMutableString *s) {
+    Ivar a = class_getInstanceVariable(v.class, "isAway"); NSString *k = NSStringFromClass(v.class);
+    if (a && ([k containsString:@"Backdrop"] || [k containsString:@"PaletteStage"] || [k containsString:@"HostedPiece"])) [s appendFormat:@"%@ away %d; ", [k containsString:@"Backdrop"] ? @"backdrop" : @"piece", *((unsigned char *)(__bridge void *)v + ivar_getOffset(a))];
+    for (NSView *c in v.subviews) away(c, s);
+}
+static unsigned long word(id me, const char *n) { Ivar i = class_getInstanceVariable([me class], n); return i ? *(unsigned long *)((char *)(__bridge void *)me + ivar_getOffset(i)) : 1; }
+static void bare(NSString *name, SEL sel) {
+    Class k = NSClassFromString(name); Method m = class_getInstanceMethod(k, sel); IMP old = method_getImplementation(m);
+    IMP new = imp_implementationWithBlock(^BOOL(id me) { BOOL r = ((BOOL (*)(id, SEL))old)(me, sel); say([NSString stringWithFormat:@"      page %@ says %d", NSStringFromSelector(sel), r]); return r; });
+    if (!class_addMethod(k, sel, new, method_getTypeEncoding(m))) method_setImplementation(m, new);
+}
+static void why(void) {
+    Method m = class_getInstanceMethod(NSClassFromString(@"CrestChromiumUI.BrowserMacWindow"), @selector(makeFirstResponder:)); IMP old = method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^BOOL(NSWindow *me, NSResponder *arg) {
+        NSMutableString *s = [NSMutableString string]; away(me.contentView, s); NSString *before = NSStringFromClass(me.firstResponder.class);
+        unsigned long top = word(me, "topAddressEditor"), card = word(me, "commandPaletteCard"); BOOL takes = arg.acceptsFirstResponder;
+        BOOL r = ((BOOL (*)(id, SEL, id))old)(me, @selector(makeFirstResponder:), arg);
+        say([NSString stringWithFormat:@"      ASKED %@ takes %d from %@, top %lx card %lx, %@ says %d, now %@", NSStringFromClass(arg.class), takes, before, top, card, s, r, NSStringFromClass(me.firstResponder.class)]);
+        if (!r) say([[NSThread callStackSymbols] componentsJoinedByString:@" | "]);
+        return r; }));
+}
 static void swap(Class k, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(k, a), class_getInstanceMethod(k, b)); }
 __attribute__((constructor)) static void start(void) {
     if (![NSProcessInfo.processInfo.arguments.firstObject hasSuffix:[NSString stringWithUTF8String:getenv("UNDER_APP")]]) return;
@@ -62,7 +83,7 @@ __attribute__((constructor)) static void start(void) {
         swap(NSWindow.class, @selector(layoutIfNeeded), @selector(under_layout)); swap(NSApplication.class, @selector(sendEvent:), @selector(under_send:)); say(@"ready");
         NSString *r = @"RenderWidgetHostViewCocoa", *b = @"CrestChromiumUI.BrowserMacWindow";
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-            tell(b, @selector(sendEvent:)); tell(b, @selector(makeFirstResponder:)); tell(r, @selector(mouseDown:)); tell(r, @selector(mouseUp:)); tell(r, NSSelectorFromString(@"mouseEvent:")); tell(r, NSSelectorFromString(@"shouldIgnoreMouseEvent:")); tell(r, @selector(acceptsFirstMouse:)); tell(@"NSView", @selector(mouseDown:)); say(@"told");
+            tell(b, @selector(sendEvent:)); why(); bare(r, @selector(becomeFirstResponder)); bare(r, @selector(resignFirstResponder)); tell(r, @selector(mouseDown:)); tell(r, @selector(mouseUp:)); tell(r, NSSelectorFromString(@"mouseEvent:")); tell(r, NSSelectorFromString(@"shouldIgnoreMouseEvent:")); tell(r, @selector(acceptsFirstMouse:)); tell(@"NSView", @selector(mouseDown:)); say(@"told");
         });
     });
 }
