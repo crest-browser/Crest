@@ -13,6 +13,8 @@ click() { at=; for try in 1 2 3; do at=$(./ax "$pid" find "$1" | sed -n "${2:-1}
 row() { at=$(./ax "$pid" item "$1" | head -1); [ -z "$at" ] && { echo "R   no row \"$1\""; key 'key code 53'; return 1; }; ./pointer click $at; sleep 4; }
 tab() { key 'keystroke "t" using command down'; sleep 3; key "keystroke \"http://127.0.0.1:8810/$1\""; sleep 1; key 'key code 36'; sleep 5; }
 go() { key 'keystroke "l" using command down'; sleep 1; key "keystroke \"http://$1\""; sleep 1; key 'key code 36'; sleep 5; }
+quiet() { at=$(./ax "$pid" find "$1" | head -1); [ -n "$at" ] && { ./pointer click $at; sleep 2; }; true; }   # answers a question that may still be open
+sidetab() { read -r x y w h <<< "$(frame)"; at=$(./ax "$pid" find "$1" | awk -v m=$((x + w / 5)) '$1 < m' | tail -1); [ -z "$at" ] && { echo "R   no tab $1"; return; }; ./pointer click $at; sleep 2; }
 esc() { key 'key code 53'; sleep 2; }
 ret() { key 'key code 36'; sleep 2; }
 # What is asked now: the words and buttons of a question, wherever it shows.
