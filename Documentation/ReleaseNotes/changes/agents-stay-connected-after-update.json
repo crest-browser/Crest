@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "agents-stay-connected-after-update",
+      "category": "fixed",
+      "message": "Agents that were already running can use Crest again after Crest updates, without restarting the agent.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}
