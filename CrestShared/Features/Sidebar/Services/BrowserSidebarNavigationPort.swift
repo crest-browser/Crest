@@ -31,9 +31,8 @@ struct BrowserSidebarNavigationPort {
     /// The core's menu of the pages one way from the current one.
     let historyMenu: (HistoryMenuDirection) -> [MenuRow]
 
-    let goBack: () -> Void
-
-    let goForward: () -> Void
+    /// Runs a command on the page, as its keys and the menu bar do.
+    let perform: (BrowserCommand) -> Void
 
     /// Goes to the page a history menu's row names.
     let goToHistoryEntry: (HistoryEntryChoice) -> Void
@@ -52,15 +51,6 @@ struct BrowserSidebarNavigationPort {
     /// What the current page is showing, read only to decide whether the
     /// developer reload menu belongs beside the reload control.
     let activeURL: () -> URL?
-
-    /// Reloads, or stops a load already in flight.
-    let reloadOrStop: () -> Void
-
-    /// Reloads unconditionally, ignoring a load in flight.
-    let reload: () -> Void
-
-    /// Reloads ignoring every cached response.
-    let reloadFromOrigin: () -> Void
 
     /// Clears the site's cookies and storage, reloads it, and says how it went.
     let clearCookiesAndReload: () async -> Void

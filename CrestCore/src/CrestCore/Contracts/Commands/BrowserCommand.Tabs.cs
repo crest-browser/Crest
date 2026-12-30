@@ -60,7 +60,7 @@ public sealed partial class BrowserCommand {
         agents: AgentAccess.Offered,
         perform: turn => {
             if (turn.WindowId is { } windowId && turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
-                turn.TryCommit(new DuplicateTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id, Placement: null, Shows: true),
+                turn.TryCommit(new DuplicateTab(turn.Place.WorkspaceId, windowId, space.Id, tab.Id, Placement: null, Shows: !turn.Caller.IsAgent),
                     announces: false);
         });
 
@@ -120,7 +120,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "reset tab original pinned saved home address",
         needs: [CommandNeed.SavedAddress, CommandNeed.AwayFromSavedAddress],
         whenPageUsesKeys: ShortcutPreference.UseBoth, waitsInPaletteUntilAvailable: true,
-        agents: AgentAccess.Offered,
+        agents: AgentAccess.NotOffered,
         perform: ReturnSelectedTabToSavedAddress);
 
     // Windows' browsers move between tabs with Ctrl+PgUp and Ctrl+PgDn.

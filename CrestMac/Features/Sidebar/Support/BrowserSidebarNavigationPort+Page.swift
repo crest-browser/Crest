@@ -7,7 +7,8 @@ extension BrowserSidebarNavigationPort {
     /// captured. `windowID` is the browser window it lies in, or nil for
     /// a Quick Window. Every navigation first runs `recordActivity`.
     init(
-        page: @escaping () -> BrowserPage?, browser: BrowserStore, windowID: UUID?,
+        page: @escaping () -> BrowserPage?, commands: @escaping () -> BrowserCommandActions?,
+        browser: BrowserStore, windowID: UUID?,
         recordActivity: @escaping () -> Void = {},
         showHistory: @escaping () -> Void
     ) {
@@ -15,13 +16,9 @@ extension BrowserSidebarNavigationPort {
             canGoBack: { page()?.live.canGoBack == true },
             canGoForward: { page()?.live.canGoForward == true },
             historyMenu: { browser.historyMenu($0, of: page(), in: windowID) },
-            goBack: {
+            perform: { command in
                 recordActivity()
-                page()?.goBack()
-            },
-            goForward: {
-                recordActivity()
-                page()?.goForward()
+                commands()?.perform(command)
             },
             goToHistoryEntry: { entry in
                 recordActivity()
@@ -31,18 +28,6 @@ extension BrowserSidebarNavigationPort {
             isLoading: { page()?.live.isLoading == true },
             hasActivePage: { page() != nil },
             activeURL: { page()?.live.displayURL },
-            reloadOrStop: {
-                recordActivity()
-                page()?.performReload(.standard)
-            },
-            reload: {
-                recordActivity()
-                page()?.reload()
-            },
-            reloadFromOrigin: {
-                recordActivity()
-                page()?.performReload(.fromOrigin)
-            },
             clearCookiesAndReload: { await page()?.clearSiteData(.siteData) }
         )
     }

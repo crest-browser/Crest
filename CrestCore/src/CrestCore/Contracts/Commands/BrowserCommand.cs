@@ -423,6 +423,11 @@ public sealed partial class BrowserCommand {
     internal bool IsOffered(Device device, Func<EngineCapability, bool> supports) =>
         (device.OpensSeveralWindows || !needsSeveralWindows) && IsOffered(device.Platform, supports);
 
+    /// Whether an agent may ask for the command in `app`: it says so itself,
+    /// and the device and its engines offer it.
+    internal bool IsOfferedToAgents(CrestApp app) =>
+        Agents.IsOffered && IsOffered(app.Device, app.RegisteredEngines().Offered.Contains);
+
     /// Where a numbered command leads among `choices`, or null when there is
     /// nothing at its number or it selects nothing.
     public NumberedSelection? Selecting(NumberedChoices choices) =>

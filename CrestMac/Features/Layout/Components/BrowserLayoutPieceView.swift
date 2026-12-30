@@ -12,7 +12,7 @@ struct BrowserLayoutPieceView: View {
     let form: BrowserLayoutPieceForm
     let context: BrowserLayoutPieceContext
 
-    @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
+    @Environment(\.browserSidebarWidgets) private var widgets
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.browserLayoutColumns) private var columns
     @Environment(\.browserLayoutSpansRows) private var spansRows
@@ -71,7 +71,7 @@ struct BrowserLayoutPieceView: View {
     /// nothing to show, outside the editor, which draws it always.
     private var isAbsentWidget: Bool {
         kind.isConditional && form != .column && !context.isInEditor
-            && context.frontWidget(of: kind, in: widgetRuntime) == nil
+            && context.frontWidget(of: kind, in: widgets) == nil
     }
 
     // MARK: - Actions - Size

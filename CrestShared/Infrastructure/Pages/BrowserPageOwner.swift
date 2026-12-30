@@ -392,9 +392,6 @@ extension BrowserPageOwner {
         (activePage?.pageZoom ?? 1).pageZoomPercentage
     }
 
-    func goBack() { activePage?.goBack() }
-    func goForward() { activePage?.goForward() }
-
     /// Gives every page the host keeps the new default zoom.
     func defaultPageZoomDidChange(to zoom: CGFloat) {
         host.defaultPageZoomDidChange(to: zoom)

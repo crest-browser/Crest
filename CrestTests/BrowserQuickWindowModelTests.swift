@@ -68,8 +68,7 @@ final class BrowserQuickWindowModelTests: XCTestCase {
 
     func testPromotionKeepsTheTabInTheWindowAlreadyShowingItsSpace() async throws {
         let application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
-        let host = WebKitShellHost()
-        let windows = BrowserMacWindows(application: application, engineHost: host)
+        let windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
         let sourceRequest = BrowserMacWindowRequest.normal(sourceWindowID: nil)
         let targetRequest = BrowserMacWindowRequest.normal(sourceWindowID: sourceRequest.id)
         defer {

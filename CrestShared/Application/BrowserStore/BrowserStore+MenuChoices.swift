@@ -27,6 +27,12 @@ extension BrowserStore {
         return requested
     }
 
+    /// Runs the menu bar's row `choice` where `context` says: in this window,
+    /// or where no browser window has the keyboard.
+    func choose(_ choice: MenuChoice, in context: CommandContext) {
+        _ = run(ChooseMenuEntry(choice: choice, context: context, surface: nil), in: nil)
+    }
+
     /// Runs `command` in this window through the core, behind what `inFront`
     /// says stands over its tab, on the page `pageID` names where it acts on
     /// one. `fromKeys` says a person pressed keys for it. Answers as

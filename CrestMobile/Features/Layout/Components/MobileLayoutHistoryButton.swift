@@ -8,13 +8,15 @@ struct MobileLayoutHistoryButton: View {
     let form: MobileLayoutPieceForm
     let context: MobileLayoutPieceContext
 
+    @Environment(\.mobileCommands) private var commands
+
     private var direction: BrowserSidebarNavigationControl? {
         [BrowserSidebarNavigationControl.back, .forward].first { $0.command == command }
     }
 
     var body: some View {
         if let direction {
-            let port = context.navigationPort
+            let port = context.navigationPort(running: commands)
             switch form {
             case .column where !context.isArranging:
                 MobileHistoryToolbarControl(

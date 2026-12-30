@@ -6,7 +6,9 @@ namespace CrestCore.Contracts;
 /// a Space of a workspace attached to this device, hosted by an open window.
 /// `Transient` says how a page with no tab presents. `OpenerPageId` names the
 /// page that opened this one, when one did: a link the person followed from
-/// it into a new tab, a Peek or a split. Such a page opens on its opener's
+/// it into a new tab, a Peek or a split. A tab opened from a page's menu
+/// (`PageContentMenuAction.SplitView`) has that page as its opener without
+/// the host naming it. Such a page opens on its opener's
 /// engine, and a new tab's page remembers the tab its opener's page belongs
 /// to, which going back from its first entry returns to; any other page opens
 /// on the engine chosen for the site its tab shows (`ChooseSiteEngine`) when
@@ -27,7 +29,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// relaunch takes on what its file holds, brought up to the address the tab
     /// shows. A history the platform's own
     /// archive brought back expects the platform to restore that engine's
-    /// history.
+    /// history. A page that brings back a tab as Crest starts shows again what
+    /// the person already visited, so that document is no visit.
     internal override void Apply(Pages pages, CoreTurn turn) => Create(pages, turn, quickWindowFrameId: null);
 
     internal void Create(Pages pages, CoreTurn turn, Guid? quickWindowFrameId, bool standalone = false) {
@@ -39,7 +42,7 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
         var space = pages.Hosting(workspace, SpaceId);
         pages.RequireUnowned(WorkspaceId, WindowId, TabId, moving: null);
         var tab = space.Tabs.FirstOrDefault(held => held.Id == TabId);
-        var opener = pages.Opener(OpenerPageId, WorkspaceId, space);
+        var opener = pages.Opener(OpenerPageId ?? pages.TakeMenuOpener(TabId)?.Id, WorkspaceId, space);
         if (TabId is { } reopening && opener is null) pages.Recall(WorkspaceId, space, reopening);
         var history = TabId is { } kept && opener is null ? pages.Kept.TakeHistory(WorkspaceId, space, kept) : null;
         var engine = (history?.History is { Shown: not null, Engine: { } shown } ? pages.Engines.Registered(shown) : null) ?? pages.Opening(space, tab, opener)
@@ -48,6 +51,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
             openedByPage: opener is not null, openerTabId: TabId is null ? null : opener?.TabId ?? history?.OpenerTabId,
             sourceTabId: opener?.TabId);
         page.QuickWindowFrameId = quickWindowFrameId;
+        if (tab is not null && opener is null && (tab.Url ?? tab.SavedUrl) is { } returned && pages.Reopening.Returns(WorkspaceId, WindowId, tab.Id))
+            page.Returning(returned);
         pages.Add(page);
         var restore = TabId is { } tabId ? pages.Kept.TakeState(WorkspaceId, space, tabId, engine.Kind) : null;
         if (restore is not null) page.Restoring(restore.Url);

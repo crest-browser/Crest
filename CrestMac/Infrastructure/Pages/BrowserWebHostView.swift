@@ -136,7 +136,7 @@ final class BrowserWebHostView: NSView {
         let detachInterval = Self.lifecycleSignposter.beginInterval(
             "Detach Previous Page View"
         )
-        let replaced = replaceableWebView()
+        let replaced = replaceableWebView(for: webView)
         if let replaced {
             letGo(keepingOnScreen: replaced)
         } else {
@@ -264,17 +264,26 @@ final class BrowserWebHostView: NSView {
 
     // MARK: - Actions - Replacement
 
-    /// The view this host shows now, when the view replacing it should wait
-    /// beneath it until it draws: it is on screen here, asks for that, and
-    /// no other host claims it, which would take it once this host lets go.
-    /// A replacement still in progress ends first.
-    private func replaceableWebView() -> NSView? {
+    /// The view this host shows now, when `incoming` should wait beneath it
+    /// until it draws: this view is on screen here, asks for that, no other
+    /// host claims it, and `incoming` is not already live on screen in this
+    /// window (for example, a Peek being promoted into a tab). A replacement
+    /// still in progress ends first.
+    private func replaceableWebView(for incoming: NSView) -> NSView? {
         releaseReplacedWebView()
-        guard let hostedWebView, hostedWebView.superview === self, window != nil,
+        guard let hostedWebView, hostedWebView.superview === self, let window,
             (hostedWebView as? any BrowserNativePageSurfaceLifecycle)?.holdsReplacedPageUntilDrawn == true,
+            !Self.isLive(incoming, in: window),
             !Self.claimants.allObjects.contains(where: { $0 !== self && $0.hostedWebView === hostedWebView })
         else { return nil }
         return hostedWebView
+    }
+
+    /// A drawn host or a temporary keep preserves the page's live surface.
+    private static func isLive(_ view: NSView, in window: NSWindow) -> Bool {
+        guard view.window === window else { return false }
+        return (view.superview as? BrowserWebHostView)?.isDrawn == true
+            || keptWebViews.object(forKey: view) != nil
     }
 
     /// Lets go of `webView` as `detach` does, but leaves it on screen.
@@ -462,6 +471,12 @@ final class BrowserWebHostView: NSView {
         }
     }
 
+    /// Lets the page take the keyboard from the press about to reach it, even
+    /// while a page SwiftUI just drew again may not take it by itself.
+    func takeFocusFromPress() {
+        focusRestoration?.endPresentationFocusProtection()
+    }
+
     /// Whether the window's keyboard is in this host's page.
     private var pageHoldsKeyboard: Bool {
         guard let hostedWebView, let responder = window?.firstResponder as? NSView else { return false }
@@ -516,12 +531,17 @@ final class BrowserWebHostView: NSView {
     /// inside it, such as the engine's content view or an inspector docked
     /// beside the page, rather than one of Crest's.
     static func isPageContent(_ responder: NSResponder?) -> Bool {
+        host(ofPageContent: responder) != nil
+    }
+
+    /// The host showing the page `responder` belongs to, when it is a page's.
+    static func host(ofPageContent responder: NSResponder?) -> BrowserWebHostView? {
         var view = responder as? NSView
         while let current = view, let superview = current.superview {
-            if let host = superview as? BrowserWebHostView { return host.hostedWebView === current }
+            if let host = superview as? BrowserWebHostView { return host.hostedWebView === current ? host : nil }
             view = superview
         }
-        return false
+        return nil
     }
 
     override func keyDown(with event: NSEvent) {

@@ -10,14 +10,14 @@ namespace CrestCore.Tests;
 public sealed class AgentCommandAccessTests {
     [Fact]
     public void OnlyTheseCommandsRunForAnAgentWithoutAskingThePerson() => Assert.Equal([
-        "archiveTab", "back", "duplicateTab", "forward", "reloadFromOrigin", "reloadPage", "returnToSavedAddress", "stopLoading",
+        "archiveTab", "back", "duplicateTab", "forward", "reloadFromOrigin", "reloadPage", "stopLoading",
         "toggleSelectedTabPinned", "toggleSelectedTabSaved"
     ], Named(command => command.Agents is { IsOffered: true, AsksPerson: false }));
 
     [Fact]
     public void ThePersonAgreesEachTimeBeforeTheseRunForAnAgent() => Assert.Equal([
         "clearAllTabs", "clearSiteCache", "clearSiteCookies", "clearUnpinnedTabs", "newBlankWindow", "newPrivateWindow",
-        "newQuickWindow", "newWindow", "openPageInPrivateWindow"
+        "newQuickWindow", "newWindow"
     ], Named(command => command.Agents.AsksPerson));
 
     private static IEnumerable<string> Named(Func<BrowserCommand, bool> matches) =>

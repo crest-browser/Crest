@@ -107,6 +107,15 @@ extension ApplePlatformActionPerformer {
         if value.copy() { show(.urlCopied) }
     }
 
+    /// Opens a link of a tab's page in Peek over it.
+    func openLinkInPeek(_ value: OpenLinkInPeek) {
+        guard let page = page(value.pageID), let context = page.linkNavigationContext, let url = URL(string: value.url)
+        else { return }
+        page.openPeek(
+            BrowserPeekRequest(
+                url: url, sourceTabID: context.tabID, sourceTitle: context.title, spaceAssignment: context.assignment))
+    }
+
     func copyLinkMarkdown(_ value: CopyLinkMarkdown) {
         if BrowserPageLinkClipboard.copyMarkdown(value.copiedLink) { show(.urlCopied) }
     }
@@ -141,6 +150,7 @@ extension ApplePlatformActionPerformer {
     func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection) {}
     func addTabToSidebarSelection(_ value: AddTabToSidebarSelection) {}
     func beginFolderRename(_ value: BeginFolderRename) {}
+    func beginSavedAddressEdit(_ value: BeginSavedAddressEdit) {}
     func beginSplitGroupRename(_ value: BeginSplitGroupRename) {}
     func beginTabRename(_ value: BeginTabRename) {}
     func confirmDeleteFolder(_ value: ConfirmDeleteFolder) {}
@@ -159,6 +169,13 @@ extension ApplePlatformActionPerformer {
     /// in.
     func beginSpaceRename(_ value: BeginSpaceRename) {}
     func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
+    /// `BrowserSpaceMenuFollower` does these on the Settings page it is in.
+    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) {}
+    func confirmDeleteSpace(_ value: ConfirmDeleteSpace) {}
+    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) {}
+    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) {}
+    func confirmSeparateSpace(_ value: ConfirmSeparateSpace) {}
+    func showArtworkCredits(_ value: ShowArtworkCredits) {}
     /// `BrowserLibraryRowMenu` filters the list it is in.
     func chooseUtilityFilter(_ value: ChooseUtilityFilter) {}
 }
@@ -188,17 +205,12 @@ extension ApplePlatformActionPerformer {
 // for these. Windows and Linux show those; the Mac, iPhone and iPad draw
 // their own, which do the work where they are.
 extension ApplePlatformActionPerformer {
-    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) { neverAsked(value) }
     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
-    func confirmDeleteSpace(_ value: ConfirmDeleteSpace) { neverAsked(value) }
-    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) { neverAsked(value) }
-    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) { neverAsked(value) }
+    func closeExtensionSidePanel(_ value: CloseExtensionSidePanel) { neverAsked(value) }
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension) { neverAsked(value) }
-    func confirmSeparateSpace(_ value: ConfirmSeparateSpace) { neverAsked(value) }
     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
-    func openLinkInPeek(_ value: OpenLinkInPeek) { neverAsked(value) }
     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }
@@ -208,7 +220,6 @@ extension ApplePlatformActionPerformer {
     func savePortraitCapture(_ value: SavePortraitCapture) { neverAsked(value) }
     func selectDeveloperViewport(_ value: SelectDeveloperViewport) { neverAsked(value) }
     func showAbout(_ value: ShowAbout) { neverAsked(value) }
-    func showArtworkCredits(_ value: ShowArtworkCredits) { neverAsked(value) }
     func showWebInspectorPanel(_ value: ShowWebInspectorPanel) { neverAsked(value) }
     func translateHostPage(_ value: TranslateHostPage) { neverAsked(value) }
     func verifySpaceProtection(_ value: VerifySpaceProtection) { neverAsked(value) }

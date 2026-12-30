@@ -304,7 +304,13 @@ extension BrowserRootModel {
     func synchronizeAfterSpaceChange() {
         guard isPrepared else { return }
         isAddressEditing = false
-        if !browser.showsSpaceManager { AddressFocusAction.resign(in: pages.presentationWindow) }
+        // The Start Page the window arrived at may already hold the keys, as
+        // its field takes them when it shows.
+        if !browser.showsSpaceManager,
+            !BrowserPlatformCommandPaletteField.Field.holdsKeyboard(in: pages.presentationWindow)
+        {
+            AddressFocusAction.resign(in: pages.presentationWindow)
+        }
         if selectedSpaceIsLocked || !pages.isPresentingSelection() {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()
@@ -529,11 +535,16 @@ extension BrowserRootModel {
         )
     }
 
-    /// Which side of the field-to-palette morph holds the shared identity:
-    /// the address field, while the layout shows it, in the sidebar while
-    /// the sidebar shows, docked or floating.
+    /// A new tab may stand at the same field, but still owns its own input.
+    var editsTopAddress: Bool {
+        chrome.isEditingLocation && chrome.holdsPalette(along: .top) && browser.shownTab?.surface != .startPage
+            && !browser.showsSpaceManager && isCommandPaletteShown
+    }
+
+    /// The in-place editor keeps the field visible throughout.
     func commandPaletteHandoff(reduceMotion: Bool) -> BrowserCommandPaletteHandoff {
-        .resolve(
+        if editsTopAddress { return .neither }
+        return .resolve(
             isPaletteShown: isCommandPaletteShown,
             isFieldOnScreen: windowPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)

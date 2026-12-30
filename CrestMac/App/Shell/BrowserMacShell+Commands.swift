@@ -53,7 +53,7 @@ extension BrowserMacShell {
         if BrowserMacWindowCycling.cycle(for: event) { return true }
         // The application menu runs Settings once a page lets the key go.
         if !stage.pageSeesFirst, shortcut == FixedShortcut.settings.shortcut {
-            BrowserMacApplicationAction.settings.perform(in: self)
+            choose(.settings)
             return true
         }
         // Inspector, extension popup and system dialog responders are not a
@@ -181,43 +181,23 @@ extension BrowserMacShell {
 
     // MARK: - Actions - Application
 
-    /// The standard About panel, crediting the engine that owns the process.
-    func showAbout() {
-        var options: [NSApplication.AboutPanelOptionKey: Any] = [
-            .applicationName: ProductIdentity.name,
-            .applicationVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                ?? "",
-            .applicationIcon: NSApp.applicationIconImage as Any,
-        ]
-        if let credits = engineHost.aboutCredits { options[.credits] = NSAttributedString(string: credits) }
-        NSApp.orderFrontStandardAboutPanel(options: options)
+    /// The application's own menu bar rows as they are where the person is.
+    var appMenuReadings: [AppMenuReading] {
+        guard let actions = keyActions else { return [] }
+        let question = AppMenuReadings(context: actions.context, canCheckForUpdates: canCheckForUpdates)
+        return (try? actions.browser.core.query(question)) ?? []
     }
 
-    func checkForUpdates() {
-        application?.softwareUpdates.checkForUpdates()
+    /// What the application's own row `action` does now, or nil where this
+    /// device doesn't offer it.
+    func reading(of action: AppMenuAction) -> AppMenuReading? {
+        appMenuReadings.first { $0.action == action }
     }
 
-    /// Opens Settings in the browser window the person is using, opening one
-    /// only when none is open.
-    func openSettings() {
-        guard let context = windows?.contextBringingBrowserWindowForward() else { return }
-        application?.openSettings(in: context.windowID)
-    }
-
-    /// Whether any agent is connected now.
-    var hasConnectedAgents: Bool {
-        application?.browser.core.state.agentSessions.isEmpty == false
-    }
-
-    /// Stops every agent at once.
-    func stopAllAgents() {
-        _ = try? application?.browser.core.send(StopAllAgents())
-    }
-
-    /// Opens Getting Started in the browser window the person is using,
-    /// opening one only when none is open.
-    func openGettingStarted() {
-        guard let context = windows?.contextBringingBrowserWindowForward() else { return }
-        application?.openGettingStarted(in: context.windowID)
+    /// Runs the application's own row `action` where the person is, when it
+    /// can be chosen.
+    func choose(_ action: AppMenuAction) {
+        guard let actions = keyActions else { return }
+        actions.browser.choose(.appMenuChoice(AppMenuChoice(action: action)), in: actions.context)
     }
 }

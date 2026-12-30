@@ -17,7 +17,6 @@ extension BrowserStore {
 
     /// Takes the page `entry` belongs to there.
     func goToHistoryEntry(_ entry: HistoryEntryChoice, in windowID: UUID?) {
-        let context = CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false)
-        _ = try? core.send(ChooseMenuEntry(choice: .historyEntryChoice(entry), context: context, surface: nil))
+        core.choose(.historyEntryChoice(entry), in: windowID)
     }
 }

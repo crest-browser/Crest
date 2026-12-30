@@ -9,7 +9,7 @@ extension MobileCommandActions {
             return CommandContext(layoutDirection: .leftToRight, fromKeys: false)
         }
         return CommandContext(
-            windowID: performer.browser.windowID, pageID: content.model.selectedPage?.corePage.id,
+            windowID: performer.browser.windowID, pageID: content.commandPage?.corePage.id,
             layoutDirection: content.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight,
             pageFacts: content.pageFacts, spaceID: spaceID, inFront: content.inFront, fromKeys: false,
             on: content.turnedOn)
@@ -19,20 +19,35 @@ extension MobileCommandActions {
 extension MobileBrowserRootContent {
     // MARK: - Variables
 
-    /// What the shown page says of itself, and the window of the room it has.
+    /// The Peek open over the shown tab, which shows in front of it. A Peek
+    /// still staged by a held link is not open yet, and a locked Space shows
+    /// none.
+    private var peekPage: MobileBrowserPage? {
+        guard !model.selectedSpaceIsLocked, let tab = browser.shownTab else { return nil }
+        return model.pages.host.peekPage(over: tab.id) {
+            $0.isSelected(in: browser) && transientBrowsing.presentationPhase(for: $0) == .committed
+        }
+    }
+
+    /// The page the page commands act on: the Peek open over the shown tab,
+    /// or else the tab's own page.
+    var commandPage: MobileBrowserPage? { peekPage ?? model.selectedPage }
+
+    /// What the command page and the shown page beneath it say of themselves,
+    /// and the window of the room it has.
     fileprivate var pageFacts: CommandPageFacts {
-        let page = model.selectedPage
+        let (page, shown) = (commandPage, model.selectedPage)
         return CommandPageFacts(
             hasDocument: page?.live.documentURL != nil,
             currentZoom: page.map { Double($0.pageZoom) },
-            canToggleReaderMode: page?.readerModeState.canToggle == true,
-            isReaderModeActive: page?.readerModeState.isActive == true,
+            canToggleReaderMode: shown?.readerModeState.canToggle == true,
+            isReaderModeActive: shown?.readerModeState.isActive == true,
             canFindAgain: page?.canFindAgain == true,
             hasDeveloperViewport: false,
             isDeveloperModeEnabled: false,
             canCapture: false,
             canOpenNextExtension: false,
-            canAddToHomeScreen: model.selectedPageActions?.canAddToHomeScreen == true,
+            canAddToHomeScreen: !browser.isPrivateBrowsing && page?.canAddToHomeScreen == true,
             canHideToolbar: presentation.presentsPageOverTabViewer && showsCompactPageToolbar,
             lacksToolbarRoom: lacksToolbarRoom)
     }

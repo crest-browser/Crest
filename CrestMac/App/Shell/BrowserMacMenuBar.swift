@@ -26,9 +26,9 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// Each command's item, whose chord and visibility follow the read model,
     /// with the title it was made with.
     private var commandItems: [(command: BrowserCommand, item: NSMenuItem, title: String)] = []
-    /// Each application action's item, whose visibility follows the read
-    /// model.
-    private var actionItems: [(action: BrowserMacApplicationAction, item: NSMenuItem)] = []
+    /// The item of each of the application's own rows, whose visibility
+    /// the core says as a menu opens.
+    private var actionItems: [(action: AppMenuAction, item: NSMenuItem)] = []
     /// The menus that hold commands, whose separators follow what is offered.
     private var commandMenus: [NSMenu] = []
     /// The Page menu, which ends with a row for each engine the shown page
@@ -90,7 +90,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private func applicationMenu(in bar: NSMenu) {
         let app = submenu(ProductIdentity.name, in: bar)
         applicationItem(.about, in: app)
-        applicationItem(.updates, in: app)
+        applicationItem(.checkForUpdates, in: app)
         app.addItem(.separator())
         applicationItem(.settings, in: app)
         applicationItem(.stopAllAgents, in: app)
@@ -149,6 +149,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === pageMenu { refreshEngineMoves() }
         refreshBindings()
+        refreshApplicationItems()
         refreshOffers()
         refreshTitles(in: menu)
     }
@@ -159,8 +160,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             item.state = reading?.isMarked == true ? .on : .off
             return reading?.canPerform == true
         }
-        if let action = item.representedObject as? BrowserMacApplicationAction {
-            return action.isEnabled(in: shell)
+        if let action = item.representedObject as? AppMenuAction {
+            return shell.reading(of: action)?.canChoose == true
         }
         if item.action == #selector(pasteAsPlainText(_:)) {
             return BrowserPlainTextPaste(for: focusedResponder, validating: item) != nil
@@ -243,8 +244,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     @objc private func runApplicationAction(_ item: NSMenuItem) {
-        guard let action = item.representedObject as? BrowserMacApplicationAction else { return }
-        action.perform(in: shell)
+        guard let action = item.representedObject as? AppMenuAction else { return }
+        shell.choose(action)
     }
 
     @objc private func movePage(_ item: NSMenuItem) {
@@ -318,15 +319,21 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
     }
 
+    /// Hides each of the application's own rows the device does not offer, as
+    /// a menu opens. What the page in front says decides it too, so it isn't
+    /// followed the way the commands' bindings are.
+    private func refreshApplicationItems() {
+        let offered = shell.appMenuReadings.map(\.action)
+        guard !offered.isEmpty else { return }
+        for (action, item) in actionItems { item.isHidden = !offered.contains(action) }
+    }
+
     /// Hides each command the device does not offer, which also takes its
     /// chord out of key equivalent matching, then each separator left leading
     /// a menu, following another or ending it.
     private func refreshOffers() {
         for (command, item, _) in commandItems {
             item.isHidden = !command.isOffered(in: state)
-        }
-        for (action, item) in actionItems {
-            item.isHidden = !action.isOffered(in: state)
         }
         for menu in commandMenus {
             var lastShown: NSMenuItem?
@@ -362,11 +369,12 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         commandItems.append((command, item, title))
     }
 
-    private func applicationItem(_ action: BrowserMacApplicationAction, in menu: NSMenu) {
+    /// Adds an item for the application's own row `action`.
+    private func applicationItem(_ action: AppMenuAction, in menu: NSMenu) {
         let item = NSMenuItem(
-            title: String(localized: action.title), action: #selector(runApplicationAction(_:)),
-            keyEquivalent: action.keyEquivalent)
-        item.show(action.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) })
+            title: String(localized: action.label.text), action: #selector(runApplicationAction(_:)), keyEquivalent: "")
+        item.setKeys(action.keys.map { BrowserShortcut($0) })
+        item.show(symbol: action.symbol)
         item.target = self
         item.representedObject = action
         menu.addItem(item)

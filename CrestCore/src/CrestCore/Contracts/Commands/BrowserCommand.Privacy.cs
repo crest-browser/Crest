@@ -59,7 +59,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "incognito private browsing open again",
         needs: [CommandNeed.WebPage, CommandNeed.NotPrivate], actsOnPage: true, faced: OpeningPrivatelyFace,
         formerNames: ["openInPrivateWindow"],
-        agents: AgentAccess.AsksEachTime,
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { DocumentAddress: { } url }) turn.Request(new OpenPrivateWindow(url));
         });

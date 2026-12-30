@@ -15,6 +15,10 @@ internal sealed class CommandPlace {
     /// The window, page and reading direction the platform named.
     internal CommandContext Context { get; }
 
+    /// The tab an agent's command acts on, whatever the window shows, or null
+    /// where the command acts on the tab the window shows.
+    private readonly AgentTarget? target;
+
     /// The window the context names, while it is open.
     internal Window? Window { get; }
     internal NativeSessionAuthority? Workspace { get; }
@@ -60,14 +64,26 @@ internal sealed class CommandPlace {
 
     /// The place `context` names in `app` as it stands. The caller holds the
     /// app's lock.
-    internal CommandPlace(CrestApp app, CommandContext context) {
+    internal CommandPlace(CrestApp app, CommandContext context) : this(app, context, target: null) { }
+
+    /// The tab `target` names, as an agent acts on it: its own Space, tab and
+    /// page, whether or not a window shows them. `context` names the window
+    /// that hears what the platform does for it.
+    internal CommandPlace(CrestApp app, CommandContext context, AgentTarget? target) {
         App = app;
         Context = context;
+        this.target = target;
         InFront = context.InFront is { Count: > 0 } standing ? [.. CommandFront.All.Where(standing.Contains)] : [];
         Window = context.WindowId is { } windowId ? app.Device.OpenWindow(windowId) : null;
         var named = context.PageId is { } pageId ? app.Pages.Hosted(pageId) : null;
-        Workspace = (Window?.WorkspaceId ?? named?.WorkspaceId) is { } workspaceId ? app.Device.Attached(workspaceId) : null;
-        if (Window is not null && Workspace is not null) {
+        if (target is not null) {
+            if (Window?.WorkspaceId != target.WorkspaceId) Window = null;
+            if (named?.TabId != target.Tab.Id) named = null;
+        }
+        Workspace = (target?.WorkspaceId ?? Window?.WorkspaceId ?? named?.WorkspaceId) is { } workspaceId ? app.Device.Attached(workspaceId) : null;
+        if (target is not null) {
+            (ShownSpace, ShownTab) = (target.Space, target.Tab);
+        } else if (Window is not null && Workspace is not null) {
             var session = Workspace.Current;
             Guid spaceId;
             Guid? tabId;
@@ -130,7 +146,7 @@ internal sealed class CommandPlace {
     /// window is open for it. A page outside any window, such as a Quick
     /// Window's, still has the commands that act on it.
     private CommandConditions? Conditions(BrowserCommand command) =>
-        (windowFacts ?? (CommandPage is not null && command.ActsOnPage ? BarePage : null)) is { } window
+        (windowFacts ?? target?.Facts(IsPrivate) ?? (CommandPage is not null && command.ActsOnPage ? BarePage : null)) is { } window
             ? new(window, PageFacts, this) : null;
 
     /// A page alone, with no tab, split or folder about it.

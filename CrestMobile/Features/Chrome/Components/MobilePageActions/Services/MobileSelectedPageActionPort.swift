@@ -47,51 +47,12 @@ struct MobileSelectedPageActionPort {
         return page
     }
 
-    var activeURL: URL? {
-        activePage?.live.displayURL
-    }
-
-    var canGoBack: Bool {
-        activePage?.live.canGoBack == true
-    }
-
-    var canGoForward: Bool {
-        activePage?.live.canGoForward == true
-    }
-
     var blockedPopupNotice: BrowserBlockedPopupNotice? {
         activePage?.blockedPopupNotice
     }
 
     var canAddToHomeScreen: Bool {
         !browser.isPrivateBrowsing && activePage?.canAddToHomeScreen == true
-    }
-
-    func goBack() {
-        activePage?.goBack()
-    }
-
-    func goForward() {
-        activePage?.goForward()
-    }
-
-    func reloadOrStop() {
-        activePage?.reloadOrStop()
-    }
-
-    func reload() {
-        activePage?.reload()
-    }
-
-    func reloadFromOrigin() {
-        activePage?.performReload(.fromOrigin)
-    }
-
-    func clearSiteData(_ category: BrowsingDataCategory) async {
-        guard let page = activePage,
-            let cleared = await page.clearSiteData([category], ephemeral: pages.usesEphemeralWebsiteDataStores)
-        else { return }
-        pages.notices.show(.siteData(category, cleared: cleared))
     }
 
     func togglePreferredContentMode() {

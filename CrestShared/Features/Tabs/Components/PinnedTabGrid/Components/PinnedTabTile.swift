@@ -12,6 +12,9 @@ struct PinnedTabTile: View {
     @Binding var iconRequest: BrowserTabRuntimeAssignment?
     let renameTab: () -> Void
 
+    /// The saved address the tile's menu asked to edit, or nil.
+    @State private var addressEdit: BrowserSavedAddressEditPopover.Request?
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserSpaceContentIsLocked) private var isLocked
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
@@ -27,7 +30,8 @@ struct PinnedTabTile: View {
     var body: some View {
         let runtimeAssignment = self.runtimeAssignment
         let isSelected =
-            context?.shows(tab.id) ?? grid.window?.shownTabIDs.contains(tab.id) ?? (tab.id == grid.selectedTabID)
+            context?.shows(tab.id) ?? grid.window?.showsTab(tab.id, in: assignment.spaceID)
+            ?? (tab.id == grid.selectedTabID)
         let loaded = context?.isLoaded(tab.id) ?? true
         let isShared = context?.isSharedAsTab(tab.id) ?? false
         let multiSelection = context?.browser.tabMultiSelection
@@ -126,8 +130,18 @@ struct PinnedTabTile: View {
                         subject: .tab(tab.id), context: context,
                         assignment: BrowserSpaceRuntimeAssignment(
                             spaceID: runtimeAssignment.spaceID, profileID: runtimeAssignment.profileID),
-                        editing: BrowserSidebarMenuEditing(rename: renameTab, changeIcon: beginChangingIcon))
+                        editing: BrowserSidebarMenuEditing(
+                            rename: renameTab, changeIcon: beginChangingIcon,
+                            editAddress: { [tabID = tab.id] in addressEdit = .init(tabID: tabID, address: $0) }))
                 }
+            }
+        )
+        .modifier(
+            BrowserSavedAddressEditPopover(tabID: tab.id, request: $addressEdit, macArrowEdge: .leading) { address in
+                context?.browser.setSavedAddress(
+                    address, for: tab.id,
+                    matching: BrowserSpaceRuntimeAssignment(
+                        spaceID: runtimeAssignment.spaceID, profileID: runtimeAssignment.profileID))
             }
         )
         // The circle takes the status badge's corner while the sidebar picks.

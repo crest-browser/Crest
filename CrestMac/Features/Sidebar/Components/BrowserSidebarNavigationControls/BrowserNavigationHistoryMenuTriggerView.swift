@@ -140,40 +140,7 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
     }
 
     private func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for row in rows() {
-            switch row {
-            case .menuActionRow(let value): menu.addItem(item(for: value))
-            case .menuNoteRow(let value): menu.addItem(item(for: value))
-            case .menuSeparatorRow: menu.addItem(.separator())
-            // A history menu has none of these.
-            case .menuSectionHeaderRow, .menuSubmenuRow, .menuToggleRow: break
-            }
-        }
-        return menu
-    }
-
-    private func item(for row: MenuActionRow) -> NSMenuItem {
-        let item = NSMenuItem(title: row.title, action: #selector(chooseRow(_:)), keyEquivalent: "")
-        item.target = self
-        item.isEnabled = row.isEnabled
-        item.toolTip = row.hint
-        item.representedObject = row.choice
-        item.setKeys(keys(of: row.choice))
-        show(row.icon, on: item)
-        return item
-    }
-
-    private func item(for row: MenuNoteRow) -> NSMenuItem {
-        let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        show(row.icon, on: item)
-        return item
-    }
-
-    private func show(_ icon: MenuIcon, on item: NSMenuItem) {
-        if case .symbolMenuIcon(let value) = icon { item.show(symbol: value.symbol) }
+        CoreAppKitMenu(rows: rows(), keys: { [weak self] in self?.keys(of: $0.choice) }, choose: choose).make()
     }
 
     /// The keys that do what a command's row does. Show History's put the
@@ -183,10 +150,5 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
             !windowCommands.actions.showsUtility(.history)
         else { return nil }
         return windowCommands.menuKeys(of: row.command)
-    }
-
-    @objc private func chooseRow(_ sender: NSMenuItem) {
-        guard let choice = sender.representedObject as? MenuChoice else { return }
-        choose(choice)
     }
 }

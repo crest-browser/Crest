@@ -26,7 +26,7 @@ import { LoginPrompts } from "./LoginPrompts.svelte";
 import { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptAnswering } from "./PromptAnswering";
 import type { PromptForm } from "./PromptForm";
-import { PromptPlaces } from "./PromptPlaces";
+import { type DestinationQuestion, PromptPlaces } from "./PromptPlaces";
 import { QuitQuestions } from "./QuitQuestions.svelte";
 import { SheetFields } from "./SheetFields";
 import type { WaitingPermission } from "./WaitingPermission";
@@ -51,6 +51,9 @@ export class WindowPrompts implements PromptedQuestions {
     /** Each window's prompts, by the session it is open over. */
     private static readonly windows = new WeakMap<Session, WindowPrompts>();
 
+    /** How long to wait before asking again for a destination question another window's chooser still has. */
+    private static readonly takenDelay = 500;
+
     // #endregion
 
     // #region Variables
@@ -66,8 +69,11 @@ export class WindowPrompts implements PromptedQuestions {
     private readonly consents: Map<string, ConsentChoice>;
     /** The prompts answered here whose settlement has not arrived, which show nowhere meanwhile. */
     private readonly answering: SvelteSet<string>;
-    /** The destination questions handed to the shell's chooser, which is asked once for each until it replies. */
-    private readonly choosing: Set<string>;
+    /**
+     * The destination questions handed to the shell's chooser, which is asked
+     * once for each until it replies, each with the work that ends then.
+     */
+    private readonly choosing: Map<string, Promise<void>>;
     private readonly places: PromptPlaces;
     private readonly removal: ExtensionRemoval;
     private readonly externalApplications: ExternalApplicationPrompts;
@@ -99,6 +105,14 @@ export class WindowPrompts implements PromptedQuestions {
         );
     }
 
+    /** Whether a Save dialog of this window is open over a download that still waits for it. */
+    public get isAskingWhereToSave(): boolean {
+        const waiting = this.session.core.state.downloadDestinationPrompts;
+        return this.places.destinations.some(
+            ({ promptId, surface }) => surface.asksWhereToSave && this.choosing.has(promptId) && waiting.has(promptId),
+        );
+    }
+
     // #endregion
 
     // #region Constructors
@@ -116,7 +130,7 @@ export class WindowPrompts implements PromptedQuestions {
         this.choices = new Map();
         this.consents = new Map();
         this.answering = new SvelteSet();
-        this.choosing = new Set();
+        this.choosing = new Map();
         this.queue = new CoreAnswer(session, () => WindowPromptQueue({ windowId: session.shellWindowId }));
         this.places = $derived(
             new PromptPlaces(this, this.queue.current?.waiting ?? [], this.queue.current?.reviews ?? []),
@@ -204,8 +218,8 @@ export class WindowPrompts implements PromptedQuestions {
      * changes nothing and says only which prompt and window, so the prompt
      * shows again while it still waits; nothing else is caught.
      */
-    public send(promptId: string, intent: Intent): void {
-        void this.session.core.send(intent).then(
+    public send(promptId: string, intent: Intent): Promise<void> {
+        return this.session.core.send(intent).then(
             () => undefined,
             (error: unknown) => {
                 this.answering.delete(promptId);
@@ -218,13 +232,48 @@ export class WindowPrompts implements PromptedQuestions {
      * The shell's chooser answered where the file of the download the
      * destination question `promptId` names goes, `path`, or that the person
      * cancelled, null. The core checks that the question still waits in
-     * this window, including while the window shows another Space.
+     * this window, including while the window shows another Space, or was
+     * asked in it before its page closed itself.
      */
-    public destinationChosen(promptId: string, path: string | null): void {
+    public async destinationChosen(promptId: string, path: string | null): Promise<void> {
         if (!this.choosing.delete(promptId) || this.answering.has(promptId)) return;
         this.answering.add(promptId);
         const answer = AnswerDownloadDestination({ promptId, path });
-        this.send(promptId, AnswerWindowPrompt({ windowId: this.session.shellWindowId, answer }));
+        await this.send(promptId, AnswerWindowPrompt({ windowId: this.session.shellWindowId, answer }));
+    }
+
+    /**
+     * Waits until no chooser of this window has a question left to answer:
+     * each has replied, or its download no longer waits for it.
+     */
+    public async destinationsChosen(): Promise<void> {
+        const { state } = this.session.core;
+        let stop = (): void => undefined;
+        const settled = new Promise<void>((resolve) => {
+            const check = (): void => {
+                if (![...this.choosing.keys()].some((promptId) => state.downloadDestinationPrompts.has(promptId)))
+                    resolve();
+            };
+            stop = state.subscribe(check);
+            check();
+        });
+        await Promise.race([Promise.allSettled(this.choosing.values()), settled]);
+        stop();
+    }
+
+    /**
+     * Hands `question` to the shell's chooser. A window that is closing may
+     * still have it, so this one asks again until it gets it or the question
+     * leaves its queue.
+     */
+    private async choose(question: DestinationQuestion): Promise<void> {
+        const { promptId } = question;
+        while (!(await this.downloads.chooseDestination(this, question))) {
+            await new Promise((resolve) => setTimeout(resolve, WindowPrompts.takenDelay));
+            if (this.places.listed.has(promptId)) continue;
+            this.choosing.delete(promptId);
+            return;
+        }
     }
 
     // #endregion
@@ -252,8 +301,7 @@ export class WindowPrompts implements PromptedQuestions {
             for (const promptId of this.answering) if (!places.listed.has(promptId)) this.answering.delete(promptId);
             for (const destination of places.destinations) {
                 if (this.choosing.has(destination.promptId)) continue;
-                this.choosing.add(destination.promptId);
-                this.downloads.chooseDestination(this, destination);
+                this.choosing.set(destination.promptId, this.choose(destination));
             }
         });
     }

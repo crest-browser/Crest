@@ -26,6 +26,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel EditTab = new(name: "editTab", text: "Edit Tab");
     public static readonly MenuLabel ReplaceWithCurrentUrl = new(name: "replaceWithCurrentUrl", text: "Replace with Current URL");
     public static readonly MenuLabel ReturnToSavedUrl = new(name: "returnToSavedUrl", text: "Return to Saved URL");
+    public static readonly MenuLabel EditUrl = new(name: "editUrl", text: "Edit URL…");
     public static readonly MenuLabel PullNewIcon = new(name: "pullNewIcon", text: "Pull New Icon");
     public static readonly MenuLabel ClearIcon = new(name: "clearIcon", text: "Clear Icon");
     public static readonly MenuLabel ChangeIcon = new(name: "changeIcon", text: "Change Icon…");
@@ -126,8 +127,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel NewSpace = new(name: "newSpace", text: "New Space…");
     public static readonly MenuLabel NewSubSpace = new(name: "newSubSpace", text: "New Sub-Space");
 
-    // A Space's menus in Settings (BrowserSettingsSpaceMenu, BrowserSettingsSpacePage,
-    // BrowserSpaceGroupMenuItems, BrowserSpaceDeletionMenuItems, BrowserSpaceGroupCrestRow).
+    // A Space's menus in Settings (SpaceSettingsMenu, SpacePageMenu, SpaceGroupCrestMenu).
     public static readonly MenuLabel Rename = new(name: "rename", text: "Rename");
     public static readonly MenuLabel EditCrest = new(name: "editCrest", text: "Edit Crest…");
     public static readonly MenuLabel MoveUp = new(name: "moveUp", text: "Move Up");
@@ -169,6 +169,7 @@ public sealed class MenuLabel {
 
     // An extension's toolbar action (ChromiumExtensionStore.presentMenu).
     public static readonly MenuLabel OpenSidePanel = new(name: "openSidePanel", text: "Open Side Panel");
+    public static readonly MenuLabel CloseSidePanel = new(name: "closeSidePanel", text: "Close Side Panel");
     public static readonly MenuLabel ExtensionSettings = new(name: "extensionSettings", text: "Extension Settings…");
     public static readonly MenuLabel PinToToolbar = new(name: "pinToToolbar", text: "Pin to Toolbar");
     public static readonly MenuLabel UnpinFromToolbar = new(name: "unpinFromToolbar", text: "Unpin from Toolbar");
@@ -179,7 +180,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ViewOnChromeWebStore = new(name: "viewOnChromeWebStore", text: "View on Chrome Web Store");
     public static readonly MenuLabel RemoveExtension = new(name: "removeExtension", text: "Remove Extension…");
 
-    // The menu bar's own rows (BrowserMacMenuBar, BrowserMacApplicationAction).
+    // The menu bar's own rows (AppMenuAction, StandardMenuAction).
     public static readonly MenuLabel AboutCrest = new(name: "aboutCrest", text: "About Crest");
     public static readonly MenuLabel CheckForUpdates = new(name: "checkForUpdates", text: "Check for Updates…");
     public static readonly MenuLabel SettingsEllipsis = new(name: "settingsEllipsis", text: "Settings…");
@@ -190,10 +191,12 @@ public sealed class MenuLabel {
     public static readonly MenuLabel TranslatePage = new(name: "translatePage", text: "Translate Page");
     public static readonly MenuLabel OpenPageIn = new(name: "openPageIn", text: "Open Page in %@");
 
-    // A page's context menu (BrowserPageContextMenuAction, BrowserPageContextMenu).
+    // A page's context menu.
     public static readonly MenuLabel OpenLinkInPeek = new(name: "openLinkInPeek", text: "Open Link in Peek");
     public static readonly MenuLabel OpenLinkInSplitView = new(name: "openLinkInSplitView", text: "Open Link in Split View");
     public static readonly MenuLabel OpenLinkIn = new(name: "openLinkIn", text: "Open Link in");
+    public static readonly MenuLabel OpenInCurrentSpace = new(name: "openInCurrentSpace", text: "Open in Current Space");
+    public static readonly MenuLabel OpenInOtherSpace = new(name: "openInOtherSpace", text: "Open in Other Space");
     public static readonly MenuLabel OpenLinkInNewQuickWindow = new(
         name: "openLinkInNewQuickWindow",
         text: "Open Link in New Quick Window");
@@ -275,6 +278,13 @@ public sealed class MenuLabel {
     public static readonly MenuLabel Archive = new(name: "archive", text: "Archive");
     public static readonly MenuLabel More = new(name: "more", text: "More");
 
+    // The developer toolbar's menus.
+    public static readonly MenuLabel CaptureWindow = new(name: "captureWindow", text: "Capture Window");
+    public static readonly MenuLabel ViewportWithSize = new(
+        name: "viewportWithSize",
+        text: "%@ — %@",
+        textComment: "A viewport preview in a menu: its name, then its width and height in pixels.");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -306,7 +316,9 @@ public sealed class MenuLabel {
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
         Select, SelectTabs, Save, Group, Move, Archive, More,
         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
-        StartSelectingTabs, RestoreSyncedTabs
+        StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize,
+        EditUrl, CloseSidePanel,
+        OpenInCurrentSpace, OpenInOtherSpace
     ];
 
     #endregion

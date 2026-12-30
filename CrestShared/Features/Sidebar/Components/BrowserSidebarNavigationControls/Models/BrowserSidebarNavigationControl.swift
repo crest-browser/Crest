@@ -9,11 +9,11 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     static let back = BrowserSidebarNavigationControl(
         name: "back", systemImage: "chevron.backward", accessibilityLabel: "Back",
         accessibilityIdentifier: "browser-back-control", command: .back, menu: .back,
-        isAvailable: { $0.canGoBack() }, navigate: { $0.goBack() })
+        isAvailable: { $0.canGoBack() })
     static let forward = BrowserSidebarNavigationControl(
         name: "forward", systemImage: "chevron.forward", accessibilityLabel: "Forward",
         accessibilityIdentifier: "browser-forward-control", command: .forward, menu: .forward,
-        isAvailable: { $0.canGoForward() }, navigate: { $0.goForward() })
+        isAvailable: { $0.canGoForward() })
 
     let name: String
     let systemImage: String
@@ -30,7 +30,13 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     /// Whether there is anywhere to go in this direction.
     let isAvailable: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Bool
 
-    let navigate: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Void
+    // MARK: - Actions - Navigation
+
+    /// Walks one page in this direction.
+    @MainActor
+    func navigate(_ port: BrowserSidebarNavigationPort) {
+        port.perform(command)
+    }
 
     // MARK: - Actions - Identity
 

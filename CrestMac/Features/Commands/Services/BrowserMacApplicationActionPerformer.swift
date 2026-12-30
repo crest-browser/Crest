@@ -18,6 +18,18 @@ final class BrowserMacApplicationActionPerformer: BrowserMacActionPerformer {
         windows?.performerBringingBrowserWindowForward()?.presentLayoutEditor(value)
     }
 
+    // MARK: - Actions - Tabs of Crest's own
+
+    /// Settings and Getting Started are tabs, which open in the browser window
+    /// the person used, brought forward, or else in a new one.
+    override func openSettings(_ value: OpenSettings) {
+        windows?.performerBringingBrowserWindowForward()?.openSettings(value)
+    }
+
+    override func openGettingStarted(_ value: OpenGettingStarted) {
+        windows?.performerBringingBrowserWindowForward()?.openGettingStarted(value)
+    }
+
     // MARK: - Actions - Notices
 
     override func show(_ notice: BrowserNotice) {

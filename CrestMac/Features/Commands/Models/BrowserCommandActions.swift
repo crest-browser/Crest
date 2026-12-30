@@ -244,12 +244,6 @@ struct BrowserCommandActions {
         shownPage?.corePage.move(to: engine)
     }
 
-    /// Translates the whole shown page, which its translation toolbar then
-    /// follows.
-    func translatePage() {
-        shownPage?.translation.present()
-    }
-
     /// Shows the tab or split a held Most Recent Tab shortcut chose.
     func selectRecentTab(_ item: RecentTabItem) {
         guard browser.showRecentTab(item) else { return }
