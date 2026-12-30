@@ -69,7 +69,7 @@ public sealed partial class NativeSessionAuthority {
         if (!ReferenceEquals(owner, this)) return lent is null ? null : lent with { Holder = receiving };
         var space = next.KnownSpace(intent.SpaceId);
         return new(receiving, space.Id, space.ProfileId, new(Unplaced(space.Tabs.Single(tab => tab.Id == intent.TabId)),
-            StoredSessionCodec.Stamp(now), ArchiveReason.Closed));
+            StoredSessionCodec.Stamp(now), ArchiveReason.Closed), TabHome.Of(session.KnownSpace(intent.SpaceId), intent.TabId));
     }
 
     private void Lend(Guid tabId, LentTab? lent) {
@@ -79,7 +79,8 @@ public sealed partial class NativeSessionAuthority {
 
     /// The states that take the tab out of this workspace and into
     /// `receiving`, each against its accepted state. The tab joins the open
-    /// tabs after the one the destination window shows, which then shows it in
+    /// tabs after the one the destination window shows, or goes back to the
+    /// place it was saved at there, and that window then shows it in
     /// its Space; the window it left shows the tab it showed before. The
     /// caller holds the gate.
     private (MovePart Leaving, MovePart Arriving) Across(NativeSessionAuthority receiving,
@@ -104,6 +105,7 @@ public sealed partial class NativeSessionAuthority {
             space.Tabs.Select(tab => tab.Id).Where(id => id != intent.TabId).ToHashSet());
         var shown = edited.TransferTo(receivingTabs, intent.TabId, leaving.Window?.Tab(space.Id), fallback, TabPlacement.Current,
             requestedFolder: null, before: null, afterSelection: true, arriving.Window?.Tab(there.Id), now);
+        if (receiving.lentTabs.GetValueOrDefault(intent.TabId) is { Home: { } home }) receivingTabs.ReturnTo(home, intent.TabId, now);
         receivingTabs.Tab(intent.TabId).Activate(now);
         edited.PruneSplitMetadata();
         receivingTabs.PruneSplitMetadata();

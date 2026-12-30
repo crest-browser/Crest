@@ -52,6 +52,7 @@ import { WindowExtensionPopups } from "../shell/ExtensionActions/WindowExtension
 import { PageExports } from "../shell/PageExports";
 import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailureSubject";
 import { PageFullscreen } from "../shell/PageFullscreen";
+import { PagePress } from "../shell/PagePress";
 import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { WindowPrompts } from "../shell/prompts/WindowPrompts.svelte";
@@ -354,6 +355,7 @@ export class QuickWindowModel {
             sidePanels.respond(presentation);
             this.addressLoads.respond(presentation);
             this.still.respond(presentation);
+            PagePress.shared.respond(presentation);
             DeveloperCaptures.shared.respond(presentation);
             DeveloperTools.of(this.session).respond(presentation);
             PageExports.shared.respond(presentation);

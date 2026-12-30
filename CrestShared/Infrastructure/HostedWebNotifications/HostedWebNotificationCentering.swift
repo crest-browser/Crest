@@ -30,7 +30,7 @@ extension BrowserHostedWebNotificationCentering {
             identifier: delivery.identifier,
             title: String(delivery.title.prefix(BrowserHostedWebNotificationDelivery.maximumTitleLength)),
             body: String(delivery.body.prefix(BrowserHostedWebNotificationDelivery.maximumBodyLength)),
-            origin: delivery.origin, isSilent: delivery.isSilent)
+            origin: delivery.origin, isSilent: delivery.isSilent, extensionName: delivery.extensionName)
         do {
             try await add(shown, eventHandler: eventHandler)
         } catch {

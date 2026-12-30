@@ -169,6 +169,7 @@ public sealed class MenuLabel {
 
     // An extension's toolbar action (ChromiumExtensionStore.presentMenu).
     public static readonly MenuLabel OpenSidePanel = new(name: "openSidePanel", text: "Open Side Panel");
+    public static readonly MenuLabel CloseSidePanel = new(name: "closeSidePanel", text: "Close Side Panel");
     public static readonly MenuLabel ExtensionSettings = new(name: "extensionSettings", text: "Extension Settings…");
     public static readonly MenuLabel PinToToolbar = new(name: "pinToToolbar", text: "Pin to Toolbar");
     public static readonly MenuLabel UnpinFromToolbar = new(name: "unpinFromToolbar", text: "Unpin from Toolbar");
@@ -314,7 +315,7 @@ public sealed class MenuLabel {
         Select, SelectTabs, Save, Group, Move, Archive, More,
         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
         StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize,
-        EditUrl
+        EditUrl, CloseSidePanel
     ];
 
     #endregion

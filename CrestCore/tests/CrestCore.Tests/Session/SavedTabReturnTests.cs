@@ -91,6 +91,34 @@ public sealed class SavedTabReturnTests {
     }
 
     [Fact]
+    public void ASavedTabNamesThePageItStaysOnInsteadOfReturning() {
+        var (app, engine, page, workspace, _, space, tab) = SavedTabClosing("returnToSavedURL");
+        using var disposal = app;
+        const string home = "https://example.com/", away = "https://example.com/away";
+        TabState Shown() => app.Workspace(workspace).Current.Spaces[0].Tabs.Single(candidate => candidate.Id == tab);
+        ShowDocument(app, engine, page, home, "Home");
+        ShowDocument(app, engine, page, away, "Away page");
+        var before = Shown();
+
+        // The load ends before it began, and later the person stays.
+        foreach (var asks in (bool[])[false, true]) {
+            app.Send(new ReturnToSavedAddress(workspace, space, tab));
+            app.Send(new LoadAddress(page, home));
+            Assert.Equal((home, "Home"), (Shown().Url, Shown().Title));
+            var heading = Showing(away, isLoading: true) with { PendingUrl = home };
+            app.Report(engine, new PageStateChanged(page, heading));
+            if (asks) {
+                var prompt = Guid.NewGuid();
+                app.Report(engine, new ScriptDialogOpened(prompt, page,
+                    new ScriptDialogQuestion(JavaScriptDialogKind.BeforeUnload, Message: "", DefaultText: "", SourceUrl: away)));
+                app.Send(new AnswerScriptDialog(prompt, Accepted: false, Text: null));
+            } else app.Report(engine, new PageStateChanged(page, heading with { IsLoading = false }));
+            Assert.Equal((away, "Away page", true, "Home", before.FaviconUrl),
+                (Shown().Url, Shown().Title, Shown().IsAwayFromSavedAddress, Shown().SavedTitle, Shown().FaviconUrl));
+        }
+    }
+
+    [Fact]
     public void ATypedAddressBecomesASavedTabsOwnAndOnlyATabWithNoPageGoesWithIt() {
         // A loaded page stays, away from the address typed without its scheme.
         var (app, _, _, workspace, _, space, tab) = SavedTabClosing("returnToSavedURL");

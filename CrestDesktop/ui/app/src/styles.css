@@ -48,6 +48,13 @@ body,
     background: var(--crest-canvas);
 }
 
+/* The window never scrolls. Hidden overflow still would, for a row brought into view in a side that waits past the
+   window's right edge, and take the whole window along. */
+body,
+#root {
+    overflow: clip;
+}
+
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     :root {
         --crest-solid-light: rgb(var(--crest-surface-light));
@@ -4694,9 +4701,13 @@ embed.page-frame {
     --pal-edge: var(--crest-line-light);
 }
 
+.palette-scrim-area,
 .palette-scrim {
     position: absolute;
     inset: 0;
+}
+
+.palette-scrim {
     background: rgb(0 0 0 / 0.18);
 }
 
@@ -4758,6 +4769,15 @@ embed.page-frame {
 
 .palette-layer.dropping .palette-scrim {
     background: transparent;
+}
+
+/* The unseen scrim is open over the page, which the first press reaches. */
+.palette-layer.dropping {
+    pointer-events: none;
+}
+
+.palette-layer.dropping .palette-scrim {
+    pointer-events: auto;
 }
 
 .palette-layer .palette-card.dropping {

@@ -915,6 +915,13 @@ public sealed class MenuTests {
             Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel,
                 Actions<ExtensionMenuChoice, ExtensionMenuAction>(windows.Answer(new ExtensionActionMenu(windows.Window,
                     windows.Space, EngineKind.Chromium, "reader")), choice => choice.Action));
+            var showing = Actions<ExtensionMenuChoice, ExtensionMenuAction>(windows.Answer(new ExtensionActionMenu(windows.Window,
+                windows.Space, EngineKind.Chromium, "reader", OffersSidePanel: true, ShowsSidePanel: true)), choice => choice.Action);
+            Assert.Contains(ExtensionMenuAction.CloseSidePanel, showing);
+            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel, showing);
+            Assert.Equal(new CloseExtensionSidePanel(windows.Space, "reader"),
+                Assert.Single(PlatformActionsIn(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium,
+                    "reader", ExtensionMenuAction.CloseSidePanel)))));
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Contains(windows.Choose(new TabMenuChoice(windows.Workspace, windows.Space, windows.Shown, TabMenuAction.StopSharing)),
