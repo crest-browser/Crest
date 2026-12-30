@@ -10827,7 +10827,7 @@ index 2e282691..3c926097 100644
          let question = asked.question
          let corePage = corePage
 diff --git a/CrestShared/Resources/Localizable.xcstrings b/CrestShared/Resources/Localizable.xcstrings
-index e17a5ff5..49b5174b 100644
+index e17a5ff5..f5595e4a 100644
 --- a/CrestShared/Resources/Localizable.xcstrings
 +++ b/CrestShared/Resources/Localizable.xcstrings
 @@ -9962,6 +9962,9 @@
@@ -10839,6 +10839,46 @@ index e17a5ff5..49b5174b 100644
 +
      },
      "Open this “%@” link in another app?" : {
+ 
+@@ -10545,9 +10548,6 @@
+     },
+     "Peek size" : {
+ 
+-    },
+-    "Peek Unavailable" : {
+-
+     },
+     "Pending uploads" : {
+       "localizations" : {
+@@ -14163,9 +14163,6 @@
+     },
+     "Space to search providers" : {
+ 
+-    },
+-    "Space Unavailable" : {
+-
+     },
+     "Space: %@" : {
+ 
+@@ -15429,9 +15426,6 @@
+     },
+     "The Space is no longer available." : {
+ 
+-    },
+-    "The Space that opened this Peek is no longer available." : {
+-
+     },
+     "The Space’s open tabs, folders and Split Views." : {
+ 
+@@ -15915,9 +15909,6 @@
+     },
+     "This program isn’t signed by a developer." : {
+ 
+-    },
+-    "This Quick Window cannot reconnect to its original browsing profile." : {
+-
+     },
+     "This release is available from the Crest website." : {
  
 diff --git a/CrestTests/BrowserNavigationPolicyTests.swift b/CrestTests/BrowserNavigationPolicyTests.swift
 index ab1278e0..16ce6f43 100644
@@ -11288,6 +11328,40 @@ index 00000000..d6a2008d
 +      "message": "Escape closes a page's message, stays on the page when Crest asks whether to leave it, and keeps Crest open when it asks whether to quit with downloads in progress.",
 +      "platforms": [
 +        "mac"
++      ]
++    }
++  ]
++}
+diff --git a/Documentation/ReleaseNotes/changes/quick-window-from-the-core.json b/Documentation/ReleaseNotes/changes/quick-window-from-the-core.json
+new file mode 100644
+index 00000000..8963e6f8
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/quick-window-from-the-core.json
+@@ -0,0 +1,28 @@
++{
++  "entries": [
++    {
++      "id": "quick-window-link-without-browser-window",
++      "category": "fixed",
++      "message": "Open Link in New Quick Window works from a Quick Window while no browser window is open.",
++      "platforms": [
++        "mac"
++      ]
++    },
++    {
++      "id": "quick-window-closes-with-its-space",
++      "category": "fixed",
++      "message": "A Quick Window closes when you delete its Space, rather than staying open with nothing in it.",
++      "platforms": [
++        "mac"
++      ]
++    },
++    {
++      "id": "quick-window-keeps-its-page",
++      "category": "fixed",
++      "message": "A Quick Window keeps its page, and what you typed in it, when the window behind it changes size.",
++      "platforms": [
++        "ios"
 +      ]
 +    }
 +  ]
