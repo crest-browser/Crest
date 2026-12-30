@@ -240,7 +240,7 @@
                     peek={shownPeek}
                     spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
-                    blocked={!!windowQuestions.current}
+                    blocked={!!windowQuestions.current && !palette.model}
                     guestCommitted={windowPeek.hasCommitted(shownPeek.pageId)}
                     painted={windowPeek.hasPainted(shownPeek.pageId)}
                     onClose={() => windowPeek.closeFromPointer()}
@@ -303,7 +303,7 @@
         ></div>
         {#if palette.model && !model.spaceBoard.isPresented}
             <!-- A window question must take input over the open address field too. -->
-            <div class="window-dialog-layer">
+            <div class="window-dialog-layer over-palette">
                 <QuestionSheets questions={windowQuestions} />
             </div>
         {/if}
