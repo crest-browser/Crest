@@ -10,6 +10,27 @@ def read(app, part, done, wait=20):
     own = next((x for x in p if x["pid"] == app.pid), {"mem": 0, "cpu": 0})
     say("MEM", app=app.label, part=part, done=done, minute=round((time.time() - T0) / 60, 1), all=round(add(p, "mem")), app_mb=round(own["mem"], 1), by=group(p), pages=len(pages), processes=len(p), loaded=seen(), windows=tool("windows", app.pid), app_cpu_s=round(own["cpu"] / 1000, 1))
     return own["mem"]
+def more_spaces(app):
+    """Two more Spaces with nothing in them, beside the library's one."""
+    import copy, json, sqlite3, uuid
+    if not app.crest or E("SPACES", "3") == "1": return
+    def another(space, n):
+        o = copy.deepcopy(space); o["id"] = {"rawValue": str(uuid.uuid4()).upper()}; o["profile"]["id"] = str(uuid.uuid4()).upper(); o["name"] = f"Extra {n}"
+        for k in ("tabs", "folders", "splitGroups", "archivedTabs", "history"):
+            if k in o: o[k] = []
+        o.pop("selectedTabID", None); return o
+    old = app.dir + "/session.sqlite"
+    if os.path.exists(old):
+        c = sqlite3.connect(old)
+        for part, data in c.execute("select part, data from checkpoint").fetchall():
+            d = json.loads(data) if data[:1] in (b"{", "{") else None
+            if d and isinstance(d.get("spaces"), list) and d["spaces"]:
+                d["spaces"] += [another(d["spaces"][0], n) for n in (1, 2)]; c.execute("update checkpoint set data=? where part=?", (json.dumps(d).encode(), part)); print("SPACES added to", part)
+    else:
+        c = sqlite3.connect(app.dir + "/Library/spaces.sqlite"); key, place, uploads, data = c.execute("select key, place, uploads, data from library_entry where kind='space'").fetchone()
+        for n in (1, 2): o = another(json.loads(data), n); c.execute("insert into library_entry(kind, space, key, place, uploads, data) values('space','',?,?,?,?)", (o["id"]["rawValue"], place + n * 1048576, uploads, json.dumps(o).encode()))
+        print("SPACES added")
+    c.commit(); c.close()
 def detail(app, name):
     f = sh("sudo", "vmmap", "-summary", str(app.pid), timeout=120); i = f.find("REGION TYPE"); print("VMMAP", name, flush=True); print("\n".join(l for l in f[max(0, i - 300):].splitlines() if l.strip())[:6500], flush=True)
     h = sh("sudo", "heap", "-s", str(app.pid), timeout=180); print("HEAP", name, flush=True); print("\n".join(h.splitlines()[:75])[:7500], flush=True)
@@ -39,7 +60,9 @@ def soak(app):
         print("PART", part, app.label, flush=True)
         if part.startswith("tabs"): ok = rounds(app, part, 100, 25, tab)
         elif part == "move": ok = rounds(app, part, 100, 25, move)
-        elif part == "spaces": ok = rounds(app, part, 160, 80, space)
+        elif part == "spaces":
+            for i in range(3): app.go(f"127.0.0.1:8123/a/{i}?s"); time.sleep(2); shot(f"space{i}-" + app.name); space(0)
+            space(2); space(2); space(2); ok = rounds(app, part, 160, 80, space)
         elif part == "quick": ok = rounds(app, part, 50, 25, quick)
         elif part == "peek": app.front(); app.go("127.0.0.1:8123/link"); time.sleep(3); ok = rounds(app, part, 50, 25, peek); tool("key", 13, "cmd")
         elif part == "leave":
@@ -67,7 +90,7 @@ def run():
     subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
     say("MACHINE", os=sh("sw_vers", "-productVersion"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"))
     for a in [App(t, e, l) for l in E("LIBS", "s25").split() for e in E("ENGINES", "chromium").split() for t in E("APPS", "v0.14.0").split()]:
-        a.install(); a.prepare(); a.start(); time.sleep(30)
+        a.install(); a.prepare(); more_spaces(a) if 'spaces' in E('PARTS', 'spaces') else None; a.start(); time.sleep(30)
         if a.pid: a.stop()
         a.keep(); say("VERSION", app=a.label, version=sh("defaults", "read", a.path + "/Contents/Info", "CFBundleShortVersionString"))
         try: soak(a)
