@@ -22,19 +22,19 @@ pass=0; bad=0
 want() { case "$3" in *"$2"*) echo "  ok   $1 | $3"; pass=$((pass+1)) ;; *) echo "  FAIL $1 | wanted: $2 | $3"; bad=$((bad+1)) ;; esac; }
 away() { esc; esc; esc; ./pointer click $blank; sleep 0.5; : > web.log; }
 : > web.log; python3 "$here/server.py" web.log & server=$!; sleep 1
-cat > dbg.plist <<'P'
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.security.get-task-allow</key><true/></dict></plist>
-P
-codesign -f -s - --entitlements dbg.plist "$app" 2>&1 | tail -2; sudo DevToolsSecurity -enable; csrutil status
-open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$id" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES; sleep 16
-pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); echo "launched $pid"
+clang -dynamiclib -fobjc-arc -framework AppKit -framework QuartzCore -o under.dylib "$here/under.m" || exit 1
+codesign -f -s - "$app" 2>&1 | tail -1; bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+for turns in "" 1; do
+echo "=== turns [$turns]"; rm -f under.log; touch under.log; export UNDER_LOG="$PWD/under.log" UNDER_APP="/$(basename "$bin")"; [ -n "$turns" ] && export UNDER_TURNS=1
+CREST_ISOLATED_SESSION=1 CREST_ISOLATED_PERSISTENCE_ID=$id$turns CREST_USE_IN_MEMORY_CREDENTIALS=1 DYLD_INSERT_LIBRARIES="$PWD/under.dylib" "$bin" -ApplePersistenceIgnoreState YES > app.log 2>&1 & pid=$!
+defaults write "com.pauldavis.crest.isolated.$id$turns" crest.onboarding.completed -bool YES
+sleep 18; echo "launched $pid $(ps -p $pid -o comm= | tail -1)"; cat under.log; tail -3 app.log
 se 'set frontmost to true'; se "set position of window 1 to {$X, $Y}"; se "set size of window 1 to {$W, $H}"; sleep 1
 go 1; go 2; layout "Top Bar"; ./ax "$pid" state >/dev/null; sleep 1; ./ax "$pid" state >/dev/null
 box=$(./ax "$pid" find "Write here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); echo "PLACES box $box link $link"
-open_; shot open
-for n in 1 2 3; do rm -f ready; echo "--- look $n"
-  PID=$pid PX=${box%% *} PY=${box##* } perl -e 'alarm 60; exec @ARGV' sudo -E xcrun lldb -b -o "command script import $here/under.py" > under.log 2>&1 & look=$!
-  for i in $(seq 100); do [ -e ready ] && break; sleep 0.3; done; sleep 0.5; : > web.log; ./pointer click $box; wait $look; grep -E "LOOK|rror" under.log | cut -c1-600; echo "  page heard: $(said) | open: $(./ax "$pid" state | grep -c palette)"
-  esc; esc; open_
+for how in closed click click right middle; do
+  esc; esc; [ $how = closed ] || open_; [ $how = middle ] && shot "open$turns"; : > under.log; : > web.log
+  h=$how; [ $how = closed ] && h=click; ./pointer $h $box; sleep 1; echo "--- $how, page heard: $(said)"; cut -c1-420 under.log
 done
-shot end; echo "RESULT looked"; kill $server $pid; exit 0
+kill $pid; sleep 3; done
+echo "RESULT looked"; kill $server; exit 0
