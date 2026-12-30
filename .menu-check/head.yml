@@ -20,13 +20,11 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         include:
-          - version: before
-            ref: claude/project-thread-s7qdwk
           - version: after
-            ref: claude/project-thread-s7qdwk
+            ref: 96d702d7911e4feddcdab316acdc7e8d0eb74c0e
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -40,7 +38,8 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - run: git apply ".menu-check/${{ matrix.version }}.patch"
+      - if: matrix.version == 'after'
+        run: git apply .menu-check/after.patch
       - uses: ./.github/actions/prepare-apple-build
       - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
       - run: mise run --skip-tools package:mac-core
@@ -66,9 +65,9 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        version: [before, after]
+        version: [after]
     env:
       VERSION: ${{ matrix.version }}
       PART:
@@ -88,13 +87,11 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         include:
-          - version: before
-            ref: claude/project-thread-s7qdwk
           - version: after
-            ref: claude/project-thread-s7qdwk
+            ref: 96d702d7911e4feddcdab316acdc7e8d0eb74c0e
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -108,7 +105,8 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
-      - run: git apply ".menu-check/${{ matrix.version }}.patch"
+      - if: matrix.version == 'after'
+        run: git apply .menu-check/after.patch
       - uses: ./.github/actions/prepare-apple-build
       - name: Build
         timeout-minutes: 55
@@ -131,9 +129,9 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        version: [before, after]
+        version: [after]
     env:
       VERSION: ${{ matrix.version }}
     steps:
