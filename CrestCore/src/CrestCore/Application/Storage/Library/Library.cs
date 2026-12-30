@@ -60,8 +60,7 @@ internal sealed class Library : IDisposable {
                 var connection = connections[file] = SqliteConnection.Open(Path.Combine(folder, file.FileName), Sqlite.OpenReadWrite);
                 if (!string.Equals(connection.ReadJournalMode(), "wal", StringComparison.OrdinalIgnoreCase)) connection.Execute("PRAGMA journal_mode=WAL");
                 connection.Execute("PRAGMA synchronous=FULL");
-                // A row that goes is written over, not only given up for reuse.
-                connection.Execute("PRAGMA secure_delete=ON");
+                connection.OverwriteWhatGoes();
             }
             // An earlier version made the store without the tables added since.
             Device.InTransaction(Device.CreateDeviceTables);
