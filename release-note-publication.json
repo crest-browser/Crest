@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "stopped-page-keeps-address",
+    "development": "extension-notification-names",
     "nightly": "reopened-tabs-no-visits"
   }
 }
