@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "extension-menu-closes-side-panel",
+    "development": "stopped-page-keeps-address",
     "nightly": "reopened-tabs-no-visits"
   }
 }
