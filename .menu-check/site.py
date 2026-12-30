@@ -11,10 +11,11 @@ a.onclick=()=>say('open now '+(pop()?'opened':'null'));
 b.onclick=async()=>say('fedcm '+await ask());
 c.onclick=async()=>{const r=await ask();say(r+' then '+(pop()?'opened':'null'))};
 </script>"""
+GSI = lambda fed: ("<!doctype html><title>gsi</title><script src='https://accounts.google.com/gsi/client'></script><div id=b style='margin:80px'></div><script>google.accounts.id.initialize({client_id:'0-test.apps.googleusercontent.com',callback:()=>{},use_fedcm_for_button:%s});google.accounts.id.renderButton(b,{theme:'outline',size:'large'})</script>" % fed).encode()
 class H(http.server.BaseHTTPRequestHandler):
     def reply(self):
         self.send_response(200); self.send_header("Content-Type","text/html"); self.end_headers()
-        self.wfile.write(PAGE if self.path=="/" else b"<!doctype html><title>popup</title><body style='background:#2e7d32;color:#fff'>popup page")
+        self.wfile.write(PAGE if self.path=="/" else GSI("true") if self.path=="/fed" else GSI("false") if self.path=="/plain" else b"<!doctype html><title>popup</title><body style='background:#2e7d32;color:#fff'>popup page")
     def do_GET(self): print("SITE GET", self.path, flush=True); self.reply()
     def do_POST(self):
         from urllib.parse import unquote
