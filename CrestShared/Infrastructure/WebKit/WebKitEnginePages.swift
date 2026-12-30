@@ -229,6 +229,17 @@ final class WebKitEnginePages: EnginePages {
         #endif
     }
 
+    /// The window of its own the page's inspector is showing in, or nil for
+    /// none or one docked beside the page.
+    func inspectorWindow(_ pageID: UUID) -> AnyObject? {
+        #if os(macOS)
+            guard let webView = page(pageID)?.webView else { return nil }
+            return BrowserWebInspectorAccess.detachedWindow(inspectorOwner: webView)
+        #else
+            return nil
+        #endif
+    }
+
     // MARK: - Actions - Sites
 
     /// WebKit has no popup blocker of its own to tell: the page's preferences

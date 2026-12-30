@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "detached-inspector-comes-forward",
+      "category": "fixed",
+      "message": "Option-Command-I brings Web Inspector or Chromium DevTools forward when it is open in a window of its own behind the page, instead of closing it. Pressed in the inspector's own window, it closes it. Thanks to Dmitriy Markovskiy (@Markovskiy).",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "detached-inspector-closes-with-command-w",
+      "category": "fixed",
+      "message": "Command-W closes a Web Inspector or Chromium DevTools window of its own when that window has the keyboard. Thanks to Dmitriy Markovskiy (@Markovskiy).",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

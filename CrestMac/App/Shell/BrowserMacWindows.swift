@@ -123,7 +123,8 @@ final class BrowserMacWindows {
     /// or Quick Window, or, while another window or none is key, where only
     /// the commands that need no window run. Over an extension's popup they run
     /// in the window it hangs from, as the popup's own keys reach Crest from
-    /// inside it.
+    /// inside it. An inspector's own window closes as the application's own
+    /// windows do.
     var keyActions: BrowserCommandActions {
         let key = NSApp.keyWindow
         if let actions = actions(showing: key) { return actions }
@@ -131,7 +132,16 @@ final class BrowserMacWindows {
             actions.windowsInFront.append(.extensionPopup)
             return actions
         }
-        return applicationActions(inFront: controller(showing: key) == nil ? [] : [.appWindow])
+        return applicationActions(inFront: controller(showing: key) != nil || isInspectorWindowKey ? [.appWindow] : [])
+    }
+
+    /// Whether the key window is one an engine shows a page's inspector in,
+    /// rather than docking it beside the page.
+    var isInspectorWindowKey: Bool {
+        guard let key = NSApp.keyWindow, controller(showing: key) == nil else { return false }
+        return application.pagePoolRegistry.livePools.contains { pool in
+            pool.livePages.contains { $0.enginePage.isInspected(in: key) }
+        }
     }
 
     /// Whether the key window is a Quick Window.
