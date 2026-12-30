@@ -232,7 +232,7 @@ jobs:
       matrix:
         include:
           - version: main
-            ref: eb9edfa4185d4b93a173cff7cdddc54c555d34e1
+            ref: 87de42d0780822f6623a11b83f1ddb74a0074101
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
