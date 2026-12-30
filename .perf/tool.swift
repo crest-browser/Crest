@@ -1,0 +1,52 @@
+import AppKit
+import CoreGraphics
+import Darwin
+// Reads what a browser and every helper it answers for has used, and drives it with real key events.
+setvbuf(stdout, nil, _IOLBF, 0)
+let a = CommandLine.arguments
+var tb = mach_timebase_info_data_t(); mach_timebase_info(&tb)
+typealias Resp = @convention(c) (pid_t) -> pid_t
+let responsible: Resp? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid").map { unsafeBitCast($0, to: Resp.self) }
+func path(_ p: pid_t) -> String { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 ? String(cString: b) : "" }
+func pids() -> [pid_t] { var l = [pid_t](repeating: 0, count: 8192); let n = proc_listallpids(&l, Int32(l.count * 4)); return Array(l.prefix(Int(max(n, 0)))).filter { $0 > 0 } }
+func parent(_ p: pid_t) -> pid_t { var i = proc_bsdinfo(); return proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &i, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 ? pid_t(i.pbi_ppid) : 0 }
+func procs(_ root: pid_t) {
+    var out: [[String: Any]] = []
+    for p in pids() where p == root || responsible?(p) == root || parent(p) == root {
+        var r = rusage_info_v6()
+        let ok = withUnsafeMutablePointer(to: &r) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(p, RUSAGE_INFO_V6, $0) } }
+        guard ok == 0 else { continue }
+        let ns = Double(r.ri_user_time + r.ri_system_time) * Double(tb.numer) / Double(tb.denom)
+        out.append(["pid": p, "name": (path(p) as NSString).lastPathComponent, "cpu": ns / 1e6, "wake": r.ri_pkg_idle_wkups + r.ri_interrupt_wkups, "mem": Double(r.ri_phys_footprint) / 1048576, "peak": Double(r.ri_lifetime_max_phys_footprint) / 1048576, "nj": r.ri_energy_nj, "read": r.ri_diskio_bytesread, "written": r.ri_diskio_byteswritten])
+    }
+    print(String(data: try! JSONSerialization.data(withJSONObject: out), encoding: .utf8)!)
+}
+func press(_ code: CGKeyCode, _ flags: CGEventFlags, _ text: String? = nil) {
+    for down in [true, false] {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!
+        e.flags = flags
+        if let text { let u = Array(text.utf16); e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u) }
+        e.post(tap: .cghidEventTap); usleep(12000)
+    }
+}
+switch a[1] {
+case "procs": procs(pid_t(a[2])!)
+case "window": // window <path prefix> <seconds>: the time its first real window is on screen
+    let end = Date().addingTimeInterval(Double(a[3])!)
+    while Date() < end {
+        for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] {
+            guard let b = w[kCGWindowBounds as String] as? [String: Double], b["Width"]! > 400, b["Height"]! > 300, (w[kCGWindowLayer as String] as? Int) == 0,
+                  let o = w[kCGWindowOwnerPID as String] as? pid_t, path(o).hasPrefix(a[2]) else { continue }
+            print(o, Date().timeIntervalSince1970, Int(b["Width"]!), Int(b["Height"]!), Int(b["X"]!), Int(b["Y"]!)); exit(0)
+        }
+        usleep(4000)
+    }
+    print("0 0 0 0 0 0")
+case "front": NSRunningApplication(processIdentifier: pid_t(a[2])!)?.activate(options: [.activateAllWindows]); usleep(500000); print("front", NSWorkspace.shared.frontmostApplication?.localizedName ?? "?", NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0)
+case "hide": print("hide", NSRunningApplication(processIdentifier: pid_t(a[2])!)?.hide() ?? false)
+case "key": press(CGKeyCode(a[2])!, a.count > 3 ? CGEventFlags(rawValue: a[3].split(separator: ",").reduce(0) { $0 | ["cmd": CGEventFlags.maskCommand, "shift": .maskShift, "ctrl": .maskControl, "alt": .maskAlternate][String($1)]!.rawValue }) : [])
+case "text": for c in a[2] { press(0, [], String(c)) }
+case "move": CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: Double(a[2])!, y: Double(a[3])!), mouseButton: .left)?.post(tap: .cghidEventTap)
+case "wheel": for _ in 0..<Int(a[2])! { CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(a[3])!, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap); usleep(16000) }
+default: break
+}
