@@ -285,11 +285,17 @@ export class SidebarSlotModel {
                 const pressedPage = (): void => {
                     if (this.props.menuLayer.isOpen) this.pointer = null;
                 };
+                // A press that closes a popover of the card's says so by giving the page the keyboard.
+                const pressedPast = (event: FocusEvent): void => {
+                    if (event.target instanceof HTMLEmbedElement && PointerHold.pieceFlyout.isHeld) this.pointer = null;
+                };
                 window.addEventListener("blur", pressedPage, true);
+                document.addEventListener("focusin", pressedPast, true);
                 const stopFrame = transport?.subscribeFrame(lostFocus);
                 if (!transport) window.addEventListener("blur", lostFocus);
                 return () => {
                     window.removeEventListener("blur", pressedPage, true);
+                    document.removeEventListener("focusin", pressedPast, true);
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
                     document.removeEventListener("pointerup", released, true);
