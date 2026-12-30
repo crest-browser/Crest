@@ -1,0 +1,1 @@
+held launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=6;press=linked page;wait=3;shot=held;dump=held

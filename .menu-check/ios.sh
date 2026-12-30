@@ -12,7 +12,7 @@ check() {
     echo "=== $VERSION $1 $name"; cat "$out/log.txt"
     for f in "$out"/*.png; do [ -f "$f" ] || continue; sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out "${f%.png}.jpg" >/dev/null; echo "SHOT $VERSION-$1-$name-$(basename "${f%.png}") $(base64 -i "${f%.png}.jpg" | tr -d '\n')"; done
     for f in "$out"/*.txt; do [ "$f" = "$out/log.txt" ] || { echo "STATE $VERSION $1 $name $(basename "$f" .txt)"; python3 "$here/state.py" "$f"; }; done
-  done < "$here/steps-$1.txt"
+  done < "$here/$VERSION-$1.txt"
   xcrun simctl shutdown "$dev"
 }
 check iphone "iPhone 17 Pro"; check ipad "iPad Pro 11-inch (M5)"; kill $site; exit 0

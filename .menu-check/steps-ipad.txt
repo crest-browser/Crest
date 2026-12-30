@@ -1,4 +1,0 @@
-quick launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=5;press=green link;shot=menu;menu=links;tap=Open Link in New Quick Window;wait=4;shot=open;dump=open;tap=Close Quick Window;wait=3;shot=closed;dump=closed
-quick-keep launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=5;press=green link;tap=Open Link in New Quick Window;wait=4;tap=Open in Work;wait=4;shot=kept;dump=kept
-peek launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=5;press=green link;tap=Open Link in Peek;wait=4;shot=open;dump=open;tap=Close Peek;wait=3;shot=closed;press=blue link;tap=Open Link in Peek;wait=4;shot=again;tap=Open in Work;wait=4;shot=kept;dump=kept
-popup launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8810/links@@;wait=5;tap=open popup;wait=4;shot=open;dump=open;tap=close me;wait=4;shot=closed;dump=closed

@@ -1,0 +1,1 @@
+. "$here/$VERSION-chromium.sh"
