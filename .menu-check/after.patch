@@ -5884,29 +5884,36 @@ index 00000000..4e13cce5
 +}
 diff --git a/Documentation/ReleaseNotes/changes/questions-take-turns.json b/Documentation/ReleaseNotes/changes/questions-take-turns.json
 new file mode 100644
-index 00000000..d1a4597a
+index 00000000..d6a2008d
 --- /dev/null
 +++ b/Documentation/ReleaseNotes/changes/questions-take-turns.json
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,29 @@
 +{
 +  "entries": [
 +    {
 +      "id": "questions-take-turns",
 +      "category": "fixed",
-+      "message": "When two pages ask you something at once, their questions show one after the other, so answering one no longer closes the other.",
-+      "platforms": ["ios"]
++      "message": "When several tabs ask you something at once, their questions show one after the other. A later one no longer covers the one you are answering.",
++      "platforms": [
++        "mac",
++        "ios"
++      ]
++    },
++    {
++      "id": "questions-stay-asked",
++      "category": "fixed",
++      "message": "A tab's question no longer disappears unanswered when another tab's question closes first.",
++      "platforms": [
++        "ios"
++      ]
 +    },
 +    {
 +      "id": "questions-escape-key",
 +      "category": "fixed",
-+      "message": "Escape closes a page's message, and stays on the page when Crest asks whether to leave it.",
-+      "platforms": ["mac"]
-+    },
-+    {
-+      "id": "questions-that-went",
-+      "category": "fixed",
-+      "message": "A question no longer appears after the page that asked it has gone.",
-+      "platforms": ["mac"]
++      "message": "Escape closes a page's message, stays on the page when Crest asks whether to leave it, and keeps Crest open when it asks whether to quit with downloads in progress.",
++      "platforms": [
++        "mac"
++      ]
 +    }
 +  ]
 +}
