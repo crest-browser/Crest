@@ -7,10 +7,15 @@ for(const n of ['mousedown','click','contextmenu'])addEventListener(n,e=>say(n+'
 t.onfocus=()=>say('box focus');t.oninput=()=>say('typed '+t.value);addEventListener('keydown',e=>{if(e.target!==t)say('key outside '+e.key)});
 addEventListener('mouseup',()=>{const s=String(getSelection());if(s)say('selected '+s)});
 document.querySelector('a').addEventListener('click',e=>e.preventDefault())</script>"""
+LIST = """<!doctype html><meta charset=utf-8><title>List %s</title><style>body{margin:0;padding:380px 40px 40px;font:600 22px system-ui;background:#e3eef3;color:#22282b}select,a,p{display:block;width:420px;height:60px;margin:0 0 20px;font:inherit;box-sizing:border-box}a{background:#cde;padding:16px}</style>
+<select aria-label="Pick here"><option>One<option>Two<option>Three</select><a href="/list%s" aria-label="Follow here">Follow here</a><p>Page %s</p>
+<script>const say=(w)=>fetch('/say?'+encodeURIComponent('list%s '+w));const t=document.querySelector('select');
+addEventListener('pageshow',e=>say('shown'+(e.persisted?' from memory':' new')));t.onmousedown=()=>say('press on the list');t.onchange=()=>say('picked '+t.value)</script>"""
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         if path == "/say": log.write(urllib.parse.unquote(query) + "\n"); body = b""
+        elif path.startswith("/list"): n = path[5:]; body = (LIST % (n, int(n) + 1, n, n)).encode()
         elif path.startswith("/p"): body = (PAGE % (path[2:], path[2:])).encode()
         else: self.send_response(404); self.end_headers(); return
         self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
