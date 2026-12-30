@@ -194,7 +194,9 @@ def smooth(name, app, r, seconds, one, times):
     say("FRAMES", app=app.label, round=r, act=name, times=times, drew=json.loads(out) if out.startswith("{") else out[:200])
 def address(app, r):
     """Command-T, an address typed letter by letter, and one pasted, with four tabs loaded."""
-    app.renew(); wait = app.start()
+    app.renew()
+    if E("PIN"): pin(app)
+    wait = app.start()
     if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
     time.sleep(max(0, 20 - wait)); app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .8)
     for i in range(4): app.go(f"127.0.0.1:8123/a/{i}?d{r}"); time.sleep(1.5)
@@ -234,10 +236,10 @@ def check(app, r):
     tool("key", 17, "cmd"); time.sleep(1.2); tool("click", x + w * .9, y + h * .9); time.sleep(1.2); see("clicked-outside")
     sh("pbcopy", input="127.0.0.1:8123/a/5"); tool("key", 17, "cmd"); time.sleep(1); tool("key", 9, "cmd"); time.sleep(.8); tool("key", 36); time.sleep(2.5); see("return-new-tab"); tool("key", 49); time.sleep(1); see("space-scrolls-new-page")
     sh("pbcopy", input="127.0.0.1:8123/a/6"); tool("key", 37, "cmd"); time.sleep(1); tool("key", 9, "cmd"); time.sleep(.8); tool("key", 36); time.sleep(2.5); see("return-same-tab")
-    tool("key", 17, "cmd"); time.sleep(1); tool("text", "Article 1"); time.sleep(1.2); see("open-tab-listed"); tool("key", 36); time.sleep(2); see("switched-to-tab")
+    tool("key", 17, "cmd"); time.sleep(1); tool("text", "Article 1"); time.sleep(1.2); tool("key", 125); time.sleep(.5); see("open-tab-listed"); tool("key", 36); time.sleep(2); see("switched-to-tab")
     tool("key", 124, "cmd,alt"); time.sleep(2); see("other-space"); tool("key", 123, "cmd,alt"); time.sleep(2); see("back")
     if E("PINAT"):  # the first pinned tile's place in the window
-        px, py = (float(v) for v in E("PINAT").split(",")); tool("rightclick", x + px, y + py); time.sleep(1.5); see("pin-menu"); tool("text", "Unpin"); time.sleep(.5); tool("key", 36); time.sleep(2); see("unpinned")
+        px, py = (float(v) for v in E("PINAT").split(",")); tool("rightclick", x + w * px, y + h * py); time.sleep(1.5); see("pin-menu"); tool("text", "Unpin"); time.sleep(.5); tool("key", 36); time.sleep(2); see("unpinned")
     app.stop()
 def parts(app, r):
     """What Crest's own memory is made of: on the Start Page, after some use, and with two pages."""
