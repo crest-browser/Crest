@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "dragged-out-tab-stays-single",
+    "development": "library-files-tidied",
     "nightly": "reopened-tabs-no-visits"
   }
 }
