@@ -10,27 +10,42 @@ def read(app, part, done, wait=20):
     own = next((x for x in p if x["pid"] == app.pid), {"mem": 0, "cpu": 0})
     say("MEM", app=app.label, part=part, done=done, minute=round((time.time() - T0) / 60, 1), all=round(add(p, "mem")), app_mb=round(own["mem"], 1), by=group(p), pages=len(pages), processes=len(p), loaded=seen(), windows=tool("windows", app.pid), app_cpu_s=round(own["cpu"] / 1000, 1))
     return own["mem"]
-def more_spaces(app):
-    """Two more Spaces with nothing in them, beside the library's one."""
+def lived(space_id, visits, archived):
+    """History and archived tabs as years of use leave them."""
+    import random, uuid
+    r = random.Random(space_id); new = lambda: str(uuid.UUID(int=r.getrandbits(128), version=4)).upper(); words = "river stone cloud garden window letter market bridge summer paper winter candle forest engine harbor".split()
+    say_ = lambda n: " ".join(r.choice(words) for _ in range(n)); now = time.time() - 978307200
+    v = [{"id": new(), "url": f"https://site{r.randrange(400)}.example.com/{say_(3).replace(' ', '/')}/{i}?ref={r.getrandbits(80):x}", "title": say_(8).capitalize(), "firstVisitedAt": now - i * 600 - 90000, "lastVisitedAt": now - i * 600, "visitCount": 1 + i % 7} for i in range(visits)]
+    t = [{"tab": {"id": {"rawValue": new()}, "title": say_(7).capitalize(), "url": f"https://site{r.randrange(400)}.example.com/{say_(4).replace(' ', '/')}/{i}", "symbol": "globe", "faviconURL": f"https://site{r.randrange(400)}.example.com/favicon.ico", "placement": "current", "lastActivatedAt": now - i * 900, "positionModifiedAt": now - i * 900, "titleModifiedAt": now - i * 900, "keepsPageLoaded": False}, "archivedAt": now - i * 900, "reason": "closed"} for i in range(archived)]
+    return v, t
+def more_spaces(app, extra, visits=0, archived=0):
+    """More Spaces beside the library's one, each with as much history and as many archived tabs."""
     import copy, json, sqlite3, uuid
-    if not app.crest or E("SPACES", "3") == "1": return
+    if not app.crest: return
     def another(space, n):
         o = copy.deepcopy(space); o["id"] = {"rawValue": str(uuid.uuid4()).upper()}; o["profile"]["id"] = str(uuid.uuid4()).upper(); o["name"] = f"Extra {n}"
         for k in ("tabs", "folders", "splitGroups", "archivedTabs", "history"):
             if k in o: o[k] = []
-        o.pop("selectedTabID", None); return o
-    old = app.dir + "/session.sqlite"
+        return o
+    old = app.dir + "/session.sqlite"; put = lambda x: json.dumps(x, separators=(",", ":")).encode()
     if os.path.exists(old):
-        c = sqlite3.connect(old)
-        for part, data in c.execute("select part, data from checkpoint").fetchall():
-            d = json.loads(data) if data[:1] in (b"{", "{") else None
-            if d and isinstance(d.get("spaces"), list) and d["spaces"]:
-                d["spaces"] += [another(d["spaces"][0], n) for n in (1, 2)]; c.execute("update checkpoint set data=? where part=?", (json.dumps(d).encode(), part)); print("SPACES added to", part)
+        c = sqlite3.connect(old); d = json.loads(c.execute("select data from checkpoint where part='core'").fetchone()[0]); d["spaces"] += [another(d["spaces"][0], n + 1) for n in range(extra)]
+        for s in d["spaces"]:
+            v, t = lived(s["id"]["rawValue"], visits, archived); s["archivedTabs"] = t; c.execute("insert or replace into checkpoint(part, data) values(?,?)", ("history." + s["id"]["rawValue"], put(v)))
+        c.execute("update checkpoint set data=? where part='core'", (put(d),))
     else:
-        c = sqlite3.connect(app.dir + "/Library/spaces.sqlite"); key, place, uploads, data = c.execute("select key, place, uploads, data from library_entry where kind='space'").fetchone()
-        for n in (1, 2): o = another(json.loads(data), n); c.execute("insert into library_entry(kind, space, key, place, uploads, data) values('space','',?,?,?,?)", (o["id"]["rawValue"], place + n * 1048576, uploads, json.dumps(o).encode()))
-        print("SPACES added")
-    c.commit(); c.close()
+        c = sqlite3.connect(app.dir + "/Library/spaces.sqlite"); place, uploads, data = c.execute("select place, uploads, data from library_entry where kind='space'").fetchone(); spaces = [json.loads(data)]
+        row = "insert into library_entry(kind, space, key, place, uploads, data) values(?,?,?,?,?,?)"
+        for n in range(extra): o = another(spaces[0], n + 1); spaces.append(o); c.execute(row, ("space", "", o["id"]["rawValue"], place + (n + 1) * 1048576, uploads, put(o)))
+        h = sqlite3.connect(app.dir + "/Library/history.sqlite"); a = sqlite3.connect(app.dir + "/Library/archive.sqlite")
+        for s in spaces:
+            i = s["id"]["rawValue"]; v, t = lived(i, visits, archived)
+            h.executemany(row, [("visit", i, x["id"], (n + 1) * 1048576, 0, put(x)) for n, x in enumerate(v)]); a.executemany(row, [("archived_tab", i, x["tab"]["id"]["rawValue"], (n + 1) * 1048576, 0, put(x)) for n, x in enumerate(t)])
+        h.commit(); h.close(); a.commit(); a.close()
+    c.commit(); c.close(); print("SPACES", extra + 1, "visits", visits, "archived", archived, flush=True)
+def library(app):
+    """What the library on disk holds, to see that the seed was taken."""
+    print("LIBRARY", sh("bash", "-c", f"cd '{app.dir}'; ls -l . Library 2>/dev/null | awk '{{print $5, $9}}'; for f in Library/*.sqlite; do sqlite3 $f 'select kind, count(*) from library_entry group by kind' 2>/dev/null; done; sqlite3 session.sqlite 'select part, length(data) from checkpoint' 2>/dev/null | head -20"), flush=True)
 def detail(app, name):
     f = sh("sudo", "vmmap", "-summary", str(app.pid), timeout=120); i = f.find("REGION TYPE"); print("VMMAP", name, flush=True); print("\n".join(l for l in f[max(0, i - 300):].splitlines() if l.strip())[:6500], flush=True)
     h = sh("sudo", "heap", "-s", str(app.pid), timeout=180); print("HEAP", name, flush=True); print("\n".join(h.splitlines()[:75])[:7500], flush=True)
@@ -85,12 +100,13 @@ def soak(app):
         read(app, "end, 2 minutes later", 0, 120 * min(1, S + .2))
         if E("DETAIL", "1") == "1": detail(app, "end"); leaks(app)
         app.stop()
+    library(app)
     print(sh("bash", "-c", "ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | grep -iE 'crest|jetsam' | head"), flush=True)
 def run():
     subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
     say("MACHINE", os=sh("sw_vers", "-productVersion"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"))
     for a in [App(t, e, l) for l in E("LIBS", "s25").split() for e in E("ENGINES", "chromium").split() for t in E("APPS", "v0.14.0").split()]:
-        a.install(); a.prepare(); more_spaces(a) if 'spaces' in E('PARTS', 'spaces') else None; a.start(); time.sleep(30)
+        a.install(); a.prepare(); more_spaces(a, 4, 5000, 1500) if E('LIVED') else more_spaces(a, 2) if 'spaces' in E('PARTS', 'spaces') else None; a.start(); time.sleep(30)
         if a.pid: a.stop()
         a.keep(); say("VERSION", app=a.label, version=sh("defaults", "read", a.path + "/Contents/Info", "CFBundleShortVersionString"))
         try: soak(a)
