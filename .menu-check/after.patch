@@ -1,0 +1,38 @@
+diff --git a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+index d1e442c7..b397afbc 100644
+--- a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
++++ b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+@@ -356,14 +356,18 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     /// immediately when no document in the process needs the event, and
+     /// otherwise ends in `webViewDidClose` or a beforeunload panel the person
+     /// can decline. Approval leaves the page alive; the caller releases it.
+-    func prepareToClose(completion: @escaping @MainActor (Bool) -> Void) {
++    ///
++    /// A page that is `navigating` isn't woken first on iOS. It is in use
++    /// already, and waking one whose process has yet to start would start it
++    /// only to leave it.
++    func prepareToClose(navigating: Bool = false, completion: @escaping @MainActor (Bool) -> Void) {
+         guard closeCompletion == nil else {
+             completion(false)
+             return
+         }
+         closeCompletion = completion
+         #if os(iOS)
+-            wakeToClose()
++            if navigating { tryClose() } else { wakeToClose() }
+         #else
+             tryClose()
+         #endif
+diff --git a/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift b/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
+index 8498ecca..550bb41c 100644
+--- a/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
++++ b/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
+@@ -52,7 +52,7 @@ final class WebKitPageDeparture {
+         // The document answers one question for whichever navigation is latest.
+         guard !isAsking else { return }
+         isAsking = true
+-        engine.prepareToClose { [self] leaves in
++        engine.prepareToClose(navigating: true) { [self] leaves in
+             isAsking = false
+             guard let waiting else { return }
+             self.waiting = nil
