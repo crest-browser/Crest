@@ -369,6 +369,7 @@ export class BrowserWindowModel implements CardHost {
         const palette = commands.palette;
         new WindowPageMenus(opened, windowMenus, clipboard);
         const sidebarMenus = new SidebarMenus(opened, windowSidebar, windowMenus);
+        this.shareSources = new WindowShareSources(opened);
         new WindowShortcuts(
             opened,
             commands,
@@ -376,9 +377,10 @@ export class BrowserWindowModel implements CardHost {
             windowPeek,
             recentTabs,
             untrack(() => source.menuLayer),
+            windowQuestions,
+            this.shareSources,
         );
         const infoBars = new WindowInfoBars(opened);
-        this.shareSources = new WindowShareSources(opened);
         new ArchivedPageSharing(opened);
         new ProfilePlacements(opened, projection);
         // A window a page here asks for, such as a sign-in popup, opens as a

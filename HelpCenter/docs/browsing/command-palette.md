@@ -27,7 +27,7 @@ While the field is empty, the palette shows **Recent Tabs**, the tabs you used m
 
 ## Complete addresses
 
-As you type the start of a site you've typed or opened before, or one a tab shows, the palette fills in the rest of its address in gray. It completes the site name, without `www.`, and once you type a `/`, the next part of the path. **Return** opens what the field shows. Press **Tab**, **Right Arrow**, or **End** to accept the completion and keep typing, or **Escape** or **Delete** to reject it, which makes **Return** run what you typed.
+As you type the start of a site you've typed or opened before, or one a tab shows, the palette fills in the rest of its address in gray. It completes the site name, without `www.`, and once you type a `/`, the next part of the path. **Return** opens what the field shows. Press **Tab**, **Right Arrow**, or **End** to accept the completion and keep typing, or **Escape** or **Delete** to reject it, which makes **Return** run what you typed. While you edit an address in a field at the top of the window, **Escape** puts the page's address back instead, and pressing it again stops editing.
 
 ## Search a site or ask an assistant
 

@@ -25,6 +25,12 @@ extension MobileBrowserPage: BrowserPromptPresenting {
         await dialogPresenter.presentHTTPAuthentication(
             prompt: prompt, spaceName: spaceName, dismissal: dismissal)
     }
+
+    func ask(
+        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
+    ) {
+        dialogPresenter.presentFormResubmission(prompt, dismissal: dismissal, completion: reply)
+    }
 }
 
 /// Each kind of script dialog, shown as an alert over the window.

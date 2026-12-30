@@ -202,19 +202,27 @@ export class QuestionSheetModel {
 
     private holdIn(sheet: HTMLElement): () => void {
         this.sheet = sheet;
-        const active = document.activeElement;
-        this.returnsFocusTo = active instanceof HTMLElement && !sheet.contains(active) ? active : null;
         this.armsAt = performance.now() + QuestionSheetModel.armingDelay;
-        this.focusDefault();
+        this.takeFocus();
+        const undraw = this.questions.drew(this);
         const keep = (event: FocusEvent): void => this.keep(event);
         sheet.addEventListener("focusout", keep);
         return () => {
             sheet.removeEventListener("focusout", keep);
+            undraw();
             // Put away unanswered, as a question about a Space that went is: the focus it held goes back.
             const now = document.activeElement;
             if (now === null || now === document.body || sheet.contains(now)) this.giveFocusBack();
             this.sheet = null;
         };
+    }
+
+    /** Takes the keyboard from what has it, which gets it back once the sheet goes. */
+    public takeFocus(): void {
+        const active = document.activeElement;
+        if (!this.isAsked || this.sheet?.contains(active)) return;
+        this.returnsFocusTo = active instanceof HTMLElement ? active : null;
+        this.focusDefault();
     }
 
     /** Escape and Return answer as the question says; Tab and Shift-Tab go round the sheet's own controls. */

@@ -148,7 +148,8 @@ export class WindowPalette implements PaletteHost {
     /** Opens the palette on `address`, or puts away one open on a location, as Open Location does. */
     public toggleLocation(address: string | null): void {
         if (this.model && !this.opensNewTab) {
-            this.dismiss();
+            if (this.morph.edit) this.morph.edit.dismiss();
+            else this.dismiss();
             return;
         }
         this.openLocation(address);
@@ -179,6 +180,7 @@ export class WindowPalette implements PaletteHost {
         if (!space || WindowQuestions.of(this.session)?.current) return;
         const active = document.activeElement;
         if (!this.model) this.returnFocus = WindowPalette.keepsKeyboard(active) ? active : null;
+        this.morph.cancelEdit();
         this.model?.close();
         this.opensNewTab = opensNewTab;
         this.model = new PaletteInteraction(
@@ -193,6 +195,8 @@ export class WindowPalette implements PaletteHost {
             text,
             true,
         );
+        if (!opensNewTab && this.standsAtField && !this.isLocked && this.contents.tab?.surface !== TabSurface.startPage)
+            this.morph.editLocation(this.model);
         this.offerPasteboard(this.model);
     }
 
@@ -270,6 +274,7 @@ export class WindowPalette implements PaletteHost {
 
     private putAway(): boolean {
         if (!this.model) return false;
+        this.morph.endEdit();
         this.model.close();
         this.model = null;
         this.returnFocus = null;
@@ -348,7 +353,9 @@ export class WindowPalette implements PaletteHost {
     private dismissWhenLocked(): void {
         const locked = this.isLocked;
         untrack(() => {
-            if (locked && this.model && !this.opensNewTab) this.dismiss();
+            if (!locked || this.opensNewTab) return;
+            this.morph.cancelEdit();
+            this.dismiss();
         });
     }
 
@@ -360,10 +367,14 @@ export class WindowPalette implements PaletteHost {
         untrack(() => {
             const origin = this.model?.origin;
             if (
-                origin &&
-                (origin.spaceId !== spaceId || origin.tabId !== tabId || (origin.pageId && origin.pageId !== pageId))
-            )
+                !origin ||
+                origin.spaceId !== spaceId ||
+                origin.tabId !== tabId ||
+                (origin.pageId && origin.pageId !== pageId)
+            ) {
+                this.morph.cancelEdit();
                 this.dismiss();
+            }
         });
     }
 

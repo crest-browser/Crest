@@ -60,6 +60,7 @@ final class BrowserChromeState {
         set { publish(newValue, into: \.commandPaletteModeStorage, as: \.commandPaletteMode) }
     }
     @ObservationIgnored private var commandPaletteModeStorage: BrowserCommandPaletteMode?
+    let addressEdit = BrowserAddressEdit()
     /// Where the address field stands in a bar of the window.
     let addressFieldPlace = BrowserLayoutFieldPlace()
     /// Whether the palette was opened at the address field in its bar, rather
@@ -307,7 +308,7 @@ final class BrowserChromeState {
     }
 
     func dismissCommandPalette() {
-        BrowserCommandPaletteTypeahead.release()
+        BrowserCommandPaletteTypeahead.release(ignoringEdits: addressEdit.isOpening)
         commandPaletteMode = nil
     }
 

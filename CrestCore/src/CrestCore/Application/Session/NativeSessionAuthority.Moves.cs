@@ -35,6 +35,8 @@ public sealed partial class NativeSessionAuthority {
     /// `CommitAcross`.
     internal void MovingAcross(NativeSessionAuthority receiving, MoveTabToWindow intent, DateTimeOffset now, bool commits) {
         MoveSide leaving, arriving;
+        var owner = borrowedSource ?? this;
+        LentTab? lent;
         lock (Gate) {
             var (left, arrived) = Across(receiving, intent, now);
             if (!commits) return;
@@ -46,8 +48,33 @@ public sealed partial class NativeSessionAuthority {
                 leaving.Reserved.Dispose();
                 throw;
             }
+            // The save that takes the tab out of its owner's file already files it as lent.
+            lent = owner.lentTabs.GetValueOrDefault(intent.TabId);
+            owner.Lend(intent.TabId, Lending(owner, receiving, lent, intent, arrived.Next, now));
         }
-        CommitAcross(leaving, arriving);
+        try {
+            CommitAcross(leaving, arriving);
+        } catch {
+            lock (Gate) owner.Lend(intent.TabId, lent);
+            throw;
+        }
+    }
+
+    /// How `owner` lends the tab once it moved from here to `receiving`, whose
+    /// state is then `next`: null when it is back with its owner, or was first
+    /// opened in a workspace that borrows. The caller holds the gate.
+    private LentTab? Lending(NativeSessionAuthority owner, NativeSessionAuthority receiving, LentTab? lent, MoveTabToWindow intent,
+        SessionState next, DateTimeOffset now) {
+        if (ReferenceEquals(owner, receiving)) return null;
+        if (!ReferenceEquals(owner, this)) return lent is null ? null : lent with { Holder = receiving };
+        var space = next.KnownSpace(intent.SpaceId);
+        return new(receiving, space.Id, space.ProfileId, new(Unplaced(space.Tabs.Single(tab => tab.Id == intent.TabId)),
+            StoredSessionCodec.Stamp(now), ArchiveReason.Closed));
+    }
+
+    private void Lend(Guid tabId, LentTab? lent) {
+        if (lent is null) lentTabs.Remove(tabId);
+        else lentTabs[tabId] = lent;
     }
 
     /// The states that take the tab out of this workspace and into

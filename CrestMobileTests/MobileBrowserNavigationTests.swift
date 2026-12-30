@@ -358,6 +358,10 @@ private final class MediaActivityHost: WebKitPageHosting {
 
     func ask(_ asked: PermissionAsked, dismissal: BrowserPromptDismissal) {}
 
+    func ask(
+        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
+    ) {}
+
     func prepareToLoad(_ url: URL) {}
 
     func navigationRequested(to url: URL?) {}
