@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Darwin
+import ScreenCaptureKit
 // Reads what a browser and every helper it answers for has used, and drives it with real key events.
 setvbuf(stdout, nil, _IOLBF, 0)
 let a = CommandLine.arguments
@@ -31,10 +32,28 @@ func press(_ code: CGKeyCode, _ flags: CGEventFlags, _ text: String? = nil) {
         e.post(tap: .cghidEventTap); usleep(12000)
     }
 }
+/// Counts the frames in which the screen really changed, and how evenly they came.
+final class Frames: NSObject, SCStreamOutput {
+    var times: [Double] = []
+    func stream(_ stream: SCStream, didOutputSampleBuffer b: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard let info = (CMSampleBufferGetSampleAttachmentsArray(b, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first,
+              let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete, let at = info[.displayTime] as? UInt64 else { return }
+        times.append(Double(at) * Double(tb.numer) / Double(tb.denom) / 1e6)
+    }
+    static func watch(_ seconds: Double) async throws {
+        let all = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let c = SCStreamConfiguration(); c.width = 640; c.height = 400; c.minimumFrameInterval = CMTime(value: 1, timescale: 120); c.queueDepth = 8; c.showsCursor = false
+        let f = Frames(), s = SCStream(filter: SCContentFilter(display: all.displays[0], excludingWindows: []), configuration: c, delegate: nil)
+        try s.addStreamOutput(f, type: .screen, sampleHandlerQueue: DispatchQueue(label: "frames")); try await s.startCapture()
+        print("watching"); try await Task.sleep(nanoseconds: UInt64(seconds * 1e9)); try await s.stopCapture()
+        let gaps = zip(f.times.dropFirst(), f.times).map { $0 - $1 }.filter { $0 < 400 }, moving = gaps.reduce(0, +)
+        print(String(format: "{\"frames\":%d,\"moving_ms\":%.0f,\"late_ms\":%.0f,\"over25\":%d,\"over50\":%d,\"over100\":%d,\"worst\":%.0f}", f.times.count, moving, gaps.reduce(0) { $0 + max(0, $1 - 17) }, gaps.filter { $0 > 25 }.count, gaps.filter { $0 > 50 }.count, gaps.filter { $0 > 100 }.count, gaps.max() ?? 0))
+    }
+}
 // On a person's own Mac, ONLY names the one app that may receive keys and wheel turns; anything else in front stops them.
 let only = ProcessInfo.processInfo.environment["ONLY"].flatMap { pid_t($0) }
 func allowed() -> Bool { only == nil || NSWorkspace.shared.frontmostApplication?.processIdentifier == only }
-if ["key", "text", "ctrltab", "wheel", "move"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
+if ["key", "text", "ctrltab", "wheel", "move", "sweep", "click"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
 switch a[1] {
 case "procs": procs(pid_t(a[2])!)
 case "window": // window <path prefix or process id> <seconds>: the time its first real window is on screen
@@ -60,5 +79,12 @@ case "ctrltab": // a real tap: Control goes down, Tab is pressed, Control comes 
 case "text": for c in a[2] { guard allowed() else { exit(3) }; press(0, [], String(c)) }
 case "move": CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: Double(a[2])!, y: Double(a[3])!), mouseButton: .left)?.post(tap: .cghidEventTap)
 case "wheel": for _ in 0..<Int(a[2])! { CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(a[3])!, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap); usleep(16000) }
+case "sweep": // sweep x0 y0 x1 y1 steps
+    let v = a[2...5].map { Double($0)! }, n = Int(a[6])!
+    for i in 0...n { let k = Double(i) / Double(n); CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: v[0] + (v[2] - v[0]) * k, y: v[1] + (v[3] - v[1]) * k), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(16000) }
+case "click":
+    let p = CGPoint(x: Double(a[2])!, y: Double(a[3])!)
+    for t in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(60000) }
+case "frames": _ = NSApplication.shared; let gate = DispatchSemaphore(value: 0); Task.detached { do { try await Frames.watch(Double(a[2])!) } catch { print("ERROR frames", error) }; gate.signal() }; while gate.wait(timeout: .now()) != .success { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 default: break
 }

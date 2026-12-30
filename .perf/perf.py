@@ -165,6 +165,30 @@ def actions(app, r):
     act(app, r, "sidebar", 10, lambda i: (tool("key", 1, "cmd"), time.sleep(.9)))
     act(app, r, "scroll", 6, lambda i: tool("wheel", 60, -30 if i % 2 == 0 else 30))
     act(app, r, "newtab", 6, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 53), time.sleep(.6)))
+def smooth(name, app, r, seconds, one, times):
+    """The frames the screen drew while `one` ran, without a sample beside it."""
+    p = subprocess.Popen([TOOL, "frames", str(seconds)], stdout=subprocess.PIPE, text=True); p.stdout.readline(); time.sleep(.3); [one(i) for i in range(times)]
+    try: out = p.communicate(timeout=30)[0].strip()
+    except subprocess.TimeoutExpired: p.kill(); out = "none"
+    say("FRAMES", app=app.label, round=r, act=name, times=times, drew=json.loads(out) if out.startswith("{") else out[:200])
+def still(app, r):
+    """Crest with no page open: only the Start Page. Every step a person feels, its cost on the main thread and the frames drawn."""
+    app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    time.sleep(max(0, 20 - wait)); app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .6); time.sleep(10); shot(f"still-{r}-" + app.name); measure(app, "start page", 30)
+    row = x + 110; letters = "river stone cloud"
+    def palette(i): tool("key", 17, "cmd"); time.sleep(1)
+    def leave(i): tool("key", 53); time.sleep(.8)
+    def word(i): tool("text", letters)
+    def menu(i): tool("click", x + 0 + [62, 110, 150, 195][i % 4], 12); time.sleep(.7); tool("key", 53); time.sleep(.4)
+    acts = [("palette", lambda i: (palette(i), leave(i)), 5, 10.5), ("space", lambda i: (tool("key", 124 if i < 4 else 123, "cmd,alt"), time.sleep(1)), 8, 9.5), ("sidebar", lambda i: (tool("key", 1, "cmd"), time.sleep(.9)), 8, 9), ("hover", lambda i: tool("sweep", row, y + 150, row, y + h - 60, 60) if i % 2 == 0 else tool("sweep", row, y + h - 60, row, y + 150, 60), 4, 5.5),
+            ("sidebarscroll", lambda i: tool("wheel", 60, -30 if i % 2 == 0 else 30), 4, 5.5)]
+    for name, one, times, seconds in acts:
+        if name == "sidebarscroll": tool("move", row, y + h * .5); time.sleep(.5)
+        smooth(name, app, r, seconds, one, times); time.sleep(1.5); act(app, r, name, times, one); time.sleep(1)
+        if r == 0: shot(f"{name}-" + app.name)
+    tool("move", x + w * .6, y + h * .6); palette(0); smooth("typing", app, r, 4, word, 1); shot(f"typed-{r}-" + app.name); leave(0); leave(0); palette(0)
+    act(app, r, "typing", 1, word); leave(0); leave(0); act(app, r, "menu", 8, menu); leave(0); measure(app, "start page later", 20); app.stop()
 def session(app, r):
     """An ordinary day: start, open tabs, move about, quit, start again. What does the second start bring back?"""
     n = int(E("TABS", "20")); app.renew(); wait = app.start()
@@ -201,7 +225,7 @@ def main():
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
                 if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
-                try: bench(a, r, t) if t else (session if mode == "session" else resources)(a, r)
+                try: bench(a, r, t) if t else {"session": session, "still": still}.get(mode, resources)(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
 main()
