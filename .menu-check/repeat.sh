@@ -26,5 +26,4 @@ for n,t in enumerate(c["threads"]):
   else:
     for f in fr[:9]: print("  ",im[f["imageIndex"]].get("name"),f.get("symbol"))'; done
 for f in class*.log; do grep -q "freed pointer" $f && grep -n -B14 "freed pointer" $f | cut -c1-260; done
-for f in class*.log; do grep -h "LEAK\|TASKFREE" $f | cut -c1-3000 | head -3; done
 exit 0

@@ -20,11 +20,13 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
         include:
+          - version: before
+            ref: claude/project-thread-s7qdwk
           - version: after
-            ref: 96d702d7911e4feddcdab316acdc7e8d0eb74c0e
+            ref: claude/project-thread-s7qdwk
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -38,8 +40,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/after.patch
+      - run: git apply ".menu-check/${{ matrix.version }}.patch"
       - uses: ./.github/actions/prepare-apple-build
       - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
       - run: mise run --skip-tools package:mac-core
@@ -65,9 +66,9 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
-        version: [after]
+        version: [before, after]
     env:
       VERSION: ${{ matrix.version }}
       PART:
@@ -87,11 +88,13 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
         include:
+          - version: before
+            ref: claude/project-thread-s7qdwk
           - version: after
-            ref: 96d702d7911e4feddcdab316acdc7e8d0eb74c0e
+            ref: claude/project-thread-s7qdwk
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -105,8 +108,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/after.patch
+      - run: git apply ".menu-check/${{ matrix.version }}.patch"
       - uses: ./.github/actions/prepare-apple-build
       - name: Build
         timeout-minutes: 55
@@ -129,9 +131,9 @@ jobs:
     timeout-minutes: 80
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
-        version: [after]
+        version: [before, after]
     env:
       VERSION: ${{ matrix.version }}
     steps:
@@ -142,21 +144,3 @@ jobs:
         with: { name: "ios-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
       - run: bash .menu-check/ios.sh
         timeout-minutes: 55
-  repeat:
-    name: repeat ${{ matrix.n }}
-    if: inputs.only != 'mac'
-    runs-on: blacksmith-6vcpu-macos-27
-    continue-on-error: true
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix: { n: [1, 2] }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: 96d702d7911e4feddcdab316acdc7e8d0eb74c0e, persist-credentials: false }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
-      - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && git apply .menu-check/after.patch
-      - uses: ./.github/actions/prepare-apple-build
-      - run: bash .menu-check/repeat.sh
-        timeout-minutes: 45
