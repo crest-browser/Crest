@@ -52,7 +52,7 @@ final class WebKitPageDeparture {
         // The document answers one question for whichever navigation is latest.
         guard !isAsking else { return }
         isAsking = true
-        engine.prepareToClose { [self] leaves in
+        engine.prepareToClose(navigating: true) { [self] leaves in
             isAsking = false
             guard let waiting else { return }
             self.waiting = nil

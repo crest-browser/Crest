@@ -356,14 +356,18 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// immediately when no document in the process needs the event, and
     /// otherwise ends in `webViewDidClose` or a beforeunload panel the person
     /// can decline. Approval leaves the page alive; the caller releases it.
-    func prepareToClose(completion: @escaping @MainActor (Bool) -> Void) {
+    ///
+    /// A page that is `navigating` isn't woken first on iOS. It is in use
+    /// already, and waking one whose process has yet to start would start it
+    /// only to leave it.
+    func prepareToClose(navigating: Bool = false, completion: @escaping @MainActor (Bool) -> Void) {
         guard closeCompletion == nil else {
             completion(false)
             return
         }
         closeCompletion = completion
         #if os(iOS)
-            wakeToClose()
+            if navigating { tryClose() } else { wakeToClose() }
         #else
             tryClose()
         #endif
