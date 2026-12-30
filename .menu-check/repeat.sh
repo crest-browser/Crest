@@ -15,14 +15,15 @@ go() { # name iterations only
   grep -B3 "Restarting after" "$1.log" | grep "^Test Case.*started" | sort | uniq -c
   grep -E "error:" "$1.log" | sort | uniq -c | cut -c1-300 | head -20
 }
-go alone 150 "$C/testAPictureIsAFileOnlyWhileItsTabIsOpenInAnUnprotectedStandardSpace"
-go class 100 "$C"
-go suite 8 CrestMobileTests
-echo CRASHES; ls ~/Library/Logs/DiagnosticReports | head -40
-f=$(ls -t ~/Library/Logs/DiagnosticReports/Crest*.ips 2>/dev/null | head -1)
-[ -n "$f" ] && tail -n +2 "$f" | python3 -c 'import json,sys
+for n in 1 2 3 4 5 6 7 8 9 10; do go "class$n" 60 "$C"; done 2>&1 | grep -v ProcessSuspension
+echo CRASHES
+for f in $(ls ~/Library/Logs/DiagnosticReports/Crest*.ips 2>/dev/null | head -4); do echo "--- $f"; tail -n +2 "$f" | python3 -c 'import json,sys
 c=json.load(sys.stdin); im=c["usedImages"]; print(c.get("exception"),c.get("asi"))
-for t in c["threads"]:
+for n,t in enumerate(c["threads"]):
+  fr=t["frames"]; print("thread",n,t.get("name"),t.get("queue"),"TRIGGERED" if t.get("triggered") else "")
   if t.get("triggered"):
-    for f in t["frames"][:60]: print(im[f["imageIndex"]].get("name"),f.get("symbol"),f.get("symbolLocation"),f.get("sourceFile"),f.get("sourceLine"))'
+    for f in fr[:12]+[None]+fr[-45:]: print("  ..." if f is None else "  %s %s %s"%(im[f["imageIndex"]].get("name"),f.get("symbol"),f.get("symbolLocation")))
+  else:
+    for f in fr[:9]: print("  ",im[f["imageIndex"]].get("name"),f.get("symbol"))'; done
+for f in class*.log; do grep -q "freed pointer" $f && grep -n -B14 "freed pointer" $f | cut -c1-260; done
 exit 0

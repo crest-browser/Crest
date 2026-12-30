@@ -1,13 +1,18 @@
-top() { read -r x y w h <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {position, size} of window 1" | tr -d ',')"; ./pointer click $((x + w * 35 / 100)) $((y + 18)); sleep 2; }
-at() { read -r x y w h <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {position, size} of window 1" | tr -d ',')"; ./pointer click $((x + w * 65 / 100)) $((y + h * $1 / 100)); sleep 1; }
-site() { echo "$*" > /tmp/menu/site; sleep 1; }
-enter() { key 'keystroke "l" using command down'; sleep 1; key "keystroke \"http://$1\""; sleep 1; key 'key code 36'; sleep 5; }
-open_page() { site "mark $VERSION $1"; key 'keystroke "t" using command down'; sleep 3; key "keystroke \"http://${2:-127.0.0.1:8810/leave}\""; sleep 1; key 'key code 36'; sleep 5; }
-typed() { at 30; key 'keystroke "ab"'; sleep 1; site "typed $VERSION $1"; }
-asked() { shot "$1"; ./ax "$pid" find "Leave Page" | grep -q . && site "ASKED $1" || site "NOT ASKED $1"; }
-stay() { click "Stay on Page"; shot "$1-stay"; site "stayed $1"; }
-leave() { asked "$1-again"; click "Leave Page"; sleep 3; asked "$1-left"; }
-both() { asked "$1"; stay "$1"; eval "$2"; leave "$1"; }
-launch u
-open_page first-click; typed first-click; top; shot first-click-open; at 72; sleep 3; both first-click "top; at 72; sleep 3"
-click "leave"; shot end
+front() { read -r x y w h <<< "$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {position, size} of window 1" | tr -d ',')"; }
+at() { front; ./pointer "${3:-click}" $((x + w * $1 / 100)) $((y + h * $2 / 100)); sleep 2; }
+windows() { echo "WINDOWS $VERSION $1"; osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {name, size} of windows"; }
+look() { windows "$1"; shot "$1"; state "$1"; }
+address() { key "keystroke \"http://127.0.0.1:8810$1\""; sleep 1; key 'key code 36'; sleep 5; }
+quick() { key 'keystroke "n" using {command down, option down, shift down}'; sleep 4; [ -n "${1:-}" ] && address "$1"; }
+tab() { key 'keystroke "t" using command down'; sleep 3; address "$1"; }
+W() { key 'keystroke "w" using command down'; sleep 3; }
+archive() { ./ax "$pid" bar | grep -i archive | head -3; for m in "View" "Library" "History" "Window" "Go"; do ./ax "$pid" press "$m > Show Archive" | grep pressed && break; done; sleep 3; look "$1"; }
+SHOWCASE=1
+launch close; quick /green; look close-open; W; look close-closed; archive close-archive
+launch keep; quick /green; key 'keystroke "o" using command down'; sleep 4; look keep-kept
+launch empty; quick; look empty-open; W; look empty-closed; quick; key 'key code 53'; sleep 2; key 'keystroke "o" using command down'; sleep 3; look empty-kept
+launch popup; tab /links; at 65 65; sleep 3; look popup-open; at 50 60; sleep 3; look popup-self-closed
+launch peek; tab /links; at 65 20 peek; sleep 3; look peek-open; key 'key code 53'; sleep 3; look peek-closed; at 65 45 peek; sleep 3; look peek-again; key 'keystroke "o" using command down'; sleep 4; look peek-kept
+launch over; tab /links; at 65 20 peek; sleep 3; W; look over-first-close; W; look over-second-close
+launch alone; quick /links; ./ax "$pid" press "Window > Personal" >/dev/null; windows alone; at 50 30 right; sleep 1; menu alone; row "Open Link in New Quick Window"; sleep 3; look alone-beside
+key 'key code 53'; launch nomain; W; W; W; windows nomain-closed; quick /links; look nomain-quick; at 50 30 right; sleep 1; row "Open Link in New Quick Window"; sleep 4; look nomain-second; key 'keystroke "o" using command down'; sleep 5; look nomain-kept

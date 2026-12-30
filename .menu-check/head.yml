@@ -23,12 +23,15 @@ jobs:
         include:
           - { version: before, ref: 3bc4e19c245af91eaf9f1cb948e22c8b972e0c8a }
           - { version: after, ref: claude/project-thread-s7qdwk }
+          - { version: timer, ref: claude/project-thread-s7qdwk }
+          - { version: later, ref: claude/project-thread-s7qdwk }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ matrix.ref }}", persist-credentials: false }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
+      - run: if [ -f ".menu-check/variants/${{ matrix.version }}.patch" ]; then git apply ".menu-check/variants/${{ matrix.version }}.patch"; fi
       - uses: ./.github/actions/prepare-apple-build
       - run: bash .menu-check/repeat.sh
         timeout-minutes: 45
