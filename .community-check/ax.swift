@@ -13,6 +13,8 @@ func frame(_ e: AXUIElement) -> CGRect {
     return CGRect(origin: p, size: s)
 }
 switch a[2] {
+case "focus": // where the keyboard is: role|name|text|what is selected
+    if let v = get(app, "AXFocusedUIElement") { let e = v as! AXUIElement; print([str(e, "AXRole"), str(e, "AXIdentifier") + str(e, "AXDescription"), str(e, "AXValue"), str(e, "AXSelectedText")].joined(separator: "|")) } else { print("nothing") }
 case "trusted": print(AXIsProcessTrusted())
 case "dump": walk(app, 0) { e, d in let t = [str(e, "AXRole"), str(e, "AXIdentifier"), str(e, "AXDescription"), str(e, "AXTitle")]; if t[1...].contains(where: { !$0.isEmpty }) { print(String(repeating: " ", count: d), t.joined(separator: "|"), frame(e)) } }
 case "find": walk(app, 0) { e, _ in if [str(e, "AXIdentifier"), str(e, "AXDescription"), str(e, "AXTitle"), str(e, "AXRole") == "AXStaticText" ? str(e, "AXValue") : ""].contains(a[3]) { let f = frame(e); print(f.midX, f.midY) } }
