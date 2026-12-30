@@ -14,5 +14,5 @@ echo "HISTORY $(command_ "Show History")"; sleep 3; shot 14-history; key 'key co
 to "view-source:http://127.0.0.1:8810/white"; say "4 source shown before quitting" 15-before-quit
 launch source2; sleep 5; say "4 after a restart" 15-after-restart
 open -a "$app" "http://127.0.0.1:8810/green"; sleep 8; say "5 a link from another app" 16-outside
-echo "QUICK $(command_ "New Quick Window")"; sleep 5; shot 16-quick-empty; ./pointer windows | awk -v p=$pid '$2==p' | grep ' 0 {'
+p=$(./ax "$pid" find "green page" | tail -1); echo "heading at $p"; [ -n "$p" ] && source_ "$p"; say "5 View Page Source in the Quick Window" 16-outside-source; screencapture -x out/16-whole.png
 kill $pid; ls out; exit 0
