@@ -124,6 +124,17 @@ launch numbers; settings; click "Shortcuts"; sleep 2; ./pointer click 1100 173; 
 launch rows; page1; rclick "Page a2"; menu tab; shot tab-menu; key 'key code 53'; rclick "Build the Browser"; menu folder; shot folder-menu; key 'key code 53'; at=$(./ax "$pid" find "Page a2" | tail -1); ./pointer right $at; sleep 2; menu pagebody; key 'key code 53'
 click "Site Controls"; sleep 2; state controls; shot controls; key 'key code 53'; key 'keystroke "t" using command down'; sleep 2; key 'keystroke ">"'; sleep 2; state commands; shot commands
 ;;
+h*)
+# The About step again and again. When the page doesn't open or the state takes
+# longer than a minute, say what the screen, Crest and the tool were doing.
+export SHOWCASE=1
+look() { echo "LOOK $1"; osascript -e 'tell application "System Events" to get name of first process whose frontmost is true'; shot "look-$1"; sample "$pid" 3 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -60; ps -A -o pid,etime,%cpu,command | grep -E "ax |osascript|SecurityAgent|UserNotif|loginwindow" | grep -v grep; }
+for n in $(seq 10); do launch cmd; page1; out=$(./ax "$pid" find "Next page" | head -1); [ -z "$out" ] && look "nopage-$n"
+  front; sleep 1; ./ax "$pid" press "Crest > About Crest"; sleep 4; kill -0 "$pid" || echo "CRASHED about"
+  s=$SECONDS; ./ax "$pid" state > state.txt & tool=$!; for w in $(seq 120); do kill -0 $tool 2>/dev/null || break; sleep .5; done
+  if kill -0 $tool 2>/dev/null; then echo "HUNG $n"; look "hung-$n"; sample $tool 3 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -40; wc -l state.txt; tail -5 state.txt; kill $tool; else echo "ROUND $n $VERSION: $((SECONDS-s)) s, $(wc -l < state.txt) lines, page $([ -n "$out" ] && echo open || echo missing), about $(grep -c 'Version 0.14' state.txt)"; fi
+done
+;;
 k*)
 export SHOWCASE=1
 launch list; page1; front; ./ax "$pid" bar | grep "^  \[on \] [^>]" | sed -E 's/^  \[on \] (.*) \| [^|]*$/\1/' | grep -vE "Quit|^Edit > (Emoji|Start Dict|AutoFill|Substit|Transf|Speech|Spelling)|^Window > (Move|Fill|Center|Full|Zoom|Minimize|Bring|Remove)|^Help|^Crest > (Hide|Show All)" | sort -u > items.txt

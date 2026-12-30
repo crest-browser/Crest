@@ -461,7 +461,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 7
+      max-parallel: 12
       matrix:
         version: [before, after]
         part: ${{ fromJSON(inputs.parts) }}
