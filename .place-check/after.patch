@@ -1,0 +1,83 @@
+diff --git a/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift b/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift
+index f5ad717eb..a902e2c06 100644
+--- a/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift
++++ b/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift
+@@ -16,6 +16,12 @@ final class BrowserLayoutFieldPlace {
+         let edge: LayoutEdge
+     }
+ 
++    /// A field a bar shows, and where it stands.
++    private struct Field {
++        let id: UUID
++        let place: Place
++    }
++
+     // MARK: - Variables
+ 
+     /// The field's place, nil until a bar shows one. It stays where the last
+@@ -26,30 +32,38 @@ final class BrowserLayoutFieldPlace {
+         set { publish(newValue, into: \.placeStorage, as: \.place) }
+     }
+     @ObservationIgnored private var placeStorage: Place?
+-    /// The field that stands there, or nil while no bar shows one. One going
+-    /// away as another arrives, as a field moved between bars does, leaves
+-    /// the other's place alone.
+-    private var field: UUID?
++    /// The fields the bars show, the newest last, whose place is the
++    /// window's. Two are shown while a field moves between bars, and the one
++    /// going away may still move after the other has arrived.
++    private var fields: [Field] = []
+ 
+     // MARK: - Actions - Presentation
+ 
+     /// Whether the whole field is on screen in a window of `size`, as one in
+     /// a bar that hides past its edge is not.
+     func isInView(of size: CGSize) -> Bool {
+-        guard field != nil, let place else { return false }
++        guard !fields.isEmpty, let place else { return false }
+         return CGRect(origin: .zero, size: size).insetBy(dx: -1, dy: -1).contains(place.frame)
+     }
+ 
+     // MARK: - Mutators
+ 
+-    func stand(_ field: UUID, at frame: CGRect, along edge: LayoutEdge) {
+-        self.field = field
+-        place = Place(frame: frame, edge: edge)
++    func stand(_ id: UUID, at frame: CGRect, along edge: LayoutEdge) {
++        FieldNote.write("stand \(id.uuidString.prefix(4)) \(edge) \(frame)")
++        defer { FieldNote.write("  place \(String(describing: place))") }
++        let field = Field(id: id, place: Place(frame: frame, edge: edge))
++        if let index = fields.firstIndex(where: { $0.id == id }) {
++            fields[index] = field
++        } else {
++            fields.append(field)
++        }
++        place = fields.last?.place
+     }
+ 
+-    func leave(_ field: UUID) {
+-        guard self.field == field else { return }
+-        self.field = nil
++    func leave(_ id: UUID) {
++        FieldNote.write("leave \(id.uuidString.prefix(4))")
++        fields.removeAll { $0.id == id }
++        if let newest = fields.last { place = newest.place }
+     }
+ }
+ 
+@@ -78,3 +92,15 @@ struct BrowserLayoutFieldPlacing: ViewModifier {
+             .onDisappear { place?.leave(identity) }
+     }
+ }
++
++/// Test only: writes what a field says.
++enum FieldNote {
++    static func write(_ line: String) {
++        let url = URL(fileURLWithPath: "/tmp/field-notes.log")
++        if !FileManager.default.fileExists(atPath: url.path) { try? Data().write(to: url) }
++        guard let file = try? FileHandle(forWritingTo: url) else { return }
++        _ = try? file.seekToEnd()
++        try? file.write(contentsOf: Data("\(Date().timeIntervalSince1970) \(line)\n".utf8))
++        try? file.close()
++    }
++}

@@ -1,0 +1,35 @@
+diff --git a/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift b/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift
+index f5ad717eb..cae0dc2c5 100644
+--- a/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift
++++ b/CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift
+@@ -43,11 +43,14 @@ final class BrowserLayoutFieldPlace {
+     // MARK: - Mutators
+ 
+     func stand(_ field: UUID, at frame: CGRect, along edge: LayoutEdge) {
++        FieldNote.write("stand \(field.uuidString.prefix(4)) \(edge) \(frame)")
++        defer { FieldNote.write("  place \(String(describing: place))") }
+         self.field = field
+         place = Place(frame: frame, edge: edge)
+     }
+ 
+     func leave(_ field: UUID) {
++        FieldNote.write("leave \(field.uuidString.prefix(4))")
+         guard self.field == field else { return }
+         self.field = nil
+     }
+@@ -78,3 +81,15 @@ struct BrowserLayoutFieldPlacing: ViewModifier {
+             .onDisappear { place?.leave(identity) }
+     }
+ }
++
++/// Test only: writes what a field says.
++enum FieldNote {
++    static func write(_ line: String) {
++        let url = URL(fileURLWithPath: "/tmp/field-notes.log")
++        if !FileManager.default.fileExists(atPath: url.path) { try? Data().write(to: url) }
++        guard let file = try? FileHandle(forWritingTo: url) else { return }
++        _ = try? file.seekToEnd()
++        try? file.write(contentsOf: Data("\(Date().timeIntervalSince1970) \(line)\n".utf8))
++        try? file.close()
++    }
++}
