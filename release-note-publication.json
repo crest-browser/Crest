@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "channels": {
-    "stable": "content-rules-memory",
+    "stable": "open-location-at-moved-address",
     "development": "reload-again-while-asking",
     "nightly": "reopened-tabs-no-visits"
   }

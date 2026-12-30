@@ -6,6 +6,63 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.14.118</title>
+            <pubDate>Wed, 30 Dec 2026 16:35:09 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:version>2187</sparkle:version>
+            <sparkle:shortVersionString>0.14.118</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+This release fixes lost tabs on the Mac. A tab you dragged into its own window was gone when you closed that window or quit Crest. An open tab now goes to the Archive, and a saved or pinned tab goes back to its place. You can also edit an address right in the top bar, keep a Peek for later in a background tab and change the address a saved tab returns to, and your windows reopen where you left them.
+
+### Added
+
+- Edit Tab has Edit URL, so you can type the address a pinned or saved tab returns to. Use it for pages that redirect as soon as they open, such as a link that starts a new meeting. Thanks to Dmitriy Markovskiy (@Markovskiy).
+- Peek's Open In follows the same click as a link: with your new-tab key or the middle button it keeps the page in a background tab when links would open there, and says Open in Background while the key is held. Thanks to Jacob Kjellerstedt (@kjellerstedt).
+- Choose whether Crest opens What's New after an update, with Open What's New after an update in Settings › About. It is on until you turn it off.
+
+### Changed
+
+- Edit addresses directly in the top bar, with suggestions below. Choose Centered or Left in the Layout Builder. Thanks to Alex Bondarevskyi (@Alex-Bond).
+- The Space switcher uses its whole width, so more Spaces fit. When some still don't, its ends fade where you can scroll to more, in place of the arrows.
+- Scroll through the Space switcher with a mouse wheel when some Spaces don't fit.
+- The reload arrow spins once for quick reloads and smoothly turns into a stop button for longer ones. Thanks to Alex Bondarevskyi (@Alex-Bond).
+- While an extension's side panel is open, the extension's menu offers Close Side Panel.
+- Crest tidies its library files sooner after you remove something.
+
+### Fixed
+
+- A tab you drag out into its own window is no longer lost when you close that window or Crest quits. An open tab goes to its Space's Archive, and a saved or pinned tab goes back to its folder and place.
+- On macOS 26 or later, the first click on a page reaches it while you edit the address in a bar at the top or bottom, or in a Quick Window.
+- Open Location opens at the address in the bar right after you change the layout, not in the middle of the window.
+- With iCloud sync on, a tab you drag out into its own window no longer appears in the sidebar a second time.
+- Reloading a page that came from a form, such as an order or a message, asks before it sends the form again.
+- When you stay on a page instead of going to another one, the address and the tab name the page you see.
+- After you quit and reopen Crest, browser windows return to their previous positions across displays. Thanks to Alex Bondarevskyi (@Alex-Bond).
+- Clicking Crest in the Dock brings your windows forward together, keeping the one you were using on top. Thanks to Alex Bondarevskyi (@Alex-Bond).
+- On a Mac that was never asked whether Crest may show notifications, an extension's first notification now has macOS ask you, instead of every one being dropped. Thanks to Tanner Wuster (@tannerwuster).
+- A notification from an extension shows the extension's name instead of its ID.
+- JioHotstar opens in WebKit, where its videos play, instead of saying your browser isn't supported. If you chose Chromium for it, remove its rule in Settings, under Engines. Thanks to Govardhan Damam (@Govardhandamam).
+- Agents see all of a page that groups its content in wrappers without a box of their own, such as GitHub's new issue form, when they read it as an outline. Thanks to Josue A. Mendives (@JosueM1109).
+- The page keeps its rounded corners and border while you swipe between Spaces, and the pages move beneath them.
+- A dark page in Peek no longer shows a pale line around its rounded corners, and the shade behind Peek follows them.
+
+### Upgrading
+
+- Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later.
+
+---
+
+Stable releases are signed, notarized, and ready for everyday use.
+
+[Release notes](https://crestbrowser.com/releases/mac/stable/0.14.118/) · [View all changes](https://github.com/crest-browser/Crest/compare/7ab7da85ca7ec0dcce7c61f73aa351bf7eda60a3...0fe91d800c63cbba982e6af55afd343b44869b7e) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/v0.14.118/Installer-Crest-0.14.118.dmg)
+
+[Browse Stable releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Afalse)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/v0.14.118/Installer-Crest-0.14.118.dmg" length="446249901" type="application/octet-stream" sparkle:edSignature="Z5s0G8DLyMrT7GlIm7w9ptu5+jYlIhKthGtBJ2D3tQAO0i4g0mNa1OInk8Tc2Ew55a9PxjRJj+d60ujZZSjrDw=="/>
+        </item>
+        <item>
             <title>0.14.75</title>
             <pubDate>Wed, 30 Dec 2026 03:34:54 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1436,6 +1493,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: CsoDWRtsu40v1CHTYFkRLSk8XlFn+es6Mmafj5bvl+wyFfdT8ntzD4aLs9gZnfUpmLkKRgBlg2xOKK2R8j8hCQ==
-length: 137166
+edSignature: 3ZIsNuuVt2xLrhQIblq0Y4WJJJt3a7JgWpJRh5HEkj52FGcwoNqfb5dg+6svCS6ivdstqh1MGdtcwoz/g3PjBw==
+length: 142386
 -->
