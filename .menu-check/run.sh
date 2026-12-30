@@ -2,7 +2,7 @@ set -uo pipefail
 here="$PWD/.menu-check"; cd "$RUNNER_TEMP"; sw_vers; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
 swiftc -swift-version 5 -o probe "$here/probe.swift" 2>&1 | grep error; swiftc -o pointer "$here/pointer.swift"
 python3 "$here/site.py" & site=$!; sleep 1
-timeout 200 ./probe 2>/dev/null || gtimeout 200 ./probe || true
+./probe 2>/dev/null & p=$!; for i in $(seq 150); do kill -0 $p 2>/dev/null || break; sleep 1; done; kill $p 2>/dev/null
 shot() { screencapture -x "$1.png"; sips -Z 1300 -s format jpeg -s formatOptions 60 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $(sw_vers -productVersion)-$1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
 key() { osascript -e 'tell application "Safari" to activate' -e "tell application \"System Events\" to $1"; }
 osascript -e 'tell application "System Events" to get name of first process' || true
