@@ -1,17 +1,16 @@
 import Foundation
 
-/// One walk of a workspace in the read model supplies both runtime
-/// reconciliation and archive retention. The platform still controls how pages
-/// are released and presented.
+/// What one walk of a workspace in the read model says of the resident pages:
+/// which tabs' pages go, and what the rest show. The platform still controls
+/// how pages are released and presented.
 @MainActor
 struct BrowserPageReconciliation {
     // MARK: - Variables
 
-    let validAssignments: Set<BrowserTabRuntimeAssignment>
     let invalidTabIDs: Set<UUID>
-    let tabIDsToArchive: Set<UUID>
+    /// Those among them whose tab is in its Space's archive now.
+    let archivedTabIDs: Set<UUID>
     let navigationContexts: [(page: BrowserPlatformPage, tab: BrowserPageTab)]
-    let retainedTabIDsByProfileID: [UUID: Set<UUID>]
 
     // MARK: - Initializers
 
@@ -24,7 +23,6 @@ struct BrowserPageReconciliation {
     ) {
         var tabsByID: [UUID: (tab: TabStateModel, assignment: BrowserTabRuntimeAssignment)] = [:]
         var archivedAssignments: [UUID: BrowserSpaceRuntimeAssignment] = [:]
-        var keptTabIDsByProfileID: [UUID: Set<UUID>] = [:]
         for space in workspace?.spaces.models ?? [] {
             let spaceAssignment = BrowserSpaceRuntimeAssignment(space: space)
             for tab in space.tabs.models {
@@ -33,17 +31,13 @@ struct BrowserPageReconciliation {
                 precondition(tabsByID[tab.id] == nil)
                 tabsByID[tab.id] = (tab, assignment)
             }
-            for archived in space.archive.entries {
-                precondition(archivedAssignments[archived.tab.id] == nil)
-                archivedAssignments[archived.tab.id] = spaceAssignment
+            for entry in space.archive.entries {
+                precondition(archivedAssignments[entry.tab.id] == nil)
+                archivedAssignments[entry.tab.id] = spaceAssignment
             }
-            keptTabIDsByProfileID[space.profileID, default: []].formUnion(space.tabIDs)
         }
-        validAssignments = Set(tabsByID.values.map(\.assignment))
-        retainedTabIDsByProfileID = keptTabIDsByProfileID
-
         var invalid: Set<UUID> = []
-        var toArchive: Set<UUID> = []
+        var archived: Set<UUID> = []
         var contexts: [(page: BrowserPlatformPage, tab: BrowserPageTab)] = []
         for (tabID, page) in residentPages {
             // A pinned tab a group shares keeps the page it opened in any
@@ -61,11 +55,11 @@ struct BrowserPageReconciliation {
                 assignment.spaceID == page.spaceID,
                 assignment.profileID == page.profileID
             {
-                toArchive.insert(tabID)
+                archived.insert(tabID)
             }
         }
         invalidTabIDs = invalid
-        tabIDsToArchive = toArchive
+        archivedTabIDs = archived
         navigationContexts = contexts
     }
 }

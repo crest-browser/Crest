@@ -100,23 +100,16 @@ final class EnginePage: BrowserFindExecuting {
 
     // MARK: - Actions - History
 
-    /// The page's history as the engine keeps it, to restore later on the same
-    /// engine; nil when it has none, as before its engine starts.
-    func savedHistory() -> Data? {
-        guard pages.isReady, let version = historyVersion(),
-            let state = pages.request(SaveInteractionState(pageID: id)).state
-        else { return nil }
-        return BrowserEngineInteractionState(engine: historyFamily, version: version, payload: state).encoded()
-    }
-
-    /// Restores history `savedHistory()` kept, in place of the page's first
-    /// load of `url`; false when it belongs to another engine, or to another
-    /// version of one that reads back only its own, or the engine refused it.
-    func restoreHistory(_ saved: Data, expecting url: URL) -> Bool {
-        guard let version = historyVersion(),
-            let payload = BrowserEngineInteractionState.payload(saved, engine: historyFamily, version: version)
-        else { return false }
-        return pages.request(RestoreInteractionState(pageID: id, state: payload, expectedURL: url.absoluteString))
+    /// The page's history as the engine hands it to the core when it closes the
+    /// page, to bring the page back later: WebKit's names the system build that
+    /// wrote it, and an engine the core runs directly reads back its own as it
+    /// is. Nil when the page has none, as before its engine starts.
+    func closingState() -> Data? {
+        guard pages.isReady, let state = pages.request(SaveInteractionState(pageID: id)).state else { return nil }
+        guard historyFamily == .webKit else { return state }
+        return historyVersion().flatMap {
+            BrowserEngineInteractionState(engine: historyFamily, version: $0, payload: state).encoded()
+        }
     }
 
     // MARK: - Actions - Find

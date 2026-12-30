@@ -119,9 +119,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         filters = new(configuration.StorageDirectory, configuration.Platform, configuration.Languages, () => device.FilterChoices,
             Announce, clock, configuration.FilterResourcesUrl);
         engines.Prefer(device.DefaultEngine);
-        // Where the platform still opens and releases its tabs' pages itself, it keeps their histories too.
-        if (configuration.Platform.Tabs.ManagesTabPageResidency && configuration.StorageDirectory is { } histories)
-            tabHistories = new(histories);
+        if (configuration.StorageDirectory is { } histories) tabHistories = new(histories);
         pages = new(device, engines, clock, ids, tabHistories);
         mediaSessions = new(device, pages);
         prompts = new(device, pages);
@@ -264,6 +262,14 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     #endregion
 
     #region Actions - Lifetime
+
+    /// Writes the tabs' histories not on disk yet and waits for them, and
+    /// answers whether each reached it, which none does where the core keeps
+    /// nothing on disk. The caller holds no lock.
+    internal bool FinishTabHistories() {
+        lock (gate) pages.Histories?.Save(pages.All);
+        return pages.Histories?.Finish() ?? false;
+    }
 
     /// Stages and saves any accepted revision still pending and closes the
     /// session file, writes the tabs' histories not on disk yet, then waits

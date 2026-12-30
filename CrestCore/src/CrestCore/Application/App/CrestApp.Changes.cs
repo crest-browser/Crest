@@ -125,9 +125,13 @@ public sealed partial class CrestApp {
 
     /// Lets go of the pages `putAway` names, on a device whose core releases
     /// its tabs' pages itself, and announces what that changed. Elsewhere the
-    /// platform's own pages follow the change.
+    /// platform's own pages follow the change, and the core only forgets what
+    /// a tab that starts over kept.
     internal void ReleasePages(TabPagePutAway putAway) {
-        if (!device.Platform.Tabs.ManagesTabPageResidency) return;
+        if (!device.Platform.Tabs.ManagesTabPageResidency) {
+            if (!putAway.KeepsState) pages.StartOver(putAway);
+            return;
+        }
         var changes = new ChangeFeed();
         pages.PutAway(putAway, new CoreTurn(this, changes));
         foreach (var released in changes.Published) Announce(released);

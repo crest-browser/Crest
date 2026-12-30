@@ -64,13 +64,10 @@ extension BrowserStore {
     /// it, such as `ClearedTabsGone` once nothing is left to bring back.
     @discardableResult
     func restoreClearedTabs(_ offer: OfferClearUndo) throws(Rejection) -> Bool {
-        let archived = spaceModel(offer.spaceID).map(BrowserTabCopySources.init(archivedIn:))
-        let copies = try family.commit(
+        try family.commit(
             RestoreClearedTabs(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: offer.spaceID, clearID: offer.clearID),
             from: self
-        ).compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }
-        if let archived { prepareAcceptedCopies(copies, from: archived) }
-        return copies.isEmpty
+        ).compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }.isEmpty
     }
 }

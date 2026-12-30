@@ -123,8 +123,7 @@ extension BrowserStore {
         return sendCopying(
             DuplicateTab(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabID: id,
-                placement: nil, shows: true),
-            in: assignment.spaceID)?.first?.copyTabID
+                placement: nil, shows: true))?.first?.copyTabID
     }
 }
 
@@ -287,8 +286,7 @@ extension BrowserStore {
             sendCopying(
                 OpenLinkInSplit(
                     workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-                    tabID: openedID, targetTabID: targetTabID, address: url.absoluteString),
-                in: assignment.spaceID) != nil
+                    tabID: openedID, targetTabID: targetTabID, address: url.absoluteString)) != nil
         else { return nil }
         return openedID
     }

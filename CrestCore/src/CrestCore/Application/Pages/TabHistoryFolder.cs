@@ -17,7 +17,7 @@ internal sealed class TabHistoryFolder : IDisposable {
     public const string DirectoryName = "TabHistory";
 
     /// The most bytes one tab's file may hold.
-    public const int MaximumBytes = 4 * 1024 * 1024;
+    public const int MaximumBytes = 6 * 1024 * 1024;
 
     /// The most tabs of one Space that keep a file; past it, the one written
     /// longest ago goes.
@@ -43,6 +43,7 @@ internal sealed class TabHistoryFolder : IDisposable {
     /// The thread that writes, or wrote last; null before the first write.
     private Thread? worker;
     private bool isWorking;
+    private bool hasFailed;
     private bool isClosed;
 
     /// The tabs that have a file, with their Spaces.
@@ -138,6 +139,7 @@ internal sealed class TabHistoryFolder : IDisposable {
             } catch (Exception error) when (IsDeviceFailure(error) || error is OutOfMemoryException) {
                 // The tab goes without this history. One that could not be
                 // removed is found again at the next launch.
+                lock (gate) hasFailed = true;
             }
             lock (gate)
                 if (ReferenceEquals(unwritten[next.Key], next.Value)) unwritten.Remove(next.Key);
@@ -163,6 +165,15 @@ internal sealed class TabHistoryFolder : IDisposable {
     #endregion
 
     #region Actions - Lifetime
+
+    /// Waits for every write asked for so far, and answers whether each one
+    /// since the folder opened reached the disk. The caller holds no lock.
+    public bool Finish() {
+        Thread? last;
+        lock (gate) last = worker;
+        last?.Join();
+        lock (gate) return !hasFailed;
+    }
 
     /// Finishes every write asked for so far. The folder takes none afterwards.
     public void Dispose() {

@@ -15,9 +15,8 @@ public sealed record PageLoadingPresented(bool WaitsForPaint, bool RevealsDocume
 /// The entries a page can go back and forward to, nearest first.
 public sealed record PageHistoryList(IReadOnlyList<PageHistoryEntry> Back, IReadOnlyList<PageHistoryEntry> Forward);
 
-/// A page's back and forward history as its tab's archive keeps it, opaque
-/// to the platform, or null for none.
-public sealed record PageHistoryArchive(byte[]? Archive);
+/// Whether the tabs' back and forward histories are all on disk.
+public sealed record TabHistoriesSaved(bool AreSaved);
 
 /// The HTTP(S) host whose zoom a page's address follows, and the zoom its
 /// profile keeps for that host, or null while the host follows the device's

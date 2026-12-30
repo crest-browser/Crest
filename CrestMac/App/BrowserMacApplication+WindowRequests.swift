@@ -110,10 +110,9 @@ extension BrowserMacApplication {
         let pools = [pages] + windowCoordinator.openWindowPages
         // Reading each resident page's session state has to happen while the
         // pages are still resident.
-        for pool in pools { pool.archiveResidentTabStates() }
+        for pool in pools { pool.keepResidentTabStates() }
         await BrowserPersistenceFlush().run { [browser] in
             await browser.flushPendingSyncPersistenceUntilSettled()
-            for pool in pools { await pool.flushPendingTabStateWrites() }
             // The process ends without closing the core.
             _ = try? browser.core.send(LeaveLibrary())
         }

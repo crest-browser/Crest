@@ -39,7 +39,6 @@ struct BrowserSidebarDropCommit {
         let intent = PlaceSidebarLift(
             workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
             selection: plan.selection, destination: place)
-        let sources = BrowserTabCopySources(space)
         let landed = receiving ?? destination ?? space
         let changes: [Change]
         do {
@@ -50,7 +49,6 @@ struct BrowserSidebarDropCommit {
             return nil
         }
         let copies = changes.compactMap(\.tabCopied).filter { $0.workspaceID == browser.family.workspaceID }
-        browser.prepareAcceptedCopies(copies, from: sources)
         if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {
             reselect(after: drop, leavesSpace: receiving != nil || destination != nil, copies: copies)
         }

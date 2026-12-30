@@ -29,7 +29,6 @@ final class BrowserStore {
     @ObservationIgnored let passwords: BrowserPasswords
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
-    @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
     /// Whether a performer does what the core asks of this window, as every
     /// window a person browses in has one. A preview's store has none, so its
     /// menus do what they can themselves.
@@ -318,10 +317,12 @@ extension BrowserStore {
 
 extension BrowserStore {
     /// Returns once the sync stages the core queued for edits accepted before
-    /// the call have finished and every such edit is on disk, or a save has
-    /// failed. Quitting and backgrounding wait for it, off the main thread and
-    /// never inside a block the main queue must finish first.
+    /// the call have finished, and every such edit and tab's history is on
+    /// disk, or a save has failed. Quitting and backgrounding wait for it, off
+    /// the main thread and never inside a block the main queue must finish
+    /// first.
     func flushPendingSyncPersistence() async {
+        await core.finishTabHistories()
         await core.settleSync()
         await family.flushPendingSaves()
     }

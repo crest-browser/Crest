@@ -32,7 +32,6 @@ struct BrowserSavedLocationRestoreAction {
             !pages.containsResidentPage(for: tab.id) || pages.containsResidentPage(matching: assignment)
         else { return false }
         let hadResidentPage = pages.containsResidentPage(matching: assignment)
-        pages.discardArchivedTabState(matching: assignment)
         guard let url = browser.restoreTabSavedLocation(assignment.tabID, in: assignment.spaceID),
             let page = show(assignment)
         else { return false }

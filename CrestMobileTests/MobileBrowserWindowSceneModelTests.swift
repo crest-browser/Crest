@@ -31,7 +31,7 @@ final class MobileBrowserWindowSceneModelTests: XCTestCase {
             id: UUID(), rootBrowser: rootBrowser, permissionCenter: BrowserSitePermissionCenter(),
             pageStoreRegistry: registry, spaceAccess: BrowserSpaceAccessController(),
             cloudSyncLifecycle: MobileCloudSyncLifecycle(cloudSync: cloudSync, core: rootBrowser.core),
-            tabStateArchive: nil, windowLayouts: BrowserWindowLayouts(defaults: nil), startupBehavior: .lastActiveTab,
+            windowLayouts: BrowserWindowLayouts(defaults: nil), startupBehavior: .lastActiveTab,
             usesEphemeralWebsiteDataStores: true)
         let closing = model.privateBrowser
         let closed = closing.family.workspaceID

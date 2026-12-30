@@ -68,7 +68,6 @@ private final class BrowserMobileApplication {
     let privateDownloads: MobileBrowserDownloads
     /// Confirms each download that finishes while the app runs.
     let downloadNotices: BrowserDownloadNotices
-    let tabStateArchive: (any BrowserTabStateArchiving)?
     /// The pictures of open tabs that tab cards draw after a relaunch, which
     /// every standard window shares.
     let tabPictureArchive: MobileTabPictureArchive?
@@ -144,9 +143,7 @@ private final class BrowserMobileApplication {
         // An unfinished manual setup waits in the device store for onboarding
         // to go on with it.
         _ = try? core.send(AdoptSetupDraft(draft: legacyDevice.manualSetupDraft))
-        // An isolated launch keeps its engine session state behind the same
-        // boundary as Crest's browser-session and sync owners.
-        let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
+        SavedTabStates(for: launchEnvironment)?.handOver(to: browser)
         let tabPictureArchive = MobileTabPictureFiles.forLaunch(launchEnvironment).map { files in
             MobileTabPictureArchive(browser: browser, files: files) { MobileTabCardPictures.areShown }
         }
@@ -169,7 +166,7 @@ private final class BrowserMobileApplication {
         let pages = MobileBrowserPageStore(
             window: browser, usesEphemeralWebsiteDataStores: usesIsolatedLaunch,
             permissionCenter: permissionCenter,
-            mediaSessionStore: mediaSessions, downloads: downloads, tabStateArchive: tabStateArchive,
+            mediaSessionStore: mediaSessions, downloads: downloads,
             tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing)
 
         self.browser = browser
@@ -204,7 +201,6 @@ private final class BrowserMobileApplication {
         self.mediaSessions = mediaSessions
         self.downloads = downloads
         self.privateDownloads = privateDownloads
-        self.tabStateArchive = tabStateArchive
         self.tabPictureArchive = tabPictureArchive
         if usesIsolatedLaunch {
             windowLayouts = BrowserWindowLayouts(
@@ -244,7 +240,6 @@ private final class BrowserMobileApplication {
             pageStoreRegistry: pageStoreRegistry,
             spaceAccess: spaceAccess,
             cloudSyncLifecycle: cloudSyncLifecycle,
-            tabStateArchive: tabStateArchive,
             tabPictureArchive: tabPictureArchive,
             windowLayouts: windowLayouts,
             startupBehavior: startupBehavior,

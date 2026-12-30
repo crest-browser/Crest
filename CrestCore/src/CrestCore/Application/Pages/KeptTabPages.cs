@@ -21,13 +21,11 @@ internal sealed class KeptTabPages {
     /// The history a page held, with that page, whose engines may still hand
     /// back what they kept, or an empty identity for one that came back across
     /// a relaunch, and the tab that opened the tab, which a relaunch forgets.
-    /// `PlatformRestores` says the platform's own archive kept the history of
-    /// the engine it shows, which the platform restores itself.
-    internal sealed record KeptHistory(Guid PageId, PageHistory History, Guid? OpenerTabId, bool PlatformRestores = false) {
+    internal sealed record KeptHistory(Guid PageId, PageHistory History, Guid? OpenerTabId) {
         #region Variables
 
         /// Whether it came from the tab's file.
-        internal bool IsStored => PageId == Guid.Empty && !PlatformRestores;
+        internal bool IsStored => PageId == Guid.Empty;
 
         #endregion
     }
@@ -73,18 +71,20 @@ internal sealed class KeptTabPages {
             Keep((page.WorkspaceId, page.TabId), page.SpaceId, kept => kept with { State = new(engine.Kind, state) });
     }
 
-    /// Keeps `history`, which the tab's archive kept across a relaunch, unless
-    /// the tab holds a history its page kept since.
-    internal void KeepArchived(Guid workspaceId, Guid spaceId, Guid tabId, PageHistory history) {
-        var key = (workspaceId, tabId);
-        if (tabs.TryGetValue(key, out var held) && held.History is not null) return;
-        Keep(key, spaceId, kept => kept with { History = new(Guid.Empty, history, OpenerTabId: null, PlatformRestores: true) });
-    }
-
     /// Keeps what the tab's file kept across a relaunch. The core restores the
     /// engine's history itself, from the state the file holds.
     internal void KeepStored(Guid workspaceId, Guid spaceId, Guid tabId, StoredTabHistory stored) =>
         Keep((workspaceId, tabId), spaceId, _ => new(spaceId, stored.State, new(Guid.Empty, stored.History, OpenerTabId: null)));
+
+    /// Keeps `state`, what the page a copy's source shows needs to come back as
+    /// it is now, for the copy's first page.
+    internal void KeepCopied(Guid workspaceId, Guid spaceId, Guid copyTabId, KeptState state) =>
+        Keep((workspaceId, copyTabId), spaceId, kept => kept with { State = state });
+
+    /// What the tab's last page kept goes with the tab to another workspace.
+    internal void Move(Guid tabId, Guid from, Guid to) {
+        if (tabs.Remove((from, tabId), out var held)) tabs[(to, tabId)] = held;
+    }
 
     private void Keep((Guid WorkspaceId, Guid TabId) key, Guid spaceId, Func<KeptPage, KeptPage> adding) {
         tabs.Remove(key, out var held);
@@ -135,10 +135,13 @@ internal sealed class KeptTabPages {
         tabs.FirstOrDefault(tab => tab.Value.History?.PageId == pageId) is { Value: { History: { } kept } page } tab
             ? new(tab.Key.WorkspaceId, page.SpaceId, tab.Key.TabId, kept.History, page.State) : null;
 
+    /// What the tab's last page kept and its next one has not taken.
+    internal (PageHistory? History, KeptState? State) Held(Guid workspaceId, Guid tabId) =>
+        tabs.TryGetValue((workspaceId, tabId), out var held) ? (held.History?.History, held.State) : default;
+
     /// Whether the tab's last page kept a history its next one has not taken.
     /// A page that closed before it showed anything kept none.
-    internal bool Holds(Guid workspaceId, Guid tabId) =>
-        tabs.TryGetValue((workspaceId, tabId), out var held) && held.History?.History.Shown is not null;
+    internal bool Holds(Guid workspaceId, Guid tabId) => Held(workspaceId, tabId).History?.Shown is not null;
 
     #endregion
 

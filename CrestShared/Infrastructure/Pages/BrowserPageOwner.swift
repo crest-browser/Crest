@@ -5,7 +5,7 @@ import Foundation
 /// the same way lives here, over the host and the window's read model; each
 /// platform keeps only presentation and what its windowing needs.
 @MainActor
-protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeleting {
+protocol BrowserPageOwner: AnyObject, BrowserSpaceDataDeleting {
     /// The window whose read model the owner follows.
     var browser: BrowserStore { get }
     /// The pages the owner's workspace keeps.
@@ -133,6 +133,15 @@ extension BrowserPageOwner {
         }
         releasePeeks(over: tab)
         select(at: .now)
+    }
+
+    /// Hands the core what each copied tab's page shows now, for the copy's
+    /// first page.
+    func followCopiedTabs() {
+        browser.core.follow(TabCopied.self, owner: self) { [weak self] copied in
+            guard let self, copied.workspaceID == browser.window.workspaceID else { return }
+            host.keepState(forCopy: copied)
+        }
     }
 
     /// Hosts each page an engine opened by itself that the core adopted for a
@@ -308,10 +317,6 @@ extension BrowserPageOwner {
         host.page(matching: assignment)?.siteThemeIconAccent
     }
 
-    func discardArchivedTabState(matching assignment: BrowserTabRuntimeAssignment) {
-        host.discardArchivedTabState(matching: assignment)
-    }
-
     func unloadPage(for tabID: UUID) {
         host.unloadPage(for: tabID)
     }
@@ -342,18 +347,10 @@ extension BrowserPageOwner {
         host.relieveMemoryPressure(level, presenting: Array(presentedTabIDsAcrossWindows))
     }
 
-    func flushPendingTabStateWrites() async {
-        await host.flushPendingTabStateWrites()
-    }
-
     func pullFavicon(
         for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
     ) async -> (data: Data, iconAccent: TabIconAccent?)? {
         await host.pullFavicon(for: tabID, matching: assignment)
-    }
-
-    func prepareTabCopy(from source: TabState, copyID: UUID, in space: BrowserSpaceRuntimeAssignment) {
-        host.prepareTabCopy(from: source, copyID: copyID, in: space)
     }
 }
 
@@ -424,9 +421,6 @@ extension BrowserPageOwner {
 
     /// Hides a protected Space without unloading its tabs. Unlocking can reuse
     /// the same pages, including scroll position and unsaved form state.
-    ///
-    /// Previously archived state is still purged from disk so no snapshot of a
-    /// protected Space lingers.
     func relockProtectedSpace(_ space: SpaceModel) {
         guard space.settings.requiresAuthentication else { return }
         // A page's questions go with it.
@@ -439,6 +433,5 @@ extension BrowserPageOwner {
         {
             deactivatePagePresentation()
         }
-        host.tabState.removeStates(profileID: space.profileID)
     }
 }

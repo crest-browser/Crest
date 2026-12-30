@@ -89,7 +89,6 @@ final class MobileBrowserPageStore:
             @escaping HTTPAuthenticationCredentialLoader = { _, _ in nil },
         saveHTTPAuthenticationCredential:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
-        tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         tabPictureArchive: (any BrowserTabPictureArchiving)? = nil,
         linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
@@ -101,9 +100,7 @@ final class MobileBrowserPageStore:
         self.usesEphemeralWebsiteDataStores =
             usesEphemeralWebsiteDataStores || workspaceKind.isPrivate
         self.pageZoomPreferences = pageZoomPreferences
-        // A private store's tabs leave no state on disk, even if an archive is
-        // handed in.
-        host = BrowserPageHost(archive: self.usesEphemeralWebsiteDataStores ? nil : tabStateArchive)
+        host = BrowserPageHost()
         self.tabPictureArchive = workspaceKind.isPrivate ? nil : tabPictureArchive
         host.showsTab = { [weak browser] spaceID, tabID in browser?.spaceModel(spaceID)?.shownTab(tabID) != nil }
         self.mediaSessionStore = workspaceKind.isPrivate ? nil : mediaSessionStore
@@ -136,6 +133,7 @@ final class MobileBrowserPageStore:
         followAdoptedPages()
         followOpenedTabs()
         followPutAwayPages()
+        followCopiedTabs()
     }
 
     /// A standard window's store: its pages' saved sign-ins, link destinations
@@ -144,7 +142,7 @@ final class MobileBrowserPageStore:
     convenience init(
         window browser: BrowserStore, usesEphemeralWebsiteDataStores: Bool,
         permissionCenter: BrowserSitePermissionCenter, mediaSessionStore: BrowserMediaSessionStore?,
-        downloads: MobileBrowserDownloads?, tabStateArchive: (any BrowserTabStateArchiving)?,
+        downloads: MobileBrowserDownloads?,
         tabPictureArchive: (any BrowserTabPictureArchiving)?,
         spaceAccess: BrowserSpaceAccessController, transientBrowsing: BrowserTransientBrowsingCoordinator,
         windowAnchor: MobileWindowAnchor? = nil
@@ -160,7 +158,7 @@ final class MobileBrowserPageStore:
                     username: request.username, password: request.password,
                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
             },
-            tabStateArchive: tabStateArchive, tabPictureArchive: tabPictureArchive,
+            tabPictureArchive: tabPictureArchive,
             linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
@@ -535,35 +533,12 @@ final class MobileBrowserPageStore:
         loadsInitialURL: Bool = true,
         opener: UUID? = nil
     ) -> MobileBrowserPage? {
-        if opener == nil {
-            host.restoreTabHistory(
-                for: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                expecting: tab.url, in: browser)
-        }
         guard let opening = browser.openPage(in: space.id, for: tab.id, opener: opener) else { return nil }
         // A page the core brings back shows itself heading to what it kept,
         // and restores that in place of its first load.
         let loadsInitialURL = loadsInitialURL && opening.page.live.pendingURL == nil
-        // Restoring WebKit's session state performs its own navigation, so the
-        // page must not also start the tab's URL: whichever path runs, exactly one
-        // navigation begins. Read only once the core opened the page, so a
-        // refused page leaves the archive as it was.
-        let archivedState =
-            loadsInitialURL
-            ? tab.url.flatMap {
-                host.archivedInteractionState(
-                    for: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                    expecting: $0)
-            }
-            : nil
         let page = makePage(hosting: opening, for: tab, in: space, mediaSessions: mediaSessionStore)
-        // Anything WebKit will not take falls through to the plain load the page
-        // would otherwise start, which the core asks its engine for.
-        if loadsInitialURL, let url = tab.url,
-            archivedState.map({ !page.restoreInteractionState($0, expecting: url) }) ?? true
-        {
-            page.corePage.load(url)
-        }
+        if loadsInitialURL, let url = tab.url { page.corePage.load(url) }
         return page
     }
 
@@ -610,10 +585,10 @@ final class MobileBrowserPageStore:
         activePage = page
     }
 
-    /// Writes out the WebKit session state of every resident page. The app calls
-    /// this when a scene stops being active, so state survives a termination
-    /// before an inactive page is unloaded.
-    func archiveResidentTabStates() {
-        host.archiveResidentTabStates()
+    /// Has the core keep the WebKit session state of every resident page. The
+    /// app calls this when a scene stops being active, so state survives a
+    /// termination before an inactive page is unloaded.
+    func keepResidentTabStates() {
+        host.keepResidentTabStates()
     }
 }

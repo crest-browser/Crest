@@ -134,7 +134,6 @@ final class BrowserPagePool:
             @escaping HTTPAuthenticationCredentialLoader = { _, _ in nil },
         saveHTTPAuthenticationCredential:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
-        tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
         splitLinkHost: BrowserSplitLinkHost = .unavailable,
@@ -151,9 +150,7 @@ final class BrowserPagePool:
         self.pageZoomPreferences = pageZoomPreferences
         let owner =
             runtimeStore
-            ?? BrowserPageRuntimeStore(
-                archive: self.usesEphemeralWebsiteDataStores ? nil : tabStateArchive
-            )
+            ?? BrowserPageRuntimeStore()
         self.runtimeStore = owner
         self.serverTrustOverrides = serverTrustOverrides ?? BrowserServerTrustOverrideStore()
         self.passkeyAccess = passkeyAccess
@@ -192,6 +189,7 @@ final class BrowserPagePool:
         followAdoptedPages()
         followOpenedTabs()
         followPutAwayPages()
+        followCopiedTabs()
         core.follow(WindowBroughtForward.self, owner: self) { [weak self] brought in
             guard let self, self.browser.isOpen(as: brought.windowID) else { return }
             bringForward()
@@ -265,19 +263,12 @@ final class BrowserPagePool:
             return true
         }
         guard let runtime = source.tabRuntimes[tab.id] else {
-            if let url = tab.url {
-                let history = source.host.tabState.history(for: assignment, expecting: url)
-                let state = source.host.archivedInteractionState(for: assignment, expecting: url)
-                host.tabState.prepareCopy(state, url: url, history: history, for: assignment)
-            }
-            source.host.discardArchivedTabState(matching: assignment)
             source.runtimeStore.removePresentation(of: tab.id)
             return true
         }
         // The page keeps its engine page and moves to this window's workspace.
         guard browser.adoptPage(runtime.page.corePage, in: space.id, as: tab.id) else { return false }
         source.tabRuntimes.removeValue(forKey: tab.id)
-        source.host.discardArchivedTabState(matching: assignment)
         source.runtimeStore.removePresentation(of: tab.id)
         source.residencyRevision &+= 1
         runtime.presentationWindowID = nil
@@ -359,7 +350,6 @@ final class BrowserPagePool:
                 browser?.selectSpace(spaceID)
                 browser?.selectTab(tabID)
             })
-        browser.tabCopying = pool
         pool.setWindowFocused(false)
         return pool
     }
@@ -609,11 +599,11 @@ final class BrowserPagePool:
         presentedTabIDs = presentedTabIDs.filter { validTabIDs.contains($0) }
     }
 
-    /// Writes out the engine session state of every resident page this window
+    /// Has the core keep the engine state of every resident page this window
     /// routes. The app calls this when a scene stops being active, so state
     /// survives a quit before an inactive page is unloaded.
-    func archiveResidentTabStates() {
-        host.archiveResidentTabStates { [windowID, publishesPageMetadataCentrally] runtime in
+    func keepResidentTabStates() {
+        host.keepResidentTabStates { [windowID, publishesPageMetadataCentrally] runtime in
             runtime.routingWindowID == windowID || !publishesPageMetadataCentrally
         }
     }
@@ -755,7 +745,7 @@ final class BrowserPagePool:
     /// Peek's page goes with what shows it, which the core closes.
     func releaseEngineClosedPage(_ page: BrowserPage) {
         guard let tabID = tabID(for: page) else { return }
-        host.unloadPage(for: tabID, preservingTabState: false)
+        host.unloadPage(for: tabID, keepingState: false)
     }
 
     // MARK: - Actions - Peek
@@ -995,17 +985,8 @@ final class BrowserPagePool:
                 page.updateNavigationContext(tab: tab)
                 return page
             }
-            // The tab moved to another Space, so the state archived under its old
-            // profile describes a runtime it no longer belongs to.
+            // The tab moved to another Space, which its page does not serve.
             host.releaseMismatchedPage(of: tab.id)
-        }
-        // A tab's page opens with the history its archive kept, on the engine
-        // of the entry that history shows; a page another page opened keeps
-        // its opener's engine instead.
-        if opener == nil {
-            host.restoreTabHistory(
-                for: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                expecting: tab.url, in: browser)
         }
         guard let page = makePage(space: space, tabID: tab.id, opener: opener) else { return nil }
         page.updateNavigationContext(tab: tab)
@@ -1096,15 +1077,6 @@ final class BrowserPagePool:
             page.live.pendingURL == nil, let url = tab.url
         else { return }
         let interval = Self.lifecycleSignposter.beginInterval("Start Initial Navigation")
-        // The adapter restores its own navigation state instead of a plain load.
-        // Missing or incompatible archives fall back to the tab's current URL.
-        if let state = host.archivedInteractionState(
-            for: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: page.spaceID, profileID: page.profileID),
-            expecting: url
-        ), page.restoreInteractionState(state, expecting: url) {
-            Self.lifecycleSignposter.endInterval("Start Initial Navigation", interval)
-            return
-        }
         page.corePage.load(url)
         Self.lifecycleSignposter.endInterval("Start Initial Navigation", interval)
     }

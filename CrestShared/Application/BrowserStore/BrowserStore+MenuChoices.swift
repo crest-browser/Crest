@@ -22,7 +22,7 @@ extension BrowserStore {
             folderTitles: NewFolderTitles(folder: Self.newFolderTitle, group: Self.newGroupTitle),
             fromKeys: false)
         let subSpaces = spaceModels.filter(isSubSpace).count
-        let requested = run(ChooseMenuEntry(choice: choice, context: context, surface: surface), in: space)
+        let requested = run(ChooseMenuEntry(choice: choice, context: context, surface: surface))
         if spaceModels.filter(isSubSpace).count > subSpaces { BrowserSpaceGroupUpdateNotice.showIfDue() }
         return requested
     }
@@ -30,7 +30,7 @@ extension BrowserStore {
     /// Runs the menu bar's row `choice` where `context` says: in this window,
     /// or where no browser window has the keyboard.
     func choose(_ choice: MenuChoice, in context: CommandContext) {
-        _ = run(ChooseMenuEntry(choice: choice, context: context, surface: nil), in: nil)
+        _ = run(ChooseMenuEntry(choice: choice, context: context, surface: nil))
     }
 
     /// Runs `command` in this window through the core, behind what `inFront`
@@ -55,26 +55,20 @@ extension BrowserStore {
     @discardableResult
     func perform(_ command: BrowserCommand, in context: CommandContext) -> [PlatformAction] {
         guard context.windowID == windowID else {
-            return run(PerformCommand(command: command, context: context), in: nil)
+            return run(PerformCommand(command: command, context: context))
         }
         let shown = window
         let origin = selectedSpaceID
-        let actions = run(PerformCommand(command: command, context: context), in: shownSpace)
+        let actions = run(PerformCommand(command: command, context: context))
         if window != shown { showsAnew() }
         if selectedSpaceID != origin { followSpaceMove(from: origin, direction: command.spaceDirection) }
         return actions
     }
 
-    /// Runs `intent`, a row or a command chosen in `space`, and prepares the
-    /// pages of the copies it made there.
-    private func run(_ intent: some Intent, in space: SpaceModel?) -> [PlatformAction] {
-        let sources = space.map { BrowserTabCopySources($0) }
-        guard let changes = family.perform(intent, from: self)?.changes else { return [] }
-        if let sources {
-            prepareAcceptedCopies(
-                changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }, from: sources)
-        }
-        return changes.compactMap(\.platformActionRequested).map(\.action)
+    /// Runs `intent`, a row or a command the person chose, and answers what the
+    /// core asked the platform to do for it.
+    private func run(_ intent: some Intent) -> [PlatformAction] {
+        family.perform(intent, from: self)?.changes.compactMap(\.platformActionRequested).map(\.action) ?? []
     }
 
     /// Runs `action` of the selection's menu on `request`, as its key does.

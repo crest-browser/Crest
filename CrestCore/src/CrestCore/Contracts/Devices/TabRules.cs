@@ -38,6 +38,10 @@ internal sealed class TabRules {
     /// window shows then, and none once launches keep ending early.
     internal bool AsksToReopenPages { get; }
 
+    /// Whether the core saves the back and forward history of every Space's
+    /// tabs, or leaves some Spaces out (see `TabHistories`).
+    internal bool SavesEverySpacesHistory { get; }
+
     #endregion
 
     #region Constructors
@@ -51,7 +55,8 @@ internal sealed class TabRules {
         bool opensSpacesWithoutLoading,
         bool closesWindowWithLastTab,
         int tabsReopenedAtOnce,
-        bool asksToReopenPages) {
+        bool asksToReopenPages,
+        bool savesEverySpacesHistory) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
@@ -60,6 +65,7 @@ internal sealed class TabRules {
         ClosesWindowWithLastTab = closesWindowWithLastTab;
         TabsReopenedAtOnce = tabsReopenedAtOnce;
         AsksToReopenPages = asksToReopenPages;
+        SavesEverySpacesHistory = savesEverySpacesHistory;
     }
 
     #endregion

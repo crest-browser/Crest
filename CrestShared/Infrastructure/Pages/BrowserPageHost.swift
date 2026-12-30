@@ -2,10 +2,10 @@ import Foundation
 import Observation
 
 /// The pages the core opened for a workspace's tabs and transient requests
-/// that this platform hosts: each tab's page while it stays resident, the
-/// Quick Window and Peek pages leased for a while, and the state a tab's page
-/// leaves behind when it goes. The core decides which pages open, move and
-/// unload; windows present what the host keeps. Every window over one
+/// that this platform hosts: each tab's page while it stays resident, and the
+/// Quick Window and Peek pages leased for a while. The core decides which
+/// pages open, move and unload, and keeps what brings each back; windows
+/// present what the host keeps. Every window over one
 /// workspace on the Mac shares its host; a phone or tablet scene has its own.
 @Observable
 @MainActor
@@ -28,11 +28,6 @@ final class BrowserPageHost {
     /// Moves whenever a tab gains or loses its page, for what reads the
     /// resident pages as a whole.
     var revision = 0
-    /// Where tabs' pages leave their engine state on disk when they go, and
-    /// when their scene stops being active. The core keeps what brings an
-    /// unloaded page back in memory only, so a relaunch restores each tab's
-    /// history from here, as does a tab whose state the core no longer holds.
-    let tabState: BrowserTabStateCoordinator
     let nativeTabs = BrowserNativeTabStore()
     /// The Spaces whose pages are being let go or whose data is being deleted.
     @ObservationIgnored var spacesReleasingData: Set<UUID> = []
@@ -53,13 +48,6 @@ final class BrowserPageHost {
     /// workspace shares them, so the Quick Window finds its page whichever
     /// window's pool it opens over.
     @ObservationIgnored private var popupWindowPages: [UUID: BrowserPlatformPage] = [:]
-
-    // MARK: - Initializers
-
-    /// A host whose tabs leave their state in `archive`, or keep none.
-    init(archive: (any BrowserTabStateArchiving)? = nil) {
-        tabState = BrowserTabStateCoordinator(archive: archive)
-    }
 
     // MARK: - Actions - Resident pages
 
@@ -152,35 +140,27 @@ final class BrowserPageHost {
 
     // MARK: - Actions - Reconciliation
 
-    /// Lets go of the pages of tabs that are gone. Their state is not written
-    /// out: whether it is worth keeping is settled by the session sweep, which
-    /// can tell an archived tab from a deleted one.
+    /// Lets go of the pages of tabs that are gone.
     func reconcile(validTabIDs: Set<UUID>) {
         nativeTabs.reconcile(validTabIDs: validTabIDs)
-        tabState.retainCopies(for: validTabIDs)
         for tabID in Set(runtimes.keys).subtracting(validTabIDs) {
-            evictPage(tabID, preservingTabState: false)
+            evictPage(tabID, keepingState: false)
         }
     }
 
     /// Brings the resident pages in line with `workspace` in the read model,
     /// whose tabs wear the icons `images` keeps: pages whose tab is gone or
-    /// moved go, a closed tab's state is kept first, and every page takes its
+    /// moved go, the core keeping a closed tab's state, and every page takes its
     /// tab's context and its Space's password preference. A workspace the
     /// core no longer holds keeps no page.
     func reconcile(workspace: WorkspaceModel?, images: FaviconAssets) {
         nativeTabs.reconcile(spaces: workspace?.spaces.models ?? [])
         let reconciliation = BrowserPageReconciliation(
             workspace: workspace, images: images, residentPages: runtimes.lazy.map { ($0.key, $0.value.page) })
-        tabState.retainCopies(matching: reconciliation.validAssignments)
-        for tabID in reconciliation.tabIDsToArchive {
-            archiveTabState(for: tabID)
-        }
-        releasePages(for: reconciliation.invalidTabIDs, keepingStateOf: reconciliation.tabIDsToArchive)
+        releasePages(for: reconciliation.invalidTabIDs, keepingStateOf: reconciliation.archivedTabIDs)
         for context in reconciliation.navigationContexts {
             context.page.updateNavigationContext(tab: context.tab)
         }
-        tabState.prune(keeping: reconciliation.retainedTabIDsByProfileID)
         reconcileCredentialAccess(in: workspace)
     }
 
@@ -224,98 +204,46 @@ final class BrowserPageHost {
 
     // MARK: - Actions - Tab state
 
-    /// Writes out the engine state of the resident pages `includes` names.
-    /// The app calls this when a scene stops being active, so state survives
-    /// a termination before an inactive page is unloaded.
-    func archiveResidentTabStates(where includes: (BrowserTabRuntime) -> Bool = { _ in true }) {
-        guard tabState.archivesResidentPages else { return }
-        for (tabID, runtime) in runtimes where includes(runtime) {
-            archiveTabState(for: tabID)
+    /// Has the core keep, with their tabs, the engine state of the resident
+    /// pages `includes` names. The app calls this when a scene stops being
+    /// active, so state survives a termination before a page is unloaded.
+    func keepResidentTabStates(where includes: (BrowserTabRuntime) -> Bool = { _ in true }) {
+        for runtime in runtimes.values where includes(runtime) {
+            if let state = state(of: runtime.page) { runtime.page.corePage.keepState(state) }
         }
     }
 
-    func flushPendingTabStateWrites() async {
-        await tabState.flushPendingWrites()
+    /// Has the core give the copy `copied` names the engine state its source's
+    /// resident page has now, for the copy's first page.
+    func keepState(forCopy copied: TabCopied) {
+        guard let page = runtimes[copied.sourceTabID]?.page, let state = state(of: page) else { return }
+        page.corePage.keepState(state, forCopy: copied.copyTabID)
     }
 
-    /// Keeps the engine state of the tab's resident page. Capture stays on the
-    /// main actor; the archive schedules disk writes.
-    func archiveTabState(for tabID: UUID) {
-        guard let page = runtimes[tabID]?.page else { return }
-        tabState.archivePage(page, for: tabID)
-    }
-
-    /// The engine state the tab left in its Space and profile, when it still
-    /// shows `url`.
-    func archivedInteractionState(
-        for assignment: BrowserTabRuntimeAssignment, expecting url: URL, consumePendingCopy: Bool = true
-    ) -> Data? {
-        tabState.interactionState(for: assignment, expecting: url, consumePendingCopy: consumePendingCopy)
-    }
-
-    func discardArchivedTabState(matching assignment: BrowserTabRuntimeAssignment) {
-        tabState.discardState(matching: assignment)
-    }
-
-    // MARK: - Actions - Tab copies
-
-    /// Gives the copy `copyID` of `source`, a tab of the Space `space` names,
-    /// the engine state its page keeps for the copy's first page, with its
-    /// back and forward history: what the source's resident page shows now,
-    /// or the state the source left.
-    func prepareTabCopy(from source: TabState, copyID: UUID, in space: BrowserSpaceRuntimeAssignment) {
-        let sourceAssignment = BrowserTabRuntimeAssignment(tabID: source.id, in: space)
-        let sourceURL = source.url.flatMap(URL.init(address:))
-        let url: URL?
-        let state: Data?
-        let history: Data?
-        if let page = page(matching: sourceAssignment) {
-            url = page.live.displayURL ?? sourceURL
-            state = !page.wasOpenedAsPopup && page.live.documentURL == url ? page.interactionState : nil
-            history = page.corePage.archivedHistory
-        } else if let sourceURL {
-            url = sourceURL
-            state = archivedInteractionState(for: sourceAssignment, expecting: sourceURL, consumePendingCopy: false)
-            history = tabState.history(for: sourceAssignment, expecting: sourceURL)
-        } else {
-            url = nil
-            state = nil
-            history = nil
-        }
-        tabState.prepareCopy(
-            state, url: url, history: history, for: BrowserTabRuntimeAssignment(tabID: copyID, in: space))
-    }
-
-    /// Hands the core the back and forward history the tab's pending copy or
-    /// archive keeps, before `browser` opens the tab's page, so the page opens
-    /// on the engine of the entry it shows and keeps every engine's history.
-    func restoreTabHistory(for assignment: BrowserTabRuntimeAssignment, expecting url: URL?, in browser: BrowserStore) {
-        guard let url, let history = tabState.history(for: assignment, expecting: url) else { return }
-        browser.restoreTabHistory(history, in: assignment.spaceID, for: assignment.tabID)
+    /// The history of `page` as its engine keeps it. An adopted popup, whose
+    /// first navigation its opener drives, has none to restore.
+    private func state(of page: BrowserPlatformPage) -> Data? {
+        page.wasOpenedAsPopup ? nil : page.enginePage.closingState()
     }
 
     // MARK: - Actions - Unloading
 
-    /// Unloads the tab's page and native content, keeping its engine state
-    /// when `preservingTabState`: a tab unloaded by hand comes back where it
+    /// Unloads the tab's page and native content, the core keeping its engine
+    /// state when `keepingState`: a tab unloaded by hand comes back where it
     /// was left. Its card goes with it.
-    func unloadPage(for tabID: UUID, preservingTabState: Bool = true) {
+    func unloadPage(for tabID: UUID, keepingState: Bool = true) {
         if nativeTabs.tabIDs.contains(tabID) {
             nativeTabs.remove(tabID)
             dropPresentation(tabID)
         }
-        if preservingTabState { archiveTabState(for: tabID) }
         guard let runtime = runtimes.removeValue(forKey: tabID) else { return }
-        runtime.release(keepingState: preservingTabState)
+        runtime.release(keepingState: keepingState)
         dropPresentation(tabID)
     }
 
-    /// Lets go of the page a tab kept in another Space or profile: the state
-    /// archived under its old profile describes a runtime it no longer belongs
-    /// to.
+    /// Lets go of the page a tab kept in another Space or profile.
     func releaseMismatchedPage(of tabID: UUID) {
         guard let mismatched = runtimes.removeValue(forKey: tabID) else { return }
-        tabState.removeState(profileID: mismatched.page.profileID, tabID: tabID)
         mismatched.release(keepingState: false)
     }
 
@@ -344,23 +272,21 @@ final class BrowserPageHost {
                 serves($0.page, tabID: assignment.tabID, spaceID: assignment.spaceID, profileID: assignment.profileID)
             }) ?? true
         else { return false }
-        unloadPage(for: assignment.tabID, preservingTabState: !discardState)
-        if discardState { discardArchivedTabState(matching: assignment) }
+        unloadPage(for: assignment.tabID, keepingState: !discardState)
         return true
     }
 
-    /// Lets go of the tab's page and native content, keeping its engine state
-    /// when `preservingTabState`.
-    func evictPage(_ tabID: UUID, preservingTabState: Bool = true) {
+    /// Lets go of the tab's page and native content, the core keeping its
+    /// engine state when `keepingState`.
+    func evictPage(_ tabID: UUID, keepingState: Bool = true) {
         nativeTabs.remove(tabID)
         dropPresentation(tabID)
-        if preservingTabState { archiveTabState(for: tabID) }
         guard let runtime = runtimes.removeValue(forKey: tabID) else { return }
-        runtime.release(keepingState: preservingTabState)
+        runtime.release(keepingState: keepingState)
     }
 
-    /// Releases the pages of `tabIDs`, saying for `kept` that their state was
-    /// archived first, and answers what shows each page went.
+    /// Releases the pages of `tabIDs`, the core keeping the state of those
+    /// `kept` names, and answers what shows each page went.
     @discardableResult
     func releasePages(
         for tabIDs: Set<UUID>, keepingStateOf kept: Set<UUID> = []
@@ -430,8 +356,6 @@ final class BrowserPageHost {
         await release()
         for profileID in deletion.erasing {
             await BrowserFaviconFallbackLoader.shared.removeAll(for: profileID)
-            // Nothing may outlive the profile it describes.
-            tabState.removeStates(profileID: profileID)
             // Every engine erases the profile, started or not; the Space's
             // deletion finishes only once each has.
             let erased = await core.deleteData(

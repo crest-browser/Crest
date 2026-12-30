@@ -238,10 +238,19 @@ final class CorePage {
         (try? core?.query(PageHistoryEntries(pageID: id))) ?? PageHistoryList(back: [], forward: [])
     }
 
-    /// The page's back and forward history as its tab's archive keeps it
-    /// across a relaunch, opaque here; nil for none.
-    var archivedHistory: Data? {
-        (try? core?.query(ArchivedPageHistory(pageID: id)))?.archive
+    /// Has the core keep `state`, the page's history as its engine keeps it
+    /// now, with the page's tab, so a relaunch restores it even when the page
+    /// never closed.
+    func keepState(_ state: Data) {
+        guard !isReleased else { return }
+        _ = try? core?.send(KeepPageState(pageID: id, state: state))
+    }
+
+    /// Has the first page of `copyID`, a copy of the page's tab, start from
+    /// `state`, the page's history as its engine keeps it now.
+    func keepState(_ state: Data, forCopy copyID: UUID) {
+        guard !isReleased else { return }
+        _ = try? core?.send(KeepCopiedPageState(pageID: id, copyTabID: copyID, state: state))
     }
 
     /// Moves the page `offset` entries through its history: back when
