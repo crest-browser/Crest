@@ -80,10 +80,10 @@ index f49044e5..9c79642b 100644
  
      #endregion
 diff --git a/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs b/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs
-index 76a10af6..03a724ca 100644
+index 4c5c342b..28807554 100644
 --- a/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs
 +++ b/CrestCore/tests/CrestCore.Tests/Pages/WindowPromptTests.cs
-@@ -1529,6 +1529,25 @@ public sealed class WindowPromptTests {
+@@ -1590,6 +1590,25 @@ public sealed class WindowPromptTests {
          Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
      }
  
@@ -405,10 +405,10 @@ index de41a744..b0c9fd19 100644
      /// user content controller, so a message from a popup's web view reaches
      /// the opener's handler, which hands it to the popup's page through
 diff --git a/CrestShared/Resources/Localizable.xcstrings b/CrestShared/Resources/Localizable.xcstrings
-index ab3b7ab3..9140268d 100644
+index 11d862b1..61081953 100644
 --- a/CrestShared/Resources/Localizable.xcstrings
 +++ b/CrestShared/Resources/Localizable.xcstrings
-@@ -13210,9 +13210,15 @@
+@@ -13213,9 +13213,15 @@
      },
      "semicolon" : {
  
@@ -424,7 +424,7 @@ index ab3b7ab3..9140268d 100644
      },
      "Separate" : {
  
-@@ -15765,6 +15771,9 @@
+@@ -15762,6 +15768,9 @@
      },
      "This media file couldn’t be played." : {
  

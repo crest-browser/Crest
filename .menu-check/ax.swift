@@ -22,5 +22,30 @@ case "state": walk(app, 0) { e, d in
     if ["AXButton", "AXMenuButton", "AXTextField", "AXStaticText", "AXWindow", "AXSheet", "AXPopover", "AXCheckBox"].contains(role), !name.isEmpty || role == "AXStaticText" {
         print("  ", role.dropFirst(2), String((name.isEmpty ? str(e, "AXValue") : name).prefix(70)), (get(e, "AXSelected") as? Bool) == true ? "SELECTED" : "", (get(e, "AXFocused") as? Bool) == true ? "FOCUSED" : "") } }
 case "menu": walk(app, 0) { e, _ in if str(e, "AXRole") == "AXMenuItem" { print("  [\((get(e, "AXEnabled") as? Bool) == true ? "on " : "off")]", str(e, "AXTitle"), "|", str(e, "AXMenuItemCmdChar"), get(e, "AXMenuItemCmdModifiers") as? Int ?? -1) } }
+case "bar":
+    func bar(_ e: AXUIElement, _ path: String) {
+        for k in kids(e) {
+            let role = str(k, "AXRole"), title = str(k, "AXTitle")
+            if role == "AXMenuItem" || role == "AXMenuBarItem" {
+                let p = path.isEmpty ? title : path + " > " + title
+                if ["Apple", "Services"].contains(title) { continue }
+                if role == "AXMenuItem", !title.isEmpty {
+                    let on = (get(k, "AXEnabled") as? Bool) == true ? "on " : "off", subs = kids(k).isEmpty ? "" : " >"
+                    print("  [\(on)]\(subs) \(p) | \(str(k, "AXMenuItemCmdChar")) \(get(k, "AXMenuItemCmdModifiers") as? Int ?? -1) \(get(k, "AXMenuItemCmdVirtualKey") as? Int ?? -1) \(str(k, "AXMenuItemMarkChar"))")
+                }
+                bar(k, p)
+            } else { bar(k, path) }
+        }
+    }
+    if let b = get(app, "AXMenuBar") { bar(b as! AXUIElement, "") }
+case "press":
+    var node = get(app, "AXMenuBar") as! AXUIElement
+    var found = true
+    for name in a[3].components(separatedBy: " > ") {
+        let below = kids(node) + kids(node).flatMap { str($0, "AXRole") == "AXMenu" ? kids($0) : [] }
+        guard let next = below.first(where: { str($0, "AXTitle") == name }) else { found = false; break }
+        node = next
+    }
+    print(found ? "pressed \(AXUIElementPerformAction(node, "AXPress" as CFString).rawValue)" : "MISSING press \(a[3])")
 default: break
 }
