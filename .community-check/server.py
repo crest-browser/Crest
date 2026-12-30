@@ -42,6 +42,10 @@ class H(socketserver.StreamRequestHandler):
         if path == "/leave":
             body = b"<!doctype html><title>asks first</title><style>body{background:#1565c0;color:#fff;font:30px sans-serif;margin:60px}input{font-size:30px}a{color:#fff}</style><h1>page A asks first</h1><input aria-label=box><p><a href='http://localhost:8811/green'>to page B</a><script>addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue='x'})</script>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        if path == "/src":
+            v = "view-source:http://127.0.0.1:8810/green"; f = "view-source:file:///etc/hosts"
+            body = f"<!doctype html><title>asks for source</title><style>body{{background:#1565c0;font:26px sans-serif;margin:40px}}a{{color:#fff}}button{{font-size:24px}}</style><p><a href='{v}'>plain source link</a><p><a href='{v}' target=_blank>blank source link</a><p><a href='{f}' target=_blank>file source link</a><p><button onclick=\"open('{v}')\">open source</button><p><button onclick=\"open('{f}')\">open file</button><p><button onclick=\"open('/green')\">open green</button>".encode()
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
         if path == "/links":
             body = b"<!doctype html><title>links</title><style>body{background:#c62828;font:30px sans-serif;margin:90px}a{color:#fff}</style><p><a href='/slow'>slow link</a><p><a href='/form'>form link</a><p><a href='/green'>peek link</a>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
