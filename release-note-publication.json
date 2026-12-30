@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "jiohotstar-opens-in-webkit",
+    "development": "mac-restore-window-display",
     "nightly": "reopened-tabs-no-visits"
   }
 }
