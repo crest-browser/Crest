@@ -1,0 +1,1 @@
+chrome.runtime.onInstalled.addListener(()=>chrome.contextMenus.create({id:"ask",title:"Ask the helper",contexts:["all"]}));chrome.tabs.onUpdated.addListener(()=>{});chrome.tabs.onActivated.addListener(()=>{});setInterval(()=>chrome.storage.local.set({at:Date.now()}),20000);

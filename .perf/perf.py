@@ -188,7 +188,10 @@ def still(app, r):
         smooth(name, app, r, seconds, one, times); time.sleep(1.5); act(app, r, name, times, one); time.sleep(1)
         if r == 0: shot(f"{name}-" + app.name)
     tool("move", x + w * .6, y + h * .6); palette(0); smooth("typing", app, r, 4, word, 1); shot(f"typed-{r}-" + app.name); leave(0); leave(0); palette(0)
-    act(app, r, "typing", 1, word); leave(0); leave(0); act(app, r, "menu", 8, menu); leave(0); measure(app, "start page later", 20); app.stop()
+    act(app, r, "typing", 1, word); leave(0); leave(0); act(app, r, "menu", 8, menu); leave(0); measure(app, "start page later", 20)
+    for i in range(2): app.go(f"127.0.0.1:8123/a/{i}?s{r}"); time.sleep(2)
+    tool("move", x + w * .6, y + h * .6); tool("click", x + w * .6, y + h * .6); time.sleep(1)
+    act(app, r, "typing in a page", 1, word); act(app, r, "clicks in a page", 10, lambda i: (tool("click", x + w * .6, y + h * .6), time.sleep(.3))); act(app, r, "tab", 12, lambda i: (tool("ctrltab"), time.sleep(.6))); smooth("page scroll", app, r, 5, lambda i: tool("wheel", 60, -30 if i % 2 == 0 else 30), 4); measure(app, "two tabs", 20); app.stop()
 def session(app, r):
     """An ordinary day: start, open tabs, move about, quit, start again. What does the second start bring back?"""
     n = int(E("TABS", "20")); app.renew(); wait = app.start()
