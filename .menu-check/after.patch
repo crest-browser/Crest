@@ -1,100 +1,2868 @@
-diff --git a/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift b/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
-index da10f3fe..bd05a431 100644
---- a/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
-+++ b/CrestShared/Infrastructure/Pages/PlatformPage+Navigation.swift
-@@ -57,11 +57,19 @@ extension BrowserPlatformPage {
-         return cleared
+diff --git a/CrestCore/src/CrestCore/Application/App/CrestApp.Changes.cs b/CrestCore/src/CrestCore/Application/App/CrestApp.Changes.cs
+index 5f49c83d..54ca9e9a 100644
+--- a/CrestCore/src/CrestCore/Application/App/CrestApp.Changes.cs
++++ b/CrestCore/src/CrestCore/Application/App/CrestApp.Changes.cs
+@@ -115,11 +115,13 @@ public sealed partial class CrestApp {
+         else Wake();
      }
  
-+    // Reload and Stop leave a question about where the page goes open: WebKit
-+    // drops the navigation that waits for it on either, and the answer would
-+    // then do nothing.
+-    /// Opens the pages of the cards a cloud merge brought on screen, and
+-    /// announces them.
++    /// Takes the tabs a cloud merge closed out of the recent tabs windows hold,
++    /// opens the pages of the cards it brought on screen, and announces both.
+     private void OpenShownPages() {
+         var changes = new ChangeFeed();
+-        pages.OpenShown(new CoreTurn(this, changes));
++        var turn = new CoreTurn(this, changes);
++        recentTabHolds.Follow(turn);
++        pages.OpenShown(turn);
+         foreach (var opened in changes.Published) Announce(opened);
+     }
+ 
+@@ -148,6 +150,7 @@ public sealed partial class CrestApp {
+             var changes = new ChangeFeed();
+             var turn = new CoreTurn(this, changes);
+             commit(turn);
++            recentTabHolds.Follow(turn);
+             pages.OpenShown(turn);
+             pages.Histories?.Follow(turn);
+             mediaSessions.Publish(changes.Publish);
+diff --git a/CrestCore/src/CrestCore/Application/App/CrestApp.cs b/CrestCore/src/CrestCore/Application/App/CrestApp.cs
+index 087b574a..707635b3 100644
+--- a/CrestCore/src/CrestCore/Application/App/CrestApp.cs
++++ b/CrestCore/src/CrestCore/Application/App/CrestApp.cs
+@@ -40,6 +40,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
+     private readonly EngineDownloads engineDownloads;
+     /// Close and quit preparations, which ask each page whether it may go.
+     private readonly ClosePreparations closePreparations;
++    /// The recent tabs windows hold while a Most Recent Tab shortcut is held.
++    private readonly RecentTabHolds recentTabHolds;
+     /// Erasing what every engine keeps for a profile.
+     private readonly DataDeletions dataDeletions;
+     private readonly Dictionary<Guid, Guid> privateWindowWorkspaces = [];
+@@ -73,6 +75,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
+     internal Extensions Extensions => extensions;
+     internal EngineDownloads EngineDownloads => engineDownloads;
+     internal ClosePreparations ClosePreparations => closePreparations;
++    internal RecentTabHolds RecentTabHolds => recentTabHolds;
+     internal DataDeletions DataDeletions => dataDeletions;
+     internal SiteDataReads SiteDataReads => siteDataReads;
+     internal SpaceAccess Access => access;
+@@ -128,6 +131,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
+         extensions = new(device, engines, prompts);
+         engineDownloads = new(downloads, device, pages);
+         closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions);
++        recentTabHolds = new(this);
+         access = new(device, grants);
+         cloudTransport = new(storage, device, clock, Handle);
+         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
+@@ -187,6 +191,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
+             var turn = new CoreTurn(this, changes);
+             apply(turn);
+             pages.PruneQuickWindowHandoffs(turn);
++            // The recent tabs a window holds leave out the tabs that went.
++            recentTabHolds.Follow(turn);
+             // The tabs a launch loads again, a few at a time.
+             pages.Reopening.Continue(turn);
+             // Every card a window shows now has its page.
+diff --git a/CrestCore/src/CrestCore/Application/Closing/Intents/CloseRecentTab.cs b/CrestCore/src/CrestCore/Application/Closing/Intents/CloseRecentTab.cs
+deleted file mode 100644
+index 89ef63e3..00000000
+--- a/CrestCore/src/CrestCore/Application/Closing/Intents/CloseRecentTab.cs
++++ /dev/null
+@@ -1,48 +0,0 @@
+-using CrestCore.Application;
+-
+-namespace CrestCore.Contracts;
+-
+-/// Closes `TabId` of `SpaceId`, the tab window `WindowId` highlights among its
+-/// `RecentTabs` while it holds them for `HeldSpaceId`, the way `CloseTab`
+-/// closes one. It ends with a `CloseReady` that says whether the tab closed,
+-/// once its page answered. A list whose Space the window no longer shows, or
+-/// may no longer show, closes nothing, before the page is asked and after.
+-/// The Start Page `CloseTab` keeps, since only the window would be left to
+-/// close, leaves the window showing no tab when it `IsLastHeld`, the only item
+-/// the list still holds, and stays otherwise.
+-public sealed record CloseRecentTab(Guid RequestId, Guid WindowId, Guid HeldSpaceId, Guid SpaceId, Guid TabId, bool IsLastHeld)
+-    : CloseIntent(RequestId) {
+-    #region Actions - Closing
+-
+-    internal override void Apply(ClosePreparations preparations, CoreTurn turn) {
+-        var app = turn.App;
+-        var window = app.Device.Opened(WindowId);
+-        if (!Recent(app, window).Any(item => item.SpaceId == SpaceId && item.FocusedTabId == TabId)) {
+-            Answer(closed: false, turn);
+-            return;
+-        }
+-        var close = new CloseTab(window.WorkspaceId, WindowId, SpaceId, TabId);
+-        if (IsLastHeld && Device.Refusal(app.Device.Workspace(window.WorkspaceId), close, turn.Now, app.Pages) is LastStartPage) {
+-            if (app.Device.Showing(WindowId, SpaceId)?.TabId == TabId) turn.Commit(new ShowTab(WindowId, SpaceId, TabId: null));
+-            Answer(closed: true, turn);
+-            return;
+-        }
+-        preparations.DismissTabs(close, WindowId, turn, (answering, dismissal, _) => {
+-            var closes = Recent(app, window).Count > 0;
+-            if (closes) close.CommitDismissed(dismissal, WindowId, answering);
+-            Answer(closes, answering);
+-        }, kept: answering => Answer(closed: false, answering));
+-    }
+-
+-    /// What the window switches between while it still shows the held Space,
+-    /// which a locked one lists nothing of.
+-    private IReadOnlyList<RecentTabItem> Recent(CrestApp app, Window window) =>
+-        app.Device.Showing(WindowId, spaceId: null)?.SpaceId == HeldSpaceId
+-        && Device.Available(app.Device.Workspace(window.WorkspaceId).Current, HeldSpaceId) is { } space
+-            ? app.Device.RecentItems(window, space, app.Pages)
+-            : [];
+-
+-    private void Answer(bool closed, CoreTurn turn) => turn.Changes.Publish(new CloseReady(RequestId, closed));
+-
+-    #endregion
+-}
+diff --git a/CrestCore/src/CrestCore/Application/Device/Intents/Windows/ChangeHeldRecentTabsModifiers.cs b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/ChangeHeldRecentTabsModifiers.cs
+new file mode 100644
+index 00000000..ce5418a8
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/ChangeHeldRecentTabsModifiers.cs
+@@ -0,0 +1,14 @@
++using CrestCore.Application;
 +
-     func performReload(_ mode: BrowserPageReloadMode) {
-+        guard !isAskingToNavigate else { return }
-         mode.perform(on: enginePage, isLoading: live.isLoading)
++namespace CrestCore.Contracts;
++
++/// The modifiers down now, while window `WindowId` holds its recent tabs.
++/// Without all of the held ones the window shows the highlighted tab.
++public sealed record ChangeHeldRecentTabsModifiers(Guid WindowId, ShortcutModifiers Down) : WindowIntent {
++    #region Actions - Device
++
++    internal override void Apply(Device device, CoreTurn turn) =>
++        turn.App.RecentTabHolds.Change(WindowId, turn, hold => hold.Hold(Down));
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Device/Intents/Windows/HighlightHeldRecentTab.cs b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/HighlightHeldRecentTab.cs
+new file mode 100644
+index 00000000..47aede6a
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/HighlightHeldRecentTab.cs
+@@ -0,0 +1,16 @@
++using CrestCore.Application;
++
++namespace CrestCore.Contracts;
++
++/// The pointer moved over the item at `Index` of the recent tabs window
++/// `WindowId` holds, or pressed it when `Chooses`, which ends the hold on it.
++public sealed record HighlightHeldRecentTab(Guid WindowId, int Index, bool Chooses) : WindowIntent {
++    #region Actions - Device
++
++    internal override void Apply(Device device, CoreTurn turn) => turn.App.RecentTabHolds.Change(WindowId, turn, hold => {
++        if (Chooses) hold.Choose(Index);
++        else hold.Highlight(Index);
++    });
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Device/Intents/Windows/HoldRecentTabs.cs b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/HoldRecentTabs.cs
+new file mode 100644
+index 00000000..45da8966
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/HoldRecentTabs.cs
+@@ -0,0 +1,18 @@
++using CrestCore.Application;
++
++namespace CrestCore.Contracts;
++
++/// The person pressed the keys of `Command`, one of the two Most Recent Tab
++/// commands, in window `WindowId`: it holds its recent tabs until they are let
++/// go, and `HeldRecentTabsChanged` says what it shows of them. `LayoutDirection`
++/// is the way the window reads, which the arrows follow. Publishes nothing
++/// when nothing is held, as while the person shows no recent tabs or the keys
++/// hold no modifier but Shift; the command then runs as it does from a menu.
++public sealed record HoldRecentTabs(Guid WindowId, BrowserCommand Command, InterfaceLayoutDirection LayoutDirection) : WindowIntent {
++    #region Actions - Device
++
++    internal override void Apply(Device device, CoreTurn turn) =>
++        turn.App.RecentTabHolds.Begin(WindowId, Command, LayoutDirection, turn);
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Device/Intents/Windows/PressHeldRecentTabsKey.cs b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/PressHeldRecentTabsKey.cs
+new file mode 100644
+index 00000000..fec23d32
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/PressHeldRecentTabsKey.cs
+@@ -0,0 +1,15 @@
++using CrestCore.Application;
++
++namespace CrestCore.Contracts;
++
++/// A key went down while window `WindowId` holds its recent tabs: `Keys` with
++/// every modifier down with it, again and again while `IsRepeat`. It moves the
++/// highlight, chooses, closes or cancels, or does nothing.
++public sealed record PressHeldRecentTabsKey(Guid WindowId, KeyCombination Keys, bool IsRepeat) : WindowIntent {
++    #region Actions - Device
++
++    internal override void Apply(Device device, CoreTurn turn) =>
++        turn.App.RecentTabHolds.Change(WindowId, turn, hold => hold.Press(Keys, IsRepeat));
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Device/Intents/Windows/ReleaseHeldRecentTabs.cs b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/ReleaseHeldRecentTabs.cs
+new file mode 100644
+index 00000000..c775bc9a
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/Intents/Windows/ReleaseHeldRecentTabs.cs
+@@ -0,0 +1,14 @@
++using CrestCore.Application;
++
++namespace CrestCore.Contracts;
++
++/// Window `WindowId` lets go of its recent tabs and shows what it did, since
++/// the keyboard went elsewhere or the person clicked away.
++public sealed record ReleaseHeldRecentTabs(Guid WindowId) : WindowIntent {
++    #region Actions - Device
++
++    internal override void Apply(Device device, CoreTurn turn) =>
++        turn.App.RecentTabHolds.Change(WindowId, turn, hold => hold.Cancel());
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Device/RecentTabHold.cs b/CrestCore/src/CrestCore/Application/Device/RecentTabHold.cs
+new file mode 100644
+index 00000000..ec6cd1e3
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/RecentTabHold.cs
+@@ -0,0 +1,215 @@
++using CrestCore.Contracts;
++using CrestCore.Domain;
++
++namespace CrestCore.Application;
++
++/// One hold of a Most Recent Tab shortcut in a window, from the first press to
++/// the release: which of the window's recent tabs is highlighted, whether they
++/// show yet, and what each key, release or change of the tabs does.
++///
++/// The list keeps the order it had when the hold began. An item whose tabs all
++/// went leaves it, and nothing joins it. Letting go of the held keys chooses
++/// the highlighted item, and Shift is never one of them, since it only turns a
++/// step around.
++internal sealed class RecentTabHold {
++    #region Variables
++
++    /// The window the hold is in, and the Space it showed when the hold began.
++    internal Guid WindowId { get; }
++    internal Guid SpaceId { get; }
++    /// The modifiers whose release ends the hold.
++    internal ShortcutModifiers Modifiers { get; }
++
++    /// Whether the hold is over, and the item it chose, if any.
++    internal bool HasEnded { get; private set; }
++    internal RecentTabItem? Chosen { get; private set; }
++
++    /// The item whose tab was asked to close, until its page answered.
++    internal RecentTabItem? Closing { get; private set; }
++    /// Whether `Closing` is the only item left.
++    internal bool ClosesLast => Closing is not null && items.Count == 1;
++
++    /// Shows the list once the hold lasts, unless it ends first.
++    internal IDisposable? Delay { get; set; }
++
++    /// What the window shows of the hold.
++    internal HeldRecentTabs State => new([.. items], highlighted, isDue && !isReleased, Closing is not null, Modifiers);
++
++    /// The item on screen when the hold began, which choosing changes nothing.
++    private readonly RecentTabItem shown;
++    /// The direction each key bound to a Most Recent Tab command steps in
++    /// while Shift is up.
++    private readonly Dictionary<ShortcutChord, AdjacentDirection> steps;
++    private readonly InterfaceLayoutDirection layoutDirection;
++    /// The keys that close the highlighted item's tab.
++    private readonly ShortcutChord closeKeys;
++    private readonly List<RecentTabItem> items;
++    private int highlighted;
++    /// The hold lasted, or a key moved the highlight.
++    private bool isDue;
++    /// The keys were let go while a page answered whether it may close.
++    private bool isReleased;
++
++    private RecentTabItem? Highlighted => highlighted < items.Count ? items[highlighted] : null;
++
++    #endregion
++
++    #region Constructors
++
++    /// A hold `command`'s keys began over `items`, the shown one first, with
++    /// `bindings` for the keys of both Most Recent Tab commands. Null when its
++    /// keys hold no modifier but Shift, so no release would end it, or when
++    /// there is nothing to switch between.
++    internal static RecentTabHold? Begin(Guid windowId, Guid spaceId, BrowserCommand command, IReadOnlyList<ShortcutBinding> bindings,
++        IReadOnlyList<RecentTabItem> items, InterfaceLayoutDirection layoutDirection, DevicePlatform platform) {
++        if (command.RecentTabDirection is not { } direction || items.Count == 0
++            || bindings.FirstOrDefault(binding => binding.Command == command)?.Keys is not { } keys
++            || (keys.Modifiers & ~ShortcutModifiers.Shift) is var held && held == ShortcutModifiers.None)
++            return null;
++        return new(windowId, spaceId, direction, held, bindings, items, layoutDirection, platform);
++    }
++
++    private RecentTabHold(Guid windowId, Guid spaceId, AdjacentDirection direction, ShortcutModifiers held,
++        IReadOnlyList<ShortcutBinding> bindings, IReadOnlyList<RecentTabItem> items, InterfaceLayoutDirection layoutDirection,
++        DevicePlatform platform) {
++        WindowId = windowId;
++        SpaceId = spaceId;
++        Modifiers = held;
++        this.layoutDirection = layoutDirection;
++        this.items = [.. items];
++        shown = items[0];
++        highlighted = direction.From(0, items.Count);
++        closeKeys = ShortcutChord.Character("w", (int)(platform.HasCommandKey ? ShortcutModifiers.Control : ShortcutModifiers.Command));
++        // Tab always steps on. A key's own direction is the one it has without
++        // Shift, which turns it around: Control-Shift-Tab is Tab's backward.
++        steps = new() { [ShortcutChord.Special(ShortcutSpecialKey.Tab.Name, 0)] = AdjacentDirection.Next };
++        foreach (var binding in bindings) {
++            if (binding is { Command.RecentTabDirection: { } way, Keys: { } keys })
++                steps[Unmodified(keys)] = keys.Modifiers.HasFlag(ShortcutModifiers.Shift) ? way.Reversed : way;
++        }
++    }
++
++    #endregion
++
++    #region Actions - Keys
++
++    /// A key pressed while held, `keys` with every modifier down with it. A
++    /// press without the held modifiers means their release never arrived.
++    /// While a page answers whether it may close, only Escape does anything.
++    internal void Press(KeyCombination keys, bool isRepeat) {
++        Hold(keys.Modifiers);
++        if (HasEnded || isReleased) return;
++        var pressed = Unmodified(keys);
++        if (Closing is not null) {
++            if (RecentTabKey.Pressed(pressed) == RecentTabKey.Escape) End(chosen: null);
++        } else if (isDue && Modifiers == (ShortcutModifiers)closeKeys.Modifiers && ShortcutChord.Of(keys) == closeKeys) {
++            if (!isRepeat) Closing = Highlighted;
++        } else if (steps.TryGetValue(pressed, out var direction)) {
++            Step(keys.Modifiers.HasFlag(ShortcutModifiers.Shift) ? direction.Reversed : direction);
++        } else {
++            RecentTabKey.Pressed(layoutDirection.TurnsArrows ? pressed.Turned : pressed)?.Press(this);
++        }
++    }
++
++    /// The modifiers down now. Letting go of a held one ends the hold on the
++    /// highlighted item, once a page that is asked has answered.
++    internal void Hold(ShortcutModifiers down) {
++        if ((down & Modifiers) == Modifiers) return;
++        if (Closing is null) Choose();
++        else isReleased = true;
++    }
++
++    /// Moves the highlight one item in `direction`, wrapping, and shows the
++    /// list.
++    internal void Step(AdjacentDirection direction) {
++        isDue = true;
++        highlighted = direction.From(highlighted, items.Count);
++    }
++
++    /// Highlights the item at `index`, if the list has one, and shows the
++    /// list, as its number does.
++    internal void Reach(int index) {
++        isDue = true;
++        Highlight(index);
++    }
++
++    /// The hold lasted, so the list shows.
++    internal void Show() => isDue = true;
++
++    private static ShortcutChord Unmodified(KeyCombination keys) => ShortcutChord.Of(keys with { Modifiers = ShortcutModifiers.None });
++
++    #endregion
++
++    #region Actions - Pointer
++
++    /// Highlights the item at `index`, as the pointer over it does.
++    internal void Highlight(int index) {
++        if (Closing is null && index >= 0 && index < items.Count) highlighted = index;
++    }
++
++    /// Chooses the item at `index`, as a click on it does.
++    internal void Choose(int index) {
++        if (Closing is not null || index < 0 || index >= items.Count) return;
++        highlighted = index;
++        Choose();
++    }
++
++    #endregion
++
++    #region Actions - Ending
++
++    /// Ends the hold on the highlighted item. Tabs it closed stay closed
++    /// however it ends.
++    internal void Choose() => End(Highlighted is { } item && item != shown ? item : null);
++
++    /// Ends the hold and leaves the window as it is.
++    internal void Cancel() => End(chosen: null);
++
++    private void End(RecentTabItem? chosen) {
++        HasEnded = true;
++        Chosen = chosen;
++    }
++
++    #endregion
++
++    #region Actions - Tabs
++
++    /// Follows what the window can switch between now. The highlight stays on
++    /// its item while that is listed, or else goes to the first item after it
++    /// that is, or the last one before it. With no item left the hold ends.
++    internal void Follow(IReadOnlyList<RecentTabItem> now) {
++        if (Closing is not null) return;
++        List<RecentTabItem> kept = [];
++        List<int> places = [];
++        for (int index = 0; index < items.Count; index++) {
++            var tabs = items[index].TabIds;
++            if (now.FirstOrDefault(item => item.TabIds.Intersect(tabs).Any()) is not { } current || kept.Contains(current)) continue;
++            kept.Add(current);
++            places.Add(index);
++        }
++        int place = places.FindIndex(index => index >= highlighted);
++        items.Clear();
++        items.AddRange(kept);
++        highlighted = place >= 0 ? place : Math.Max(kept.Count - 1, 0);
++        if (kept.Count == 0) Cancel();
++    }
++
++    /// The page of `Closing` answered. A closed item leaves the list, and the
++    /// item after it takes its place under the highlight. Keys let go
++    /// meanwhile end the hold now: on the highlighted item, or on none when
++    /// the tab stayed.
++    internal void Closed(bool succeeded, IReadOnlyList<RecentTabItem> now) {
++        if (Closing is not { } closed) return;
++        Closing = null;
++        if (succeeded) {
++            items.Remove(closed);
++            highlighted = Math.Min(highlighted, Math.Max(items.Count - 1, 0));
++            Follow(now);
++        }
++        if (HasEnded || !isReleased) return;
++        if (succeeded) Choose();
++        else Cancel();
++    }
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Device/RecentTabHolds.cs b/CrestCore/src/CrestCore/Application/Device/RecentTabHolds.cs
+new file mode 100644
+index 00000000..dfba7f92
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/RecentTabHolds.cs
+@@ -0,0 +1,122 @@
++using CrestCore.Contracts;
++
++namespace CrestCore.Application;
++
++/// The recent tabs each window holds while the person holds a Most Recent Tab
++/// shortcut there (see `RecentTabHold`). It publishes what a window shows of
++/// its hold whenever that changes, shows the tab the hold chose, and closes
++/// the one the person asked to close from the list.
++internal sealed class RecentTabHolds(CrestApp app) {
++    #region Variables
++
++    private readonly Dictionary<Guid, (RecentTabHold Hold, HeldRecentTabs? Published)> held = [];
++
++    #endregion
++
++    #region Actions - Holding
++
++    /// Begins a hold in window `windowId` for `command`'s keys. Nothing begins
++    /// while the window holds its tabs already, where the platform or the
++    /// person shows no recent tabs, or with nothing to hold.
++    internal void Begin(Guid windowId, BrowserCommand command, InterfaceLayoutDirection layoutDirection, CoreTurn turn) {
++        var device = app.Device;
++        var workspace = device.Workspace(device.Opened(windowId).WorkspaceId);
++        if (held.ContainsKey(windowId) || !device.Platform.Tabs.SupportsRecentTabSwitcher
++            || !workspace.Preferences(workspace.Current).ShowsRecentTabs || device.Showing(windowId, spaceId: null)?.SpaceId is not { } spaceId)
++            return;
++        IReadOnlyList<ShortcutBinding> bindings;
++        lock (device.Gate) bindings = device.Shortcuts(turn.Offered).Bindings;
++        if (RecentTabHold.Begin(windowId, spaceId, command, bindings, Items(windowId, spaceId), layoutDirection, device.Platform)
++            is not { } hold)
++            return;
++        hold.Delay = app.After(device.Platform.Tabs.RecentTabSwitcherDelay, elapsed => Change(hold, elapsed, hold.Show));
++        held[windowId] = (hold, Published: null);
++        Settle(hold, turn);
++    }
++
++    /// Runs `change` on the hold of window `windowId`, if it has one, and does
++    /// what came of it.
++    internal void Change(Guid windowId, CoreTurn turn, Action<RecentTabHold> change) {
++        if (held.TryGetValue(windowId, out var entry)) Change(entry.Hold, turn, () => change(entry.Hold));
++    }
++
++    /// Follows, at the end of a turn, what each window can switch between now.
++    /// A hold ends with its window, and once the window no longer shows its
++    /// Space or may no longer show it.
++    internal void Follow(CoreTurn turn) {
++        foreach (var (hold, _) in held.Values.ToArray()) {
++            Change(hold, turn, () => {
++                var now = Items(hold.WindowId, hold.SpaceId);
++                if (now.Count == 0) hold.Cancel();
++                else hold.Follow(now);
++            });
++        }
++    }
++
++    private void Change(RecentTabHold hold, CoreTurn turn, Action change) {
++        if (!Holds(hold)) return;
++        var closing = hold.Closing;
++        change();
++        if (hold is { HasEnded: false, Closing: { } item } && item != closing) Close(hold, item, turn);
++        Settle(hold, turn);
++    }
++
++    /// Publishes what `hold`'s window shows of it if that changed, or that it
++    /// ended, and then shows the tab it chose.
++    private void Settle(RecentTabHold hold, CoreTurn turn) {
++        if (!Holds(hold)) return;
++        if (!hold.HasEnded) {
++            if (hold.State is var state && state == held[hold.WindowId].Published) return;
++            held[hold.WindowId] = (hold, state);
++            turn.Changes.Publish(new HeldRecentTabsChanged(hold.WindowId, state));
++            return;
++        }
++        held.Remove(hold.WindowId);
++        hold.Delay?.Dispose();
++        turn.Changes.Publish(new HeldRecentTabsChanged(hold.WindowId, Held: null));
++        if (hold.Chosen is { } chosen) turn.Commit(new RevealTab(hold.WindowId, chosen.SpaceId, chosen.FocusedTabId));
++    }
++
++    private bool Holds(RecentTabHold hold) => held.TryGetValue(hold.WindowId, out var entry) && entry.Hold == hold;
++
++    /// What window `windowId` switches between while it still shows `spaceId`,
++    /// which a locked Space lists nothing of.
++    private IReadOnlyList<RecentTabItem> Items(Guid windowId, Guid spaceId) =>
++        app.Device.OpenWindow(windowId) is { } window && app.Device.Showing(windowId, spaceId: null)?.SpaceId == spaceId
++        && Device.Available(app.Device.Workspace(window.WorkspaceId).Current, spaceId) is { } space
++            ? app.Device.RecentItems(window, space, app.Pages)
++            : [];
++
++    #endregion
++
++    #region Actions - Closing
++
++    /// Closes the tab of `item` the way `CloseTab` closes one, once its page
++    /// agreed. A window that no longer shows the hold's Space by then, or may
++    /// no longer show it, keeps the tab. The Start Page `CloseTab` keeps,
++    /// since only the window would be left to close, leaves the window showing
++    /// no tab when it is the last item, and stays otherwise.
++    private void Close(RecentTabHold hold, RecentTabItem item, CoreTurn turn) {
++        var workspace = app.Device.Workspace(app.Device.Opened(hold.WindowId).WorkspaceId);
++        var close = new CloseTab(workspace.WorkspaceId, hold.WindowId, item.SpaceId, item.FocusedTabId);
++        try {
++            if (hold.ClosesLast && Device.Refusal(workspace, close, turn.Now, app.Pages) is LastStartPage) {
++                turn.Commit(new ShowTab(hold.WindowId, item.SpaceId, TabId: null));
++                Answer(hold, closed: true, turn);
++                return;
++            }
++            turn.Closing.DismissTabs(close, hold.WindowId, turn, (answering, dismissal, _) => {
++                bool closes = Items(hold.WindowId, hold.SpaceId).Count > 0;
++                if (closes) close.CommitDismissed(dismissal, hold.WindowId, answering);
++                Answer(hold, closes, answering);
++            }, kept: answering => Answer(hold, closed: false, answering));
++        } catch (Rejected) {
++            Answer(hold, closed: false, turn);
++        }
++    }
++
++    private void Answer(RecentTabHold hold, bool closed, CoreTurn turn) =>
++        Change(hold, turn, () => hold.Closed(closed, Items(hold.WindowId, hold.SpaceId)));
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Application/Device/RecentTabKey.cs b/CrestCore/src/CrestCore/Application/Device/RecentTabKey.cs
+new file mode 100644
+index 00000000..55566ffc
+--- /dev/null
++++ b/CrestCore/src/CrestCore/Application/Device/RecentTabKey.cs
+@@ -0,0 +1,55 @@
++using CrestCore.Contracts;
++using CrestCore.Domain;
++
++namespace CrestCore.Application;
++
++/// A key that means something while recent tabs are held, whatever the Most
++/// Recent Tab commands are bound to: the arrows and the numbers move the
++/// highlight, Return chooses and Escape cancels.
++internal sealed class RecentTabKey {
++    #region Static Variables
++
++    internal static readonly RecentTabKey Escape = new(ShortcutSpecialKey.Escape, hold => hold.Cancel());
++
++    private static readonly RecentTabKey[] All = [
++        Escape,
++        new(ShortcutSpecialKey.ReturnKey, hold => hold.Choose()),
++        new(ShortcutSpecialKey.LeftArrow, hold => hold.Step(AdjacentDirection.Previous)),
++        new(ShortcutSpecialKey.UpArrow, hold => hold.Step(AdjacentDirection.Previous)),
++        new(ShortcutSpecialKey.RightArrow, hold => hold.Step(AdjacentDirection.Next)),
++        new(ShortcutSpecialKey.DownArrow, hold => hold.Step(AdjacentDirection.Next)),
++        .. Enumerable.Range(0, Window.RecentLimit).Select(index =>
++            new RecentTabKey(ShortcutChord.Character($"{index + 1}", 0), hold => hold.Reach(index)))
++    ];
++
++    #endregion
++
++    #region Variables
++
++    private readonly ShortcutChord key;
++    private readonly Action<RecentTabHold> press;
++
++    #endregion
++
++    #region Constructors
++
++    private RecentTabKey(ShortcutChord key, Action<RecentTabHold> press) {
++        this.key = key;
++        this.press = press;
++    }
++
++    private RecentTabKey(ShortcutSpecialKey key, Action<RecentTabHold> press) : this(ShortcutChord.Special(key.Name, 0), press) { }
++
++    #endregion
++
++    #region Actions - Pressing
++
++    /// The key `pressed` is, given without its modifiers, or null for one that
++    /// means nothing here.
++    internal static RecentTabKey? Pressed(ShortcutChord pressed) => Array.Find(All, candidate => candidate.key == pressed);
++
++    /// Does in `hold` what the key means.
++    internal void Press(RecentTabHold hold) => press(hold);
++
++    #endregion
++}
+diff --git a/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs b/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs
+index 357a6a28..5eacedbe 100644
+--- a/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs
++++ b/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs
+@@ -108,6 +108,7 @@ public sealed class DevicePlatform {
+             supportsFaviconReturnToSavedUrl: true,
+             supportsSplitFocusFollowingPointer: true,
+             supportsRecentTabSwitcher: true,
++            recentTabSwitcherDelay: TimeSpan.FromMilliseconds(250),
+             managesTabPageResidency: false,
+             opensSpacesWithoutLoading: false,
+             closesWindowWithLastTab: true,
+@@ -237,6 +238,7 @@ public sealed class DevicePlatform {
+             supportsFaviconReturnToSavedUrl: false,
+             supportsSplitFocusFollowingPointer: false,
+             supportsRecentTabSwitcher: false,
++            recentTabSwitcherDelay: TimeSpan.Zero,
+             managesTabPageResidency: false,
+             opensSpacesWithoutLoading: true,
+             closesWindowWithLastTab: false,
+@@ -362,6 +364,7 @@ public sealed class DevicePlatform {
+             supportsFaviconReturnToSavedUrl: true,
+             supportsSplitFocusFollowingPointer: true,
+             supportsRecentTabSwitcher: true,
++            recentTabSwitcherDelay: TimeSpan.FromMilliseconds(100),
+             managesTabPageResidency: true,
+             opensSpacesWithoutLoading: false,
+             closesWindowWithLastTab: true,
+diff --git a/CrestCore/src/CrestCore/Contracts/Devices/TabRules.cs b/CrestCore/src/CrestCore/Contracts/Devices/TabRules.cs
+index 2c84f219..0410fa77 100644
+--- a/CrestCore/src/CrestCore/Contracts/Devices/TabRules.cs
++++ b/CrestCore/src/CrestCore/Contracts/Devices/TabRules.cs
+@@ -15,6 +15,10 @@ internal sealed class TabRules {
+     /// switch between.
+     internal bool SupportsRecentTabSwitcher { get; }
+ 
++    /// How long the shortcut is held before the recent tabs show, so a quick
++    /// press switches without them.
++    internal TimeSpan RecentTabSwitcherDelay { get; }
++
+     /// Whether the core releases explicitly unloaded and archived tab pages
+     /// and keeps the state the engine returns for them.
+     internal bool ManagesTabPageResidency { get; }
+@@ -47,6 +51,7 @@ internal sealed class TabRules {
+         bool supportsFaviconReturnToSavedUrl,
+         bool supportsSplitFocusFollowingPointer,
+         bool supportsRecentTabSwitcher,
++        TimeSpan recentTabSwitcherDelay,
+         bool managesTabPageResidency,
+         bool opensSpacesWithoutLoading,
+         bool closesWindowWithLastTab,
+@@ -55,6 +60,7 @@ internal sealed class TabRules {
+         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
+         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
+         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
++        RecentTabSwitcherDelay = recentTabSwitcherDelay;
+         ManagesTabPageResidency = managesTabPageResidency;
+         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
+         ClosesWindowWithLastTab = closesWindowWithLastTab;
+diff --git a/CrestCore/src/CrestCore/Contracts/Windows/AdjacentDirection.cs b/CrestCore/src/CrestCore/Contracts/Windows/AdjacentDirection.cs
+index b4dcada7..77e77039 100644
+--- a/CrestCore/src/CrestCore/Contracts/Windows/AdjacentDirection.cs
++++ b/CrestCore/src/CrestCore/Contracts/Windows/AdjacentDirection.cs
+@@ -21,6 +21,9 @@ public sealed class AdjacentDirection {
+     /// How far one step moves along the list: back one, or on one.
+     public int Step { get; }
+ 
++    /// The other way along the list, which Shift turns a step into.
++    internal AdjacentDirection Reversed => Step > 0 ? Previous : Next;
++
+     #endregion
+ 
+     #region Constructors
+diff --git a/CrestCore/src/CrestCore/Contracts/Windows/WindowMessages.cs b/CrestCore/src/CrestCore/Contracts/Windows/WindowMessages.cs
+index 82cbb641..3e8bd5d0 100644
+--- a/CrestCore/src/CrestCore/Contracts/Windows/WindowMessages.cs
++++ b/CrestCore/src/CrestCore/Contracts/Windows/WindowMessages.cs
+@@ -26,7 +26,16 @@ public sealed record RecentTabList(IReadOnlyList<RecentTabItem> Items);
+ /// One thing to switch to: a tab, or the tabs of a split, which are one item,
+ /// in Space `SpaceId`. `TabIds` are its tabs in the order they show side by
+ /// side, and `FocusedTabId` is the one to show, the one of a split used last.
+-public sealed record RecentTabItem(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid FocusedTabId);
++public sealed record RecentTabItem(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid FocusedTabId) {
++    #region Actions - Equality
++
++    public bool Equals(RecentTabItem? other) => other is not null && SpaceId == other.SpaceId && FocusedTabId == other.FocusedTabId
++        && TabIds.SequenceEqual(other.TabIds);
++
++    public override int GetHashCode() => HashCode.Combine(SpaceId, FocusedTabId);
++
++    #endregion
++}
+ 
+ /// The tab "Split With Next Tab" would add, or null when it would add none.
+ public sealed record SplitJoinCandidateTab(Guid? TabId);
+@@ -83,6 +92,27 @@ public sealed record WindowChanged(WindowState Window) : Change;
+ /// A window is no longer open.
+ public sealed record WindowClosed(Guid WindowId) : Change;
+ 
++/// What a window shows of the recent tabs it holds while the person holds a
++/// Most Recent Tab shortcut there changed, or it let go of them when `Held` is
++/// null.
++public sealed record HeldRecentTabsChanged(Guid WindowId, HeldRecentTabs? Held) : Change;
++
++/// The recent tabs a window holds: its items in the order they had when the
++/// hold began, the index of the highlighted one, whether they are on screen
++/// yet, whether a page answers if the highlighted one may close, whose question
++/// may take the keyboard, and the modifiers whose release ends the hold.
++public sealed record HeldRecentTabs(IReadOnlyList<RecentTabItem> Items, int Highlighted, bool IsShown, bool IsClosing,
++    ShortcutModifiers Modifiers) {
++    #region Actions - Equality
++
++    public bool Equals(HeldRecentTabs? other) => other is not null && Highlighted == other.Highlighted && IsShown == other.IsShown
++        && IsClosing == other.IsClosing && Modifiers == other.Modifiers && Items.SequenceEqual(other.Items);
++
++    public override int GetHashCode() => HashCode.Combine(Items.Count, Highlighted, IsShown, IsClosing, Modifiers);
++
++    #endregion
++}
++
+ /// This launch follows an update to the release `Version`, whose notes the
+ /// window that took them opens.
+ public sealed record ReleaseNotesDue(string Version) : Change;
+diff --git a/CrestCore/tests/CrestCore.Tests/Pages/ClosePreparationTests.cs b/CrestCore/tests/CrestCore.Tests/Pages/ClosePreparationTests.cs
+index 07f69a2b..4ab2af12 100644
+--- a/CrestCore/tests/CrestCore.Tests/Pages/ClosePreparationTests.cs
++++ b/CrestCore/tests/CrestCore.Tests/Pages/ClosePreparationTests.cs
+@@ -497,33 +497,44 @@ public sealed class ClosePreparationTests {
+         Assert.Contains(other, host.TabIds);
      }
  
--    func stopLoading() { enginePage.stop() }
-+    func stopLoading() {
-+        guard !isAskingToNavigate else { return }
-+        enginePage.stop()
+-    /// The recent tabs a window holds learn whether the highlighted tab
+-    /// closed: not when its page stays, another close asks, or the window left
+-    /// the Space they are held for before the page answered.
++    /// The recent tabs a window holds close the highlighted tab once its page
++    /// agreed, and keep it when the page stays, another close asks, or the
++    /// window left the Space they are held in before the page answered.
+     [Fact]
+-    public void ClosingARecentTabAnswersWhetherItClosed() {
++    public void ClosingAHeldRecentTabWaitsForItsPage() {
+         using var host = new ClosingHost(DevicePlatform.Desktop);
+-        var (first, second) = (host.OpenTab(), host.OpenTab());
+-        var (firstPage, secondPage) = (host.OpenPage(first), host.OpenPage(second));
+-        CloseRecentTab Closing(Guid tab, Guid? held = null) =>
+-            new(Guid.NewGuid(), host.Window, held ?? host.Space, host.Space, tab, IsLastHeld: false);
+-        static bool Closed(IReadOnlyList<Change> changes) => Assert.Single(changes.OfType<CloseReady>()).Allowed;
+-
+-        Assert.False(Closed(host.App.Send(Closing(second, held: Guid.NewGuid()))));
+-        Assert.Empty(host.App.Send(Closing(second)));
+-        Assert.False(Closed(host.App.Send(Closing(first))));
+-        Assert.False(Closed(host.Answer(secondPage, leaves: false)));
++        var (first, second, third) = (host.OpenTab(), host.OpenTab(), host.OpenTab());
++        var (firstPage, secondPage, _) = (host.OpenPage(first), host.OpenPage(second), host.OpenPage(third));
++        HeldRecentTabs? held = null;
++        void Follow(IReadOnlyList<Change> changes) {
++            foreach (var change in changes.OfType<HeldRecentTabsChanged>()) held = change.Held;
++        }
++        void Hold() => Follow(host.App.Send(new HoldRecentTabs(host.Window, BrowserCommand.MostRecentTab, InterfaceLayoutDirection.LeftToRight)));
++        void Press(string key, bool isSpecial = false) =>
++            Follow(host.App.Send(new PressHeldRecentTabsKey(host.Window, new(key, isSpecial, ShortcutModifiers.Control), IsRepeat: false)));
++
++        Hold();
++        Press("2");
++        Press("w");
++        Assert.Equal([secondPage], host.Asked);
++        // Nothing moves while the page answers, and one that stays keeps its tab and its place.
++        Press("3");
++        Follow(host.Answer(secondPage, leaves: false));
+         Assert.Contains(second, host.TabIds);
++        Assert.Equal((second, 1), (held!.Items[held.Highlighted].FocusedTabId, held.Highlighted));
+ 
+-        host.App.Send(Closing(second));
+-        Assert.True(Closed(host.Answer(secondPage, leaves: true)));
++        Press("w");
++        Follow(host.Answer(secondPage, leaves: true));
+         Assert.DoesNotContain(second, host.TabIds);
++        Assert.Equal([third, first], held!.Items.Take(2).Select(item => item.FocusedTabId));
++        Assert.Equal(1, held.Highlighted);
+ 
+-        host.App.Send(Closing(first));
++        Press("w");
+         var elsewhere = Guid.NewGuid();
+-        host.App.Send(new CreateSpace(host.Workspace, host.Window, elsewhere));
+-        host.App.Send(new ShowSpace(host.Window, elsewhere));
+-        Assert.False(Closed(host.Answer(firstPage, leaves: true)));
++        Follow(host.App.Send(new CreateSpace(host.Workspace, host.Window, elsewhere)));
++        Follow(host.App.Send(new ShowSpace(host.Window, elsewhere)));
++        Assert.Null(held);
++        host.Answer(firstPage, leaves: true);
+         Assert.Contains(first, host.TabIds);
+     }
+ 
+diff --git a/CrestCore/tests/CrestCore.Tests/Session/HeldRecentTabsTests.cs b/CrestCore/tests/CrestCore.Tests/Session/HeldRecentTabsTests.cs
+new file mode 100644
+index 00000000..76f578e8
+--- /dev/null
++++ b/CrestCore/tests/CrestCore.Tests/Session/HeldRecentTabsTests.cs
+@@ -0,0 +1,198 @@
++using CrestCore.Contracts;
++
++using Xunit;
++
++using static CrestCore.Tests.PageFixtures;
++using static CrestCore.Tests.SessionFixtures;
++
++namespace CrestCore.Tests;
++
++/// The recent tabs a window holds while a Most Recent Tab shortcut is held:
++/// each platform only reports its keys and draws what the core says, so what a
++/// key, a release or a closed tab does is the same everywhere.
++public sealed class HeldRecentTabsTests {
++    #region Fixtures
++
++    public static TheoryData<string> Platforms { get; } = [DevicePlatform.Desktop.Name, DevicePlatform.Windows.Name];
++
++    /// A window that showed five tabs, the last on screen, and its hold.
++    private sealed class Holding : IDisposable {
++        internal OrderSpace Tabs { get; } = new();
++        internal TestDevice Device { get; }
++        internal Guid Window { get; }
++        internal HeldRecentTabs? Held { get; private set; }
++        /// The modifier the platform's Most Recent Tab shortcut holds.
++        internal ShortcutModifiers Control { get; }
++        internal Guid? Shown => Device.Tab(Window, Tabs.Space);
++        internal Guid? Highlighted => Held?.Items[Held.Highlighted].FocusedTabId;
++
++        internal Holding(string platform) {
++            var named = DevicePlatform.Named(platform)!;
++            Control = named.HasCommandKey ? ShortcutModifiers.Control : ShortcutModifiers.Command;
++            Device = new(Tabs.Session, platform: named);
++            Window = Device.Open(Tabs.Space, (Tabs.Space, Tabs.C1));
++            Load(Device, Window, Tabs.Space, Tabs.C1);
++            foreach (var tab in new[] { Tabs.C2, Tabs.C3, Tabs.C5, Tabs.P1 }) {
++                Device.Clock.Now = Device.Clock.Now.AddSeconds(1);
++                Send(new ShowTab(Window, Tabs.Space, tab));
++                Load(Device, Window, Tabs.Space, tab);
++            }
++        }
++
++        internal void Send(Intent intent) {
++            foreach (var change in Device.Send(intent).OfType<HeldRecentTabsChanged>()) Held = change.Held;
++        }
++
++        internal void Begin(BrowserCommand? command = null, InterfaceLayoutDirection? direction = null) =>
++            Send(new HoldRecentTabs(Window, command ?? BrowserCommand.MostRecentTab, direction ?? InterfaceLayoutDirection.LeftToRight));
++
++        internal void Press(ShortcutSpecialKey key, ShortcutModifiers with = ShortcutModifiers.None) =>
++            Send(new PressHeldRecentTabsKey(Window, new(key.Name, true, Control | with), IsRepeat: false));
++
++        internal void Press(string key, ShortcutModifiers with = ShortcutModifiers.None) =>
++            Send(new PressHeldRecentTabsKey(Window, new(key, false, Control | with), IsRepeat: false));
++
++        internal void Down(ShortcutModifiers down) => Send(new ChangeHeldRecentTabsModifiers(Window, down));
++
++        public void Dispose() => Device.Dispose();
 +    }
- 
-     func retryAfterNavigationFailure() {
-         guard let url = live.displayURL else { return }
-diff --git a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
-index b397afbc..98c11ec6 100644
---- a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
-+++ b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
-@@ -73,6 +73,8 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
-     @ObservationIgnored private var isConfirmingClose = false
-     /// The page's leave for another site, which its document may question.
-     @ObservationIgnored let departure = WebKitPageDeparture()
-+    /// Whether the person has yet to answer the page's question before it is left.
-+    @ObservationIgnored private(set) var isAskingToLeave = false
- 
-     /// The binding's page this port serves, which stages links through the
-     /// core.
-@@ -426,11 +428,15 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
-     var hasAgreedToLeave: Bool { closeCompletion == nil && departure.hasAgreed }
- 
-     /// The person is deciding; a prompt has no time limit.
--    func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
-+    func beforeUnloadPanelWillAppear() {
-+        isAskingToLeave = true
-+        closeTimeout?.cancel()
++
++    #endregion
++
++    #region Actions - Keys
++
++    /// A quick press goes to the tab used before without showing the list, and
++    /// Shift is no held key: letting go of it leaves the hold on.
++    [Theory]
++    [MemberData(nameof(Platforms))]
++    public void LettingGoOfTheHeldKeyShowsTheHighlightedTab(string platform) {
++        using var holding = new Holding(platform);
++        holding.Begin();
++        Assert.Equal((false, 1), (holding.Held!.IsShown, holding.Held.Highlighted));
++        holding.Down(ShortcutModifiers.None);
++        Assert.Null(holding.Held);
++        Assert.Equal(holding.Tabs.C5, holding.Shown);
++
++        holding.Begin(BrowserCommand.MostRecentTabBackward);
++        Assert.Equal(holding.Tabs.C1, holding.Highlighted);
++        holding.Down(holding.Control);
++        Assert.NotNull(holding.Held);
++        holding.Down(ShortcutModifiers.Shift);
++        Assert.Equal(holding.Tabs.C1, holding.Shown);
 +    }
- 
-     /// Staying ends the close here: WebKit sends nothing more. Leaving still
-     /// waits for WebKit's close callback.
-     func beforeUnloadPanelDidFinish(leaving: Bool) {
-+        isAskingToLeave = false
-         if leaving { departure.agree() }
-         guard closeCompletion != nil else { return }
-         guard leaving, !isConfirmingClose else { return finishClose(leaving) }
-diff --git a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
-index b4a98433..1873a024 100644
---- a/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
-+++ b/CrestShared/Infrastructure/WebKit/PlatformPage+WebKitNavigation.swift
-@@ -5,6 +5,11 @@ import WebKit
- extension BrowserPlatformPage {
-     /// The WebKit port behind this page, or nil when another engine hosts it.
-     var webKitEngine: BrowserWebKitPageEngine? { (pageEngine as any BrowserPageEngine) as? BrowserWebKitPageEngine }
-+    /// Whether the person has yet to answer a question that WebKit's
-+    /// navigation waits for: to send a form again, or to leave the page.
-+    var isAskingToNavigate: Bool {
-+        webKitEnginePage?.formResubmission.isAsking == true || webKitEngine?.isAskingToLeave == true
++
++    /// Tab steps with Shift turning it around, the arrows step as the window
++    /// reads, a number reaches its item, Return chooses and Escape cancels.
++    [Theory]
++    [MemberData(nameof(Platforms))]
++    public void EachKeyMovesTheHighlightOrEndsTheHold(string platform) {
++        using var holding = new Holding(platform);
++        var tabs = holding.Tabs;
++        holding.Begin();
++        holding.Press("x");
++        Assert.False(holding.Held!.IsShown);
++        holding.Press(ShortcutSpecialKey.Tab);
++        Assert.Equal((true, tabs.C3), (holding.Held!.IsShown, holding.Highlighted));
++        holding.Press(ShortcutSpecialKey.Tab, ShortcutModifiers.Shift);
++        Assert.Equal(tabs.C5, holding.Highlighted);
++        holding.Press(ShortcutSpecialKey.LeftArrow);
++        holding.Press(ShortcutSpecialKey.UpArrow);
++        Assert.Equal(tabs.C1, holding.Highlighted);
++        holding.Press("3");
++        Assert.Equal(tabs.C3, holding.Highlighted);
++        holding.Press("9");
++        Assert.Equal(tabs.C3, holding.Highlighted);
++        holding.Press(ShortcutSpecialKey.Escape);
++        Assert.Equal((null, tabs.P1), (holding.Held, holding.Shown));
++
++        holding.Begin(direction: InterfaceLayoutDirection.RightToLeft);
++        holding.Press(ShortcutSpecialKey.LeftArrow);
++        Assert.Equal(tabs.C3, holding.Highlighted);
++        holding.Press(ShortcutSpecialKey.ReturnKey);
++        Assert.Equal((null, tabs.C3), (holding.Held, holding.Shown));
 +    }
++
++    /// Keys the person chose step as the ones Crest starts with do, and keys
++    /// without a modifier to hold begin no hold.
++    [Theory]
++    [MemberData(nameof(Platforms))]
++    public void AShortcutThePersonChoseStepsToo(string platform) {
++        using var holding = new Holding(platform);
++        holding.Send(new AssignShortcut(BrowserCommand.MostRecentTab, new("j", false, holding.Control | ShortcutModifiers.Option)));
++        holding.Begin();
++        Assert.Equal(holding.Control | ShortcutModifiers.Option, holding.Held!.Modifiers);
++        holding.Press("j", ShortcutModifiers.Option);
++        Assert.Equal(holding.Tabs.C3, holding.Highlighted);
++        holding.Press("j", ShortcutModifiers.Option | ShortcutModifiers.Shift);
++        Assert.Equal(holding.Tabs.C5, holding.Highlighted);
++        holding.Down(holding.Control);
++        Assert.Equal(holding.Tabs.C5, holding.Shown);
++
++        holding.Send(new AssignShortcut(BrowserCommand.MostRecentTab, new(ShortcutSpecialKey.F8.Name, true, ShortcutModifiers.Shift)));
++        holding.Begin();
++        Assert.Null(holding.Held);
++    }
++
++    #endregion
++
++    #region Actions - Showing
++
++    /// The list shows by itself once the keys were held long enough, and not
++    /// at all while the person turned it off.
++    [Theory]
++    [MemberData(nameof(Platforms))]
++    public void TheListShowsOnceTheHoldLasts(string platform) {
++        using var holding = new Holding(platform);
++        holding.Begin();
++        holding.Device.Clock.Advance(TimeSpan.FromSeconds(1));
++        holding.Down(holding.Control);
++        Assert.True(holding.Held!.IsShown);
++        holding.Send(new ReleaseHeldRecentTabs(holding.Window));
++        Assert.Equal((null, holding.Tabs.P1), (holding.Held, holding.Shown));
++
++        holding.Send(new SetAppPreferenceSwitch(holding.Device.Workspace, AppPreferenceSwitch.ShowsRecentTabs, false));
++        holding.Begin();
++        Assert.Null(holding.Held);
++    }
++
++    #endregion
++
++    #region Actions - Tabs
++
++    /// A tab that goes while the list is held leaves it. The others keep their
++    /// order, nothing joins them, and the highlight moves to the next one.
++    [Theory]
++    [MemberData(nameof(Platforms))]
++    public void ATabThatGoesLeavesTheHeldList(string platform) {
++        using var holding = new Holding(platform);
++        var tabs = holding.Tabs;
++        holding.Begin();
++        holding.Press("3");
++        holding.Send(new DeleteTab(holding.Device.Workspace, holding.Window, tabs.Space, tabs.C3));
++        Assert.Equal([tabs.P1, tabs.C5, tabs.C2, tabs.C1], holding.Held!.Items.Select(item => item.FocusedTabId));
++        Assert.Equal(tabs.C2, holding.Highlighted);
++
++        holding.Send(new ShowTab(holding.Window, tabs.Space, tabs.C1));
++        Assert.Equal([tabs.P1, tabs.C5, tabs.C2, tabs.C1], holding.Held!.Items.Select(item => item.FocusedTabId));
++        holding.Press("w");
++        Assert.Equal([tabs.P1, tabs.C5, tabs.C1], holding.Held!.Items.Select(item => item.FocusedTabId));
++        Assert.Equal(tabs.C1, holding.Highlighted);
++
++        holding.Send(new CloseWindow(holding.Window));
++        Assert.Null(holding.Held);
++    }
++
++    /// The hold ends when the window comes to show another Space.
++    [Theory]
++    [MemberData(nameof(Platforms))]
++    public void LeavingTheSpaceEndsTheHold(string platform) {
++        using var holding = new Holding(platform);
++        holding.Begin();
++        holding.Send(new ShowSpace(holding.Window, holding.Tabs.Second));
++        Assert.Null(holding.Held);
++        holding.Down(ShortcutModifiers.None);
++        Assert.Equal(holding.Tabs.Second, holding.Device.Space(holding.Window));
++    }
++
++    #endregion
++}
+diff --git a/CrestDesktop/ui/app/src/core/ShortcutKeys.ts b/CrestDesktop/ui/app/src/core/ShortcutKeys.ts
+index 80dfa3c6..08f333a6 100644
+--- a/CrestDesktop/ui/app/src/core/ShortcutKeys.ts
++++ b/CrestDesktop/ui/app/src/core/ShortcutKeys.ts
+@@ -58,9 +58,9 @@ export class ShortcutKeys {
+         return this.holds(ShortcutModifiers.Option);
+     }
  
-     /// Tells the core WebKit ended the page's web content process. The core
-     /// decides whether WebKit reloads it now, once a window shows it, or
-diff --git a/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift b/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
-index 61b6b6fb..050157b7 100644
---- a/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
-+++ b/CrestShared/Infrastructure/WebKit/Prompts/WebKitFormResubmission.swift
-@@ -25,6 +25,8 @@ final class WebKitFormResubmission {
+-    /** Whether the keys hold a modifier at all, which a held-key switcher needs to know when they are let go. */
++    /** Whether letting go of the keys can end a hold, which Shift alone can't, since it only turns a step around. */
+     public get holdsModifier(): boolean {
+-        return this.control || this.shift || this.alt;
++        return this.control || this.alt;
+     }
+ 
+     // #endregion
+@@ -146,13 +146,17 @@ export class ShortcutKeys {
+      */
+     public static pressed(event: KeyboardEvent): KeyCombination | null {
+         const key = ShortcutKeys.keyOf(event);
+-        if (key === null) return null;
++        return key === null ? null : { ...key, modifiers: ShortcutKeys.modifiersOf(event) };
++    }
++
++    /** The modifiers down as `event` happened, as the core keeps them. */
++    public static modifiersOf(event: KeyboardEvent | PointerEvent): ShortcutModifiers {
+         let modifiers = 0;
+         if (event.ctrlKey) modifiers |= ShortcutModifiers.Command;
+         if (event.altKey) modifiers |= ShortcutModifiers.Option;
+         if (event.shiftKey) modifiers |= ShortcutModifiers.Shift;
+         if (event.metaKey) modifiers |= ShortcutModifiers.Control;
+-        return { ...key, modifiers };
++        return modifiers;
+     }
+ 
+     private holds(modifier: ShortcutModifiers): boolean {
+diff --git a/CrestDesktop/ui/app/src/shell/BrowserWindow.svelte b/CrestDesktop/ui/app/src/shell/BrowserWindow.svelte
+index 9320a01a..cbf1993f 100644
+--- a/CrestDesktop/ui/app/src/shell/BrowserWindow.svelte
++++ b/CrestDesktop/ui/app/src/shell/BrowserWindow.svelte
+@@ -287,16 +287,14 @@
+             shows={layers.showsDownloadFlights}
+             {utilities}
+         />
+-        {#if recentTabs.held}
+-            {#key recentTabs.held.key}
++        {#if recentTabs.isHolding}
++            {#key recentTabs.count}
+                 <RecentTabSwitcher
+                     {session}
+                     spaces={projection.spaces}
+                     pagesByTab={projection.pagesByTab}
+                     {pictures}
+-                    start={recentTabs.held.start}
+-                    register={(controls) => recentTabs.register(controls)}
+-                    onEnd={() => recentTabs.end()}
++                    hold={recentTabs}
+                 />
+             {/key}
+         {/if}
+diff --git a/CrestDesktop/ui/app/src/shell/BrowserWindowModel.svelte.ts b/CrestDesktop/ui/app/src/shell/BrowserWindowModel.svelte.ts
+index f36a36ec..63d0cd99 100644
+--- a/CrestDesktop/ui/app/src/shell/BrowserWindowModel.svelte.ts
++++ b/CrestDesktop/ui/app/src/shell/BrowserWindowModel.svelte.ts
+@@ -212,7 +212,7 @@ export class BrowserWindowModel implements CardHost {
+         return Boolean(
+             this.palette.isOpen ||
+             this.layoutEditor.isPresented ||
+-            this.recentTabs.held ||
++            this.recentTabs.isHolding ||
+             this.windowSidebar.dialog ||
+             this.menus.showsMenu ||
+             this.windowQuestions.current,
+diff --git a/CrestDesktop/ui/app/src/shell/WindowCommands.ts b/CrestDesktop/ui/app/src/shell/WindowCommands.ts
+index a94e1bd3..c5d591da 100644
+--- a/CrestDesktop/ui/app/src/shell/WindowCommands.ts
++++ b/CrestDesktop/ui/app/src/shell/WindowCommands.ts
+@@ -131,11 +131,16 @@ export class WindowCommands {
+     private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
+         if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
+         const wasHolding = this.recentTabs.isHolding;
+-        if (this.recentTabs.press(command, keys)) {
++        if (this.recentTabs.press(command, keys, () => void this.carryOut(command, keys, fromPalette))) {
+             this.palette.giveWay();
+             if (!wasHolding) this.recentTabs.takeKeys();
+             return false;
+         }
++        return this.carryOut(command, keys, fromPalette);
++    }
++
++    /** Runs `command` in the core, once no sidebar pick or held list took it. */
++    private async carryOut(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
+         // The sidebar's picks may stand in front of the tab, so what closes them first waits to know them.
+         if (command.closesFront && !(await this.context.settled())) return false;
+         const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
+diff --git a/CrestDesktop/ui/app/src/shell/WindowLayers.ts b/CrestDesktop/ui/app/src/shell/WindowLayers.ts
+index 04658fba..1bfcd2d9 100644
+--- a/CrestDesktop/ui/app/src/shell/WindowLayers.ts
++++ b/CrestDesktop/ui/app/src/shell/WindowLayers.ts
+@@ -36,7 +36,7 @@ export class WindowLayers {
+         return (
+             !this.layout.sidebar.isCollapsed &&
+             !this.palette.isOpen &&
+-            !this.recentTabs.held &&
++            !this.recentTabs.isHolding &&
+             !this.sidebar.dialog &&
+             !this.questions.current
+         );
+diff --git a/CrestDesktop/ui/app/src/shell/WindowShortcuts.svelte.ts b/CrestDesktop/ui/app/src/shell/WindowShortcuts.svelte.ts
+index b162593a..679573b6 100644
+--- a/CrestDesktop/ui/app/src/shell/WindowShortcuts.svelte.ts
++++ b/CrestDesktop/ui/app/src/shell/WindowShortcuts.svelte.ts
+@@ -117,7 +117,7 @@ export class WindowShortcuts {
+     private bind(): void {
+         const bindings = this.bindings;
+         const unavailable = this.unavailable;
+-        const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
++        const holdsKeys = this.recentTabs.isHolding || KeyCapture.shared.isActive;
+         const holdsEscape = this.peekHasEscape;
+         const revealsTopEdge = Boolean(this.commands.topEdge?.hides) && !this.isCovered;
+         untrack(() => {
+@@ -288,11 +288,10 @@ export class WindowShortcuts {
+      * switcher's release needs. A field recording keys and an open menu hear
+      * every key themselves.
+      */
+-    private listenForRecentTabs(): (() => void) | undefined {
+-        if (!this.session.shell) return undefined;
++    private listenForRecentTabs(): () => void {
+         const onKeyDown = (event: KeyboardEvent): void => this.recentTabKey(event);
+         const onKeyUp = (event: KeyboardEvent): void => this.recentTabs.keyUp(event);
+-        globalThis.addEventListener("keydown", onKeyDown, true);
++        if (this.session.shell) globalThis.addEventListener("keydown", onKeyDown, true);
+         globalThis.addEventListener("keyup", onKeyUp, true);
+         return (): void => {
+             globalThis.removeEventListener("keydown", onKeyDown, true);
+diff --git a/CrestDesktop/ui/app/src/switcher/RecentTabFinish.ts b/CrestDesktop/ui/app/src/switcher/RecentTabFinish.ts
+deleted file mode 100644
+index 3382eb66..00000000
+--- a/CrestDesktop/ui/app/src/switcher/RecentTabFinish.ts
++++ /dev/null
+@@ -1,39 +0,0 @@
+-import type { RecentTabKeyAction } from "./RecentTabKey";
+-import type { RecentTabPanel } from "./RecentTabPanel.svelte";
+-
+-/** A key action that ends a held recent-tab switcher. */
+-export class RecentTabFinish implements RecentTabKeyAction {
+-    // #region Static Variables
+-
+-    /** Close the panel and leave the shown page alone. */
+-    public static readonly cancel = new RecentTabFinish(false);
+-
+-    /** Close the panel and show the highlighted item. */
+-    public static readonly commit = new RecentTabFinish(true);
+-
+-    // #endregion
+-
+-    // #region Variables
+-
+-    /** Whether to select the highlighted tab, including if the held keys had already been let go. */
+-    public readonly commitsOnRelease: boolean;
+-
+-    // #endregion
+-
+-    // #region Constructors
+-
+-    private constructor(commits: boolean) {
+-        this.commitsOnRelease = commits;
+-    }
+-
+-    // #endregion
+-
+-    // #region Actions - Finishing
+-
+-    /** Ends the hold using this action's selection behavior. */
+-    public apply(panel: RecentTabPanel): void {
+-        panel.finish(this.commitsOnRelease);
+-    }
+-
+-    // #endregion
+-}
+diff --git a/CrestDesktop/ui/app/src/switcher/RecentTabHold.svelte.ts b/CrestDesktop/ui/app/src/switcher/RecentTabHold.svelte.ts
+index 4e1ea5f3..04619678 100644
+--- a/CrestDesktop/ui/app/src/switcher/RecentTabHold.svelte.ts
++++ b/CrestDesktop/ui/app/src/switcher/RecentTabHold.svelte.ts
+@@ -1,81 +1,52 @@
+-import type { BrowserCommand } from "@crest/contracts";
+-
+-import { KeyboardKey } from "../core/KeyboardKey";
+-import type { ShortcutKeys } from "../core/ShortcutKeys";
+-import { SpecialKey } from "../core/SpecialKey";
++import {
++    type BrowserCommand,
++    type Change,
++    ChangeHeldRecentTabsModifiers,
++    ChangeResponder,
++    type HeldRecentTabs,
++    type HeldRecentTabsChanged,
++    HighlightHeldRecentTab,
++    HoldRecentTabs,
++    type Intent,
++    PressHeldRecentTabsKey,
++    ReleaseHeldRecentTabs,
++} from "@crest/contracts";
++
++import { ReadingDirection } from "../core/ReadingDirection";
++import { ShortcutKeys } from "../core/ShortcutKeys";
+ import type { Session } from "../Session";
+ import { ShownPage } from "../shell/ShownPage";
+ 
+-// #region Types
+-
+-/** The modifiers the switcher's keys hold, whose release picks the highlighted tab. */
+-export interface SwitcherHold {
+-    readonly control: boolean;
+-    readonly shift: boolean;
+-    readonly alt: boolean;
+-}
+-
+ /**
+- * How a switcher began, which the window keeps from the first press on: the
+- * window takes the keyboard for it at once, before the switcher draws, so a
+- * quick release still arrives, and notes here what came before the switcher
+- * could hear it.
++ * The recent tabs the window holds while the keys of a Most Recent Tab command
++ * are held. The core keeps the list, says which tab is highlighted and when the
++ * list shows, and switches once the keys are let go. The window takes the
++ * keyboard on the first press, so a quick release still arrives, and tells the
++ * core every key and release it hears, in order.
+  */
+-export interface SwitcherStart {
+-    /** The step the first press took. */
+-    readonly direction: 1 | -1;
+-    readonly hold: SwitcherHold;
+-    /** Further steps taken before the switcher drew. */
+-    steps: number;
+-    /** Whether the held keys were let go before the switcher drew. */
+-    released: boolean;
+-    /** Whether the keyboard went elsewhere before the switcher drew. */
+-    lost: boolean;
+-}
+-
+-/** What the window passes on to a switcher while it is held. */
+-export interface SwitcherControls {
+-    /** Another press of the keys that opened it, or the other direction's, that the window heard. */
+-    step(direction: 1 | -1): void;
+-    keyDown(event: KeyboardEvent): void;
+-    keyUp(event: KeyboardEvent): void;
+-    /** The keyboard went elsewhere: a click away, or the window going to the background. */
+-    lostKeys(): void;
+-}
+-
+-/** A switcher the window shows while it is held, and the press that began it. */
+-export interface HeldSwitcher {
+-    readonly start: SwitcherStart;
+-    readonly key: number;
+-}
+-
+-// #endregion
+-
+-/**
+- * The recent-tab switcher while the keys of Most Recent Tab are held, as the
+- * Mac's shows it where the person shows recent tabs while switching and the
+- * keys hold a modifier. The switcher is the window's own: the command
+- * carries which way it steps, the window takes the keyboard for it on the
+- * first press, before it draws, so a quick release still arrives, and the
+- * switcher shows the tab picked once the keys are let go. Keys that hold no
+- * modifier, or a person who keeps the switcher off, run the command itself.
+- */
+-export class RecentTabHold {
++export class RecentTabHold extends ChangeResponder<void, void> {
+     // #region Variables
+ 
+     private readonly session: Session;
+-    private start: SwitcherStart | null = null;
+-    private controls: SwitcherControls | null = null;
++    private isKept = $state(false);
+ 
+-    /** The switcher the window shows while its keys are held, or null. */
+-    public held = $state.raw<HeldSwitcher | null>(null);
++    /** What the core said last of the list, which stays while the switcher fades away. */
++    public tabs = $state.raw<HeldRecentTabs | null>(null);
+ 
+-    /** Where the keyboard goes while the switcher is held, from the first press on. */
++    /** Counts the holds, so each draws a switcher of its own. */
++    public count = $state(0);
++
++    /** Where the keyboard goes while the keys are held, from the first press on. */
+     public keys = $state<HTMLDivElement | undefined>();
+ 
+-    /** Whether a switcher began, drawn or not, so the window leaves its keys alone. */
++    /** Whether the keys are held, so the window leaves its own keys alone. */
+     public get isHolding(): boolean {
+-        return this.start !== null;
++        return this.isKept;
++    }
++
++    /** Whether the list is on screen. */
++    public get isShown(): boolean {
++        return this.isKept && (this.tabs?.isShown ?? false);
+     }
+ 
+     // #endregion
+@@ -83,7 +54,9 @@ export class RecentTabHold {
+     // #region Constructors
+ 
+     public constructor(session: Session) {
++        super();
+         this.session = session;
++        $effect(() => session.core.state.subscribe((changes) => this.follow(changes)));
+     }
+ 
+     // #endregion
+@@ -91,51 +64,43 @@ export class RecentTabHold {
+     // #region Actions - Holding
+ 
+     /**
+-     * Steps through recent tabs for `command`, pressed with `keys`: the
+-     * switcher takes another step while it is held, and opens when the keys
+-     * hold a modifier and the person shows recent tabs. Answers whether it
+-     * took the press, which otherwise runs the command.
++     * Holds the window's recent tabs for `command`, pressed with `keys`, and
++     * answers whether it took the press, which otherwise runs the command.
++     * `otherwise` runs it when the core holds nothing after all. The window
++     * takes no keyboard from the page for keys that hold nothing or a person
++     * who keeps the list off.
+      */
+-    public press(command: BrowserCommand, keys: ShortcutKeys | null): boolean {
+-        const direction = command.recentTabDirection;
+-        if (!direction) return false;
+-        const step = direction.step < 0 ? -1 : 1;
+-        if (this.controls) {
+-            this.controls.step(step);
+-            return true;
+-        }
+-        if (this.start) {
+-            this.start.steps += step;
++    public press(command: BrowserCommand, keys: ShortcutKeys | null, otherwise: () => void): boolean {
++        if (!command.recentTabDirection || !keys) return false;
++        if (this.isKept) {
++            this.send(PressHeldRecentTabsKey({ windowId: this.session.windowId, keys: keys.keys, isRepeat: false }));
+             return true;
+         }
+-        if (!keys?.holdsModifier || !this.showsRecentTabs()) return false;
+-        const start: SwitcherStart = {
+-            direction: step,
+-            hold: { control: keys.control, shift: keys.shift, alt: keys.alt },
+-            steps: 0,
+-            released: false,
+-            lost: false,
+-        };
+-        this.start = start;
+-        this.held = { start, key: Date.now() };
++        if (!keys.holdsModifier || !this.showsRecentTabs()) return false;
++        this.tabs = null;
++        this.count++;
++        this.isKept = true;
++        void this.begin(command, otherwise);
+         return true;
+     }
+ 
+-    /** Takes the keyboard for the switcher, so it hears its keys let go from the first press on. */
++    /** Takes the keyboard, so the window hears the keys let go from the first press on. */
+     public takeKeys(): void {
+         this.keys?.focus();
+     }
+ 
+-    /** The switcher drew, and takes what the window hears from here. */
+-    public register(controls: SwitcherControls | null): void {
+-        this.controls = controls;
++    private async begin(command: BrowserCommand, otherwise: () => void): Promise<void> {
++        const { core, windowId } = this.session;
++        await core.sendQuietly(HoldRecentTabs({ windowId, command, layoutDirection: ReadingDirection.current }));
++        if (this.tabs) return;
++        this.end();
++        otherwise();
+     }
+ 
+-    /** The switcher ended, and the keyboard goes back to the page. */
+-    public end(): void {
+-        this.start = null;
+-        this.controls = null;
+-        this.held = null;
++    /** The hold is over, and the keyboard goes back to the page. */
++    private end(): void {
++        if (!this.isKept) return;
++        this.isKept = false;
+         requestAnimationFrame(() => ShownPage.focus());
+     }
+ 
+@@ -143,49 +108,66 @@ export class RecentTabHold {
+         return this.session.core.state.workspaces.get(this.session.workspaceId)?.appPreferences.showsRecentTabs ?? true;
+     }
+ 
++    private send(intent: Intent): void {
++        void this.session.core.sendQuietly(intent);
++    }
++
++    // #endregion
++
++    // #region Actions - Following
++
++    private follow(changes: readonly Change[]): void {
++        for (const change of changes) this.respond(change);
++    }
++
++    /** Takes what the core says of this window's list, or that it is over. */
++    public override heldRecentTabsChanged(change: HeldRecentTabsChanged): void {
++        if (change.windowId !== this.session.windowId || !this.isKept) return;
++        if (change.held) this.tabs = change.held;
++        else this.end();
++    }
++
+     // #endregion
+ 
+     // #region Actions - Keys
+ 
+-    /** A key pressed where the keyboard waits for the switcher: Tab steps until it draws. */
++    /** A key pressed while the keys are held: the core knows what it does. */
+     public keyDown(event: KeyboardEvent): void {
+-        const start = this.start;
+-        if (!start) return;
++        if (!this.isKept) return;
+         event.preventDefault();
+         event.stopPropagation();
+-        if (this.controls) {
+-            this.controls.keyDown(event);
+-            return;
+-        }
+-        if (SpecialKey.tab.matches(event)) start.steps += event.shiftKey ? -1 : 1;
++        const keys = ShortcutKeys.pressed(event);
++        if (keys) this.send(PressHeldRecentTabsKey({ windowId: this.session.windowId, keys, isRepeat: event.repeat }));
+     }
+ 
+-    /** A key let go anywhere the interface has the keyboard: letting go of the held modifier picks the tab. */
++    /** A key let go anywhere the interface has the keyboard. */
+     public keyUp(event: KeyboardEvent): void {
+-        const start = this.start;
+-        if (!start) return;
+-        if (this.controls) {
+-            this.controls.keyUp(event);
+-            return;
+-        }
+-        if (RecentTabHold.releases(event, start.hold)) start.released = true;
+-    }
+-
+-    /** Whether a key coming up is one of the modifiers `hold` holds. */
+-    public static releases(event: { readonly key: string }, hold: SwitcherHold): boolean {
+-        return (
+-            (KeyboardKey.control.matches(event) && hold.control) ||
+-            (KeyboardKey.shift.matches(event) && hold.shift) ||
+-            (KeyboardKey.alt.matches(event) && hold.alt)
+-        );
++        if (this.isKept) this.modifiersChanged(event);
+     }
+ 
+     /** The keyboard went elsewhere: a click away, or the window going to the background. */
+     public lostKeys(): void {
+-        const start = this.start;
+-        if (!start) return;
+-        if (this.controls) this.controls.lostKeys();
+-        else start.lost = true;
++        if (this.isKept) this.send(ReleaseHeldRecentTabs({ windowId: this.session.windowId }));
++    }
++
++    private modifiersChanged(event: KeyboardEvent | PointerEvent): void {
++        const down = ShortcutKeys.modifiersOf(event);
++        this.send(ChangeHeldRecentTabsModifiers({ windowId: this.session.windowId, down }));
++    }
++
++    // #endregion
++
++    // #region Actions - Pointer
++
++    /** The pointer moved: it says when the held keys were let go where the window couldn't hear it. */
++    public pointerMoved(event: PointerEvent): void {
++        const held = this.tabs?.modifiers ?? 0;
++        if (this.isKept && (ShortcutKeys.modifiersOf(event) & held) !== held) this.modifiersChanged(event);
++    }
++
++    /** Highlights the item at `index`, or with `chooses` switches to it. */
++    public highlight(index: number, chooses: boolean): void {
++        this.send(HighlightHeldRecentTab({ windowId: this.session.windowId, index, chooses }));
+     }
+ 
+     // #endregion
+diff --git a/CrestDesktop/ui/app/src/switcher/RecentTabKey.ts b/CrestDesktop/ui/app/src/switcher/RecentTabKey.ts
+deleted file mode 100644
+index 50fdb045..00000000
+--- a/CrestDesktop/ui/app/src/switcher/RecentTabKey.ts
++++ /dev/null
+@@ -1,61 +0,0 @@
+-import { SpecialKey } from "../core/SpecialKey";
+-import { RecentTabFinish } from "./RecentTabFinish";
+-import type { RecentTabPanel } from "./RecentTabPanel.svelte";
+-import { RecentTabStep } from "./RecentTabStep";
+-
+-// #region Types
+-
+-/** An action a special key takes while the recent-tab panel holds the keyboard. */
+-export interface RecentTabKeyAction {
+-    readonly commitsOnRelease: boolean;
+-    apply(panel: RecentTabPanel, event: KeyboardEvent): void;
+-}
+-
+-// #endregion
+-
+-/** Pairs each of the switcher's special keys with its action while the hold lasts. */
+-export class RecentTabKey {
+-    // #region Static Variables
+-
+-    private static readonly all: readonly RecentTabKey[] = [
+-        new RecentTabKey(SpecialKey.escape, RecentTabFinish.cancel),
+-        new RecentTabKey(SpecialKey.returnKey, RecentTabFinish.commit),
+-        new RecentTabKey(SpecialKey.leftArrow, RecentTabStep.backward),
+-        new RecentTabKey(SpecialKey.upArrow, RecentTabStep.backward),
+-        new RecentTabKey(SpecialKey.rightArrow, RecentTabStep.forward),
+-        new RecentTabKey(SpecialKey.downArrow, RecentTabStep.forward),
+-        new RecentTabKey(SpecialKey.tab, RecentTabStep.tab),
+-    ];
+-
+-    // #endregion
+-
+-    // #region Variables
+-
+-    private readonly key: SpecialKey;
+-
+-    /** The behavior when this key is pressed. */
+-    public readonly action: RecentTabKeyAction;
+-
+-    // #endregion
+-
+-    // #region Constructors
+-
+-    private constructor(key: SpecialKey, action: RecentTabKeyAction) {
+-        this.key = key;
+-        this.action = action;
+-    }
+-
+-    // #endregion
+-
+-    // #region Actions - Matching
+-
+-    /** Finds the action the active key takes, if it is one of the switcher's special keys. */
+-    public static pressedBy(event: KeyboardEvent): RecentTabKeyAction | undefined {
+-        for (const binding of RecentTabKey.all) {
+-            if (binding.key.matches(event)) return binding.action;
+-        }
+-        return undefined;
+-    }
+-
+-    // #endregion
+-}
+diff --git a/CrestDesktop/ui/app/src/switcher/RecentTabPanel.svelte.ts b/CrestDesktop/ui/app/src/switcher/RecentTabPanel.svelte.ts
+index f98f47bc..c984dd91 100644
+--- a/CrestDesktop/ui/app/src/switcher/RecentTabPanel.svelte.ts
++++ b/CrestDesktop/ui/app/src/switcher/RecentTabPanel.svelte.ts
+@@ -7,8 +7,6 @@ import {
+     DesignSpacing,
+     type RecentTabItem,
+     RecentTabLabel,
+-    RecentTabs,
+-    RevealTab,
+     type SpaceState,
+     type TabState,
+     TextFormat,
+@@ -17,34 +15,29 @@ import { motion } from "@crest/design";
+ 
+ import type { PresenceOptions } from "../animation/MotionTypes";
+ import { Timed } from "../animation/Timed";
+-import { KeyboardKey } from "../core/KeyboardKey";
+ import type { Session } from "../Session";
+ import { RecentTabHighlight } from "./RecentTabHighlight";
+-import { RecentTabHold, type SwitcherControls, type SwitcherStart } from "./RecentTabHold.svelte";
+-import { RecentTabKey } from "./RecentTabKey";
++import type { RecentTabHold } from "./RecentTabHold.svelte";
+ import type { TabPictures } from "./TabPictures";
+ 
+ // #region Types
+ 
+-/** The window's read model and ownership of the held shortcut. */
++/** The window's read model and the list it holds. */
+ export interface RecentTabPanelProps {
+     readonly session: Session;
+     readonly spaces: readonly SpaceState[];
+     readonly pagesByTab: ReadonlyMap<string, string>;
+     readonly pictures: TabPictures;
+-    readonly start: SwitcherStart;
+-    register(controls: SwitcherControls | null): void;
+-    onEnd(): void;
++    readonly hold: RecentTabHold;
+ }
+ 
+ // #endregion
+ 
+-/** The held recent-tab switcher and its panel, as on the Mac's RecentTabSwitcherModel. */
+-export class RecentTabPanel implements SwitcherControls {
++/** How the recent tabs the window holds look, as the Mac's RecentTabSwitcherModel says. */
++export class RecentTabPanel {
+     // #region Static Variables
+ 
+     private static readonly text = TextFormat.shared;
+-    private static readonly digit = /^[1-5]$/;
+ 
+     // #endregion
+ 
+@@ -53,14 +46,8 @@ export class RecentTabPanel implements SwitcherControls {
+     private readonly window: RecentTabPanelProps;
+     private readonly highlightMotion = new RecentTabHighlight();
+     public ring = $state<HTMLElement>();
+-    private items: readonly RecentTabItem[] | null;
+-    private index: number;
+-    private shown: boolean;
+-    public ended = $state(false);
+-    private commitsWhenListed: boolean;
+-    private earlySteps: number;
++    private readonly index: number;
+     private pointer: { x: number; y: number; moved: boolean } | null;
+-    private readonly shownTabId: string | undefined;
+     private readonly tabsById: ReadonlyMap<string, TabState>;
+     private readonly spacesById: ReadonlyMap<string, SpaceState>;
+     /** The core's items, in the order the panel reads and draws them. */
+@@ -102,21 +89,16 @@ export class RecentTabPanel implements SwitcherControls {
+ 
+     // #region Constructors
+ 
+-    /** Takes ownership of the interface's held shortcut while this panel is mounted. */
++    /** Draws the list the window holds while this panel is mounted. */
+     public constructor(window: RecentTabPanelProps) {
+         this.window = window;
+-        this.commitsWhenListed = false;
+-        this.earlySteps = 0;
+         this.pointer = null;
+-        this.items = $state.raw<readonly RecentTabItem[] | null>(null);
+-        this.index = $state(0);
+-        this.shown = $state(false);
+-        this.shownTabId = $derived(this.items?.[0]?.focusedTabId);
++        this.index = $derived(this.window.hold.tabs?.highlighted ?? 0);
+         this.tabsById = $derived(
+             new Map(this.window.spaces.flatMap((space) => space.tabs.map((tab) => [tab.id, tab] as const))),
+         );
+         this.spacesById = $derived(new Map(this.window.spaces.map((space) => [space.id, space])));
+-        this.list = $derived(this.items ?? []);
++        this.list = $derived(this.window.hold.tabs?.items ?? []);
+         this.mixesSpaces = $derived(new Set(this.list.map((item) => item.spaceId)).size > 1);
+         this.spokenTitles = $derived(this.list.map((item, index) => this.label(item, index)));
+         this.widths = $derived(this.list.map((item) => this.cardWidth(item.tabIds.length)));
+@@ -132,7 +114,7 @@ export class RecentTabPanel implements SwitcherControls {
+                     Math.max(this.naturalWidth, 1),
+             ),
+         );
+-        this.isOpen = $derived(this.shown && this.items !== null);
++        this.isOpen = $derived(this.window.hold.isShown);
+         this.hasCards = $derived(this.widths.length > 0);
+         this.width = $derived(this.naturalWidth * this.scale);
+         this.height = $derived(
+@@ -143,114 +125,29 @@ export class RecentTabPanel implements SwitcherControls {
+                 this.scale,
+         );
+         this.scaleTransform = $derived(this.scale < 1 ? `scale(${this.scale})` : undefined);
+-        this.announcement = $derived(this.isOpen && !this.ended ? this.spoken(this.index) : "");
++        this.announcement = $derived(this.isOpen ? this.spoken(this.index) : "");
+         $effect(() => {
+             const width = this.widths[this.index] ?? this.cardWidth(1);
+             this.highlightMotion.move(this.ring, this.offset(this.index), width / this.cardWidth(1));
+         });
+         $effect(() => {
+-            const register = this.window.register;
+-            untrack(() => register(this));
+-            return () => {
+-                if (!this.ended) register(null);
+-            };
++            if (this.isOpen) untrack(() => this.pictureShownTabs());
+         });
+-        $effect(() => this.poll());
+-        $effect(() => {
+-            const timer = setTimeout(() => (this.shown = true), 100);
+-            return () => clearTimeout(timer);
+-        });
+-        $effect(() => {
+-            const showing = this.shown;
+-            void this.shownTabId;
+-            untrack(() => this.pictureShownTabs(showing));
+-        });
+-    }
+-
+-    // #endregion
+-
+-    // #region Actions - Holding
+-
+-    /** Selects the card and finishes the held shortcut. */
+-    public commitAt(index: number): void {
+-        this.index = index;
+-        this.finish(true);
+-    }
+-
+-    /** Ends the hold and optionally shows the highlighted tab. */
+-    public finish(commits: boolean): void {
+-        if (this.ended) return;
+-        if (commits && !this.items) {
+-            this.commitsWhenListed = true;
+-            return;
+-        }
+-        this.ended = true;
+-        const item = commits && this.items && this.index > 0 ? this.items[this.index] : undefined;
+-        const { core, windowId } = this.window.session;
+-        if (item)
+-            void core.send(RevealTab({ windowId, spaceId: item.spaceId, tabId: item.focusedTabId })).catch(() => {});
+-        this.window.onEnd();
+-    }
+-
+-    /** Moves one card in the direction the held shortcut pressed, wrapping around. */
+-    public step(by: 1 | -1): void {
+-        this.shown = true;
+-        if (!this.items) this.earlySteps += by;
+-        else this.highlight(this.index + by);
+-    }
+-
+-    /** Handles the keys the window gives the switcher while it holds the shortcut. */
+-    public keyDown(event: KeyboardEvent): void {
+-        if (KeyboardKey.control.matches(event) || KeyboardKey.shift.matches(event) || KeyboardKey.alt.matches(event))
+-            return;
+-        const command = RecentTabKey.pressedBy(event);
+-        if (this.releasedUnheard(event)) {
+-            this.finish(command?.commitsOnRelease ?? true);
+-            return;
+-        }
+-        this.shown = true;
+-        if (command) {
+-            command.apply(this, event);
+-            return;
+-        }
+-        if (RecentTabPanel.digit.test(event.key) && Number(event.key) <= (this.items?.length ?? 0))
+-            this.highlight(Number(event.key) - 1);
+-    }
+-
+-    /** Commits when a modifier that holds the panel is released. */
+-    public keyUp(event: KeyboardEvent): void {
+-        if (RecentTabHold.releases(event, this.window.start.hold)) this.finish(true);
+-    }
+-
+-    /** Dismisses the switcher when the keyboard goes elsewhere. */
+-    public lostKeys(): void {
+-        this.finish(false);
+-    }
+-
+-    private releasedUnheard(event: { ctrlKey: boolean; altKey: boolean }): boolean {
+-        const { control, alt } = this.window.start.hold;
+-        return (control && !event.ctrlKey) || (alt && !event.altKey);
+-    }
+-
+-    private highlight(next: number): void {
+-        const count = this.items?.length ?? 0;
+-        if (count === 0) return;
+-        this.index = ((next % count) + count) % count;
+     }
+ 
+     // #endregion
+ 
+     // #region Actions - Pointer
+ 
+-    /** Commits if the pointer says the held keys were released outside the panel. */
+-    public pointerMoved(event: PointerEvent): void {
+-        if (this.releasedUnheard(event)) this.finish(true);
++    /** Switches to the card pressed. */
++    public choose(index: number): void {
++        this.window.hold.highlight(index, true);
+     }
+ 
+     /** An outside press dismisses the panel and goes no further. */
+     public dismissFromPointer(event: PointerEvent): void {
+         event.preventDefault();
+-        this.finish(false);
++        this.window.hold.lostKeys();
+     }
+ 
+     /** Tracks the card under the pointer once the pointer moves from its resting point. */
+@@ -261,65 +158,17 @@ export class RecentTabPanel implements SwitcherControls {
+             return;
+         }
+         if (!resting.moved) resting.moved = Math.hypot(event.clientX - resting.x, event.clientY - resting.y) > 1;
+-        if (resting.moved && index !== this.index) this.highlight(index);
++        if (resting.moved && index !== this.index) this.window.hold.highlight(index, false);
+     }
+ 
+     // #endregion
+ 
+     // #region Actions - Items
+ 
+-    private poll(): () => void {
+-        const { core, windowId } = this.window.session;
+-        let current = true;
+-        const ask = async (): Promise<void> => {
+-            try {
+-                const { items } = await core.query(RecentTabs({ windowId }));
+-                if (current && !this.ended) this.receive(items);
+-            } catch {
+-                // The next poll retries a failed query.
+-            }
+-        };
+-        void ask();
+-        const timer = setInterval(() => void ask(), 250);
+-        return () => {
+-            current = false;
+-            clearInterval(timer);
+-        };
+-    }
+-
+-    private receive(items: readonly RecentTabItem[]): void {
+-        if (items.length === 0) {
+-            this.finish(false);
+-            return;
+-        }
+-        const start = this.window.start;
+-        const first = this.items === null;
+-        const index = first ? this.openingIndex(start, items.length) : this.retainedIndex(items);
+-        this.items = items;
+-        this.index = index;
+-        if (!first) return;
+-        if (start.lost) {
+-            this.finish(false);
+-            return;
+-        }
+-        if (start.released || this.commitsWhenListed) this.finish(true);
+-    }
+-
+-    private openingIndex(start: SwitcherStart, count: number): number {
+-        const opening = start.direction > 0 ? Math.min(1, count - 1) : count - 1;
+-        const steps = start.steps + this.earlySteps;
+-        return (((opening + steps) % count) + count) % count;
+-    }
+-
+-    private retainedIndex(items: readonly RecentTabItem[]): number {
+-        const highlighted = this.items?.[this.index];
+-        const kept = highlighted ? items.findIndex((item) => item.tabIds.includes(highlighted.focusedTabId)) : -1;
+-        return kept >= 0 ? kept : Math.min(this.index, items.length - 1);
+-    }
+-
+-    private pictureShownTabs(showing: boolean): void {
+-        const item = this.items?.[0];
+-        if (!showing || !item) return;
++    /** Takes a fresh picture of what the window shows, which the first card draws. */
++    private pictureShownTabs(): void {
++        const item = this.list.at(0);
++        if (!item) return;
+         const { session, pictures } = this.window;
+         for (const tabId of item.tabIds) {
+             const pageId = this.window.pagesByTab.get(tabId);
+diff --git a/CrestDesktop/ui/app/src/switcher/RecentTabStep.ts b/CrestDesktop/ui/app/src/switcher/RecentTabStep.ts
+deleted file mode 100644
+index 66f28a00..00000000
+--- a/CrestDesktop/ui/app/src/switcher/RecentTabStep.ts
++++ /dev/null
+@@ -1,47 +0,0 @@
+-import type { RecentTabKeyAction } from "./RecentTabKey";
+-import type { RecentTabPanel } from "./RecentTabPanel.svelte";
+-
+-/** A key action that moves the highlight in a held recent-tab switcher. */
+-export class RecentTabStep implements RecentTabKeyAction {
+-    // #region Static Variables
+-
+-    /** The preceding card, independent of Shift. */
+-    public static readonly backward = new RecentTabStep(-1, false);
+-
+-    /** The following card, independent of Shift. */
+-    public static readonly forward = new RecentTabStep(1, false);
+-
+-    /** The following card, or the preceding card while Shift is held. */
+-    public static readonly tab = new RecentTabStep(1, true);
+-
+-    // #endregion
+-
+-    // #region Variables
+-
+-    private readonly direction: 1 | -1;
+-    private readonly reversesWithShift: boolean;
+-
+-    /** If the keys have already been released, the held switcher commits. */
+-    public readonly commitsOnRelease: boolean;
+-
+-    // #endregion
+-
+-    // #region Constructors
+-
+-    private constructor(direction: 1 | -1, reversesWithShift: boolean) {
+-        this.direction = direction;
+-        this.reversesWithShift = reversesWithShift;
+-        this.commitsOnRelease = true;
+-    }
+-
+-    // #endregion
+-
+-    // #region Actions - Stepping
+-
+-    /** Moves the highlight in the direction this key takes. */
+-    public apply(panel: RecentTabPanel, event: KeyboardEvent): void {
+-        panel.step(this.reversesWithShift && event.shiftKey ? -1 : this.direction);
+-    }
+-
+-    // #endregion
+-}
+diff --git a/CrestDesktop/ui/app/src/switcher/RecentTabSwitcher.svelte b/CrestDesktop/ui/app/src/switcher/RecentTabSwitcher.svelte
+index d5e074d0..3cc18fca 100644
+--- a/CrestDesktop/ui/app/src/switcher/RecentTabSwitcher.svelte
++++ b/CrestDesktop/ui/app/src/switcher/RecentTabSwitcher.svelte
+@@ -1,7 +1,3 @@
+-<script lang="ts" module>
+-    export type { SwitcherControls, SwitcherHold, SwitcherStart } from "./RecentTabHold.svelte";
+-</script>
+-
+ <script lang="ts">
+     import { untrack } from "svelte";
+ 
+@@ -54,7 +50,7 @@
+ {/snippet}
+ 
+ <!-- svelte-ignore a11y_no_static_element_interactions -->
+-<div class="recent-tabs-layer" inert={panel.ended} onpointermove={(event) => panel.pointerMoved(event)}>
++<div class="recent-tabs-layer" inert={!props.hold.isHolding} onpointermove={(event) => props.hold.pointerMoved(event)}>
+     {#if panel.isOpen}
+         <!-- A click outside the panel leaves things as they were, and goes no further. -->
+         <!-- svelte-ignore a11y_no_static_element_interactions -->
+@@ -79,7 +75,7 @@
+                         aria-label={panel.spoken(at)}
+                         aria-current={panel.isHighlighted(at)}
+                         onpointermove={(event) => panel.pointed(event, at)}
+-                        onclick={() => panel.commitAt(at)}
++                        onclick={() => panel.choose(at)}
+                     >
+                         {#each item.tabIds as tabId, page (tabId)}
+                             {@const tab = panel.tab(tabId)}
+diff --git a/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts b/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts
+index a4ccdbb5..8f41c313 100644
+--- a/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts
++++ b/CrestDesktop/ui/packages/core-client/src/CoreStateChanges.ts
+@@ -319,6 +319,9 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
+         this.state.windows.delete(change.windowId);
+     }
+ 
++    /** Kept by the window that holds the tabs, which follows the change itself. */
++    public heldRecentTabsChanged(): void {}
++
+     /** Records a newly opened page. */
+     public pageOpened(change: PageOpened): void {
+         this.state.pages.set(change.page.id, change.page);
+diff --git a/CrestMac/App/Shell/BrowserMacShell+Commands.swift b/CrestMac/App/Shell/BrowserMacShell+Commands.swift
+index bb9fc06a..0cc772e5 100644
+--- a/CrestMac/App/Shell/BrowserMacShell+Commands.swift
++++ b/CrestMac/App/Shell/BrowserMacShell+Commands.swift
+@@ -64,11 +64,7 @@ extension BrowserMacShell {
+             if stage.viewSeesFirst, application.shortcuts.yieldsToTextEditing(command) { return false }
+             if stage.pageSeesFirst, !runsBeforePage(command, pressed: event, shortcut: shortcut) { return false }
+             if event.isARepeat, !application.shortcuts.repeatsWhileHeld(command) { return true }
+-            if let direction = command.recentTabDirection,
+-                recentTabSwitcher.begin(direction: RecentTabSwitchDirection(direction))
+-            {
+-                return true
+-            }
++            if command.recentTabDirection != nil, recentTabSwitcher.begin(command) { return true }
+             perform(command, fromKeys: true)
+             return true
+         }
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Feedback/BrowserRecentTabsLayer.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Feedback/BrowserRecentTabsLayer.swift
+index baf9e7f0..d3b031fb 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/Feedback/BrowserRecentTabsLayer.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Feedback/BrowserRecentTabsLayer.swift
+@@ -11,7 +11,7 @@ struct BrowserRecentTabsLayer: View {
+         ZStack {
+             if let model = chrome.recentTabs {
+                 GeometryReader { proxy in
+-                    let natural = RecentTabSwitcherMetrics.naturalSize(for: model.session.items)
++                    let natural = RecentTabSwitcherMetrics.naturalSize(for: model.held.items)
+                     let available = max(proxy.size.width - RecentTabSwitcherMetrics.windowMargin * 2, 0)
+                     RecentTabSwitcherView(
+                         model: model, scale: natural.width > available ? available / natural.width : 1
+diff --git a/CrestMac/Features/Commands/Models/BrowserCommandActions.swift b/CrestMac/Features/Commands/Models/BrowserCommandActions.swift
+index 98df809e..c16baeb2 100644
+--- a/CrestMac/Features/Commands/Models/BrowserCommandActions.swift
++++ b/CrestMac/Features/Commands/Models/BrowserCommandActions.swift
+@@ -244,12 +244,6 @@ struct BrowserCommandActions {
+         shownPage?.corePage.move(to: engine)
+     }
+ 
+-    /// Shows the tab or split a held Most Recent Tab shortcut chose.
+-    func selectRecentTab(_ item: RecentTabItem) {
+-        guard browser.showRecentTab(item) else { return }
+-        pages.select()
+-    }
+-
+     /// Shows the Space `spaceID`, which a menu names.
+     func selectSpace(_ spaceID: UUID) {
+         guard !chrome.spacePagerPresentation.choose(spaceID) else { return }
+diff --git a/CrestMac/Features/RecentTabSwitcher/Components/RecentTabSwitcherView.swift b/CrestMac/Features/RecentTabSwitcher/Components/RecentTabSwitcherView.swift
+index 514049ab..256834d8 100644
+--- a/CrestMac/Features/RecentTabSwitcher/Components/RecentTabSwitcherView.swift
++++ b/CrestMac/Features/RecentTabSwitcher/Components/RecentTabSwitcherView.swift
+@@ -12,26 +12,26 @@ struct RecentTabSwitcherView: View {
+     var body: some View {
+         let shape = RoundedRectangle(cornerRadius: CrestRadius.panel, style: .continuous)
+         HStack(spacing: RecentTabSwitcherMetrics.cardSpacing) {
+-            ForEach(Array(model.session.items.enumerated()), id: \.offset) { index, item in
++            ForEach(Array(model.held.items.enumerated()), id: \.offset) { index, item in
+                 RecentTabSwitcherCard(
+-                    model: model, item: item, index: index, isHighlighted: index == model.session.highlightedIndex)
++                    model: model, item: item, index: index, isHighlighted: index == model.held.highlighted)
+             }
+         }
+         .backgroundPreferenceValue(RecentTabSwitcherCardBounds.self) { cards in
+             GeometryReader { proxy in
+-                if let card = cards[model.session.highlightedIndex] {
++                if let card = cards[model.held.highlighted] {
+                     RecentTabSwitcherHighlight(frame: proxy[card])
+                 }
+             }
+         }
+         .padding(RecentTabSwitcherMetrics.panelPadding)
+         .scaleEffect(scale, anchor: .center)
+-        .frame(width: RecentTabSwitcherMetrics.panelSize(for: model.session.items, scale: scale).width)
+-        .frame(height: RecentTabSwitcherMetrics.panelSize(for: model.session.items, scale: scale).height)
++        .frame(width: RecentTabSwitcherMetrics.panelSize(for: model.held.items, scale: scale).width)
++        .frame(height: RecentTabSwitcherMetrics.panelSize(for: model.held.items, scale: scale).height)
+         .modifier(BrowserCommandPaletteShellMaterial(shape: shape))
+         .clipShape(shape)
+         .modifier(BrowserCommandPaletteCardEdge(cornerRadius: CrestRadius.panel))
+-        .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: model.session.highlightedIndex)
++        .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: model.held.highlighted)
+         .coordinateSpace(.named(RecentTabSwitcherMetrics.coordinateSpace))
+         .onContinuousHover(coordinateSpace: .named(RecentTabSwitcherMetrics.coordinateSpace)) { phase in
+             if case .active(let point) = phase { model.pointerMoved(to: point) }
+@@ -86,7 +86,7 @@ private struct RecentTabSwitcherCard: View {
+         let space = model.space(of: item)
+         let pageWidth = RecentTabSwitcherMetrics.pageWidth(pageCount: item.tabIDs.count)
+         Button {
+-            model.commit(index)
++            model.choose(index)
+         } label: {
+             HStack(alignment: .top, spacing: CrestSpacing.small) {
+                 ForEach(tabs) { tab in
+diff --git a/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitchDirection.swift b/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitchDirection.swift
+deleted file mode 100644
+index 43a58bed..00000000
+--- a/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitchDirection.swift
++++ /dev/null
+@@ -1,44 +0,0 @@
+-/// Which way a Most Recent Tab command starts through the recent tabs: the
+-/// forward one lands on the tab used just before this one, the backward one
+-/// on the tab used longest ago.
+-struct RecentTabSwitchDirection: Equatable, Sendable {
+-    // MARK: - Static Variables
+-
+-    static let forward = RecentTabSwitchDirection(.next)
+-    static let backward = RecentTabSwitchDirection(.previous)
+-
+-    // MARK: - Variables
+-
+-    /// How far one press moves the highlight.
+-    let step: Int
+-    /// Whether a quick tap, and the first highlight, is the oldest item
+-    /// instead of the second.
+-    let startsAtOldest: Bool
+-
+-    /// The direction a held Shift turns this one into.
+-    var reversed: RecentTabSwitchDirection {
+-        RecentTabSwitchDirection(step: -step, startsAtOldest: !startsAtOldest)
+-    }
+-
+-    // MARK: - Actions - Positions
+-
+-    /// Where the highlight starts among `count` items: the second, or the
+-    /// last, and the only one when there is just one.
+-    func startingIndex(count: Int) -> Int {
+-        guard count > 1 else { return 0 }
+-        return startsAtOldest ? count - 1 : 1
+-    }
+-
+-    /// The index one press from `index` among `count` items, wrapping.
+-    func index(from index: Int, count: Int) -> Int {
+-        guard count > 0 else { return 0 }
+-        return ((index + step) % count + count) % count
+-    }
+-}
+-
+-extension RecentTabSwitchDirection {
+-    /// The way a Most Recent Tab command going in `direction` starts.
+-    init(_ direction: AdjacentDirection) {
+-        self.init(step: direction.step, startsAtOldest: direction == .previous)
+-    }
+-}
+diff --git a/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitcherModel.swift b/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitcherModel.swift
+index 1529ff04..d70a4f05 100644
+--- a/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitcherModel.swift
++++ b/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitcherModel.swift
+@@ -1,28 +1,17 @@
+ import CoreGraphics
+ import Observation
+ 
+-/// What the recent tabs panel draws and how the pointer reaches the session:
+-/// the held session, the pictures and the stores that name each tab.
++/// What the recent tabs panel draws, and how the pointer reaches the hold the
++/// core keeps: the tabs it holds, the pictures and the store that names each.
+ @MainActor
+ @Observable
+ final class RecentTabSwitcherModel {
      // MARK: - Variables
  
-     private var waiting: Waiting?
-+    /// Whether the person has yet to answer.
-+    var isAsking: Bool { waiting != nil }
+-    var session: RecentTabSwitcherSession {
+-        didSet {
+-            guard session.isShowing,
+-                oldValue.highlightedIndex != session.highlightedIndex
+-                    || oldValue.highlightedItem != session.highlightedItem
+-            else { return }
+-            announce(spokenTitle(at: session.highlightedIndex))
+-        }
+-    }
++    /// The window's held recent tabs, as the core said them last.
++    var held: HeldRecentTabs
+     let browser: BrowserStore
+     let snapshots: BrowserTabPictures
+-    /// Commits the item at an index, as a click does.
+-    @ObservationIgnored var commit: @MainActor (Int) -> Void = { _ in }
+-    /// Tells VoiceOver which item the highlight reached.
+-    @ObservationIgnored var announce: @MainActor (String) -> Void = { _ in }
  
-     // MARK: - Actions - Asking
+     /// Where each card sits in the panel's own coordinates, top left origin.
+     @ObservationIgnored var cardFrames: [Int: CGRect] = [:]
+@@ -37,8 +26,8 @@ final class RecentTabSwitcherModel {
  
-diff --git a/Documentation/ReleaseNotes/changes/reload-again-while-asking.json b/Documentation/ReleaseNotes/changes/reload-again-while-asking.json
-new file mode 100644
-index 00000000..e359c222
---- /dev/null
-+++ b/Documentation/ReleaseNotes/changes/reload-again-while-asking.json
-@@ -0,0 +1,10 @@
-+{
-+  "entries": [
-+    {
-+      "id": "reload-again-while-asking",
-+      "category": "fixed",
-+      "message": "On iPhone and iPad, Reload and Stop leave a question about sending a form again or leaving a page open, so its answer still works.",
-+      "platforms": ["ios"]
+     // MARK: - Initializers
+ 
+-    init(session: RecentTabSwitcherSession, browser: BrowserStore, snapshots: BrowserTabPictures) {
+-        self.session = session
++    init(held: HeldRecentTabs, browser: BrowserStore, snapshots: BrowserTabPictures) {
++        self.held = held
+         self.browser = browser
+         self.snapshots = snapshots
+     }
+@@ -54,7 +43,18 @@ final class RecentTabSwitcherModel {
+         }
+         if !hasPointerMoved { hasPointerMoved = hypot(point.x - resting.x, point.y - resting.y) > 1 }
+         guard hasPointerMoved, let index = cardFrames.first(where: { $0.value.contains(point) })?.key else { return }
+-        session.highlight(index: index)
++        guard index != held.highlighted else { return }
++        highlight(index, chooses: false)
 +    }
-+  ]
++
++    /// Shows the item at `index`, as a click on its card does.
++    func choose(_ index: Int) {
++        highlight(index, chooses: true)
++    }
++
++    private func highlight(_ index: Int, chooses: Bool) {
++        _ = try? browser.core.send(
++            HighlightHeldRecentTab(windowID: browser.windowID, index: index, chooses: chooses))
+     }
+ 
+     // MARK: - Actions - Reading
+@@ -73,18 +73,18 @@ final class RecentTabSwitcherModel {
+     /// Whether the items come from more than one Space, as the Spaces of a
+     /// Sub-Space group's do, so each card names its Space.
+     var mixesSpaces: Bool {
+-        Set(session.items.map(\.spaceID)).count > 1
++        Set(held.items.map(\.spaceID)).count > 1
+     }
+ 
+     /// What VoiceOver says for the item at `index`: its titles, and its
+     /// Space's name when the items come from more than one.
+     func spokenTitle(at index: Int) -> String {
+-        guard session.items.indices.contains(index) else { return "" }
+-        let item = session.items[index]
++        guard held.items.indices.contains(index) else { return "" }
++        let item = held.items[index]
+         let title = tabs(of: item).map(\.shownTitle).joined(separator: ", ")
+         if mixesSpaces, let space = space(of: item) {
+-            return String(localized: "\(title), \(space.settings.name), \(index + 1) of \(session.items.count)")
++            return String(localized: "\(title), \(space.settings.name), \(index + 1) of \(held.items.count)")
+         }
+-        return String(localized: "\(title), \(index + 1) of \(session.items.count)")
++        return String(localized: "\(title), \(index + 1) of \(held.items.count)")
+     }
+ }
+diff --git a/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitcherSession.swift b/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitcherSession.swift
+deleted file mode 100644
+index bf0da5e6..00000000
+--- a/CrestMac/Features/RecentTabSwitcher/Models/RecentTabSwitcherSession.swift
++++ /dev/null
+@@ -1,233 +0,0 @@
+-import Foundation
+-
+-/// One hold of a Most Recent Tab shortcut, from the first press to the
+-/// release, as pure state: which item is highlighted, whether the panel shows
+-/// yet, and what each key, release or change of the list does. The shell turns
+-/// events into these calls and acts on what they answer.
+-struct RecentTabSwitcherSession: Equatable {
+-    // MARK: - Static Variables
+-
+-    /// How many items the switcher lists, and the most 1-5 can reach.
+-    static let maximumItems = 5
+-
+-    // MARK: - Types
+-
+-    /// What a key means while the switcher is held.
+-    enum Key: Equatable {
+-        case move(RecentTabSwitchDirection)
+-        case highlight(index: Int)
+-        case commit
+-        case close
+-        case cancel
+-        case other
+-    }
+-
+-    /// How the session ends.
+-    enum Outcome: Equatable {
+-        case commit(RecentTabItem)
+-        case cancel
+-    }
+-
+-    /// What a key or release did: whether the switcher took the key from the
+-    /// page, and the end of the session when it was one.
+-    struct Response: Equatable {
+-        // MARK: - Variables
+-
+-        let isConsumed: Bool
+-        let outcome: Outcome?
+-        let itemToClose: RecentTabItem?
+-
+-        // MARK: - Initializers
+-
+-        init(isConsumed: Bool, outcome: Outcome? = nil, itemToClose: RecentTabItem? = nil) {
+-            self.isConsumed = isConsumed
+-            self.outcome = outcome
+-            self.itemToClose = itemToClose
+-        }
+-    }
+-
+-    // MARK: - Variables
+-
+-    private(set) var items: [RecentTabItem]
+-    private(set) var pendingCloseItem: RecentTabItem?
+-    private var releasedWhileClosing = false
+-    private let originalItem: RecentTabItem?
+-    private(set) var highlightedIndex: Int
+-    private(set) var isShowing = false
+-    /// The modifiers whose release ends the hold: the binding's, but Shift.
+-    let heldModifiers: ShortcutModifiers
+-    private let bindings: [BrowserShortcutKey: RecentTabSwitchDirection]
+-    private let specialKeys: [ShortcutSpecialKey: Key]
+-
+-    /// The panel needs at least one remaining item.
+-    var presentsPanel: Bool { isShowing && !items.isEmpty && !releasedWhileClosing }
+-
+-    /// The item a release commits now.
+-    var highlightedItem: RecentTabItem? {
+-        items.indices.contains(highlightedIndex) ? items[highlightedIndex] : nil
+-    }
+-
+-    // MARK: - Initializers
+-
+-    /// A hold begun by `direction`'s command bound to `binding`, over `items`,
+-    /// with `otherBinding` for the command that goes the other way, in a
+-    /// layout that runs right to left when `rightToLeft`. Nil when the binding
+-    /// has no modifier to hold.
+-    init?(
+-        direction: RecentTabSwitchDirection, binding: BrowserShortcut, otherBinding: BrowserShortcut?,
+-        items: [RecentTabItem], rightToLeft: Bool = false
+-    ) {
+-        let held = binding.modifiers.subtracting(.shift)
+-        guard !held.isEmpty else { return nil }
+-        heldModifiers = held
+-        self.items = Array(items.prefix(Self.maximumItems))
+-        originalItem = self.items.first
+-        highlightedIndex = direction.startingIndex(count: min(items.count, Self.maximumItems))
+-        // A key's own direction is the one it has without Shift, which
+-        // reverses it: Control-Shift-Tab is Tab's backward.
+-        var bindings: [BrowserShortcutKey: RecentTabSwitchDirection] = [.special(.tab): .forward]
+-        if let otherBinding {
+-            bindings[otherBinding.key] = otherBinding.modifiers.contains(.shift) ? direction : direction.reversed
+-        }
+-        bindings[binding.key] = binding.modifiers.contains(.shift) ? direction.reversed : direction
+-        self.bindings = bindings
+-        specialKeys = Self.specialKeys(rightToLeft: rightToLeft)
+-    }
+-
+-    // MARK: - Actions - Input
+-
+-    /// A key pressed while held. The shortcut carries the key and the
+-    /// modifiers down with it; Shift turns a move around.
+-    mutating func keyDown(_ shortcut: BrowserShortcut, isRepeat: Bool = false) -> Response {
+-        // A press without the held modifiers means the release never arrived.
+-        guard shortcut.modifiers.isSuperset(of: heldModifiers) else {
+-            return Response(isConsumed: false, outcome: modifiersChanged(to: shortcut.modifiers))
+-        }
+-        if pendingCloseItem != nil {
+-            return Response(isConsumed: true, outcome: key(for: shortcut) == .cancel ? .cancel : nil)
+-        }
+-        switch key(for: shortcut) {
+-        case .move(let direction):
+-            isShowing = true
+-            highlightedIndex = direction.index(from: highlightedIndex, count: items.count)
+-            return Response(isConsumed: true, outcome: nil)
+-        case .highlight(let index):
+-            isShowing = true
+-            if items.indices.contains(index) { highlightedIndex = index }
+-            return Response(isConsumed: true, outcome: nil)
+-        case .commit:
+-            return Response(isConsumed: true, outcome: finish())
+-        case .close:
+-            guard !isRepeat else { return Response(isConsumed: true) }
+-            pendingCloseItem = highlightedItem
+-            return Response(isConsumed: true, itemToClose: highlightedItem)
+-        case .cancel:
+-            return Response(isConsumed: true, outcome: .cancel)
+-        case .other:
+-            // Nothing reaches the page while the panel is up.
+-            return Response(isConsumed: isShowing, outcome: nil)
+-        }
+-    }
+-
+-    /// The modifiers held now. A release of any held one ends the hold.
+-    mutating func modifiersChanged(to modifiers: ShortcutModifiers) -> Outcome? {
+-        guard !modifiers.isSuperset(of: heldModifiers) else { return nil }
+-        if pendingCloseItem != nil {
+-            releasedWhileClosing = true
+-            return nil
+-        }
+-        return finish()
+-    }
+-
+-    /// The moment the panel is due, with the modifiers held then, which end
+-    /// the hold when a release went unseen.
+-    mutating func showDelayElapsed(modifiers: ShortcutModifiers) -> Outcome? {
+-        guard modifiers.isSuperset(of: heldModifiers) else { return finish() }
+-        isShowing = true
+-        return nil
+-    }
+-
+-    /// Points the highlight at `index`, as the pointer does.
+-    mutating func highlight(index: Int) {
+-        guard pendingCloseItem == nil, items.indices.contains(index) else { return }
+-        highlightedIndex = index
+-    }
+-
+-    /// Reconciles external changes without reordering or refilling the held
+-    /// list. Closed durable tabs and split companions stay out of this hold.
+-    /// The highlight stays on its item while it is listed, or else goes to
+-    /// the first item after it that is, or the last one before it.
+-    mutating func refresh(items newItems: [RecentTabItem]) -> Outcome? {
+-        guard pendingCloseItem == nil else { return nil }
+-        var retained: [RecentTabItem] = []
+-        var formerIndices: [Int] = []
+-        for (index, item) in items.enumerated() {
+-            guard let updated = newItems.first(where: { !Set($0.tabIDs).isDisjoint(with: item.tabIDs) }),
+-                !retained.contains(where: { !Set($0.tabIDs).isDisjoint(with: updated.tabIDs) })
+-            else { continue }
+-            retained.append(updated)
+-            formerIndices.append(index)
+-        }
+-        items = retained
+-        highlightedIndex = formerIndices.firstIndex { $0 >= highlightedIndex } ?? max(items.count - 1, 0)
+-        return items.isEmpty ? .cancel : nil
+-    }
+-
+-    /// Removes an approved close. Its right-hand neighbor takes the same
+-    /// index, or the last remaining item when the rightmost one was closed.
+-    mutating func closeCompleted(
+-        _ item: RecentTabItem, succeeded: Bool, currentItems: [RecentTabItem]
+-    ) -> Outcome? {
+-        guard pendingCloseItem == item else { return nil }
+-        pendingCloseItem = nil
+-        guard succeeded else { return releasedWhileClosing ? .cancel : nil }
+-        guard let index = items.firstIndex(of: item) else { return nil }
+-        items.remove(at: index)
+-        if index < highlightedIndex { highlightedIndex -= 1 }
+-        highlightedIndex = min(highlightedIndex, max(items.count - 1, 0))
+-        // Other windows may have removed or changed a card while approval was pending.
+-        if let outcome = refresh(items: currentItems) { return outcome }
+-        return releasedWhileClosing ? finish() : nil
+-    }
+-
+-    // MARK: - Actions - Ending
+-
+-    /// Completing the hold selects the surviving highlight. Closes have
+-    /// already happened and are not undone by Escape or losing focus.
+-    func finish() -> Outcome {
+-        guard pendingCloseItem == nil, let item = highlightedItem, item != originalItem else { return .cancel }
+-        return .commit(item)
+-    }
+-
+-    // MARK: - Actions - Keys
+-
+-    /// The keys that move, choose or cancel. Left and Right follow the cards,
+-    /// which run the other way in a right-to-left layout.
+-    private static func specialKeys(rightToLeft: Bool) -> [ShortcutSpecialKey: Key] {
+-        [
+-            .leftArrow: .move(rightToLeft ? .forward : .backward), .upArrow: .move(.backward),
+-            .rightArrow: .move(rightToLeft ? .backward : .forward), .downArrow: .move(.forward),
+-            .returnKey: .commit, .escape: .cancel,
+-        ]
+-    }
+-
+-    private func key(for shortcut: BrowserShortcut) -> Key {
+-        if isShowing, heldModifiers == .control,
+-            shortcut == BrowserShortcut(key: .character("w"), modifiers: .control)
+-        {
+-            return .close
+-        }
+-        if let direction = bindings[shortcut.key] {
+-            return .move(shortcut.modifiers.contains(.shift) ? direction.reversed : direction)
+-        }
+-        switch shortcut.key {
+-        case .special(let special): return specialKeys[special] ?? .other
+-        case .character(let character):
+-            guard let number = character.wholeNumberValue, (1...Self.maximumItems).contains(number) else {
+-                return .other
+-            }
+-            return .highlight(index: number - 1)
+-        }
+-    }
+-
+-}
+diff --git a/CrestMac/Features/RecentTabSwitcher/Services/BrowserMacRecentTabSwitcher.swift b/CrestMac/Features/RecentTabSwitcher/Services/BrowserMacRecentTabSwitcher.swift
+index abf10cf7..71c48376 100644
+--- a/CrestMac/Features/RecentTabSwitcher/Services/BrowserMacRecentTabSwitcher.swift
++++ b/CrestMac/Features/RecentTabSwitcher/Services/BrowserMacRecentTabSwitcher.swift
+@@ -1,20 +1,13 @@
+ import AppKit
+ import SwiftUI
+ 
+-/// The recent tabs while a Most Recent Tab shortcut is held: it begins on the
+-/// shortcut's key, follows the keys and the release of its modifiers, shows
+-/// the panel over the window once the hold lasts, and switches or cancels as
+-/// the person ends it. It also starts each window's small pictures of its
+-/// tabs once the window is in use.
++/// The recent tabs while a Most Recent Tab shortcut is held. The core keeps
++/// the hold: which tab is highlighted, when the panel shows and what each key
++/// does. This tells it the keys and releases AppKit hears, and shows the panel
++/// over the window while the core says so. It also starts each window's small
++/// pictures of its tabs once the window is in use.
+ @MainActor
+ final class BrowserMacRecentTabSwitcher {
+-    // MARK: - Static Variables
+-
+-    /// How long the modifier is held before the panel shows.
+-    private static let showDelay: Duration = .milliseconds(250)
+-    /// How often the open panel reads the window's list again.
+-    private static let refreshInterval: Duration = .milliseconds(250)
+-
+     // MARK: - Types
+ 
+     /// A hold in progress.
+@@ -23,9 +16,8 @@ final class BrowserMacRecentTabSwitcher {
+         let window: NSWindow
+         let chrome: BrowserChromeState
+         let actions: BrowserCommandActions
+-        let space: BrowserSpaceRuntimeAssignment
+-        var isPresented = false
+-        var tasks: [Task<Void, Never>] = []
++        /// What the window showed when the core last said something of the hold.
++        var shown: WindowState
+     }
+ 
+     // MARK: - Variables
+@@ -43,7 +35,7 @@ final class BrowserMacRecentTabSwitcher {
+         self.shell = shell
+         monitors = [
+             NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+-                self?.modifiersChanged(ShortcutModifiers(event.modifierFlags))
++                self?.modifiersChanged(to: ShortcutModifiers(event.modifierFlags))
+                 return event
+             } as Any,
+             NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
+@@ -57,19 +49,15 @@ final class BrowserMacRecentTabSwitcher {
+                 [weak self] note in
+                 let window = (note.object as AnyObject?).map(ObjectIdentifier.init)
+                 MainActor.assumeIsolated {
+-                    guard let self, window == self.hold.map({ ObjectIdentifier($0.window) }) else { return }
+-                    // The close's confirmation sheet takes the key window while
+-                    // its answer is pending, without ending the held switcher.
+-                    if let hold = self.hold, hold.model.session.pendingCloseItem != nil,
+-                        hold.window.attachedSheet != nil
+-                    {
+-                        return
+-                    }
+-                    self.end(.cancel)
++                    guard let self, let hold = self.hold, window == ObjectIdentifier(hold.window) else { return }
++                    // The question of a page asked to close takes the key
++                    // window until it is answered, and the hold stays.
++                    guard !hold.model.held.isClosing || hold.window.attachedSheet == nil else { return }
++                    self.release()
+                 }
+             },
+             center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) {
+-                [weak self] _ in MainActor.assumeIsolated { self?.end(.cancel) }
++                [weak self] _ in MainActor.assumeIsolated { self?.release() }
+             },
+             center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) {
+                 [weak self] _ in
+@@ -78,200 +66,113 @@ final class BrowserMacRecentTabSwitcher {
+                     if let hold = self.hold, let keyWindow = NSApp.keyWindow,
+                         keyWindow !== hold.window, keyWindow.sheetParent !== hold.window
+                     {
+-                        self.end(.cancel)
++                        self.release()
+                     }
+                     self.followKeyWindow()
+                 }
+             },
+-            center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) {
+-                [weak self] note in
+-                let window = (note.object as AnyObject?).map(ObjectIdentifier.init)
+-                MainActor.assumeIsolated {
+-                    guard let self, window == self.hold.map({ ObjectIdentifier($0.window) }) else { return }
+-                    self.end(.cancel)
+-                }
+-            },
+         ]
++        shell.application?.browser.core.follow(HeldRecentTabsChanged.self, owner: self) { [weak self] change in
++            guard let self, change.windowID == self.hold?.model.browser.windowID else { return }
++            self.follow(change.held)
++        }
+         followKeyWindow()
+     }
+ 
+     // MARK: - Actions - Holding
+ 
+-    /// Begins a hold for `direction`'s command, and answers whether it did.
+-    /// Nothing begins while the preference is off, in a window without a
+-    /// list, or when the shortcut has no modifier to hold; the command then
+-    /// jumps at once.
+-    func begin(direction: RecentTabSwitchDirection) -> Bool {
+-        guard hold == nil, BrowserAppPreferenceStore.shared.showsRecentTabs, let shell, let windows = shell.windows,
+-            let context = windows.activeContext,
+-            let window = NSApp.keyWindow, let shortcuts = shell.application?.shortcuts
++    /// Begins a hold for `command`'s keys in the key window, and answers
++    /// whether the core holds its tabs now. The command jumps at once
++    /// otherwise.
++    func begin(_ command: BrowserCommand) -> Bool {
++        guard hold == nil, let windows = shell?.windows, let context = windows.activeContext,
++            let window = NSApp.keyWindow
+         else { return false }
+-        let forward = shortcuts.shortcut(for: .mostRecentTab)
+-        let backward = shortcuts.shortcut(for: .mostRecentTabBackward)
+-        let isForward = direction == .forward
+-        guard let binding = isForward ? forward : backward else { return false }
+-        let other = isForward ? backward : forward
+-        guard let space = context.browser.shownSpace else { return false }
+-        let items = context.browser.recentTabItems()
+-        guard !items.isEmpty,
+-            let session = RecentTabSwitcherSession(
+-                direction: direction, binding: binding, otherBinding: other, items: items,
+-                rightToLeft: window.contentView?.userInterfaceLayoutDirection == .rightToLeft)
+-        else { return false }
+-        let model = RecentTabSwitcherModel(
+-            session: session, browser: context.browser, snapshots: pictures(for: context))
+-        model.commit = { [weak self] index in self?.commit(index: index) }
+-        model.announce = { [weak self] text in self?.announce(text) }
++        let browser = context.browser
++        let isRightToLeft = window.contentView?.userInterfaceLayoutDirection == .rightToLeft
++        let changes = try? browser.core.send(
++            HoldRecentTabs(
++                windowID: browser.windowID, command: command,
++                layoutDirection: isRightToLeft ? .rightToLeft : .leftToRight))
++        guard let held = changes?.compactMap(\.heldRecentTabsChanged).last?.held else { return false }
+         hold = Hold(
+-            model: model, window: window, chrome: context.chrome, actions: windows.keyActions,
+-            space: BrowserSpaceRuntimeAssignment(space: space))
+-        hold?.tasks = [
+-            Task { [weak self] in
+-                try? await Task.sleep(for: Self.showDelay)
+-                guard !Task.isCancelled else { return }
+-                self?.showDelayElapsed()
+-            },
+-            Task { [weak self] in
+-                while !Task.isCancelled {
+-                    try? await Task.sleep(for: Self.refreshInterval)
+-                    guard !Task.isCancelled else { return }
+-                    self?.refresh()
+-                }
+-            },
+-        ]
++            model: RecentTabSwitcherModel(held: held, browser: browser, snapshots: pictures(for: context)),
++            window: window, chrome: context.chrome, actions: windows.keyActions, shown: browser.window)
+         return true
+     }
+ 
+     /// Takes a key down while a hold is on, and answers whether the switcher
+-    /// took it from the page.
++    /// took it from the page: every key while the panel is up, and before it
++    /// only one that did something.
+     func handleKeyDown(_ event: NSEvent) -> Bool {
+         guard let hold, NSApp.modalWindow == nil, hold.window.attachedSheet == nil else { return false }
+-        guard let shortcut = BrowserShortcut(event: event) else { return hold.model.session.isShowing }
+-        let response = hold.model.session.keyDown(shortcut, isRepeat: event.isARepeat)
+-        if let item = response.itemToClose {
+-            close(item, in: hold)
+-        } else if let outcome = response.outcome {
+-            end(outcome)
+-        } else {
+-            updatePresentation()
+-        }
+-        return response.isConsumed
++        let before = hold.model.held
++        guard let keys = BrowserShortcut(event: event)?.keys else { return before.isShown }
++        send(PressHeldRecentTabsKey(windowID: hold.model.browser.windowID, keys: keys, isRepeat: event.isARepeat))
++        guard keys.modifiers.isSuperset(of: before.modifiers) else { return false }
++        return before.isShown || self.hold?.model.held != before
+     }
+ 
+-    // MARK: - Actions - Closing
+-
+-    private func close(_ item: RecentTabItem, in current: Hold) {
+-        let request = CloseRecentTab(
+-            requestID: UUID(), windowID: current.model.browser.windowID, heldSpaceID: current.space.spaceID,
+-            spaceID: item.spaceID, tabID: item.focusedTabID, isLastHeld: current.model.session.items.count == 1)
+-        current.model.browser.core.prepareToClose(request) { [weak self] closed in
+-            if closed { current.actions.pages.select() }
+-            guard let self, self.hold?.model === current.model else { return }
+-            if let outcome = current.model.session.closeCompleted(
+-                item, succeeded: closed, currentItems: current.model.browser.recentTabItems())
+-            {
+-                self.end(outcome)
+-            } else {
+-                self.updatePresentation()
+-            }
+-        }
+-    }
+-
+-    // MARK: - Actions - Events
+-
+-    private func modifiersChanged(_ modifiers: ShortcutModifiers) {
++    private func modifiersChanged(to down: ShortcutModifiers) {
+         guard let hold else { return }
+-        if let outcome = hold.model.session.modifiersChanged(to: modifiers) {
+-            end(outcome)
+-        } else {
+-            updatePresentation()
+-        }
+-    }
+-
+-    private func showDelayElapsed() {
+-        guard let hold else { return }
+-        let modifiers = ShortcutModifiers(NSEvent.modifierFlags)
+-        if let outcome = hold.model.session.showDelayElapsed(modifiers: modifiers) {
+-            end(outcome)
+-        } else {
+-            updatePresentation()
+-        }
++        send(ChangeHeldRecentTabsModifiers(windowID: hold.model.browser.windowID, down: down))
+     }
+ 
+     /// Clicks outside the open panel close it and go no further.
+     private func mouseDown(_ event: NSEvent) -> Bool {
+         guard let hold, NSApp.modalWindow == nil, hold.window.attachedSheet == nil else { return false }
+-        if hold.isPresented, event.window === hold.window, let content = hold.window.contentView {
++        let isShown = hold.model.held.isShown
++        if isShown, event.window === hold.window, let content = hold.window.contentView {
+             var point = content.convert(event.locationInWindow, from: nil)
+             if !content.isFlipped { point.y = content.bounds.height - point.y }
+             if hold.model.panelFrame.contains(point) { return false }
+         }
+-        let consumed = hold.isPresented
+-        end(.cancel)
+-        return consumed
+-    }
+-
+-    private func commit(index: Int) {
+-        guard let hold, hold.model.session.pendingCloseItem == nil, hold.model.session.items.indices.contains(index)
+-        else { return }
+-        hold.model.session.highlight(index: index)
+-        end(hold.model.session.finish())
++        release()
++        return isShown
+     }
+ 
+-    /// Reads the window's list again, so a closed tab leaves the panel.
+-    private func refresh() {
++    /// Lets go of the held tabs without switching.
++    private func release() {
+         guard let hold else { return }
+-        guard
+-            hold.model.browser.selectedUnlockedSpace(
+-                matching: hold.space, accessController: hold.actions.spaceAccess) != nil
+-        else {
+-            end(.cancel)
+-            return
+-        }
+-        if let outcome = hold.model.session.refresh(items: hold.model.browser.recentTabItems()) {
+-            end(outcome)
+-        } else {
+-            updatePresentation()
+-        }
++        send(ReleaseHeldRecentTabs(windowID: hold.model.browser.windowID))
+     }
+ 
+-    // MARK: - Actions - Ending
+-
+-    private func end(_ outcome: RecentTabSwitcherSession.Outcome) {
+-        guard let ended = hold else { return }
+-        hold = nil
+-        for task in ended.tasks { task.cancel() }
+-        if ended.isPresented { ended.chrome.recentTabs = nil }
+-        guard case .commit(let item) = outcome else { return }
+-        ended.actions.selectRecentTab(item)
++    private func send(_ intent: some Intent) {
++        _ = try? hold?.model.browser.core.send(intent)
+     }
+ 
+-    // MARK: - Actions - Panel
++    // MARK: - Actions - Following
+ 
+-    private func updatePresentation() {
++    /// Shows what the core says of the hold, or that it is over when `held` is
++    /// nil, and the tab the window shows by then.
++    private func follow(_ held: HeldRecentTabs?) {
+         guard var current = hold else { return }
+-        guard current.model.session.presentsPanel else {
+-            if current.isPresented {
+-                current.chrome.recentTabs = nil
+-                current.isPresented = false
+-                hold = current
+-            }
+-            return
++        let browser = current.model.browser
++        let before = current.model.held
++        let moved = browser.window != current.shown
++        current.shown = browser.window
++        if let held { current.model.held = held }
++        hold = held == nil ? nil : current
++        current.chrome.recentTabs = held?.isShown == true ? current.model : nil
++        if moved {
++            browser.showsAnew()
++            current.actions.pages.select()
+         }
+-        guard !current.isPresented else { return }
+-        if let item = current.model.session.items.first {
+-            current.model.snapshots.capture(item.tabIDs, refreshing: true)
++        guard let held, held.isShown else { return }
++        if !before.isShown {
++            if let item = held.items.first { current.model.snapshots.capture(item.tabIDs, refreshing: true) }
++            // A release Crest never heard ends the hold as the panel appears.
++            let down = ShortcutModifiers(NSEvent.modifierFlags)
++            guard down.isSuperset(of: held.modifiers) else { return modifiersChanged(to: down) }
+         }
+-        current.isPresented = true
+-        hold = current
+-        current.chrome.recentTabs = current.model
+-        announce(current.model.spokenTitle(at: current.model.session.highlightedIndex))
++        guard !before.isShown || before.highlighted != held.highlighted || before.items != held.items else { return }
++        announce(current.model.spokenTitle(at: held.highlighted), in: current.window)
+     }
+ 
+-    private func announce(_ text: String) {
+-        guard let hold, hold.isPresented, !text.isEmpty else { return }
++    private func announce(_ text: String, in window: NSWindow) {
++        guard !text.isEmpty else { return }
+         NSAccessibility.post(
+-            element: hold.window, notification: .announcementRequested,
++            element: window, notification: .announcementRequested,
+             userInfo: [
+                 .announcement: text,
+                 .priority: NSAccessibilityPriorityLevel.high.rawValue,
+diff --git a/CrestShared/Application/BrowserStore/BrowserStore.swift b/CrestShared/Application/BrowserStore/BrowserStore.swift
+index 526336bf..8f16e2b9 100644
+--- a/CrestShared/Application/BrowserStore/BrowserStore.swift
++++ b/CrestShared/Application/BrowserStore/BrowserStore.swift
+@@ -182,31 +182,6 @@ final class BrowserStore {
+         tabMultiSelection.clear()
+     }
+ 
+-    /// This window's tabs and splits from the one it shows to the one used
+-    /// longest ago, as the core orders them; empty when it shows no tab.
+-    func recentTabItems() -> [RecentTabItem] {
+-        (try? core.query(RecentTabs(windowID: windowID)))?.items ?? []
+-    }
+-
+-    /// Shows the tab or split `item` stands for, focusing the tab the core
+-    /// named, in its own Space, which may be another Space of the shown
+-    /// Space's Sub-Space group. False when the core showed nothing new.
+-    @discardableResult
+-    func showRecentTab(_ item: RecentTabItem) -> Bool {
+-        let shown = shownTab?.id
+-        let space = selectedSpaceID
+-        guard
+-            sendWindowIntent(
+-                RevealTab(windowID: windowID, spaceID: item.spaceID, tabID: item.focusedTabID),
+-                requiresChange: { shownTab?.id != shown }
+-            )
+-        else { return false }
+-        // A selection belongs to the Space it was made in, as a Space switch
+-        // drops it.
+-        if item.spaceID != space { tabMultiSelection.clear() }
+-        return true
+-    }
+-
+     /// Shows a tab in this window and records when it was last used, which
+     /// current-tab cleanup reads. Answers false when the core would not show it.
+     @discardableResult
+diff --git a/CrestShared/Infrastructure/Core/Changes/Windows/HeldRecentTabsChanged+CoreState.swift b/CrestShared/Infrastructure/Core/Changes/Windows/HeldRecentTabsChanged+CoreState.swift
+new file mode 100644
+index 00000000..f04d4ff6
+--- /dev/null
++++ b/CrestShared/Infrastructure/Core/Changes/Windows/HeldRecentTabsChanged+CoreState.swift
+@@ -0,0 +1,6 @@
++import Foundation
++
++extension HeldRecentTabsChanged: FollowedChange {
++    /// The window's switcher shows the held tabs; the read model keeps nothing.
++    @MainActor func apply(to state: CoreState) {}
 +}
+diff --git a/CrestShared/Infrastructure/Core/CloseRequest.swift b/CrestShared/Infrastructure/Core/CloseRequest.swift
+index f7c641dd..4b547127 100644
+--- a/CrestShared/Infrastructure/Core/CloseRequest.swift
++++ b/CrestShared/Infrastructure/Core/CloseRequest.swift
+@@ -12,10 +12,6 @@ extension PrepareToClosePages: CloseRequest {
+     var quits: Bool { false }
+ }
+ 
+-extension CloseRecentTab: CloseRequest {
+-    var quits: Bool { false }
+-}
+-
+ extension PrepareToCloseWindows: CloseRequest {
+     var quits: Bool { false }
+ }
+diff --git a/CrestShared/Infrastructure/Core/CrestCore.swift b/CrestShared/Infrastructure/Core/CrestCore.swift
+index 14adfb57..654ff345 100644
+--- a/CrestShared/Infrastructure/Core/CrestCore.swift
++++ b/CrestShared/Infrastructure/Core/CrestCore.swift
+@@ -467,6 +467,7 @@ final class CrestCore {
+         tell(batch.take(OfferedWindowAdopted.self))
+         tell(batch.take(TransientPageIconFound.self))
+         tell(batch.take(TransientPageClosed.self))
++        tell(batch.take(HeldRecentTabsChanged.self))
+         tell(batch.take(PlatformActionRequested.self))
+         if let appearance = batch.deviceAppearance { tell([appearance]) }
+         if !changes.isEmpty { tell([changes]) }
