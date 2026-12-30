@@ -9,7 +9,7 @@ for t in ax ocr pointer; do swiftc -O -o $t "$here/$t.swift" || exit 1; done
 python3 "$here/server.py" > web.log 2>&1 &
 id="$(defaults read "$app/Contents/Info" CFBundleIdentifier)"; X=40; Y=40; WW=1360; HH=860; bad=0
 defaults write com.pauldavis.crest.isolated.place crest.onboarding.completed -bool YES
-open -n --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=place --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args "--user-data-dir=$PWD/profile" --no-first-run --no-default-browser-check --use-mock-keychain -ApplePersistenceIgnoreState YES; sleep 20
+open -n --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=place --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args --crest-control-plane "--user-data-dir=$PWD/profile" --no-first-run --no-default-browser-check --use-mock-keychain -ApplePersistenceIgnoreState YES; sleep 20
 pid=$(pgrep -f "$app/Contents/MacOS/" | head -1); echo "=== $VERSION pid $pid id $id"
 se() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
 key() { se 'set frontmost to true' >/dev/null; osascript -e "tell application \"System Events\" to $1"; }
