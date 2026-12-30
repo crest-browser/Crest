@@ -1,0 +1,12 @@
+diff --git a/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift b/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
+index 8498ecca..3c2e12b2 100644
+--- a/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
++++ b/CrestShared/Infrastructure/WebKit/Navigation/WebKitPageDeparture.swift
+@@ -48,6 +48,7 @@ final class WebKitPageDeparture {
+         guard state != .leaving else { return answer(.leave) }
+         state = .staying
+         guard leavesOrigin(for: destination) else { return answer(.leave) }
++        if true { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { MainActor.assumeIsolated { answer(.leave) } }; return }
+         waiting = answer
+         // The document answers one question for whichever navigation is latest.
+         guard !isAsking else { return }

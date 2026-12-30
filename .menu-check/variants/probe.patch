@@ -1,0 +1,91 @@
+diff --git a/CrestMobileTests/MobileTabPictureArchiveTests.swift b/CrestMobileTests/MobileTabPictureArchiveTests.swift
+index f77babd6..1c971189 100644
+--- a/CrestMobileTests/MobileTabPictureArchiveTests.swift
++++ b/CrestMobileTests/MobileTabPictureArchiveTests.swift
+@@ -47,6 +47,7 @@ final class MobileTabPictureArchiveTests: XCTestCase {
+     /// Clearing what sites kept lets go of a page's picture, and none is taken
+     /// of the page while it still shows what it did: only once it loads anew.
+     func testAClearedPageIsHeldBackUntilItLoadsAnew() async throws {
++        LeakProbe.install(); LeakProbe.mark("START"); defer { LeakProbe.mark("END") }
+         let tab = TabState.Seed(title: "Shown", url: URL(string: "about:blank"), placement: .current)
+         let home = space("Home", tabs: [tab])
+         let browser = BrowserStore.hostingPages(
+diff --git a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+index d1e442c7..ae2ae711 100644
+--- a/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
++++ b/CrestShared/Infrastructure/WebKit/BrowserWebKitPageEngine.swift
+@@ -362,6 +362,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+             return
+         }
+         closeCompletion = completion
++        LeakProbe.mark("prepare")
+         #if os(iOS)
+             wakeToClose()
+         #else
+@@ -382,6 +383,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+             }
+             closeTimeout = wake
+             webView.evaluateJavaScript("0") { [weak self] _, _ in
++                LeakProbe.mark("woke")
+                 guard !wake.isCancelled, self?.closeTimeout == wake else { return }
+                 wake.cancel()
+                 self?.tryClose()
+@@ -394,7 +396,10 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+         guard webView.responds(to: selector) else { return finishClose(true) }
+         typealias TryClose = @convention(c) (AnyObject, Selector) -> Bool
+         let tryClose = unsafeBitCast(webView.method(for: selector), to: TryClose.self)
+-        if tryClose(webView, selector) { finishClose(true) } else { scheduleCloseTimeout() }
++        LeakProbe.mark("try")
++        let closes = tryClose(webView, selector)
++        LeakProbe.mark("tried \(closes)")
++        if closes { finishClose(true) } else { scheduleCloseTimeout() }
+     }
+ 
+     #if os(macOS)
+@@ -436,6 +441,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+     /// Returns true when the callback answers this port's own close request,
+     /// so it must not be treated as the page calling `window.close()`.
+     func webViewDidClose() -> Bool {
++        LeakProbe.mark("didClose")
+         guard closeCompletion != nil else { return false }
+         confirmClose()
+         return true
+@@ -450,6 +456,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+         scheduleCloseTimeout()
+         let confirmation = closeTimeout
+         webView.evaluateJavaScript("0") { [weak self] _, _ in
++            LeakProbe.mark("confirmed")
+             guard let confirmation, !confirmation.isCancelled, self?.closeTimeout == confirmation else { return }
+             self?.finishClose(true)
+         }
+@@ -470,7 +477,30 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
+         isConfirmingClose = false
+         let completion = closeCompletion
+         closeCompletion = nil
++        LeakProbe.mark("finish")
+         completion?(allowed)
++        LeakProbe.mark("finished")
+     }
+ 
+ }
++
++/// Temporary probe.
++@MainActor enum LeakProbe {
++    static var marks: [String] = []
++    static var told = 0
++    static func mark(_ text: String) {
++        let on = withUnsafeCurrentTask { $0.map { "\($0.hashValue)" } } ?? "-"
++        marks.append("\(text)[\(on)]")
++        if marks.count > 60 { marks.removeFirst(20) }
++    }
++    static func install() {
++        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.allActivities.rawValue, true, 0) { _, activity in
++            MainActor.assumeIsolated {
++                guard withUnsafeCurrentTask(body: { $0 != nil }) else { return }
++                told += 1
++                if told < 4 { NSLog("%@", "LEAK activity \(activity.rawValue) after \(marks.suffix(30).joined(separator: " "))") }
++            }
++        }
++        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
++    }
++}

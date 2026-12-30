@@ -15,7 +15,7 @@ go() { # name iterations only
   grep -B3 "Restarting after" "$1.log" | grep "^Test Case.*started" | sort | uniq -c
   grep -E "error:" "$1.log" | sort | uniq -c | cut -c1-300 | head -20
 }
-for n in 1 2 3 4 5 6 7 8 9 10; do go "class$n" 60 "$C"; done 2>&1 | grep -v ProcessSuspension
+for n in 1 2 3 4 5; do go "class$n" 60 "$C"; done 2>&1 | grep -v ProcessSuspension
 echo CRASHES
 for f in $(ls ~/Library/Logs/DiagnosticReports/Crest*.ips 2>/dev/null | head -4); do echo "--- $f"; tail -n +2 "$f" | python3 -c 'import json,sys
 c=json.load(sys.stdin); im=c["usedImages"]; print(c.get("exception"),c.get("asi"))
@@ -26,4 +26,5 @@ for n,t in enumerate(c["threads"]):
   else:
     for f in fr[:9]: print("  ",im[f["imageIndex"]].get("name"),f.get("symbol"))'; done
 for f in class*.log; do grep -q "freed pointer" $f && grep -n -B14 "freed pointer" $f | cut -c1-260; done
+for f in class*.log; do grep -h "LEAK\|TASKFREE" $f | cut -c1-3000 | head -3; done
 exit 0
