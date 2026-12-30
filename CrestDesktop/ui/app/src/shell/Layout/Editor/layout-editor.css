@@ -78,6 +78,16 @@
     background: var(--field);
 }
 
+/* A question over the editor comes after the title bar, so only its sheet
+   takes the pointer from the drag areas, and the window still moves. */
+.browser-window.layout-editing > .window-dialog-layer.over-palette > .sheet-backdrop {
+    -webkit-app-region: initial;
+}
+
+.browser-window.layout-editing > .window-dialog-layer.over-palette .sheet {
+    -webkit-app-region: no-drag;
+}
+
 /* The window's own chrome waits out of sight; the caption buttons and what the window asks stay. */
 .browser-window.layout-editing
     > :not(
