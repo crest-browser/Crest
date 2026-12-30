@@ -96,7 +96,7 @@ jobs:
   built:
     name: built ${{ matrix.version }}
     needs: build-chromium
-    if: ${{ !cancelled() && inputs.build_run != '' && (needs.build-chromium.outputs.ok == 'true' || inputs.build_run != 'build') }}
+    if: ${{ !cancelled() && inputs.build_run != '' && inputs.build_run != 'unit' && (needs.build-chromium.outputs.ok == 'true' || inputs.build_run != 'build') }}
     runs-on: blacksmith-6vcpu-macos-26
     continue-on-error: true
     timeout-minutes: 45
@@ -115,3 +115,24 @@ jobs:
         with: { name: "chromium-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run == 'build' && github.run_id || inputs.build_run }}", github-token: "${{ github.token }}" }
       - run: bash .typing/run.sh
         timeout-minutes: 35
+  unit:
+    name: unit
+    if: inputs.build_run == 'unit'
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 6de2782c20404c2ac4bb35a110693ed38b9d1970
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .typing
+          persist-credentials: false
+      - run: rm -rf .typing && cp -R checks/.typing . && rm -rf checks
+      - run: git apply .typing/fix.patch .typing/probe.patch
+      - uses: ./.github/actions/prepare-apple-build
+      - run: bash .typing/unit.sh mac
+        timeout-minutes: 45
