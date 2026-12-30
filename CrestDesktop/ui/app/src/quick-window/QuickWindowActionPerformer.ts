@@ -58,7 +58,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     /** Open Location edits the window's address, as the Mac's `openLocationInKeyQuickWindow`. */
     public openLocationPalette(_action: Actions.OpenLocationPalette): void {
-        this.window.palette.toggle();
+        this.window.palette.editLocation();
     }
 
     public openNormalWindow(_action: Actions.OpenNormalWindow): void {

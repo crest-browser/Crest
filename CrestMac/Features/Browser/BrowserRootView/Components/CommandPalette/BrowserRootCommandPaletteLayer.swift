@@ -74,6 +74,7 @@ struct BrowserRootCommandPaletteLayer: View {
                 windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
                 settings: spaceSettingsPresentation),
             surface: mode.surface,
+            didAppear: { [chrome = model.chrome] in chrome.openPalette = $0 },
             didCommit: model.paletteDidCommit,
             isSourceAvailable: model.isPaletteSourceAvailable,
             openQuickWindow: { source, url, fallbackInput in

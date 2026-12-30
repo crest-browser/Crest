@@ -87,7 +87,7 @@
                 loading={model.loading}
                 progress={model.progress}
                 accent="var(--chrome-accent)"
-                activate={() => model.palette.toggle()}
+                activate={() => model.palette.editLocation()}
             />
         </div>
         <div

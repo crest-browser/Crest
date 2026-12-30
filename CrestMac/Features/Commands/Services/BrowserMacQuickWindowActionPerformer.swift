@@ -44,7 +44,7 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
     /// Opens the palette from the window's address field, which has an address
     /// even before its page loads.
     override func openLocationPalette(_ value: OpenLocationPalette) {
-        chrome.toggleLocation(model.address)
+        chrome.editLocation(model.address)
     }
 
     // MARK: - Actions - Tabs of Crest's own

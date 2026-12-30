@@ -97,6 +97,9 @@ final class BrowserCommandPaletteModel {
     @ObservationIgnored var replaceText: ((String) -> Void)?
     /// Selects the whole address, from its start.
     @ObservationIgnored var selectAddress: (() -> Void)?
+    /// Gives the field the keyboard with everything in it selected, a draft
+    /// too, as opening its address again does.
+    @ObservationIgnored var selectForEditing: (() -> Void)?
     /// Whether the field still selects the whole address, as it does until a
     /// person clicks or types in it.
     @ObservationIgnored var selectsAddress: (() -> Bool)?

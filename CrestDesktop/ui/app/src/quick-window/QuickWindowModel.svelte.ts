@@ -433,7 +433,7 @@ export class QuickWindowModel {
             return;
         }
         // An empty Quick Window starts in its address, as the Mac's focuses its field.
-        requestAnimationFrame(() => this.palette.toggle());
+        requestAnimationFrame(() => this.palette.editLocation());
     }
 
     /** Opens an empty Quick Window beside this one, in its Space, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */

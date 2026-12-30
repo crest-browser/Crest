@@ -80,6 +80,11 @@ final class BrowserAddressEdit {
         collapse(palette, keepingFocus: false)
     }
 
+    /// Goes on editing when the address is opened again while it closes.
+    func reopen() {
+        if isClosing { phase = .editing }
+    }
+
     /// Keep the outline mounted until its bottom edge reaches the field.
     /// A second Escape can finish editing while the first collapse is running.
     private func collapse(_ palette: BrowserCommandPaletteModel, keepingFocus: Bool) {

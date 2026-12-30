@@ -140,6 +140,16 @@ export class PaletteInput implements PaletteField {
         this.report();
     }
 
+    /** Selects everything in the field and shows it from its start. */
+    public selectAll(): void {
+        const element = this.native;
+        if (!element) return;
+        element.focus();
+        element.select();
+        element.scrollLeft = 0;
+        this.report();
+    }
+
     /** Measures the suffix's position in the field's own font. */
     public locateSuffix(mirror: HTMLSpanElement | undefined): void {
         const element = this.native;
