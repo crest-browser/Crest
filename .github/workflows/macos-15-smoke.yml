@@ -11,9 +11,12 @@ on:
       versions:
         description: The built versions to measure
         default: '["main","main-fixed","candidate-fixed"]'
-      libs:
-        description: The libraries
-        default: s25 s426 s1281
+      cases:
+        description: Library, engine and extensions of each case, or empty for all
+        default: ""
+      mac:
+        description: The machine to measure on
+        default: macos-26
 permissions:
   contents: read
   actions: read
@@ -21,7 +24,7 @@ jobs:
   published:
     name: ${{ matrix.tag }}
     if: inputs.build_run == ''
-    runs-on: blacksmith-6vcpu-macos-26
+    runs-on: ${{ inputs.mac }}
     continue-on-error: true
     timeout-minutes: 45
     strategy:
@@ -32,7 +35,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ matrix.tag }}
-      LIBS: ${{ inputs.libs }}
+      CASES: ${{ inputs.cases }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,7 +100,7 @@ jobs:
     name: built ${{ matrix.version }}
     needs: build-chromium
     if: ${{ !cancelled() && inputs.build_run != '' && inputs.build_run != 'unit' && (needs.build-chromium.outputs.ok == 'true' || inputs.build_run != 'build') }}
-    runs-on: blacksmith-6vcpu-macos-26
+    runs-on: ${{ inputs.mac }}
     continue-on-error: true
     timeout-minutes: 45
     strategy:
@@ -105,7 +108,7 @@ jobs:
       matrix:
         version: ${{ fromJSON(inputs.versions) }}
     env:
-      LIBS: ${{ inputs.libs }}
+      CASES: ${{ inputs.cases }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
