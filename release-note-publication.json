@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "desktop-saved-tab-returns",
+    "development": "extension-menu-closes-side-panel",
     "nightly": "reopened-tabs-no-visits"
   }
 }
