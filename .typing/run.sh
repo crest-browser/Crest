@@ -17,8 +17,8 @@ typed() { # typed <name> <keys> <gap>
 # Each case is a library, an engine and whether eight made-up extensions are installed.
 for case in ${CASES:-s25:chromium s25:webKit s426:chromium s1281:chromium s1281:webKit s25:chromium:ext s426:chromium:ext}; do
   IFS=: read -r lib engine ext <<< "$case"; more=; [ -n "$ext" ] && more="--load-extension=$(ls -d "$here"/ext/* | paste -sd, -) --disable-features=DisableLoadExtensionCommandLineSwitch"
-  name="t-$lib-$engine$ext"; f="$HOME/Library/Application Support/Crest/ControlPlane/Isolated/$(printf %s "$name" | shasum -a 256 | cut -d' ' -f1)"; mkdir -p "$f"; tar xJf "$here/$lib.txz" -C "$f"
-  sqlite3 "$f/Library/device.sqlite" "delete from device_engine; insert into device_engine(id, engine) values(0, '$engine')"
+  name="t-$lib-$engine$ext"; f="$HOME/Library/Application Support/Crest/ControlPlane/Isolated/$(printf %s "$name" | shasum -a 256 | cut -d' ' -f1)"; mkdir -p "$f"; files=$lib db="$f/Library/device.sqlite"; case "${TAG:-}" in v0.14.0|v0.13*|v0.12*) files=$lib-0.14.0 db="$f/session.sqlite";; esac; tar xJf "$here/$files.txz" -C "$f"
+  sqlite3 "$db" "delete from device_engine; insert into device_engine(id, engine) values(0, '$engine')"
   defaults write "com.pauldavis.crest.isolated.$name" crest.onboarding.completed -bool YES
   open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$name" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args "--user-data-dir=$w/profile-$name" --no-first-run --use-mock-keychain $more -ApplePersistenceIgnoreState YES
   sleep 15; pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); engine="$engine$ext"; echo "=== $lib $engine (pid $pid)"
