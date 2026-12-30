@@ -99,6 +99,11 @@ struct BrowserAgentPeer: Sendable {
         return nil
     }
 
+    /// When `processID` started, in microseconds.
+    fileprivate static func started(_ processID: pid_t) -> UInt64? {
+        parent(of: processID)?.1
+    }
+
     /// The parent of `processID` and when the process started, which tells a
     /// process from one that took its number later.
     private static func parent(of processID: pid_t) -> (pid_t, UInt64)? {
@@ -246,7 +251,7 @@ struct BrowserAgentHelperRequirement: @unchecked Sendable {
             SigningIdentifier(identifier)
             TeamIdentifier(team)
             ValidationCategory(.developerID)
-            ProcessCodeSigningFlags.isSuperset(of: .isDynamicallyValid)
+            ProcessCodeSigningFlags.isSuperset(of: [.isDynamicallyValid, .isHardenedRuntimeEnforced])
         }
     }
 
@@ -276,12 +281,27 @@ struct BrowserAgentHelperRequirement: @unchecked Sendable {
         return url.resolvingSymlinksInPath().path == path
     }
 
-    /// Whether the process `token` names runs a released helper, wherever its
-    /// file is now. An update moves the old app aside and deletes it while
-    /// agents keep its helper running, so this asks the kernel about the
-    /// running code and reads nothing from disk.
+    /// Whether the process `token` names is a helper an update left running:
+    /// a released one that started before this Crest did, wherever its file is
+    /// now. An update moves the old app aside and deletes it while agents keep
+    /// its helper running, so this asks the kernel about the running code and
+    /// reads nothing from disk.
     private func isReplaced(_ token: audit_token_t) -> Bool {
+        isReleased(token) && startedBeforeCrest(token)
+    }
+
+    /// Whether the process `token` names runs the code `replaced` describes.
+    private func isReleased(_ token: audit_token_t) -> Bool {
         guard let replaced, let task = SecTaskCreateWithAuditToken(nil, token) else { return false }
         return (try? SecTaskValidateForRequirement(task: task, requirement: replaced)) ?? false
+    }
+
+    /// Whether the process `token` names started before this Crest. Any helper
+    /// an agent starts later comes from inside this app.
+    private func startedBeforeCrest(_ token: audit_token_t) -> Bool {
+        guard let helper = BrowserAgentPeer.started(pid_t(bitPattern: token.val.5)),
+            let crest = BrowserAgentPeer.started(getpid())
+        else { return false }
+        return helper < crest
     }
 }
