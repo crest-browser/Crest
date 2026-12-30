@@ -470,8 +470,8 @@ public sealed class MenuTests {
         if (navigates) {
             device.Report(new NavigationCommitted(peek, "https://peek.example/next", SameDocument: false));
         } else {
-            var promotion = Assert.Single(device.Send(new PromoteTransientPage(workspace, window, peek, space, TabPlacement.Current))
-                .OfType<TransientPagePromoted>());
+            var promotion = Assert.Single(device.Send(new PromoteTransientPage(workspace, window, peek, space,
+                TabPlacement.Current, Shows: true)).OfType<TransientPagePromoted>());
             Assert.True(promotion.AdoptsPage);
         }
 

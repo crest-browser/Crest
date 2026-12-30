@@ -154,6 +154,16 @@ public sealed class PromptLabel {
     public static readonly PromptLabel RememberExternalApplication =
         new(name: "rememberExternalApplication", text: "Always Allow in %@");
 
+    /// The heading of the question whether to send a form again.
+    public static readonly PromptLabel SendFormAgainQuestion = new(name: "sendFormAgainQuestion", text: "Send this form again?");
+
+    /// What sending it again may do, naming the server it goes to.
+    public static readonly PromptLabel SendFormAgainDetail = new(name: "sendFormAgainDetail",
+        text: "This page came from a form you sent to %@. Loading it again sends the form again, which can repeat an order or a message.");
+
+    /// The button that sends it.
+    public static readonly PromptLabel SendFormAgain = new(name: "sendFormAgain", text: "Send Again");
+
     /// Every label, in wire order.
     public static IReadOnlyList<PromptLabel> All { get; } = [
         Product, ScriptSource, Okay, Cancel, LeavePageQuestion, UnsavedChanges, LeavePage, StayOnPage,
@@ -162,7 +172,7 @@ public sealed class PromptLabel {
         DownloadQuestion, KeepQuestion, Download, KeepDownload, DownloadSourceAndSpace, DownloadSpace, MacQuarantine, WindowsMarking,
         RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace,
         ExternalApplicationQuestion, ExternalApplicationDestination, ExternalApplicationScope, OpenExternalApplication,
-        RememberExternalApplication
+        RememberExternalApplication, SendFormAgainQuestion, SendFormAgainDetail, SendFormAgain
     ];
 
     #endregion

@@ -27,6 +27,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: true,
+        supportsSavedAddressEditing: true,
         supportsTabTidying: true,
         offersSplitInSiteControls: true,
         supportsMenuBar: true,
@@ -76,7 +77,7 @@ public sealed class DevicePlatform {
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: PromptLabel.MacQuarantine,
             requiresDestinationFilename: false,
-            answersDestinationsAcrossSpaces: false,
+            asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: true,
             announcesInWindowsOnItsSpace: false),
@@ -154,6 +155,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: false,
         supportsTaskbarIntegration: false,
         supportsTabSharing: false,
+        supportsSavedAddressEditing: true,
         supportsTabTidying: true,
         offersSplitInSiteControls: false,
         supportsMenuBar: false,
@@ -203,7 +205,7 @@ public sealed class DevicePlatform {
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: null,
             requiresDestinationFilename: false,
-            answersDestinationsAcrossSpaces: false,
+            asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: false,
             announcesInWindowsOnItsSpace: false),
@@ -277,6 +279,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsTaskbarIntegration: true,
         supportsTabSharing: true,
+        supportsSavedAddressEditing: false,
         supportsTabTidying: false,
         offersSplitInSiteControls: true,
         supportsMenuBar: false,
@@ -326,7 +329,7 @@ public sealed class DevicePlatform {
             byteSizeStyle: ByteSizeStyle.Binary,
             marking: PromptLabel.WindowsMarking,
             requiresDestinationFilename: true,
-            answersDestinationsAcrossSpaces: true,
+            asksAcrossSpaces: true,
             requiresOwningWindowToCancelWhenPrompted: true,
             asksWhereToSave: true,
             announcesInWindowsOnItsSpace: true),
@@ -438,6 +441,10 @@ public sealed class DevicePlatform {
 
     /// Whether the platform offers live tab sharing.
     internal bool SupportsTabSharing { get; }
+
+    /// Whether the platform shows the field a person types a tab's saved
+    /// address in.
+    internal bool SupportsSavedAddressEditing { get; }
 
     /// Whether the platform offers on-device tab tidying.
     internal bool SupportsTabTidying { get; }
@@ -628,7 +635,7 @@ public sealed class DevicePlatform {
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
         bool supportsBlankWindows, bool supportsTaskbarIntegration,
-        bool supportsTabSharing,
+        bool supportsTabSharing, bool supportsSavedAddressEditing,
         bool supportsTabTidying, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsCompactHeaderActions, bool browsesPrivatelyInPlace, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
@@ -675,6 +682,7 @@ public sealed class DevicePlatform {
         SupportsBlankWindows = supportsBlankWindows;
         SupportsTaskbarIntegration = supportsTaskbarIntegration;
         SupportsTabSharing = supportsTabSharing;
+        SupportsSavedAddressEditing = supportsSavedAddressEditing;
         SupportsTabTidying = supportsTabTidying;
         OffersSplitInSiteControls = offersSplitInSiteControls;
         SupportsMenuBar = supportsMenuBar;

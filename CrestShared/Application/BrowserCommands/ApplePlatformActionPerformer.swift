@@ -141,6 +141,7 @@ extension ApplePlatformActionPerformer {
     func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection) {}
     func addTabToSidebarSelection(_ value: AddTabToSidebarSelection) {}
     func beginFolderRename(_ value: BeginFolderRename) {}
+    func beginSavedAddressEdit(_ value: BeginSavedAddressEdit) {}
     func beginSplitGroupRename(_ value: BeginSplitGroupRename) {}
     func beginTabRename(_ value: BeginTabRename) {}
     func confirmDeleteFolder(_ value: ConfirmDeleteFolder) {}

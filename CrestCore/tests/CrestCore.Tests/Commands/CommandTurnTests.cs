@@ -687,4 +687,44 @@ public sealed class CommandTurnTests {
             Assert.Empty(PlatformActionsIn(app.Send(new PerformCommand(command, context))));
         Assert.Equal(2, binding.Commands.OfType<EraseSiteData>().Count());
     }
+
+    /// Reload asks again for an address the page never reached, since its
+    /// engine has no document from there: after a failure over a blank page or
+    /// over another site, and after a stopped first load. A page that shows the
+    /// document that failed, or its engine's own error page, reloads.
+    [Fact]
+    public void ReloadAsksAgainForAnAddressThePageNeverReached() {
+        var (app, engine, binding, workspace, window) = PageHost(TwoSpaceSession());
+        using var disposal = app;
+        var (_, page) = LiveTab(app, engine, workspace, window, app.Workspace(workspace).Current.Spaces.First().Id);
+        var context = ContextFor(window, page);
+        void Shows(string? url) => app.Report(engine, new PageStateChanged(page, new PageSnapshot(
+            url, null, "", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
+        void Fails(string url, bool replaced) => app.Report(engine, new NavigationFailed(page,
+            new PageFailure(NavigationError.CannotConnect, url, replaced, "test", -1004)));
+        (PlatformAction[] Asked, string[] Loaded) Reload(BrowserCommand command) {
+            int before = binding.Commands.Count;
+            var asked = PlatformActionsIn(app.Send(new PerformCommand(command, context)));
+            return ([.. asked], [.. binding.Commands.Skip(before).OfType<LoadPage>().Select(load => load.Url)]);
+        }
+
+        foreach (var command in new[] { BrowserCommand.ReloadPage, BrowserCommand.ReloadFromOrigin }) {
+            Fails("https://down.example/", replaced: false);
+            var first = Reload(command);
+            Assert.Empty(first.Asked);
+            Assert.Equal(["https://down.example/"], first.Loaded);
+        }
+
+        Shows("https://example.com/");
+        Fails("https://down.example/", replaced: false);
+        Assert.Equal(["https://down.example/"], Reload(BrowserCommand.ReloadPage).Loaded);
+
+        foreach (var (url, replaced) in new[] { ("https://example.com/", false), ("https://down.example/", true) }) {
+            Shows("https://example.com/");
+            Fails(url, replaced);
+            var again = Reload(BrowserCommand.ReloadPage);
+            Assert.Equal([new ReloadHostPage(page)], again.Asked);
+            Assert.Empty(again.Loaded);
+        }
+    }
 }

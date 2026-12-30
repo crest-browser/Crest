@@ -34,6 +34,12 @@ extension BrowserPage: BrowserPromptPresenting {
         await dialogPresenter.presentHTTPAuthentication(prompt: prompt, spaceName: spaceName, dismissal: dismissal)
     }
 
+    func ask(
+        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
+    ) {
+        dialogPresenter.presentFormResubmission(prompt, on: dialogWindow, dismissal: dismissal, completion: reply)
+    }
+
     /// Whether the system lets Crest use the person's location for the
     /// page's sites, asking them when it has not decided: through WebKit's
     /// location bridge when the page has one, else the system's own service.

@@ -26,6 +26,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel EditTab = new(name: "editTab", text: "Edit Tab");
     public static readonly MenuLabel ReplaceWithCurrentUrl = new(name: "replaceWithCurrentUrl", text: "Replace with Current URL");
     public static readonly MenuLabel ReturnToSavedUrl = new(name: "returnToSavedUrl", text: "Return to Saved URL");
+    public static readonly MenuLabel EditUrl = new(name: "editUrl", text: "Edit URL…");
     public static readonly MenuLabel PullNewIcon = new(name: "pullNewIcon", text: "Pull New Icon");
     public static readonly MenuLabel ClearIcon = new(name: "clearIcon", text: "Clear Icon");
     public static readonly MenuLabel ChangeIcon = new(name: "changeIcon", text: "Change Icon…");
@@ -312,7 +313,8 @@ public sealed class MenuLabel {
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
         Select, SelectTabs, Save, Group, Move, Archive, More,
         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
-        StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize
+        StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize,
+        EditUrl
     ];
 
     #endregion

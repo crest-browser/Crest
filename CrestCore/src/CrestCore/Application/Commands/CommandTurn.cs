@@ -176,13 +176,16 @@ internal sealed class CommandTurn {
     internal PlatformActionRequested Asking(PlatformAction action) =>
         new(Caller.WindowAsked(Place), action, Caller.WindowAsked(Place) is null ? Place.CommandPage?.Id : null);
 
-    /// Loads the page a command acts on again, as `reload` asks for it. The
+    /// Loads the page a command acts on again, as `reload` asks for it, or
+    /// from its address when it never got there. The
     /// shown tab's page comes back where the tab has none since it was
     /// unloaded, from the core or from a platform that keeps its tabs' pages
     /// itself.
     internal void Reload(Func<Guid, PlatformAction> reload) {
         if (Place.CommandPage is { } page) {
-            Request(reload(page.Id));
+            var tabAddress = Place.ShownTab is { } shown && shown.Id == page.TabId ? shown.Url : null;
+            if (page.UnreachedAddress(tabAddress) is { } address) Commit(new LoadAddress(page.Id, address));
+            else Request(reload(page.Id));
         } else if (Place.ShowsTabsPage && WindowId is { } windowId && Place.ShownSpace is { } space && Place.ShownTab is { } tab) {
             if (App.Device.Platform.Tabs.ManagesTabPageResidency) Commit(new ShowTab(windowId, space.Id, tab.Id));
             else Request(new ReloadHostTab(space.Id, tab.Id));

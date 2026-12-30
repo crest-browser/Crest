@@ -124,6 +124,46 @@ final class BrowserDialogPresenter {
         return alert
     }
 
+    // MARK: - Actions - Sent forms
+
+    /// Asks whether to send a form again. Only the button the core starts it
+    /// on answers a key, so no key sends the form.
+    func presentFormResubmission(
+        _ prompt: FormResubmissionPrompt,
+        on window: NSWindow? = nil,
+        dismissal: BrowserPromptDismissal? = nil,
+        completion: @escaping @MainActor (Bool) -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = prompt.title
+        alert.informativeText = prompt.detail
+        alert.alertStyle = .warning
+        for choice in prompt.buttons {
+            let button = alert.addButton(withTitle: choice.title)
+            button.hasDestructiveAction = choice.sends
+            button.keyEquivalent = choice.isDefault ? "\r" : choice.answersEscape ? "\u{1b}" : ""
+            guard choice.isDefault else { continue }
+            alert.window.initialFirstResponder = button
+            if choice.answersEscape { answerEscape(with: button, in: alert) }
+        }
+        present(alert, on: window, comesForward: true, dismissal: dismissal) { response in
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            completion(prompt.buttons.indices.contains(index) && prompt.buttons[index].sends)
+        }
+    }
+
+    /// Lets Escape press `button`, which Return already presses: a button
+    /// answers one key, so one nobody sees answers the other for it.
+    private func answerEscape(with button: NSButton, in alert: NSAlert) {
+        let escape = NSButton(title: "", target: button, action: #selector(NSButton.performClick(_:)))
+        escape.keyEquivalent = "\u{1b}"
+        escape.isBordered = false
+        escape.refusesFirstResponder = true
+        escape.setAccessibilityElement(false)
+        escape.frame = .zero
+        alert.window.contentView?.addSubview(escape)
+    }
+
     // MARK: - Actions - Files
 
     func presentFileInput(
