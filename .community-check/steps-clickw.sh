@@ -17,9 +17,13 @@ once() { # once <name> <point> <typed or empty>: one click on the page while the
 echo "--- Split View"; layout "Top Bar"; new 127.0.0.1:8123/p4; new 127.0.0.1:8123/p5; ./ax "$pid" menu | grep -i split
 for m in $(seq 1 14); do t=$(se "get name of menu bar item $m of menu bar 1"); se "click menu item \"Split With Next Tab\" of menu 1 of menu bar item $m of menu bar 1" | grep -qv "error" && { echo "split from $t"; break; }; done; sleep 3; shot split
 s1=$(find_ "Write here" 1); s2="1116 ${s1##* }"; echo "boxes at $s1 and $s2"
-for n in 1 2 3; do ./pointer click $s1; sleep 0.6; once split "$s2" ""; ./pointer click $s1; sleep 0.6; once split-typed "$s2" exam; done
+half() { case "$got" in *"4 mousedown Write here"*"4 typed"*) echo "  ok   $1 | $got" ;; *"4 mousedown Write here"*"5 typed"*) echo "  WRONG HALF $1 | $got" ;; *) echo "  LOST $1 | $got" ;; esac; }
+letter() { sleep ${wait:-0.8}; osascript -e 'tell application "System Events" to keystroke "a"'; sleep 0.4; got="$(told)"; }
+for wait in 0.1 0.8 2; do for n in 1 2 3 4; do ./pointer click $s1; sleep 0.8; : > page.log; ./pointer click $s2; letter; half "no address open, letter after $wait s, $n"; done; done
+for wait in 0.1 0.8 2; do for n in 1 2 3 4; do for w in "" exam; do ./pointer click $s1; sleep 0.8; open_; [ -n "$w" ] && { key "keystroke \"$w\""; sleep 0.9; }; : > page.log; ./pointer click $s2; letter; half "address '$w', letter after $wait s, $n"; esc; done; done; done
+shot split-end; wait=0.8
 echo "--- Quick Window, plain clicks first"; open -a "$app" "http://127.0.0.1:8123/p6"; sleep 6; screencapture -x out/quick.png
-at=$(./ax "$pid" find "Write here" | head -1); qx=${at%% *}; qy=${at##* }; qy=${qy%.*}; echo "box at $qx $qy"; : > page.log
+at=$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get position of window \"Page 6\"" | tr -d ,); echo "Quick Window at $at"; ./ax "$pid" find "Write here"; set -- $at; qx=$(($1 + 260)); qy=$(($2 + 504)); echo "box at $qx $qy"; : > page.log
 for d in 0 -100 -60 -30 -15 15 30 60; do ./pointer click $qx $((qy + d)); echo "  plain, $d points from the middle | $(told)"; done
 ./pointer click $qx $qy; sleep 0.5; ./pointer click $qx $qy; echo "  plain, twice in the middle | $(told)"; screencapture -x out/quick-plain.png
 qk() { osascript -e "tell application \"System Events\" to $1"; }
