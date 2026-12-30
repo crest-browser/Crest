@@ -1,0 +1,69 @@
+"""soak.py: does a browser's memory grow with use, and does it come back? Everything it opens is made up.
+Env: APPS ENGINES LIBS as in perf.py, PARTS "tabs move spaces quick peek leave", SCALE, LEAVE (minutes)"""
+import os, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from perf import *
+import perf
+S = float(E("SCALE", "1")); T0 = time.time()
+def read(app, part, done, wait=20):
+    time.sleep(wait); p = total(app.pid); pages = [x["mem"] for x in p if short(x["name"]) == "page"]
+    own = next((x for x in p if x["pid"] == app.pid), {"mem": 0, "cpu": 0})
+    say("MEM", app=app.label, part=part, done=done, minute=round((time.time() - T0) / 60, 1), all=round(add(p, "mem")), app_mb=round(own["mem"], 1), by=group(p), pages=len(pages), processes=len(p), loaded=seen(), windows=tool("windows", app.pid), app_cpu_s=round(own["cpu"] / 1000, 1))
+    return own["mem"]
+def detail(app, name):
+    f = sh("sudo", "vmmap", "-summary", str(app.pid), timeout=120); i = f.find("REGION TYPE"); print("VMMAP", name, flush=True); print("\n".join(l for l in f[max(0, i - 300):].splitlines() if l.strip())[:6500], flush=True)
+    h = sh("sudo", "heap", "-s", str(app.pid), timeout=180); print("HEAP", name, flush=True); print("\n".join(h.splitlines()[:75])[:7500], flush=True)
+def leaks(app):
+    o = sh("sudo", "leaks", "--nostacks", str(app.pid), timeout=240); print("LEAKS", flush=True); print(o[:3000], flush=True)
+def rounds(app, part, n, every, one, after=None):
+    n = max(1, int(n * S)); every = max(1, int(every * S))
+    for i in range(n):
+        if not sh("ps", "-p", str(app.pid), "-o", "pid="): say("GONE", app=app.label, part=part, done=i); return False
+        if i % 10 == 0: app.front()
+        one(i)
+        if i == 1: shot(f"{part}-{app.name}")
+        if (i + 1) % every == 0: read(app, part, i + 1)
+    return True
+def soak(app):
+    app.renew(); app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot("nowindow-" + app.name); return
+    app.front(); x, y, w, h = app.box; mid = (x + w * .6, y + h * .6); tool("move", *mid); time.sleep(40); read(app, "start", 0); shot("start-" + app.name)
+    app.go("127.0.0.1:8123/a/0?anchor"); time.sleep(3); read(app, "one tab", 0); 
+    if E("DETAIL", "1") == "1": detail(app, "start")
+    def tab(i): app.go(f"127.0.0.1:8123/a/{i % 10}?t{i}"); time.sleep(1.3); tool("key", 13, "cmd"); time.sleep(.5)
+    def move(i): tool("key", 37, "cmd"); time.sleep(.5); app.go(f"127.0.0.1:8123/a/{i % 10}?m{i}", tab=False); time.sleep(1.1)
+    def space(i): tool("key", 124 if i % 4 < 2 else 123, "cmd,alt"); time.sleep(.7)
+    def quick(i): tool("key", 45, "cmd,alt,shift"); time.sleep(1.3); app.go(f"127.0.0.1:8123/a/{i % 10}?q{i}", tab=False); time.sleep(1.5); (shot("quick-open-" + app.name) if i == 1 else None); tool("key", 13, "cmd"); time.sleep(.7)
+    def peek(i): tool("tap", *mid, "alt"); time.sleep(1.6); (shot("peek-open-" + app.name) if i == 1 else None); tool("key", 13, "cmd"); time.sleep(.8)
+    for part in E("PARTS", "tabs move spaces quick peek leave tabs2").split():
+        print("PART", part, app.label, flush=True)
+        if part.startswith("tabs"): ok = rounds(app, part, 100, 25, tab)
+        elif part == "move": ok = rounds(app, part, 100, 25, move)
+        elif part == "spaces": ok = rounds(app, part, 160, 80, space)
+        elif part == "quick": ok = rounds(app, part, 50, 25, quick)
+        elif part == "peek": app.front(); app.go("127.0.0.1:8123/link"); time.sleep(3); ok = rounds(app, part, 50, 25, peek); tool("key", 13, "cmd")
+        elif part == "leave":
+            for i in range(12): app.go(f"127.0.0.1:8123/a/{i % 10}?l{i}"); time.sleep(1.8)
+            tool("move", *mid); read(app, "12 tabs", 0)
+            for k in range(max(1, int(float(E("LEAVE", "10")) * S / 2))): read(app, "left alone", (k + 1) * 2, 120)
+            shot("left-" + app.name); app.front()
+            for i in range(12): tool("key", 13, "cmd"); time.sleep(.7)
+            read(app, "12 closed", 12, 30); ok = True
+        if not ok: break
+    shot("end-" + app.name)
+    if sh("ps", "-p", str(app.pid), "-o", "pid="):
+        read(app, "end, 2 minutes later", 0, 120 * min(1, S + .2))
+        if E("DETAIL", "1") == "1": detail(app, "end"); leaks(app)
+        app.stop()
+    print(sh("bash", "-c", "ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | grep -iE 'crest|jetsam' | head"), flush=True)
+def run():
+    subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
+    say("MACHINE", os=sh("sw_vers", "-productVersion"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"))
+    for a in [App(t, e, l) for l in E("LIBS", "s25").split() for e in E("ENGINES", "chromium").split() for t in E("APPS", "v0.14.0").split()]:
+        a.install(); a.prepare(); a.start(); time.sleep(30)
+        if a.pid: a.stop()
+        a.keep(); say("VERSION", app=a.label, version=sh("defaults", "read", a.path + "/Contents/Info", "CFBundleShortVersionString"))
+        try: soak(a)
+        except Exception as x: say("ERROR", app=a.label, error=repr(x))
+    site.kill(); print("DONE", flush=True)
+run()

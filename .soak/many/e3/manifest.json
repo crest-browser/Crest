@@ -1,0 +1,1 @@
+{"manifest_version": 3, "name": "Made-up extension 3", "version": "1.0", "icons": {"128": "i.png"}, "action": {"default_popup": "p.html", "default_icon": {"128": "i.png"}}}

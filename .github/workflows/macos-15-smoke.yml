@@ -14,10 +14,43 @@ on:
       ref:
         description: The commit whose app tests to run
         default: main
+      cases:
+        description: "Soak: JSON list of 'machine engine library build', the build last"
+        default: '["macos-26 chromium s25 v0.14.118"]'
+      parts:
+        description: "Soak: the parts to go through"
+        default: "tabs move spaces quick peek leave tabs2"
+      settings:
+        description: "Soak: more settings, such as SCALE=0.1 LEAVE=2"
+        default: ""
 permissions:
   actions: read
   contents: read
 jobs:
+  soak:
+    name: Soak ${{ matrix.case }}
+    if: inputs.only == 'soak'
+    runs-on: ${{ startsWith(matrix.case, 'blacksmith') && 'blacksmith-6vcpu-macos-26' || 'macos-26' }}
+    continue-on-error: true
+    timeout-minutes: 130
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(inputs.cases) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CASE: ${{ matrix.case }}
+      PARTS: ${{ inputs.parts }}
+      SETTINGS: ${{ inputs.settings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: .soak, persist-credentials: false }
+      - timeout-minutes: 120
+        run: |
+          set -- $CASE; export ENGINES="$2" LIBS="$3" APPS="$4"
+          for s in $SETTINGS; do export "$s"; done
+          python3 -u .soak/soak.py || echo "the script stopped"
   histories:
     name: Core files on Windows
     if: inputs.only == 'windows'

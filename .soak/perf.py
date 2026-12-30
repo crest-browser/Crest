@@ -1,0 +1,230 @@
+"""perf.py resources|bench: compares browsers on one machine. Everything it opens is made up.
+Env: APPS "tag tag safari chrome", ENGINES, LIBS, ROUNDS, TESTS, BLOCKING (balanced|off)"""
+import hashlib, json, os, plistlib, shutil, sqlite3, subprocess, sys, tarfile, time
+HERE = os.path.dirname(os.path.abspath(__file__)); W = os.environ.get("RUNNER_TEMP", "/tmp") + "/w"; os.makedirs(W, exist_ok=True); HOME = os.path.expanduser("~")
+TOOL = W + "/tool"; LOG = W + "/site.log"; E = os.environ.get
+def sh(*c, **k):
+    try: return subprocess.run(c, capture_output=True, text=True, timeout=k.pop("timeout", 90), stdin=subprocess.DEVNULL, **k).stdout.strip()
+    except subprocess.TimeoutExpired: print("ERROR timed out:", *map(str, c[:4]), flush=True); return ""
+def tool(*c): return sh(TOOL, *map(str, c))
+def say(kind, **k): print(kind, json.dumps(k), flush=True)
+def shot(name):
+    if E("SHOTS", "1") != "1": return
+    sh("screencapture", "-x", f"{W}/{name}.png"); sh("sips", "-Z", "900", "-s", "format", "jpeg", "-s", "formatOptions", "40", f"{W}/{name}.png", "--out", f"{W}/{name}.jpg")
+    if os.path.exists(f"{W}/{name}.jpg"):
+        import base64; print("SHOT", name, base64.b64encode(open(f"{W}/{name}.jpg", "rb").read()).decode(), flush=True)
+def total(pid):
+    p = json.loads(tool("procs", pid) or "[]"); return p
+def add(p, key): return sum(x[key] for x in p)
+def used(before, after):
+    old = {x["pid"]: x for x in before}; out = {}
+    for x in after:
+        o = old.get(x["pid"], {"cpu": 0, "wake": 0, "nj": 0, "written": 0}); n = short(x["name"]); r = out.setdefault(n, [0, 0, 0, 0])
+        for i, k in enumerate(("cpu", "wake", "nj", "written")): r[i] += x[k] - o[k]
+    return out
+def short(n):
+    for k, v in (("WebContent", "page"), ("Renderer", "page"), ("GPU", "gpu"), ("Networking", "net"), ("Helper", "helper")):
+        if k in n: return v
+    return "app"
+class App:
+    def __init__(self, tag, engine, lib):
+        self.tag, self.engine, self.lib = tag, engine, lib; self.pid = 0; self.crest = tag not in ("safari", "chrome")
+        self.label = f"{tag}/{engine}/{lib}" if self.crest else tag
+        if tag == "safari": self.path = "/Applications/Safari.app"
+        elif tag == "chrome": self.path = "/Applications/Google Chrome.app"
+        elif tag.startswith("/"): self.path = tag  # an app already on this Mac
+        else: self.path = f"{W}/apps/{tag}/Crest.app"
+        self.lib, _, ext = lib.partition("+"); self.extra = ["--load-extension=" + ",".join(f"{HERE}/{ext}/{x}" for x in sorted(os.listdir(f"{HERE}/{ext}"))), "--disable-features=DisableLoadExtensionCommandLineSwitch"] if ext else []
+        self.name = f"perf-{tag}-{engine}-{lib}".replace(".", "-").replace("/", "-").replace(" ", "-").replace("+", "-"); self.dir = f"{HOME}/Library/Application Support/Crest/ControlPlane/Isolated/{hashlib.sha256(self.name.encode()).hexdigest()}"
+    def install(self):
+        if not self.crest or os.path.exists(self.path): return
+        d = f"{W}/apps/{self.tag}"; os.makedirs(d); 
+        if os.path.exists(f"{W}/built/{self.tag}.zip"): sh("ditto", "-x", "-k", f"{W}/built/{self.tag}.zip", d); [os.rename(f"{d}/{x}", self.path) for x in os.listdir(d) if x.endswith(".app") and x != "Crest.app"]; return
+        subprocess.run(["gh", "release", "download", self.tag, "--dir", d, "--pattern", "Installer-*.dmg"], check=True)
+        dmg = [x for x in os.listdir(d) if x.endswith(".dmg")][0]; os.makedirs(d + "/m")
+        sh("hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", d + "/m", f"{d}/{dmg}"); sh("ditto", d + "/m/Crest.app", self.path, timeout=400); sh("hdiutil", "detach", "-quiet", d + "/m"); os.remove(f"{d}/{dmg}")
+        if E("PROFILE"): sh("gh", "release", "download", self.tag, "--dir", d, "--pattern", "Debug-Symbols-*.zip", timeout=300); [sh("ditto", "-x", "-k", f"{d}/{z}", f"{d}/sym") for z in os.listdir(d) if z.endswith(".zip")]; print("SYMBOLS", sh("find", f"{d}/sym", "-name", "*.dSYM")[:900]); [shutil.move(x, d) for x in sh("find", f"{d}/sym", "-name", "*.dSYM", "-prune").splitlines()]
+    def prepare(self):
+        if self.tag == "chrome" and E("CI"): sh("xattr", "-dr", "com.apple.quarantine", self.path)  # macOS asks about a downloaded app, which nobody can answer here
+        if not self.crest: return
+        old = self.tag in ("v0.12.0", "v0.13.8", "v0.14.0"); shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
+        tarfile.open(f"{HERE}/{self.lib}{'-0.14.0' if old or E("UP") else ''}.txz").extractall(self.dir)
+        c = sqlite3.connect(self.dir + ("/session.sqlite" if old or E("UP") else "/Library/device.sqlite")); c.execute("delete from device_engine"); c.execute("insert into device_engine(id,engine) values(0,?)", (self.engine.lower(),))  # an unknown name, such as "webKit", quietly leaves Chromium
+        if E("BLOCKING"): c.execute("delete from device_content_blocking"); c.execute("insert into device_content_blocking(id,level) values(0,?)", (E("BLOCKING"),))
+        c.commit(); c.close(); sh("defaults", "write", "com.pauldavis.crest.isolated." + self.name, "crest.onboarding.completed", "-bool", "YES")
+    def keep(self): 
+        if self.crest: shutil.rmtree(self.dir + ".kept", ignore_errors=True); shutil.copytree(self.dir, self.dir + ".kept")
+    def renew(self):
+        if self.crest and os.path.exists(self.dir + ".kept"): shutil.rmtree(self.dir); shutil.copytree(self.dir + ".kept", self.dir)
+    def start(self):
+        c = ["open", "-n"]; watch = own = None
+        if E("PROFILE"): watch = subprocess.Popen(["sample", "Crest", "10", "1", "-wait", "-mayDie", "-file", f"{W}/launch-{self.name}.txt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+        if self.crest: c += ["--env", "CREST_ISOLATED_SESSION=1", "--env", "CREST_ISOLATED_PERSISTENCE_ID=" + self.name, "--env", "CREST_USE_IN_MEMORY_CREDENTIALS=1", self.path, "--args", f"--user-data-dir={W}/profile-{self.name}", "--no-first-run", "--use-mock-keychain", "--crest-control-plane", "-ApplePersistenceIgnoreState", "YES"] + E("FLAGS", "").split() + self.extra
+        elif self.tag == "chrome": c += [self.path, "--args", f"--user-data-dir={W}/profile-chrome", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"]
+        else: c = ["open", self.path]
+        if self.crest and E("BLOCK"):  # a sandbox profile that keeps the person's own library out of reach; the app starts without `open`, which would leave the sandbox
+            i = c.index(self.path); env = dict(os.environ, **dict(x.split("=", 1) for x in c[2:i] if "=" in x)); b = plistlib.load(open(self.path + "/Contents/Info.plist", "rb"))["CFBundleExecutable"]
+            t = time.time(); own = subprocess.Popen(["sandbox-exec", "-f", E("BLOCK"), f"{self.path}/Contents/MacOS/{b}", *c[i + 2:]], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        else: t = time.time(); sh(*c)
+        pid, seen, w, h, x, y = (float(v) for v in (tool("window", own.pid if own else self.path if self.crest or self.tag == "chrome" else "/", 60) or "0 0 0 0 0 0").split())
+        if self.tag == "safari": pid = float(sh("pgrep", "-x", "Safari").split()[0])
+        self.pid = int(pid); os.environ["ONLY"] = str(self.pid); self.box = (x, y, w, h); return seen - t
+    def front(self): return tool("front", self.pid)
+    def stop(self):
+        self.front(); tool("key", 12, "cmd")
+        for _ in range(16):
+            if not self.pid or not sh("ps", "-p", str(self.pid), "-o", "pid="): break
+            time.sleep(.5)
+        else: sh("kill", "-9", str(self.pid)); say("KILLED", app=self.label)
+        time.sleep(3)
+    def go(self, url, tab=True):
+        if tab: tool("key", 17, "cmd"); time.sleep(1.2)
+        if not self.crest: tool("key", 37, "cmd"); time.sleep(.3)
+        before = seen() if "/a/" in url else 0
+        tool("text", url); time.sleep(.4); tool("key", 36)
+        if not self.crest and "/a/" in url:
+            time.sleep(2)
+            if seen() == before: sh("open", "-a", self.path, "http://" + url); print("OPENED without the address field", self.label, flush=True)
+        elif not self.crest:
+            time.sleep(6)
+            if "GET" not in open(LOG).read().rsplit("---", 1)[-1]: sh("open", "-a", self.path, "http://" + url)
+def seen(): return sum(1 for x in open(LOG) if x.startswith("seen"))
+def measure(app, name, seconds):
+    a = total(app.pid); t = time.time(); time.sleep(seconds); b = total(app.pid); s = time.time() - t; u = used(a, b)
+    say("REST", app=app.label, state=name, cpu_ms_s=round(sum(v[0] for v in u.values()) / s, 2), wakes_s=round(sum(v[1] for v in u.values()) / s, 1), mw=round(sum(v[2] for v in u.values()) / s / 1e6, 1), written_kb_s=round(sum(v[3] for v in u.values()) / s / 1024, 2),
+        by={k: [round(v[0] / s, 2), round(v[1] / s, 1)] for k, v in u.items()}, mem=round(add(b, "mem")), mem_by=group(b), processes=len(b))
+def group(p):
+    o = {}
+    for x in p: o[short(x["name"])] = round(o.get(short(x["name"]), 0) + x["mem"])
+    return o
+def sample(app, name, seconds=8):
+    f = f"{W}/{name}.txt"; sh("sample", str(app.pid), str(seconds), "1", "-mayDie", "-file", f)
+    if os.path.exists(f): print("SAMPLE", name, flush=True); print(sh(sys.executable, "-I", f"{HERE}/tree.py", f), flush=True)
+def resources(app, r):
+    app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    time.sleep(max(0, 10 - wait)); p = total(app.pid); say("LAUNCH", app=app.label, round=r, window_ms=round(wait * 1000), cpu_ms_10s=round(add(p, "cpu")), app_cpu=round(sum(x["cpu"] for x in p if short(x["name"]) == "app")), mem=round(add(p, "mem")), mem_by=group(p), peak_app=round(max(x["peak"] for x in p)))
+    app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .6); time.sleep(20)
+    if r == 0: shot("start-" + app.name)
+    if E("PROFILE"): print("SAMPLE launch", flush=True); print(sh(sys.executable, "-I", f"{HERE}/tree.py", f"{W}/launch-{app.name}.txt", "60"), flush=True); profile(app); return
+    measure(app, "start", 30)
+    n = seen(); a = total(app.pid); t = time.time()
+    for i in range(10): app.go(f"127.0.0.1:8123/a/{i}?r{r}"); time.sleep(2.5)
+    b = total(app.pid); u = used(a, b); say("OPEN10", app=app.label, round=r, cpu_ms_each=round(sum(v[0] for v in u.values()) / 10), by={k: round(v[0] / 10) for k, v in u.items()}, loaded=seen() - n)
+    time.sleep(25)
+    if r == 0: shot("tabs-" + app.name)
+    measure(app, "10 tabs", 30)
+    if r == 0 and app.crest: sample(app, f"rest-{app.name}")
+    a = total(app.pid)
+    for i in range(20): tool("ctrltab"); time.sleep(.6)
+    b = total(app.pid); u = used(a, b); say("SWITCH", app=app.label, round=r, cpu_ms_each=round(sum(v[0] for v in u.values()) / 20, 1), by={k: round(v[0] / 20, 1) for k, v in u.items()})
+    time.sleep(1); tool("move", x + w * .6, y + h * .6); time.sleep(.3); a = total(app.pid)
+    for i in range(4): tool("wheel", 60, -30); tool("wheel", 60, 30)
+    b = total(app.pid); u = used(a, b); say("SCROLL", app=app.label, round=r, cpu_ms_s=round(sum(v[0] for v in u.values()) / 7.7, 1), by={k: round(v[0] / 7.7, 1) for k, v in u.items()})
+    if r == 0:
+        for i in range(30): app.go(f"127.0.0.1:8123/a/{i % 10}?c{i}"); time.sleep(1.6); tool("key", 13, "cmd"); time.sleep(.6)
+        time.sleep(25); p = total(app.pid); say("CHURN", app=app.label, mem=round(add(p, "mem")), mem_by=group(p), processes=len(p)); shot("churn-" + app.name)
+    tool("hide", app.pid); time.sleep(15); measure(app, "hidden", 45)
+    app.stop()
+def profile(app):
+    """Where the time goes while tabs open, switch, scroll and close."""
+    def during(name, act):
+        f = f"{W}/{name}-{app.name}.txt"; p = subprocess.Popen(["sample", str(app.pid), "9", "1", "-mayDie", "-file", f], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.5); act(); p.wait(60)
+        print("SAMPLE", name, flush=True); print(sh(sys.executable, "-I", f"{HERE}/tree.py", f, "50"), flush=True)
+    during("open", lambda: [(app.go(f"127.0.0.1:8123/a/{i}?p"), time.sleep(1.4)) for i in range(3)]); during("switch", lambda: [(tool("ctrltab"), time.sleep(.6)) for i in range(12)])
+    during("close", lambda: [(tool("key", 13, "cmd"), time.sleep(1.5)) for i in range(3)]); tool("hide", app.pid); time.sleep(10); during("hidden", lambda: None); app.stop()
+def bench(app, r, test):
+    app.renew(); open(LOG, "a").write("---\n"); app.start(); time.sleep(12); app.front()
+    paths = {"speedometer": "Speedometer3.1/?startAutomatically=true", "jetstream": "JetStream2.2/", "jetstream3": "JetStream3.0/", "motionmark": "MotionMark1.3.1/"}
+    p = paths.get(test, test); x, y, w, h = app.box; tool("move", x + w * .6, y + h - 3); mark = len(open(LOG).read()); a = total(app.pid); t = time.time(); app.go("127.0.0.1:8123/" + p); done = ""
+    limit = int(E("LIMIT", "900")); lit = False; sampled = False
+    while time.time() - t < limit and not done:
+        time.sleep(3); new = open(LOG).read()[mark:]; done = next((l for l in new.splitlines() if l.startswith("RESULT")), "")
+        if time.time() - t > 25 and not lit: shot(f"bench-{test}-{app.name}-{r}"); lit = True
+        if time.time() - t > 14 and not sampled: sampled = True; r == 0 and E("PROFILE") and sample(app, f"during-{test}-{app.name}", 8)
+    time.sleep(4); new = open(LOG).read()[mark:]; done = ([l for l in new.splitlines() if l.startswith("RESULT")] or [""])[-1]
+    b = total(app.pid); u = used(a, b); say("BENCH", app=app.label, test=test, round=r, blocking=E("BLOCKING", "default"), result=done[:1800], seconds=round(time.time() - t), cpu_s={k: round(v[0] / 1000, 1) for k, v in u.items()}, mem=round(add(b, "mem")), mem_by=group(b))
+    if not done or r == 0: print("LOG", new[:2500], flush=True)
+    app.stop()
+def busy(app, name, act):
+    """Runs `act` while the app is sampled: milliseconds its main thread worked, and where."""
+    f = f"{W}/{name}.txt"; p = subprocess.Popen(["sample", str(app.pid), "40", "1", "-mayDie", "-file", f], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.8)
+    a = total(app.pid); act(); b = total(app.pid); p.send_signal(2); p.wait(60); time.sleep(.5)
+    top = sh(sys.executable, "-I", f"{HERE}/tree.py", f, "14"); m = [l for l in top.splitlines() if l.startswith("MAIN")]
+    return used(a, b), (json.loads(m[0][5:]) if m else {}), top
+def act(app, r, name, times, one):
+    u, main, top = busy(app, f"{name}-{app.name}", lambda: [one(i) for i in range(times)])
+    say("ACT", app=app.label, round=r, act=name, cpu_ms_each=round(sum(v[0] for v in u.values()) / times, 1), by={k: round(v[0] / times, 1) for k, v in u.items()}, main_ms_each=round(main.get("busy", 0) / times, 1), share=main)
+    if r == 0: print("SAMPLE", name, app.label, flush=True); print(top, flush=True)
+def actions(app, r):
+    x, y, w, h = app.box; app.front(); tool("move", x + w * .6, y + h * .6)
+    act(app, r, "tab", 20, lambda i: (tool("ctrltab"), time.sleep(.6)))
+    act(app, r, "space", 10, lambda i: (tool("key", 124, "cmd,alt"), time.sleep(1.2)))
+    if r == 0: shot("space-" + app.name)
+    act(app, r, "spaceback", 10, lambda i: (tool("key", 123, "cmd,alt"), time.sleep(1.2)))
+    act(app, r, "sidebar", 10, lambda i: (tool("key", 1, "cmd"), time.sleep(.9)))
+    act(app, r, "scroll", 6, lambda i: tool("wheel", 60, -30 if i % 2 == 0 else 30))
+    act(app, r, "newtab", 6, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 53), time.sleep(.6)))
+def smooth(name, app, r, seconds, one, times):
+    """The frames the screen drew while `one` ran, without a sample beside it."""
+    p = subprocess.Popen([TOOL, "frames", str(seconds)], stdout=subprocess.PIPE, text=True); p.stdout.readline(); time.sleep(.3); [one(i) for i in range(times)]
+    try: out = p.communicate(timeout=30)[0].strip()
+    except subprocess.TimeoutExpired: p.kill(); out = "none"
+    say("FRAMES", app=app.label, round=r, act=name, times=times, drew=json.loads(out) if out.startswith("{") else out[:200])
+def still(app, r):
+    """Crest with no page open: only the Start Page. Every step a person feels, its cost on the main thread and the frames drawn."""
+    app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    time.sleep(max(0, 20 - wait)); app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .6); time.sleep(10); shot(f"still-{r}-" + app.name); measure(app, "start page", 30)
+    row = x + 110; letters = "river stone cloud"
+    def palette(i): tool("key", 17, "cmd"); time.sleep(1)
+    def leave(i): tool("key", 53); time.sleep(.8)
+    def word(i): tool("text", letters)
+    def menu(i): tool("click", x + 0 + [62, 110, 150, 195][i % 4], 12); time.sleep(.7); tool("key", 53); time.sleep(.4)
+    acts = [("palette", lambda i: (palette(i), leave(i)), 5, 10.5), ("space", lambda i: (tool("key", 124 if i < 4 else 123, "cmd,alt"), time.sleep(1)), 8, 9.5), ("sidebar", lambda i: (tool("key", 1, "cmd"), time.sleep(.9)), 8, 9), ("hover", lambda i: tool("sweep", row, y + 150, row, y + h - 60, 60) if i % 2 == 0 else tool("sweep", row, y + h - 60, row, y + 150, 60), 4, 5.5),
+            ("sidebarscroll", lambda i: tool("wheel", 60, -30 if i % 2 == 0 else 30), 4, 5.5)]
+    for name, one, times, seconds in acts:
+        if name == "sidebarscroll": tool("move", row, y + h * .5); time.sleep(.5)
+        smooth(name, app, r, seconds, one, times); time.sleep(1.5); act(app, r, name, times, one); time.sleep(1)
+        if r == 0: shot(f"{name}-" + app.name)
+    tool("move", x + w * .6, y + h * .6); palette(0); smooth("typing", app, r, 4, word, 1); shot(f"typed-{r}-" + app.name); leave(0); leave(0); palette(0)
+    act(app, r, "typing", 1, word); leave(0); leave(0); act(app, r, "menu", 8, menu); leave(0); measure(app, "start page later", 20); app.stop()
+def session(app, r):
+    """An ordinary day: start, open tabs, move about, quit, start again. What does the second start bring back?"""
+    n = int(E("TABS", "20")); app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    time.sleep(max(0, 10 - wait)); app.front(); time.sleep(15); measure(app, "start", 20); k = seen(); a = total(app.pid)
+    for i in range(n): app.go(f"127.0.0.1:8123/a/{i}?r{r}"); time.sleep(1.2)
+    time.sleep(20); b = total(app.pid); u = used(a, b); say("OPENED", app=app.label, round=r, tabs=n, loaded=seen() - k, cpu_ms_each=round(sum(v[0] for v in u.values()) / n), by={q: round(v[0] / n) for q, v in u.items()}); measure(app, f"{n} tabs", 20)
+    if r == 0: shot("tabs-" + app.name)
+    if E("ACTIONS", "1") == "1": actions(app, r); time.sleep(10); measure(app, "after actions", 20)
+    if E("LONG"):
+        for turn in range(int(E("LONG"))):
+            for i in range(20): app.go(f"127.0.0.1:8123/a/{i}?c{turn}.{i}"); time.sleep(1.2); tool("key", 13, "cmd"); time.sleep(.5)
+            time.sleep(20); measure(app, f"after {20 * (turn + 1)} opened and closed", 15)
+    app.stop()
+    for again in range(int(E("RESTARTS", "1"))):
+        k = seen(); wait = app.start(); time.sleep(max(0, 10 - wait)); p = total(app.pid); say("RESTART", app=app.label, round=r, window_ms=round(wait * 1000), cpu_ms_10s=round(add(p, "cpu")), app_cpu=round(sum(x["cpu"] for x in p if short(x["name"]) == "app")), mem=round(add(p, "mem")), mem_by=group(p), loaded=seen() - k, processes=len(p))
+        app.front(); time.sleep(50); p = total(app.pid); say("SETTLED", app=app.label, round=r, cpu_ms_60s=round(add(p, "cpu")), mem=round(add(p, "mem")), mem_by=group(p), loaded=seen() - k, processes=len(p), peak_app=round(max(x["peak"] for x in p)))
+        if r == 0: shot("again-" + app.name)
+        measure(app, "restarted", 20); tool("hide", app.pid); time.sleep(10); measure(app, "restarted, hidden", 30); app.stop()
+def main():
+    if not E("CI") and "/" in E("APPS", "") and not E("BLOCK"): sys.exit("Set BLOCK to the sandbox profile that keeps the person's library out of reach")
+    mode = sys.argv[1]; subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
+    say("MACHINE", os=sh("sw_vers", "-productVersion"), cpu=sh("sysctl", "-n", "machdep.cpu.brand_string"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"), chrome=sh("defaults", "read", "/Applications/Google Chrome.app/Contents/Info", "CFBundleShortVersionString"), safari=sh("defaults", "read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"))
+    apps = [App(t, e, l) for l in E("LIBS", "s426").split() for e in E("ENGINES", "chromium webkit").split() for t in E("APPS", "v0.14.0").split() if t not in ("safari", "chrome")] + [App(t, "", "") for t in E("APPS", "").split() if t in ("safari", "chrome")]
+    for a in apps:
+        if a.tag == "safari" and not E("CI"): sys.exit("Safari would use the person's own profile; measure it on a cloud Mac")
+        a.install(); a.prepare(); wait = a.start(); time.sleep(float(E("WARM", "60"))); p = total(a.pid) if a.pid else []
+        say("FIRST", app=a.label, window_ms=round(wait * 1000), cpu_ms=round(add(p, "cpu")), peak_app=round(max([x["peak"] for x in p] or [0])), mem_by=group(p), version=sh("defaults", "read", a.path + "/Contents/Info", "CFBundleShortVersionString")); shot("first-" + a.name)
+        if a.pid and a.crest: a.front(); tool("key", 13, "cmd"); time.sleep(2)
+        if a.pid: a.stop()
+        a.keep()
+    begun = time.time()
+    for r in range(int(E("ROUNDS", "2"))):
+        for a in (apps if r % 2 == 0 else apps[::-1]):
+            for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
+                if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
+                try: bench(a, r, t) if t else {"session": session, "still": still}.get(mode, resources)(a, r)
+                except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
+    site.kill(); print("DONE")
