@@ -231,8 +231,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [mac, ios]
-        version: [after]
+        include:
+          - { app: ios, version: after }
+          - { app: mac, version: text }
+          - { app: ios, version: text }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1441,10 +1441,10 @@ index 9cc49379..47debd55 100644
  
 diff --git a/CrestMobile/DesignSystem/Components/CoreUIKitMenu.swift b/CrestMobile/DesignSystem/Components/CoreUIKitMenu.swift
 new file mode 100644
-index 00000000..be3e6156
+index 00000000..0c3e5711
 --- /dev/null
 +++ b/CrestMobile/DesignSystem/Components/CoreUIKitMenu.swift
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,99 @@
 +import SwiftUI
 +import UIKit
 +
@@ -1495,9 +1495,7 @@ index 00000000..be3e6156
 +    private func element(for row: MenuRow) -> UIMenuElement? {
 +        switch row {
 +        case .menuActionRow(let value):
-+            action(
-+                value.title, icon: value.icon, choice: value.choice,
-+                attributes: (value.isEnabled ? [] : .disabled).union(value.isDestructive ? .destructive : []))
++            action(value.title, icon: value.icon, choice: value.choice, attributes: attributes(of: value))
 +        case .menuNoteRow(let value):
 +            UIAction(title: value.title, image: image(of: value.icon, titled: value.title), attributes: .disabled) {
 +                _ in
@@ -1512,6 +1510,13 @@ index 00000000..be3e6156
 +                value.title, icon: value.icon, choice: value.choice, attributes: value.isEnabled ? [] : .disabled,
 +                state: value.isChecked ? .on : .off)
 +        }
++    }
++
++    private func attributes(of row: MenuActionRow) -> UIMenuElement.Attributes {
++        var attributes: UIMenuElement.Attributes = []
++        if !row.isEnabled { attributes.insert(.disabled) }
++        if row.isDestructive { attributes.insert(.destructive) }
++        return attributes
 +    }
 +
 +    private func action(
@@ -2047,3 +2052,30 @@ index 6f731782..d149eab8 100644
              opensExternalURL: opensExternalURL
          )
      }
+diff --git a/Documentation/ReleaseNotes/changes/page-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/page-menus-from-the-core.json
+new file mode 100644
+index 00000000..4e13cce5
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/page-menus-from-the-core.json
+@@ -0,0 +1,21 @@
++{
++  "entries": [
++    {
++      "id": "page-menus-from-the-core",
++      "category": "internal",
++      "message": "Crest's rows in a page's right-click menu, and a link's menu on iPhone and iPad, come from the shared core on Apple devices too.",
++      "platforms": [
++        "mac",
++        "ios"
++      ]
++    },
++    {
++      "id": "page-menu-split-says-why",
++      "category": "improved",
++      "message": "Opening a link in a split from a page's menu now says why when it can't.",
++      "platforms": [
++        "mac"
++      ]
++    }
++  ]
++}
