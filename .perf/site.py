@@ -6,7 +6,7 @@ def article(n):
     para = lambda i: "<p>" + " ".join(WORDS[(n * 7 + i * 3 + k * k) % len(WORDS)] for k in range(90)) + ".</p>"
     pics = "".join(f'<svg width="320" height="180" viewBox="0 0 320 180"><rect width="320" height="180" fill="hsl({n*36+i*20},60%,70%)"/><circle cx="{60+i*20}" cy="90" r="50" fill="hsl({n*36+i*50},70%,45%)"/></svg>' for i in range(6))
     return (f'<!doctype html><html lang="en"><meta charset="utf-8"><title>Article {n}</title><link rel="icon" href="data:,"><style>body{{font:17px system-ui;max-width:760px;margin:40px auto}}</style><h1>Article {n}</h1>{pics}'
-            + "".join(para(i) for i in range(60)) + f"<script>fetch('/seen?{n}')</script></html>").encode()
+            + "".join(para(i) for i in range(60)) + f"<script>fetch('/seen?{n}',{{cache:'no-store'}})</script></html>").encode()
 REPORT = b"""<script>(()=>{const say=(k,v)=>fetch('/report',{method:'POST',body:k+' '+v}).catch(()=>{});let last='';addEventListener('error',e=>say('error',e.message));
 const go=()=>{const p=location.pathname;let t='';
 if(/Speedometer/.test(p)){t=(document.querySelector('#result-number')?.textContent||'').trim()+' +- '+(document.querySelector('#confidence-number')?.textContent||'').trim();if(!/^[\\d.]+/.test(t))t='';}
