@@ -13,7 +13,7 @@ shot() { screencapture -x -R$X,$Y,$W,$H "$1.png"; sips -Z 1300 -s format jpeg -s
 layout() { se "click menu item \"$1\" of menu 1 of menu item \"Layout\" of menu \"View\" of menu bar 1"; sleep 2; }
 said() { sleep 0.6; tr '\n' ';' < web.log; : > web.log; }
 go() { key 'keystroke "t" using command down' 1.5; key "keystroke \"127.0.0.1:8123/p$1\""; key 'key code 36' 4; }
-find_all() { ./ax "$pid" state >/dev/null; sleep 1; box=$(./ax "$pid" find "Write here" | head -1); button=$(./ax "$pid" find "Press here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); echo "PLACES box $box button $button link $link"; blank="${box%% *} $(echo "${link##* } + 110" | bc)"; }
+find_all() { ./ax "$pid" state >/dev/null; sleep 1; box=$(./ax "$pid" find "Write here" | head -1); button=$(./ax "$pid" find "Press here" | head -1); link=$(./ax "$pid" find "Follow here" | head -1); echo "PLACES box $box button $button link $link"; blank="${box%% *} $(echo "${link##* } + 80" | bc)"; }
 : > web.log; python3 "$here/server.py" web.log & server=$!; sleep 1
 open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$id" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES; sleep 16
 pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); echo "launched $pid"
@@ -34,13 +34,13 @@ nothing() { :; }
 address() { key 'keystroke "l" using command down' 1; }
 typed() { address; key 'keystroke "exam"' 0.8; }
 newtab() { key 'keystroke "t" using command down' 1; }
-for place in "Sidebar" "Top Bar"; do
-  layout "$place"; find_all; short=${place%% *}
-  tries nothing "$short-plain"; tries address "$short-address"; tries typed "$short-typed"
-  tries newtab "$short-newtab-dimmed"
-  echo "RIGHT $short"; address; ./pointer right $box 2>/dev/null; sleep 1; shot "$short-right"; said; echo; key 'key code 53'; key 'key code 53'; said >/dev/null
-  echo "DRAG $short"; address; x=${blank%% *}; y=${blank##* }; ./pointer hold $(echo "$x-200" | bc) $(echo "$y-22" | bc) $x $(echo "$y-22" | bc); ./pointer release $x $(echo "$y-22" | bc); said; echo; key 'key code 53'; : > web.log
-  echo "TABS $short: from $(se 'get name of window 1')"; address; key 'keystroke tab using control down' 1.5; echo "  after Control-Tab with the address open: $(se 'get name of window 1')"; shot "$short-tabs"; key 'key code 53'; key 'keystroke tab using control down' 1.5; echo "  after a plain Control-Tab: $(se 'get name of window 1')"
-done
+drag() { x=${blank%% *}; y=${blank##* }; l=$(echo "$x-205" | bc); t=$(echo "$y-14" | bc); ./pointer hold $l $t $x $t; ./pointer release $x $t; }
+title() { se 'get name of window 1'; }
+layout "Top Bar"; find_all
+tries nothing plain; tries address address; tries typed typed; tries newtab newtab-dimmed
+for n in 1 2 3; do echo "DRAG $n"; ./pointer click $blank; sleep 0.5; : > web.log; drag; echo "  plain: $(said)"; ./pointer click $blank; sleep 0.5; : > web.log; address; drag; [ $n = 1 ] && shot drag; echo "  address: $(said)"; key 'key code 53'
+  echo "RIGHT $n"; address; : > web.log; ./pointer right $box; sleep 1; [ $n = 1 ] && shot right; echo "  address: $(said)"; key 'key code 53'; key 'key code 53'
+  echo "SIDEBAR $n from $(title)"; address; row=$(./ax "$pid" find "Page 1" | head -1); ./pointer click $row; sleep 1; echo "  first click on the other tab's row at $row: $(title)"; [ $n = 1 ] && shot sidebar; ./pointer click $row; sleep 1; echo "  second: $(title)"; row=$(./ax "$pid" find "Page 2" | head -1); ./pointer click $row; sleep 1; echo "  back: $(title)"
+  echo "TABS $n from $(title)"; key 'keystroke tab using control down' 1.5; echo "  plain Control-Tab: $(title)"; key 'keystroke tab using control down' 1.5; echo "  again: $(title)"; address; key 'keystroke tab using control down' 1.5; echo "  with the address open: $(title)"; ./pointer click "$(./ax "$pid" find "Page 2" | head -1 | cut -d' ' -f1)" "$(./ax "$pid" find "Page 2" | head -1 | cut -d' ' -f2)"; sleep 1; ./pointer click $blank; sleep 0.5; done
 echo "ENDED $ENGINE: $pass reached the page, $bad were lost"; ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i crest | sed 's/^/CRASH /'
 kill $pid $server; exit 0

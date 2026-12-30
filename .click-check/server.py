@@ -1,6 +1,6 @@
 import http.server, socketserver, sys, urllib.parse
 log = open(sys.argv[1], "a", buffering=1)
-PAGE = """<!doctype html><meta charset=utf-8><title>Page %s</title><style>body{margin:0;padding:40px;font:600 22px system-ui;background:#f3ead8;color:#2b2622}textarea,button,a,p{display:block;width:420px;height:70px;margin:0 0 26px;font:inherit;box-sizing:border-box}a{background:#cde;padding:20px}</style>
+PAGE = """<!doctype html><meta charset=utf-8><title>Page %s</title><style>body{margin:0;padding:380px 40px 40px;font:600 22px system-ui;background:#f3ead8;color:#2b2622}textarea,button,a,p{display:block;width:420px;height:60px;margin:0 0 20px;font:inherit;box-sizing:border-box}a{background:#cde;padding:16px}</style>
 <textarea aria-label="Write here" placeholder="Write here"></textarea><button aria-label="Press here">Press here</button><a href="#x" aria-label="Follow here">Follow here</a><p id=blank>Blank ground</p>
 <script>const say=(w)=>fetch('/say?'+encodeURIComponent('%s '+w),{keepalive:true});const t=document.querySelector('textarea');
 for(const n of ['mousedown','click','contextmenu'])addEventListener(n,e=>say(n+' '+(e.target.ariaLabel||e.target.id||e.target.localName)),true);
