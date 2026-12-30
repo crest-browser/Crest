@@ -49,7 +49,7 @@ jobs:
       - timeout-minutes: 120
         run: |
           set -- $CASE; export ENGINES="$2" LIBS="$3" APPS="$4"; shift 4; [ $# = 0 ] || export PARTS="$*"
-          for s in $SETTINGS; do export "$s"; done
+          for s in $SETTINGS; do export "$s"; done; [ -z "${EXT:-}" ] || export FLAGS="--load-extension=$(ls -d $PWD/.soak/many/e* | paste -sd, -) --disable-features=DisableLoadExtensionCommandLineSwitch"
           python3 -u .soak/soak.py || echo "the script stopped"
   histories:
     name: Core files on Windows

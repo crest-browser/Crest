@@ -91,6 +91,15 @@ def soak(app):
             shot("left-" + app.name); app.front()
             for i in range(12): tool("key", 13, "cmd"); time.sleep(.7)
             read(app, "12 closed", 12, 30); ok = True
+        elif part == "windows":  # more windows, each at full size with a page, then closed again
+            for i in range(3):
+                tool("key", 45, "cmd"); time.sleep(3)
+                if E("SCREEN"): sh(W + "/size", str(app.pid), str(sw), str(sh_ - 40)); time.sleep(1)
+                app.go(f"127.0.0.1:8123/a/{i + 3}?w{i}"); time.sleep(3); read(app, "windows", i + 2)
+            shot("windows-" + app.name); detail(app, "windows"); before = seen(); app.stop(); app.start(); app.front()
+            read(app, "restarted, 10 s", 0, 8); read(app, "restarted, 30 s", 0, 20); read(app, "restarted, 90 s", seen() - before, 60); shot("again-" + app.name); app.front()
+            for i in range(3): tool("key", 13, "cmd,shift"); time.sleep(1.5)
+            read(app, "3 windows closed", 0, 30); shot("closed-" + app.name); ok = True
         elif part == "many":  # the same number of loaded tabs in every version, then what a restart brings back
             n = int(E("MANY", "60"))
             for i in range(n):
