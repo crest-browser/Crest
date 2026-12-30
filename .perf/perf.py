@@ -295,6 +295,18 @@ def session(app, r):
         app.front(); time.sleep(50); p = total(app.pid); say("SETTLED", app=app.label, round=r, cpu_ms_60s=round(add(p, "cpu")), mem=round(add(p, "mem")), mem_by=group(p), loaded=seen() - k, processes=len(p), peak_app=round(max(x["peak"] for x in p)))
         if r == 0: shot("again-" + app.name)
         measure(app, "restarted", 20); tool("hide", app.pid); time.sleep(10); measure(app, "restarted, hidden", 30); app.stop()
+def starts(app, r):
+    """How soon the window comes back, start after start, with a few tabs open."""
+    app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    time.sleep(max(0, 15 - wait)); app.front()
+    for i in range(5): app.go(f"127.0.0.1:8123/a/{i}?r{r}"); time.sleep(1.2)
+    time.sleep(5); app.stop(); ms = []
+    for i in range(int(E("STARTS", "5"))):
+        wait = app.start(); ms.append(round(wait * 1000)); time.sleep(10); app.front(); time.sleep(1)
+        if i == 0 and r == 0: shot("starts-" + app.name)
+        app.stop()
+    say("STARTS", app=app.label, round=r, window_ms=ms)
 def main():
     if not E("CI") and "/" in E("APPS", "") and not E("BLOCK"): sys.exit("Set BLOCK to the sandbox profile that keeps the person's library out of reach")
     mode = sys.argv[1]; subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
@@ -312,7 +324,7 @@ def main():
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
                 if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
-                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address, "parts": parts, "check": check}.get(mode, resources)(a, r)
+                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address, "parts": parts, "check": check, "starts": starts}.get(mode, resources)(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
 main()
