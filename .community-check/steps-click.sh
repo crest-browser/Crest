@@ -13,6 +13,7 @@ edits() { ./ax "$pid" state | grep -E 'FOCUSED' | tr -s ' \n' ' ' | cut -c1-200;
 once() { # once <name> <point> <typed or empty>: one click on the page while the address is open, then a letter.
   open_; [ -n "$3" ] && { key "keystroke \"$3\""; sleep 0.9; }; [ "$n" = 1 ] && shot "$1-open"; : > page.log
   ./pointer click $2; sleep 0.8; osascript -e 'tell application "System Events" to keystroke "a"'; sleep 0.4; got="$(told)"; [ "$n" = 1 ] && shot "$1-after"
+  [ "$(echo "$got" | grep -o ' click ' | wc -l | tr -d ' ')" = 1 ] || echo "  NOT ONE CLICK $1 $n"
   case "$got" in *"mousedown Write here"*typed*) echo "  ok   $1 $n | $got" ;; *) echo "  LOST $1 $n | $got | $(edits)" ;; esac; esc; esc; }
 echo "--- suggestions listed"; new 127.0.0.1:8123/p3; b=$(find_ "Write here"); left="400 ${b##* }"; for n in 1 2 3; do once listed "$left" page; done
 echo "--- Split View"; layout "Top Bar"; new 127.0.0.1:8123/p4; new 127.0.0.1:8123/p5; ./ax "$pid" menu | grep -i split
@@ -29,6 +30,6 @@ new 127.0.0.1:8123/p3; key 'keystroke "," using command down'; sleep 4; ./ax "$p
 b=$(find_ "Write here"); echo "box at $b"; for n in 1 2 3; do once bottom "$b" ""; once bottom-typed "$b" exam; done
 echo "--- back to a top bar"; layout "Top Bar"; open_; shot back-to-top; echo "  Open Location: $(edits)"; esc; esc
 echo "--- Quick Window"; open -a "$app" "http://127.0.0.1:8123/p6"; sleep 6; screencapture -x out/quick.png; osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get {name, position, size} of every window"
-q=$(./ax "$pid" find "Write here" | head -1); ./ax "$pid" find "Write here"; ./ax "$pid" state | head -30
+q=$(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to get position of window \"Page 6\"" | tr -d ,); set -- $q; q="$(($1 + 260)) $(($2 + 504))"; echo "Quick Window box at $q"; ./ax "$pid" find "Write here"; ./ax "$pid" state | head -30
 for n in 1 2 3; do for w in "" exam; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1; [ -n "$w" ] && osascript -e "tell application \"System Events\" to keystroke \"$w\""; sleep 0.8; [ $n = 1 ] && screencapture -x "out/quick-$w-open.png"; : > page.log; ./pointer click $q; sleep 0.8; osascript -e 'tell application "System Events" to keystroke "a"'; sleep 0.4; got="$(told)"; [ $n = 1 ] && screencapture -x "out/quick-$w-after.png"; case "$got" in *"mousedown Write here"*typed*) echo "  ok   quick '$w' $n | $got" ;; *) echo "  LOST quick '$w' $n | $got | $(edits)" ;; esac; ./pointer click $q; sleep 0.5; done; done
 kill $pages; ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i crest; kill $pid; ls out; exit 0
