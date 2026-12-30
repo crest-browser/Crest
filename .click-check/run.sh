@@ -1,7 +1,8 @@
 # The first click into a page while the address is being edited.
 set -uo pipefail
 here="$PWD/.click-check"; cd "$RUNNER_TEMP"; sw_vers | tail -2
-if [ "$ENGINE" = webkit ]; then ditto -x -k CrestSmoke.zip smoke; app="$(ls -d "$PWD"/smoke/*.app | head -1)"; xattr -cr "$app"
+if [ -n "${APP_PATH:-}" ]; then app="$APP_PATH"
+elif [ "$ENGINE" = webkit ]; then ditto -x -k CrestSmoke.zip smoke; app="$(ls -d "$PWD"/smoke/*.app | head -1)"; xattr -cr "$app"
 else gh release download "$TAG" --dir dl --pattern 'Installer-*.dmg' || exit 1; mkdir -p mnt; hdiutil attach -nobrowse -readonly -quiet -mountpoint mnt dl/Installer-*.dmg; ditto mnt/Crest.app Crest.app; hdiutil detach -quiet mnt; app="$PWD/Crest.app"; fi
 echo "APP $ENGINE $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") build $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
@@ -35,12 +36,13 @@ address() { key 'keystroke "l" using command down' 1; }
 typed() { address; key 'keystroke "exam"' 0.8; }
 newtab() { key 'keystroke "t" using command down' 1; }
 drag() { x=${blank%% *}; y=${blank##* }; l=$(echo "$x-205" | bc); t=$(echo "$y-14" | bc); ./pointer hold $l $t $x $t; ./pointer release $x $t; }
-title() { se 'get name of window 1'; }
+title() { se 'get name of first window whose subrole is "AXStandardWindow"'; }
+row() { ./ax "$pid" find "$1" | awk '$1 < 300' | head -1; }
 layout "Top Bar"; find_all
-tries nothing plain; tries address address; tries typed typed; tries newtab newtab-dimmed
+[ -n "${SHORT:-}" ] || { tries nothing plain; tries address address; tries typed typed; tries newtab newtab-dimmed; }
 for n in 1 2 3; do echo "DRAG $n"; ./pointer click $blank; sleep 0.5; : > web.log; drag; echo "  plain: $(said)"; ./pointer click $blank; sleep 0.5; : > web.log; address; drag; [ $n = 1 ] && shot drag; echo "  address: $(said)"; key 'key code 53'
   echo "RIGHT $n"; address; : > web.log; ./pointer right $box; sleep 1; [ $n = 1 ] && shot right; echo "  address: $(said)"; key 'key code 53'; key 'key code 53'
-  echo "SIDEBAR $n from $(title)"; address; row=$(./ax "$pid" find "Page 1" | head -1); ./pointer click $row; sleep 1; echo "  first click on the other tab's row at $row: $(title)"; [ $n = 1 ] && shot sidebar; ./pointer click $row; sleep 1; echo "  second: $(title)"; row=$(./ax "$pid" find "Page 2" | head -1); ./pointer click $row; sleep 1; echo "  back: $(title)"
-  echo "TABS $n from $(title)"; key 'keystroke tab using control down' 1.5; echo "  plain Control-Tab: $(title)"; key 'keystroke tab using control down' 1.5; echo "  again: $(title)"; address; key 'keystroke tab using control down' 1.5; echo "  with the address open: $(title)"; ./pointer click "$(./ax "$pid" find "Page 2" | head -1 | cut -d' ' -f1)" "$(./ax "$pid" find "Page 2" | head -1 | cut -d' ' -f2)"; sleep 1; ./pointer click $blank; sleep 0.5; done
+  echo "SIDEBAR $n from $(title)"; address; row=$(row "Page 1"); ./pointer click $row; sleep 1; echo "  first click on the other tab's row at $row: $(title)"; [ $n = 1 ] && shot sidebar; ./pointer click $row; sleep 1; echo "  second: $(title)"; row=$(row "Page 2"); ./pointer click $row; sleep 1; echo "  back: $(title)"
+  echo "TABS $n from $(title)"; key 'keystroke tab using control down' 1.5; echo "  plain Control-Tab: $(title)"; key 'keystroke tab using control down' 1.5; echo "  again: $(title)"; address; key 'keystroke tab using control down' 1.5; echo "  with the address open: $(title)"; ./pointer click $(row "Page 2"); sleep 1; ./pointer click $blank; sleep 0.5; done
 echo "ENDED $ENGINE: $pass reached the page, $bad were lost"; ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i crest | sed 's/^/CRASH /'
 kill $pid $server; exit 0

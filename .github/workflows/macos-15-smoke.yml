@@ -9,6 +9,8 @@ on:
       build_run:
         description: The run whose WebKit test app to use
         default: "52585826445"
+      short:
+        default: ""
       os:
         default: "26"
 permissions:
@@ -29,6 +31,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       ENGINE: ${{ matrix.engine }}
       TAG: ${{ inputs.tag }}
+      SHORT: ${{ inputs.short }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
