@@ -3,7 +3,9 @@ Env: APPS "tag tag safari chrome", ENGINES, LIBS, ROUNDS, TESTS, BLOCKING (balan
 import hashlib, json, os, plistlib, shutil, sqlite3, subprocess, sys, tarfile, time
 HERE = os.path.dirname(os.path.abspath(__file__)); W = os.environ.get("RUNNER_TEMP", "/tmp") + "/w"; os.makedirs(W, exist_ok=True); HOME = os.path.expanduser("~")
 TOOL = W + "/tool"; LOG = W + "/site.log"; E = os.environ.get
-def sh(*c, **k): return subprocess.run(c, capture_output=True, text=True, **k).stdout.strip()
+def sh(*c, **k):
+    try: return subprocess.run(c, capture_output=True, text=True, timeout=k.pop("timeout", 90), stdin=subprocess.DEVNULL, **k).stdout.strip()
+    except subprocess.TimeoutExpired: print("ERROR timed out:", *map(str, c[:4]), flush=True); return ""
 def tool(*c): return sh(TOOL, *map(str, c))
 def say(kind, **k): print(kind, json.dumps(k), flush=True)
 def shot(name):
@@ -38,7 +40,7 @@ class App:
         if os.path.exists(f"{W}/built/{self.tag}.zip"): sh("ditto", "-x", "-k", f"{W}/built/{self.tag}.zip", d); [os.rename(f"{d}/{x}", self.path) for x in os.listdir(d) if x.endswith(".app") and x != "Crest.app"]; return
         subprocess.run(["gh", "release", "download", self.tag, "--dir", d, "--pattern", "Installer-*.dmg"], check=True)
         dmg = [x for x in os.listdir(d) if x.endswith(".dmg")][0]; os.makedirs(d + "/m")
-        sh("hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", d + "/m", f"{d}/{dmg}"); sh("ditto", d + "/m/Crest.app", self.path); sh("hdiutil", "detach", "-quiet", d + "/m"); os.remove(f"{d}/{dmg}")
+        sh("hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", d + "/m", f"{d}/{dmg}"); sh("ditto", d + "/m/Crest.app", self.path, timeout=400); sh("hdiutil", "detach", "-quiet", d + "/m"); os.remove(f"{d}/{dmg}")
     def prepare(self):
         if not self.crest: return
         old = self.tag in ("v0.12.0", "v0.13.8", "v0.14.0"); shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
@@ -55,7 +57,7 @@ class App:
         if self.crest: c += ["--env", "CREST_ISOLATED_SESSION=1", "--env", "CREST_ISOLATED_PERSISTENCE_ID=" + self.name, "--env", "CREST_USE_IN_MEMORY_CREDENTIALS=1", self.path, "--args", f"--user-data-dir={W}/profile-{self.name}", "--no-first-run", "--use-mock-keychain", "--crest-control-plane", "-ApplePersistenceIgnoreState", "YES"] + E("FLAGS", "").split()
         elif self.tag == "chrome": c += [self.path, "--args", f"--user-data-dir={W}/profile-chrome", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"]
         else: c = ["open", self.path]
-        t = time.time(); subprocess.run(c); pid, seen, w, h, x, y = (float(v) for v in tool("window", self.path if self.crest or self.tag == "chrome" else "/", 60).split())
+        t = time.time(); sh(*c); pid, seen, w, h, x, y = (float(v) for v in (tool("window", self.path if self.crest or self.tag == "chrome" else "/", 60) or "0 0 0 0 0 0").split())
         if self.tag == "safari": pid = float(sh("pgrep", "-x", "Safari").split()[0])
         self.pid = int(pid); self.box = (x, y, w, h); return seen - t
     def front(self): return tool("front", self.pid)
@@ -127,9 +129,11 @@ def main():
         say("FIRST", app=a.label, window_ms=round(wait * 1000), cpu_ms=round(add(p, "cpu")), peak_app=round(max([x["peak"] for x in p] or [0])), mem_by=group(p), version=sh("defaults", "read", a.path + "/Contents/Info", "CFBundleShortVersionString")); shot("first-" + a.name)
         if a.pid: a.stop()
         a.keep()
+    begun = time.time()
     for r in range(int(E("ROUNDS", "2"))):
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
+                if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
                 try: bench(a, r, t) if t else resources(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
