@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "agent-snapshot-unboxed-wrappers",
+    "development": "stay-on-page-keeps-address",
     "nightly": "reopened-tabs-no-visits"
   }
 }
