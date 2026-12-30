@@ -151,9 +151,9 @@ export class SidebarSlotModel {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
-    /** Whether an extension's popup or a widget's card, which opened from the card, keeps it out. */
+    /** Whether a popup or popover that opened from the card keeps it out. */
     private get popupHoldsSidebar(): boolean {
-        return PointerHold.extensionPopup.isHeld || PointerHold.widgetCard.isHeld;
+        return PointerHold.extensionPopup.isHeld || PointerHold.pieceFlyout.isHeld;
     }
 
     /** Whether a gesture or something that opened from the card keeps it out. */
@@ -285,11 +285,17 @@ export class SidebarSlotModel {
                 const pressedPage = (): void => {
                     if (this.props.menuLayer.isOpen) this.pointer = null;
                 };
+                // A press that closes a popover of the card's says so by giving the page the keyboard.
+                const pressedPast = (event: FocusEvent): void => {
+                    if (event.target instanceof HTMLEmbedElement && PointerHold.pieceFlyout.isHeld) this.pointer = null;
+                };
                 window.addEventListener("blur", pressedPage, true);
+                document.addEventListener("focusin", pressedPast, true);
                 const stopFrame = transport?.subscribeFrame(lostFocus);
                 if (!transport) window.addEventListener("blur", lostFocus);
                 return () => {
                     window.removeEventListener("blur", pressedPage, true);
+                    document.removeEventListener("focusin", pressedPast, true);
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
                     document.removeEventListener("pointerup", released, true);

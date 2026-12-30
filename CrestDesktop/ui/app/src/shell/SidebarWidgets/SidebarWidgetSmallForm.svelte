@@ -8,10 +8,10 @@
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import ChromeButton from "../ChromeButton.svelte";
+    import { PieceFlyout } from "../Layout/PieceFlyout.svelte";
     import Popover from "../pickers/Popover.svelte";
     import SidebarWidgetFullCard from "./SidebarWidgetFullCard.svelte";
     import { SidebarWidgetsModel } from "./SidebarWidgetsModel.svelte";
-    import { WidgetFlyout } from "./WidgetFlyout.svelte";
 
     /**
      * The front widget where a side is too narrow for its card, or across a
@@ -22,7 +22,7 @@
     let { session, form }: { session: Session; form: LayoutForm } = $props();
 
     const model = new SidebarWidgetsModel(untrack(() => session));
-    const flyout = new WidgetFlyout();
+    const flyout = new PieceFlyout();
     const card = $derived(model.selected);
     const media = $derived(card?.media);
 </script>
@@ -62,8 +62,7 @@
         aria-label={card.kind.title}
         aria-haspopup="dialog"
         aria-expanded={flyout.anchor !== null}
-        onclick={() => flyout.toggle()}
-        {@attach flyout.hang()}
+        onclick={(event) => flyout.toggle(event.currentTarget)}
         {@attach CommandTooltip.of(() => ({ title: card.kind.title }))}
     >
         {@render artwork(card.kind.symbol)}
@@ -80,6 +79,7 @@
             <div
                 class="flyout-card"
                 style:inline-size="{DesignLayout.sidebarIdealWidth.points - 2 * DesignSpacing.small.points}px"
+                {@attach flyout.contents()}
             >
                 <SidebarWidgetFullCard {model} {card} />
             </div>

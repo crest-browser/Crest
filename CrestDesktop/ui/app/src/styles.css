@@ -48,6 +48,13 @@ body,
     background: var(--crest-canvas);
 }
 
+/* The window never scrolls. Hidden overflow still would, for a row brought into view in a side that waits past the
+   window's right edge, and take the whole window along. */
+body,
+#root {
+    overflow: clip;
+}
+
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     :root {
         --crest-solid-light: rgb(var(--crest-surface-light));

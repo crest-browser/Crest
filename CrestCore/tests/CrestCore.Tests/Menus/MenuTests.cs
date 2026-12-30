@@ -354,6 +354,8 @@ public sealed class MenuTests {
         using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
         var (device, workspace, window, space, tab) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space, fixture.Saved);
         var source = Guid.NewGuid();
+        device.Send(new ShowTab(window, space, fixture.Shown));
+        device.Unload(tab);
         device.Send(new OpenPage(source, workspace, space, tab, window, OpenerPageId: fixture.Page));
         device.Report(new PageCreated(source));
         var peek = fixture.OpenPeek(source);

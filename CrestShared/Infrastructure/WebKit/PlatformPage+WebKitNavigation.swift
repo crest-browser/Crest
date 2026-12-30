@@ -91,8 +91,8 @@ extension BrowserPlatformPage {
             webKitPage.askToSendFormAgain(to: destination) { [weak self] answer in
                 switch answer {
                 case .send:
-                    self?.prepareForNavigation(to: destination)
-                    decisionHandler(.allow)
+                    guard let self else { return decisionHandler(.cancel) }
+                    self.leave(for: navigationAction, in: webView, decisionHandler: decisionHandler)
                 case .stay:
                     decisionHandler(.cancel)
                     self?.navigationReporter?.stayed()
@@ -102,11 +102,36 @@ extension BrowserPlatformPage {
             }
             return
         }
-        if navigationAction.navigationType == .linkActivated {
-            navigationHistory.recordLink(to: destination, in: webView.backForwardList)
+        leave(for: navigationAction, in: webView, decisionHandler: decisionHandler)
+    }
+
+    /// Lets the page go where `navigationAction` leads, once its document
+    /// agrees to be left.
+    private func leave(
+        for navigationAction: WKNavigationAction,
+        in webView: WKWebView,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
+        let destination = navigationAction.request.url
+        let followsLink = navigationAction.navigationType == .linkActivated
+        let proceed: @MainActor (BrowserPlatformPage) -> Void = { page in
+            if followsLink { page.navigationHistory.recordLink(to: destination, in: webView.backForwardList) }
+            page.prepareForNavigation(to: destination)
+            decisionHandler(.allow)
         }
-        prepareForNavigation(to: destination)
-        decisionHandler(.allow)
+        guard let engine = webKitEngine else { return proceed(self) }
+        engine.departure.ask(to: destination, through: engine) { [weak self] answer in
+            switch answer {
+            case .leave:
+                guard let self else { return decisionHandler(.cancel) }
+                proceed(self)
+            case .stay:
+                decisionHandler(.cancel)
+                self?.navigationReporter?.stayed()
+            case .withdrawn:
+                decisionHandler(.cancel)
+            }
+        }
     }
 
     /// Answers WebKit for a navigation's response: a media file the page opened
