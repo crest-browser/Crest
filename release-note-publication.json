@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "open-location-at-moved-address",
+    "development": "shown-tabs-open-their-page",
     "nightly": "reopened-tabs-no-visits"
   }
 }
