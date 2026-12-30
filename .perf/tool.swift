@@ -72,7 +72,7 @@ extension Frames {
 // On a person's own Mac, ONLY names the one app that may receive keys and wheel turns; anything else in front stops them.
 let only = ProcessInfo.processInfo.environment["ONLY"].flatMap { pid_t($0) }
 func allowed() -> Bool { only == nil || NSWorkspace.shared.frontmostApplication?.processIdentifier == only }
-if ["key", "text", "ctrltab", "wheel", "move", "sweep", "click", "answers"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
+if ["key", "text", "ctrltab", "wheel", "move", "sweep", "click", "rightclick", "answers"].contains(a[1]), !allowed() { print("REFUSED: another app is in front"); exit(3) }
 switch a[1] {
 case "procs": procs(pid_t(a[2])!)
 case "window": // window <path prefix or process id> <seconds>: the time its first real window is on screen
@@ -101,6 +101,9 @@ case "wheel": for _ in 0..<Int(a[2])! { CGEvent(scrollWheelEvent2Source: nil, un
 case "sweep": // sweep x0 y0 x1 y1 steps
     let v = a[2...5].map { Double($0)! }, n = Int(a[6])!
     for i in 0...n { let k = Double(i) / Double(n); CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: v[0] + (v[2] - v[0]) * k, y: v[1] + (v[3] - v[1]) * k), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(16000) }
+case "rightclick":
+    let q = CGPoint(x: Double(a[2])!, y: Double(a[3])!)
+    for t in [CGEventType.rightMouseDown, .rightMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: q, mouseButton: .right)?.post(tap: .cghidEventTap); usleep(60000) }
 case "click":
     let p = CGPoint(x: Double(a[2])!, y: Double(a[3])!)
     for t in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(60000) }

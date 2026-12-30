@@ -210,6 +210,35 @@ def address(app, r):
     act(app, r, "paste", 4, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 9, "cmd"), time.sleep(.7), tool("key", 53), time.sleep(.4), tool("key", 53), time.sleep(.6)))
     act(app, r, "open", 5, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 9, "cmd"), time.sleep(.7), tool("key", 36), time.sleep(2))); shot(f"opened-{r}-" + app.name)
     app.stop()
+def pin(app):
+    """Pins every test extension in every profile, as the person's own pins are kept."""
+    made = [x.split("=", 1)[1].split(",") for x in app.extra if x.startswith("--load-extension=")]
+    ids = ["".join(chr(97 + int(c, 16)) for c in hashlib.sha256(os.path.realpath(d).encode()).hexdigest()[:32]) for d in (made[0] if made else [])]; done = 0
+    for folder, _, files in os.walk(f"{W}/profile-{app.name}"):
+        if "Preferences" in files:
+            f = folder + "/Preferences"
+            try: j = json.load(open(f))
+            except ValueError: continue
+            j.setdefault("extensions", {})["pinned_extensions"] = ids; json.dump(j, open(f, "w")); done += 1
+    print("PINNED", app.label, done, ids[:2], flush=True)
+def check(app, r):
+    """Every way the address list closes, and the pinned row, a picture after each."""
+    app.renew(); pin(app); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    n = [0]
+    def see(what): n[0] += 1; print("STEP", n[0], what, app.label, flush=True); shot(f"check-{r}-{n[0]:02d}-{what}-" + app.name)
+    time.sleep(max(0, 20 - wait)); app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .8)
+    for i in range(2): app.go(f"127.0.0.1:8123/a/{i}?d{r}"); time.sleep(2)
+    time.sleep(6); see("pins")
+    tool("key", 17, "cmd"); time.sleep(1.5); see("list"); tool("key", 53); time.sleep(.6); tool("key", 53); time.sleep(1); see("escape"); tool("key", 49); time.sleep(1); see("space-scrolls-page")
+    tool("key", 17, "cmd"); time.sleep(1.2); tool("click", x + w * .9, y + h * .9); time.sleep(1.2); see("clicked-outside")
+    sh("pbcopy", input="127.0.0.1:8123/a/5"); tool("key", 17, "cmd"); time.sleep(1); tool("key", 9, "cmd"); time.sleep(.8); tool("key", 36); time.sleep(2.5); see("return-new-tab"); tool("key", 49); time.sleep(1); see("space-scrolls-new-page")
+    sh("pbcopy", input="127.0.0.1:8123/a/6"); tool("key", 37, "cmd"); time.sleep(1); tool("key", 9, "cmd"); time.sleep(.8); tool("key", 36); time.sleep(2.5); see("return-same-tab")
+    tool("key", 17, "cmd"); time.sleep(1); tool("text", "Article 1"); time.sleep(1.2); see("open-tab-listed"); tool("key", 36); time.sleep(2); see("switched-to-tab")
+    tool("key", 124, "cmd,alt"); time.sleep(2); see("other-space"); tool("key", 123, "cmd,alt"); time.sleep(2); see("back")
+    if E("PINAT"):  # the first pinned tile's place in the window
+        px, py = (float(v) for v in E("PINAT").split(",")); tool("rightclick", x + px, y + py); time.sleep(1.5); see("pin-menu"); tool("text", "Unpin"); time.sleep(.5); tool("key", 36); time.sleep(2); see("unpinned")
+    app.stop()
 def parts(app, r):
     """What Crest's own memory is made of: on the Start Page, after some use, and with two pages."""
     app.renew(); wait = app.start()
@@ -281,7 +310,7 @@ def main():
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
                 if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
-                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address, "parts": parts}.get(mode, resources)(a, r)
+                try: bench(a, r, t) if t else {"session": session, "still": still, "address": address, "parts": parts, "check": check}.get(mode, resources)(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
 main()
