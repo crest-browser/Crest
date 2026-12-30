@@ -11,6 +11,14 @@ on:
       versions:
         description: The built versions to measure
         default: '["main","main-fixed","candidate-fixed"]'
+      walk:
+        description: Walk through menus and shortcuts instead of measuring
+        type: boolean
+        default: false
+      probe:
+        description: Run the Mac tests with a throwaway test of the menus
+        type: boolean
+        default: false
       cases:
         description: Library, engine and extensions of each case, or empty for all
         default: ""
@@ -23,7 +31,7 @@ permissions:
 jobs:
   published:
     name: ${{ matrix.tag }}
-    if: inputs.build_run == ''
+    if: inputs.build_run == '' && !inputs.probe
     runs-on: ${{ inputs.mac }}
     continue-on-error: true
     timeout-minutes: 45
@@ -111,6 +119,7 @@ jobs:
         version: ${{ fromJSON(inputs.versions) }}
     env:
       CASES: ${{ inputs.cases }}
+      VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,5 +127,26 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "chromium-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run == 'build' && github.run_id || inputs.build_run }}", github-token: "${{ github.token }}" }
-      - run: bash .typing/run.sh
+      - run: bash .typing/${{ inputs.walk && 'walk/mac.sh' || 'run.sh' }}
         timeout-minutes: 35
+  unit:
+    name: unit
+    if: inputs.probe
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 3370a7a7bdf522e4d00cff8db78117af1a344fcd
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .typing
+          persist-credentials: false
+      - run: rm -rf .typing && cp -R checks/.typing . && rm -rf checks
+      - run: git apply .typing/probe.patch
+      - uses: ./.github/actions/prepare-apple-build
+      - run: bash .typing/unit.sh mac
+        timeout-minutes: 45
