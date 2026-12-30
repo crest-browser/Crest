@@ -28,6 +28,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.startswith("/seen"): self.note("seen " + p[6:]); return self.send(200, "text/plain", b"ok")
         if p.startswith("/favicon"): return self.send(404, "text/plain", b"")
         key = p.split("?")[0]
+        if key.count("/") == 2 and key.endswith("/"): self.note("GET " + key)
         if key not in cache:
             try:
                 with urllib.request.urlopen(urllib.request.Request("https://browserbench.org" + key, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r: cache[key] = (200, r.headers.get("Content-Type", "application/octet-stream"), r.read())

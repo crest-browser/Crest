@@ -78,7 +78,15 @@ class App:
         time.sleep(3)
     def go(self, url, tab=True):
         if tab: tool("key", 17, "cmd"); time.sleep(1.2)
+        if not self.crest: tool("key", 37, "cmd"); time.sleep(.3)
+        before = seen() if "/a/" in url else 0
         tool("text", url); time.sleep(.4); tool("key", 36)
+        if not self.crest and "/a/" in url:
+            time.sleep(2)
+            if seen() == before: sh("open", "-a", self.path, "http://" + url); print("OPENED without the address field", self.label, flush=True)
+        elif not self.crest:
+            time.sleep(6)
+            if "GET" not in open(LOG).read().rsplit("---", 1)[-1]: sh("open", "-a", self.path, "http://" + url)
 def seen(): return sum(1 for x in open(LOG) if x.startswith("seen"))
 def measure(app, name, seconds):
     a = total(app.pid); t = time.time(); time.sleep(seconds); b = total(app.pid); s = time.time() - t; u = used(a, b)
