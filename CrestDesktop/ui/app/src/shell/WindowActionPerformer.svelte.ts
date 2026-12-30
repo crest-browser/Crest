@@ -150,7 +150,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openLocationPalette(action: Actions.OpenLocationPalette): void {
-        this.parts.palette.toggleLocation(action.initialAddress);
+        this.parts.palette.editLocation(action.initialAddress);
     }
 
     public toggleSidebar(_action: Actions.ToggleSidebar): void {

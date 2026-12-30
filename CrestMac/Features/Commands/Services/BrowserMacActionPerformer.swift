@@ -111,7 +111,7 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     /// address stays its own.
     func openLocationPalette(_ value: OpenLocationPalette) {
         if let space = browser.shownSpace, spaceAccess.isLocked(space) { return }
-        chrome.toggleLocation(value.initialAddress ?? "")
+        chrome.editLocation(value.initialAddress ?? "")
     }
 
     func dismissPalette(_ value: DismissPalette) {

@@ -5,6 +5,11 @@ import WebKit
 extension BrowserPlatformPage {
     /// The WebKit port behind this page, or nil when another engine hosts it.
     var webKitEngine: BrowserWebKitPageEngine? { (pageEngine as any BrowserPageEngine) as? BrowserWebKitPageEngine }
+    /// Whether the person has yet to answer a question that WebKit's
+    /// navigation waits for: to send a form again, or to leave the page.
+    var isAskingToNavigate: Bool {
+        webKitEnginePage?.formResubmission.isAsking == true || webKitEngine?.isAskingToLeave == true
+    }
 
     /// Tells the core WebKit ended the page's web content process. The core
     /// decides whether WebKit reloads it now, once a window shows it, or

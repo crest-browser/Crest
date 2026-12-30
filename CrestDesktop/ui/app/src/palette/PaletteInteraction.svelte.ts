@@ -81,6 +81,8 @@ export interface PaletteField {
     applyCompletion(insertion: CompletionInsertion): void;
     /** Replaces the value and reports its native selection. */
     replaceText(text: string, selectAll?: boolean): void;
+    /** Takes the keyboard with everything in the field selected. */
+    selectAll(): void;
 }
 
 interface PaletteRank {
@@ -299,6 +301,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
             return;
         }
         this.ask();
+    }
+
+    /** Gives the field the keyboard with everything in it selected, a draft too, as opening its address again does. */
+    public selectForEditing(): void {
+        if (!this.closed && !this.editor.isComposing) this.field?.selectAll();
     }
 
     /** Hides the offer for the current edit. */

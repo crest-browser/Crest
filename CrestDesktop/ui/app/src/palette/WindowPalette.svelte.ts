@@ -41,9 +41,9 @@ export interface StartPageFocus {
 
 /**
  * A window's command palette, as the Mac's: New Tab opens it with nothing
- * typed, Open Location with the shown tab's address, and the same keys put it
- * away again; on a Start Page, New Tab gives the page's own palette the
- * keyboard instead. A palette speaks for the Space and tab the window showed
+ * typed, Open Location with the shown tab's address. New Tab's keys put it away
+ * again, and Open Location's select the whole address again. On a Start Page,
+ * New Tab gives the page's own palette the keyboard instead. A palette speaks for the Space and tab the window showed
  * when it opened, so another Space or tab puts it away. It is the host of
  * the palette it shows: the commands it lists and runs are the window's.
  */
@@ -145,14 +145,10 @@ export class WindowPalette implements PaletteHost {
         this.openNewTab();
     }
 
-    /** Opens the palette on `address`, or puts away one open on a location, as Open Location does. */
-    public toggleLocation(address: string | null): void {
-        if (this.model && !this.opensNewTab) {
-            if (this.morph.edit) this.morph.edit.dismiss();
-            else this.dismiss();
-            return;
-        }
-        this.openLocation(address);
+    /** Opens the palette on `address`, or selects everything in one already open on a location, as Open Location does. */
+    public editLocation(address: string | null): void {
+        if (this.model && !this.opensNewTab && !this.morph.edit?.closing) this.model.selectForEditing();
+        else this.openLocation(address);
     }
 
     /** Opens the palette with nothing typed, or gives a Start Page's own palette the keyboard. */
