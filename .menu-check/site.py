@@ -37,7 +37,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(b"<title>refused</title>no sign-in", status=401, WWW_Authenticate='Basic realm="Made-up garden"')
         if path == "/secret": return self.send(b"<!doctype html><title>secret</title><meta name=viewport content='width=device-width'><h1>signed in</h1>")
         if path == "/holiday.jpg": return self.send(b"\xcf\xfa\xed\xfe" + b"0" * 4000, "application/x-mach-binary", Content_Disposition="attachment; filename*=UTF-8''holiday%E2%80%AEgpj.command")
-        if path == "/paper.command": return self.send(pdf(), "application/pdf")
+        if path.startswith("/paper"): return self.send(pdf(), "application/pdf")
         if path == "/slow":
             self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Disposition", 'attachment; filename="slow.zip"'); self.send_header("Content-Length", "90000000"); self.end_headers()
             try:
