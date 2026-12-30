@@ -32,7 +32,7 @@ key 'keystroke "t" using command down'; sleep 2; key 'keystroke "http://127.0.0.
 read -r x y w h <<< "$(frame)"; echo "window $x $y $w $h"; shot own-loaded
 own() { click_b() { at $((x + w*62/100)) $((y + h*$1/100)); sleep 4; wins "$2"; shot "$2"; }; click_b 40 own-fedcm; click_b 57 own-fedcm-open; key 'keystroke "w" using command down'; sleep 2; wins "after close"; click_b 22 own-open; key 'keystroke "w" using command down'; sleep 2; wins "after close"; }
 site() { go "$2" 14; ./ax "$pid" state >/dev/null; sleep 3; local before after place; ./ax "$pid" dump | grep -i google | head -12
-  place=$(./ax "$pid" dump | grep -iE "AX(Button|Link|Group)[|].*google" | grep -oE "\([-0-9., ]+\)$" | tail -1 | tr -d '(),'); echo "google at $place"; shot "$1"; [ -z "$place" ] && { echo "RESULT $1 BUTTON NOT FOUND"; return; }
+  place=$(./ax "$pid" dump | grep -iE "AX(Button|Link)[|].*google" | grep -oE "\([-0-9., ]+\)$" | tr -d '(),' | awk '$4>20' | tail -1); echo "google at $place"; shot "$1"; [ -z "$place" ] && { echo "RESULT $1 BUTTON NOT FOUND"; return; }
   before=$(wins "$1 before"); set -- $1 $place; at $(python3 -c "print($2+$4/2, $3+$5/2)"); sleep 10; after=$(wins "$1 after"); echo "$before"; echo "$after"; shot "$1-pressed"
   echo "$after" | grep -qiE "google" && { echo "RESULT $1 WINDOW OPENED"; key 'keystroke "w" using command down'; sleep 3; wins "$1 closed"; } || echo "RESULT $1 no Google window"; }
 own
