@@ -3701,7 +3701,7 @@ index f93a224d..68a26992 100644
      }
  }
 diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
-index 31d567f5..87ef3c10 100644
+index d065854e..a4bba1a2 100644
 --- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
 +++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
 @@ -40,36 +40,27 @@ extension MobileBrowserPage: WKUIDelegate {

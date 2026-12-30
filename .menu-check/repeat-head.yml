@@ -1,0 +1,56 @@
+name: macOS 15 smoke
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Unused
+        default: ""
+      only:
+        description: repeat, unit or both
+        default: both
+permissions:
+  contents: read
+jobs:
+  repeat:
+    name: repeat ${{ matrix.version }}
+    if: contains('repeat both', inputs.only)
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: before, ref: 3bc4e19c245af91eaf9f1cb948e22c8b972e0c8a }
+          - { version: after, ref: claude/project-thread-s7qdwk }
+          - { version: timer, ref: claude/project-thread-s7qdwk }
+          - { version: later, ref: claude/project-thread-s7qdwk }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ matrix.ref }}", persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
+      - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
+      - run: if [ -f ".menu-check/variants/${{ matrix.version }}.patch" ]; then git apply ".menu-check/variants/${{ matrix.version }}.patch"; fi
+      - uses: ./.github/actions/prepare-apple-build
+      - run: bash .menu-check/repeat.sh
+        timeout-minutes: 45
+  unit:
+    name: unit ${{ matrix.app }}
+    if: contains('unit both', inputs.only)
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [mac]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: claude/project-thread-s7qdwk, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
+      - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && git apply .menu-check/after.patch
+      - uses: ./.github/actions/prepare-apple-build
+      - run: bash .menu-check/unit.sh ${{ matrix.app }}
+        timeout-minutes: 45
