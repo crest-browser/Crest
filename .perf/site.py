@@ -1,5 +1,5 @@
 """site.py <log>: ten different still pages, and a relay for browserbench.org whose pages report their own result."""
-import http.server, socketserver, sys, urllib.request, urllib.error, threading
+import time, http.server, socketserver, sys, urllib.request, urllib.error, threading
 LOG = sys.argv[1]
 WORDS = "river stone cloud garden window letter market bridge summer paper winter candle forest engine harbor".split()
 def article(n):
@@ -24,8 +24,8 @@ class H(http.server.BaseHTTPRequestHandler):
         with open(LOG, "a") as f: f.write(text + "\n")
     def do_GET(self):
         p = self.path
-        if p.startswith("/a/"): return self.send(200, "text/html", article(int(p[3:].split("?")[0])))
-        if p.startswith("/seen"): self.note("seen " + p[6:]); return self.send(200, "text/plain", b"ok")
+        if p.startswith("/a/"): self.note(f"asked {time.time()}"); return self.send(200, "text/html", article(int(p[3:].split("?")[0])))
+        if p.startswith("/seen"): self.note("seen " + p[6:]); self.note(f"shown {time.time()}"); return self.send(200, "text/plain", b"ok")
         if p.startswith("/favicon"): return self.send(404, "text/plain", b"")
         key = p.split("?")[0]
         if key.count("/") == 2 and key.endswith("/"): self.note("GET " + key)

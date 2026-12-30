@@ -301,12 +301,14 @@ def starts(app, r):
     if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
     time.sleep(max(0, 15 - wait)); app.front()
     for i in range(5): app.go(f"127.0.0.1:8123/a/{i}?r{r}"); time.sleep(1.2)
-    time.sleep(5); app.stop(); ms = []
+    time.sleep(5); app.stop(); ms, asked, shown = [], [], []
     for i in range(int(E("STARTS", "5"))):
-        wait = app.start(); ms.append(round(wait * 1000)); time.sleep(10); app.front(); time.sleep(1)
+        size = os.path.getsize(LOG); begun = time.time(); wait = app.start(); ms.append(round(wait * 1000)); time.sleep(10)
+        with open(LOG) as f: f.seek(size); lines = [l.split() for l in f]
+        for k, into in (("asked", asked), ("shown", shown)): into.append(next((round((float(l[1]) - begun) * 1000) for l in lines if l[0] == k), None)); app.front(); time.sleep(1)
         if i == 0 and r == 0: shot("starts-" + app.name)
         app.stop()
-    say("STARTS", app=app.label, round=r, window_ms=ms)
+    say("STARTS", app=app.label, round=r, window_ms=ms, asked_ms=asked, shown_ms=shown)
 def main():
     if not E("CI") and "/" in E("APPS", "") and not E("BLOCK"): sys.exit("Set BLOCK to the sandbox profile that keeps the person's library out of reach")
     mode = sys.argv[1]; subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
