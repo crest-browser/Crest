@@ -23,10 +23,10 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - version: main
-            ref: a2f20a31a625cfc1718ac9e654b541d3ca719f15
+          - version: base
+            ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4
           - version: after
-            ref: a2f20a31a625cfc1718ac9e654b541d3ca719f15
+            ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -40,8 +40,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/after.patch
+      - run: git apply .menu-check/${{ matrix.version }}.patch
       - uses: ./.github/actions/prepare-apple-build
       - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
       - run: mise run --skip-tools package:mac-core
@@ -69,7 +68,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        version: [main, after]
+        version: [base, after]
     env:
       VERSION: ${{ matrix.version }}
       PART:
@@ -92,10 +91,10 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - version: main
-            ref: a2f20a31a625cfc1718ac9e654b541d3ca719f15
+          - version: base
+            ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4
           - version: after
-            ref: a2f20a31a625cfc1718ac9e654b541d3ca719f15
+            ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -109,8 +108,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks && python3 .menu-check/patch.py
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/after.patch
+      - run: git apply .menu-check/${{ matrix.version }}.patch
       - uses: ./.github/actions/prepare-apple-build
       - name: Build
         timeout-minutes: 55
@@ -135,7 +133,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        version: [main, after]
+        version: [base, after]
     env:
       VERSION: ${{ matrix.version }}
     steps:
@@ -156,10 +154,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - version: main
-            ref: a2f20a31a625cfc1718ac9e654b541d3ca719f15
+          - version: base
+            ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4
           - version: after
-            ref: a2f20a31a625cfc1718ac9e654b541d3ca719f15
+            ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4
     outputs:
       ok: ${{ steps.done.outputs.ok }}
     steps:
@@ -173,8 +171,7 @@ jobs:
           sparse-checkout: .menu-check
           persist-credentials: false
       - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - if: matrix.version == 'after'
-        run: git apply .menu-check/after.patch
+      - run: git apply .menu-check/${{ matrix.version }}.patch
       - uses: ./.github/actions/prepare-apple-build
       - run: sed -i '' 's/dotnet = shutil.which("dotnet")/import os; dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")/' .config/mise/tasks/package/mac-core.py
       - run: mise run --skip-tools package:mac-core
@@ -211,7 +208,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [main, after]
+        version: [base, after]
     env:
       VERSION: ${{ matrix.version }}
     steps:
@@ -232,13 +229,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { app: mac, version: after }
           - { app: ios, version: after }
-          - { app: mac, version: text }
-          - { app: ios, version: text }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a2f20a31a625cfc1718ac9e654b541d3ca719f15
+          ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
