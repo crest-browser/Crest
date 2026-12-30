@@ -602,6 +602,14 @@ internal sealed class Page {
         shown = shown with { PendingUrl = null, IsLoading = false };
     }
 
+    /// The person stays on the document when it asks before it goes, so the
+    /// page heads nowhere, unless its engine already began the load.
+    public void Stay() {
+        if (requested is not { Began: false }) return;
+        requested = null;
+        shown = shown with { PendingUrl = null };
+    }
+
     /// The person left the page's failure for the document behind it.
     public void LeaveFailure() => failure = null;
 

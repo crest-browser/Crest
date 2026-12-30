@@ -148,6 +148,12 @@ internal sealed class Prompts(Device device, Pages pages) {
         turn.Issue(prompt.Engine, settlement);
     }
 
+    /// The person stays on the page that asked `prompt`, so the load it was
+    /// asked for never begins.
+    internal void Stay(Waiting prompt, ChangeFeed changes) {
+        if (Asking(prompt.PageId) is { } page) pages.Update(page, changes, page.Stay);
+    }
+
     #endregion
 
     #region Actions - Routing

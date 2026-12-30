@@ -225,6 +225,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
 
+    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
+
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
     public loadHostTab(_action: Actions.LoadHostTab): void {}
