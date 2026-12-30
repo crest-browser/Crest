@@ -23,15 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 9aa1c19124c73c6bf2a04f9dc85c3759211d6733
+          ref: 4dc18bb293cf55f8373452be90c890877fc3419f
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - name: Join the other change
+      - name: Check the format
         shell: bash
         run: |
           set -e
-          git fetch -q origin 47949f7728755f2268156b5aca2549f9ef35483b; git -c user.name=check -c user.email=check@localhost merge -q --no-edit FETCH_HEAD; git diff --stat HEAD^1 | tail -8
           f=$(xcrun --find swift-format); "$f" lint --strict --configuration .swift-format CrestMac/Features/Layout/Models/BrowserLayoutFieldPlace.swift && echo "swift-format clean"
       - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
