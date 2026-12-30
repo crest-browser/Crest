@@ -3,7 +3,7 @@
 set -uo pipefail
 here="$PWD/.click-check"; cd "$RUNNER_TEMP"; sw_vers | tail -2; swiftc -o pointer "$here/pointer.swift"; ./pointer windows | grep -E "screen|may"
 python3 "$here/server.py" web.log & server=$!; sleep 1; : > web.log
-X=40; Y=40; W=1000; H=860; at="300 550"; link="300 630"
+X=40; Y=40; W=1000; H=860; at="600 502"; link="600 582"
 key() { osascript -e "tell application \"System Events\" to $1"; sleep "${2:-0.7}"; }
 se() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
 shot() { screencapture -x "$1.png"; sips -Z 1000 -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
