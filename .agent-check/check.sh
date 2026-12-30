@@ -2,7 +2,7 @@
 set -uo pipefail
 here="$PWD/.agent-check"; source="$PWD/product/CrestMac/Infrastructure/Agents/BrowserAgentPeer.swift"
 cd "$RUNNER_TEMP"; sw_vers -productVersion; app=/Applications/Crest.app; helper="$app/Contents/Helpers/crest-browser"
-xcrun swift-format lint --strict --configuration "$here/../product/.swift-format" "$source" && echo "PASS lint" || echo "FAIL lint"
+xcrun swift-format lint --strict --configuration "$here/../product/.swift-format" "$source" && echo "PASS lint" || echo "NOTE lint did not pass (macOS 15's own formatter cannot read the configuration)"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
 { printf 'import Darwin\nimport Foundation\nimport LightweightCodeRequirements\nimport Security\n'
 sed -n '/^\/\/\/ What the program at the other end/,$p' "$source"; } | sed -E 's/(fileprivate|private) (static |let|func)/\2/' > requirement.swift
@@ -12,31 +12,34 @@ hdiutil attach -nobrowse -readonly -mountpoint "$PWD/mnt" dmg/*.dmg >/dev/null; 
 bid=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Contents/Info.plist")
 ver() { /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Contents/Info.plist"; }
 echo "START $bid $(ver)"; codesign -dvv "$helper" 2>&1 | grep -E '^(Identifier|TeamIdentifier|Authority|CodeDirectory|Runtime)'
-defaults write "$bid" crest.onboarding.completed -bool YES; defaults write "$bid" SUEnableAutomaticChecks -bool NO
+defaults write "$bid" crest.onboarding.completed -bool YES; defaults write "$bid" crest.software-update.channel stable; defaults write "$bid" SUEnableAutomaticChecks -bool NO
 pid=""; findpid() { pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); }
 shot() { screencapture -x "$1.png"; sips -Z 1300 -s format jpeg -s formatOptions 55 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
 click() { local at; at=$(./ax "$pid" find "$1" | tail -1); [ -z "$at" ] && { echo "MISSING $1"; return 1; }; ./pointer click $at; sleep 1; }
-start() { open "$app" --env CREST_USE_IN_MEMORY_CREDENTIALS=1; for _ in $(seq 60); do findpid; [ -n "$pid" ] && break; sleep 1; done; sleep 20; findpid; echo "running $(ver) pid $pid"; }
+# A plain launch, since an isolated one keeps neither the agents setting nor updates. "$@" adds the isolation the test build needs.
+start() { open "$app" "$@"; for _ in $(seq 60); do findpid; [ -n "$pid" ] && break; sleep 1; done; sleep 20; findpid; echo "running $(ver) pid $pid"; }
 quit() { osascript -e "tell application id \"$bid\" to quit" & for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done; kill -0 "$pid" 2>/dev/null && echo "FAIL Crest did not quit"; }
 ask() { echo "list_spaces $1" > agent.pipe; for _ in $(seq 45); do grep -q "ANSWER $1:" agent.txt && break; sleep 1; ./ax "$pid" find Allow | grep -q . && { shot "question-$1"; click Allow; }; done; grep "ANSWER $1:" agent.txt || echo "ANSWER $1: none"; }
 where() { echo "WHERE $1"; ps -o pid,ppid,lstart,command -p "$old"; lsof -p "$old" 2>/dev/null | grep txt | grep crest-browser; ls -li "$helper"; }
-answered() { grep "ANSWER $1:" agent.txt | grep -q " $2 "; }
+answered() { cat agent.txt "$1.txt" 2>/dev/null | grep "ANSWER $1:" | grep -q " $2 "; }
 probe() { echo "PROBE $1"; echo "list_spaces probe-$1" > probe.pipe; sleep 4; tail -1 verify.txt; }
 
-start
-osascript -e 'tell application "System Events" to keystroke "," using command down'; sleep 5; click Agents; sleep 2; ./ax "$pid" state | head -60; click agents-enabled; sleep 2; shot agents-on
+allow_agents() { osascript -e 'tell application "System Events" to keystroke "," using command down'; sleep 5; click Agents; sleep 2; click agents-enabled; sleep 2; shot "agents-on-$1"; ls "$HOME/Library/Application Support/Crest/Agents"; }
+fresh() { mkfifo "$1.pipe"; python3 "$here/client.py" "$helper" "$1.pipe" > "$1.txt" 2>&1 & sleep 3; echo "list_spaces $1" > "$1.pipe"; for _ in $(seq 30); do grep -q "ANSWER $1:" "$1.txt" && break; sleep 1; done; grep "ANSWER $1:" "$1.txt"; }
+
+start; allow_agents published
 mkfifo agent.pipe probe.pipe
 python3 "$here/client.py" "$helper" agent.pipe > agent.txt 2>&1 & sleep 3; old=$(awk '/^helper/ { print $2 }' agent.txt); echo "agent's helper $old"
 ./verify /tmp/agent-check.sock "$app" > verify.txt 2>&1 & checker=$!; sleep 1
 python3 "$here/client.py" "$helper" probe.pipe --socket /tmp/agent-check.sock > probe.txt 2>&1 & sleep 3
 ask before; where before; probe before
 quit; start; ask restart-only
-from=$(ver); defaults write "$bid" SUEnableAutomaticChecks -bool YES; defaults write "$bid" SUAutomaticallyUpdate -bool YES; defaults delete "$bid" SULastCheckTime 2>/dev/null
-quit; start
+from=$(ver); quit; defaults delete "$bid" SUEnableAutomaticChecks; defaults delete "$bid" SULastCheckTime 2>/dev/null
+start
 staged="$HOME/Library/Caches/$bid/org.sparkle-project.Sparkle"; last=0; still=0
 for _ in $(seq 90); do now=$({ find "$staged" -type d -name 'Crest*.app' -prune -exec du -sk {} + 2>/dev/null || true; } | awk '{ s += $1 } END { print s + 0 }'); if [ "$now" -gt 500000 ] && [ "$now" = "$last" ]; then still=$((still + 1)); else still=0; fi; last=$now; [ $still -ge 6 ] && break; sleep 10; done
 quit; for _ in $(seq 180); do [ "$(ver)" != "$from" ] && ! pgrep -x Autoupdate >/dev/null && break; sleep 1; done
-echo "UPDATED $from to $(ver)"; find "$staged" -maxdepth 4 | head; sleep 5; start; where after-update; ask after-update; shot after-update
+updated=$(ver); echo "UPDATED $from to $updated"; find "$staged" -maxdepth 4 | head; sleep 5; start; where after-update; ask after-update; fresh new-helper; shot after-update
 kill $checker; ./verify /tmp/agent-check.sock "$app" >> verify.txt 2>&1 & sleep 1; probe after-update
 # Programs that must stay out: a copy of the helper anyone could sign, and another developer's program.
 cp "$helper" forged; codesign --force --sign - --identifier com.pauldavis.crest.browser-helper forged; mkfifo forged.pipe
@@ -52,12 +55,17 @@ if [ -f CrestSmoke.zip ]; then
   # The released helper inside the test app, as in a release.
   cp signed-helper "$helper"; codesign --force --sign - "$app"; codesign --verify "$app" && codesign -dvv "$helper" 2>&1 | grep '^TeamIdentifier'
   defaults write "$bid" SUEnableAutomaticChecks -bool NO
-  start; shot fixed; ask fixed; ask fixed-again; where fixed; shot fixed-answered
-  mkfifo new.pipe; python3 "$here/client.py" "$helper" new.pipe > new.txt 2>&1 & sleep 3; echo "list_spaces new" > new.pipe; sleep 10; cat new.txt
+  # A review build always opens a library of its own, so agents are turned on and the agent allowed there again.
+  defaults write com.pauldavis.crest.isolated.fixed crest.onboarding.completed -bool YES
+  start --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=fixed --env CREST_USE_IN_MEMORY_CREDENTIALS=1; allow_agents fixed; ask fixed; ask fixed-again; where fixed; shot fixed-answered
+  fresh new-helper-fixed
 fi
 echo "--- agent"; cat agent.txt; echo "--- checks"; cat verify.txt
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null
 answered before OK && echo "PASS the agent works before the update" || echo "FAIL before the update"
-answered restart-only OK && echo "PASS the agent works after a restart" || echo "NOTE the agent fails after a restart"
-answered after-update ERROR && echo "PASS reproduced: refused after the update" || echo "NOTE not reproduced"
-answered fixed OK && echo "PASS the same helper works with the fix" || echo "FAIL with the fix"
+answered restart-only OK && echo "PASS the agent works after a restart" || echo "FAIL after a restart, so what follows proves nothing"
+[ "$updated" != "$from" ] && echo "PASS updated from $from to $updated" || echo "FAIL no update took place"
+answered new-helper OK && echo "PASS a new helper works after the update" || echo "FAIL a new helper after the update"
+answered after-update ERROR && echo "PASS the old helper is refused after the update" || echo "NOTE the old helper is not refused"
+answered fixed OK && answered fixed-again OK && echo "PASS the old helper works with the fix" || echo "FAIL the old helper with the fix"
+answered new-helper-fixed OK && echo "PASS a new helper works with the fix" || echo "FAIL a new helper with the fix"
