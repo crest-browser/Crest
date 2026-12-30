@@ -465,3 +465,17 @@ jobs:
         with: { name: "${{ matrix.app }}-after", path: "${{ runner.temp }}/after", run-id: "${{ inputs.build_run }}", github-token: "${{ github.token }}" }
       - run: bash .tab-pages/upgrade-${{ matrix.app }}.sh
         timeout-minutes: 55
+  style:
+    name: Swift style
+    if: inputs.only == 'style'
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: checks, sparse-checkout: .app-tests, persist-credentials: false }
+      - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks && bash .app-tests/open.sh
+      - run: python3 .config/mise/tasks/lint/swift.py && echo "STYLE FINE"
+        timeout-minutes: 10
