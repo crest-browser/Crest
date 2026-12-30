@@ -309,7 +309,7 @@ public sealed class TabHistoryFileTests {
     }
 
     /// What the Apple apps kept of their tabs themselves becomes the tab's
-    /// file in every Space, and never replaces one the core wrote.
+    /// file where it may keep one, and never replaces one the core wrote.
     [Fact]
     public void HistoriesThePlatformKeptBecomeTheTabsFiles() {
         using var directory = new StorageDirectory();
@@ -327,9 +327,7 @@ public sealed class TabHistoryFileTests {
             foreach (var (space, tab) in new[] { (second, elsewhere), (launch.Space, plain), (launch.Space, written), (launch.Space, Guid.NewGuid()) })
                 launch.App.Send(new TakeOverTabHistory(launch.Workspace, space, tab, Second, Archive: null, EngineKind.Chromium, State: [7]));
             Assert.True(launch.App.Query(new FinishTabHistories()).AreSaved);
-            Assert.Equal(new[] { elsewhere, plain, written }.Order(), Stored(directory).Order());
-            TestGrants.Unlock(launch.App.Send, launch.Workspace, second);
-            Assert.Equal([7], launch.Restored(launch.Open(launch.Workspace, second, elsewhere))!.State);
+            Assert.Equal(new[] { plain, written }.Order(), Stored(directory).Order());
             Assert.Equal([7], launch.Restored(launch.Open(launch.Workspace, launch.Space, plain))!.State);
             var page = launch.Open(launch.Workspace, launch.Space, written);
             launch.Report(page, Second);

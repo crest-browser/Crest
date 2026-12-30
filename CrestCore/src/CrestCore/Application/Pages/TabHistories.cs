@@ -88,9 +88,9 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
     }
 
     /// Writes `stored`, which the platform kept for `tabId` itself before the
-    /// core did, unless the tab has a file already.
+    /// core did, unless the tab has a file already or may keep none now.
     internal void TakeOver(Guid spaceId, Guid tabId, StoredTabHistory stored) {
-        if (folder.Tabs.Any(tab => tab.TabId == tabId) || Persistent() is not { } session || !Keeping(session, spaceId).Contains(tabId)) return;
+        if (folder.Tabs.Any(tab => tab.TabId == tabId) || device.PersistentWorkspace is not { } workspaceId || !Keeps(workspaceId, spaceId, tabId)) return;
         Write(spaceId, tabId, stored);
     }
 
