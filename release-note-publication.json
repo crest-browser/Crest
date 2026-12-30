@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "edit-saved-tab-url",
+    "development": "jiohotstar-opens-in-webkit",
     "nightly": "reopened-tabs-no-visits"
   }
 }
