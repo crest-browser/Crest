@@ -37,7 +37,7 @@ static NSString *chain(NSEvent *e) {
     BOOL press = e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeRightMouseDown || e.type == NSEventTypeOtherMouseDown;
     BOOL end = e.type == NSEventTypeLeftMouseUp || e.type == NSEventTypeRightMouseUp || e.type == NSEventTypeOtherMouseUp;
     if (!press && !end) { [self under_send:e]; return; }
-    say([NSString stringWithFormat:@"%@ #%ld key %d window %@: %@", press ? @"PRESS" : @"release", (long)e.eventNumber, e.window.isKeyWindow, NSStringFromClass(e.window.class), chain(e)]);
+    say([NSString stringWithFormat:@"%@ clicks %ld at %.0f ms, sent %.0f ms ago, key %d first %@ window %@: %@", press ? @"PRESS" : @"release", (long)e.clickCount, fmod(CACurrentMediaTime(), 1000) * 1000, 1000 * (CACurrentMediaTime() - e.timestamp), e.window.isKeyWindow, NSStringFromClass(e.window.firstResponder.class), NSStringFromClass(e.window.class), chain(e)]);
     current = press ? e : nil; layouts = 0; [self under_send:e]; current = nil;
     if (press) say([NSString stringWithFormat:@"  sent, layouts %d: %@", layouts, chain(e)]);
     if (press && getenv("UNDER_LATER")) {

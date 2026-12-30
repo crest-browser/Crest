@@ -28,7 +28,9 @@ rm -f under.log; touch under.log; export UNDER_LOG="$PWD/under.log" UNDER_APP="/
 defaults write "com.pauldavis.crest.isolated.$id" crest.onboarding.completed -bool YES
 CREST_ISOLATED_SESSION=1 CREST_ISOLATED_PERSISTENCE_ID=$id CREST_USE_IN_MEMORY_CREDENTIALS=1 DYLD_INSERT_LIBRARIES="$PWD/under.dylib" "$bin" --crest-control-plane "--user-data-dir=$PWD/profile" --no-first-run --no-default-browser-check --use-mock-keychain -ApplePersistenceIgnoreState YES > app.log 2>&1 & pid=$!
 sleep 18; echo "launched $pid"; se 'set frontmost to true'; se "set position of window 1 to {60, 60}"; se "set size of window 1 to {1200, 760}"; sleep 1
-go 4; layout "Top Bar"; open -a "$app" "http://127.0.0.1:8123/p6"; sleep 6; ps ax | grep -c "[C]rest.*MacOS/Chromium$"
+layout "Top Bar"; go 4; ./ax "$pid" state >/dev/null; sleep 1; b=$(./ax "$pid" find "Write here" | head -1)
+for n in 1 2; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1.8; ./pointer click $b; echo "main $n: $(said)"; done
+open -a "$app" "http://127.0.0.1:8123/p6"; sleep 6; ps ax | grep -c "[C]rest.*MacOS/Chromium$"
 ./ax "$pid" state >/dev/null; sleep 1; box=$(./ax "$pid" find "Write here" | head -1); echo "PLACES box $box"; shot quick
-for n in 1 2 3 4 5 6; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1.5; [ $n = 1 ] && shot quick-open; : > under.log; : > web.log; ./pointer click $box; sleep 1.5; echo "--- $n, page heard: $(said)"; cut -c1-560 under.log; done
+for n in 1 2 3 4 5 6 7 8; do osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1.8; [ $n = 1 ] && shot quick-open; : > under.log; : > web.log; ./pointer click $box; sleep 1.5; echo "--- $n, page heard: $(said)"; sed -E 's/_TtGCC15CrestChromiumUI30BrowserCommandPaletteStageView8Backdrop.*/BACKDROP/; s/RenderWidgetHostViewCocoa.*/PAGE/' under.log | cut -c1-330; done
 kill $pid $server; echo "RESULT looked"; exit 0
