@@ -35,11 +35,14 @@ class App:
         elif tag.startswith("/"): self.path = tag  # an app already on this Mac
         else: self.path = f"{W}/apps/{tag}/Crest.app"
         self.lib, _, ext = lib.partition("+"); self.extra = ["--load-extension=" + ",".join(f"{HERE}/{ext}/{x}" for x in sorted(os.listdir(f"{HERE}/{ext}"))), "--disable-features=DisableLoadExtensionCommandLineSwitch"] if ext else []
-        self.name = f"perf-{tag}-{engine}-{lib}".replace(".", "-").replace("/", "-").replace(" ", "-").replace("+", "-"); self.dir = f"{HOME}/Library/Application Support/Crest/ControlPlane/Isolated/{hashlib.sha256(self.name.encode()).hexdigest()}"
+        self.name = f"perf-{tag}-{engine}-{lib}".replace(".", "-").replace("/", "-").replace(" ", "-").replace("+", "-").replace("development-", "d").replace("-2026-12-30-", "-"); self.dir = f"{HOME}/Library/Application Support/Crest/ControlPlane/Isolated/{hashlib.sha256(self.name.encode()).hexdigest()}"
     def install(self):
         if not self.crest or os.path.exists(self.path): return
         d = f"{W}/apps/{self.tag}"; os.makedirs(d); 
         if os.path.exists(f"{W}/built/{self.tag}.zip"): sh("ditto", "-x", "-k", f"{W}/built/{self.tag}.zip", d); [os.rename(f"{d}/{x}", self.path) for x in os.listdir(d) if x.endswith(".app") and x != "Crest.app"]; return
+        if E("BUILT_RUN") and self.tag == "fixed":
+            subprocess.run(["gh", "run", "download", E("BUILT_RUN"), "-n", E("BUILT_NAME", "chromium-fixed"), "--dir", d], check=True); [sh("ditto", "-x", "-k", f"{d}/{x}", d, timeout=400) for x in os.listdir(d) if x.endswith(".zip")]
+            [os.rename(f"{d}/{x}", self.path) for x in os.listdir(d) if x.endswith(".app")]; return
         subprocess.run(["gh", "release", "download", self.tag, "--dir", d, "--pattern", "Installer-*.dmg"], check=True)
         dmg = [x for x in os.listdir(d) if x.endswith(".dmg")][0]; os.makedirs(d + "/m")
         sh("hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", d + "/m", f"{d}/{dmg}"); sh("ditto", d + "/m/Crest.app", self.path, timeout=400); sh("hdiutil", "detach", "-quiet", d + "/m"); os.remove(f"{d}/{dmg}")
@@ -195,14 +198,17 @@ def address(app, r):
     if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
     time.sleep(max(0, 20 - wait)); app.front(); x, y, w, h = app.box; tool("move", x + w * .6, y + h * .8)
     for i in range(4): app.go(f"127.0.0.1:8123/a/{i}?d{r}"); time.sleep(1.5)
-    time.sleep(8); shot(f"before-{r}-" + app.name); word1 = "river1.ex"; sh("pbcopy", input="https://stone.example/paper/forest")
+    time.sleep(8); say("PAGES", app=app.label, round=r, processes=sum(short(p["name"]) == "page" for p in total(app.pid))); shot(f"before-{r}-" + app.name); word1 = "river1.ex"; sh("pbcopy", input="https://stone.example/paper/forest")
     typed = ["T", *word1, "E", "E", "-"]; pasted = ["T", "-", "V", "-", "E", "E", "-"]
     for pace in (150, 400):
         say("ANSWERS", app=app.label, round=r, pace=pace, first_and_last_ms=json.loads(tool("answers", pace, *typed) or "null")); time.sleep(1); tool("key", 53); time.sleep(1.5)
     for i in range(3): say("PASTE", app=app.label, round=r, first_and_last_ms=json.loads(tool("answers", 700, *pasted) or "null")); time.sleep(1); tool("key", 53); time.sleep(1.5)
+    sh("pbcopy", input="127.0.0.1:8123/a/7")
+    for i in range(3): say("RETURN", app=app.label, round=r, first_and_last_ms=json.loads(tool("answers", 1200, "T", "V", "R", "-") or "null")); time.sleep(1)
     act(app, r, "command-t", 5, lambda i: (tool("key", 17, "cmd"), time.sleep(1.2), tool("key", 53), time.sleep(.8)))
     tool("key", 17, "cmd"); time.sleep(1.2); act(app, r, "letters", 9, lambda i: (tool("text", word1[i]), time.sleep(.3))); shot(f"typed-{r}-" + app.name); tool("key", 53); time.sleep(.5); tool("key", 53); time.sleep(1)
     act(app, r, "paste", 4, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 9, "cmd"), time.sleep(.7), tool("key", 53), time.sleep(.4), tool("key", 53), time.sleep(.6)))
+    act(app, r, "open", 5, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 9, "cmd"), time.sleep(.7), tool("key", 36), time.sleep(2))); shot(f"opened-{r}-" + app.name)
     app.stop()
 def still(app, r):
     """Crest with no page open: only the Start Page. Every step a person feels, its cost on the main thread and the frames drawn."""

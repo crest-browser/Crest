@@ -63,7 +63,8 @@ extension Frames {
         at.append(now()); try await Task.sleep(nanoseconds: 300_000_000); try await s.stopCapture()
         let rows = steps.indices.map { i -> String in
             let own = f.times.filter { $0 > at[i] && $0 < at[i + 1] }
-            return String(format: "[\"%@\",%.0f,%.0f,%d]", steps[i].0, own.first.map { $0 - at[i] } ?? -1, own.last.map { $0 - at[i] } ?? -1, own.count)
+            let first: Double = own.isEmpty ? -1 : own[0] - at[i], last: Double = own.isEmpty ? -1 : own[own.count - 1] - at[i]
+            return "[\"\(steps[i].0)\",\(Int(first)),\(Int(last)),\(own.count)]"
         }
         print("[" + rows.joined(separator: ",") + "]")
     }
@@ -107,7 +108,7 @@ case "frames": _ = NSApplication.shared; let gate = DispatchSemaphore(value: 0);
 case "answers": // answers <milliseconds between steps> <step>...: a letter, or T, V, X, A for Command with that letter, E for Escape
     let codes: [Character: CGKeyCode] = ["T": 17, "V": 9, "A": 0, "L": 37]
     let steps = a[3...].map { word -> (String, () -> Void) in
-        let c = Character(word); if c == "E" { return ("escape", { press(53, []) }) }
+        let c = Character(word); if c == "E" { return ("escape", { press(53, []) }) }; if c == "R" { return ("return", { press(36, []) }) }
         if c == "-" { return ("rest", {}) }
         if let code = codes[c] { return ("cmd" + word, { press(code, .maskCommand) }) }
         return (word, { press(0, [], word) })
