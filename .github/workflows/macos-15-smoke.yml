@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   histories:
-    name: Tab history files on Windows
+    name: Core files on Windows
     if: inputs.only == 'windows'
     runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 30
@@ -22,22 +22,23 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: ecbf3e2ecfe1ef664a74b6adf3c37ceb42c7caeb, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: checks, sparse-checkout: .app-tests, persist-credentials: false }
       - uses: ./.github/actions/setup-mise
         with:
           tools: dotnet python rust
-      - name: Both writers, then the suite
-        timeout-minutes: 18
+      - name: One test, again and again
+        timeout-minutes: 24
         shell: bash
         run: |
           set +e -uo pipefail
+          git apply --ignore-whitespace checks/.app-tests/notes.patch && rm -rf checks
           mise run test:core > first.log 2>&1; grep -E "error|^  Failed|^Failed!|^Passed!" first.log | head
-          cd CrestCore
-          one() { mise exec -- dotnet test tests/CrestCore.Tests --no-build --nologo --filter "$1" 2>&1 | grep -E "^  Failed|^Failed!|^Passed!"; }
-          for old in 1 0 1 0; do CREST_OLD_WRITER=$old one "FullyQualifiedName~BusyPool"; done
+          one() { mise exec -- dotnet test CrestCore/tests/CrestCore.Tests -p:EnforceCodeStyleInBuild=false --nologo --filter "$1" 2>&1 | grep -E "error|^  Failed|^Failed!|^Passed!"; }
+          for n in 1 2 3 4 5 6; do one "FullyQualifiedName~LeavesTheLibrarysLogs"; done
           T=$(cygpath "$(powershell -Command '[IO.Path]::GetTempPath()' | tr -d '\r')")
-          echo "BUSY RESULTS"; cat "$T/crest-busy.txt"
-          for n in 1 2 3 4 5; do one "FullyQualifiedName!~BusyPool"; done
-          echo "REFUSED"; grep "failed|" "$T/crest-probe.txt" | cut -c1-300 | head
+          echo "NOTES"; grep -v "busy 0 " "$T/crest-tidy.txt" | tail -60; echo "ALL"; tail -120 "$T/crest-tidy.txt"
           echo "DONE"
   apps:
     name: App tests ${{ matrix.app }} ${{ matrix.version }}

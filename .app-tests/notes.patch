@@ -1,0 +1,52 @@
+diff --git a/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs b/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs
+index 6cd0fc2b..cf49d838 100644
+--- a/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs
++++ b/CrestCore/src/CrestCore/Application/Storage/Library/Library.cs
+@@ -129,7 +129,10 @@ internal sealed class Library : IDisposable {
+             Spaces.InTransaction(() => Spaces.RemoveHandOvers(taken));
+             taken.Clear();
+         }
+-        foreach (var connection in connections.Values) connection.Execute("PRAGMA wal_checkpoint(TRUNCATE)");
++        foreach (var (file, connection) in connections) {
++            try { SqliteConnection.Note($"{folder} {file.FileName} {connection.Checkpoint()}"); }
++            catch (StorageException error) { SqliteConnection.Note($"{folder} {file.FileName} THREW {error.Message}"); throw; }
++        }
+     }
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs b/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs
+index 435b3720..09011245 100644
+--- a/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs
++++ b/CrestCore/src/CrestCore/Application/Storage/SqliteConnection.cs
+@@ -52,6 +52,15 @@ internal sealed partial class SqliteConnection : IDisposable {
+ 
+     #region Actions - Statements
+ 
++    internal static void Note(string line) {
++        lock (typeof(SqliteConnection)) File.AppendAllText(Path.Combine(Path.GetTempPath(), "crest-tidy.txt"), $"{DateTime.UtcNow:HH:mm:ss.fff} {line}\n");
++    }
++    public string Checkpoint() => Query("PRAGMA wal_checkpoint(TRUNCATE)", statement => {
++        int step = Sqlite.sqlite3_step(statement);
++        if (step != Sqlite.Row) throw Failure(Sqlite.sqlite3_extended_errcode(handle));
++        return $"busy {Sqlite.ColumnText(statement, 0)} log {Sqlite.ColumnText(statement, 1)} done {Sqlite.ColumnText(statement, 2)}";
++    });
++
+     public void Execute(string sql) {
+         int result = Sqlite.sqlite3_exec(handle, sql, 0, 0, 0);
+         if (result != Sqlite.Ok) throw Failure(result);
+diff --git a/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs b/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs
+index 587f81fe..0c002d95 100644
+--- a/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs
++++ b/CrestCore/tests/CrestCore.Tests/Storage/LibraryTests.cs
+@@ -206,7 +206,10 @@ public sealed class LibraryTests {
+             app.StoredSync!.Flush();
+         }
+ 
+-        Assert.True(SpinWait.SpinUntil(() => !LibraryFile.All.Any(Holds), TimeSpan.FromSeconds(30)));
++        SqliteConnection.Note("REMOVED " + syncs + " " + directory.Path);
++        bool gone = SpinWait.SpinUntil(() => !LibraryFile.All.Any(Holds), TimeSpan.FromSeconds(30));
++        SqliteConnection.Note("GONE " + gone + " " + string.Join(" ", LibraryFile.All.Where(Holds).Select(x => x.FileName)) + " " + string.Join(" ", new DirectoryInfo(Path.Combine(directory.Path, "Library")).GetFiles().Select(x => x.Name + ":" + x.Length)));
++        Assert.True(gone);
+ 
+         bool Holds(LibraryFile file) => new[] { "", SessionStorage.WalSuffix }.Select(suffix => directory.InLibrary(file) + suffix).Where(File.Exists).Any(path => {
+             using var stored = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
