@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "content-rules-memory",
-    "development": "library-files-tidied",
+    "development": "mac-address-first-click",
     "nightly": "reopened-tabs-no-visits"
   }
 }
