@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "typing-with-many-saved-tabs",
-    "development": "mac-first-click-macos-15",
+    "development": "shortcuts-with-extensions",
     "nightly": "desktop-interface-lint-tooling-minimatch-11-0-31"
   }
 }
