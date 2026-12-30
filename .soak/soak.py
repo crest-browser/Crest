@@ -49,6 +49,13 @@ def soak(app):
             shot("left-" + app.name); app.front()
             for i in range(12): tool("key", 13, "cmd"); time.sleep(.7)
             read(app, "12 closed", 12, 30); ok = True
+        elif part == "many":  # the same number of loaded tabs in every version, then what a restart brings back
+            n = int(E("MANY", "60"))
+            for i in range(n):
+                app.go(f"127.0.0.1:8123/a/{i % 10}?n{i}"); time.sleep(1)
+                if (i + 1) % 20 == 0: read(app, "many", i + 1)
+            detail(app, "many"); shot("many-" + app.name); before = seen(); app.stop(); app.start(); app.front()
+            read(app, "restarted, 10 s", 0, 8); read(app, "restarted, 30 s", 0, 20); read(app, "restarted, 90 s", seen() - before, 60); shot("restarted-" + app.name); detail(app, "restarted"); ok = True
         if not ok: break
     shot("end-" + app.name)
     if sh("ps", "-p", str(app.pid), "-o", "pid="):
