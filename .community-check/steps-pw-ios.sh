@@ -9,5 +9,5 @@ for i in 1 2 3 4; do ./ax "$sim" state >/dev/null; sleep 4; click Open && break;
 # Crest offers passwords in tabs, so the page moves out of its Quick Window first.
 if [ $kind = iPhone ]; then tap 214 813 9; else tap 610 1016 9; fi; see 2-tab
 tap $mid 6; see 3-keyboard; click "Use Strong Password"; sleep 2; see 4-offer
-for n in 1 2 3; do click "Another Password" 2; see 5-another-$n; done
-click "Random with Symbols"; sleep 3; see 6-filled; sed "s/^SAY/SAY $kind/" web.log | grep "pw1"
+if [ $kind = iPhone ]; then again="366 202"; row="150 196"; else again="594 772"; row="388 772"; fi
+for n in 1 2 3; do tap $again 3; see 5-another-$n; done; tap $row 4; see 6-filled; sed "s/^SAY/SAY $kind/" web.log | grep "pw1"
