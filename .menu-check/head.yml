@@ -2,33 +2,34 @@ name: macOS 15 smoke
 on:
   workflow_dispatch:
     inputs:
-      build_run:
-        description: The run whose built apps to use, or empty to build them
-        default: ""
-      only:
-        description: mac, ios, both, unit, windows or upgrade
-        default: both
+      old:
+        description: The older published build's tag
+        default: development-0.14.118-2026-12-30-2176-r1176.1
+      new:
+        description: The newer published build's tag
+        default: development-0.14.124-2026-12-30-2182-r1182.1
 permissions:
   contents: read
-  actions: read
 jobs:
-  ios:
-    name: ios check ${{ matrix.version }}
+  compare:
+    name: ${{ matrix.part }} ${{ matrix.engine }} ${{ matrix.build }}
     runs-on: blacksmith-6vcpu-macos-26
     continue-on-error: true
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 3
       matrix:
-        version: [after]
+        build: [old, new]
+        engine: [chromium, webkit]
+        part: [menus, questions]
     env:
-      VERSION: ${{ matrix.version }}
+      TAG: ${{ inputs[matrix.build] }}
+      ENGINE: ${{ matrix.engine }}
+      PART: ${{ matrix.part }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "ios-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .menu-check/ios.sh
-        timeout-minutes: 35
+      - run: bash .menu-check/compare.sh
+        timeout-minutes: 30
