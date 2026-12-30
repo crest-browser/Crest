@@ -8,7 +8,7 @@ for t in ax ocr pointer; do swiftc -O -o $t "$here/$t.swift" || exit 1; done
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
 python3 "$here/server.py" > web.log 2>&1 &
 id="$(defaults read "$app/Contents/Info" CFBundleIdentifier)"; X=40; Y=40; WW=1360; HH=860; bad=0
-defaults write "$id.isolated.place" crest.onboarding.completed -bool YES
+defaults write com.pauldavis.crest.isolated.place crest.onboarding.completed -bool YES
 open -n --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=place --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args "--user-data-dir=$PWD/profile" --no-first-run --no-default-browser-check --use-mock-keychain -ApplePersistenceIgnoreState YES; sleep 20
 pid=$(pgrep -f "$app/Contents/MacOS/" | head -1); echo "=== $VERSION pid $pid id $id"
 se() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
@@ -35,5 +35,5 @@ for n in 1 2 3; do
   layout "Top Bar"; echo "--- notes of going back to Top Bar $n"; notes 60; ask "top-back-$n" top; notes 1 >/dev/null
   [ $n = 3 ] || { edit 2; ask "bottom-custom-$n" bottom; notes 1 > /dev/null; }
 done
-layout "Icons"; layout "Top Bar"; ask top-after-icons top
+layout "Bottom Bar"; layout "Top Bar"; ask top-after-plain-again top; layout "Icons"; layout "Top Bar"; ask top-after-icons top; echo "--- notes of the end"; notes 60
 ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i crest; kill $pid; [ $bad = 0 ] && echo "ALL PASS $VERSION" || echo "FAIL $VERSION: $bad wrong"
