@@ -1,0 +1,2081 @@
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Choices/PageLinkToSpaceChoice.cs b/CrestCore/src/CrestCore/Application/Menus/Choices/PageLinkToSpaceChoice.cs
+index c5480ecb..31be6bd3 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Choices/PageLinkToSpaceChoice.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Choices/PageLinkToSpaceChoice.cs
+@@ -2,13 +2,13 @@ using CrestCore.Application;
+ 
+ namespace CrestCore.Contracts;
+ 
+-/// Another Space chosen from a page's context menu's Open Link in, to open
+-/// the link `LinkUrl` on the page `PageId` in a Quick Window of that Space's,
+-/// which Keep moves into it as a tab.
++/// Another Space chosen from a page's context menu, to open the link `LinkUrl`
++/// on the page `PageId` there: in a Quick Window of that Space's, which Keep
++/// moves into it as a tab, or, where a link's menu opens tabs, in a tab.
+ public sealed record PageLinkToSpaceChoice(Guid PageId, string LinkUrl, Guid SpaceId) : MenuChoice {
+     #region Actions - Menus
+ 
+-    /// The rows of Open Link in: each other Space the link opens in, named and
++    /// The rows of the other Spaces: each other Space the link opens in, named and
+     /// drawn as the Space, with a separator between Spaces that browse with
+     /// different profiles.
+     internal static void AddRows(MenuBuilder spaces, PageContentMenuSubject subject) {
+@@ -24,12 +24,12 @@ public sealed record PageLinkToSpaceChoice(Guid PageId, string LinkUrl, Guid Spa
+ 
+     #region Actions - Choosing
+ 
+-    /// Asks the window to open the link in a Quick Window of the Space, while
+-    /// the page still offers it.
++    /// Opens the link in the Space, while the page still offers it.
+     internal override void Perform(CommandTurn turn) {
+         if (PageContentMenuSubject.Of(turn.App, turn.WindowId, PageId, LinkUrl, selectionText: null) is { } subject
+             && subject.OtherSpaces.Any(run => run.Any(space => space.Id == SpaceId))) {
+-            turn.Request(new OpenQuickWindow(SpaceId, subject.Link));
++            if (subject.OpensLinksInTabs) subject.OpenTab(subject.Link!, SpaceId, turn);
++            else turn.Request(new OpenQuickWindow(SpaceId, subject.Link));
+         }
+     }
+ 
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Queries/PageContentMenu.cs b/CrestCore/src/CrestCore/Application/Menus/Queries/PageContentMenu.cs
+index eae882ab..f385d4cc 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Queries/PageContentMenu.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Queries/PageContentMenu.cs
+@@ -4,11 +4,12 @@ namespace CrestCore.Contracts;
+ 
+ /// Crest's rows in the context menu of the page `PageId` that the window
+ /// `WindowId` shows, opened on the link `LinkUrl` and the selection
+-/// `SelectionText` its engine reported, as the Mac's `BrowserPageContextMenu`
+-/// places them around the engine's own rows. Ahead of them: Open Link in
+-/// Peek, Open Link in Split View, the other Spaces under Open Link in, and
+-/// Search with the Space's engine, or, on a page without a tab, Open Link in
+-/// New Quick Window. After them: spelling in an editable field the engine
++/// `SelectionText` its engine reported, to place around the engine's own rows.
++/// Ahead of them: Open Link in Peek, Open Link in Split View, the other Spaces
++/// under Open Link in, and Search with the Space's engine, or, on a page
++/// without a tab, Open Link in New Quick Window. Where a link's menu opens tabs
++/// (`PageRules.OpensMenuLinksInTabs`), Open in Current Space and the other
++/// Spaces under Open in Other Space take the place of them all. After them: spelling in an editable field the engine
+ /// identifies with `CanCheckSpelling`, then Block Element. The engine's row that opens
+ /// the link in a new tab leads the menu wherever the engine put it, on a page
+ /// with a tab. A page the core doesn't host gets no rows.
+@@ -22,7 +23,9 @@ public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUr
+         var leading = new MenuBuilder()
+             .Add(PageContentMenuAction.Peek.Row(subject))
+             .Add(PageContentMenuAction.SplitView.Row(subject))
+-            .Submenu(MenuLabel.OpenLinkIn, "square.stack.3d.up", spaces => PageLinkToSpaceChoice.AddRows(spaces, subject))
++            .Add(PageContentMenuAction.CurrentSpace.Row(subject))
++            .Submenu(subject.OpensLinksInTabs ? MenuLabel.OpenInOtherSpace : MenuLabel.OpenLinkIn,
++                subject.OpensLinksInTabs ? "square.stack" : "square.stack.3d.up", spaces => PageLinkToSpaceChoice.AddRows(spaces, subject))
+             .Add(PageContentMenuAction.SearchSelection.Row(subject))
+             .Add(PageContentMenuAction.QuickWindow.Row(subject))
+             .Build();
+@@ -34,7 +37,7 @@ public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUr
+         }
+         if (IsMainFrame || !subject.Platform.Pages.RequiresMainFrameForElementPicker)
+             trailing.Add(PageContentMenuAction.BlockElement.Row(subject));
+-        return new(leading.Rows, trailing.Build().Rows, subject.HasTab);
++        return new(leading.Rows, trailing.Build().Rows, subject.HasTab && !subject.OpensLinksInTabs);
+     }
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Application/Menus/Subjects/PageContentMenuSubject.cs b/CrestCore/src/CrestCore/Application/Menus/Subjects/PageContentMenuSubject.cs
+index bac6c1cb..4622d768 100644
+--- a/CrestCore/src/CrestCore/Application/Menus/Subjects/PageContentMenuSubject.cs
++++ b/CrestCore/src/CrestCore/Application/Menus/Subjects/PageContentMenuSubject.cs
+@@ -4,11 +4,10 @@ using CrestCore.Domain;
+ namespace CrestCore.Application;
+ 
+ /// What a page's context menu acts on, read once for one answer or one choice,
+-/// as the Mac's `BrowserPage.contextMenuActions` reads it: the page the menu
+-/// opened on in the window that asked, the web link under the pointer and the
+-/// text selected there, and, while the window shows the page's tab in its
+-/// unlocked Space, that Space, which the menu's link rows open in
+-/// (`BrowserLinkDestinationHost.canOpenLink`).
++/// the page the menu opened on in the window that asked, the web link under
++/// the pointer and the text selected there, and, while the window shows the
++/// page's tab in its unlocked Space, that Space, which the menu's link rows
++/// open in.
+ internal sealed class PageContentMenuSubject {
+     #region Variables
+ 
+@@ -38,6 +37,10 @@ internal sealed class PageContentMenuSubject {
+     /// Whether the page shows in a tab, rather than in a Quick Window or Peek.
+     internal bool HasTab => Page.TabId is not null;
+ 
++    /// Whether the link's rows open it in tabs, of this Space or another,
++    /// rather than beside the page.
++    internal bool OpensLinksInTabs => Platform.Pages.OpensMenuLinksInTabs;
++
+     /// The search for `Selection` with the Space's engine, when its results
+     /// address is one Crest opens from a page; otherwise null.
+     internal SelectionSearchAnswer? Search => Space is { } space && Selection is { } selection
+@@ -51,8 +54,7 @@ internal sealed class PageContentMenuSubject {
+         && space.Allows(new OpenLinkInSplit(space.WorkspaceId, windowId, space.Space.Id, Guid.NewGuid(), tabId,
+             OpenLinkInSplit.ProbeAddress));
+ 
+-    /// The other Spaces the link opens in, each in a Quick Window of its own,
+-    /// in runs that share a group.
++    /// The other Spaces the link opens in, in runs that share a group.
+     internal IReadOnlyList<IReadOnlyList<SpaceState>> OtherSpaces =>
+         Link is not null && Space is { } space ? space.Destinations : [];
+ 
+@@ -67,9 +69,8 @@ internal sealed class PageContentMenuSubject {
+         }
+     }
+ 
+-    /// Whether the element picker can start on the page, as the Mac's
+-    /// `canPickElementToBlock` asks: Crest blocks content, the page's engine
+-    /// blocks it, and the page shows a site on the web.
++    /// Whether the element picker can start on the page: Crest blocks content,
++    /// the page's engine blocks it, and the page shows a site on the web.
+     internal bool CanBlockElement => App.Device.ContentBlockingLevel.BlocksContent
+         && Page.Engine.Supports(EngineCapability.ContentBlocking) && WebAddress(Page.Live.Url) is not null;
+ 
+@@ -88,6 +89,28 @@ internal sealed class PageContentMenuSubject {
+ 
+     #endregion
+ 
++    #region Actions - Opening
++
++    /// Opens `address` in a new tab of the Space `spaceId` that the window
++    /// shows, where the person opens links; in the page's own Space the tab
++    /// goes after the page's.
++    internal void OpenTab(string address, Guid spaceId, CommandTurn turn) =>
++        turn.TryCommit(new OpenTab(Space!.WorkspaceId, WindowId!.Value, spaceId, turn.NextId(),
++            new TabContent(address, View: null, Title: null), TabPlacement.Current,
++            AfterTabId: spaceId == Space.Space.Id ? Page.TabId : null, Shows: true, TabOpening.Link), announces: true);
++
++    /// Opens the link as a new tab in a split with the page's tab. The tab's
++    /// page is one this page opened.
++    internal void OpenSplit(CommandTurn turn) {
++        var tabId = turn.NextId();
++        Page.MenuLinkTab = tabId;
++        if (!turn.TryCommit(new OpenLinkInSplit(Space!.WorkspaceId, WindowId!.Value, Space.Space.Id, tabId, Page.TabId!.Value, Link!),
++            announces: true))
++            Page.MenuLinkTab = null;
++    }
++
++    #endregion
++
+     #region Actions - Reading
+ 
+     /// The menu of the page `pageId` the window `windowId` shows, for the link
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs b/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
+index dbd33e88..d482d3d2 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
+@@ -6,7 +6,9 @@ namespace CrestCore.Contracts;
+ /// a Space of a workspace attached to this device, hosted by an open window.
+ /// `Transient` says how a page with no tab presents. `OpenerPageId` names the
+ /// page that opened this one, when one did: a link the person followed from
+-/// it into a new tab, a Peek or a split. Such a page opens on its opener's
++/// it into a new tab, a Peek or a split. A tab opened from a page's menu
++/// (`PageContentMenuAction.SplitView`) has that page as its opener without
++/// the host naming it. Such a page opens on its opener's
+ /// engine, and a new tab's page remembers the tab its opener's page belongs
+ /// to, which going back from its first entry returns to; any other page opens
+ /// on the engine chosen for the site its tab shows (`ChooseSiteEngine`) when
+@@ -40,7 +42,7 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
+         var space = pages.Hosting(workspace, SpaceId);
+         pages.RequireUnowned(WorkspaceId, WindowId, TabId, moving: null);
+         var tab = space.Tabs.FirstOrDefault(held => held.Id == TabId);
+-        var opener = pages.Opener(OpenerPageId, WorkspaceId, space);
++        var opener = pages.Opener(OpenerPageId ?? pages.TakeMenuOpener(TabId)?.Id, WorkspaceId, space);
+         if (TabId is { } reopening && opener is null) pages.Recall(WorkspaceId, space, reopening);
+         var history = TabId is { } kept && opener is null ? pages.Kept.TakeHistory(WorkspaceId, space, kept) : null;
+         var engine = (history?.History is { Shown: not null, Engine: { } shown } ? pages.Engines.Registered(shown) : null) ?? pages.Opening(space, tab, opener)
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Page.cs b/CrestCore/src/CrestCore/Application/Pages/Page.cs
+index 9e1173fb..dd198c84 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Page.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Page.cs
+@@ -72,6 +72,10 @@ internal sealed class Page {
+     /// not opened it.
+     internal string? MenuLink { get; set; }
+ 
++    /// The tab the person last opened from a link in the page's own menu, while no page shows it. Its page opens as one
++    /// this page opened, so it runs on this page's engine.
++    internal Guid? MenuLinkTab { get; set; }
++
+     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
+     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
+     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Pages.cs b/CrestCore/src/CrestCore/Application/Pages/Pages.cs
+index faa84b68..96db1a0b 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Pages.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Pages.cs
+@@ -188,6 +188,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
+             ? opener
+             : null;
+ 
++    /// The page whose menu the person opened the new tab `tabId` from, which
++    /// opens only that tab's first page, or null when none did.
++    internal Page? TakeMenuOpener(Guid? tabId) {
++        if (tabId is null || open.Values.FirstOrDefault(page => page.MenuLinkTab == tabId) is not { } opener) return null;
++        opener.MenuLinkTab = null;
++        return opener;
++    }
++
+     /// The registered engine chosen for the site `tab` shows, or null when
+     /// none is, or for a page without a tab, which opens before it has an
+     /// address.
+diff --git a/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs b/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs
+index 1cea3b11..9940bad7 100644
+--- a/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs
++++ b/CrestCore/src/CrestCore/Contracts/Devices/DevicePlatform.cs
+@@ -131,6 +131,7 @@ public sealed class DevicePlatform {
+             requiresReaderFacts: false,
+             tracksOfferedWindowHandoffs: false,
+             requiresMainFrameForElementPicker: false,
++            opensMenuLinksInTabs: false,
+             opensInspectorNetworkPanel: true,
+             supportsFullPageCapture: true,
+             supportsFailureCapture: true),
+@@ -259,6 +260,7 @@ public sealed class DevicePlatform {
+             requiresReaderFacts: false,
+             tracksOfferedWindowHandoffs: false,
+             requiresMainFrameForElementPicker: false,
++            opensMenuLinksInTabs: true,
+             opensInspectorNetworkPanel: false,
+             supportsFullPageCapture: false,
+             supportsFailureCapture: false));
+@@ -385,6 +387,7 @@ public sealed class DevicePlatform {
+             requiresReaderFacts: true,
+             tracksOfferedWindowHandoffs: true,
+             requiresMainFrameForElementPicker: true,
++            opensMenuLinksInTabs: false,
+             opensInspectorNetworkPanel: true,
+             supportsFullPageCapture: true,
+             supportsFailureCapture: true),
+diff --git a/CrestCore/src/CrestCore/Contracts/Devices/PageRules.cs b/CrestCore/src/CrestCore/Contracts/Devices/PageRules.cs
+index 34606439..b8ed47ba 100644
+--- a/CrestCore/src/CrestCore/Contracts/Devices/PageRules.cs
++++ b/CrestCore/src/CrestCore/Contracts/Devices/PageRules.cs
+@@ -34,6 +34,11 @@ internal sealed class PageRules {
+     /// Whether an element picker opened from a context menu can reach only the main frame.
+     internal bool RequiresMainFrameForElementPicker { get; }
+ 
++    /// Whether a page's link menu opens the link in a tab of the Space the
++    /// person picks, as a touch device without Quick Windows does, rather than
++    /// in Peek, a split or another Space's Quick Window.
++    internal bool OpensMenuLinksInTabs { get; }
++
+     /// Whether the inspector can open directly on its Network panel.
+     internal bool OpensInspectorNetworkPanel { get; }
+ 
+@@ -57,6 +62,7 @@ internal sealed class PageRules {
+         bool requiresReaderFacts,
+         bool tracksOfferedWindowHandoffs,
+         bool requiresMainFrameForElementPicker,
++        bool opensMenuLinksInTabs,
+         bool opensInspectorNetworkPanel,
+         bool supportsFullPageCapture,
+         bool supportsFailureCapture) {
+@@ -68,6 +74,7 @@ internal sealed class PageRules {
+         RequiresReaderFacts = requiresReaderFacts;
+         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
+         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
++        OpensMenuLinksInTabs = opensMenuLinksInTabs;
+         OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
+         SupportsFullPageCapture = supportsFullPageCapture;
+         SupportsFailureCapture = supportsFailureCapture;
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs b/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
+index a87ba35f..9cec5147 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/MenuLabel.cs
+@@ -191,10 +191,12 @@ public sealed class MenuLabel {
+     public static readonly MenuLabel TranslatePage = new(name: "translatePage", text: "Translate Page");
+     public static readonly MenuLabel OpenPageIn = new(name: "openPageIn", text: "Open Page in %@");
+ 
+-    // A page's context menu (BrowserPageContextMenuAction, BrowserPageContextMenu).
++    // A page's context menu.
+     public static readonly MenuLabel OpenLinkInPeek = new(name: "openLinkInPeek", text: "Open Link in Peek");
+     public static readonly MenuLabel OpenLinkInSplitView = new(name: "openLinkInSplitView", text: "Open Link in Split View");
+     public static readonly MenuLabel OpenLinkIn = new(name: "openLinkIn", text: "Open Link in");
++    public static readonly MenuLabel OpenInCurrentSpace = new(name: "openInCurrentSpace", text: "Open in Current Space");
++    public static readonly MenuLabel OpenInOtherSpace = new(name: "openInOtherSpace", text: "Open in Other Space");
+     public static readonly MenuLabel OpenLinkInNewQuickWindow = new(
+         name: "openLinkInNewQuickWindow",
+         text: "Open Link in New Quick Window");
+@@ -315,7 +317,8 @@ public sealed class MenuLabel {
+         Select, SelectTabs, Save, Group, Move, Archive, More,
+         ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
+         StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize,
+-        EditUrl, CloseSidePanel
++        EditUrl, CloseSidePanel,
++        OpenInCurrentSpace, OpenInOtherSpace
+     ];
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Contracts/Menus/PageContentMenuAction.cs b/CrestCore/src/CrestCore/Contracts/Menus/PageContentMenuAction.cs
+index fe585b71..8d6c6638 100644
+--- a/CrestCore/src/CrestCore/Contracts/Menus/PageContentMenuAction.cs
++++ b/CrestCore/src/CrestCore/Contracts/Menus/PageContentMenuAction.cs
+@@ -2,10 +2,10 @@ using CrestCore.Application;
+ 
+ namespace CrestCore.Contracts;
+ 
+-/// A row Crest puts in a page's context menu around its engine's own, as the
+-/// Mac's `BrowserPageContextMenuAction` lists them: opening the link under the
+-/// pointer in Peek, in a split with the page's tab or, from a page without a
+-/// tab, in a Quick Window; searching for the selected text with the Space's
++/// A row Crest puts in a page's context menu around its engine's own: opening
++/// the link under the pointer in Peek, in a split with the page's tab or, from
++/// a page without a tab, in a Quick Window, or, where a link's menu opens tabs,
++/// in one of the page's Space; searching for the selected text with the Space's
+ /// engine; and, after the engine's rows, blocking the element. Each is offered
+ /// only while it can run, never dimmed. `All` is append-only, since a row
+ /// travels as its index.
+@@ -14,22 +14,22 @@ public sealed class PageContentMenuAction {
+ 
+     public static readonly PageContentMenuAction Peek = new(name: "peek", symbol: "rectangle.on.rectangle", isTrailing: false,
+         title: _ => MenuLabel.OpenLinkInPeek.Plain(),
+-        offers: subject => subject.Link is not null && subject.Space is not null,
++        offers: subject => subject.Link is not null && subject.Space is not null && !subject.OpensLinksInTabs,
+         perform: (subject, turn) => turn.Request(new OpenLinkInPeek(subject.Page.Id, subject.Link!)));
+ 
+     /// Opens the link as a new tab in a split with the page's tab, while the
+     /// session would take it.
+     public static readonly PageContentMenuAction SplitView = new(name: "splitView", symbol: "rectangle.split.2x1",
+-        isTrailing: false, title: _ => MenuLabel.OpenLinkInSplitView.Plain(), offers: subject => subject.CanSplit,
+-        perform: (subject, turn) => turn.TryCommit(new OpenLinkInSplit(subject.Space!.WorkspaceId, subject.WindowId!.Value,
+-            subject.Space.Space.Id, turn.App.Ids.Next(), subject.Page.TabId!.Value, subject.Link!), announces: true));
++        isTrailing: false, title: _ => MenuLabel.OpenLinkInSplitView.Plain(),
++        offers: subject => subject.CanSplit && !subject.OpensLinksInTabs,
++        perform: (subject, turn) => subject.OpenSplit(turn));
+ 
+     /// Opens the link in a Quick Window of its own, in the page's Space, from
+     /// a page without a tab, as a Quick Window or Peek shows, whose new-tab
+     /// rows have no tab to open after.
+     public static readonly PageContentMenuAction QuickWindow = new(name: "quickWindow", symbol: "macwindow.badge.plus",
+         isTrailing: false, title: _ => MenuLabel.OpenLinkInNewQuickWindow.Plain(),
+-        offers: subject => subject.Link is not null && !subject.HasTab,
++        offers: subject => subject.Link is not null && !subject.HasTab && !subject.OpensLinksInTabs,
+         perform: (subject, turn) => turn.Request(new OpenQuickWindow(subject.Page.SpaceId, subject.Link)));
+ 
+     /// Searches for the selected text with the Space's engine, in a new tab
+@@ -37,14 +37,12 @@ public sealed class PageContentMenuAction {
+     public static readonly PageContentMenuAction SearchSelection = new(name: "searchSelection", symbol: "magnifyingglass",
+         isTrailing: false, title: subject => MenuLabel.SearchWith.WithName(subject.Search!.EngineTitle),
+         offers: subject => subject.Search is not null,
+-        perform: (subject, turn) => turn.TryCommit(new OpenTab(subject.Space!.WorkspaceId, subject.WindowId!.Value,
+-            subject.Space.Space.Id, turn.App.Ids.Next(), new TabContent(subject.Search!.Url, View: null, Title: null),
+-            TabPlacement.Current, AfterTabId: subject.Page.TabId, Shows: true, TabOpening.Link), announces: true));
++        perform: (subject, turn) => subject.OpenTab(subject.Search!.Url!, subject.Space!.Space.Id, turn));
+ 
+     /// Starts the element picker on what the person right-clicked, to block
+     /// it on the page's site from now on.
+     public static readonly PageContentMenuAction BlockElement = new(name: "blockElement", symbol: "eye.slash", isTrailing: true,
+-        title: _ => MenuLabel.BlockElement.Plain(), offers: subject => subject.HasTab && subject.CanBlockElement,
++        title: _ => MenuLabel.BlockElement.Plain(), offers: subject => subject.HasTab && subject.CanBlockElement && !subject.OpensLinksInTabs,
+         perform: (subject, turn) => turn.Request(new StartElementBlocking(subject.Page.Id, FromContextMenu: true)));
+ 
+     /// Switches the device's continuous spelling preference for the next launch.
+@@ -58,8 +56,15 @@ public sealed class PageContentMenuAction {
+         },
+         isChecked: subject => subject.SpellingPreferenceOwner is { } owner && owner.Preferences(owner.Current).ChecksSpelling);
+ 
++    /// Opens the link in a tab of the page's Space, whose crest the row wears.
++    public static readonly PageContentMenuAction CurrentSpace = new(name: "currentSpace", symbol: "square.stack",
++        isTrailing: false, title: _ => MenuLabel.OpenInCurrentSpace.Plain(),
++        offers: subject => subject.Link is not null && subject.Space is not null && subject.OpensLinksInTabs,
++        perform: (subject, turn) => subject.OpenTab(subject.Link!, subject.Space!.Space.Id, turn),
++        icon: subject => subject.Space!.Space.MenuIcon);
++
+     public static IReadOnlyList<PageContentMenuAction> All { get; } = [
+-        Peek, SplitView, QuickWindow, SearchSelection, BlockElement, CheckSpelling
++        Peek, SplitView, QuickWindow, SearchSelection, BlockElement, CheckSpelling, CurrentSpace
+     ];
+ 
+     #endregion
+@@ -82,6 +87,9 @@ public sealed class PageContentMenuAction {
+     /// Whether the menu holds the row.
+     private readonly Func<PageContentMenuSubject, bool> offers;
+ 
++    /// The icon beside the row, where it isn't `Symbol`.
++    private readonly Func<PageContentMenuSubject, MenuIcon>? icon;
++
+     /// The checked state for actions that show an on-or-off choice.
+     private readonly Func<PageContentMenuSubject, bool>? isChecked;
+ 
+@@ -94,13 +102,14 @@ public sealed class PageContentMenuAction {
+ 
+     private PageContentMenuAction(string name, string symbol, bool isTrailing, Func<PageContentMenuSubject, MenuTitle> title,
+         Func<PageContentMenuSubject, bool> offers, Action<PageContentMenuSubject, CommandTurn> perform,
+-        Func<PageContentMenuSubject, bool>? isChecked = null) {
++        Func<PageContentMenuSubject, bool>? isChecked = null, Func<PageContentMenuSubject, MenuIcon>? icon = null) {
+         Name = name;
+         Symbol = symbol;
+         IsTrailing = isTrailing;
+         this.title = title;
+         this.offers = offers;
+         this.isChecked = isChecked;
++        this.icon = icon;
+         this.perform = perform;
+     }
+ 
+@@ -118,9 +127,9 @@ public sealed class PageContentMenuAction {
+     internal MenuRow? Row(PageContentMenuSubject subject) {
+         if (!offers(subject)) return null;
+         var name = title(subject);
+-        var icon = new SymbolMenuIcon(Symbol);
++        var drawn = icon?.Invoke(subject) ?? new SymbolMenuIcon(Symbol);
+         var choice = new PageContentMenuChoice(subject.Page.Id, subject.Link, subject.Selection, this);
+-        return isChecked is null ? new MenuActionRow(name, icon, choice) : new MenuToggleRow(name, icon, choice, isChecked(subject));
++        return isChecked is null ? new MenuActionRow(name, drawn, choice) : new MenuToggleRow(name, drawn, choice, isChecked(subject));
+     }
+ 
+     /// Does what choosing the row asks, while the page still offers it for
+diff --git a/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs b/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs
+index 3109f6aa..a8fa8892 100644
+--- a/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs
++++ b/CrestCore/tests/CrestCore.Tests/Menus/MenuTests.cs
+@@ -1270,6 +1270,51 @@ public sealed class MenuTests {
+         }
+     }
+ 
++    /// A held link's menu on a touch device opens it in tabs: one of the
++    /// page's Space after the page's own tab, or one the window shows in
++    /// another Space. It offers nothing that opens beside the page, and nothing
++    /// on a page the window doesn't show.
++    [Fact]
++    public void PageContentMenuOpensTabsWhereALinksMenuDoes() {
++        const string link = "https://linked.example/path";
++        using var phone = MenuFixture.Build(DevicePlatform.Mobile);
++        phone.Device.Send(new ShowTab(phone.Window, phone.Space, phone.Shown));
++        var query = new PageContentMenu(phone.Window, phone.Page, link, "crest", IsMainFrame: true);
++        var answer = phone.Device.Query(query with { SelectionText = null });
++        var current = new PageContentMenuChoice(phone.Page, link, null, PageContentMenuAction.CurrentSpace);
++        var other = new PageLinkToSpaceChoice(phone.Page, link, phone.OtherSpace);
++        Assert.Equal([current, other], Choosable(answer.Leading).Select(row => row.Choice));
++        Assert.Equal(MenuLabel.OpenInOtherSpace.Plain(), Assert.IsType<MenuSubmenuRow>(answer.Leading[1]).Title);
++        Assert.Empty(answer.Trailing);
++        Assert.False(answer.LeadsWithNewTab);
++
++        IReadOnlyList<TabState> Opened(Guid space) => [
++            .. phone.Device.Authority.Current.Space(space)!.Tabs.Where(tab => tab.Url == link)
++        ];
++        phone.Choose(current);
++        Assert.Single(Opened(phone.Space));
++        Assert.Empty(phone.Choose(other));
++        phone.Device.Send(new ShowTab(phone.Window, phone.Space, phone.Shown));
++        phone.Choose(other);
++        Assert.Single(Opened(phone.OtherSpace));
++    }
++
++    /// The page of a tab opened beside another from a link's menu runs on the
++    /// engine of the page the link was on, though the link's site has another
++    /// engine chosen for it, without the host naming that page.
++    [Fact]
++    public void ALinkOpenedInASplitFromAPagesMenuStaysOnThePagesEngine() {
++        const string link = "https://linked.example/path";
++        using var mac = MenuFixture.Build();
++        mac.Device.Register(EngineKind.Chromium);
++        mac.Device.Send(new ChooseSiteEngine(mac.Space, new("https", "linked.example", 443), EngineKind.Chromium));
++        mac.Device.Send(new ShowTab(mac.Window, mac.Space, mac.Shown));
++        mac.Choose(new PageContentMenuChoice(mac.Page, link, null, PageContentMenuAction.SplitView));
++        var tab = mac.Device.Authority.Current.Space(mac.Space)!.Tabs.Single(held => held.Url == link).Id;
++        var opened = mac.Device.Send(new OpenPage(Guid.NewGuid(), mac.Workspace, mac.Space, tab, mac.Window));
++        Assert.Equal(EngineKind.WebKit, Assert.Single(opened.OfType<PageOpened>()).Page.Engine);
++    }
++
+     /// A platform without a menu bar gets the Mac's menu bar folded into one
+     /// menu: the application's rows first, ending with Quit Crest, which asks
+     /// the window to quit, then each menu of commands as a
+diff --git a/CrestEngines/Chromium/Apple/ChromiumNativePage.swift b/CrestEngines/Chromium/Apple/ChromiumNativePage.swift
+index 7cc4a19a..25378205 100644
+--- a/CrestEngines/Chromium/Apple/ChromiumNativePage.swift
++++ b/CrestEngines/Chromium/Apple/ChromiumNativePage.swift
+@@ -459,12 +459,11 @@
+         /// menu for this page, led by the engine's row that opens the link in
+         /// a new tab, the first of its rows for a link.
+         func addMenuItems(to menu: NSMenu, link: URL?, selection: String?) {
+-            guard !disposed, let pageHost else { return }
++            guard !disposed, let pageHost, let answer = pageHost.contentMenu(link: link, selection: selection)
++            else { return }
+             let newTab = link == nil ? nil : menu.items.first { !$0.isSeparatorItem }
+-            BrowserPageContextMenu(
+-                actions: pageHost.contextMenuActions(linkURL: link, selectionText: selection), host: pageHost,
+-                view: surface
+-            ).insert(into: menu, leading: newTab, opening: link)
++            BrowserPageContextMenu(answer: answer, page: pageHost, view: surface)
++                .insert(into: menu, leading: newTab, opening: link)
+         }
+ 
+         /// Starts Crest's own drag of the link to `url` out of the page; false
+diff --git a/CrestMac/App/BrowserMacApplication.swift b/CrestMac/App/BrowserMacApplication.swift
+index d473d4df..dd86d6e8 100644
+--- a/CrestMac/App/BrowserMacApplication.swift
++++ b/CrestMac/App/BrowserMacApplication.swift
+@@ -233,8 +233,6 @@ final class BrowserMacApplication {
+             openModifiedLink: { url, spaceID, selecting in
+                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
+             },
+-            splitLinkHost: browser.splitLinkHost,
+-            linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
+             activateHostedNotificationSource: { spaceID, tabID in
+                 browser.selectSpace(spaceID)
+                 browser.selectTab(tabID)
+@@ -248,9 +246,7 @@ final class BrowserMacApplication {
+             openModifiedLink: { url, spaceID, selecting in
+                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
+             },
+-            transientBrowsing: privateTransientBrowsing,
+-            splitLinkHost: privateBrowser.splitLinkHost,
+-            linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess)
++            transientBrowsing: privateTransientBrowsing
+         )
+         browser.tabCopying = pages
+         privateBrowser.tabCopying = privatePages
+diff --git a/CrestMac/App/Services/BrowserMacWindowCoordinator.swift b/CrestMac/App/Services/BrowserMacWindowCoordinator.swift
+index e4287c3d..1e9954b8 100644
+--- a/CrestMac/App/Services/BrowserMacWindowCoordinator.swift
++++ b/CrestMac/App/Services/BrowserMacWindowCoordinator.swift
+@@ -111,7 +111,7 @@ final class BrowserMacWindowCoordinator {
+         let transient = BrowserTransientBrowsingCoordinator()
+         let windowPages = pages.makeWindowPool(
+             browser: windowBrowser, sharesRuntimes: request.kind == .normal,
+-            transientBrowsing: transient, spaceAccess: spaceAccess)
++            transientBrowsing: transient)
+         let model = BrowserMacWindowModel(
+             request: request, browser: windowBrowser, pages: windowPages,
+             transientBrowsing: transient, windowState: state)
+diff --git a/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift b/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift
+index 335bdc18..ab695dbd 100644
+--- a/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift
++++ b/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift
+@@ -1,7 +1,8 @@
+ import AppKit
+ 
+ /// An AppKit menu of rows the core answered, for a view that opens its menu
+-/// itself. It is made as it opens and hands the chosen row to `choose`.
++/// itself, or the items alone for a menu something else builds. It is made as
++/// it opens and hands the chosen row to `choose`.
+ @MainActor
+ struct CoreAppKitMenu {
+     // MARK: - Variables
+@@ -9,6 +10,8 @@ struct CoreAppKitMenu {
+     let rows: [MenuRow]
+     /// The keys an item shows, where they aren't the row's own.
+     var keys: ((MenuActionRow) -> BrowserShortcut?)?
++    /// The Space a choice leads to, whose own identity also draws its lock.
++    var space: (MenuChoice) -> BrowserSpaceIdentity? = { _ in nil }
+     let choose: (MenuChoice) -> Void
+ 
+     // MARK: - Actions - Making
+@@ -16,10 +19,12 @@ struct CoreAppKitMenu {
+     func make() -> NSMenu {
+         let menu = NSMenu()
+         menu.autoenablesItems = false
+-        for row in rows { menu.addItem(item(for: row)) }
++        for item in items() { menu.addItem(item) }
+         return menu
+     }
+ 
++    func items() -> [NSMenuItem] { rows.map(item(for:)) }
++
+     private func item(for row: MenuRow) -> NSMenuItem {
+         switch row {
+         case .menuActionRow(let value): action(value)
+@@ -36,7 +41,7 @@ struct CoreAppKitMenu {
+         item.isEnabled = row.isEnabled
+         item.toolTip = row.hint
+         item.setKeys(keys.map { $0(row) } ?? row.keys.flatMap(BrowserShortcut.init(boundKeys:)))
+-        item.show(symbol: row.icon.symbol)
++        item.show(row.icon.image(of: space(row.choice), titled: row.title))
+         return item
+     }
+ 
+@@ -51,7 +56,7 @@ struct CoreAppKitMenu {
+         let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
+         item.isEnabled = row.isEnabled
+         item.show(symbol: row.icon.symbol)
+-        item.submenu = CoreAppKitMenu(rows: row.items, keys: keys, choose: choose).make()
++        item.submenu = CoreAppKitMenu(rows: row.items, keys: keys, space: space, choose: choose).make()
+         return item
+     }
+ 
+@@ -93,6 +98,17 @@ private final class CoreAppKitMenuItem: NSMenuItem {
+ }
+ 
+ extension MenuIcon {
++    /// What an AppKit menu shows for the icon beside `title`: the crest of
++    /// `space`, or else the one the icon describes, and any other icon's symbol.
++    @MainActor
++    fileprivate func image(of space: BrowserSpaceIdentity?, titled title: String) -> NSImage? {
++        guard case .spaceCrestMenuIcon(let crest) = self else {
++            return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
++        }
++        return BrowserSpaceSymbolArtworkRenderer.shared.menuImage(
++            for: space ?? BrowserSpaceIdentity(crest: crest, name: title))
++    }
++
+     /// The SF Symbol an AppKit menu shows for the icon.
+     fileprivate var symbol: String {
+         switch self {
+diff --git a/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift b/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
+index 89fba4bc..0435a1f1 100644
+--- a/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
++++ b/CrestMac/Features/Commands/Services/BrowserMacActionPerformer.swift
+@@ -71,13 +71,20 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
+ 
+     func openQuickWindow(_ value: OpenQuickWindow) {
+         guard let space = value.spaceID.flatMap { browser.spaceModel($0) } ?? browser.shownSpace else { return }
+-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
++        openQuickWindow(value, in: BrowserSpaceRuntimeAssignment(space: space), handingBackTo: sourceWindowID)
++    }
++
++    /// Opens a Quick Window in `assignment` on the link `value` names, or an
++    /// empty one, which hands its page back to the window `targetWindowID`.
++    final func openQuickWindow(
++        _ value: OpenQuickWindow, in assignment: BrowserSpaceRuntimeAssignment, handingBackTo targetWindowID: UUID?
++    ) {
+         guard let url = value.initialURL.flatMap(URL.init(string:)), ExternalWebLink.accepts(url) else {
+-            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: sourceWindowID))
++            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: targetWindowID))
+             return
+         }
+         windows?.openQuickWindow(
+-            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: sourceWindowID))
++            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: targetWindowID))
+     }
+ 
+     func openPrivateWindow(_ value: OpenPrivateWindow) {
+diff --git a/CrestMac/Features/Commands/Services/BrowserMacQuickWindowActionPerformer.swift b/CrestMac/Features/Commands/Services/BrowserMacQuickWindowActionPerformer.swift
+index 0ffe6176..9fe5170a 100644
+--- a/CrestMac/Features/Commands/Services/BrowserMacQuickWindowActionPerformer.swift
++++ b/CrestMac/Features/Commands/Services/BrowserMacQuickWindowActionPerformer.swift
+@@ -34,11 +34,11 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
+ 
+     // MARK: - Actions - Windows
+ 
+-    /// An empty Quick Window opens in this one's Space and hands its page to
++    /// Another Quick Window opens in this one's Space and hands its page to
+     /// the same browser window, with a page here or without.
+     override func openQuickWindow(_ value: OpenQuickWindow) {
+         let request = model.presentedRequest
+-        windows?.openQuickWindow(.empty(spaceAssignment: request.assignment, targetWindowID: request.targetWindowID))
++        openQuickWindow(value, in: request.assignment, handingBackTo: request.targetWindowID)
+     }
+ 
+     /// Opens the palette from the window's address field, which has an address
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift b/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift
+index 28e773e4..aa006c27 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserPage+EngineLinks.swift
+@@ -1,43 +1,7 @@
+ import AppKit
+ 
+-/// Link destinations for an engine that asks the core about its links itself
+-/// and runs its own link menu and drags. They run the same shared commands the
+-/// WebKit menu and navigation delegate use.
++/// Link destinations for an engine that asks the core about its links itself.
+ extension BrowserPage {
+-    /// Opens `url` as a new card beside the tab this page presents.
+-    func openLinkInSplitView(_ url: URL) {
+-        guard let context = linkNavigationContext,
+-            ExternalWebLink.accepts(url)
+-        else { return }
+-        _ = splitLinkHost.openLink(url, context.tabID, context.assignment)
+-    }
+-
+-    /// Opens `url` in a Quick Window over this page's window, in the session
+-    /// of `space`, whose crest and color the Quick Window wears. Keep moves it
+-    /// into that Space as a tab.
+-    @discardableResult
+-    func openInQuickWindow(_ url: URL, in space: SpaceModel) -> Bool {
+-        guard ExternalWebLink.accepts(url), let pool = windowRouting?.pool, let present = pool.popupWindowPresenter
+-        else { return false }
+-        present(
+-            BrowserQuickWindowRequest(
+-                url: url, spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: pool.windowID))
+-        return true
+-    }
+-
+-    /// Opens `url` in a Quick Window of its own over this page's window, in
+-    /// this page's Space, as a person asks from a page without a tab.
+-    @discardableResult
+-    func openInQuickWindow(_ url: URL) -> Bool {
+-        guard ExternalWebLink.accepts(url), let pool = windowRouting?.pool, let present = pool.popupWindowPresenter
+-        else { return false }
+-        present(
+-            BrowserQuickWindowRequest(
+-                url: url, spaceAssignment: BrowserSpaceRuntimeAssignment(spaceID: spaceID, profileID: profileID),
+-                targetWindowID: pool.windowID))
+-        return true
+-    }
+-
+     /// Opens the Peek the core chose for a link the engine kept in the page.
+     /// A page that has no tab to open it from, or is out of its window, drops
+     /// the link its engine staged for the Peek's first load.
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPage.swift b/CrestMac/Infrastructure/Pages/BrowserPage.swift
+index c53841c2..7f1b2c45 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserPage.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserPage.swift
+@@ -291,8 +291,6 @@ final class BrowserPage: NSObject {
+     /// cleared as WebKit builds that menu.
+     @ObservationIgnored var linkContextCapture = BrowserLinkContextCapture()
+     @ObservationIgnored var downloadSourceStore = BrowserDownloadSourceStore()
+-    @ObservationIgnored var splitLinkHost: BrowserSplitLinkHost
+-    @ObservationIgnored var linkDestinationHost: BrowserLinkDestinationHost
+     @ObservationIgnored var mediaSessionCoordinator: BrowserMediaSessionPageCoordinator?
+     @ObservationIgnored private(set) var userActivityHandler: (() -> Void)?
+     /// Whether a window brought the page on screen and the person has not
+@@ -402,8 +400,6 @@ final class BrowserPage: NSObject {
+         openModifiedLink: @escaping (URLRequest, UUID, Bool) -> Void = { _, _, _ in },
+         openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
+         handleLinkDrag: @escaping (BrowserPeekInteractionEvent) -> Void = { _ in },
+-        splitLinkHost: BrowserSplitLinkHost = .unavailable,
+-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
+         opensExternalURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+     ) {
+         let pageInterval = Self.lifecycleSignposter.beginInterval("Initialize Browser Page")
+@@ -437,8 +433,6 @@ final class BrowserPage: NSObject {
+         self.openModifiedLink = openModifiedLink
+         self.openPeek = openPeek
+         self.handleLinkDrag = handleLinkDrag
+-        self.splitLinkHost = splitLinkHost
+-        self.linkDestinationHost = linkDestinationHost
+         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
+             allowsCredentialSaving: allowsCredentialAccess
+                 && isCredentialAccessEnabled,
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPageContextMenu.swift b/CrestMac/Infrastructure/Pages/BrowserPageContextMenu.swift
+new file mode 100644
+index 00000000..f99afe04
+--- /dev/null
++++ b/CrestMac/Infrastructure/Pages/BrowserPageContextMenu.swift
+@@ -0,0 +1,112 @@
++import AppKit
++
++/// The rows the core answered for a page, in the context menu the page's engine
++/// built: link and selection rows ahead of the engine's, led by the engine's
++/// own row that opens the link in a new tab, and rows for the page after them,
++/// with a separator between the groups. A row runs only while the page's view
++/// is still in the window the menu opened in.
++@MainActor
++struct BrowserPageContextMenu {
++    // MARK: - Types
++
++    /// The engine's own row that opens the menu's link in a new tab, which
++    /// Crest's item stands in for. It tells the core which link the person
++    /// picked, so the tab goes where they open links, before the engine runs
++    /// its row, which keeps the link's referrer and opener.
++    @MainActor
++    private final class NewTabRow: NSObject {
++        let link: URL
++        let engineItem: NSMenuItem
++        weak var page: BrowserPage?
++
++        init(opening link: URL, with engineItem: NSMenuItem, page: BrowserPage) {
++            self.link = link
++            self.engineItem = engineItem
++            self.page = page
++        }
++
++        /// The item the menu shows in place of the engine's.
++        func item() -> NSMenuItem {
++            let item = NSMenuItem(
++                title: engineItem.title, action: #selector(run(_:)), keyEquivalent: engineItem.keyEquivalent)
++            item.keyEquivalentModifierMask = engineItem.keyEquivalentModifierMask
++            item.identifier = engineItem.identifier
++            item.show(engineItem.image)
++            item.isEnabled = engineItem.isEnabled
++            item.target = self
++            // The menu item keeps its row alive.
++            item.representedObject = self
++            return item
++        }
++
++        @objc(runNewTabRow:) func run(_ sender: NSMenuItem) {
++            guard let action = engineItem.action else { return }
++            page?.corePage.pickMenuLink(link)
++            NSApp.sendAction(action, to: engineItem.target, from: engineItem)
++        }
++    }
++
++    // MARK: - Variables
++
++    let answer: PageContentMenuAnswer
++    let page: BrowserPage
++    /// The page's view, whose window the menu opened in.
++    let view: NSView
++
++    // MARK: - Actions - Menu
++
++    /// Puts the core's rows around what `menu` holds. `newTab` is the engine's
++    /// own row that opens the link in a new tab, which leads the menu wherever
++    /// the engine put it, and `link` the link it opens, when the page reported
++    /// it.
++    func insert(into menu: NSMenu, leading newTab: NSMenuItem? = nil, opening link: URL? = nil) {
++        var leading = items(for: answer.leading)
++        if answer.leadsWithNewTab, let newTab, menu.index(of: newTab) >= 0 {
++            menu.removeItem(newTab)
++            // An engine's row may come without an icon of its own.
++            if newTab.image == nil { newTab.show(symbol: "plus.square.on.square") }
++            leading.insert(link.map { NewTabRow(opening: $0, with: newTab, page: page).item() } ?? newTab, at: 0)
++        }
++        for (index, item) in leading.enumerated() { menu.insertItem(item, at: index) }
++        if !leading.isEmpty, menu.items.count > leading.count { menu.insertItem(.separator(), at: leading.count) }
++        let trailing = items(for: answer.trailing)
++        if !trailing.isEmpty { menu.addItem(.separator()) }
++        for item in trailing { menu.addItem(item) }
++        removeStraySeparators(from: menu)
++    }
++
++    private func items(for rows: [MenuRow]) -> [NSMenuItem] {
++        let browser = page.host?.browser
++        return CoreAppKitMenu(
++            rows: rows, space: { $0.destinationSpaceID.flatMap { browser?.spaceModel($0)?.identity } },
++            choose: chooser()
++        ).items()
++    }
++
++    /// Hands a row to the core on the main queue's next turn, once the engine's
++    /// menu and the engine code that showed it have returned, while the page's
++    /// view is still in the window the menu opened in.
++    private func chooser() -> (MenuChoice) -> Void {
++        let windowNumber = view.window?.windowNumber
++        return { [weak page, weak view] choice in
++            Task { @MainActor in
++                guard let view, view.window?.windowNumber == windowNumber else { return }
++                page?.choose(choice)
++            }
++        }
++    }
++
++    /// Drops the separators that no longer stand between two groups, as one
++    /// left where a row moved out of a group of its own.
++    private func removeStraySeparators(from menu: NSMenu) {
++        var previousIsSeparator = true
++        for item in menu.items {
++            if item.isSeparatorItem, previousIsSeparator {
++                menu.removeItem(item)
++                continue
++            }
++            previousIsSeparator = item.isSeparatorItem
++        }
++        if let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
++    }
++}
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPageContextMenuAction.swift b/CrestMac/Infrastructure/Pages/BrowserPageContextMenuAction.swift
+deleted file mode 100644
+index 8cd26c5e..00000000
+--- a/CrestMac/Infrastructure/Pages/BrowserPageContextMenuAction.swift
++++ /dev/null
+@@ -1,356 +0,0 @@
+-import AppKit
+-import Foundation
+-
+-/// Crest-owned actions placed around an engine's page menu: link and
+-/// selection rows ahead of it, page rows after it. Engines keep their own
+-/// editing and extension rows; these actions use Crest's Space and tab
+-/// routing after the menu closes. Each row carries what it does to the page,
+-/// given the page's navigation context and the tab it comes from.
+-struct BrowserPageContextMenuAction {
+-    // MARK: - Types
+-
+-    /// Which row this is, with what it does it to.
+-    enum Kind: Equatable {
+-        case search
+-        case peek
+-        case split
+-        case space(UUID)
+-        case quickWindow
+-        case blockElement
+-    }
+-
+-    /// Where a row sits around the engine's rows: ahead of them, in the group
+-    /// of Space destinations that stands where the first of them does, or
+-    /// after them, acting on the page rather than on a link or selection.
+-    enum Placement: Equatable {
+-        case leading
+-        case spaces
+-        case trailing
+-    }
+-
+-    /// Runs the row on the page, answering whether it did. A page without a
+-    /// tab, as a Quick Window or Peek shows, has no navigation context.
+-    typealias Perform =
+-        @MainActor (BrowserPage, BrowserPageNavigationContext?, BrowserTabRuntimeAssignment?) -> Bool
+-
+-    // MARK: - Variables
+-
+-    let kind: Kind
+-    let placement: Placement
+-    let title: String
+-    let symbolName: String
+-    let linkURL: URL?
+-    let selectionText: String?
+-    /// The Space a Space destination opens the link in, whose icon its row
+-    /// shows; nil for every other row.
+-    var space: BrowserSpaceIdentity?
+-    let perform: Perform
+-
+-    // MARK: - Initializers
+-
+-    init(
+-        kind: Kind, placement: Placement = .leading, title: String, symbolName: String, linkURL: URL?,
+-        selectionText: String?, space: BrowserSpaceIdentity? = nil, perform: @escaping Perform
+-    ) {
+-        self.kind = kind
+-        self.placement = placement
+-        self.title = title
+-        self.symbolName = symbolName
+-        self.linkURL = linkURL
+-        self.selectionText = selectionText
+-        self.space = space
+-        self.perform = perform
+-    }
+-
+-    // MARK: - Actions - Rows
+-
+-    /// Opens `linkURL` in a Quick Window in the session of `space`, another
+-    /// Space of the window. Keep moves it into that Space as a tab.
+-    @MainActor static func space(_ space: SpaceModel, opening linkURL: URL) -> BrowserPageContextMenuAction {
+-        let id = space.id
+-        return BrowserPageContextMenuAction(
+-            kind: .space(id), placement: .spaces, title: space.settings.name, symbolName: "square.stack.3d.up",
+-            linkURL: linkURL,
+-            selectionText: nil, space: space.identity
+-        ) { page, _, source in
+-            guard let source,
+-                let space = page.linkDestinationHost.otherSpaces(from: source).first(where: { $0.id == id })
+-            else { return false }
+-            return page.openInQuickWindow(linkURL, in: space)
+-        }
+-    }
+-
+-    /// Opens `linkURL` in a Quick Window of its own, in the page's Space, from
+-    /// a page without a tab, whose new-tab rows have no tab to open after.
+-    static func quickWindow(_ linkURL: URL) -> BrowserPageContextMenuAction {
+-        BrowserPageContextMenuAction(
+-            kind: .quickWindow, title: String(localized: "Open Link in New Quick Window"),
+-            symbolName: "macwindow.badge.plus", linkURL: linkURL, selectionText: nil
+-        ) { page, _, _ in
+-            page.openInQuickWindow(linkURL)
+-        }
+-    }
+-
+-    /// Opens `linkURL` in Peek over the page.
+-    static func peek(_ linkURL: URL) -> BrowserPageContextMenuAction {
+-        BrowserPageContextMenuAction(
+-            kind: .peek, title: String(localized: "Open Link in Peek"), symbolName: "rectangle.on.rectangle",
+-            linkURL: linkURL, selectionText: nil
+-        ) { page, context, _ in
+-            guard let context else { return false }
+-            page.openPeek(
+-                BrowserPeekRequest(
+-                    url: linkURL, sourceTabID: context.tabID, sourceTitle: context.title,
+-                    spaceAssignment: context.assignment))
+-            return true
+-        }
+-    }
+-
+-    /// Opens `linkURL` in a split view beside the page's tab.
+-    static func split(_ linkURL: URL) -> BrowserPageContextMenuAction {
+-        BrowserPageContextMenuAction(
+-            kind: .split, title: String(localized: "Open Link in Split View"), symbolName: "rectangle.split.2x1",
+-            linkURL: linkURL, selectionText: nil
+-        ) { page, _, _ in
+-            page.openLinkInSplitView(linkURL)
+-            return true
+-        }
+-    }
+-
+-    /// Starts the element picker on what the person right-clicked, to block
+-    /// it on the page's site from now on.
+-    static let blockElement = BrowserPageContextMenuAction(
+-        kind: .blockElement, placement: .trailing, title: String(localized: "Block Element"), symbolName: "eye.slash",
+-        linkURL: nil,
+-        selectionText: nil
+-    ) { page, _, _ in
+-        Task { await page.pickElementToBlock(fromContextMenu: true) }
+-        return true
+-    }
+-
+-    /// Searches for `selectionText` with the engine titled `engineTitle`.
+-    static func search(_ selectionText: String, with engineTitle: String) -> BrowserPageContextMenuAction {
+-        BrowserPageContextMenuAction(
+-            kind: .search, title: String(localized: "Search with \(engineTitle)"), symbolName: "magnifyingglass",
+-            linkURL: nil, selectionText: selectionText
+-        ) { page, context, source in
+-            guard let context, let source,
+-                let search = page.linkDestinationHost.selectionSearch(for: selectionText, from: source)
+-            else { return false }
+-            return page.linkDestinationHost.openLink(search.url, from: source, in: context.assignment)
+-        }
+-    }
+-}
+-
+-/// Crest's rows in an engine's context menu for one page, ahead of the
+-/// engine's rows: the engine's own row that opens a link in a new tab, then
+-/// the page's rows in their order, the other Spaces the link opens in grouped
+-/// under one row where the first of them stands, with a separator between
+-/// their groups. A row runs only while the page's view is still in the window
+-/// the menu opened in.
+-@MainActor
+-struct BrowserPageContextMenu {
+-    // MARK: - Types
+-
+-    /// One row's action, which its menu item keeps and runs.
+-    @MainActor
+-    private final class Row: NSObject {
+-        let action: BrowserPageContextMenuAction
+-        weak var host: BrowserPage?
+-        weak var view: NSView?
+-        let windowNumber: Int?
+-
+-        init(_ action: BrowserPageContextMenuAction, host: BrowserPage, view: NSView) {
+-            self.action = action
+-            self.host = host
+-            self.view = view
+-            windowNumber = view.window?.windowNumber
+-        }
+-
+-        /// Runs the row on the main queue's next turn, once the engine's menu
+-        /// and the engine code that showed it have returned, while the page's
+-        /// view is still in the window the menu opened in.
+-        ///
+-        /// The Objective-C name is spelled out: a method named `perform(_:)`
+-        /// makes `#selector` pick NSObject's `performSelector:`, which sends
+-        /// the menu item itself as a selector and raises.
+-        @objc(runContextMenuRow:) func run(_ sender: NSMenuItem) {
+-            Task { @MainActor in
+-                guard let view, view.window?.windowNumber == windowNumber else { return }
+-                host?.performContextMenuAction(action)
+-            }
+-        }
+-    }
+-
+-    /// The engine's own row that opens the menu's link in a new tab, which
+-    /// Crest's item stands in for. It tells the core which link the person
+-    /// picked, so the tab goes where they open links, before the engine runs
+-    /// its row, which keeps the link's referrer and opener.
+-    @MainActor
+-    private final class NewTabRow: NSObject {
+-        let link: URL
+-        let engineItem: NSMenuItem
+-        weak var host: BrowserPage?
+-
+-        init(opening link: URL, with engineItem: NSMenuItem, host: BrowserPage) {
+-            self.link = link
+-            self.engineItem = engineItem
+-            self.host = host
+-        }
+-
+-        /// The item the menu shows in place of the engine's.
+-        func item() -> NSMenuItem {
+-            let item = NSMenuItem(
+-                title: engineItem.title, action: #selector(run(_:)), keyEquivalent: engineItem.keyEquivalent)
+-            item.keyEquivalentModifierMask = engineItem.keyEquivalentModifierMask
+-            item.identifier = engineItem.identifier
+-            item.show(engineItem.image)
+-            item.isEnabled = engineItem.isEnabled
+-            item.target = self
+-            // The menu item keeps its row alive.
+-            item.representedObject = self
+-            return item
+-        }
+-
+-        @objc(runNewTabRow:) func run(_ sender: NSMenuItem) {
+-            guard let action = engineItem.action else { return }
+-            host?.corePage.pickMenuLink(link)
+-            NSApp.sendAction(action, to: engineItem.target, from: engineItem)
+-        }
+-    }
+-
+-    // MARK: - Variables
+-
+-    let actions: [BrowserPageContextMenuAction]
+-    let host: BrowserPage
+-    /// The page's view, whose window the menu opened in.
+-    let view: NSView
+-
+-    // MARK: - Actions - Menu
+-
+-    /// Puts the rows ahead of what `menu` holds, with a separator between,
+-    /// after `newTab`, the engine's own row that opens the link in a new tab
+-    /// of the page's Space, which leads the menu wherever the engine put it.
+-    /// `link` is the link it opens, when the page reported it.
+-    func insert(into menu: NSMenu, leading newTab: NSMenuItem? = nil, opening link: URL? = nil) {
+-        var items: [NSMenuItem] = []
+-        if let newTab, host.opensLinksInCurrentSpace, menu.index(of: newTab) >= 0 {
+-            menu.removeItem(newTab)
+-            // An engine's row may come without an icon of its own.
+-            if newTab.image == nil {
+-                newTab.show(symbol: "plus.square.on.square")
+-            }
+-            items.append(link.map { NewTabRow(opening: $0, with: newTab, host: host).item() } ?? newTab)
+-        }
+-        var spaces: NSMenu?
+-        var previousSpace: BrowserPageContextMenuAction?
+-        for action in actions where action.placement != .trailing {
+-            guard action.placement == .spaces else {
+-                items.append(item(for: action))
+-                continue
+-            }
+-            if spaces == nil {
+-                let group = NSMenuItem(title: String(localized: "Open Link in"), action: nil, keyEquivalent: "")
+-                group.show(symbol: "square.stack.3d.up")
+-                group.submenu = NSMenu()
+-                spaces = group.submenu
+-                items.append(group)
+-            }
+-            // The Spaces of one group browse with one profile; a separator
+-            // stands where the next group begins.
+-            if let previousSpace, action.space?.profileID != previousSpace.space?.profileID {
+-                spaces?.addItem(.separator())
+-            }
+-            spaces?.addItem(item(for: action))
+-            previousSpace = action
+-        }
+-        for (index, item) in items.enumerated() { menu.insertItem(item, at: index) }
+-        if !items.isEmpty, menu.items.count > items.count { menu.insertItem(.separator(), at: items.count) }
+-        let trailing = actions.filter { $0.placement == .trailing }.map(item(for:))
+-        if !trailing.isEmpty, menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
+-        for item in trailing { menu.addItem(item) }
+-        removeStraySeparators(from: menu)
+-    }
+-
+-    /// Drops the separators that no longer stand between two groups, as one
+-    /// left where a row moved out of a group of its own.
+-    private func removeStraySeparators(from menu: NSMenu) {
+-        var previousIsSeparator = true
+-        for item in menu.items {
+-            if item.isSeparatorItem, previousIsSeparator {
+-                menu.removeItem(item)
+-                continue
+-            }
+-            previousIsSeparator = item.isSeparatorItem
+-        }
+-        if let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
+-    }
+-
+-    private func item(for action: BrowserPageContextMenuAction) -> NSMenuItem {
+-        let row = Row(action, host: host, view: view)
+-        let item = NSMenuItem(title: action.title, action: #selector(Row.run(_:)), keyEquivalent: "")
+-        item.target = row
+-        // The menu item keeps its row alive.
+-        item.representedObject = row
+-        item.show(
+-            action.space.flatMap { BrowserSpaceSymbolArtworkRenderer.shared.menuImage(for: $0) }
+-                ?? NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil))
+-        return item
+-    }
+-}
+-
+-/// A page puts Crest's rows in an engine's context menu and runs the one the
+-/// person picks.
+-extension BrowserPage {
+-    func contextMenuActions(linkURL: URL?, selectionText: String?) -> [BrowserPageContextMenuAction] {
+-        guard let context = linkNavigationContext else {
+-            guard let linkURL, ExternalWebLink.accepts(linkURL) else { return [] }
+-            return [.quickWindow(linkURL)]
+-        }
+-        let source = BrowserTabRuntimeAssignment(
+-            tabID: context.tabID, spaceID: context.spaceID,
+-            profileID: context.assignment.profileID)
+-        var actions: [BrowserPageContextMenuAction] = []
+-
+-        if let linkURL, ExternalWebLink.accepts(linkURL),
+-            linkDestinationHost.canOpenLink(from: source)
+-        {
+-            actions.append(.peek(linkURL))
+-            if splitLinkHost.canOpenLink(context.tabID, context.assignment) {
+-                actions.append(.split(linkURL))
+-            }
+-            for space in linkDestinationHost.otherSpaces(from: source) {
+-                actions.append(.space(space, opening: linkURL))
+-            }
+-        }
+-        if let selectionText,
+-            let search = linkDestinationHost.selectionSearch(for: selectionText, from: source)
+-        {
+-            actions.append(.search(selectionText, with: search.engineTitle))
+-        }
+-        if canPickElementToBlock { actions.append(.blockElement) }
+-        return actions
+-    }
+-
+-    /// Whether the page's bridge can start the element picker: Crest blocks,
+-    /// its engine blocks content and it shows a site on the web.
+-    private var canPickElementToBlock: Bool {
+-        cosmeticFilters?.blocksContent == true && pageEngine.registration.supports(.contentBlocking)
+-            && live.displayURL?.webScheme != nil
+-    }
+-
+-    /// Runs a row the menu offered, while the page still offers it for the
+-    /// same link or selection.
+-    @discardableResult
+-    func performContextMenuAction(_ action: BrowserPageContextMenuAction) -> Bool {
+-        guard
+-            contextMenuActions(linkURL: action.linkURL, selectionText: action.selectionText)
+-                .contains(where: { $0.kind == action.kind })
+-        else { return false }
+-        let context = linkNavigationContext
+-        let source = context.map {
+-            BrowserTabRuntimeAssignment(tabID: $0.tabID, spaceID: $0.spaceID, profileID: $0.assignment.profileID)
+-        }
+-        return action.perform(self, context, source)
+-    }
+-}
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPagePool.swift b/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
+index 2ab8df63..6d357e98 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
+@@ -90,8 +90,7 @@ final class BrowserPagePool:
+     @ObservationIgnored let usesEphemeralWebsiteDataStores: Bool
+     @ObservationIgnored private let pageZoomPreferences: BrowserDefaultPageZoomStore
+     @ObservationIgnored private let dialogPresenter: BrowserDialogPresenter
+-    /// Opens a Quick Window over this pool's window: for a window a page asked
+-    /// for, or for a link or page the person opens in another Space's session.
++    /// Opens a Quick Window over this pool's window for a window a page asked for.
+     /// The window's presentation installs it. Without one, such a page has
+     /// nowhere to show and goes.
+     @ObservationIgnored var popupWindowPresenter: ((BrowserQuickWindowRequest) -> Void)?
+@@ -101,8 +100,6 @@ final class BrowserPagePool:
+     /// The Peeks whose pages the window keeps.
+     @ObservationIgnored private var retainedPeeks: [BrowserPeekRequest] = []
+     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
+-    @ObservationIgnored private let splitLinkHost: BrowserSplitLinkHost
+-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
+     @ObservationIgnored private let hostedNotificationCenter: (any BrowserHostedWebNotificationCentering)?
+     @ObservationIgnored let mediaSessionStore: BrowserMediaSessionStore?
+     @ObservationIgnored private let activateHostedNotificationSource: (UUID, UUID) -> Void
+@@ -137,8 +134,6 @@ final class BrowserPagePool:
+         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
+         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
+         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
+-        splitLinkHost: BrowserSplitLinkHost = .unavailable,
+-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
+         activateHostedNotificationSource:
+             @escaping (UUID, UUID) -> Void = { _, _ in }
+     ) {
+@@ -166,8 +161,6 @@ final class BrowserPagePool:
+         contentBlocking = BrowserContentBlockingController(rules: core.engines.webKit?.contentRules)
+         self.openModifiedLink = openModifiedLink
+         self.transientBrowsing = transientBrowsing
+-        self.splitLinkHost = splitLinkHost
+-        self.linkDestinationHost = linkDestinationHost
+         self.activateHostedNotificationSource = activateHostedNotificationSource
+         self.downloadCenter =
+             downloadCenter
+@@ -319,16 +312,13 @@ final class BrowserPagePool:
+             page.host = self
+             page.windowRouting?.pool = self
+             page.downloadCenter = downloadCenter
+-            page.splitLinkHost = pageSplitLinkHost
+-            page.linkDestinationHost = linkDestinationHost
+         }
+     }
+ 
+     func makeWindowPool(
+         browser: BrowserStore,
+         sharesRuntimes: Bool,
+-        transientBrowsing: BrowserTransientBrowsingCoordinator,
+-        spaceAccess: BrowserSpaceAccessController
++        transientBrowsing: BrowserTransientBrowsingCoordinator
+     ) -> BrowserPagePool {
+         let owner = sharesRuntimes ? runtimeStore : BrowserPageRuntimeStore()
+         owner.publishesPageMetadataCentrally = true
+@@ -353,8 +343,6 @@ final class BrowserPagePool:
+                 browser?.openModifiedLink(url, in: spaceID, selecting: selecting)
+             },
+             transientBrowsing: transientBrowsing,
+-            splitLinkHost: browser.splitLinkHost,
+-            linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
+             activateHostedNotificationSource: { [weak browser] spaceID, tabID in
+                 browser?.selectSpace(spaceID)
+                 browser?.selectTab(tabID)
+@@ -487,29 +475,6 @@ final class BrowserPagePool:
+         }
+     }
+ 
+-    /// The split host this pool's pages open links through. The new tab's
+-    /// page opens and loads at once, on the engine of the page the link was
+-    /// followed in.
+-    private var pageSplitLinkHost: BrowserSplitLinkHost {
+-        BrowserSplitLinkHost(
+-            canOpenLink: splitLinkHost.canOpenLink,
+-            openLink: { [weak self] url, tabID, assignment in
+-                self?.openLinkInSplit(url, joining: tabID, matching: assignment)
+-            })
+-    }
+-
+-    private func openLinkInSplit(
+-        _ url: URL, joining tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
+-    ) -> UUID? {
+-        let opener = tabRuntimes[tabID]?.page.corePage.id
+-        guard let openedID = splitLinkHost.openLink(url, tabID, assignment) else { return nil }
+-        if let space = browser.spaceModel(matching: assignment), let tab = space.shownTab(openedID) {
+-            let pageTab = BrowserPageTab(tab, images: browser.core.state.favicons)
+-            if let page = page(for: pageTab, space: space, opener: opener) { loadInitialURL(for: pageTab, into: page) }
+-        }
+-        return openedID
+-    }
+-
+     /// The live page of tab `tabID`, if it has one.
+     func residentPage(ofTab tabID: UUID) -> BrowserPage? {
+         tabRuntimes[tabID]?.page
+@@ -1064,9 +1029,7 @@ final class BrowserPagePool:
+                 routing?.pool?.openModifiedLink(url, in: spaceID, selecting: selecting, opener: pageID)
+             },
+             openPeek: { [weak routing] in routing?.pool?.presentPeek($0) },
+-            handleLinkDrag: { [weak routing] in routing?.pool?.transientBrowsing?.handleLinkDrag($0) },
+-            splitLinkHost: pageSplitLinkHost,
+-            linkDestinationHost: linkDestinationHost
++            handleLinkDrag: { [weak routing] in routing?.pool?.transientBrowsing?.handleLinkDrag($0) }
+         )
+         page.setPrivateBrowsing(workspaceKind.isPrivate)
+         page.host = self
+diff --git a/CrestMac/Infrastructure/WebKit/BrowserDesktopWebView.swift b/CrestMac/Infrastructure/WebKit/BrowserDesktopWebView.swift
+index 17e87887..f317323a 100644
+--- a/CrestMac/Infrastructure/WebKit/BrowserDesktopWebView.swift
++++ b/CrestMac/Infrastructure/WebKit/BrowserDesktopWebView.swift
+@@ -221,18 +221,18 @@ final class BrowserDesktopWebView: WKWebView {
+     /// by WebKit's own row that opens a link in a new tab.
+     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+         super.willOpenMenu(menu, with: event)
+-        let newTab = menuHost?.opensLinksInCurrentSpace == true ? menu.webKitOpenLinkInNewTabItem() : nil
+         menu.removeWebKitSelectionSearch()
+         guard let menuHost else { return }
+         // Without a capture of what the right-click landed on, Crest adds no
+         // rows of its own, and the new-tab row still leads.
+         let context = menuHost.takeMenuContext()
++        let leadsWithNewTab = menuHost.navigationContext != nil
+         BrowserPageContextMenu(
+-            actions: context.map {
+-                menuHost.contextMenuActions(linkURL: $0.linkURL, selectionText: $0.selectionText)
+-            } ?? [],
+-            host: menuHost, view: self
+-        ).insert(into: menu, leading: newTab, opening: context?.linkURL)
++            answer: context.flatMap { menuHost.contentMenu(link: $0.linkURL, selection: $0.selectionText) }
++                ?? PageContentMenuAnswer(leading: [], trailing: [], leadsWithNewTab: leadsWithNewTab),
++            page: menuHost, view: self
++        ).insert(
++            into: menu, leading: leadsWithNewTab ? menu.webKitOpenLinkInNewTabItem() : nil, opening: context?.linkURL)
+         guard let context else { return }
+         if context.isEditable, let paste = menu.webKitPasteItem {
+             let item = NSMenuItem(
+diff --git a/CrestMac/Infrastructure/WebKit/BrowserPage+DesktopWebViewMenu.swift b/CrestMac/Infrastructure/WebKit/BrowserPage+DesktopWebViewMenu.swift
+index f9c06f32..2faea3a9 100644
+--- a/CrestMac/Infrastructure/WebKit/BrowserPage+DesktopWebViewMenu.swift
++++ b/CrestMac/Infrastructure/WebKit/BrowserPage+DesktopWebViewMenu.swift
+@@ -5,14 +5,10 @@ import Foundation
+ /// builds and tears the menu down on the main thread while the right-click is
+ /// still being handled, so every answer here is synchronous.
+ extension BrowserPage {
+-    /// Whether a link the engine opens in a new tab or window from this page
+-    /// becomes a tab of the page's Space: the page is a tab's.
+-    var opensLinksInCurrentSpace: Bool { navigationContext != nil }
+-
+     /// The content the right-click that is opening this menu landed on.
+     /// Consumes the capture: nil means no fresh page report arrived, and the
+-    /// same report is never handed to a second menu. The shared page action
+-    /// builder decides which captured link and selection actions are available.
++    /// same report is never handed to a second menu. The core decides which rows
++    /// the captured link and selection get.
+     func takeMenuContext() -> BrowserDesktopWebViewMenuContext? {
+         guard let captured = linkContextCapture.take() else { return nil }
+         return BrowserDesktopWebViewMenuContext(
+diff --git a/CrestMobile/App/CrestMobileApp.swift b/CrestMobile/App/CrestMobileApp.swift
+index 9364117c..93b968eb 100644
+--- a/CrestMobile/App/CrestMobileApp.swift
++++ b/CrestMobile/App/CrestMobileApp.swift
+@@ -170,7 +170,7 @@ private final class BrowserMobileApplication {
+             window: browser, usesEphemeralWebsiteDataStores: usesIsolatedLaunch,
+             permissionCenter: permissionCenter,
+             mediaSessionStore: mediaSessions, downloads: downloads, tabStateArchive: tabStateArchive,
+-            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing)
++            tabPictureArchive: tabPictureArchive, transientBrowsing: transientBrowsing)
+ 
+         self.browser = browser
+         self.cloudSync = cloudSync
+diff --git a/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift b/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift
+index 9cc49379..47debd55 100644
+--- a/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift
++++ b/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift
+@@ -102,7 +102,7 @@ final class MobileBrowserWindowSceneModel {
+             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
+             permissionCenter: permissionCenter,
+             mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
+-            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing,
++            tabPictureArchive: tabPictureArchive, transientBrowsing: transientBrowsing,
+             windowAnchor: windowAnchor)
+         browser.tabCopying = pages
+         self.browser = browser
+@@ -112,7 +112,7 @@ final class MobileBrowserWindowSceneModel {
+         self.windowAnchor = windowAnchor
+         openingKeyboard = MobileOpeningKeyboard(anchor: windowAnchor)
+         privateRuntime = Self.openPrivateBrowsing(
+-            core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented, spaceAccess: spaceAccess,
++            core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented,
+             downloads: privateDownloads, windowAnchor: windowAnchor)
+         self.privateDownloads = privateDownloads
+         self.windowState = windowState
+@@ -257,8 +257,7 @@ final class MobileBrowserWindowSceneModel {
+ 
+     /// A new private workspace in `core` and what shows it in this window.
+     private static func openPrivateBrowsing(
+-        core: CrestCore, sidebarIsPresented: Bool, spaceAccess: BrowserSpaceAccessController,
+-        downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
++        core: CrestCore, sidebarIsPresented: Bool, downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
+     ) -> PrivateBrowsingRuntime {
+         let privateBrowser = BrowserStore.privateBrowsing(core: core)
+         let privateNavigation = MobileBrowserNavigationState(
+@@ -271,7 +270,6 @@ final class MobileBrowserWindowSceneModel {
+             workspaceKind: .private,
+             permissionCenter: downloads?.center.permissionCenter ?? BrowserSitePermissionCenter(),
+             downloads: downloads,
+-            linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess),
+             openModifiedLink: { url, spaceID, selecting in
+                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
+             },
+@@ -302,7 +300,7 @@ final class MobileBrowserWindowSceneModel {
+         guard isClosed else { return }
+         isClosed = false
+         privateRuntime = Self.openPrivateBrowsing(
+-            core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true, spaceAccess: spaceAccess,
++            core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true,
+             downloads: privateDownloads, windowAnchor: windowAnchor)
+     }
+ 
+diff --git a/CrestMobile/DesignSystem/Components/CoreUIKitMenu.swift b/CrestMobile/DesignSystem/Components/CoreUIKitMenu.swift
+new file mode 100644
+index 00000000..0c3e5711
+--- /dev/null
++++ b/CrestMobile/DesignSystem/Components/CoreUIKitMenu.swift
+@@ -0,0 +1,99 @@
++import SwiftUI
++import UIKit
++
++/// UIKit menu elements for rows the core answered, for a menu the system
++/// presents, such as a held link's. It hands the chosen row to `choose`.
++@MainActor
++struct CoreUIKitMenu {
++    // MARK: - Types
++
++    /// The rows between two separators, or under a heading.
++    private struct Group {
++        var title = ""
++        var rows: [MenuRow] = []
++    }
++
++    // MARK: - Variables
++
++    let rows: [MenuRow]
++    /// The pixels in a point where the menu shows, for the crests drawn in it.
++    let displayScale: CGFloat
++    let choose: (MenuChoice) -> Void
++
++    // MARK: - Actions - Making
++
++    /// The rows in the core's order, each group of them set off from the next.
++    func elements() -> [UIMenuElement] {
++        let groups = groups
++        guard groups.count > 1 || groups.first?.title.isEmpty == false else {
++            return groups.flatMap { $0.rows.compactMap(element(for:)) }
++        }
++        return groups.map {
++            UIMenu(title: $0.title, options: .displayInline, children: $0.rows.compactMap(element(for:)))
++        }
++    }
++
++    private var groups: [Group] {
++        var groups = [Group()]
++        for row in rows {
++            switch row {
++            case .menuSectionHeaderRow(let header): groups.append(Group(title: header.title))
++            case .menuSeparatorRow: groups.append(Group())
++            default: groups[groups.count - 1].rows.append(row)
++            }
++        }
++        return groups.filter { !$0.rows.isEmpty }
++    }
++
++    private func element(for row: MenuRow) -> UIMenuElement? {
++        switch row {
++        case .menuActionRow(let value):
++            action(value.title, icon: value.icon, choice: value.choice, attributes: attributes(of: value))
++        case .menuNoteRow(let value):
++            UIAction(title: value.title, image: image(of: value.icon, titled: value.title), attributes: .disabled) {
++                _ in
++            }
++        case .menuSectionHeaderRow, .menuSeparatorRow: nil
++        case .menuSubmenuRow(let value):
++            UIMenu(
++                title: value.title, image: image(of: value.icon, titled: value.title),
++                children: CoreUIKitMenu(rows: value.items, displayScale: displayScale, choose: choose).elements())
++        case .menuToggleRow(let value):
++            action(
++                value.title, icon: value.icon, choice: value.choice, attributes: value.isEnabled ? [] : .disabled,
++                state: value.isChecked ? .on : .off)
++        }
++    }
++
++    private func attributes(of row: MenuActionRow) -> UIMenuElement.Attributes {
++        var attributes: UIMenuElement.Attributes = []
++        if !row.isEnabled { attributes.insert(.disabled) }
++        if row.isDestructive { attributes.insert(.destructive) }
++        return attributes
++    }
++
++    private func action(
++        _ title: String, icon: MenuIcon, choice: MenuChoice, attributes: UIMenuElement.Attributes,
++        state: UIMenuElement.State = .off
++    ) -> UIAction {
++        UIAction(title: title, image: image(of: icon, titled: title), attributes: attributes, state: state) { _ in
++            choose(choice)
++        }
++    }
++
++    // MARK: - Actions - Drawing
++
++    /// A Space's crest in its own colors, or any other icon's symbol.
++    private func image(of icon: MenuIcon, titled title: String) -> UIImage? {
++        switch icon {
++        case .folderMenuIcon(let value): return UIImage(systemName: value.symbol)
++        case .spaceCrestMenuIcon(let value):
++            let identity = BrowserSpaceIdentity(crest: value, name: title)
++            let renderer = ImageRenderer(content: BrowserSpaceIdentityIcon(identity: identity))
++            renderer.scale = displayScale
++            return renderer.uiImage?.withRenderingMode(.alwaysOriginal)
++        case .symbolMenuIcon(let value): return UIImage(systemName: value.symbol)
++        case .tintedSymbolMenuIcon(let value): return UIImage(systemName: value.symbol)
++        }
++    }
++}
+diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
+index 31d567f5..87ef3c10 100644
+--- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
++++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKUIDelegate.swift
+@@ -40,36 +40,27 @@ extension MobileBrowserPage: WKUIDelegate {
+         in webView: WKWebView,
+         completionHandler: @escaping @MainActor (UIContextMenuConfiguration?) -> Void
+     ) {
+-        guard webView === self.webView,
+-            let context = linkNavigationContext,
+-            let url = elementInfo.linkURL,
+-            ExternalWebLink.accepts(url),
+-            let window = webView.window
++        guard webView === self.webView, let url = elementInfo.linkURL, let window = webView.window,
++            !linkMenuRows(for: url).isEmpty
+         else {
+             // WebKit supplies image and detected-data previews and their actions.
+             completionHandler(nil)
+             return
+         }
+-        let source = BrowserTabRuntimeAssignment(
+-            tabID: context.tabID, spaceID: context.spaceID, profileID: context.assignment.profileID
+-        )
+         let generation = committedNavigationCount
+         let isCurrent: () -> Bool = { [weak self, weak window] in
+             guard let self, let window else { return false }
+-            return self.webView.window === window
+-                && self.committedNavigationCount == generation
+-                && self.linkNavigationContext?.tabID == source.tabID
+-                && self.linkNavigationContext?.assignment
+-                    == BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID)
+-                && self.linkDestinationHost.browser?.shownTab?.id == source.tabID
+-                && self.linkDestinationHost.canOpenLink(from: source)
++            return self.webView.window === window && committedNavigationCount == generation
++                && !linkMenuRows(for: url).isEmpty
+         }
+-        let open: (BrowserSpaceRuntimeAssignment) -> Void = { [weak self] destination in
+-            guard isCurrent(), let self else { return }
+-            self.linkDestinationHost.openLink(url, from: source, in: destination)
++        let choose: (MenuChoice) -> Void = { [weak self] choice in
++            guard isCurrent() else { return }
++            self?.choose(choice)
+         }
+-        let currentSpace = BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID)
+-        contextMenuPreviewCommit = { open(currentSpace) }
++        // Tapping the preview opens the link as its first row does.
++        let opening = PageContentMenuChoice(
++            pageID: corePage.id, linkURL: url.absoluteString, selectionText: nil, action: .currentSpace)
++        contextMenuPreviewCommit = { choose(.pageContentMenuChoice(opening)) }
+         completionHandler(
+             UIContextMenuConfiguration(
+                 identifier: nil,
+@@ -82,37 +73,18 @@ extension MobileBrowserPage: WKUIDelegate {
+             ) { [weak self] suggested in
+                 // The press opened Peek while WebKit was preparing its menu.
+                 if self?.linkPeekPressCoordinator.phase == .committed { return UIMenu(children: []) }
+-                guard let self, isCurrent(),
+-                    let space = linkDestinationHost.browser?.spaceModel(source.spaceID)
+-                else { return UIMenu(children: suggested) }
+-                @MainActor func icon(for space: SpaceModel) -> UIImage? {
+-                    let renderer = ImageRenderer(content: BrowserSpaceIdentityIcon(space: space))
+-                    renderer.scale = window.traitCollection.displayScale
+-                    return renderer.uiImage?.withRenderingMode(.alwaysOriginal)
+-                }
+-                let current = UIAction(
+-                    title: String(localized: "Open in Current Space"), image: icon(for: space)
+-                ) { _ in
+-                    open(currentSpace)
+-                }
+-                var actions: [UIMenuElement] = [current]
+-                let spaces = linkDestinationHost.otherSpaces(from: source)
+-                if !spaces.isEmpty {
+-                    actions.append(
+-                        UIMenu(
+-                            title: String(localized: "Open in Other Space"),
+-                            image: UIImage(systemName: "square.stack"),
+-                            children: spaces.map { space in
+-                                UIAction(title: space.settings.name, image: icon(for: space)) { _ in
+-                                    open(BrowserSpaceRuntimeAssignment(space: space))
+-                                }
+-                            }
+-                        ))
+-                }
+-                return UIMenu(children: [UIMenu(options: .displayInline, children: actions)] + suggested)
++                guard let self, isCurrent() else { return UIMenu(children: suggested) }
++                let rows = CoreUIKitMenu(
++                    rows: linkMenuRows(for: url), displayScale: window.traitCollection.displayScale, choose: choose)
++                return UIMenu(children: [UIMenu(options: .displayInline, children: rows.elements())] + suggested)
+             })
+     }
+ 
++    /// Crest's rows for the link to `url`, as the core offers them now.
++    private func linkMenuRows(for url: URL) -> [MenuRow] {
++        contentMenu(link: url)?.leading ?? []
++    }
++
+     /// WebKit asked for a held link's menu before the press opened Peek, as
+     /// iPadOS does when the press begins; the menu closes as it opens.
+     func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo) {
+diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage.swift
+index e8529fdf..695c3838 100644
+--- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage.swift
++++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage.swift
+@@ -91,7 +91,6 @@ final class MobileBrowserPage: NSObject {
+ 
+     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+     @ObservationIgnored private let pullToRefreshControl = UIRefreshControl()
+-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
+     @ObservationIgnored private let openModifiedLink: MobileBrowserPageStore.ModifiedLinkOpener
+     @ObservationIgnored let downloadCenter: BrowserDownloadCenter
+     let sitePermissionRequests = BrowserPagePermissionController()
+@@ -208,7 +207,6 @@ final class MobileBrowserPage: NSObject {
+             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
+         saveHTTPAuthenticationCredential:
+             @escaping BrowserHTTPAuthenticationSession.SaveCredential = { _ in },
+-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
+         openModifiedLink: @escaping MobileBrowserPageStore.ModifiedLinkOpener = {
+             _, _, _ in nil
+         },
+@@ -224,7 +222,6 @@ final class MobileBrowserPage: NSObject {
+         self.downloadCenter = downloadCenter
+         self.permissionCenter = permissionCenter
+         self.serverTrustOverrides = serverTrustOverrides
+-        self.linkDestinationHost = linkDestinationHost
+         self.openModifiedLink = openModifiedLink
+         self.transientBrowsing = transientBrowsing
+         let dialogPresenter = MobileBrowserDialogPresenter(for: webKitPage.webView, in: windowAnchor)
+diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift
+index 6d269823..a8fc6632 100644
+--- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift
++++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift
+@@ -59,7 +59,6 @@ final class MobileBrowserPageStore:
+     /// profile.
+     @ObservationIgnored let serverTrustOverrides = BrowserServerTrustOverrideStore()
+     @ObservationIgnored let mediaSessionStore: BrowserMediaSessionStore?
+-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
+     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
+     /// Shows the Peeks this scene's pages open, or nil where they open none.
+     @ObservationIgnored private let transientBrowsing: BrowserTransientBrowsingCoordinator?
+@@ -91,7 +90,6 @@ final class MobileBrowserPageStore:
+             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
+         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
+         tabPictureArchive: (any BrowserTabPictureArchiving)? = nil,
+-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
+         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
+         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
+         windowAnchor: MobileWindowAnchor? = nil
+@@ -110,7 +108,6 @@ final class MobileBrowserPageStore:
+         self.permissionCenter = permissionCenter
+         self.loadHTTPAuthenticationCredential = loadHTTPAuthenticationCredential
+         self.saveHTTPAuthenticationCredential = saveHTTPAuthenticationCredential
+-        self.linkDestinationHost = linkDestinationHost
+         self.openModifiedLink = openModifiedLink
+         self.transientBrowsing = transientBrowsing
+         self.windowAnchor = windowAnchor
+@@ -138,15 +135,15 @@ final class MobileBrowserPageStore:
+         followPutAwayPages()
+     }
+ 
+-    /// A standard window's store: its pages' saved sign-ins, link destinations
+-    /// and modified clicks go through `browser`, and `transientBrowsing` shows
++    /// A standard window's store: its pages' saved sign-ins and modified clicks
++    /// go through `browser`, and `transientBrowsing` shows
+     /// their Peeks.
+     convenience init(
+         window browser: BrowserStore, usesEphemeralWebsiteDataStores: Bool,
+         permissionCenter: BrowserSitePermissionCenter, mediaSessionStore: BrowserMediaSessionStore?,
+         downloads: MobileBrowserDownloads?, tabStateArchive: (any BrowserTabStateArchiving)?,
+         tabPictureArchive: (any BrowserTabPictureArchiving)?,
+-        spaceAccess: BrowserSpaceAccessController, transientBrowsing: BrowserTransientBrowsingCoordinator,
++        transientBrowsing: BrowserTransientBrowsingCoordinator,
+         windowAnchor: MobileWindowAnchor? = nil
+     ) {
+         self.init(
+@@ -161,7 +158,6 @@ final class MobileBrowserPageStore:
+                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
+             },
+             tabStateArchive: tabStateArchive, tabPictureArchive: tabPictureArchive,
+-            linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
+             openModifiedLink: { url, spaceID, selecting in
+                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
+             },
+@@ -486,7 +482,6 @@ final class MobileBrowserPageStore:
+             saveHTTPAuthenticationCredential: { [saveHTTPAuthenticationCredential] request in
+                 try await saveHTTPAuthenticationCredential(request, space.id)
+             },
+-            linkDestinationHost: linkDestinationHost,
+             openModifiedLink: openModifiedLink,
+             transientBrowsing: transientBrowsing,
+             windowAnchor: windowAnchor
+diff --git a/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift b/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
+index 9ef58b82..680fd165 100644
+--- a/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
++++ b/CrestShared/Application/BrowserCommands/ApplePlatformActionPerformer.swift
+@@ -107,6 +107,15 @@ extension ApplePlatformActionPerformer {
+         if value.copy() { show(.urlCopied) }
+     }
+ 
++    /// Opens a link of a tab's page in Peek over it.
++    func openLinkInPeek(_ value: OpenLinkInPeek) {
++        guard let page = page(value.pageID), let context = page.linkNavigationContext, let url = URL(string: value.url)
++        else { return }
++        page.openPeek(
++            BrowserPeekRequest(
++                url: url, sourceTabID: context.tabID, sourceTitle: context.title, spaceAssignment: context.assignment))
++    }
++
+     func copyLinkMarkdown(_ value: CopyLinkMarkdown) {
+         if BrowserPageLinkClipboard.copyMarkdown(value.copiedLink) { show(.urlCopied) }
+     }
+@@ -202,7 +211,6 @@ extension ApplePlatformActionPerformer {
+     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
+     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
+     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
+-    func openLinkInPeek(_ value: OpenLinkInPeek) { neverAsked(value) }
+     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
+     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
+     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }
+diff --git a/CrestShared/Application/BrowserStore/BrowserStore+TabOrganization.swift b/CrestShared/Application/BrowserStore/BrowserStore+TabOrganization.swift
+index 967269cb..d8da929b 100644
+--- a/CrestShared/Application/BrowserStore/BrowserStore+TabOrganization.swift
++++ b/CrestShared/Application/BrowserStore/BrowserStore+TabOrganization.swift
+@@ -269,70 +269,6 @@ extension BrowserStore {
+     var swipeNeighbors: SwipeNeighborTabs {
+         (try? core.query(SwipeNeighbors(windowID: windowID))) ?? SwipeNeighborTabs(previousTabID: nil, nextTabID: nil)
+     }
+-
+-    /// "Open Link in Split View": the link opens as a new tab beside the tab it
+-    /// came from, and the two present as one split.
+-    ///
+-    /// The core commits the new tab and any durable destination copies together
+-    /// after validating the complete join.
+-    @discardableResult
+-    func openLinkInSplit(
+-        url: URL,
+-        joining targetTabID: UUID,
+-        matching assignment: BrowserSpaceRuntimeAssignment
+-    ) -> UUID? {
+-        guard canOpenLinkInSplit(joining: targetTabID, matching: assignment) else { return nil }
+-        let openedID = UUID()
+-        guard
+-            sendCopying(
+-                OpenLinkInSplit(
+-                    workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
+-                    tabID: openedID, targetTabID: targetTabID, address: url.absoluteString),
+-                in: assignment.spaceID) != nil
+-        else { return nil }
+-        return openedID
+-    }
+-
+-    /// Whether "Open Link in Split View" applies to the card presenting
+-    /// `tabID`.
+-    ///
+-    /// The web-content context menu asks this while AppKit holds the main
+-    /// thread, so it prepares the core command and releases it without
+-    /// starting anything: a Start Page is a draft the sidebar does not even
+-    /// list, and a full group takes no more cards. A refusal omits the item
+-    /// rather than dimming it — a menu that is rarely relevant reads better
+-    /// without a permanently disabled row.
+-    func canOpenLinkInSplit(
+-        joining tabID: UUID,
+-        matching assignment: BrowserSpaceRuntimeAssignment
+-    ) -> Bool {
+-        guard let space = spaceModel(matching: assignment), space.id == selectedSpaceID, space.shownTab(tabID) != nil
+-        else { return false }
+-        return family.canSend(
+-            OpenLinkInSplit(
+-                workspaceID: family.workspaceID, windowID: windowID, spaceID: space.id, tabID: UUID(),
+-                targetTabID: tabID, address: OpenLinkInSplit.probeAddress),
+-            from: self)
+-    }
+-
+-    /// Split-level link operations for a page pool. The macOS web-content
+-    /// context menu asks `canOpenLink` while it is building itself and calls
+-    /// `openLink` when the person picks the item.
+-    var splitLinkHost: BrowserSplitLinkHost {
+-        BrowserSplitLinkHost(
+-            canOpenLink: { [weak self] tabID, assignment in
+-                self?.canOpenLinkInSplit(joining: tabID, matching: assignment)
+-                    ?? false
+-            },
+-            openLink: { [weak self] url, tabID, assignment in
+-                self?.openLinkInSplit(
+-                    url: url,
+-                    joining: tabID,
+-                    matching: assignment
+-                )
+-            }
+-        )
+-    }
+ }
+ 
+ // MARK: - Selection
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift b/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
+index d23d8cb8..78bc7c56 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSidebarMenu/Models/BrowserSidebarMenuHost.swift
+@@ -81,12 +81,13 @@ struct BrowserSidebarMenuHost {
+ }
+ 
+ extension MenuChoice {
+-    /// The Space the choice moves a tab, folder, selection, page or Space to, or nil
++    /// The Space the choice moves a tab, folder, selection, page or Space to, or opens a link in, or nil
+     /// for a choice that names none.
+     var destinationSpaceID: UUID? {
+         switch self {
+         case .folderToSpaceChoice(let choice): choice.destinationSpaceID
+         case .joinSpaceGroupChoice(let choice): choice.primaryID
++        case .pageLinkToSpaceChoice(let choice): choice.spaceID
+         case .peekDestinationChoice(let choice): choice.spaceID
+         case .selectionToSpaceChoice(let choice): choice.destinationSpaceID
+         case .siteControlSpaceChoice(let choice): choice.spaceID
+diff --git a/CrestShared/Features/Sidebar/Support/BrowserStore+SidebarAccess.swift b/CrestShared/Features/Sidebar/Support/BrowserStore+SidebarAccess.swift
+index 932211d6..12390bf8 100644
+--- a/CrestShared/Features/Sidebar/Support/BrowserStore+SidebarAccess.swift
++++ b/CrestShared/Features/Sidebar/Support/BrowserStore+SidebarAccess.swift
+@@ -43,15 +43,4 @@ extension BrowserStore {
+         guard let space = shownSpace else { return false }
+         return !accessController.isLocked(space)
+     }
+-
+-    func availableTabMoveDestinationSpaces(
+-        from sourceAssignment: BrowserSpaceRuntimeAssignment,
+-        accessController: BrowserSpaceAccessController
+-    ) -> [SpaceModel] {
+-        guard presentedUnlockedSpace(matching: sourceAssignment, accessController: accessController) != nil
+-        else { return [] }
+-        return availableSpaces.filter { space in
+-            space.id != sourceAssignment.spaceID && !accessController.isLocked(space)
+-        }
+-    }
+ }
+diff --git a/CrestShared/Infrastructure/Links/LinkDestinationHost.swift b/CrestShared/Infrastructure/Links/LinkDestinationHost.swift
+deleted file mode 100644
+index 87d3d54c..00000000
+--- a/CrestShared/Infrastructure/Links/LinkDestinationHost.swift
++++ /dev/null
+@@ -1,70 +0,0 @@
+-import Foundation
+-
+-/// Context-menu destinations use the same tab-opening and access rules as the sidebar.
+-@MainActor
+-struct BrowserLinkDestinationHost {
+-    // MARK: - Static Variables
+-
+-    static let unavailable = BrowserLinkDestinationHost()
+-
+-    // MARK: - Variables
+-
+-    weak var browser: BrowserStore?
+-    weak var spaceAccess: BrowserSpaceAccessController?
+-
+-    // MARK: - Actions - Link Destinations
+-
+-    func canOpenLink(from source: BrowserTabRuntimeAssignment) -> Bool {
+-        guard let browser, let spaceAccess,
+-            let space = browser.selectedUnlockedSpace(
+-                matching: BrowserSpaceRuntimeAssignment(
+-                    spaceID: source.spaceID, profileID: source.profileID
+-                ), accessController: spaceAccess)
+-        else { return false }
+-        return space.shownTab(source.tabID) != nil
+-    }
+-
+-    func otherSpaces(from source: BrowserTabRuntimeAssignment) -> [SpaceModel] {
+-        guard canOpenLink(from: source), let browser, let spaceAccess else { return [] }
+-        return browser.availableTabMoveDestinationSpaces(
+-            from: BrowserSpaceRuntimeAssignment(
+-                spaceID: source.spaceID, profileID: source.profileID
+-            ), accessController: spaceAccess)
+-    }
+-
+-    func selectionSearch(
+-        for text: String,
+-        from source: BrowserTabRuntimeAssignment
+-    ) -> BrowserSelectionSearchDestination? {
+-        guard canOpenLink(from: source), let browser,
+-            let search = try? browser.core.query(
+-                SelectionSearch(workspaceID: browser.family.workspaceID, spaceID: source.spaceID, text: text)),
+-            let url = search.url.flatMap(URL.init(string:))
+-        else { return nil }
+-        return BrowserSelectionSearchDestination(url: url, engineTitle: search.engineTitle)
+-    }
+-
+-    /// Opens `url`, picked from the menu of the page in `source`, in a shown tab
+-    /// of `destination`, which the core places where links open.
+-    /// Only a tab in the page's own Space names the page as its source.
+-    @discardableResult
+-    func openLink(
+-        _ url: URL,
+-        from source: BrowserTabRuntimeAssignment,
+-        in destination: BrowserSpaceRuntimeAssignment
+-    ) -> Bool {
+-        guard ExternalWebLink.accepts(url),
+-            canOpenLink(from: source), let browser, let spaceAccess,
+-            browser.unlockedSpace(matching: destination, accessController: spaceAccess) != nil
+-        else { return false }
+-        return browser.openSessionTab(
+-            .page(url), in: destination.spaceID,
+-            insertingAfter: destination.spaceID == source.spaceID ? source.tabID : nil, opening: .link) != nil
+-    }
+-}
+-
+-struct BrowserSelectionSearchDestination: Equatable, Sendable {
+-    let url: URL
+-    /// The name of the engine that runs the search.
+-    let engineTitle: String
+-}
+diff --git a/CrestShared/Infrastructure/Links/SplitLinkHost.swift b/CrestShared/Infrastructure/Links/SplitLinkHost.swift
+deleted file mode 100644
+index 0ff62e89..00000000
+--- a/CrestShared/Infrastructure/Links/SplitLinkHost.swift
++++ /dev/null
+@@ -1,27 +0,0 @@
+-import Foundation
+-
+-/// Split-level link operations a page needs from whatever owns its tabs. Both
+-/// are synchronous because AppKit is building a context menu on the main thread
+-/// when it asks, and a menu cannot wait for an answer.
+-@MainActor
+-struct BrowserSplitLinkHost {
+-    var canOpenLink: (UUID, BrowserSpaceRuntimeAssignment) -> Bool
+-    /// Opens the link as a new tab beside the tab it came from, presenting as
+-    /// one split, and answers the new tab.
+-    var openLink: (URL, UUID, BrowserSpaceRuntimeAssignment) -> UUID?
+-
+-    init(
+-        canOpenLink: @escaping (UUID, BrowserSpaceRuntimeAssignment) -> Bool,
+-        openLink: @escaping (URL, UUID, BrowserSpaceRuntimeAssignment) -> UUID?
+-    ) {
+-        self.canOpenLink = canOpenLink
+-        self.openLink = openLink
+-    }
+-
+-    /// Offers no split at all. Pools built without a store (tests, previews)
+-    /// simply leave the menu item out.
+-    static let unavailable = BrowserSplitLinkHost(
+-        canOpenLink: { _, _ in false },
+-        openLink: { _, _, _ in nil }
+-    )
+-}
+diff --git a/CrestShared/Infrastructure/Pages/PlatformPage+ContentMenu.swift b/CrestShared/Infrastructure/Pages/PlatformPage+ContentMenu.swift
+new file mode 100644
+index 00000000..b90ada93
+--- /dev/null
++++ b/CrestShared/Infrastructure/Pages/PlatformPage+ContentMenu.swift
+@@ -0,0 +1,25 @@
++import Foundation
++
++/// The rows of Crest's in a page's context menu, which the core answers and
++/// runs. The page's engine keeps its own rows around them.
++extension BrowserPlatformPage {
++    // MARK: - Actions - Menus
++
++    /// Crest's rows for `link` and `selection`, as the window that shows the
++    /// page offers them now, or nil while none does. An element picker reaches
++    /// every frame here, so the core needn't know which one was clicked.
++    func contentMenu(link: URL?, selection: String? = nil) -> PageContentMenuAnswer? {
++        guard let browser = host?.browser else { return nil }
++        return try? browser.core.query(
++            PageContentMenu(
++                windowID: browser.windowID, pageID: corePage.id, linkURL: link?.absoluteString,
++                selectionText: selection, isMainFrame: true, canCheckSpelling: false))
++    }
++
++    /// Runs the row `choice` in the window that shows the page. The core does
++    /// nothing for a row the page no longer offers.
++    func choose(_ choice: MenuChoice) {
++        let page = BrowserSpaceRuntimeAssignment(spaceID: spaceID, profileID: profileID)
++        host?.browser.choose(choice, matching: linkNavigationContext?.assignment ?? page)
++    }
++}
+diff --git a/CrestTests/BrowserWebCompatibilityTests.swift b/CrestTests/BrowserWebCompatibilityTests.swift
+index 7b6613d0..9be2b943 100644
+--- a/CrestTests/BrowserWebCompatibilityTests.swift
++++ b/CrestTests/BrowserWebCompatibilityTests.swift
+@@ -226,8 +226,7 @@ final class BrowserWebCompatibilityTests: XCTestCase {
+             let browser = store.makeWindowStore(
+                 BrowserWindowOpening(id: windowID, saved: true, copying: store.windowID))
+             let pages = primary.makeWindowPool(
+-                browser: browser, sharesRuntimes: true, transientBrowsing: BrowserTransientBrowsingCoordinator(),
+-                spaceAccess: spaceAccess)
++                browser: browser, sharesRuntimes: true, transientBrowsing: BrowserTransientBrowsingCoordinator())
+             return (browser, pages)
+         }
+         let quickWindows = QuickWindowStandIn(browser: store, primary: primary, spaceAccess: spaceAccess)
+diff --git a/CrestTests/Support/BrowserPage+WebKitTestAccess.swift b/CrestTests/Support/BrowserPage+WebKitTestAccess.swift
+index 6f731782..d149eab8 100644
+--- a/CrestTests/Support/BrowserPage+WebKitTestAccess.swift
++++ b/CrestTests/Support/BrowserPage+WebKitTestAccess.swift
+@@ -36,8 +36,6 @@ extension BrowserPage {
+         openModifiedLink: @escaping (URLRequest, UUID, Bool) -> Void = { _, _, _ in },
+         openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
+         handleLinkDrag: @escaping (BrowserPeekInteractionEvent) -> Void = { _ in },
+-        splitLinkHost: BrowserSplitLinkHost = .unavailable,
+-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
+         opensExternalURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+     ) {
+         self.init(
+@@ -66,8 +64,6 @@ extension BrowserPage {
+             openModifiedLink: openModifiedLink,
+             openPeek: openPeek,
+             handleLinkDrag: handleLinkDrag,
+-            splitLinkHost: splitLinkHost,
+-            linkDestinationHost: linkDestinationHost,
+             opensExternalURL: opensExternalURL
+         )
+     }
+diff --git a/Documentation/ReleaseNotes/changes/page-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/page-menus-from-the-core.json
+new file mode 100644
+index 00000000..4e13cce5
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/page-menus-from-the-core.json
+@@ -0,0 +1,21 @@
++{
++  "entries": [
++    {
++      "id": "page-menus-from-the-core",
++      "category": "internal",
++      "message": "Crest's rows in a page's right-click menu, and a link's menu on iPhone and iPad, come from the shared core on Apple devices too.",
++      "platforms": [
++        "mac",
++        "ios"
++      ]
++    },
++    {
++      "id": "page-menu-split-says-why",
++      "category": "improved",
++      "message": "Opening a link in a split from a page's menu now says why when it can't.",
++      "platforms": [
++        "mac"
++      ]
++    }
++  ]
++}

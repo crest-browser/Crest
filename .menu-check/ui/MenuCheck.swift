@@ -25,6 +25,11 @@ final class MenuCheck: XCTestCase {
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
                 e.isHittable ? e.tap() : e.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); sleep(2)
+            case "rclick":
+                let e = find(arg)
+                guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
+                guard XCUIDevice.shared.supportsPointerInteraction else { say("no pointer"); continue }
+                e.rightClick(); sleep(3)
             case "press":
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
@@ -38,7 +43,6 @@ final class MenuCheck: XCTestCase {
             case "at":
                 let c = arg.split(separator: ",").map { Double($0)! }
                 app.coordinate(withNormalizedOffset: .init(dx: c[0], dy: c[1])).tap(); sleep(2)
-            case "activate": app.activate(); sleep(1)
             case "site": try? arg.write(toFile: "/tmp/menu/site", atomically: true, encoding: .utf8); sleep(1)
             case "command": app.typeKey(arg, modifierFlags: .command); sleep(2)
             case "home": XCUIDevice.shared.press(.home); sleep(5)
@@ -47,6 +51,19 @@ final class MenuCheck: XCTestCase {
             case "type": app.typeText(arg); sleep(1)
             case "wait": sleep(UInt32(arg)!)
             case "shot": try? XCUIScreen.main.screenshot().pngRepresentation.write(to: out.appendingPathComponent(arg + ".png"))
+            case "until":
+                let now = Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                Thread.sleep(forTimeInterval: (Double(arg)! - now + 60).truncatingRemainder(dividingBy: 60))
+            case "alerts":
+                say("ALERTS \(arg): \(app.alerts.count)")
+                for a in app.alerts.allElementsBoundByIndex {
+                    say("  texts \(a.staticTexts.allElementsBoundByIndex.map(\.label))")
+                    say("  buttons \(a.buttons.allElementsBoundByIndex.map(\.label)) fields \(a.textFields.count + a.secureTextFields.count)")
+                }
+            case "answer":
+                let b = app.alerts.buttons[arg]
+                guard b.waitForExistence(timeout: 4) else { say("MISSING answer \(arg)"); continue }
+                b.tap(); sleep(2)
             case "menu":
                 say("MENU \(arg)")
                 for m in app.collectionViews.allElementsBoundByIndex {
