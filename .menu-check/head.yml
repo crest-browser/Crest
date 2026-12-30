@@ -6,7 +6,7 @@ on:
         description: The run whose built apps to use, or empty to build them
         default: ""
       only:
-        description: mac, ios, both, unit or upgrade
+        description: mac, ios, both, unit, windows or upgrade
         default: both
 permissions:
   contents: read
@@ -170,3 +170,42 @@ jobs:
       - uses: ./.github/actions/prepare-apple-build
       - run: bash .menu-check/unit.sh ${{ matrix.app }}
         timeout-minutes: 60
+  windows:
+    name: windows ${{ matrix.patch }}
+    if: contains('windows', inputs.only)
+    runs-on: blacksmith-4vcpu-windows-2025
+    continue-on-error: true
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        patch: [closed, after]
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 6de2782c20404c2ac4bb35a110693ed38b9d1970
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .menu-check
+          persist-credentials: false
+      - shell: bash
+        run: cp "checks/.menu-check/${{ matrix.patch }}.patch" "$RUNNER_TEMP/change.patch" && rm -rf checks && git apply "$RUNNER_TEMP/change.patch" && git status --short
+      - uses: ./.github/actions/package-windows
+        with:
+          asset_base: Crest-check-${{ matrix.patch }}-${{ github.run_number }}
+          build_number: "0"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Crest-Windows-check-${{ matrix.patch }}
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            ${{ runner.temp }}/crest-windows/out/Installer-*.exe
+            ${{ runner.temp }}/crest-windows/out/Checksum-*.sha256

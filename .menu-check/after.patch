@@ -256,6 +256,23 @@ index 77927aa3..ae296c27 100644
      #region Actions - Session
  
      internal override SessionIntent Committed(NativeSessionAuthority.Lift lift, IIdSource ids) {
+diff --git a/CrestCore/src/CrestCore/Application/Session/Intents/Drops/PlaceSidebarLift.cs b/CrestCore/src/CrestCore/Application/Session/Intents/Drops/PlaceSidebarLift.cs
+index 1017d69a..58d7f7f9 100644
+--- a/CrestCore/src/CrestCore/Application/Session/Intents/Drops/PlaceSidebarLift.cs
++++ b/CrestCore/src/CrestCore/Application/Session/Intents/Drops/PlaceSidebarLift.cs
+@@ -6,6 +6,12 @@ namespace CrestCore.Contracts;
+ /// and destination on the same basis as the resulting drop edit.
+ public sealed record PlaceSidebarLift(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection,
+     SidebarLandingPlace Destination) : SessionIntent(WorkspaceId) {
++    #region Variables
++
++    internal override Guid? MovingWindowId => WindowId;
++
++    #endregion
++
+     #region Actions - Session
+ 
+     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
 diff --git a/CrestCore/src/CrestCore/Application/Session/Intents/Moves/MoveTabToSpace.cs b/CrestCore/src/CrestCore/Application/Session/Intents/Moves/MoveTabToSpace.cs
 index 07da70ed..a6b107cb 100644
 --- a/CrestCore/src/CrestCore/Application/Session/Intents/Moves/MoveTabToSpace.cs
@@ -341,7 +358,7 @@ index c9eda10c..df972ad7 100644
      internal void Check(SessionState basis, SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages = null) {
 diff --git a/CrestCore/tests/CrestCore.Tests/Pages/ClosedOwnerTests.cs b/CrestCore/tests/CrestCore.Tests/Pages/ClosedOwnerTests.cs
 new file mode 100644
-index 00000000..2d3fbf0c
+index 00000000..50f2b7ab
 --- /dev/null
 +++ b/CrestCore/tests/CrestCore.Tests/Pages/ClosedOwnerTests.cs
 @@ -0,0 +1,145 @@
@@ -481,7 +498,7 @@ index 00000000..2d3fbf0c
 +        using var disposal = app;
 +        var (tab, page) = LiveTab(app, engine, workspace, window, space);
 +
-+        app.Send(new DropOnSpace(workspace, window, space, Picking(tab), other));
++        app.Send(new PlaceSidebarLift(workspace, window, space, Picking(tab), new SidebarSpaceTile(other)));
 +        Assert.Contains(new CheckBeforeUnload(page), binding.Commands);
 +        Assert.Contains(CurrentTabs(app, workspace, space), held => held.Id == tab);
 +        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: leaves));

@@ -25,6 +25,26 @@ final class MenuCheck: XCTestCase {
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
                 e.isHittable ? e.tap() : e.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); sleep(2)
+            case "write":
+                let area = app.webViews.textViews.firstMatch
+                guard area.waitForExistence(timeout: 8) else { say("MISSING text area"); continue }
+                area.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.3)).tap(); sleep(2); area.typeText(arg); sleep(1); say("  holds \(area.value ?? "")")
+            case "open":
+                let item = app.buttons["Move to Space"]
+                for attempt in 1...4 where !item.exists {
+                    let q = app.buttons.matching(NSPredicate(format: "label == %@", arg)).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.height < 90 }
+                    guard let row = q.min(by: { $0.frame.minX < $1.frame.minX }) else { say("  no row, attempt \(attempt)"); sleep(1); continue }
+                    if UIDevice.current.userInterfaceIdiom == .pad, attempt % 2 == 1 { row.rightClick() } else { row.press(forDuration: 1.3) }
+                    _ = item.waitForExistence(timeout: 4)
+                    say("  attempt \(attempt) at \(row.frame) menu \(item.exists)")
+                }
+                if !item.exists { say("MISSING menu") }
+            case "choose":
+                sleep(1)
+                let q = app.buttons.matching(NSPredicate(format: "label == %@", arg)).allElementsBoundByIndex
+                for e in q { say("  \(arg) at \(e.frame) = \(e.value ?? "") hittable \(e.isHittable)") }
+                guard let e = q.last(where: { !"\($0.value ?? "")".contains("Open Space") && $0.exists }) else { say("MISSING \(arg)"); continue }
+                e.isHittable ? e.tap() : e.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); sleep(3)
             case "press":
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }
