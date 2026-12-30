@@ -8,7 +8,7 @@ on:
       commit: { description: "The full SHA to build", required: true }
       steps: { description: "Which steps file to run", required: true }
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
-      join: { description: "A full SHA of a reviewed pull request to join onto the commit", default: "" }
+      join: { description: "Full SHAs of reviewed pull requests to join onto the commit, with spaces between", default: "" }
       kind: { description: "mac, webkit, ios, desktop, tests or windows", default: "mac" }
       touch_os: { description: "The macOS that runs the phone steps, 26 or 27", default: "26" }
 permissions:
@@ -56,8 +56,10 @@ jobs:
         shell: bash
         run: |
           set -eo pipefail
-          git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git fetch -q --filter=blob:none origin "$JOIN"
-          git merge --no-commit --no-ff "$JOIN" || true
+          git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git config user.name check; git config user.email check@localhost
+          read -ra joins <<< "$JOIN"; last="${joins[${#joins[@]}-1]}"
+          for one in "${joins[@]}"; do git fetch -q --filter=blob:none origin "$one"; [ "$one" = "$last" ] || git merge -q --no-ff -m "Join $one" "$one"; done
+          git merge --no-commit --no-ff "$last" || true
           git rm -rq --cached --ignore-unmatch Crest.xcodeproj/project.pbxproj; rm -f Crest.xcodeproj/project.pbxproj
           git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
         env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
@@ -148,8 +150,10 @@ jobs:
         shell: bash
         run: |
           set -eo pipefail
-          git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git fetch -q --filter=blob:none origin "$JOIN"
-          git merge --no-commit --no-ff "$JOIN" || true
+          git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git config user.name check; git config user.email check@localhost
+          read -ra joins <<< "$JOIN"; last="${joins[${#joins[@]}-1]}"
+          for one in "${joins[@]}"; do git fetch -q --filter=blob:none origin "$one"; [ "$one" = "$last" ] || git merge -q --no-ff -m "Join $one" "$one"; done
+          git merge --no-commit --no-ff "$last" || true
           git rm -rq --cached --ignore-unmatch Crest.xcodeproj/project.pbxproj; rm -f Crest.xcodeproj/project.pbxproj
           git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
         env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
