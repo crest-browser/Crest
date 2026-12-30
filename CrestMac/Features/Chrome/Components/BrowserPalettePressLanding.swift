@@ -66,8 +66,8 @@ final class BrowserPalettePressLanding {
     }
 
     /// Has `event`, a press on a page, go round again, and lets the page take
-    /// the keyboard from it as it comes back. SwiftUI may draw the page again
-    /// in between, which keeps the page from taking it.
+    /// the keyboard from it as it comes back. SwiftUI may draw the page and the
+    /// leaving palette again in between, and either keeps the page from it.
     private static func sendAgain(_ event: NSEvent, to window: NSWindow) {
         stopAwaitingReturn()
         returnMonitor = NSEvent.addLocalMonitorForEvents(
@@ -75,7 +75,10 @@ final class BrowserPalettePressLanding {
         ) { [weak window] press in
             stopAwaitingReturn()
             guard let window, press.window === window else { return press }
-            (window as? BrowserMacWindow)?.topAddressEditor = nil
+            if let window = window as? BrowserMacWindow {
+                window.topAddressEditor = nil
+                window.commandPaletteCard = nil
+            }
             page(under: press, in: window)?.takeFocusFromPress()
             return press
         }
