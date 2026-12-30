@@ -40,8 +40,8 @@ class App:
         if not self.crest or os.path.exists(self.path): return
         d = f"{W}/apps/{self.tag}"; os.makedirs(d); 
         if os.path.exists(f"{W}/built/{self.tag}.zip"): sh("ditto", "-x", "-k", f"{W}/built/{self.tag}.zip", d); [os.rename(f"{d}/{x}", self.path) for x in os.listdir(d) if x.endswith(".app") and x != "Crest.app"]; return
-        if E("BUILT_RUN") and self.tag == "fixed":
-            subprocess.run(["gh", "run", "download", E("BUILT_RUN"), "-n", E("BUILT_NAME", "chromium-fixed"), "--dir", d], check=True); [sh("ditto", "-x", "-k", f"{d}/{x}", d, timeout=400) for x in os.listdir(d) if x.endswith(".zip")]
+        if self.tag in ("fixed", "next") and E(run := "BUILT_RUN" if self.tag == "fixed" else "NEXT_RUN"):
+            subprocess.run(["gh", "run", "download", E(run), "-n", E("BUILT_NAME", "chromium-fixed"), "--dir", d], check=True); [sh("ditto", "-x", "-k", f"{d}/{x}", d, timeout=400) for x in os.listdir(d) if x.endswith(".zip")]
             [os.rename(f"{d}/{x}", self.path) for x in os.listdir(d) if x.endswith(".app")]; return
         subprocess.run(["gh", "release", "download", self.tag, "--dir", d, "--pattern", "Installer-*.dmg"], check=True)
         dmg = [x for x in os.listdir(d) if x.endswith(".dmg")][0]; os.makedirs(d + "/m")
