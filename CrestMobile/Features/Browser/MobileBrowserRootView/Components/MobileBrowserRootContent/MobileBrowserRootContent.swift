@@ -128,6 +128,13 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                 keyboard = .hidden
                 windowAnchor?.clearKeyboardRoom()
             }
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: UIResponder.keyboardDidChangeFrameNotification
+                )
+            ) { notification in
+                MobileSoftwareKeyboard.clearTrace(reportedBy: notification)
+            }
             .onChange(of: navigation.outsideLinkCount) {
                 model.settings.dismissSheet()
                 presentedListSheet = nil
