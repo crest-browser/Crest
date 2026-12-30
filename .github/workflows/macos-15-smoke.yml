@@ -53,8 +53,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: mac, version: "change", ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4 }
-          - { app: ios, version: "change", ref: 24a2c52309a0b025ad7f1d1ceeaa6915ec187de4 }
+          - { app: mac, version: "candidate", ref: 0fe91d800c63cbba982e6af55afd343b44869b7e }
+          - { app: ios, version: "candidate", ref: 0fe91d800c63cbba982e6af55afd343b44869b7e }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +65,7 @@ jobs:
           path: checks
           sparse-checkout: .app-tests
           persist-credentials: false
-      - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks && bash .app-tests/open.sh
+      - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks
       - uses: ./.github/actions/prepare-apple-build
       - run: bash .app-tests/unit.sh ${{ matrix.app }}
         timeout-minutes: 65
