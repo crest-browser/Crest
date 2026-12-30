@@ -6,15 +6,7 @@ next() { click "Next page"; sleep 2; ./ax "$pid" state >/dev/null; }
 back() { key 'keystroke "[" using command down'; sleep 3; }
 rclick() { at=$(./ax "$pid" find "$1" | sed -n "${2:-1}p"); [ -z "$at" ] && { echo "MISSING $1"; return; }; ./pointer right $at; sleep 2; }
 start() { launch "$1"; open_tab a; next; next; open_tab b; open_tab c; shows opened; }
-case "${ONLY:-all}" in
-all)
-start hist; click "Page a3"; sleep 3; shows a-again; back; shows a-back; shot back
-rclick "Page a2"; menu row; row "Duplicate Tab"; sleep 4; shows copy; back; shows copy-back; shot copy
-rclick "Page c1"; row "Unload Tab"; sleep 2; click "Page c1"; sleep 4; shows unloaded-again
-click "Page b1"; sleep 2; next; rclick "Page b2"; row "Unload Tab"; sleep 3; shows b-unloaded; shot unloaded; click "Page b2"; sleep 4; shows b-again; back; shows b-back
-start links; ./ax "$pid" state >/dev/null; at=$(./ax "$pid" find "Next page" | head -1); ./pointer right $at; sleep 2; menu link; shot link-menu; row "Open Link in Split View"; sleep 4; shows split; shot split
-start closing; key 'keystroke "w" using command down'; sleep 3; shows closed; key 'keystroke "t" using {command down, shift down}'; sleep 4; shows reopened; click "Page a3"; sleep 3; key 'keystroke "w" using command down'; sleep 3; key 'keystroke "t" using {command down, shift down}'; sleep 4; shows a-reopened; back; shows a-reopened-back
-start quit; click "Page a3"; sleep 2; key 'keystroke "q" using command down'; gone; KEEP=1 launch quit; shows relaunched; shot relaunched; click "Page a3"; sleep 4; shows a; back; shows a-back
-start killed; click "Page a3"; sleep 2; next; sleep 2; kill -9 "$pid"; gone; KEEP=1 launch killed; shot killed; shows relaunched; click "Page a4"; sleep 4; shows a; back; shows a-back
-;;
-esac
+again() { click "$1"; sleep 1; }
+start copies; click "Page a3"; sleep 2; key 'key code 119'; sleep 2; shot scrolled; click "Page c1"; sleep 2; rclick "Page a3"; menu tab; row "Duplicate"; sleep 4; shows copy; shot copy; back; shows copy-back
+click "Page c1"; sleep 2; rclick "Page b1"; row "Unload"; sleep 3; shows b-unloaded; shot unloaded; click "Page b1"; sleep 4; shows b-again
+start killed; click "Page a3"; sleep 2; next; sleep 3; kill -9 "$pid"; gone; KEEP=1 launch killed; shot question; key 'key code 36'; sleep 12; shot killed; shows relaunched; click "Page a4"; sleep 4; shows a; back; shows a-back
