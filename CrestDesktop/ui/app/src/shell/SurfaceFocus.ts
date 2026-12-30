@@ -12,6 +12,8 @@ export class SurfaceFocus {
         "a[href], button, input, select, textarea, iframe, embed, [tabindex], [contenteditable]";
     private static readonly open: HTMLElement[] = [];
     private static readonly visible = "visible";
+    /** A question that holds the keyboard until it is answered. */
+    private static readonly asking = '[role="alertdialog"][aria-modal="true"]:focus-within';
 
     /** Whether a surface floats open, which answers Escape before what it floats over. */
     public static get isOpen(): boolean {
@@ -22,9 +24,12 @@ export class SurfaceFocus {
 
     // #region Actions - Focus
 
-    /** Whether this surface can answer Escape before another surface above it. */
+    /** Whether this surface has the keyboard's keys: none floats above it, and no menu or question has them instead. */
     public static isFront(element: HTMLElement): boolean {
-        return SurfaceFocus.open.at(-1) === element && !element.ownerDocument.querySelector('[role="menu"]:focus');
+        const host = element.ownerDocument;
+        if (SurfaceFocus.open.at(-1) !== element || host.querySelector('[role="menu"]:focus')) return false;
+        const question = host.querySelector(SurfaceFocus.asking);
+        return !question || element.contains(question) || question.contains(element);
     }
 
     /** Whether a surface floats over the one `selector` names, and answers Escape first. */

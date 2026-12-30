@@ -253,6 +253,14 @@ internal sealed class Page {
     /// it showed, rather than of a document it loaded.
     public bool RecordsMove { get; private set; }
 
+    /// The address the page brings back as Crest starts, until a document
+    /// finishes in it or it loads again after a failure.
+    private string? returned;
+
+    /// Whether the record the page began last is a visit, rather than what its
+    /// tab showed when Crest ended.
+    public bool RecordsVisit { get; private set; } = true;
+
     /// The document's record, while its title follows the page's: the title
     /// it last gave the tab and history, empty when the page had none, when
     /// it was recorded, and how often its visit took a later title.
@@ -436,6 +444,8 @@ internal sealed class Page {
     /// commits: a download, an empty answer or a stopped load never does.
     public void Begin(string url) {
         isLeaving = true;
+        // What the launch asked for failed, so this load is a new one.
+        if (failure is not null) returned = null;
         if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
     }
 
@@ -485,6 +495,8 @@ internal sealed class Page {
         DocumentAddress = url;
         isRecorded = true;
         record = (title, now, 0);
+        RecordsVisit = returned is not { } address || !Canonical(address).IsSamePage(Canonical(url));
+        returned = null;
         return true;
     }
 
@@ -544,6 +556,7 @@ internal sealed class Page {
     /// for starts crash recovery over.
     public void Load(string url, bool byPage = false) {
         if (StartPageAddress is not null && !IsStartPageAddress(url)) StartPageAddress = null;
+        if (failure is not null) returned = null;
         failure = null;
         httpFallback = null;
         crashes = 0;
@@ -602,6 +615,9 @@ internal sealed class Page {
         requested = (url, Began: false);
         shown = shown with { PendingUrl = url };
     }
+
+    /// The page brings back the tab that showed `url` when Crest ended.
+    public void Returning(string url) => returned = url;
 
     /// Another page opened this one for `url`, which it names until it shows
     /// a document. One opened for no address of a site shows an empty document

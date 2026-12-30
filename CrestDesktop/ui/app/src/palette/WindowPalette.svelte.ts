@@ -18,6 +18,7 @@ import { SettingsRequests } from "../settings/SettingsRequests.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { HostWindow } from "../shell/HostWindow";
+import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ShownPage } from "../shell/ShownPage";
 import type { WindowCommands } from "../shell/WindowCommands";
 import type { WindowContents } from "../shell/WindowContents.svelte";
@@ -158,9 +159,10 @@ export class WindowPalette implements PaletteHost {
         this.open(false, this.isLocked ? "" : shown);
     }
 
+    /** A question already up is answered first, as a sheet holds the Mac's window. */
     private open(opensNewTab: boolean, text: string): void {
         const space = this.contents.space;
-        if (!space) return;
+        if (!space || WindowQuestions.of(this.session)?.current) return;
         const active = document.activeElement;
         if (!this.model) this.returnFocus = active instanceof HTMLElement ? active : null;
         this.model?.close();

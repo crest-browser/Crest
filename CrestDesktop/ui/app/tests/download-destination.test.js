@@ -5,6 +5,7 @@ import { createServer } from "vite";
 
 let server;
 let WindowPrompts;
+let Downloads;
 
 before(async () => {
     server = await createServer({
@@ -12,6 +13,7 @@ before(async () => {
         server: { middlewareMode: true, watch: null, ws: false },
     });
     ({ WindowPrompts } = await server.ssrLoadModule("/src/shell/prompts/WindowPrompts.svelte.ts"));
+    ({ Downloads } = await server.ssrLoadModule("/src/Downloads.svelte.ts"));
 });
 
 after(() => server?.close());
@@ -72,4 +74,21 @@ test("a closing window waits for its Save dialog, or until the download stops wa
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(done, true);
     reply(true);
+});
+
+test("a question heard before the core's own change still goes to its Space's folder", async () => {
+    const folder = { name: "Work", token: new TextEncoder().encode("C:\\Work") };
+    const state = {
+        downloadDestinationPrompts: new Map(),
+        downloadPreferences: [{ spaceId: "space-1", folder }],
+    };
+    const folders = [];
+    const shell = {
+        downloadDestination: async (_prompt, _name, _asks, directory) => (folders.push(directory), { path: null }),
+    };
+    const surface = { suggestedFilename: "notes.txt", asksWhereToSave: false };
+    const downloads = new Downloads({ shell, core: { state } });
+    const prompts = { destinationChosen: async () => undefined };
+    await downloads.chooseDestination(prompts, { promptId: "prompt-1", spaceId: "space-1", surface });
+    assert.deepEqual(folders, ["C:\\Work"]);
 });

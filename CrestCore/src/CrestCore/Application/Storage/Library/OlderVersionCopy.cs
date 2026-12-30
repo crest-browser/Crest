@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 using CrestCore.Contracts;
 
 namespace CrestCore.Application;
@@ -86,7 +84,7 @@ internal sealed class OlderVersionCopy {
             }
             File.Copy(checkpoint, candidate);
             using (var copy = SqliteConnection.Open(candidate, Sqlite.OpenReadWrite))
-                copy.Write(StoragePart.Journal.Name, journal.Recovered(Guid.NewGuid()).Read());
+                copy.InTransaction(() => journal.Recovered(Guid.NewGuid()).Write(copy));
             Preserve(preserved);
             begin();
             File.WriteAllBytes(path + CloudRecoverySuffix, []);
@@ -129,10 +127,11 @@ internal sealed class OlderVersionCopy {
         try {
             using var source = SqliteConnection.OpenStored(path);
             if (source.ReadUserVersion() != SessionStorage.StorageVersion) return (null, null);
-            var parts = source.Parts().ToDictionary(part => part, part => source.Read(part)!, StringComparer.Ordinal);
-            var stored = StoredSession.Decode(parts);
+            // A copy that holds what it did is not read whole: a launch after one that ended while it wrote the copy comes here.
+            var file = new FileInfo(path);
+            if (before is not null && Same(before.Parts, Digests(source))) return (null, before with { Length = file.Length, ModifiedAt = file.LastWriteTimeUtc.Ticks });
+            var stored = StoredSession.Decode(source.Parts().ToDictionary(part => part, part => source.Read(part)!, StringComparer.Ordinal));
             var stamp = Stamp(source, now, stored.Session, stored.Journal);
-            if (before is not null && Same(before.Parts, stamp.Parts)) return (null, stamp with { At = before.At, Unsynced = before.Unsynced, Owed = before.Owed });
             DevicePart[] changed = [.. DevicePart.All.Where(part => before is not null && part.TableNames.Any(table =>
                 stamp.Parts.GetValueOrDefault(table) != before.Parts.GetValueOrDefault(table)))];
             return (new(stored, source.ReadDevice(buttons), changed, before), stamp with { Owed = true });
@@ -149,12 +148,15 @@ internal sealed class OlderVersionCopy {
 
     private OlderVersionStamp Stamp(SqliteConnection source, DateTimeOffset now, SessionState? session, NativeSyncJournal? journal) {
         var file = new FileInfo(path);
-        var parts = source.Parts().ToDictionary(part => part, part => Digest(source.Read(part)!), StringComparer.Ordinal);
-        foreach (var (table, digest) in DevicePart.All.SelectMany(source.DigestDevice)) parts[table] = digest;
-        return new(now, file.Length, file.LastWriteTimeUtc.Ticks, parts, Unsynced(session, journal), Owed: false);
+        return new(now, file.Length, file.LastWriteTimeUtc.Ticks, Digests(source), Unsynced(session, journal), Owed: false);
     }
 
-    private static string Digest(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
+    /// The digests of the session parts and device tables `source` holds, by name.
+    private static Dictionary<string, string> Digests(SqliteConnection source) {
+        var parts = source.Parts().ToDictionary(part => part, source.DigestPart, StringComparer.Ordinal);
+        foreach (var (table, digest) in DevicePart.All.SelectMany(source.DigestDevice)) parts[table] = digest;
+        return parts;
+    }
 
     /// The items of `session` that `journal` holds no live record of, by the
     /// name one would have.
@@ -169,7 +171,9 @@ internal sealed class OlderVersionCopy {
     /// Writes `session`, `journal` and `device` over the copy, in one
     /// transaction, and answers the copy as it is then. Rows an older session
     /// held are wiped, not only unlinked. A copy that can't be opened as a
-    /// session file is replaced. Throws `StorageException`.
+    /// session file is replaced. One part is in memory at a time, and the
+    /// journal, the largest, never whole. Throws, leaving the copy as it was,
+    /// when it can't be written.
     public OlderVersionStamp Refresh(SessionState session, NativeSyncJournal journal, DeviceRecords device, CloudTransportRecord? transport,
         IReadOnlyDictionary<string, byte[]> receipts, DateTimeOffset now) {
         File.WriteAllBytes(path + CloudRecoverySuffix, []);
@@ -210,16 +214,18 @@ internal sealed class OlderVersionCopy {
         target.Execute("PRAGMA journal_mode=WAL");
         target.Execute("PRAGMA synchronous=FULL");
         target.Execute("PRAGMA secure_delete=ON");
-        var checkpoint = new NativeSessionCheckpoint(session);
-        var parts = session.Spaces.ToDictionary(space => StoragePart.History(space.Id).Name, space => checkpoint.History(space.Id), StringComparer.Ordinal);
-        parts[StoragePart.Core.Name] = checkpoint.Core();
-        parts[StoragePart.Journal.Name] = journal.Recovered(Guid.NewGuid()).Read();
-        foreach (var (part, data) in receipts) parts[part] = data;
+        var parts = session.Spaces.ToDictionary(space => StoragePart.History(space.Id).Name,
+            space => new Func<byte[]>(() => new NativeSessionCheckpoint(session).History(space.Id)), StringComparer.Ordinal);
+        parts[StoragePart.Core.Name] = () => new NativeSessionCheckpoint(session).Core();
+        foreach (var (part, data) in receipts) parts[part] = () => data;
         target.InTransaction(() => {
             target.CreateSessionTables();
-            foreach (string gone in target.Parts().Where(part => !parts.ContainsKey(part)).ToArray()) target.Remove(gone);
-            foreach (var (part, data) in parts)
-                if (target.Read(part) is not { } held || !held.AsSpan().SequenceEqual(data)) target.Write(part, data);
+            foreach (string gone in target.Parts().Where(part => part != StoragePart.Journal.Name && !parts.ContainsKey(part)).ToArray()) target.Remove(gone);
+            foreach (var (part, encode) in parts) {
+                byte[] data = encode();
+                if (!target.Holds(part, data)) target.Write(part, data);
+            }
+            journal.Recovered(Guid.NewGuid()).Write(target);
             target.WriteDevice(Left(device), null);
             if (transport is not null) target.WriteCloudTransport(transport.Recovering());
             target.WriteCloudFields(clearing: true, [], []);

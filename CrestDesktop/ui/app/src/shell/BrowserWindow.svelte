@@ -184,7 +184,7 @@
                             <!-- While the Space manager stands over the window, its questions, credits and notices show over it. -->
                             {#if !model.spaceBoard.isPresented}
                                 <ArtworkCreditsSheet questions={spaceQuestions} />
-                                {#if !windowPeek.peek}
+                                {#if !windowPeek.peek && !palette.model}
                                     <QuestionSheets questions={windowQuestions} />
                                 {/if}
                                 <Notices model={notices} />
@@ -240,7 +240,7 @@
                     peek={shownPeek}
                     spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
-                    blocked={!!windowQuestions.current}
+                    blocked={!!windowQuestions.current && !palette.model}
                     guestCommitted={windowPeek.hasCommitted(shownPeek.pageId)}
                     painted={windowPeek.hasPainted(shownPeek.pageId)}
                     onClose={() => windowPeek.closeFromPointer()}
@@ -249,7 +249,7 @@
                     exit={windowPeek}
                 />
             {/each}
-            {#if windowPeek.peek && !model.spaceBoard.isPresented}
+            {#if windowPeek.peek && !palette.model && !model.spaceBoard.isPresented}
                 <!-- A window question must take input over the live Peek. -->
                 <div class="page-row-overlay">
                     <QuestionSheets questions={windowQuestions} />
@@ -301,6 +301,12 @@
             onkeydown={(event) => recentTabs.keyDown(event)}
             onfocusout={() => recentTabs.lostKeys()}
         ></div>
+        {#if palette.model && !model.spaceBoard.isPresented}
+            <!-- A window question must take input over the open address field too. -->
+            <div class="window-dialog-layer over-palette">
+                <QuestionSheets questions={windowQuestions} />
+            </div>
+        {/if}
         <ExtensionReviewLayer {session} />
         <!-- The title bar comes last: Chromium lays each box's drag area over
          those before it and doesn't clip them to scrolling, so a page or

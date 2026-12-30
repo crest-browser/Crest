@@ -43,6 +43,10 @@ internal sealed partial class SessionStorage {
     /// counts. Guarded by the queue lock.
     private long? copyDue;
 
+    /// Until when a copy that failed is left alone, in the same milliseconds.
+    /// Guarded by the queue lock.
+    private long copyRetry;
+
     #endregion
 
     #region Actions - Copy for older versions
@@ -52,6 +56,7 @@ internal sealed partial class SessionStorage {
     private void ScheduleOlderCopy() {
         if (stopping || ledger is not { Session: not null, Journal: not null } || olderStamp?.IsDue(DateTimeOffset.UtcNow) == false) return;
         long latest = Environment.TickCount64 + (long)(olderStamp?.Owed == true ? OwedCopyDelay : DailyCopyDelay).TotalMilliseconds;
+        latest = Math.Max(latest, copyRetry);
         if (copyDue <= latest) return;
         copyDue = latest;
         Monitor.Pulse(queue);
@@ -64,12 +69,13 @@ internal sealed partial class SessionStorage {
             copyDue = null;
         }
         if (WriteOlderCopy()) return;
-        lock (queue) copyDue = Environment.TickCount64 + (long)FailedCopyDelay.TotalMilliseconds;
+        lock (queue) copyDue = copyRetry = Environment.TickCount64 + (long)FailedCopyDelay.TotalMilliseconds;
     }
 
     /// Writes what the library holds over the copy, without holding up a save.
-    /// Answers whether it could. An older version never runs beside this one,
-    /// so nothing else writes the copy meanwhile.
+    /// Answers whether it could: the copy is only a spare, so nothing that fails
+    /// here ends the app, not even memory running out. An older version never
+    /// runs beside this one, so nothing else writes the copy meanwhile.
     private bool WriteOlderCopy() {
         lock (copying) {
             try {
@@ -91,7 +97,7 @@ internal sealed partial class SessionStorage {
                     copiedDevice = device;
                 }
                 return true;
-            } catch (Exception error) when (error is StorageException or IOException or UnauthorizedAccessException) {
+            } catch (Exception) {
                 return false;
             }
         }
@@ -128,7 +134,7 @@ internal sealed partial class SessionStorage {
                     copiedDevice = device;
                 }
             }
-        } catch (Exception error) when (error is StorageException or IOException or UnauthorizedAccessException) {
+        } catch (Exception) {
             // The copy keeps the windows and choices it had.
         }
     }
