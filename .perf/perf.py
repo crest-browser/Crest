@@ -34,7 +34,8 @@ class App:
         elif tag == "chrome": self.path = "/Applications/Google Chrome.app"
         elif tag.startswith("/"): self.path = tag  # an app already on this Mac
         else: self.path = f"{W}/apps/{tag}/Crest.app"
-        self.name = f"perf-{tag}-{engine}-{lib}".replace(".", "-").replace("/", "-").replace(" ", "-"); self.dir = f"{HOME}/Library/Application Support/Crest/ControlPlane/Isolated/{hashlib.sha256(self.name.encode()).hexdigest()}"
+        self.lib, _, ext = lib.partition("+"); self.extra = ["--load-extension=" + ",".join(f"{HERE}/{ext}/{x}" for x in sorted(os.listdir(f"{HERE}/{ext}"))), "--disable-features=DisableLoadExtensionCommandLineSwitch"] if ext else []
+        self.name = f"perf-{tag}-{engine}-{lib}".replace(".", "-").replace("/", "-").replace(" ", "-").replace("+", "-"); self.dir = f"{HOME}/Library/Application Support/Crest/ControlPlane/Isolated/{hashlib.sha256(self.name.encode()).hexdigest()}"
     def install(self):
         if not self.crest or os.path.exists(self.path): return
         d = f"{W}/apps/{self.tag}"; os.makedirs(d); 
@@ -47,8 +48,8 @@ class App:
         if self.tag == "chrome" and E("CI"): sh("xattr", "-dr", "com.apple.quarantine", self.path)  # macOS asks about a downloaded app, which nobody can answer here
         if not self.crest: return
         old = self.tag in ("v0.12.0", "v0.13.8", "v0.14.0"); shutil.rmtree(self.dir, ignore_errors=True); os.makedirs(self.dir)
-        tarfile.open(f"{HERE}/{self.lib}{'-0.14.0' if old else ''}.txz").extractall(self.dir)
-        c = sqlite3.connect(self.dir + ("/session.sqlite" if old else "/Library/device.sqlite")); c.execute("delete from device_engine"); c.execute("insert into device_engine(id,engine) values(0,?)", (self.engine.lower(),))  # an unknown name, such as "webKit", quietly leaves Chromium
+        tarfile.open(f"{HERE}/{self.lib}{'-0.14.0' if old or E("UP") else ''}.txz").extractall(self.dir)
+        c = sqlite3.connect(self.dir + ("/session.sqlite" if old or E("UP") else "/Library/device.sqlite")); c.execute("delete from device_engine"); c.execute("insert into device_engine(id,engine) values(0,?)", (self.engine.lower(),))  # an unknown name, such as "webKit", quietly leaves Chromium
         if E("BLOCKING"): c.execute("delete from device_content_blocking"); c.execute("insert into device_content_blocking(id,level) values(0,?)", (E("BLOCKING"),))
         c.commit(); c.close(); sh("defaults", "write", "com.pauldavis.crest.isolated." + self.name, "crest.onboarding.completed", "-bool", "YES")
     def keep(self): 
@@ -58,7 +59,7 @@ class App:
     def start(self):
         c = ["open", "-n"]; watch = own = None
         if E("PROFILE"): watch = subprocess.Popen(["sample", "Crest", "10", "1", "-wait", "-mayDie", "-file", f"{W}/launch-{self.name}.txt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
-        if self.crest: c += ["--env", "CREST_ISOLATED_SESSION=1", "--env", "CREST_ISOLATED_PERSISTENCE_ID=" + self.name, "--env", "CREST_USE_IN_MEMORY_CREDENTIALS=1", self.path, "--args", f"--user-data-dir={W}/profile-{self.name}", "--no-first-run", "--use-mock-keychain", "--crest-control-plane", "-ApplePersistenceIgnoreState", "YES"] + E("FLAGS", "").split()
+        if self.crest: c += ["--env", "CREST_ISOLATED_SESSION=1", "--env", "CREST_ISOLATED_PERSISTENCE_ID=" + self.name, "--env", "CREST_USE_IN_MEMORY_CREDENTIALS=1", self.path, "--args", f"--user-data-dir={W}/profile-{self.name}", "--no-first-run", "--use-mock-keychain", "--crest-control-plane", "-ApplePersistenceIgnoreState", "YES"] + E("FLAGS", "").split() + self.extra
         elif self.tag == "chrome": c += [self.path, "--args", f"--user-data-dir={W}/profile-chrome", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain"]
         else: c = ["open", self.path]
         if self.crest and E("BLOCK"):  # a sandbox profile that keeps the person's own library out of reach; the app starts without `open`, which would leave the sandbox
@@ -145,11 +146,49 @@ def bench(app, r, test):
     b = total(app.pid); u = used(a, b); say("BENCH", app=app.label, test=test, round=r, blocking=E("BLOCKING", "default"), result=done[:1800], seconds=round(time.time() - t), cpu_s={k: round(v[0] / 1000, 1) for k, v in u.items()}, mem=round(add(b, "mem")), mem_by=group(b))
     if not done or r == 0: print("LOG", new[:2500], flush=True)
     app.stop()
+def busy(app, name, act):
+    """Runs `act` while the app is sampled: milliseconds its main thread worked, and where."""
+    f = f"{W}/{name}.txt"; p = subprocess.Popen(["sample", str(app.pid), "40", "1", "-mayDie", "-file", f], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.8)
+    a = total(app.pid); act(); b = total(app.pid); p.send_signal(2); p.wait(60); time.sleep(.5)
+    top = sh(sys.executable, "-I", f"{HERE}/tree.py", f, "14"); m = [l for l in top.splitlines() if l.startswith("MAIN")]
+    return used(a, b), (json.loads(m[0][5:]) if m else {}), top
+def act(app, r, name, times, one):
+    u, main, top = busy(app, f"{name}-{app.name}", lambda: [one(i) for i in range(times)])
+    say("ACT", app=app.label, round=r, act=name, cpu_ms_each=round(sum(v[0] for v in u.values()) / times, 1), by={k: round(v[0] / times, 1) for k, v in u.items()}, main_ms_each=round(main.get("busy", 0) / times, 1), share=main)
+    if r == 0: print("SAMPLE", name, app.label, flush=True); print(top, flush=True)
+def actions(app, r):
+    x, y, w, h = app.box; app.front(); tool("move", x + w * .6, y + h * .6)
+    act(app, r, "tab", 20, lambda i: (tool("ctrltab"), time.sleep(.6)))
+    act(app, r, "space", 10, lambda i: (tool("key", 124, "cmd,alt"), time.sleep(1.2)))
+    if r == 0: shot("space-" + app.name)
+    act(app, r, "spaceback", 10, lambda i: (tool("key", 123, "cmd,alt"), time.sleep(1.2)))
+    act(app, r, "sidebar", 10, lambda i: (tool("key", 1, "cmd"), time.sleep(.9)))
+    act(app, r, "scroll", 6, lambda i: tool("wheel", 60, -30 if i % 2 == 0 else 30))
+    act(app, r, "newtab", 6, lambda i: (tool("key", 17, "cmd"), time.sleep(1), tool("key", 53), time.sleep(.6)))
+def session(app, r):
+    """An ordinary day: start, open tabs, move about, quit, start again. What does the second start bring back?"""
+    n = int(E("TABS", "20")); app.renew(); wait = app.start()
+    if not app.pid: say("NOWINDOW", app=app.label); shot(f"nowindow-{app.name}"); return
+    time.sleep(max(0, 10 - wait)); app.front(); time.sleep(15); measure(app, "start", 20); k = seen(); a = total(app.pid)
+    for i in range(n): app.go(f"127.0.0.1:8123/a/{i}?r{r}"); time.sleep(1.2)
+    time.sleep(20); b = total(app.pid); u = used(a, b); say("OPENED", app=app.label, round=r, tabs=n, loaded=seen() - k, cpu_ms_each=round(sum(v[0] for v in u.values()) / n), by={q: round(v[0] / n) for q, v in u.items()}); measure(app, f"{n} tabs", 20)
+    if r == 0: shot("tabs-" + app.name)
+    if E("ACTIONS", "1") == "1": actions(app, r); time.sleep(10); measure(app, "after actions", 20)
+    if E("LONG"):
+        for turn in range(int(E("LONG"))):
+            for i in range(20): app.go(f"127.0.0.1:8123/a/{i}?c{turn}.{i}"); time.sleep(1.2); tool("key", 13, "cmd"); time.sleep(.5)
+            time.sleep(20); measure(app, f"after {20 * (turn + 1)} opened and closed", 15)
+    app.stop()
+    for again in range(int(E("RESTARTS", "1"))):
+        k = seen(); wait = app.start(); time.sleep(max(0, 10 - wait)); p = total(app.pid); say("RESTART", app=app.label, round=r, window_ms=round(wait * 1000), cpu_ms_10s=round(add(p, "cpu")), app_cpu=round(sum(x["cpu"] for x in p if short(x["name"]) == "app")), mem=round(add(p, "mem")), mem_by=group(p), loaded=seen() - k, processes=len(p))
+        app.front(); time.sleep(50); p = total(app.pid); say("SETTLED", app=app.label, round=r, cpu_ms_60s=round(add(p, "cpu")), mem=round(add(p, "mem")), mem_by=group(p), loaded=seen() - k, processes=len(p), peak_app=round(max(x["peak"] for x in p)))
+        if r == 0: shot("again-" + app.name)
+        measure(app, "restarted", 20); tool("hide", app.pid); time.sleep(10); measure(app, "restarted, hidden", 30); app.stop()
 def main():
     if not E("CI") and "/" in E("APPS", "") and not E("BLOCK"): sys.exit("Set BLOCK to the sandbox profile that keeps the person's library out of reach")
     mode = sys.argv[1]; subprocess.run(["swiftc", "-O", "-o", TOOL, HERE + "/tool.swift"], check=True); open(LOG, "w").close(); site = subprocess.Popen([sys.executable, HERE + "/site.py", LOG], stderr=subprocess.DEVNULL)
     say("MACHINE", os=sh("sw_vers", "-productVersion"), cpu=sh("sysctl", "-n", "machdep.cpu.brand_string"), cores=sh("sysctl", "-n", "hw.ncpu"), mem=sh("sysctl", "-n", "hw.memsize"), chrome=sh("defaults", "read", "/Applications/Google Chrome.app/Contents/Info", "CFBundleShortVersionString"), safari=sh("defaults", "read", "/Applications/Safari.app/Contents/Info", "CFBundleShortVersionString"))
-    apps = [App(t, e, l) for l in E("LIBS", "s426").split() for e in E("ENGINES", "chromium webKit").split() for t in E("APPS", "v0.14.0").split() if t not in ("safari", "chrome")] + [App(t, "", "") for t in E("APPS", "").split() if t in ("safari", "chrome")]
+    apps = [App(t, e, l) for l in E("LIBS", "s426").split() for e in E("ENGINES", "chromium webkit").split() for t in E("APPS", "v0.14.0").split() if t not in ("safari", "chrome")] + [App(t, "", "") for t in E("APPS", "").split() if t in ("safari", "chrome")]
     for a in apps:
         if a.tag == "safari" and not E("CI"): sys.exit("Safari would use the person's own profile; measure it on a cloud Mac")
         a.install(); a.prepare(); wait = a.start(); time.sleep(float(E("WARM", "60"))); p = total(a.pid) if a.pid else []
@@ -162,7 +201,7 @@ def main():
         for a in (apps if r % 2 == 0 else apps[::-1]):
             for t in (E("TESTS", "speedometer").split() if mode == "bench" else [""]):
                 if time.time() - begun > float(E("BUDGET", "9000")): print("ERROR out of time", a.label); continue
-                try: bench(a, r, t) if t else resources(a, r)
+                try: bench(a, r, t) if t else (session if mode == "session" else resources)(a, r)
                 except Exception as x: say("ERROR", app=a.label, error=repr(x)); a.pid and sh("kill", "-9", str(a.pid))
     site.kill(); print("DONE")
 main()

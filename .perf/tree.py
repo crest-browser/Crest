@@ -11,7 +11,7 @@ for line in open(sys.argv[1], errors="replace"):
     m = re.match(r"^([\s+!:|]*)(\d+) (.*?)(\s+\(in ([^)]*)\).*|$)", line)
     if not m or not thread: continue
     rows.append((thread, len(m[1]), int(m[2]), m[3][:110], m[5] or ""))
-out = {}; 
+out = {}; busy_main = {}
 for i, (t, d, n, f, lib) in enumerate(rows):
     kids = 0; j = i + 1; kd = None
     while j < len(rows) and rows[j][0] == t and rows[j][1] > d:
@@ -25,6 +25,13 @@ for i, (t, d, n, f, lib) in enumerate(rows):
             if rows[k][0] != t: break
             if rows[k][1] < dd: dd = rows[k][1]; path.append(rows[k][3][:70])
         key = (t.split(":")[-1][:30], " < ".join([f[:70]] + [p for p in path if re.search("Crest|crest|Browser|SwiftUI|NSView|CA|Timer|timer|Task", p)][:10])); out[key] = out.get(key, 0) + own
+        if "main" in t.lower(): busy_main[f] = busy_main.get(f, 0) + own
+whole = {}
+for l in open(sys.argv[1], errors="replace"):
+    m = re.match(r"^\s{4}(\d+) (Thread_.*)", l)
+    if m and "main" in m[2].lower(): whole["total"] = int(m[1])
+import json
+whole["busy"] = sum(busy_main.values()); print("MAIN", json.dumps(whole))
 # what each named function of ours holds on the main thread, once per stack
 hold = {}; stack = []
 for t, d, n, f, lib in rows:

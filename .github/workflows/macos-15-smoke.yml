@@ -10,6 +10,7 @@ on:
       blocking: { default: "" }
       flags: { default: "" }
       profile: { default: "" }
+      set: { description: "KEY=VALUE pairs for the script", default: "" }
       mac: { default: blacksmith-6vcpu-macos-26 }
 permissions:
   contents: read
@@ -41,6 +42,8 @@ jobs:
       - timeout-minutes: 190
         env:
           MODE: ${{ inputs.mode }}
+          MORE: ${{ inputs.set }}
         run: |
+          for x in $MORE; do export "$x"; done
           set -- $CASE; export ENGINES="$1" LIBS="$2"; shift 2; [ $# = 0 ] || export APPS="$*"
           python3 -u .perf/perf.py "$MODE" || echo "the script stopped"
