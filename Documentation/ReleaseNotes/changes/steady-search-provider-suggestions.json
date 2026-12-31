@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "steady-search-provider-suggestions",
+      "category": "fixed",
+      "message": "The address bar and command palette no longer flicker as you type text that matches a search provider. Thanks to Ryan Pendleton (@rpendleton).",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}
