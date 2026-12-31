@@ -59,12 +59,12 @@ struct BrowserUtilityListRow: View {
             return Page(
                 title: row.title,
                 subtitle: Text(verbatim: row.subtitle),
-                favicon: BrowserTabFaviconSubject(visit: row.historyEntry),
+                favicon: BrowserTabFaviconSubject(visit: row),
                 trailingSymbol: row.trailingSymbol,
                 trailingStyle: AnyShapeStyle(.tertiary),
                 accessibilityLabel: row.accessibilityLabel,
                 accessibilityID: BrowserUtilityAccessibilityID.historyRow(row.id),
-                activate: { actions.openHistoryEntry(row.historyEntry, assignment) })
+                activate: { actions.openHistoryEntry(row.url, assignment) })
         case .download:
             return nil
         }
@@ -94,7 +94,7 @@ struct BrowserUtilityListRow: View {
 
     private func archiveSubtitle(_ row: ArchiveUtilityRow) -> Text {
         let subtitle = Text(verbatim: row.subtitle)
-        guard row.history == nil else { return subtitle }
+        if row.hasHistory { return subtitle }
         let mark = Text(Image(systemName: row.subtitleSymbol))
         let icon = CrestStatusTone(row.subtitleTone).map { mark.foregroundStyle($0.color) } ?? mark
         return Text("\(icon) \(subtitle)")

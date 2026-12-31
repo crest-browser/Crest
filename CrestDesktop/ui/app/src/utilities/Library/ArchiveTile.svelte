@@ -26,7 +26,7 @@
     <LibraryTileLabel title={model.row.title} subtitle={model.row.tileSubtitle}>
         {#snippet picture()}<span class="library-mark">
                 <TabIcon session={model.session} tab={model.row.archivedTab.tab} pageId={null} size={32} />
-                <LibraryBadge surface={UtilitySurface.archive} paired={model.row.history} />
+                <LibraryBadge surface={UtilitySurface.archive} paired={model.row.hasHistory} />
             </span>{/snippet}
         {#snippet badge()}
             <TabIcon session={model.session} tab={model.row.archivedTab.tab} pageId={null} />

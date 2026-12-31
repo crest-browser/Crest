@@ -49,7 +49,7 @@ export class HistoryRowModel {
                     windowId: this.session.windowId,
                     spaceId: this.space.id,
                     tabId: crypto.randomUUID(),
-                    content: { address: this.row.historyEntry.url, view: null, title: null },
+                    content: { address: this.row.url, view: null, title: null },
                     placement: TabPlacement.current,
                     afterTabId: null,
                     shows: true,

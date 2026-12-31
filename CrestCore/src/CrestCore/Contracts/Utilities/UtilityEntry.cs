@@ -110,7 +110,7 @@ internal sealed class UtilityEntry {
             HistorySubtitle(entry, host),
             new UtilityFormattedText(UtilityLabel.OpenHistoryEntry, new UtilityLiteralText(entry.Title)),
             "arrow.up.forward",
-            entry,
+            entry.Url,
             TileSubtitleOf(host, entry.LastVisitedAt));
     }
 
@@ -161,6 +161,7 @@ internal sealed class UtilityEntry {
         var host = new UtilityLiteralText(HostOf(visit.Url) ?? visit.Url);
         row = archived with {
             Visits = visits,
+            HasHistory = true,
             History = visit,
             Date = latest,
             Subtitle = new UtilityJoinedText(TextJoinStyle.MiddleDot, [reason, HistorySubtitle(visit, host)]),

@@ -40,26 +40,25 @@ struct BrowserUtilityGridTile: View {
             .modifier(BrowserLibraryRowMenu(item: item))
 
         case .history(let row):
-            let entry = row.historyEntry
             Button {
-                actions.openHistoryEntry(entry, assignment)
+                actions.openHistoryEntry(row.url, assignment)
             } label: {
                 BrowserUtilityGridTileLabel(
                     title: row.title,
                     subtitle: Text(verbatim: row.tileSubtitle)
                 ) {
                     TabFaviconView(
-                        subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID,
+                        subject: BrowserTabFaviconSubject(visit: row), profileID: assignment.profileID,
                         size: Self.pageIconSize
                     )
                     .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
                 } badge: {
-                    TabFaviconView(subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID)
+                    TabFaviconView(subject: BrowserTabFaviconSubject(visit: row), profileID: assignment.profileID)
                 }
             }
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
-            .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
+            .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(row.id))
             .modifier(BrowserLibraryRowMenu(item: item))
 
         case .download(let entry):

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { type HistoryEntryState, UtilitySurface } from "@crest/contracts";
+    import { UtilitySurface } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
 
@@ -11,7 +11,7 @@
      * every Space's colours. Only a view gathering the other lists shows them;
      * a view of one kind already says what its rows are.
      */
-    let { surface, paired = null }: { surface: UtilitySurface; paired?: HistoryEntryState | null } = $props();
+    let { surface, paired = false }: { surface: UtilitySurface; paired?: boolean } = $props();
 </script>
 
 <span class="library-badges" aria-hidden="true">

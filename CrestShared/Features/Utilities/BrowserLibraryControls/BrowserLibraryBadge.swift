@@ -43,7 +43,7 @@ struct BrowserLibraryBadge: ViewModifier {
         switch item {
         case .archive(let row):
             let archive = Record(surface: .archive, tint: CrestBrandTheme.label)
-            return row.history == nil ? [archive] : [history, archive]
+            return row.hasHistory ? [history, archive] : [archive]
         case .history:
             return [history]
         case .download:

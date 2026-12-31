@@ -41,8 +41,9 @@ public sealed record ArchiveUtilityRow(
     ArchivedTabState ArchivedTab,
     SyncedTabRestore? RestoreGroup,
     UtilityText TileSubtitle,
-    HistoryEntryState? History = null) : UtilityListRow(Id, Date) {
+    bool HasHistory = false) : UtilityListRow(Id, Date) {
     // Paired records stay with the window's index until Clear or a row menu needs them.
+    internal HistoryEntryState? History { get; init; }
     internal IReadOnlyList<LibraryRecord> Visits { get; init; } = [];
 }
 
@@ -56,7 +57,7 @@ public sealed record HistoryUtilityRow(
     UtilityText Subtitle,
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
-    HistoryEntryState HistoryEntry,
+    string Url,
     UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
 /// The timeline places each download once. Its live row arrives with

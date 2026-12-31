@@ -166,7 +166,7 @@ public sealed record UtilityList(
         int start = Page?.Offset ?? 0;
         if (start < 0 || start >= entries.Count || Page is not null && Page.Version != version) return EmptyAnswer("", null);
         // Batch only rows already on screen. Bound the transfer even for a fully scrolled history.
-        int limit = Math.Clamp(restoreThrough - start, PageSize, 3 * PageSize);
+        int limit = Math.Clamp(restoreThrough - start, PageSize, 2 * PageSize);
         int end = start + Math.Min(limit, entries.Count - start);
         var next = Visit is not null && end < entries.Count ? this with { Page = new(end, version, end < restoreThrough) } : null;
         return new UtilityListSections(Surface, refreshesAt, GroupByTime(entries, start, end, calendar),

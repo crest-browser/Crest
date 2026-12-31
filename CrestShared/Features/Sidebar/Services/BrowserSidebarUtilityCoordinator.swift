@@ -54,12 +54,12 @@ struct BrowserSidebarUtilityCoordinator {
     }
 
     private func openHistoryEntry(
-        _ entry: HistoryEntryState,
+        _ address: String,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) {
         guard
             browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
-            let url = URL(string: entry.url)
+            let url = URL(string: address)
         else { return }
         platformActions.openHistoryEntry(url, assignment)
     }

@@ -27,23 +27,24 @@ public sealed class UtilityListTests {
         var first = Sections(Read(app, workspace, space, UtilitySurface.History));
         Assert.Equal(visits.Length, first.Review!.Count);
         var next = Assert.IsType<UtilityList>(first.Next);
-        var rows = Assert.Single(first.Sections).Rows.ToList();
-        for (var query = first.Next; query is not null;) {
-            var page = Sections(app.Query(query));
-            Assert.Null(page.Review);
-            rows.AddRange(Assert.Single(page.Sections).Rows);
-            query = page.Next;
+        void CheckPages(UtilityListSections page, bool restoring) {
+            var rows = Assert.Single(page.Sections).Rows.ToList();
+            while (page.Next is { } query) {
+                Assert.Equal(restoring, query.Page!.IsRestoring);
+                page = Sections(app.Query(query));
+                Assert.Null(page.Review);
+                rows.AddRange(Assert.Single(page.Sections).Rows);
+            }
+            Assert.Equal(visits.Select(v => v.Id), rows.Select(r => r.Id));
         }
-        Assert.Equal(visits.Select(v => v.Id), rows.Select(r => r.Id));
+        CheckPages(first, restoring: false);
         var same = next with { Page = null };
         Assert.Equal(first.Next, Sections(app.Query(same)).Next);
         var refresh = Sections(app.Query(same with { Now = Now.AddSeconds(1) }));
         Assert.True(first.FitsPreview);
         Assert.False(refresh.FitsPreview);
-        Assert.True(refresh.Next!.Page!.IsRestoring);
-        Assert.InRange(refresh.Next.Page.Offset, next.Page!.Offset + 1, visits.Length - 1);
-        Assert.Equal(rows.Select(row => row.Id), refresh.Sections.Concat(Sections(app.Query(refresh.Next)).Sections)
-            .SelectMany(section => section.Rows).Select(row => row.Id));
+        Assert.InRange(refresh.Next!.Page!.Offset, next.Page!.Offset + 1, visits.Length - 1);
+        CheckPages(refresh, restoring: true);
         var clear = Confirm(app, first).Clear;
         Assert.Empty(app.Send(clear with { ReviewId = Guid.NewGuid() }));
         var profile = app.Device.Workspace(workspace).Current.KnownSpace(space).ProfileId;
@@ -53,7 +54,7 @@ public sealed class UtilityListTests {
         var updated = Sections(app.Query(next with { Page = null }));
         Assert.Equal(visits.Length - 1, updated.Review!.Count);
         Assert.True(updated.Next!.Page!.IsRestoring);
-        Assert.Equal(rows[1].Id, updated.Sections[0].Rows[0].Id);
+        Assert.Equal(visits[1].Id, updated.Sections[0].Rows[0].Id);
         next = Assert.IsType<UtilityList>(updated.Next);
         app.Send(new SearchWindowLibrary(next.Visit!.WindowId, next.Visit.ViewId, "page2"));
         Assert.IsType<UtilityListEmpty>(app.Query(next));
@@ -384,11 +385,13 @@ public sealed class UtilityListTests {
         Assert.Equal(0, review.ArchiveCount);
         var paired = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
         var pairedRow = Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows));
-        Assert.Equal(Now, pairedRow.History?.LastVisitedAt);
+        Assert.True(pairedRow.HasHistory);
+        Assert.Equal(Now, pairedRow.Date);
         var both = Confirm(app, paired);
-        var menu = app.Query(new LibraryRowMenu(both.Clear.Visit, pairedRow.Id, IsArchive: true));
-        var removals = menu.Rows.OfType<MenuActionRow>().Select(row => row.Choice).OfType<RemoveLibraryRecord>();
-        Assert.Equal([0, 2], removals.Select(item => item.Selection.History.Count));
+        IEnumerable<RemoveLibraryRecord> Removals(LibraryVisit target, Guid id) =>
+            app.Query(new LibraryRowMenu(target, id, IsArchive: true)).Rows.OfType<MenuActionRow>()
+                .Select(row => row.Choice).OfType<RemoveLibraryRecord>();
+        Assert.Equal([0, 2], Removals(both.Clear.Visit, pairedRow.Id).Select(item => item.Selection.History.Count));
         Assert.Equal((3, 2, 1), (both.Count, both.HistoryCount, both.ArchiveCount));
         var clear = review.Clear;
         var visit = clear.Visit;
@@ -406,13 +409,15 @@ public sealed class UtilityListTests {
         var fresh = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host, today]));
         app.Send(Confirm(app, fresh).Clear);
         var earlier = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
-        Assert.Equal(Now.AddDays(-3),
-            Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(earlier.Sections).Rows)).History?.LastVisitedAt);
-        app.Send(Confirm(app, earlier).Clear);
+        var earlierRow = Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(earlier.Sections).Rows));
+        var earlierClear = Confirm(app, earlier).Clear;
+        var visits = Removals(earlierClear.Visit, earlierRow.Id).SelectMany(item => item.Selection.History);
+        Assert.Equal(Now.AddDays(-3), Assert.Single(visits).Date);
+        app.Send(earlierClear);
         var remaining = Sections(Read(app, workspace, space, UtilitySurface.Library));
         Assert.Equal(0, Confirm(app, remaining).ArchiveCount);
         Assert.Equal("https://other.example/", remaining.Sections.SelectMany(section => section.Rows)
-            .OfType<HistoryUtilityRow>().Single().HistoryEntry.Url);
+            .OfType<HistoryUtilityRow>().Single().Url);
     }
 
     /// The badge counts a profile's downloads and those of them still unseen.

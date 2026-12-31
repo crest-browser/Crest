@@ -21,7 +21,7 @@
 >
     <span class="utility-row-icon library-mark">
         <TabIcon session={model.session} tab={model.row.archivedTab.tab} pageId={null} />
-        <LibraryBadge surface={UtilitySurface.archive} paired={model.row.history} />
+        <LibraryBadge surface={UtilitySurface.archive} paired={model.row.hasHistory} />
     </span>
     <span class="utility-row-text">
         <span class="utility-row-title">{model.row.title}</span>

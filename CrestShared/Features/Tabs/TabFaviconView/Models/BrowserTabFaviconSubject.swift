@@ -48,7 +48,7 @@ struct BrowserTabFaviconSubject: Equatable {
     }
 
     /// A page the Space visited, which wears the icon its site serves.
-    init(visit: HistoryEntryState) {
+    init(visit: HistoryUtilityRow) {
         tabID = visit.id
         pageURL = URL(string: visit.url)
         iconMode = .automatic
