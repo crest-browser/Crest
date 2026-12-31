@@ -5,36 +5,24 @@ permissions:
   contents: read
   actions: read
 jobs:
-  build:
-    name: build ${{ matrix.version }}
-    runs-on: blacksmith-6vcpu-macos-27
+  probe:
+    name: probe ${{ matrix.version }} ${{ matrix.os }} ${{ matrix.half }}
+    runs-on: blacksmith-6vcpu-macos-${{ matrix.os }}
     continue-on-error: true
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { version: before, ref: 7bec94de4b825060d71efd393045a165d4f6c1d1 }
-          - { version: reported, ref: eb203c5918a9637bf57635c0e77ba030295a14b9 }
-          - { version: after, ref: 38b2613c21ed15016e022cf0972cbd8b2e42a21b }
+        os: ["26", "27"]
+        version: [before, reported, after]
+        half: ["start start-spin start-reduce-spin page page-reduce", "settings settings-spin settings-reduce-spin start-reduce settings-reduce"]
+    env:
+      LABEL: ${{ matrix.version }}-${{ matrix.os }}
+      PARTS: ${{ matrix.half }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.ref }}
           persist-credentials: false
-      - uses: ./.github/actions/prepare-apple-build
-      - run: mise run --skip-tools package:mac-core
-      - name: Build
-        timeout-minutes: 45
-        shell: bash
-        run: |
-          xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Debug \
-            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
-            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
-            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
-          ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: app-${{ matrix.version }}
-          path: ${{ runner.temp }}/CrestSmoke.zip
-          retention-days: 1
+      - run: gh run download 52982923646 --repo crest-browser/Crest --name app-${{ matrix.version }} --dir "$RUNNER_TEMP/built" && bash .menu-check/probe.sh
+        timeout-minutes: 20
