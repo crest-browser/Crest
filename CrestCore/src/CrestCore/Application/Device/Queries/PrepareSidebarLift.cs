@@ -8,8 +8,9 @@ namespace CrestCore.Contracts;
 /// selection are taken out, the released pin ids in sidebar order, and the
 /// targets the surviving selection can reach. Source is the row to lift,
 /// null when the pressed row was let go. Rows are what leaves the list.
+/// AfterRelease is the selection to keep even if the lift is cancelled.
 public sealed record PreparedSidebarLift(SelectedTabs Picks, IReadOnlyList<Guid> ReleasedPinIds,
-    DropTargetList Targets, SidebarLiftSource? Source, IReadOnlyList<CarryRowId> Rows);
+    DropTargetList Targets, SidebarLiftSource? Source, IReadOnlyList<CarryRowId> Rows, SidebarSelection? AfterRelease);
 
 #endregion
 
@@ -30,7 +31,7 @@ public sealed record PreparedSidebarLift(SelectedTabs Picks, IReadOnlyList<Guid>
     typeof(WindowClosed),
     typeof(WorkspaceClosed))]
 public sealed record PrepareSidebarLift(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid ProfileId,
-    CarriedItem Pressed, IReadOnlyList<CarryRowId>? Picks = null) : Query<PreparedSidebarLift> {
+    CarriedItem Pressed, SidebarSelection? Picks = null) : Query<PreparedSidebarLift> {
     #region Actions - Answering
 
     internal override PreparedSidebarLift Answer(CrestApp app) => app.Device.PrepareLift(this, app.Pages);
@@ -38,7 +39,7 @@ public sealed record PrepareSidebarLift(Guid WorkspaceId, Guid WindowId, Guid Sp
     /// Pressing an unselected row takes only that row. Every selected
     /// member of a split still names its own tab.
     internal SelectedTabs Preview(SpaceState space) {
-        var rows = Picks ?? Pressed.Picks;
+        var rows = Picks?.Picked ?? Pressed.Picks;
         return SelectionPreview.Answer(space, [.. rows.Where(row => !row.Kind.OpensList).Select(row => row.Id)],
             [.. rows.Where(row => row.Kind.OpensList).Select(row => row.Id)]);
     }

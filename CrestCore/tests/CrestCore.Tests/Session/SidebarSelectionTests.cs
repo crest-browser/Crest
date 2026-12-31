@@ -80,7 +80,7 @@ public sealed class SidebarSelectionTests : IDisposable {
         Assert.False(Pick(one, new PickSidebarRange(rows, saved, SweepStart: left)).IsEngaged);
         Assert.True(Pick(start with { Picked = [outer] }, new IncludePickedContents()).Picked.ToHashSet().SetEquals(full.Picked));
 
-        var taken = Pick(full, new PickLandedRows([saved]));
+        var taken = Pick(start, new PickSidebarRow(saved, Toggles: true));
         Assert.Equal([saved], taken.Picked);
         var all = Pick(taken, new ToggleOpenTabPicks());
         Assert.Contains(saved, all.Picked);

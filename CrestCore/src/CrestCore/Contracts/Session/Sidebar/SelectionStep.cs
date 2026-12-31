@@ -49,19 +49,5 @@ public sealed record PickEveryRow(IReadOnlyList<TabPlacement>? Sections = null) 
 /// new rows do, so no old outline should trim or regroup them.
 public sealed record ReselectRows(IReadOnlyList<CarryRowId> Items) : SelectionStep {
     internal override SidebarSelection From(SidebarSelection current, SelectableRows rows, CarryRowId? shown) =>
-        Items.Count == 0 ? SidebarSelection.None : new(Items, Items[0], Items[^1], IsEngaged: true, RangeBase: null);
-}
-
-/// Lets `Rows` go, as pinned tabs a drag leaves behind, moving the anchor and
-/// the focus that stood on one to `Next`.
-public sealed record LetRowsGo(IReadOnlyList<CarryRowId> Rows, CarryRowId? Next) : SelectionStep {
-    internal override SidebarSelection From(SidebarSelection current, SelectableRows rows, CarryRowId? shown) {
-        CarryRowId? Moved(CarryRowId? end) => end is not null && Rows.Contains(end) ? Next : end;
-        return current with {
-            Picked = [.. current.Picked.Except(Rows)],
-            Anchor = Moved(current.Anchor),
-            Focus = Moved(current.Focus),
-            RangeBase = null,
-        };
-    }
+        SidebarSelection.Landed(Items);
 }

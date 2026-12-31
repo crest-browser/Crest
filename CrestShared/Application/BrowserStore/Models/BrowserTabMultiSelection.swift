@@ -212,14 +212,16 @@ final class BrowserTabMultiSelection {
         pinnedRejectionGeneration &+= 1
     }
 
-    /// Lets go of the pins the core left behind, and shakes them.
-    func releasePinnedTabs(_ ids: [UUID], keeping remaining: [UUID], units: [SelectableRow]) {
+    /// The core has already moved the endpoints and included any contents
+    /// picked in touch mode. No second query against the old outline.
+    func followLift(_ selection: SidebarSelection) {
+        guard selection.isEngaged else { return clear() }
         interactionRevision &+= 1
-        shake(pins: ids)
-        let pins = ids.map { BrowserSelectionItemID.tab($0).row }
-        take(
-            .letRowsGo(LetRowsGo(rows: pins, next: remaining.first.map { BrowserSelectionItemID.tab($0).row })),
-            over: units)
+        keep(selection)
+        if !isPicking {
+            ownsKeyboardFocus = true
+            isFocusMovedByKeys = false
+        }
     }
 
     // MARK: - Actions - Stepping

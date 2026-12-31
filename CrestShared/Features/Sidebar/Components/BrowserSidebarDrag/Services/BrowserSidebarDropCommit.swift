@@ -26,7 +26,7 @@ struct BrowserSidebarDropCommit {
         let workspaceID = browser.family.workspaceID
         let intent = PlaceSidebarLift(
             workspaceID: workspaceID, windowID: browser.windowID, spaceID: space.id, selection: drop.plan.selection,
-            destination: drop.place, source: drop.plan.source)
+            destination: drop.place, source: drop.plan.source, picking: browser.tabMultiSelection.isPicking)
         let sources = BrowserTabCopySources(space)
         let changes: [Change]
         do {
@@ -45,14 +45,7 @@ struct BrowserSidebarDropCommit {
         else { return nil }
         let selection = browser.tabMultiSelection
         if drop.plan.selectionRevision == selection.interactionRevision {
-            let picks = placed.picks.map(BrowserSelectionItemID.init)
-            if picks.isEmpty {
-                selection.clear()
-            } else if selection.isPicking {
-                BrowserSidebarPicks.take(picks, in: browser)
-            } else {
-                selection.reselect(picks)
-            }
+            selection.followLift(placed.selection)
         }
         return BrowserSidebarDropReceipt(
             assignment: BrowserSpaceRuntimeAssignment(spaceID: placed.spaceID, profileID: placed.profileID),

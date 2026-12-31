@@ -24,11 +24,6 @@ public sealed record PickSidebarRange(IReadOnlyList<SelectableRow> Rows, CarryRo
     internal override SidebarSelection From(SidebarPicks picks) => picks.Range(new SelectableRows(Rows), To, SweepStart);
 }
 
-/// The rows a drag landed, including what each folder and split holds now.
-public sealed record PickLandedRows(IReadOnlyList<CarryRowId> Items) : SidebarPick {
-    internal override SidebarSelection From(SidebarPicks picks) => picks.Landed(Items);
-}
-
 /// A picked folder takes a row that came into it after the last press.
 public sealed record IncludePickedContents : SidebarPick {
     internal override SidebarSelection From(SidebarPicks picks) => picks.IncludingContents();

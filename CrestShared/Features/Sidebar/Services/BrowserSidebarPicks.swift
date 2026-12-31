@@ -24,10 +24,6 @@ enum BrowserSidebarPicks {
             .pickSidebarRange(PickSidebarRange(rows: rows, to: item.row, sweepStart: nil)), in: browser)
     }
 
-    static func take(_ items: [BrowserSelectionItemID], in browser: BrowserStore) {
-        browser.tabMultiSelection.pick(.pickLandedRows(PickLandedRows(items: items.map(\.row))), in: browser)
-    }
-
     static func reconcile(units: [SelectableRow], in context: BrowserSidebarListContext) {
         let selection = context.browser.tabMultiSelection
         selection.reconcile(units: units)

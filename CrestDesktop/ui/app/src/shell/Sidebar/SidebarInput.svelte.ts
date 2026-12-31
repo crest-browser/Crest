@@ -6,8 +6,8 @@ import {
     CollapseFolder,
     type FolderState,
     type MoveSidebarFocus,
+    type PreparedSidebarLift,
     SavedAddressChoice,
-    type SelectedTabs,
     SelectionMenuAction,
     ShowTab,
     type SidebarKeyActionVisitor,
@@ -146,12 +146,12 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
     /** Quietly picks a pressed row that the picks do not hold. */
     private pickAlone(item: string): void {
         const { selection } = this.sidebar;
-        if (!selection.pickedWith(item)) selection.click(item, false, false, this.active);
+        if (!selection.contains(item) || selection.position(item) < 0) selection.click(item, false, false, this.active);
     }
 
     /** The row `item` names as a lift takes it, with the picks it belongs to. */
     private liftItem(item: string): LiftItem {
-        return { ...SidebarItem.parts(item), carried: this.sidebar.selection.pickedWith(item)?.map(SidebarItem.row) };
+        return { ...SidebarItem.parts(item), carried: this.sidebar.selection.lift(item) };
     }
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */
@@ -204,20 +204,20 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
         );
     }
 
-    /** Releases the pins and moves a released anchor or focus to the first remaining tab. */
-    public releasePins(pins: readonly string[], remaining: SelectedTabs): void {
-        const selection = this.sidebar.selection;
-        if (this.liftRevision === null || selection.changedSince(this.liftRevision)) return;
-        const member = remaining.members[0];
-        selection.letGo(pins.map(SidebarItem.tab), member ? SidebarItem.tab(member.id) : null);
-        this.liftRevision = selection.revision;
-        this.shaken = new Set(pins);
+    /** Discard the quiet mark as soon as the press becomes a drag, even if cancelled during preparation. */
+    public forgetPress(): void {
+        if (this.liftRevision !== null) this.sidebar.selection.clear(this.liftRevision);
     }
 
-    /** Carries the picks to the rows the lift placed if the selection stayed current. */
-    public landed({ picks }: SidebarLiftPlaced): void {
+    public lifted(plan: PreparedSidebarLift): void {
         const { selection } = this.sidebar;
-        if (this.liftRevision !== null && !selection.changedSince(this.liftRevision)) selection.reselect(picks);
+        if (!plan.afterRelease || !selection.followLift(plan.afterRelease, this.liftRevision)) return;
+        this.liftRevision = selection.revision;
+        this.shaken = new Set(plan.releasedPinIds);
+    }
+
+    public landed(placed: SidebarLiftPlaced): void {
+        this.sidebar.selection.followLift(placed.selection, this.liftRevision);
     }
 
     // #endregion

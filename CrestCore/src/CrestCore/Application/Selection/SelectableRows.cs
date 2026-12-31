@@ -7,15 +7,22 @@ namespace CrestCore.Application;
 internal sealed class SelectableRows(IReadOnlyList<SelectableRow> rows) {
     #region Variables
 
-    private readonly Dictionary<CarryRowId, int> places =
-        rows.SelectMany((row, at) => row.Items.Select(item => (item, at))).DistinctBy(place => place.item)
-            .ToDictionary(place => place.item, place => place.at);
+    private readonly Dictionary<CarryRowId, int> places = Positions(rows);
 
     internal int Count => rows.Count;
 
     #endregion
 
     #region Actions - Reading
+
+    private static Dictionary<CarryRowId, int> Positions(IReadOnlyList<SelectableRow> rows) {
+        var result = new Dictionary<CarryRowId, int>(rows.Count);
+        for (int i = 0; i < rows.Count; i++) {
+            var items = rows[i].Items;
+            for (int j = 0; j < items.Count; j++) result.TryAdd(items[j], i);
+        }
+        return result;
+    }
 
     /// Where the row that holds `item` stands, or null while it isn't listed.
     internal int? Place(CarryRowId? item) => item is not null && places.TryGetValue(item, out int at) ? at : null;
@@ -33,9 +40,19 @@ internal sealed class SelectableRows(IReadOnlyList<SelectableRow> rows) {
         RangeBase = selection.RangeBase is { } kept ? Whole(kept) : null,
     };
 
-    private CarryRowId[] Whole(IReadOnlyList<CarryRowId> items) {
+    private IReadOnlyList<CarryRowId> Whole(IReadOnlyList<CarryRowId> items) {
+        if (items.Count == 0) return [];
         var held = items.ToHashSet();
-        return [.. rows.Where(row => row.Items.All(held.Contains)).SelectMany(row => row.Items)];
+        var whole = new List<CarryRowId>(items.Count);
+        foreach (var row in rows) {
+            var members = row.Items;
+            if (members.Count == 1) {
+                if (held.Contains(members[0])) whole.Add(members[0]);
+            } else if (members.All(held.Contains)) {
+                whole.AddRange(members);
+            }
+        }
+        return whole;
     }
 
     #endregion

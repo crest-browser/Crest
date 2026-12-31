@@ -102,7 +102,7 @@ internal sealed partial class Device {
             }
         } catch (Rejected refused) {
             SelectedTabs empty = new(new([], [], []), [], [], []);
-            return new(empty, [], new(refused.Rejection, [], [], Split: null, [], []), null, []);
+            return new(empty, [], new(refused.Rejection, [], [], Split: null, [], []), null, [], null);
         }
         var picks = request.Preview(space);
         Guid[] pins = [.. picks.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
@@ -110,16 +110,17 @@ internal sealed partial class Device {
         if (pins.Length > 0)
             picks = SelectionPreview.Answer(space, [.. picks.Selection.TabIds.Except(pins)], picks.Selection.FolderIds);
 
+        var released = pins.Length > 0 ? request.Picks?.Releasing(pins, picks) : null;
         var source = request.Pressed.SourceIn(space);
         var rows = request.Picks is null ? new HashSet<CarryRowId> { request.Pressed.Row } : CarryLift.Rows(picks);
         if (request.Picks is not null) source = source?.Root(space, rows);
         if (source is null) {
             Rejection refusal = pins.Contains(request.Pressed.Row.Id) ? new PinnedTabsDragAlone() : new SelectionChanged();
-            return new(picks, pins, new(refusal, [], [], Split: null, [], []), null, []);
+            return new(picks, pins, new(refusal, [], [], Split: null, [], []), null, [], released);
         }
         var targets = DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
             request.WindowId, request.SpaceId, picks.Selection, clock.Now, pages);
-        return new(picks, pins, targets, source, [.. rows]);
+        return new(picks, pins, targets, source, [.. rows], released);
     }
 
     #endregion

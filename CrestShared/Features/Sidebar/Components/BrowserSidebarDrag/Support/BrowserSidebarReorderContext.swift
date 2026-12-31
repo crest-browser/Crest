@@ -25,19 +25,25 @@ struct BrowserSidebarReorderContext {
         _ item: BrowserSidebarReorderItem, from section: BrowserSidebarReorderSection
     ) -> (BrowserSidebarReorderItem, BrowserSidebarReorderSection, BrowserSidebarLiftPlan)? {
         let assignment = item.spaceAssignment
+        let selection = browser.tabMultiSelection
         let picks = item.firstSelectionID.flatMap { BrowserSidebarSelection.picks(for: $0, in: browser) }
+        let carried = picks.map {
+            SidebarSelection(
+                picked: $0.map(\.row), anchor: selection.current.anchor, focus: selection.current.focus,
+                isEngaged: true, rangeBase: nil)
+        }
         guard
             let prepared = try? browser.core.query(
                 PrepareSidebarLift(
                     workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: assignment.spaceID,
-                    profileID: assignment.profileID, pressed: item.carried, picks: picks?.map(\.row)))
+                    profileID: assignment.profileID, pressed: item.carried, picks: carried))
         else { return nil }
-        if !prepared.releasedPinIDs.isEmpty {
-            browser.tabMultiSelection.releasePinnedTabs(
-                prepared.releasedPinIDs, keeping: prepared.picks.members.map(\.id),
-                units: BrowserSidebarSelection.itemUnits(in: browser))
+        if let next = prepared.afterRelease {
+            selection.shake(pins: prepared.releasedPinIDs)
+            selection.followLift(next)
         }
         guard let source = prepared.source else { return nil }
+        selection.forgetPress()
         let captured = picks == nil ? nil : BrowserCapturedSelection(assignment: assignment, selected: prepared.picks)
         let lifted = BrowserSidebarReorderItem(source.item, in: assignment, selection: captured)
         let plan = BrowserSidebarLiftPlan(

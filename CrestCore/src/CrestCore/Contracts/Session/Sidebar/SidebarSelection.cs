@@ -15,4 +15,27 @@ public sealed record SidebarSelection(IReadOnlyList<CarryRowId> Picked, CarryRow
     internal static readonly SidebarSelection None = new([], null, null, false, null);
 
     #endregion
+
+    #region Actions - Lifting
+
+    /// A drag lets go of mixed pins even if the lift is later cancelled.
+    /// Move only the endpoints the pins held and end any range in progress.
+    internal SidebarSelection Releasing(IReadOnlyList<Guid> pins, SelectedTabs remaining) {
+        var released = pins.ToHashSet();
+        var next = remaining.Members.FirstOrDefault() is { } tab ? new CarryRowId(SidebarRowKind.Tab, tab.Id) : null;
+        bool Leaves(CarryRowId? row) => row?.Kind == SidebarRowKind.Tab && released.Contains(row.Id);
+        return this with {
+            Picked = [.. Picked.Where(row => !Leaves(row))],
+            Anchor = Leaves(Anchor) ? next : Anchor,
+            Focus = Leaves(Focus) ? next : Focus,
+            RangeBase = null
+        };
+    }
+
+    /// A move can arrive before the new outline. Use the roots the edit
+    /// actually placed, never the positions from the old projection.
+    internal static SidebarSelection Landed(IReadOnlyList<CarryRowId> items) =>
+        items.Count == 0 ? None : new(items, items[0], items[^1], IsEngaged: true, RangeBase: null);
+
+    #endregion
 }

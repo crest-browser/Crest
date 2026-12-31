@@ -105,7 +105,11 @@ public sealed class SidebarDropTests {
         using (var device = new TestDevice(f.Session.DeepClone())) {
             var window = device.Open(f.Space, (f.Space, f.C1));
             var count = device.Authority.Current.Spaces[0].Tabs.Count;
-            device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C1), new SidebarTabSide(f.S2, Index: null)));
+            var plan = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space,
+                device.Authority.Current.Spaces[0].ProfileId, new CarriedTab(f.C1)));
+            var placed = Assert.Single(device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, plan.Picks.Selection,
+                new SidebarTabSide(f.S2, Index: null), plan.Source, Picking: true)).OfType<SidebarLiftPlaced>());
+            Assert.True(placed.Selection.Picked.Select(row => row.Id).ToHashSet().SetEquals([f.S2, f.C1]));
             var space = device.Authority.Current.Spaces[0];
             var split = space.Tabs.Single(tab => tab.Id == f.S2).SplitGroupId;
             Assert.NotNull(split);
@@ -123,7 +127,7 @@ public sealed class SidebarDropTests {
             var folder = space.Tabs.Single(tab => tab.Id == f.S2).FolderId;
             Assert.NotNull(folder);
             Assert.Equal([new CarryRowId(SidebarRowKind.Folder, folder.Value)], placed.Rows);
-            Assert.Equal([new CarryRowId(SidebarRowKind.Tab, f.C2)], placed.Picks);
+            Assert.Equal([new CarryRowId(SidebarRowKind.Tab, f.C2)], placed.Selection.Picked);
             Assert.Equal(TabPlacement.Saved, space.Folders.Single(made => made.Id == folder).Location);
             Assert.Equal([f.S2, f.C2], space.Tabs.Where(tab => tab.FolderId == folder).Select(tab => tab.Id));
             Assert.All(space.Tabs.Where(tab => tab.FolderId == folder), tab => Assert.Equal(TabPlacement.Saved, tab.Placement));
@@ -174,7 +178,12 @@ public sealed class SidebarDropTests {
         var folder = new CarryRowId(SidebarRowKind.Folder, f.Open);
         var first = new CarryRowId(SidebarRowKind.Tab, f.P1);
         var mixedFolder = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, profile, new CarriedTab(f.C3),
-            [new(SidebarRowKind.Tab, f.P2), first, folder, new(SidebarRowKind.Tab, f.C3)]));
+            new([new(SidebarRowKind.Tab, f.P2), first, folder, new(SidebarRowKind.Tab, f.C3)], first, folder, true, [first])));
+        var released = Assert.IsType<SidebarSelection>(mixedFolder.AfterRelease);
+        Assert.Equal(new CarryRowId(SidebarRowKind.Tab, f.C3), released.Anchor);
+        Assert.Equal(folder, released.Focus);
+        Assert.Null(released.RangeBase);
+        Assert.Equal([folder, released.Anchor!], released.Picked);
         Assert.Equal(new CarriedFolder(f.Open), mixedFolder.Source?.Item);
         Assert.Equal([folder], mixedFolder.Rows);
         Assert.Equal([f.P1, f.P2], mixedFolder.ReleasedPinIds);
@@ -185,7 +194,8 @@ public sealed class SidebarDropTests {
         Assert.Equal([f.Second, f.Third], mixedFolder.Targets.SpaceIds);
 
         var pressedPin = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, profile, new CarriedTab(f.P1),
-            [first, folder]));
+            new([first, folder], folder, first, true, null)));
+        Assert.Equal([folder], pressedPin.AfterRelease?.Picked);
         Assert.Null(pressedPin.Source);
         Assert.Equal([f.P1], pressedPin.ReleasedPinIds);
         Assert.Equal([f.C3], pressedPin.Picks.Members.Select(tab => tab.Id));
@@ -448,7 +458,7 @@ public sealed class SidebarDropTests {
         Assert.Equal([f.P1, f.SecondTab, f.P2], spaces[0].Tabs.Where(tab => tab.Placement == TabPlacement.Pinned).Select(tab => tab.Id));
         var moved = Assert.Single(spaces[2].Folders);
         Assert.Equal([new CarryRowId(SidebarRowKind.Folder, moved.Id)], placed.Rows);
-        Assert.Empty(placed.Picks);
+        Assert.Equal(SidebarSelection.None, placed.Selection);
         Assert.Equal((f.Third, spaces[2].ProfileId), (placed.SpaceId, placed.ProfileId));
         Assert.Equal([moved.Id, f.ThirdTab], spaces[2].Sidebar.Lists.Single(list => list.Section == TabPlacement.Current
             && list.FolderId is null).Rows.Select(row => row.Id));

@@ -14,11 +14,11 @@ import {
     type PreparedSidebarLift,
     PrepareSidebarLift,
     type Rejection,
-    type SelectedTabs,
     type SidebarLandingPlace,
     type SidebarLiftPlaced,
     type SidebarListGap,
     type SidebarOutline,
+    type SidebarSelection,
     type SpaceState,
     TabPlacement,
     ToastNotice,
@@ -47,13 +47,14 @@ import { WindowTabDrop } from "./WindowTabDrop";
 
 /** The pressed row and, for a selected row, the ordered roots it carries. */
 export interface LiftItem extends CarryRowId {
-    readonly carried?: readonly CarryRowId[];
+    readonly carried?: SidebarSelection;
 }
 
 /** How the sidebar's input updates its selection when a lift prepares or lands. */
 export interface LiftSelection {
-    /** Releases the pinned picks the core left behind. */
-    releasePins(tabIds: readonly string[], remaining: SelectedTabs): void;
+    /** Applies the initial selection change exactly once, including on cancellation. */
+    lifted(plan: PreparedSidebarLift): void;
+    forgetPress(): void;
     /** Carries the selection to its new rows if its revision still matches. */
     landed(landing: SidebarLiftPlaced): void;
 }
@@ -80,6 +81,8 @@ interface LiftPress {
     readonly profileId: string;
     /** Takes its picks late when the press came upon a pick still waiting. */
     item: LiftItem;
+    settling: Promise<LiftItem> | null;
+    preparation: number;
     readonly row: CarryRow;
     /** Changes once the core moves the row. */
     readonly position: string;
@@ -302,29 +305,31 @@ export class SidebarLift extends ChangeResponder<void, SidebarLiftPlaced> implem
         this.area = area;
         this.pressed = {
             profileId: space.profileId,
+            settling,
+            preparation: 0,
             item,
             row,
             position: SidebarLift.positionOf(space, item),
             start: { x: event.clientX, y: event.clientY },
         };
         this.pointer.begin(event);
-        this.prepared = settling ? this.settle(this.pressed, settling) : this.prepare(this.pressed);
         return true;
     }
 
-    /** Gives `press` the picks its row belongs to once they are known, and then prepares it. */
-    private async settle(press: LiftPress, settling: Promise<LiftItem>): Promise<void> {
-        const item = await settling;
-        if (this.pressed !== press) return;
-        press.item = item;
-        if (this.current) this.current = { ...this.current, item };
-        await this.prepare(press);
-    }
-
-    /** Asks the core for the typed selection and where it can go. */
+    /** Only a real lift needs destinations. A remeasure can supersede
+     * their first answer while a pick or the core is still settling. */
     private async prepare(press: LiftPress): Promise<void> {
+        const request = ++press.preparation;
+        if (press.settling) {
+            const item = await press.settling;
+            if (this.pressed !== press || request !== press.preparation || !this.current) return;
+            press.settling = null;
+            press.item = item;
+            this.current = { ...this.current, item };
+        }
         const { core, workspaceId, windowId } = this.session;
         const { id, kind } = press.item;
+        if (!press.item.carried && this.reach.selects) this.selection.forgetPress();
         try {
             const plan = await core.query(
                 PrepareSidebarLift({
@@ -336,25 +341,17 @@ export class SidebarLift extends ChangeResponder<void, SidebarLiftPlaced> implem
                     picks: press.item.carried ?? null,
                 }),
             );
-            if (this.pressed !== press) return;
+            if (this.pressed !== press || request !== press.preparation) return;
+            if (!this.plan && this.reach.selects) this.selection.lifted(plan);
             this.plan = plan;
-            this.releasePins();
             this.aims.ask();
         } catch (error) {
-            if (this.pressed === press) {
-                const isLifted = this.current !== null;
+            if (this.pressed === press && request === press.preparation) {
                 this.pointer.cancel();
-                this.pressed = null;
-                if (isLifted && error instanceof CoreRejection) this.tell(error.rejection);
+                if (error instanceof CoreRejection) this.tell(error.rejection);
             }
             if (!(error instanceof CoreRejection)) throw error;
         }
-    }
-
-    /** Shakes the pins released by the core, once a press really becomes a lift. */
-    private releasePins(): void {
-        const { plan, current } = this;
-        if (current && plan?.releasedPinIds.length) this.selection.releasePins(plan.releasedPinIds, plan.picks);
     }
 
     // #endregion
@@ -462,7 +459,7 @@ export class SidebarLift extends ChangeResponder<void, SidebarLiftPlaced> implem
             room: 0,
             refusal: null,
         };
-        this.releasePins();
+        this.prepared = this.prepare(pressed);
         // The lists that hold nothing show while a lift may land in them, so they are drawn before all is measured.
         flushSync();
         this.measure(pressed);
@@ -551,8 +548,12 @@ export class SidebarLift extends ChangeResponder<void, SidebarLiftPlaced> implem
         const deadline = setTimeout(() => this.pointer.cancel(), SidebarLift.dropWait);
         let landing: CommittedLanding | undefined;
         try {
-            await this.prepared;
-            if (this.pressed !== pressed) return;
+            let preparing: Promise<void>;
+            do {
+                preparing = this.prepared;
+                await preparing;
+                if (this.pressed !== pressed) return;
+            } while (preparing !== this.prepared);
             const plan = this.plan;
             if (!plan?.source) {
                 if (plan?.targets.refusal) this.tell(plan.targets.refusal);
@@ -620,6 +621,7 @@ export class SidebarLift extends ChangeResponder<void, SidebarLiftPlaced> implem
                     selection: plan.picks.selection,
                     destination,
                     source: plan.source,
+                    picking: false,
                 }),
             );
             if (this.pressed !== press) return undefined;

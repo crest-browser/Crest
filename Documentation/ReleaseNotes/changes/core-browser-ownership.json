@@ -74,6 +74,11 @@
       "id": "library-filter-before-drawing",
       "category": "improved",
       "message": "Searching long histories and grouping repeated visits in the Library use less memory."
+    },
+    {
+      "id": "sidebar-selection-work",
+      "category": "improved",
+      "message": "Selecting and moving tabs in a long sidebar uses less memory."
     }
   ]
 }

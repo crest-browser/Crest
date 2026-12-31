@@ -11,7 +11,7 @@ public sealed record StepSidebarSelection(IReadOnlyList<SelectableRow> Rows, Sid
     #region Actions - Answering
 
     internal override SidebarSelection Answer(CrestApp app) {
-        var rows = new SelectableRows([.. Rows.Where(row => row.Items.Count > 0)]);
+        var rows = new SelectableRows(Rows.Any(row => row.Items.Count == 0) ? [.. Rows.Where(row => row.Items.Count > 0)] : Rows);
         return Step.From(rows.Keeping(Current), rows, Shown);
     }
 

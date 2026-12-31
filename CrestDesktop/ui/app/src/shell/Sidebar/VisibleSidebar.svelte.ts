@@ -88,13 +88,13 @@ export class VisibleSidebar {
         const previous = stored?.space.profileId === space.profileId ? stored : undefined;
         const sameLists = previous?.space.sidebar === space.sidebar;
         const disclosureRevision = this.disclosureRevision;
-        const residencyChanged =
-            previous?.residents.size !== residents.size || [...residents].some((id) => !previous.residents.has(id));
+        // Only a folded folder can change its visible rows as pages come and go.
+        const residencyChanged = !!previous?.retention.size && !this.sameResidents(previous.residents, residents);
         if (
             previous &&
             sameLists &&
             previous.space.folders === space.folders &&
-            previous.shown === shown &&
+            (!previous.retention.size || previous.shown === shown) &&
             previous.savedExpanded === savedExpanded &&
             previous.disclosureRevision === disclosureRevision &&
             !residencyChanged
@@ -181,6 +181,13 @@ export class VisibleSidebar {
         };
         this.projections.set(space.id, { space, shown, residents, savedExpanded, disclosureRevision, retention, view });
         return view;
+    }
+
+    private sameResidents(previous: ReadonlySet<string>, residents: ReadonlySet<string>): boolean {
+        if (previous === residents) return true;
+        if (previous.size !== residents.size) return false;
+        for (const id of residents) if (!previous.has(id)) return false;
+        return true;
     }
 
     private indexMembers(insides: ReadonlyMap<string, SidebarList>): ReadonlyMap<string, readonly string[]> {

@@ -3,7 +3,6 @@ import { SvelteSet } from "svelte/reactivity";
 import {
     type CarryRowId,
     KeepListedRows,
-    LetRowsGo,
     PickEveryRow,
     PickRow,
     ReselectRows,
@@ -45,6 +44,9 @@ export class SidebarMultiSelection {
     private basis: SidebarProjection | null;
     private selection: SidebarSelection;
     private changes: number;
+
+    /** A pointer press and its click can both ask for the same quiet mark. */
+    private marked: { readonly item: string; readonly revision: number } | null = null;
 
     /** The picks a row's menu let go, and the revision they went with. */
     private released: { readonly picks: SidebarSelection; readonly revision: number } | null;
@@ -161,11 +163,10 @@ export class SidebarMultiSelection {
     /** Selects one unit quietly, toggles it, or extends a range with the supplied modifiers. */
     public click(item: string, command: boolean, shift: boolean, active: string | null): void {
         if (this.position(item) < 0) return;
-        void this.take(
-            PickRow({ row: SidebarItem.row(item), toggles: command, extends: shift }),
-            active,
-            command || shift,
-        );
+        const engages = command || shift;
+        if (!engages && this.marked?.item === item && this.marked.revision === this.changes) return;
+        void this.take(PickRow({ row: SidebarItem.row(item), toggles: command, extends: shift }), active, engages);
+        this.marked = engages ? null : { item, revision: this.changes };
     }
 
     /** Applies the core's step from the row holding focus, or the selection's own focus. */
@@ -190,10 +191,18 @@ export class SidebarMultiSelection {
         else this.clear();
     }
 
-    /** Lets go of pinned tabs a drag leaves behind, an endpoint on one moving to `next`. */
-    public letGo(items: readonly string[], next: string | null): void {
-        const rows = items.map(SidebarItem.row);
-        void this.take(LetRowsGo({ rows, next: next === null ? null : SidebarItem.row(next) }), null, this.isEngaged);
+    /** Capture the visible order and the endpoints once for the whole lift. */
+    public lift(item: string): SidebarSelection | undefined {
+        const items = this.pickedWith(item);
+        return items ? { ...this.selection, picked: items.map(SidebarItem.row), rangeBase: null } : undefined;
+    }
+
+    /** An older reply cannot replace a press or a selection made after the lift. */
+    public followLift(next: SidebarSelection, expected: number | null): boolean {
+        if (expected === null || this.changedSince(expected)) return false;
+        this.replace(next);
+        this.changes++;
+        return true;
     }
 
     /** Clears every pick and endpoint if the caller still owns the captured revision. */
@@ -225,6 +234,7 @@ export class SidebarMultiSelection {
     public reconcile(projection: SidebarProjection | null): void {
         if (this.basis === projection) return;
         this.basis = projection;
+        this.marked = null;
         const { picked, anchor, focus, rangeBase } = this.selection;
         if (this.isStepping || picked.length || anchor || focus || rangeBase) void this.ask(KeepListedRows(), null);
     }
@@ -261,6 +271,7 @@ export class SidebarMultiSelection {
                 if (replacements === this.replacements) this.keep(next);
             } catch (error) {
                 // The picks stay as they were, and the steps after this one still run.
+                this.marked = null;
                 console.error("The sidebar selection did not step.", error);
             } finally {
                 this.waiting--;

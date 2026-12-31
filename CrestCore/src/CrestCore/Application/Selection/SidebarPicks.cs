@@ -29,9 +29,12 @@ internal sealed class SidebarPicks(SpaceState space, SidebarSelection current) {
         return Change(Whole(rows.Between(start, end)), removes: first?.IsSubsetOf(picked) == true);
     }
 
-    internal SidebarSelection Landed(IReadOnlyList<CarryRowId> items) {
-        picked.Clear();
-        return Change(Whole(items), removes: false);
+    /// Touch selection takes the entire split or folder as it stands after the move.
+    internal static SidebarSelection Landed(SpaceState space, IReadOnlyList<CarryRowId> items, bool picking) {
+        var landed = SidebarSelection.Landed(items);
+        if (!picking || !landed.IsEngaged) return landed;
+        var picks = new SidebarPicks(space, landed with { Picked = [] });
+        return picks.Change(picks.Whole(items), removes: false);
     }
 
     internal SidebarSelection IncludingContents() {
