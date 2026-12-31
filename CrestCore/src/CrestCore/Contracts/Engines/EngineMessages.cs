@@ -21,6 +21,8 @@ public sealed record EngineAlreadyRegistered(EngineKind Kind) : Rejection;
 public sealed record EngineLacksCapability(EngineKind Kind, EngineCapability Capability) : Rejection {
     #region Variables
 
+    internal override CommandAvailability Availability => CommandAvailability.Unsupported;
+
     /// What the person is told.
     [Localized]
     public string Message => "This page’s engine can’t do this.";

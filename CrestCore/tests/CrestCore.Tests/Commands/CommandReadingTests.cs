@@ -25,11 +25,13 @@ public sealed class CommandReadingTests {
 
         var zoom = Read(BrowserCommand.ZoomIn);
         Assert.Equal(new EngineLacksCapability(EngineKind.WebKit, EngineCapability.Zoom), zoom.Obstacle);
-        Assert.True(zoom.ObstacleLasts);
+        Assert.Equal(CommandAvailability.Unsupported, zoom.Availability);
         var stop = Read(BrowserCommand.StopLoading);
         Assert.Equal(new PageNotLoading(), stop.Obstacle);
-        Assert.False(stop.ObstacleLasts);
-        Assert.Null(Read(BrowserCommand.ReloadPage).Obstacle);
+        Assert.Equal(CommandAvailability.Waiting, stop.Availability);
+        var reload = Read(BrowserCommand.ReloadPage);
+        Assert.Null(reload.Obstacle);
+        Assert.Equal(CommandAvailability.Ready, reload.Availability);
 
         CommandReading Read(BrowserCommand command) => Reading(device, command,
             ContextFor(window) with { PageId = page, PageFacts = new CommandPageFacts(HasDocument: true) });

@@ -161,7 +161,9 @@ internal sealed class Window {
         var space = spaces.FirstOrDefault(candidate => candidate.Id == (spaceId ?? ShownSpaceId));
         var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
         var stops = space?.Stops();
-        var reached = space is null ? null : StepStops(space, loaded ?? space.Tabs.Select(tab => tab.Id).ToHashSet());
+        // Only a collapsed folder can add a kept tab to the stepping order.
+        var reached = space is not null && shown is not null && space.Folders.Any(folder => folder.IsCollapsed)
+            ? StepStops(space, loaded ?? space.Tabs.Select(tab => tab.Id).ToHashSet()) : stops;
         IReadOnlyList<Guid> cards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds : [];
         var pins = pinRoom(space?.Tabs.Count(tab => tab.IsPinned) ?? 0);
         return new(space?.Id, isPrivate, shown, space?.ArchivedTabs.Count > 0,

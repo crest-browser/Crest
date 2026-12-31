@@ -251,14 +251,12 @@ export class LayoutPieces {
 
     /** Whether `command` can run now. */
     public canRun(command: BrowserCommand): boolean {
-        const reading = this.readings.of(command);
-        return reading !== null && reading.obstacle === null;
+        return this.readings.of(command)?.availability.canRun ?? false;
     }
 
     /** Whether `command` can't run now but may in a moment, rather than never on this page. */
     public waits(command: BrowserCommand): boolean {
-        const reading = this.readings.of(command);
-        return reading !== null && reading.obstacle !== null && !reading.obstacleLasts;
+        return this.readings.of(command)?.availability.waits ?? false;
     }
 
     /** Whether what `command` shows is showing, or null where it shows nothing. */

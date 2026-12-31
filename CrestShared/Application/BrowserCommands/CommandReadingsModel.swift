@@ -18,6 +18,10 @@ final class CommandReadingsModel {
 
         @ObservationIgnored private var storedReading: CommandReading?
 
+        init(_ reading: CommandReading?) {
+            storedReading = reading
+        }
+
         func take(_ reading: CommandReading?) {
             publish(reading, into: \.storedReading, as: \.reading)
         }
@@ -29,6 +33,8 @@ final class CommandReadingsModel {
     /// Where the window's commands act, read from what the window observes.
     private let context: @MainActor () -> CommandContext
     private var question: CommandReadings
+    private var readings: [BrowserCommand: CommandReading] = [:]
+    /// Only the commands a view actually reads need an observation registrar.
     private var entries: [BrowserCommand: Entry] = [:]
 
     // MARK: - Initializers
@@ -53,7 +59,7 @@ final class CommandReadingsModel {
 
     private func entry(for command: BrowserCommand) -> Entry {
         if let existing = entries[command] { return existing }
-        let entry = Entry()
+        let entry = Entry(readings[command])
         entries[command] = entry
         return entry
     }
@@ -76,8 +82,9 @@ final class CommandReadingsModel {
     /// Takes the core's answer. One it can't give keeps the last.
     private func ask() {
         guard let answer = try? core.query(question) else { return }
-        let readings = Dictionary(uniqueKeysWithValues: answer.map { ($0.call.command, $0) })
-        for (command, entry) in entries where readings[command] == nil { entry.take(nil) }
-        for (command, reading) in readings { entry(for: command).take(reading) }
+        readings.removeAll(keepingCapacity: true)
+        readings.reserveCapacity(answer.count)
+        for reading in answer { readings[reading.call.command] = reading }
+        for (command, entry) in entries { entry.take(readings[command]) }
     }
 }

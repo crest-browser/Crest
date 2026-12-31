@@ -58,6 +58,10 @@ internal sealed class CommandPlace {
     /// What the window can say about its commands, while it is open.
     private readonly WindowCommandFacts? windowFacts;
 
+    /// Every command read here sees the same window and page facts. A
+    /// command that cannot act on a bare page still needs its own window.
+    private CommandConditions? conditions;
+
     /// Whether the page is a locked Space's, which no command reads or acts on.
     private readonly bool hidesPage;
 
@@ -125,17 +129,20 @@ internal sealed class CommandPlace {
 
     /// Why `command` would do nothing here: what stands in front keeps it from
     /// running, or the first thing it needs is missing. Null while it can run.
-    internal Rejection? Obstacle(BrowserCommand command) {
-        if (InFront.Select(front => front.Obstacle(command)).OfType<Rejection>().FirstOrDefault() is { } covered) return covered;
-        if (Conditions(command) is not { } conditions) return command.WithoutWindow?.Includes(InFront, App.Device.Platform) == true ? null : new NoWindowOpen();
-        return command.Missing(conditions)?.Obstacle(conditions)
-            ?? (command.ToggleAt(this) is { CanRun: false } ? new NoPageShown() : null);
-    }
+    internal Rejection? Obstacle(BrowserCommand command) => Check(command).Obstacle;
 
-    /// Whether asking for `command` here while it can't run tells the person
-    /// why, which what stands in front never does.
-    internal bool TellsObstacle(BrowserCommand command) =>
-        InFront.All(front => front.Obstacle(command) is null) && Conditions(command) is { } conditions && command.Missing(conditions)?.Tells == true;
+    /// Check the first unmet need once, including whether the command's
+    /// shortcut should tell the person about it.
+    internal (Rejection? Obstacle, bool Tells) Check(BrowserCommand command) => Check(command, command.ToggleAt(this));
+
+    internal (Rejection? Obstacle, bool Tells) Check(BrowserCommand command, CommandPageToggle? toggle) {
+        for (var i = 0; i < InFront.Count; i++)
+            if (InFront[i].Obstacle(command) is { } covered) return (covered, false);
+        if (Conditions(command) is not { } facts)
+            return (command.WithoutWindow?.Includes(InFront, App.Device.Platform) == true ? null : new NoWindowOpen(), false);
+        if (command.Missing(facts) is { } missing) return (missing.Obstacle(facts), missing.Tells);
+        return (toggle is { CanRun: false } ? new NoPageShown() : null, false);
+    }
 
     /// Whether what `of` names is on in the window, or null where the platform
     /// doesn't say.
@@ -143,18 +150,21 @@ internal sealed class CommandPlace {
 
     /// What `call` would do here now, and how what shows it draws it.
     internal CommandReading Reading(CommandCall call) {
-        var (face, obstacle) = (call.Command.FaceAt(this), Obstacle(call.Command));
-        return new(call, face?.IsOn ?? (call.Command.Turns is { } turned ? IsOn(turned) : null), obstacle, ObstacleLasts: obstacle is EngineLacksCapability,
-            TellsObstacle: obstacle is not null && TellsObstacle(call.Command), face?.Title,
-            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol), face?.Runs);
+        var command = call.Command;
+        var toggle = command.ToggleAt(this);
+        var face = command.FaceAt(this, toggle);
+        var (obstacle, tells) = Check(command, toggle);
+        return new(call, face?.IsOn ?? (command.Turns is { } turned ? IsOn(turned) : null), obstacle, obstacle?.Availability ?? CommandAvailability.Ready,
+            tells, face?.Title, face is null || face.Symbol == command.Symbol ? null : new SymbolMenuIcon(face.Symbol), face?.Runs);
     }
 
     /// What `command` reads to know whether it can run here, or null where no
     /// window is open for it. A page outside any window, such as a Quick
     /// Window's, still has the commands that act on it.
-    private CommandConditions? Conditions(BrowserCommand command) =>
-        (windowFacts ?? target?.Facts(IsPrivate) ?? (CommandPage is not null && command.ActsOnPage ? BarePage : null)) is { } window
-            ? new(window, PageFacts, this) : null;
+    private CommandConditions? Conditions(BrowserCommand command) {
+        if (windowFacts is null && target is null && (CommandPage is null || !command.ActsOnPage)) return null;
+        return conditions ??= new(windowFacts ?? target?.Facts(IsPrivate) ?? BarePage, PageFacts, this);
+    }
 
     /// A page alone, with no tab, split or folder about it.
     private WindowCommandFacts BarePage => new(ShownSpace?.Id, IsPrivate, ShownTab: null, HasArchivedTabs: false, TabCount: 0,

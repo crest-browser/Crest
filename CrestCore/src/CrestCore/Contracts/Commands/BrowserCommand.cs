@@ -138,6 +138,9 @@ public sealed partial class BrowserCommand {
 
     public Kinds Kind { get; }
 
+    /// The command's immutable call, shared by each window's readings.
+    internal CommandCall Call { get; }
+
     /// The spelling the device store keys the person's choice for the command by.
     public string Name { get; }
 
@@ -341,6 +344,7 @@ public sealed partial class BrowserCommand {
         IReadOnlyList<CommandTag>? tags = null, bool namesSide = false, CommandSwitch? turns = null,
         bool needsSeveralWindows = false) {
         Kind = kind;
+        Call = new(this);
         Name = name;
         FormerNames = formerNames ?? [];
         Section = section;
@@ -446,12 +450,16 @@ public sealed partial class BrowserCommand {
 
     /// The first thing the command needs that `conditions` don't meet, or null
     /// while it can run.
-    internal CommandNeed? Missing(CommandConditions conditions) => needs.FirstOrDefault(need => !need.IsMet(conditions));
+    internal CommandNeed? Missing(CommandConditions conditions) {
+        for (var i = 0; i < needs.Count; i++)
+            if (!needs[i].IsMet(conditions)) return needs[i];
+        return null;
+    }
 
     /// What the command is called and drawn with at `place` now, or null for
     /// its own title and symbol.
-    internal CommandFace? FaceAt(CommandPlace place) =>
-        ToggleAt(place) is { } toggle ? new(new MenuLabelTitle(toggle.Label), toggle.Symbol, toggle.IsActive)
+    internal CommandFace? FaceAt(CommandPlace place, CommandPageToggle? toggle) =>
+        toggle is not null ? new(new MenuLabelTitle(toggle.Label), toggle.Symbol, toggle.IsActive)
             : faced?.Invoke(place);
 
     /// The command's live toggle presentation at `place`, when the platform uses it.

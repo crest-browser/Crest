@@ -66,9 +66,10 @@ internal sealed class CommandTurn {
     internal void Perform(CommandCall call) {
         var command = call.Command;
         if (!command.IsOffered(App.Device, App.RegisteredEngines().Offered.Contains)) return;
-        if (Place.Obstacle(command) is not { } obstacle) command.Perform(Directly());
+        var (obstacle, tells) = Place.Check(command);
+        if (obstacle is null) command.Perform(Directly());
         else if (Caller.IsAgent) throw new Rejected(obstacle);
-        else if (Place.TellsObstacle(command)) Announce(obstacle);
+        else if (tells) Announce(obstacle);
     }
 
     /// Runs `action` when this platform and its engines offer it.
