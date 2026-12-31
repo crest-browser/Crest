@@ -5,24 +5,30 @@ permissions:
   contents: read
   actions: read
 jobs:
-  probe:
-    name: probe ${{ matrix.app.version }} ${{ matrix.os }} ${{ matrix.part }}
+  real:
+    name: ${{ matrix.ime.name }} ${{ matrix.place }} ${{ matrix.os }}
     runs-on: blacksmith-6vcpu-macos-${{ matrix.os }}
     continue-on-error: true
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: ["26", "15"]
-        app: [{ version: before, run: 52982923646 }, { version: after2, run: 52985630029 }]
-        part: ["start start-spin", "settings settings-spin", "start-reduce start-reduce-spin", "settings-reduce settings-reduce-spin", "tabs tabs-spin", "page page-reduce"]
+        os: ["26"]
+        place: [start, settings]
+        ime:
+          - { name: pinyin, parent: com.apple.inputmethod.SCIM, mode: com.apple.inputmethod.SCIM.ITABC, text: nihao }
+          - { name: japanese, parent: com.apple.inputmethod.Kotoeri.RomajiTyping, mode: com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese, text: nihon }
+          - { name: korean, parent: com.apple.inputmethod.Korean, mode: com.apple.inputmethod.Korean.2SetKorean, text: gksrnr }
     env:
-      LABEL: ${{ matrix.app.version }}-${{ matrix.os }}
-      PARTS: ${{ matrix.part }}
+      LABEL: after2-${{ matrix.ime.name }}-${{ matrix.os }}
+      PLACE: ${{ matrix.place }}
+      PARENT: ${{ matrix.ime.parent }}
+      MODE: ${{ matrix.ime.mode }}
+      TEXT: ${{ matrix.ime.text }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: gh run download ${{ matrix.app.run }} --repo crest-browser/Crest --name app-${{ matrix.app.version }} --dir "$RUNNER_TEMP/built" && bash .menu-check/probe.sh
+      - run: gh run download 52985630029 --repo crest-browser/Crest --name app-after2 --dir "$RUNNER_TEMP/built" && bash .menu-check/freeze.sh
         timeout-minutes: 20
