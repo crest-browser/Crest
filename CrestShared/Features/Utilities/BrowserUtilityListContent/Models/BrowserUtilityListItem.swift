@@ -51,10 +51,10 @@ struct BrowserUtilityListSection: Identifiable, Sendable {
     let id: String
     let title: String
     let caption: String
-    let items: [BrowserUtilityListItem]
+    private(set) var items: [BrowserUtilityListItem]
     /// Only these items can change between answers. A progress update
     /// need not scan the History rows sharing a day with a download.
-    let downloadIndices: [Int]
+    private(set) var downloadIndices: [Int]
 
     var isActivelyDownloading: Bool {
         downloadIndices.contains { items[$0].isActivelyDownloading }
@@ -66,6 +66,12 @@ struct BrowserUtilityListSection: Identifiable, Sendable {
         self.caption = caption
         self.items = items
         self.downloadIndices = downloadIndices ?? items.indices.filter { items[$0].isDownload }
+    }
+
+    mutating func append(_ continuation: Self) {
+        let offset = items.count
+        downloadIndices.append(contentsOf: continuation.downloadIndices.map { offset + $0 })
+        items.append(contentsOf: continuation.items)
     }
 
     /// The section the core's answer gives.
@@ -80,46 +86,6 @@ struct BrowserUtilityListSection: Identifiable, Sendable {
             id: section.id, title: section.title, caption: section.caption,
             items: items, downloadIndices: downloads
         )
-    }
-}
-
-/// Slices a multi-section utility list to at most `limit` items so switching
-/// between long histories builds only the initial visible window on the first
-/// frame and expands seamlessly as the user scrolls deeper.
-enum BrowserUtilityListWindow {
-    static let initialLimit = 200
-    static let pageSize = 300
-
-    static func slice(
-        _ sections: [BrowserUtilityListSection],
-        limit: Int
-    ) -> (sections: [BrowserUtilityListSection], hasMore: Bool) {
-        guard limit != Int.max else { return (sections, false) }
-        var remaining = max(0, limit)
-        var sliced: [BrowserUtilityListSection] = []
-        sliced.reserveCapacity(min(sections.count, 16))
-        for (index, section) in sections.enumerated() {
-            guard remaining > 0 else {
-                let hasRemainingItems = sections[index...].contains { !$0.items.isEmpty }
-                return (sliced, hasRemainingItems)
-            }
-            if section.items.count <= remaining {
-                sliced.append(section)
-                remaining -= section.items.count
-            } else {
-                sliced.append(
-                    BrowserUtilityListSection(
-                        id: section.id,
-                        title: section.title,
-                        caption: section.caption,
-                        items: Array(section.items.prefix(remaining)),
-                        downloadIndices: Array(section.downloadIndices.prefix { $0 < remaining })
-                    )
-                )
-                return (sliced, true)
-            }
-        }
-        return (sliced, false)
     }
 }
 

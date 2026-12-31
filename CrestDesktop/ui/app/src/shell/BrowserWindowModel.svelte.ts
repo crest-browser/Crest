@@ -240,7 +240,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** Downloads from the core read model, which drive the flights. */
     public get liveDownloads(): Session["core"]["state"]["downloads"] {
-        return this.session.state.downloads;
+        return this.session.downloadMembership;
     }
 
     // #endregion

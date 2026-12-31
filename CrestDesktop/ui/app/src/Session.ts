@@ -1,10 +1,11 @@
+import { createSubscriber } from "svelte/reactivity";
+
 import type { DevicePlatform, LaunchWindowPlan, LookTiles, SetupEntry, WidgetLook } from "@crest/contracts";
 import type { CoreState, ShellUpdateSettings } from "@crest/core-client";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 import type { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import type { ComparisonGuests } from "./comparison/ComparisonGuests";
-import { CoreVersions } from "./core/CoreVersions";
 import type { HeldAnswer } from "./core/HeldAnswer.svelte";
 import type { DevEngine } from "./dev-engine/DevEngine";
 import type { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
@@ -73,7 +74,10 @@ export class Session implements CoreConnection {
 
     private readonly source: SessionSource;
     private preparedCatalogs: SessionCatalogs | null = null;
-    private versions?: CoreVersions;
+    private readonly followWindow = this.follow(() => this.core.state.windowVersion);
+    private readonly followTransfers = this.follow(() => this.core.state.downloads);
+    private readonly followMembership = this.follow(() => this.core.state.downloadMembershipVersion);
+    private readonly followEngine = createSubscriber((update) => this.engine?.subscribe(update));
 
     public readonly core: CrestCore;
     public readonly installedBuild: ShellUpdateSettings | null;
@@ -120,23 +124,33 @@ export class Session implements CoreConnection {
         return this.source.shell;
     }
 
-    /** The core's version, followed after each batch it publishes. */
+    /** The window model revision, independent of transfer progress. */
     public get coreVersion(): number {
-        return this.followed.coreVersion;
+        this.followWindow();
+        return this.core.state.windowVersion;
     }
 
     /** The read model. Derive the records read from its maps, which change in place. */
-    public get state(): CoreState {
-        return this.followed.state;
+    public get state(): Omit<CoreState, "downloads" | "downloadRows"> {
+        this.followWindow();
+        return this.core.state;
+    }
+
+    public get transfers(): Pick<CoreState, "downloads" | "downloadRows"> {
+        this.followTransfers();
+        return this.core.state;
+    }
+
+    /** Only arrivals and removals change download feedback. */
+    public get downloadMembership(): CoreState["downloads"] {
+        this.followMembership();
+        return this.core.state.downloads;
     }
 
     /** The development engine's frames' version, followed as the core's is. */
     public get engineVersion(): number {
-        return this.followed.engineVersion;
-    }
-
-    private get followed(): CoreVersions {
-        return (this.versions ??= new CoreVersions(this));
+        this.followEngine();
+        return this.engine?.version ?? 0;
     }
 
     // #endregion
@@ -164,6 +178,22 @@ export class Session implements CoreConnection {
         this.catalogs = source.catalogs.then((catalogs) => {
             this.preparedCatalogs = catalogs;
             return catalogs;
+        });
+    }
+
+    // #endregion
+
+    // #region Actions - Reading
+
+    private follow<T>(read: () => T): () => void {
+        return createSubscriber((update) => {
+            let previous = read();
+            return this.core.state.subscribe(() => {
+                const current = read();
+                if (current === previous) return;
+                previous = current;
+                update();
+            });
         });
     }
 

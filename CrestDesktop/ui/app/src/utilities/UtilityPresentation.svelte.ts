@@ -20,6 +20,7 @@ import {
     SpaceWell,
     UtilityList,
     type UtilityListAnswer,
+    type UtilityListSections,
     UtilitySurface,
 } from "@crest/contracts";
 
@@ -33,6 +34,10 @@ import { LibraryRefresh } from "./Library/LibraryRefresh";
 /** Shows the active view of this window's Library and prepares its rows before sliding it in. */
 export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChanged> {
     // #region Static Variables
+
+    public static readonly libraryViews: readonly UtilitySurface[] = UtilitySurface.all.toSorted(
+        (first, second) => first.libraryViewRank - second.libraryViewRank,
+    );
 
     private static readonly searchDebounceMs = 60;
 
@@ -57,6 +62,8 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     private listing = $state.raw<LibraryDraft | null>(null);
     private opening: UtilityList | null = null;
     private readonly rows: CoreAnswer<UtilityList>;
+    private pages = $derived.by(() => this.rows.current);
+    private loading: UtilityList | null = null;
     /** Order presentation calls, so a dismissal can close even a view whose ID is still on its way. */
     private visit = Promise.resolve<LibraryDraft | null>(null);
 
@@ -64,7 +71,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     public get answer(): UtilityListAnswer | null {
         const draft = this.draft;
         return draft && this.owns(draft) && this.rows.answeredQuestion?.visit?.viewId === draft.visit.viewId
-            ? this.rows.current
+            ? this.pages
             : null;
     }
 
@@ -79,11 +86,6 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
             ? visit
             : null;
     }
-
-    /** The Library's views in the order its picker shows them, as the core ranks them. */
-    public readonly libraryViews: readonly UtilitySurface[] = [...UtilitySurface.all].sort(
-        (first, second) => first.libraryViewRank - second.libraryViewRank,
-    );
 
     /** Advances when a file reaches this window's Library button. */
     public downloadArrival = $state(0);
@@ -207,7 +209,32 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
             nextLocalMidnight: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
             utcOffsetMinutes: -now.getTimezoneOffset(),
             visit,
+            page: null,
         });
+    }
+
+    public async loadMore(previous: UtilityListSections): Promise<void> {
+        const next = previous.next;
+        if (!next || next === this.loading || previous !== this.answer || !this.reviewed) return;
+        this.loading = next;
+        try {
+            const page = await this.session.core.query(next).catch(() => null);
+            if (previous !== this.answer || !this.reviewed) return;
+            if (!page || !("sections" in page)) {
+                this.rows.refresh();
+                return;
+            }
+            const sections = [...previous.sections];
+            const last = sections.at(-1);
+            const [first, ...rest] = page.sections;
+            if (last && first && last.id === first.id) {
+                sections[sections.length - 1] = { ...last, rows: [...last.rows, ...first.rows] };
+                sections.push(...rest);
+            } else sections.push(...page.sections);
+            this.pages = { ...previous, sections, next: page.next };
+        } finally {
+            if (this.loading === next) this.loading = null;
+        }
     }
 
     /** Leave the previous rows in place until typing rests. Filters and a

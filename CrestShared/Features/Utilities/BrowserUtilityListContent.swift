@@ -19,18 +19,7 @@ extension EnvironmentValues {
     @Entry var browserUtilityListLoadingIsCovered = false
 }
 
-/// A Space's utility list, as the core answers for it. The core sorts,
-/// filters, searches and heads the list in a background task, so a long
-/// history never holds up the main thread; the main actor publishes the
-/// rows in one step.
-///
-/// The rows of another of the Space's views stand in while the new view is
-/// answered, only until the wait is long enough to notice; then the list
-/// clears, and the shell covers it until its rows arrive. An earlier
-/// search's rows stand in until the new search's arrive.
-///
-/// Another view slides in as another Space does, from the side its picker
-/// segment stands on, carrying its own filters with it.
+/// Keeps the previous rows in place while the window's new Library view loads.
 struct BrowserUtilityListContent: View {
     // MARK: - Variables
 
@@ -48,6 +37,9 @@ struct BrowserUtilityListContent: View {
     @Environment(\.browserSpaceContentIsLocked) private var isLocked
     @Environment(\.sidebarSpaceIsSelected) private var isSpaceSelected
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @State private var nearEnd = false
     @State private var loaded: BrowserUtilityLoadedList?
     /// The list whose wait has run long enough to cover, or nil.
     @State private var coveredListing: BrowserUtilityListing?
@@ -75,6 +67,7 @@ struct BrowserUtilityListContent: View {
         let awaitedListing = awaitedListing(shown: displayed?.request, for: currentRequest)
         let isCovered = awaitedListing != nil && awaitedListing == coveredListing
         let current = displayed?.request == currentRequest ? draft : nil
+        let next = current != nil && (nearEnd || voiceOver || switchControl) ? displayed?.answer.next : nil
         let shown = shown
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
@@ -95,6 +88,11 @@ struct BrowserUtilityListContent: View {
                     layout: layout
                 )
                 .allowsHitTesting(current != nil)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentSize.height > 0 && geometry.visibleRect.maxY + 500 >= geometry.contentSize.height
+                } action: { _, close in
+                    nearEnd = close
+                }
                 .environment(
                     \.libraryRowActions,
                     current.map {
@@ -119,7 +117,19 @@ struct BrowserUtilityListContent: View {
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(shown))
         .preference(key: BrowserUtilityListLoadingKey.self, value: isCovered)
-        .task(id: LoadTrigger(request: currentRequest, isVisibleSpace: isVisibleSpace)) {
+        .task(id: next) {
+            guard let next else { return }
+            let page = await BrowserUtilityListAnswer.load(next, from: browser.core)
+            guard !Task.isCancelled, var list = loaded, list.request == currentRequest, list.answer.next == next else {
+                return
+            }
+            list.answer.append(page)
+            show(list)
+        }
+        .task(
+            id: LoadTrigger(request: currentRequest, isVisibleSpace: isVisibleSpace),
+            priority: isVisibleSpace ? .userInitiated : .utility
+        ) {
             await browser.libraryLists.load(
                 currentRequest, in: space, isVisibleSpace: isVisibleSpace,
                 replacing: loaded?.request, show: show)

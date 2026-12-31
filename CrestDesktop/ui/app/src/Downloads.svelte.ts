@@ -35,7 +35,7 @@ export class Downloads {
 
     /** A profile's downloads, newest first. */
     public of(profileId: string): readonly DownloadState[] {
-        return this.session.core.state.downloads.filter((download) => download.profileId === profileId);
+        return this.session.transfers.downloads.filter((download) => download.profileId === profileId);
     }
 
     /**

@@ -115,6 +115,28 @@
       "id": "library-download-progress",
       "category": "internal",
       "message": "Let download progress update its row without refreshing a whole Library list."
+    },
+    {
+      "id": "library-page-long-lists",
+      "category": "improved",
+      "message": "Long Library lists open faster and load more results as you scroll."
+    },
+    {
+      "id": "library-transfer-updates",
+      "category": "improved",
+      "message": "Download progress updates use less processing time, especially with many files in the Library."
+    },
+    {
+      "id": "keep-webkit-filter-lists",
+      "category": "fixed",
+      "message": "Crest avoids recompiling unchanged content blockers at startup.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "settings-extension-icons-refresh",
+      "category": "fixed",
+      "message": "Extension icons finish loading in Settings even when another part of the window updates.",
+      "platforms": ["windows", "linux"]
     }
   ]
 }

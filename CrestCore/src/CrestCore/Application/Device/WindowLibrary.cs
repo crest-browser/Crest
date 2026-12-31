@@ -10,7 +10,15 @@ internal sealed class WindowLibrary {
 
     private readonly Dictionary<UtilitySurface, LibraryDraft> drafts = [];
 
-    internal LibraryDraft? Current { get; private set; }
+    internal LibraryDraft? Current {
+        get;
+        private set {
+            field = value;
+            Pages = null;
+        }
+    }
+
+    internal UtilityList.Pages? Pages { get; set; }
 
     #endregion
 

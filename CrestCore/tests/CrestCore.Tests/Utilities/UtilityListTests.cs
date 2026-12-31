@@ -20,6 +20,32 @@ public sealed class UtilityListTests {
     #region Actions - Tests
 
     [Fact]
+    public void PagingPreservesTiesAndReviewsAllMatchesOnlyOnceUntilTheVisitChanges() {
+        var visits = Enumerable.Range(0, 510).Select(i => Visit($"page{i}", Now)).ToArray();
+        var (app, workspace, space) = Seeded(DevicePlatform.Windows, [], visits);
+        using var lifetime = app;
+        var first = Sections(Read(app, workspace, space, UtilitySurface.History));
+        Assert.Equal(visits.Length, first.Review!.Clear.Selection.History.Count);
+        var next = Assert.IsType<UtilityList>(first.Next);
+        var rows = Assert.Single(first.Sections).Rows.ToList();
+        for (var query = first.Next; query is not null;) {
+            var page = Sections(app.Query(query));
+            Assert.Null(page.Review);
+            rows.AddRange(Assert.Single(page.Sections).Rows);
+            query = page.Next;
+        }
+        Assert.Equal(visits.Select(v => v.Id), rows.Select(r => r.Id));
+        var clear = first.Review.Clear;
+        app.Send(clear with { Selection = clear.Selection with { History = [clear.Selection.History[0]] } });
+        Assert.IsType<UtilityListEmpty>(app.Query(next));
+        var updated = Sections(app.Query(next with { Page = null }));
+        Assert.Equal(visits.Length - 1, updated.Review!.Count);
+        next = Assert.IsType<UtilityList>(updated.Next);
+        app.Send(new SearchWindowLibrary(next.Visit!.WindowId, next.Visit.ViewId, "page2"));
+        Assert.IsType<UtilityListEmpty>(app.Query(next));
+    }
+
+    [Fact]
     public void AWindowKeepsEachLibraryViewUntilDismissalAndRetiresOutgoingEditors() {
         using var device = new TestDevice(SessionFixtures.GuardedSession(withOpenSecondSpace: true));
         var space = device.Authority.Current.Spaces[1];

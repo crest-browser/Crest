@@ -170,6 +170,9 @@ export class CoreState {
     /** What the core asks this document's window to perform, which it hands over once each batch is applied. */
     public readonly platformActions = new PlatformActionDelivery();
     public version = 0;
+    /** Window readers follow this counter. Transfers have their own immutable list per batch. */
+    public windowVersion = 0;
+    public downloadMembershipVersion = 0;
 
     private readonly listeners = new Set<CoreStateListener>();
     private readonly changes: CoreStateChanges;

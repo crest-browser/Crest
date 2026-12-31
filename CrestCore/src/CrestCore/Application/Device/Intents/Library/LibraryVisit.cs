@@ -7,11 +7,11 @@ namespace CrestCore.Contracts;
 public sealed record LibraryVisit(Guid WindowId, Guid ViewId, int Revision) {
     #region Actions - Reading
 
-    internal (Guid WorkspaceId, LibraryDraft Draft)? Current(Device device) {
+    internal (Guid WorkspaceId, LibraryDraft Draft, WindowLibrary Library)? Current(Device device) {
         lock (device.Gate) {
             var window = device.OpenWindow(WindowId);
             if (window?.Library.Current is not { } draft || draft.Visit != this) return null;
-            return (window.WorkspaceId, draft);
+            return (window.WorkspaceId, draft, window.Library);
         }
     }
 

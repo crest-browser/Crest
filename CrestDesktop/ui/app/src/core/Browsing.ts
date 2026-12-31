@@ -44,8 +44,7 @@ export class Browsing {
 
     /** Whether `page` stands in a locked Space, which shows none of its pages, so nothing acts on it. */
     public hides(page: PageState): boolean {
-        const { core, coreVersion, state } = this.session;
-        void coreVersion;
+        const { core, state } = this.session;
         const space = state.workspaces.get(page.workspaceId)?.spaces.get(page.spaceId);
         return space !== undefined && SpaceAccess.shared.isLocked(core, space);
     }

@@ -14,6 +14,7 @@ import {
     type DownloadDestinationAsked,
     type DownloadPreferencesChanged,
     type DownloadsRemoved,
+    type DownloadState,
     type DownloadUpdated,
     type EnginesChanged,
     type ExtensionInstallAsked,
@@ -77,7 +78,8 @@ import type { CoreState } from "./CoreState";
 // #region Types
 
 interface ChangeApplication {
-    updatesReadModel: boolean;
+    updatesWindow: boolean;
+    downloads?: DownloadState[];
 }
 
 // #endregion
@@ -107,16 +109,17 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Applies the batch in order and answers whether it updated the read model. */
     public applyBatch(changes: readonly Change[]): boolean {
-        const application = { updatesReadModel: true };
+        const application: ChangeApplication = { updatesWindow: true };
         let updated = false;
         for (let index = 0; index < changes.length; index++) {
             const change = changes[index];
             if (change === undefined) continue;
-            application.updatesReadModel = true;
+            application.updatesWindow = true;
             performChange(change, this, application);
-            updated ||= application.updatesReadModel;
+            updated ||= application.updatesWindow;
         }
-        return updated;
+        if (updated) this.state.windowVersion++;
+        return updated || application.downloads !== undefined;
     }
 
     /**
@@ -310,7 +313,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Only the window that opened this Library view reads its answer. */
     public libraryDraftChanged(_change: LibraryDraftChanged, application: ChangeApplication): void {
-        application.updatesReadModel = false;
+        application.updatesWindow = false;
     }
 
     /** Replaces a window's state snapshot. */
@@ -382,12 +385,12 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Only the menu that sent the choice consumes its answer. */
     public menuReplied(_change: MenuReplied, application: ChangeApplication): void {
-        application.updatesReadModel = false;
+        application.updatesWindow = false;
     }
 
     /** Queues a window platform action to run once the current batch finishes applying. */
     public platformActionRequested(change: PlatformActionRequested, application: ChangeApplication): void {
-        application.updatesReadModel = false;
+        application.updatesWindow = false;
         this.state.platformActions.request(change);
     }
 
@@ -417,24 +420,32 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.downloadDestinationPrompts.delete(change.promptId);
     }
 
-    /** Inserts or replaces a download in the core's ordered list, and keeps what its row shows. */
-    public downloadUpdated(change: DownloadUpdated): void {
+    /** Copy the ordered list once per batch, including a multi-file acknowledgement. */
+    public downloadUpdated(change: DownloadUpdated, application: ChangeApplication): void {
+        application.updatesWindow = false;
         const updated = change.row.download;
+        const downloads = (application.downloads ??= [...this.state.downloads]);
         const index =
-            this.state.downloads[change.position]?.id === updated.id
+            downloads[change.position]?.id === updated.id
                 ? change.position
-                : this.state.downloads.findIndex((download) => download.id === updated.id);
-        const downloads = [...this.state.downloads];
+                : this.state.downloadRows.has(updated.id)
+                  ? downloads.findIndex((download) => download.id === updated.id)
+                  : -1;
         if (index >= 0) downloads[index] = updated;
-        else downloads.splice(Math.min(Math.max(change.position, 0), downloads.length), 0, updated);
+        else {
+            downloads.splice(Math.min(Math.max(change.position, 0), downloads.length), 0, updated);
+            this.state.downloadMembershipVersion++;
+        }
         this.state.downloads = downloads;
         this.state.downloadRows.set(updated.id, change.row);
     }
 
-    /** Removes finished or cleared downloads by identifier. */
-    public downloadsRemoved(change: DownloadsRemoved): void {
+    public downloadsRemoved(change: DownloadsRemoved, application: ChangeApplication): void {
+        application.updatesWindow = false;
         const removed = new Set(change.downloadIds);
-        this.state.downloads = this.state.downloads.filter((download) => !removed.has(download.id));
+        application.downloads = this.state.downloads.filter((download) => !removed.has(download.id));
+        this.state.downloads = application.downloads;
+        this.state.downloadMembershipVersion++;
         for (const id of removed) this.state.downloadRows.delete(id);
     }
 
@@ -540,7 +551,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** The bar of iPhone and iPad, which the desktop shell does not draw. */
     public barLayoutChanged(_change: BarLayoutChanged, application: ChangeApplication): void {
-        application.updatesReadModel = false;
+        application.updatesWindow = false;
     }
 
     /** Replaces the window layout of this device, and what its history holds. */

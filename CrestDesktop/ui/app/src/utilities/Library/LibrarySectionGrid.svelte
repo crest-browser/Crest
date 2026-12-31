@@ -26,4 +26,7 @@
             {/each}
         </div>
     {/each}
+    {#if answer.next}
+        <div aria-hidden="true" {@attach (end) => list.watchEnd(end, answer)}></div>
+    {/if}
 </div>

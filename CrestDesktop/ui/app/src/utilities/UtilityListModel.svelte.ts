@@ -10,6 +10,7 @@ import {
     type SpaceState,
     type UtilityList,
     type UtilityListAnswer,
+    type UtilityListSections,
     UtilitySurface,
 } from "@crest/contracts";
 import { motion } from "@crest/design";
@@ -72,23 +73,12 @@ export class UtilityListModel {
     /** Whether the page coming in stands after the one leaving, so it comes in from the trailing side. */
     private slidesForward = true;
 
-    /**
-     * The first unread download while a list that reads the Downloads list is
-     * visible in the shown Space, the Library's every view among them, as the
-     * Mac's `acknowledgeDownloads(ifPresented:)`, stable across progress
-     * reports. The Libraries of the pages beside it, ready for a swipe, leave
-     * their Spaces' downloads unread.
-     */
-    private readonly unacknowledged = $derived.by(() => {
-        if (!this.isShown()) return null;
-        const surface = this.presentation.surface;
-        if (!surface?.readsDownloads) return null;
-        return (
-            this.session.state.downloads.find(
-                (download) => download.profileId === this.space.profileId && !download.isAcknowledged,
-            )?.id ?? null
-        );
-    });
+    /** Adjacent Space previews must never acknowledge a download. */
+    private readonly unacknowledged = $derived.by(() =>
+        this.isShown() && this.presentation.shows(this.space) && this.presentation.surface?.readsDownloads
+            ? this.presentation.badge?.newestUnacknowledgedId
+            : null,
+    );
 
     /** The list shown. */
     public get surface(): UtilitySurface {
@@ -220,6 +210,21 @@ export class UtilityListModel {
             this.shownRank = rank;
         }
         return { toward, forward: this.slidesForward };
+    }
+
+    // #endregion
+
+    // #region Actions - Paging
+
+    public watchEnd(end: HTMLElement, answer: UtilityListSections): () => void {
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry?.isIntersecting && this.visit) void this.presentation.loadMore(answer);
+            },
+            { root: end.parentElement, rootMargin: "500px" },
+        );
+        observer.observe(end);
+        return () => observer.disconnect();
     }
 
     // #endregion

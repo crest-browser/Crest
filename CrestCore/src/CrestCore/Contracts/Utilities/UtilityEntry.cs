@@ -15,9 +15,8 @@ internal sealed class UtilityEntry {
     #region Variables
 
     private UtilityListRow? row;
-    private List<LibraryRecord>? visits;
 
-    public UtilityListRow Row => row ??= HistoryRow(History!);
+    public UtilityListRow Row => row ?? HistoryRow(History!);
     public Guid Id => History?.Id ?? Row.Id;
     public HistoryEntryState? History { get; }
     private string? Host { get; }
@@ -155,7 +154,8 @@ internal sealed class UtilityEntry {
         if (row is not ArchiveUtilityRow archived) return;
         // Only this query builds the collection. The finished row exposes
         // the visits after grouping, so each append need not copy the prefix.
-        (visits ??= []).Add(new(visit.Id, visit.LastVisitedAt));
+        var visits = archived.Visits as List<LibraryRecord> ?? [];
+        visits.Add(new(visit.Id, visit.LastVisitedAt));
         if (archived.History?.LastVisitedAt >= visit.LastVisitedAt) return;
         var latest = visit.LastVisitedAt > archived.Date ? visit.LastVisitedAt : archived.Date;
         var reason = new UtilityArchiveReasonText(archived.ArchivedTab.Reason);

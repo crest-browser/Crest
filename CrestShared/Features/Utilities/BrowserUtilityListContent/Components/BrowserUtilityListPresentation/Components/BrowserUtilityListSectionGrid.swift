@@ -17,50 +17,24 @@ struct BrowserUtilityListSectionGrid: View {
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: (() -> Void)?
 
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
-    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
-    @State private var displayWindow: (identity: GridViewportIdentity?, limit: Int) = (
-        nil, BrowserUtilityListWindow.initialLimit
-    )
-
     private var viewportIdentity: GridViewportIdentity {
         GridViewportIdentity(surface: surface, spaceID: assignment.spaceID)
     }
 
     var body: some View {
         let identity = viewportIdentity
-        let currentLimit =
-            displayWindow.identity == identity ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
-        let effectiveLimit = isVoiceOverEnabled || isSwitchControlEnabled ? Int.max : currentLimit
-        let windowed = BrowserUtilityListWindow.slice(sections, limit: effectiveLimit)
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(windowed.sections) { section in
-                    BrowserUtilityRunningHead(
-                        title: section.title, caption: section.caption,
-                        leadingInset: BrowserSidebarMetrics.containerPadding)
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: Self.rowSpacing) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Self.rowSpacing) {
+                ForEach(sections) { section in
+                    Section {
                         ForEach(section.items) { item in
                             BrowserUtilityGridTile(item: item, assignment: assignment, actions: actions)
                         }
+                    } header: {
+                        BrowserUtilityRunningHead(
+                            title: section.title, caption: section.caption,
+                            leadingInset: BrowserSidebarMetrics.containerPadding)
                     }
-                    .padding(.top, CrestSpacing.extraSmall)
-                    .padding(.bottom, CrestSpacing.extraSmall)
-                }
-                if windowed.hasMore {
-                    Color.clear
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
-                        .onAppear {
-                            var transaction = Transaction()
-                            transaction.disablesAnimations = true
-                            withTransaction(transaction) {
-                                let base =
-                                    displayWindow.identity == identity
-                                    ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
-                                displayWindow = (identity, base + BrowserUtilityListWindow.pageSize)
-                            }
-                        }
                 }
             }
             .padding(.horizontal, CrestSpacing.small)

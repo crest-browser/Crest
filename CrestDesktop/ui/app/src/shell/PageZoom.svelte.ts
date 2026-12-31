@@ -8,7 +8,7 @@ import {
     SavedSiteZoom,
     ZoomPage,
 } from "@crest/contracts";
-import type { CoreState, ShellTransport } from "@crest/core-client";
+import type { ShellTransport } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { WindowNotices } from "../WindowNotices";
@@ -132,7 +132,7 @@ export class PageZoom {
 
     // #region Actions - Following Preferences
 
-    private follow(shell: ShellTransport, state: CoreState, visible: ReadonlySet<string>): void {
+    private follow(shell: ShellTransport, state: Session["state"], visible: ReadonlySet<string>): void {
         const defaultFactor = state.pagePreferences.defaultZoom;
         const siteRevision = state.siteZoomRevision;
         const { role, windowId } = this.session;

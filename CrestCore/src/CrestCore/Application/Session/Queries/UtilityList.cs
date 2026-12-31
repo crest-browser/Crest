@@ -2,14 +2,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// A Space's Library list on the person's local calendar, newest first.
-/// A visit reads its search and filters from the window. Without one the
-/// answer is an unfiltered, read-only preview. History and All include
-/// the Space group's shared history. A locked Space or one pending deletion
-/// yields an empty answer. Refused with `UnknownSpace` for a Space the
-/// workspace does not hold. Only reading the Space holds the core's lock;
-/// sorting and grouping a long history run outside it, so a platform asks
-/// from a background thread without holding up the core.
+/// A visit pages through the window's filtered Library. A preview reads only
+/// the first page. Sorting and grouping run outside the lock on a snapshot.
 [RefreshedBy(
     typeof(ArchiveChanged),
     typeof(DownloadUpdated),
@@ -33,7 +27,24 @@ public sealed record UtilityList(
     DateTimeOffset LocalMidnight,
     DateTimeOffset NextLocalMidnight,
     int UtcOffsetMinutes,
-    LibraryVisit? Visit) : Query<UtilityListAnswer> {
+    LibraryVisit? Visit,
+    LibraryPage? Page = null) : Query<UtilityListAnswer> {
+    #region Types
+
+    /// One index per open view. Keep the source lists, never the session or
+    /// the rendered history rows. Recheck the unlocked snapshot on every read.
+    internal sealed record Pages(UtilityList Query, IReadOnlyList<HistoryEntryState>? History,
+        IReadOnlyList<ArchivedTabState>? Archive, IReadOnlyList<DownloadState> Downloads,
+        List<UtilityEntry> Entries, int Version, DateTimeOffset? RefreshesAt);
+
+    #endregion
+
+    #region Static Variables
+
+    private const int PageSize = 200;
+
+    #endregion
+
     #region Variables
 
     /// Only reading the Space holds the app lock.
@@ -51,12 +62,28 @@ public sealed record UtilityList(
             draft is not null && draft.ProfileId != context.Space.ProfileId) return EmptyAnswer("", null);
 
         var calendar = new UtilityCalendar(Now, LocalMidnight, NextLocalMidnight, UtcOffsetMinutes);
-        var answer = List(context, calendar, draft?.SearchText.Trim() ?? "", draft?.Chips ?? []);
-        // A slow sort can finish after a lock, a dismissal or a newer search.
-        return Visit is null || Visit.Current(app.Device) is not null ? answer : EmptyAnswer("", null);
+        Pages? cached = null;
+        if (Page is not null) {
+            lock (app.Device.Gate) cached = Visit?.Current(app.Device)?.Library.Pages;
+        }
+        Pages? index = null;
+        var answer = cached is not null && cached.Query == this with { Page = null } &&
+            (cached.History is null || cached.History == context.History) &&
+            (cached.Archive is null || cached.Archive == context.Space.ArchivedTabs) && cached.Downloads.SequenceEqual(context.Downloads)
+            ? Slice(cached.Entries, cached.Version, calendar, cached.RefreshesAt, null)
+            : List(context, calendar, draft?.SearchText.Trim() ?? "", draft?.Chips ?? [], out index);
+
+        if (Visit is null) return answer;
+        lock (app.Device.Gate) {
+            if (Visit.Current(app.Device) is not { } view) return EmptyAnswer("", null);
+            if (Page is null) view.Library.Pages = index;
+            return answer;
+        }
     }
 
-    private UtilityListAnswer List(UtilityListContext context, UtilityCalendar calendar, string trimmed, IReadOnlyList<LibraryChip> chips) {
+    private UtilityListAnswer List(UtilityListContext context, UtilityCalendar calendar, string trimmed,
+        IReadOnlyList<LibraryChip> chips, out Pages? index) {
+        index = null;
         var matched = new List<UtilityEntry>();
         Surface.Collect(context, trimmed, matched);
         // Time can change membership only for entries matching the text.
@@ -74,12 +101,13 @@ public sealed record UtilityList(
             return EmptyAnswer(trimmed, refreshesAt, chips.Count > 0);
         }
 
-        var archive = new List<LibraryRecord>();
-        var history = new List<LibraryRecord>(Visit is not null && Surface.Includes(UtilitySurface.History) ? matched.Count : 0);
-        var files = new List<LibraryRecord>();
-        var byAddress = new Dictionary<string, UtilityEntry>(StringComparer.Ordinal);
+        var reviewing = Visit is not null && Page is null;
+        List<LibraryRecord> archive = [];
+        List<LibraryRecord> history = [with(capacity: reviewing && Surface.ReadsHistory ? matched.Count : 0)];
+        List<LibraryRecord> files = [];
+        Dictionary<string, UtilityEntry> byAddress = [with(StringComparer.Ordinal)];
         foreach (var entry in matched) {
-            if (Visit is not null) {
+            if (reviewing) {
                 var target = new LibraryRecord(entry.Id, entry.Date);
                 if (entry.History is not null) history.Add(target);
                 if (entry.DownloadPhase is { IsLive: false }) files.Add(target);
@@ -103,8 +131,29 @@ public sealed record UtilityList(
         LibraryReview? review = Visit is not null && count > 0
             ? new(count, history.Count, archive.Count, files.Count, new(Visit, new(context.Space.ProfileId, history, archive, files)))
             : null;
-        var sections = GroupByTime(NewestFirst(matched), calendar);
-        return new UtilityListSections(Surface, refreshesAt, sections, review);
+        var entries = NewestFirst(matched);
+        int version = 0;
+        if (Visit is not null && (Page is not null || entries.Count > PageSize)) {
+            // Reject a continuation if membership or ordering changed between reads.
+            var stamp = new HashCode();
+            foreach (var entry in entries) {
+                stamp.Add(entry.Id);
+                stamp.Add(entry.Date);
+            }
+            version = stamp.ToHashCode();
+            if (Page is null) index = new(this, Surface.ReadsHistory ? context.History : null,
+                Surface.ReadsArchive ? context.Space.ArchivedTabs : null, context.Downloads, entries, version, refreshesAt);
+        }
+        return Slice(entries, version, calendar, refreshesAt, review);
+    }
+
+    private UtilityListAnswer Slice(List<UtilityEntry> entries, int version, UtilityCalendar calendar,
+        DateTimeOffset? refreshesAt, LibraryReview? review) {
+        int start = Page?.Offset ?? 0;
+        if (start < 0 || start >= entries.Count || Page is not null && Page.Version != version) return EmptyAnswer("", null);
+        int end = start + Math.Min(PageSize, entries.Count - start);
+        var next = Visit is not null && end < entries.Count ? this with { Page = new(end, version) } : null;
+        return new UtilityListSections(Surface, refreshesAt, GroupByTime(entries, start, end, calendar), review, next);
     }
 
     /// The next local midnight moves the time headings. A rolling date
@@ -121,49 +170,25 @@ public sealed record UtilityList(
 
     /// A single history is normally in display order already. Merged and
     /// imported lists still need a stable sort when their dates overlap.
-    private static IEnumerable<UtilityEntry> NewestFirst(List<UtilityEntry> entries) {
+    private static List<UtilityEntry> NewestFirst(List<UtilityEntry> entries) {
         for (var i = 1; i < entries.Count; i++)
             if (entries[i].Date > entries[i - 1].Date)
-                return entries.OrderByDescending(static entry => entry.Date);
+                return [.. entries.OrderByDescending(static entry => entry.Date)];
         return entries;
     }
 
-    private static IReadOnlyList<UtilityListSection> GroupByTime(IEnumerable<UtilityEntry> entries, UtilityCalendar calendar) {
-        var headings = new List<UtilityTimeHeading>();
-        var rowGroups = new List<List<UtilityListRow>>();
-        var indexByKey = new Dictionary<long, int>();
-        bool hasLast = false;
-        long lastKey = 0;
-        List<UtilityListRow>? lastRows = null;
-        foreach (var entry in entries) {
-            long key = UtilityTimeSection.BucketKey(entry.Date, calendar);
-            if (hasLast && key == lastKey) {
-                lastRows!.Add(entry.Row);
-                continue;
-            }
-            if (!indexByKey.TryGetValue(key, out int groupIndex)) {
-                groupIndex = headings.Count;
-                indexByKey[key] = groupIndex;
-                headings.Add(UtilityTimeSection.Of(entry.Date, calendar));
-                lastRows = [];
-                rowGroups.Add(lastRows);
-            } else {
-                lastRows = rowGroups[groupIndex];
-            }
-            hasLast = true;
-            lastKey = key;
-            lastRows.Add(entry.Row);
-        }
-        var sections = new UtilityListSection[headings.Count];
-        for (int i = 0; i < headings.Count; i++) {
-            var heading = headings[i];
-            sections[i] = new UtilityListSection(
-                heading.Id,
-                heading.Section,
-                heading.Title,
-                heading.Caption,
-                heading.SortDate,
-                rowGroups[i]);
+    private static List<UtilityListSection> GroupByTime(
+        List<UtilityEntry> entries, int start, int end, UtilityCalendar calendar) {
+        List<UtilityListSection> sections = [];
+        while (start < end) {
+            var date = entries[start].Date;
+            var key = UtilityTimeSection.BucketKey(date, calendar);
+            var heading = UtilityTimeSection.Of(date, calendar);
+            List<UtilityListRow> rows = [with(capacity: Math.Min(end - start, 16))];
+            do {
+                rows.Add(entries[start++].Row);
+            } while (start < end && UtilityTimeSection.BucketKey(entries[start].Date, calendar) == key);
+            sections.Add(new(heading.Id, heading.Section, heading.Title, heading.Caption, heading.SortDate, rows));
         }
         return sections;
     }

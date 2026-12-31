@@ -169,9 +169,7 @@ export class WebsiteDataList implements SettingsRequest {
                 (found) => {
                     if (this.latest !== requestId) return;
                     const previous = this.listing?.profileId === profileId ? this.listing.sites : null;
-                    const sites = found
-                        ? [...found.sites].sort((left, right) => left.site.localeCompare(right.site))
-                        : null;
+                    const sites = found?.sites.toSorted((left, right) => left.site.localeCompare(right.site));
                     this.listing = { profileId, sites: sites ?? previous ?? [], complete: found?.complete ?? false };
                 },
                 (error: unknown) => {

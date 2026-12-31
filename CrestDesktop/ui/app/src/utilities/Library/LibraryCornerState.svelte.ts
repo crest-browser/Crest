@@ -406,11 +406,11 @@ export class LibraryCornerState {
 
     private download(downloadId: string | undefined): DownloadState | null {
         if (downloadId === undefined) return null;
-        return this.session.state.downloadRows.get(downloadId)?.download ?? null;
+        return this.session.transfers.downloadRows.get(downloadId)?.download ?? null;
     }
 
     private rowsFor(ids: readonly string[]): DownloadRowPresentation[] {
-        const rows = this.session.state.downloadRows;
+        const rows = this.session.transfers.downloadRows;
         return ids.flatMap((id) => rows.get(id) ?? []);
     }
 

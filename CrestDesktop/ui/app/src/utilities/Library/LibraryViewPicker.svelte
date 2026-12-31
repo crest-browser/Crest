@@ -3,7 +3,7 @@
 
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { UtilityPresentation } from "../UtilityPresentation.svelte";
+    import { UtilityPresentation } from "../UtilityPresentation.svelte";
     import { LibraryText } from "./LibraryText";
     import "./library.css";
 
@@ -23,18 +23,18 @@
         surface: UtilitySurface;
     } = $props();
 
-    const chosen = $derived(presentation.libraryViews.indexOf(surface));
+    const chosen = $derived(UtilityPresentation.libraryViews.indexOf(surface));
 </script>
 
 <div
     class="library-view-picker"
     role="group"
     aria-label={LibraryText.views}
-    style:--library-view-count={presentation.libraryViews.length}
+    style:--library-view-count={UtilityPresentation.libraryViews.length}
     style:--library-view-chosen={chosen}
 >
     <span class="library-view-glide" aria-hidden="true"><span class="row-selection"></span></span>
-    {#each presentation.libraryViews as view (view.name)}
+    {#each UtilityPresentation.libraryViews as view (view.name)}
         {@const selected = view === surface}
         <!-- The Library's own keys close it whichever view it shows, so All names none. -->
         <button

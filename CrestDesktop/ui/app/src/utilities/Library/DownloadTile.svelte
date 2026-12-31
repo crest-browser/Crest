@@ -30,7 +30,7 @@
     }: { row: DownloadUtilityRow; session: Session; downloads: Downloads | null; menus: DownloadRowMenus } = $props();
 
     /** Progress comes from this download’s live row, including while a list is held. */
-    const presentation = $derived(session.state.downloadRows.get(row.id));
+    const presentation = $derived(session.transfers.downloadRows.get(row.id));
 
     const width = new DownloadRowWidth();
     const model = $derived(presentation ? new DownloadRowModel(presentation, menus, width) : null);

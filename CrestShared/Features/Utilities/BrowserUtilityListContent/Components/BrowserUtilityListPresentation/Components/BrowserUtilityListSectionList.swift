@@ -29,9 +29,6 @@ struct BrowserUtilityListSectionList: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var displayWindow: (identity: ListViewportIdentity?, limit: Int) = (
-        nil, BrowserUtilityListWindow.initialLimit
-    )
 
     private var viewportIdentity: ListViewportIdentity {
         ListViewportIdentity(surface: surface, spaceID: assignment.spaceID)
@@ -72,12 +69,8 @@ struct BrowserUtilityListSectionList: View {
 
     private var nativeList: some View {
         let identity = viewportIdentity
-        let currentLimit =
-            displayWindow.identity == identity ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
-        let effectiveLimit = isVoiceOverEnabled || isSwitchControlEnabled ? Int.max : currentLimit
-        let windowed = BrowserUtilityListWindow.slice(sections, limit: effectiveLimit)
         return List {
-            ForEach(windowed.sections) { section in
+            ForEach(sections) { section in
                 Section {
                     // The day's heading is a row of its own rather than the
                     // section's header, so it keeps the rows' insets instead
@@ -95,23 +88,6 @@ struct BrowserUtilityListSectionList: View {
                     }
                 }
                 .listSectionSeparator(.hidden)
-            }
-            if windowed.hasMore {
-                placed(
-                    Color.clear
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
-                        .onAppear {
-                            var transaction = Transaction()
-                            transaction.disablesAnimations = true
-                            withTransaction(transaction) {
-                                let base =
-                                    displayWindow.identity == identity
-                                    ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
-                                displayWindow = (identity, base + BrowserUtilityListWindow.pageSize)
-                            }
-                        }
-                )
             }
         }
         .listStyle(.plain)

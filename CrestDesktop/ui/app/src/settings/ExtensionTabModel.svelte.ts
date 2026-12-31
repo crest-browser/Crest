@@ -1,4 +1,4 @@
-import { untrack } from "svelte";
+import { getAbortSignal, untrack } from "svelte";
 
 import { ExtensionSettingsLabel, type InstalledExtension, type SpaceState, TextFormat } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -16,6 +16,7 @@ export class ExtensionTabModel {
     private readonly registry: ExtensionRegistry;
     private readonly readRevision: FollowedStore<number>;
     private icons: ReadonlyMap<string, Uint8Array>;
+    private readonly listed = $derived.by(() => this.session.state.installedExtensions.get(this.space.profileId));
     private lastList: readonly InstalledExtension[] | undefined;
     private readonly order: Intl.Collator;
     private readonly text: TextFormat;
@@ -33,10 +34,9 @@ export class ExtensionTabModel {
     public copying: InstalledExtension | null;
 
     /** The live list, sorted by the same localized name order used by the Mac. */
-    public get installed(): readonly InstalledExtension[] {
-        const listed = this.session.state.installedExtensions.get(this.space.profileId) ?? [];
-        return [...listed].sort((left, right) => this.order.compare(left.name, right.name));
-    }
+    public readonly installed = $derived(
+        this.listed?.toSorted((left, right) => this.order.compare(left.name, right.name)) ?? [],
+    );
 
     /** The Spaces this window holds, in the workspace's order. */
     public get spaces(): readonly SpaceState[] {
@@ -92,17 +92,13 @@ export class ExtensionTabModel {
         });
     }
 
-    private followArtwork(): (() => void) | undefined {
-        const listed = this.session.state.installedExtensions.get(this.space.profileId);
-        if (listed === this.lastList) return;
-        this.lastList = listed;
-        let current = true;
+    private followArtwork(): void {
+        if (this.listed === this.lastList) return;
+        this.lastList = this.listed;
+        const signal = getAbortSignal();
         void this.registry.readIcons(this.space).then((icons) => {
-            if (current) this.icons = icons;
+            if (!signal.aborted) this.icons = icons;
         });
-        return () => {
-            current = false;
-        };
     }
 
     /** The engine's artwork for this installed extension, when it has any. */

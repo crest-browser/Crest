@@ -21,9 +21,8 @@ public sealed record SessionState(
     /// The most Spaces a session holds.
     internal const int MaximumSpaces = 64;
 
-    /// Caches merged group histories per immutable session snapshot so repeated
-    /// command palette queries over a grouped Space reuse the same list and its
-    /// `AddressIndex` cache.
+    /// Keep derived groups off the record so a copy never inherits a stale index.
+    private static readonly ConditionalWeakTable<SessionState, IReadOnlyList<SpaceGroup>> GroupsBySession = new();
     private static readonly ConditionalWeakTable<SessionState, ConcurrentDictionary<Guid, IReadOnlyList<HistoryEntryState>>> MergedGroupHistories = new();
 
     #endregion
@@ -90,7 +89,8 @@ public sealed record SessionState(
     internal HashSet<Guid> DeletingSpaceIds => [.. SpaceDeletions.Select(deletion => deletion.SpaceId)];
 
     /// The groups of the Spaces, in order; see `SpaceGroups`.
-    internal IReadOnlyList<SpaceGroup> Groups => new SpaceGroups(Spaces, DeletingSpaceIds).All;
+    internal IReadOnlyList<SpaceGroup> Groups => GroupsBySession.GetValue(this,
+        static session => new SpaceGroups(session.Spaces, session.DeletingSpaceIds).All);
 
     /// The session with `edited` in place of its Space, and `setting` copied
     /// from it to every other Space of its group; see `GroupSetting`.

@@ -6,7 +6,8 @@ struct BrowserUtilityListAnswer: Sendable {
     // MARK: - Variables
 
     var review: LibraryReview?
-    let sections: [BrowserUtilityListSection]
+    var next: UtilityList?
+    private(set) var sections: [BrowserUtilityListSection]
     /// Why the list is empty, when it lists nothing.
     let empty: UtilityListEmpty?
     /// The next moment the list changes with time alone, such as at
@@ -25,6 +26,7 @@ struct BrowserUtilityListAnswer: Sendable {
             refreshesAt = empty.refreshesAt
         case .utilityListSections(let listed):
             review = listed.review
+            next = listed.next
             sections = listed.sections.map(BrowserUtilityListSection.init)
             empty = nil
             refreshesAt = listed.refreshesAt
@@ -45,13 +47,10 @@ struct BrowserUtilityListAnswer: Sendable {
 
     // MARK: - Actions - Loading
 
-    /// Asks `core` what `request` lists in workspace `workspaceID`, against
-    /// the person's calendar now. The core answers from any thread and holds
-    /// its lock only while it reads the Space, so a list asks from a
-    /// background task and never holds up the main thread.
+    @concurrent
     static func load(
         _ request: BrowserUtilityListRequest, workspaceID: UUID, from core: CrestCore
-    ) -> BrowserUtilityListAnswer {
+    ) async -> BrowserUtilityListAnswer {
         guard request.isUnlocked else { return BrowserUtilityListAnswer(withholding: request.surface) }
         let now = Date()
         let calendar = Calendar.autoupdatingCurrent
@@ -62,9 +61,23 @@ struct BrowserUtilityListAnswer: Sendable {
             workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface,
             now: now,
             localMidnight: midnight, nextLocalMidnight: nextMidnight,
-            utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60, visit: request.draft?.visit)
-        // A Space the workspace no longer holds lists nothing.
-        guard let answer = try? core.query(query) else { return BrowserUtilityListAnswer(withholding: request.surface) }
-        return BrowserUtilityListAnswer(answer)
+            utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60, visit: request.draft?.visit, page: nil)
+        return await load(query, from: core)
+    }
+
+    @concurrent
+    static func load(_ query: UtilityList, from core: CrestCore) async -> Self {
+        guard let answer = try? core.query(query) else { return Self(withholding: query.surface) }
+        return Self(answer)
+    }
+
+    mutating func append(_ page: Self) {
+        next = page.next
+        if let first = page.sections.first, first.id == sections.last?.id {
+            sections[sections.count - 1].append(first)
+            sections.append(contentsOf: page.sections.dropFirst())
+        } else {
+            sections.append(contentsOf: page.sections)
+        }
     }
 }
