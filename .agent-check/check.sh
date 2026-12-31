@@ -57,6 +57,8 @@ if [ -f CrestSmoke.zip ]; then
   defaults write "$bid" SUEnableAutomaticChecks -bool NO
   # A review build always opens a library of its own, so agents are turned on and the agent allowed there again.
   defaults write com.pauldavis.crest.isolated.fixed crest.onboarding.completed -bool YES
+  # Sparkle deletes the old app in the end, so its helper's file goes too while the helper keeps running.
+  gone=$(lsof -p "$old" -Fn 2>/dev/null | sed -n 's/^n//p' | grep '/Contents/Helpers/crest-browser$' | head -1); case "$gone" in "$staged"/*) rm "$gone"; ls "$gone" 2>&1 | tail -1;; *) echo "FAIL unexpected place of the old helper: $gone";; esac
   start --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=fixed --env CREST_USE_IN_MEMORY_CREDENTIALS=1; allow_agents fixed; ask fixed; ask fixed-again; where fixed; shot fixed-answered
   fresh new-helper-fixed
 fi
