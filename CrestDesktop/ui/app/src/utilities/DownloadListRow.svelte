@@ -13,8 +13,8 @@
 
     /**
      * One download's row in the sidebar's Downloads list, drawn by DownloadRow
-     * as the download's latest change shows it, while the window has its
-     * downloads: a finished file's picture whole at 32, as the Mac's row
+     * as the download's latest change shows it. The shell can supply a
+     * finished file's picture whole at 32, as the Mac's row
      * style, which the hand lifts as it picks the file up (DownloadPickUp).
      */
     let {
@@ -42,7 +42,7 @@
     });
 </script>
 
-{#if downloads && presentation}
+{#if presentation}
     <div class="utility-row-download">
         <DownloadRow {presentation} {menus} pickUp={(element) => pickUp.attach(element)}>
             {#snippet picture()}<span class="library-mark">
