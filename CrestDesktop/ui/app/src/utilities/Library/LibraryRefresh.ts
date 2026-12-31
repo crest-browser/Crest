@@ -60,16 +60,17 @@ export class LibraryRefresh extends ChangeResponder<LibraryQuestion, boolean | n
     }
 
     public override downloadUpdated(change: DownloadUpdated, question: LibraryQuestion): boolean {
-        return (
-            change.refreshesLibrary &&
-            question.surface.readsDownloads &&
-            this.readsRows(question) &&
-            change.row.download.profileId === this.state.space(question.workspaceId, question.spaceId)?.profileId
-        );
+        return change.refreshesLibrary && change.row.download.profileId === this.downloadProfile(question);
     }
 
-    public override downloadsRemoved(_change: DownloadsRemoved, question: LibraryQuestion): boolean {
-        return question.surface.readsDownloads && this.readsRows(question);
+    public override downloadsRemoved(change: DownloadsRemoved, question: LibraryQuestion): boolean {
+        const profile = this.downloadProfile(question);
+        return profile !== undefined && change.profileIds.includes(profile);
+    }
+
+    private downloadProfile(question: LibraryQuestion): string | undefined {
+        if (!question.surface.readsDownloads || !this.readsRows(question)) return undefined;
+        return this.state.space(question.workspaceId, question.spaceId)?.profileId;
     }
 
     // #endregion

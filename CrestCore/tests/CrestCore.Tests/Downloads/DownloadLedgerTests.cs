@@ -51,7 +51,7 @@ public sealed class DownloadLedgerTests {
 
         var removed = ledger.RemoveExpired([new(Work, lifetime)], now);
 
-        Assert.Equal([blocked, expired], removed);
+        Assert.Equal([blocked, expired], removed.Select(item => item.Id));
         Assert.Equal([otherProfile, active, boundary], ledger.Items.Select(item => item.Id));
     }
 
@@ -65,7 +65,7 @@ public sealed class DownloadLedgerTests {
         ledger.Finish(ancient, null);
 
         Assert.Empty(ledger.RemoveExpired([new(Work, 30 * Day), new(Work, null), new(Personal, null)], now));
-        Assert.Equal([weekOld], ledger.RemoveExpired([new(Work, 30 * Day), new(Work, 7 * Day), new(Work, null)], now));
+        Assert.Equal([weekOld], ledger.RemoveExpired([new(Work, 30 * Day), new(Work, 7 * Day), new(Work, null)], now).Select(item => item.Id));
         Assert.Equal([ancient], ledger.Items.Select(item => item.Id));
         Assert.IsType<InvalidRetentionLifetime>(Assert.Throws<Rejected>(() => ledger.RemoveExpired([new(Work, -Day)], now)).Rejection);
     }

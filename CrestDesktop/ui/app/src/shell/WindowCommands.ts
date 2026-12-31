@@ -138,7 +138,10 @@ export class WindowCommands {
         }
         // The sidebar's picks may stand in front of the tab, so what closes them first waits to know them.
         if (command.closesFront && !(await this.context.settled())) return false;
-        const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
+        const palette = fromPalette ? null : this.palette.model;
+        const context = palette
+            ? this.context.behindPalette(palette.origin.surface.startsNewTab)
+            : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
         const pager = SpacePager.shared;
         const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;

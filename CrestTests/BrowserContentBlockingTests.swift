@@ -43,16 +43,18 @@ final class BrowserContentBlockingTests: XCTestCase {
             )
 
             let space = try XCTUnwrap(SessionState.Seed.preview.spaces.first)
-            let browser = BrowserStore.hostingPages(.preview)
+            let provider = StubContentRuleListProvider(generations: [[crestRuleList]])
+            let browser = BrowserStore.hostingPages(.preview, core: .hostingPages(contentRuleLists: provider))
             // A popup shares its opener's user content controller, so it holds
             // rule lists Crest did not install.
             let opener = try XCTUnwrap(
                 browser.openWebKitPage(in: space.id, for: try XCTUnwrap(space.tabs.first).id))
             defer { opener.core.release(keepingState: false) }
+            await opener.webKit.binding?.contentRules.prepare()
             let configuration = BrowserPageConfiguration.make(
                 forProfile: space.profileID,
                 websiteDataStore: .nonPersistent(),
-                contentRuleList: crestRuleList
+                contentRuleLists: [crestRuleList]
             )
             configuration.userContentController.add(extensionRuleList)
             let page = try XCTUnwrap(
@@ -69,8 +71,7 @@ final class BrowserContentBlockingTests: XCTestCase {
                         permissionCenter: BrowserSitePermissionCenter(),
                         spaceID: space.id,
                         profileID: space.profileID,
-                        spaceName: space.settings.name,
-                        contentRuleList: crestRuleList
+                        spaceName: space.settings.name
                     )
                 })
             defer { page.release(keepingState: false) }

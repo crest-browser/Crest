@@ -429,7 +429,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
             this.source.practice.openExampleTab();
             return;
         }
-        WindowCommands.of(this.session)?.palette.openNewTab();
+        WindowCommands.of(this.session)?.run(BrowserCommand.newTab);
     }
 
     /** Handles pointer down on a folder row when not currently renaming it. */

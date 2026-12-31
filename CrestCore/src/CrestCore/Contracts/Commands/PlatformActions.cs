@@ -33,8 +33,8 @@ public sealed record OpenPrivateWindow(string? InitialUrl) : PlatformAction;
 /// Closes the host browser window.
 public sealed record CloseHostWindow() : PlatformAction;
 
-/// Opens the command palette ready to open a new tab.
-public sealed record OpenNewTabPalette() : PlatformAction;
+/// Opens the command palette, using the shown Start Page's field where available.
+public sealed record OpenNewTabPalette(Guid? StartPageId) : PlatformAction;
 
 /// Opens the location palette, optionally prefilled with `InitialAddress`.
 public sealed record OpenLocationPalette(string? InitialAddress) : PlatformAction;

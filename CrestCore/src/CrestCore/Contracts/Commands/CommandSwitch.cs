@@ -31,8 +31,10 @@ public sealed class CommandSwitch {
 
     public static readonly CommandSwitch TranslationToolbar = new(name: "translationToolbar");
 
+    public static readonly CommandSwitch NewTabPalette = new(name: "newTabPalette");
+
     public static IReadOnlyList<CommandSwitch> All { get; } = [
-        Sidebar, PageOnly, LayoutEditor, Library, History, Archive, Downloads, Capture, TranslationToolbar
+        Sidebar, PageOnly, LayoutEditor, Library, History, Archive, Downloads, Capture, TranslationToolbar, NewTabPalette
     ];
 
     #endregion

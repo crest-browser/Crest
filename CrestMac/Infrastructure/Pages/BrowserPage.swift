@@ -1282,7 +1282,7 @@ final class BrowserPage: NSObject {
         elementPicker.cancel()
         // The site it goes to may have content blocking turned off, or on.
         if let url, let webKit = webKitAdapter {
-            webKit.contentRuleSession.navigating(to: url, in: webKit.webView)
+            webKit.webKitPage.contentRuleSession.navigating(to: url, in: webKit.webView)
             if webKit.ownsUserContentController {
                 scriptlets.navigating(to: url, in: webKit.webView.configuration.userContentController)
             }

@@ -180,6 +180,28 @@
       "id": "shared-find-library-actions",
       "category": "internal",
       "message": "Share Find direction and Library opening actions across platforms."
+    },
+    {
+      "id": "webkit-protect-first-page",
+      "category": "fixed",
+      "message": "Pages opened at launch wait for content blocking to be ready, avoiding an unprotected first load and a second reload.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "library-clear-download-batch",
+      "category": "improved",
+      "message": "Clearing many completed downloads updates the Library in one pass."
+    },
+    {
+      "id": "library-desktop-history-labels",
+      "category": "improved",
+      "message": "Long History lists load faster and use less memory.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-new-tab-palette",
+      "category": "internal",
+      "message": "The core routes New Tab and identifies commands that need a snapshot of the open tabs."
     }
   ]
 }

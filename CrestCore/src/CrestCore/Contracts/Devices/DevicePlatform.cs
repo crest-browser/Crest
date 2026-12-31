@@ -121,6 +121,7 @@ public sealed class DevicePlatform {
             supportsSizing: true,
             supportsSample: true),
         palette: new PaletteRules(
+            dismissesOnNewTab: place => place.InFront.Contains(CommandFront.Palette),
             supportsPasteAndGo: true,
             offersQuickWindowOpening: true,
             offersSplitOpening: true),
@@ -252,6 +253,7 @@ public sealed class DevicePlatform {
             supportsSizing: false,
             supportsSample: false),
         palette: new PaletteRules(
+            dismissesOnNewTab: _ => false,
             supportsPasteAndGo: false,
             offersQuickWindowOpening: false,
             offersSplitOpening: false),
@@ -379,6 +381,7 @@ public sealed class DevicePlatform {
             supportsSizing: true,
             supportsSample: true),
         palette: new PaletteRules(
+            dismissesOnNewTab: place => place.IsOn(CommandSwitch.NewTabPalette) == true,
             supportsPasteAndGo: true,
             offersQuickWindowOpening: true,
             offersSplitOpening: true,

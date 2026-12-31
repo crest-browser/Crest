@@ -61,8 +61,9 @@ public sealed class Downloads {
     }
 
     /// Publishes the downloads the ledger let go, when there are any.
-    internal static void Removed(IReadOnlyList<Guid> downloadIds, ChangeFeed changes) {
-        if (downloadIds.Count > 0) changes.Publish(new DownloadsRemoved(downloadIds));
+    internal static void Removed(IReadOnlyList<DownloadState> removed, ChangeFeed changes) {
+        if (removed.Count == 0) return;
+        changes.Publish(new DownloadsRemoved([.. removed.Select(item => item.Id)], [.. removed.Select(item => item.ProfileId).Distinct()]));
     }
 
     /// Removes the finished, canceled, failed and blocked records of the

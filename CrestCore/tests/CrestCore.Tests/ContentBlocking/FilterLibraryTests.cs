@@ -215,11 +215,8 @@ public sealed partial class FilterLibraryTests {
     [Fact]
     public void TheBaselineBlocksUntilListsArriveAndEveryCompiledListEndsWithTheExceptions() {
         var library = new Library();
-        // The baseline converts on a worker as the library starts: until then
-        // there are no rules, and after it the baseline is what is in force.
-        var before = library.Filters.Rules();
-        var baseline = library.NextRules();
-        Assert.True(before.Identifiers.Count == 0 || before == baseline);
+        var baseline = library.Filters.Rules();
+        Assert.Equal(baseline, library.NextRules());
         Assert.Equal(baseline, library.Filters.Rules());
         const string old = "com.pauldavis.crest.content-filter.earlier.0";
         Assert.Empty(library.Filters.UnusedRules([old]));

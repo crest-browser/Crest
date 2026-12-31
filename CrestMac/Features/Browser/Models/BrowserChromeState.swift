@@ -285,17 +285,8 @@ final class BrowserChromeState {
         commandPaletteMode = mode
     }
 
-    func openNewTab(isStartPageSelected: Bool) {
-        // A Start Page closes the command bar into its own field below.
-        if isCommandPalettePresented, !isStartPageSelected {
-            dismissCommandPalette()
-            return
-        }
-        guard isStartPageSelected else {
-            presentCommandPalette()
-            return
-        }
-        commandPaletteMode = nil
+    func focusStartPage() {
+        dismissCommandPalette()
         startPageFocusRequest &+= 1
     }
 

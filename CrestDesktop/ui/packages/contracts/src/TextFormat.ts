@@ -64,6 +64,8 @@ export class TextFormat {
     private pluralRules?: Intl.PluralRules;
     private readonly integerFormatter: Intl.NumberFormat;
     private listFormatter?: Intl.ListFormat;
+    /** Only the localized clock labels, shared by all days. */
+    private readonly clockLabels: string[] = [];
     private readonly dateFormatters = new Map<number, Intl.DateTimeFormat>();
     private readonly byteFormatters = new Map<string, Intl.NumberFormat>();
     private readonly durationFormatters = new Map<number, DurationFormatter>();
@@ -85,6 +87,13 @@ export class TextFormat {
 
     /** Substitutes `%@`, `%lld`, and positional `%N$@`/`%N$lld` placeholders in `template` with `args`. */
     public format(template: string, args: readonly (string | number)[]): string {
+        // Single labels and pairs are the common case in long lists.
+        if (template.endsWith("%@") && typeof args[0] === "string") {
+            const end = template.length - 2;
+            if (template.indexOf("%") === end) return template.slice(0, end) + args[0];
+            if (template.startsWith("%@") && template.indexOf("%", 2) === end && typeof args[1] === "string")
+                return args[0] + template.slice(2, end) + args[1];
+        }
         let sequentialIndex = 0;
         return template.replace(
             TextFormat.placeholderPattern,
@@ -133,8 +142,13 @@ export class TextFormat {
             if (style.jsWeekday !== null) {
                 options.weekday = style.jsWeekday as Intl.DateTimeFormatOptions["weekday"];
             }
+            if (style.isTimeOnly) options.timeZone = "UTC";
             formatter = new Intl.DateTimeFormat(this.locale, options);
             this.dateFormatters.set(style.tag, formatter);
+        }
+        if (style.isTimeOnly) {
+            const minute = value.getHours() * 60 + value.getMinutes();
+            return (this.clockLabels[minute] ??= formatter.format(minute * 60_000));
         }
         return formatter.format(value);
     }

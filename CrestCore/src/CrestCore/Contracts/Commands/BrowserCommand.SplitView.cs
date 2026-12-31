@@ -10,7 +10,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand SplitWithNextTab = new(Kinds.SplitWithNextTab, name: "splitWithNextTab",
         CommandSection.SplitView, title: "Split With Next Tab", symbol: "rectangle.split.2x1",
         searchTerms: "split view cards side by side columns",
-        needs: [CommandNeed.SplitCandidate],
+        needs: [CommandNeed.SplitCandidate], copiesTabs: true,
         agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.Window is { } window && turn.Place.Workspace is { } workspace && turn.Place.ShownSpace is { } space

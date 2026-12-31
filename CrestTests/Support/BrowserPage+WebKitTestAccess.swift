@@ -25,7 +25,6 @@ extension BrowserPage {
         spaceID: UUID,
         profileID: UUID,
         spaceName: String,
-        contentRuleList: WKContentRuleList? = nil,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
         defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
@@ -42,7 +41,6 @@ extension BrowserPage {
             corePage: corePage,
             engine: BrowserWebKitPageAdapter(
                 page: webKitPage,
-                contentRuleList: contentRuleList,
                 geolocationService: geolocationService,
                 recoverGeolocationSystemAuthorization: recoverGeolocationSystemAuthorization
             ),

@@ -183,7 +183,7 @@ internal sealed class FilterLibrary {
     #region Actions - Content rules
 
     /// The content rule lists a page that blocks applies now. The first call
-    /// finds the rules a previous launch converted, or starts converting.
+    /// finds the rules a previous launch converted, or waits for the first local conversion.
     public ContentRuleListSet Rules() {
         if (!contentRules.Request()) Rebuild();
         return contentRules.Lists;

@@ -123,8 +123,8 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
         this.parts.peek.closeFromKeyboard();
     }
 
-    public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {
-        this.parts.palette.toggleNewTab();
+    public openNewTabPalette(action: Actions.OpenNewTabPalette): void {
+        this.parts.palette.openNewTab(action.startPageId);
     }
 
     public openLocationPalette(action: Actions.OpenLocationPalette): void {

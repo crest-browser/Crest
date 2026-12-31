@@ -188,7 +188,6 @@ final class MobileBrowserPage: NSObject {
         notifications: { false })
     @ObservationIgnored private var userActivityHandler: (() -> Void)?
     @ObservationIgnored let httpAuthenticationSession: BrowserHTTPAuthenticationSession
-    @ObservationIgnored private let contentRuleSession: BrowserPageContentRuleSession
 
     /// False when this page shares the opener's `WKUserContentController`, which
     /// every popup does. Installing the same script message handler twice on it
@@ -198,9 +197,6 @@ final class MobileBrowserPage: NSObject {
 
     // MARK: - Initializers
 
-    /// The page hosting what WebKit's binding built as `webKitPage`, for
-    /// `tab` in `space`. `contentRuleList` is a rule list the page applies
-    /// beside its Space's.
     init(
         corePage: CorePage,
         webKitPage: WebKitEnginePage,
@@ -214,7 +210,6 @@ final class MobileBrowserPage: NSObject {
             BrowserGeolocationCoordinator.RecoverSystemAuthorization? = nil,
         serverTrustOverrides: BrowserServerTrustOverrideStore = BrowserServerTrustOverrideStore(),
         mediaSessionStore: BrowserMediaSessionStore? = nil,
-        contentRuleList: WKContentRuleList? = nil,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
         defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
@@ -242,11 +237,6 @@ final class MobileBrowserPage: NSObject {
         self.transientBrowsing = transientBrowsing
         let dialogPresenter = MobileBrowserDialogPresenter(for: webKitPage.webView, in: windowAnchor)
         self.dialogPresenter = dialogPresenter
-        contentRuleSession = BrowserPageContentRuleSession(
-            ruleLists: webKitPage.contentRuleLists,
-            additionalRuleList: contentRuleList,
-            blocksSite: webKitPage.blocksSite
-        )
         spaceName = space.settings.name
         navigationContext = BrowserPageNavigationContext(
             tab: tab.state,
@@ -560,19 +550,6 @@ final class MobileBrowserPage: NSObject {
             isRequestingDesktopSite ? .desktop : .recommended
         guard webView.url != nil else { return }
         webView.reloadFromOrigin()
-    }
-
-    func applyContentBlocking(
-        policy: ContentBlockingPolicy,
-        balancedRuleLists: [WKContentRuleList],
-        activation: BrowserContentRuleListActivation = .onNextNavigation
-    ) {
-        contentRuleSession.apply(
-            policy: policy,
-            balancedRuleLists: balancedRuleLists,
-            to: webView,
-            reloadsImmediately: activation == .immediately && webView.url != nil
-        )
     }
 
     // MARK: - Actions - Find & Reader Mode
@@ -904,7 +881,7 @@ final class MobileBrowserPage: NSObject {
         zoomSession.prepareForNavigation(to: url)
         // The site it goes to may have content blocking turned off, or on.
         if let url {
-            contentRuleSession.navigating(to: url, in: webView)
+            webKitPage.contentRuleSession.navigating(to: url, in: webView)
             if ownsUserContentController {
                 scriptlets.navigating(to: url, in: webView.configuration.userContentController)
             }

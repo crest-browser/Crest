@@ -12,7 +12,7 @@ public sealed partial class BrowserCommand {
         title: "New Tab", symbol: "plus", shortcuts: Everywhere(Character("t", Command)), offersInPalette: false,
         reservedFromPages: true, managesPalette: true, summary: "Opens a new tab in this Space.",
         agents: AgentAccess.NotOffered,
-        perform: turn => turn.Request(new OpenNewTabPalette()));
+        perform: turn => turn.Request(turn.App.Device.Platform.Palette.NewTab(turn.Place)));
 
     public static readonly BrowserCommand CloseTabOrWindow = new(Kinds.CloseTabOrWindow, name: "closeTabOrWindow",
         CommandSection.Tabs, title: "Close Current Tab or Window", symbol: "xmark.square",
@@ -55,7 +55,7 @@ public sealed partial class BrowserCommand {
         });
 
     public static readonly BrowserCommand DuplicateTab = new(Kinds.DuplicateTab, name: "duplicateTab", CommandSection.Tabs,
-        title: "Duplicate Tab", symbol: "plus.square.on.square",
+        title: "Duplicate Tab", symbol: "plus.square.on.square", copiesTabs: true,
         needs: [CommandNeed.PageTab],
         agents: AgentAccess.Offered,
         perform: turn => {

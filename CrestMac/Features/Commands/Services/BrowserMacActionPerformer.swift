@@ -98,12 +98,13 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     // MARK: - Actions - Palette
 
     func openNewTabPalette(_ value: OpenNewTabPalette) {
-        chrome.openNewTab(isStartPageSelected: browser.shownTab?.surface == .startPage)
+        if let id = value.startPageID {
+            if browser.shownTab?.id == id { chrome.focusStartPage() }
+        } else {
+            chrome.presentCommandPalette()
+        }
     }
 
-    /// Edits the shown tab's address, or puts the editor away when it is
-    /// already showing, as pressing its keys again does. A locked Space's
-    /// address stays its own.
     func openLocationPalette(_ value: OpenLocationPalette) {
         if let space = browser.shownSpace, spaceAccess.isLocked(space) { return }
         chrome.editLocation(value.initialAddress ?? "")

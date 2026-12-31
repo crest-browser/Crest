@@ -132,16 +132,6 @@ export class WindowPalette implements PaletteHost {
 
     // #region Actions - Opening
 
-    /** Opens the palette for a new tab, or puts away one open for a new tab, as New Tab does. */
-    public toggleNewTab(): void {
-        if (this.startPageTakesNewTab()) return;
-        if (this.model?.origin.surface.startsNewTab) {
-            this.dismiss();
-            return;
-        }
-        this.openNewTab();
-    }
-
     /** Opens the palette on `address`, or selects everything in one already open on a location, as Open Location does. */
     public editLocation(address: string | null): void {
         if (this.model && !this.model.origin.surface.startsNewTab && !this.morph.edit?.closing)
@@ -150,9 +140,11 @@ export class WindowPalette implements PaletteHost {
     }
 
     /** Opens the palette with nothing typed, or gives a Start Page's own palette the keyboard. */
-    public openNewTab(): void {
-        if (this.startPageTakesNewTab()) return;
-        this.open(PaletteSurface.newTab, "");
+    public openNewTab(startPageId: string | null): void {
+        if (startPageId === null) return this.open(PaletteSurface.newTab, "");
+        if (this.contents.tabId !== startPageId) return;
+        this.dismiss();
+        this.startPageFocus = { tabId: startPageId, count: this.startPageFocus.count + 1 };
     }
 
     /** Opens the palette on the given address or that of the shown tab, or with nothing typed while the Space is locked. */
@@ -230,15 +222,6 @@ export class WindowPalette implements PaletteHost {
         if (tab?.surface === TabSurface.webPage && tab.id === this.startPageTabId)
             void this.morph.promoteStartPage(tab.id);
         this.startPageTabId = tab?.surface === TabSurface.startPage ? tab.id : null;
-    }
-
-    /** On a Start Page, New Tab puts the overlay away and gives the page's own palette the keyboard, starting over. */
-    private startPageTakesNewTab(): boolean {
-        const tab = this.contents.tab;
-        if (tab?.surface !== TabSurface.startPage) return false;
-        this.dismiss();
-        this.startPageFocus = { tabId: tab.id, count: this.startPageFocus.count + 1 };
-        return true;
     }
 
     // #endregion

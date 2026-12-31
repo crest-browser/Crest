@@ -17,35 +17,62 @@ final class BrowserPageContentRuleSession {
     @ObservationIgnored private var policy: ContentBlockingPolicy?
     @ObservationIgnored private var balancedRuleLists: [WKContentRuleList] = []
 
-    init(
-        ruleLists: [WKContentRuleList],
-        additionalRuleList: WKContentRuleList?,
-        blocksSite: @escaping @MainActor (URL?) -> Bool = { _ in true }
-    ) {
-        var installed = ruleLists
-        if let additionalRuleList, !installed.contains(where: { $0 === additionalRuleList }) {
-            installed.append(additionalRuleList)
-        }
-        self.ruleLists = installed
+    @ObservationIgnored private var waiting: (task: Task<Void, Never>, resume: @MainActor (Bool) -> Void)?
+
+    init(ruleLists: [WKContentRuleList], blocksSite: @escaping @MainActor (URL?) -> Bool) {
+        self.ruleLists = ruleLists
         self.blocksSite = blocksSite
-        isActive = !installed.isEmpty
+        isActive = !ruleLists.isEmpty
+    }
+
+    /// Hold only the first protected navigation. A new request or Stop retires
+    /// that decision without cancelling the compile shared by other pages.
+    func prepare(
+        for url: URL?, in binding: WebKitEngineBinding?,
+        resume: @escaping @MainActor (Bool) -> Void
+    ) {
+        cancelPendingNavigation()
+        guard balancedRuleLists.isEmpty, policy != .off, url?.webScheme != nil, let binding,
+            let core = binding.core, core.state.contentBlockingPolicy.blocksContent
+        else { return resume(true) }
+        let rules = binding.contentRules
+        if let lists = rules.balancedRuleLists {
+            balancedRuleLists = lists
+            policy = core.state.contentBlockingPolicy
+            return resume(true)
+        }
+        guard rules.isAwaitingFirstLists, blocksSite(url) else { return resume(true) }
+        let task = Task { [weak self] in
+            await rules.prepare()
+            guard !Task.isCancelled else { return }
+            guard let self else { return resume(false) }
+            waiting = nil
+            balancedRuleLists = rules.balancedRuleLists ?? []
+            policy = core.state.contentBlockingPolicy
+            resume(true)
+        }
+        waiting = (task, resume)
+    }
+
+    func cancelPendingNavigation() {
+        guard let pending = waiting else { return }
+        waiting = nil
+        pending.task.cancel()
+        pending.resume(false)
     }
 
     /// A list refresh takes effect on the next navigation unless the user
     /// explicitly changed protection for this page. Never discard a form just
-    /// because the filter lists were updated. A page that already loaded
-    /// before it had any protection, such as one opened while the rules
-    /// compiled at launch, reloads once with its first rules.
+    /// because the filter lists were updated.
     func apply(
         policy: ContentBlockingPolicy,
         balancedRuleLists: [WKContentRuleList],
         to webView: WKWebView,
         reloadsImmediately: Bool
     ) {
-        let loadedUnprotected = self.policy == nil && ruleLists.isEmpty && webView.url != nil
         self.policy = policy
         self.balancedRuleLists = balancedRuleLists
-        install(for: webView.url, in: webView, reloadsImmediately: reloadsImmediately || loadedUnprotected)
+        install(for: webView.url, in: webView, reloadsImmediately: reloadsImmediately)
     }
 
     /// Gives a main-frame navigation to `url` the rules of its site before the

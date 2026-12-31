@@ -29,6 +29,7 @@ import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
+import { DownloadBadgeRefresh } from "./Library/DownloadBadgeRefresh";
 import { LibraryRefresh } from "./Library/LibraryRefresh";
 
 /** Shows the active view of this window's Library and prepares its rows before sliding it in. */
@@ -154,8 +155,8 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     public constructor(session: Session) {
         super();
         this.session = session;
-        this.downloadBadge = new CoreAnswer(session, () => this.badgeQuestion());
         this.refreshScope = new LibraryRefresh(session.core.state);
+        this.downloadBadge = new CoreAnswer(session, () => this.badgeQuestion(), null, new DownloadBadgeRefresh());
         this.rows = new CoreAnswer<UtilityList>(session, () => this.listQuestion(), null, this.refreshScope);
         $effect(() => void this.replace(this.rows.answeredQuestion, this.rows.current, getAbortSignal()));
         $effect(() => this.searchAfterTyping());

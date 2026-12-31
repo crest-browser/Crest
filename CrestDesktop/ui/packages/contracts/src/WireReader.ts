@@ -138,15 +138,13 @@ export class WireReader {
     /** Reads 16 big-endian bytes as a lowercase hyphenated GUID string. */
     public readGuid(): string {
         const start = this.take(16);
-        const bytes = this.bytes;
-        const hex = WireReader.hexBytes;
-        return (
-            `${hex[bytes[start] ?? 0]}${hex[bytes[start + 1] ?? 0]}${hex[bytes[start + 2] ?? 0]}${hex[bytes[start + 3] ?? 0]}-` +
-            `${hex[bytes[start + 4] ?? 0]}${hex[bytes[start + 5] ?? 0]}-` +
-            `${hex[bytes[start + 6] ?? 0]}${hex[bytes[start + 7] ?? 0]}-` +
-            `${hex[bytes[start + 8] ?? 0]}${hex[bytes[start + 9] ?? 0]}-` +
-            `${hex[bytes[start + 10] ?? 0]}${hex[bytes[start + 11] ?? 0]}${hex[bytes[start + 12] ?? 0]}${hex[bytes[start + 13] ?? 0]}${hex[bytes[start + 14] ?? 0]}${hex[bytes[start + 15] ?? 0]}`
-        );
+        // Join once so each retained ID is a single string, including in long lists.
+        const parts: string[] = [];
+        for (let i = 0; i < 16; i++) {
+            if (i === 4 || i === 6 || i === 8 || i === 10) parts.push("-");
+            parts.push(WireReader.hexBytes[this.view.getUint8(start + i)] ?? "00");
+        }
+        return parts.join("");
     }
 
     /** Reads a finite double offset in seconds from 2001-01-01 UTC as a valid `Date`. */

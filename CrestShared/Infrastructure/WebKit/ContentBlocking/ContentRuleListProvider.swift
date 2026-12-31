@@ -17,7 +17,6 @@ final class BrowserContentRuleListProvider: BrowserContentRuleListProviding {
 
     private let core: CrestCore
     private let ruleListStore: WKContentRuleListStore?
-    private let compiler = BrowserContentRuleListCompilerAdapter()
     private var cached: (set: ContentRuleListSet, lists: [WKContentRuleList])?
 
     // MARK: - Initializers
@@ -47,28 +46,43 @@ final class BrowserContentRuleListProvider: BrowserContentRuleListProviding {
         if let published = core.state.contentRuleLists {
             set = published
         } else {
-            // The core starts converting on the first ask and announces the
-            // rules once they are ready; until then it answers what it has.
-            let answered = try core.query(ContentRuleLists())
+            let answered = try await Self.firstLists(core)
             if core.state.contentRuleLists == nil { core.state.contentRuleLists = answered }
             set = core.state.contentRuleLists ?? answered
         }
         if let cached, cached.set == set { return cached.lists }
 
-        let lists = try await compiler.compile(
-            identifiers: set.identifiers,
-            source: { [core] identifier in try core.query(ContentRuleListSource(identifier: identifier)).source },
-            store: ruleListStore
-        )
+        var lists: [WKContentRuleList] = []
+        for id in set.identifiers {
+            if let existing = try? await BrowserContentRuleListCompiler.lookUp(identifier: id, store: ruleListStore) {
+                lists.append(existing)
+            } else {
+                let source = try await Self.source(id, in: core)
+                let compiled = try await BrowserContentRuleListCompiler.compile(
+                    identifier: id, source: source, store: ruleListStore)
+                lists.append(compiled)
+            }
+        }
         guard core.state.contentRuleLists == set else { return lists }
         cached = (set, lists)
-        let installed = await BrowserContentRuleListCompiler.availableIdentifiers(store: ruleListStore)
-        if let unused = try? core.query(UnusedContentRuleLists(installed: installed)) {
-            for identifier in unused where core.state.contentRuleLists == set {
-                await BrowserContentRuleListCompiler.remove(identifier: identifier, store: ruleListStore)
+        Task(priority: .utility) { [weak self] in
+            let installed = await BrowserContentRuleListCompiler.availableIdentifiers(store: ruleListStore)
+            guard let self, core.state.contentRuleLists == set,
+                let unused = try? core.query(UnusedContentRuleLists(installed: installed))
+            else { return }
+            for id in unused where core.state.contentRuleLists == set {
+                await BrowserContentRuleListCompiler.remove(identifier: id, store: ruleListStore)
             }
         }
         return lists
+    }
+
+    @concurrent private static func source(_ id: String, in core: CrestCore) async throws -> String {
+        try core.query(ContentRuleListSource(identifier: id)).source
+    }
+
+    @concurrent private static func firstLists(_ core: CrestCore) async throws -> ContentRuleListSet {
+        try core.query(ContentRuleLists())
     }
 
     // MARK: - Actions - Isolated Stores

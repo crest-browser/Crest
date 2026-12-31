@@ -105,9 +105,13 @@ export class WindowCommandContext {
     }
 
     /** The context of a command run while the palette is open, from anywhere but the palette. */
-    public behindPalette(): CommandContext {
+    public behindPalette(startsNewTab: boolean): CommandContext {
         const context = this.current();
-        return { ...context, inFront: [CommandFront.palette, ...(context.inFront ?? [])] };
+        return {
+            ...context,
+            inFront: [CommandFront.palette, ...(context.inFront ?? [])],
+            on: startsNewTab ? [...(context.on ?? []), CommandSwitch.newTabPalette] : context.on,
+        };
     }
 
     private contextFor(pageId: string | null, readerPageId: string | null): CommandContext {

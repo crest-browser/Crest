@@ -32,7 +32,16 @@ internal sealed class ContentRuleOutput(Lock gate, FilterCopies copies, FilterFo
 
     internal ContentRuleListSet Lists {
         get {
-            lock (Gate) return InForce ?? None;
+            // Wait only for a first local conversion. An update leaves the current rules usable.
+            while (true) {
+                Task worker;
+                lock (Gate) {
+                    if (InForce is { } lists) return lists;
+                    if (Worker is not { IsCompleted: false } pending) return None;
+                    worker = pending;
+                }
+                worker.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
+            }
         }
     }
 

@@ -77,7 +77,7 @@ extension BrowserStore {
         }
         let shown = window
         let origin = selectedSpaceID
-        let actions = run(PerformCommand(command: command, context: context), in: shownSpace)
+        let actions = run(PerformCommand(command: command, context: context), in: command.copiesTabs ? shownSpace : nil)
         if window != shown { showsAnew() }
         if selectedSpaceID != origin { followSpaceMove(from: origin, direction: command.spaceDirection) }
         return actions.compactMap { $0.platformActionRequested?.action }

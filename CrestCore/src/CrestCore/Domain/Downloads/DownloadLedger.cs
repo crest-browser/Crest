@@ -186,22 +186,23 @@ public sealed class DownloadLedger {
 
     /// Clearing removes only a record; files already written stay on disk. The
     /// caller refuses to clear a record whose transfer it still owns.
-    public bool Remove(Guid id) {
+    public DownloadState? Remove(Guid id) {
         int index = IndexOf(id);
-        if (index < 0) return false;
+        if (index < 0) return null;
+        var removed = items[index];
         items.RemoveAt(index);
         libraryItems = null;
-        return true;
+        return removed;
     }
 
     /// Deleting a profile's data removes every record it owns, live or not; the
     /// caller cancels the matching transfers.
-    public IReadOnlyList<Guid> RemoveProfile(Guid profileId) => RemoveWhere(item => item.ProfileId == profileId);
+    public IReadOnlyList<DownloadState> RemoveProfile(Guid profileId) => RemoveWhere(item => item.ProfileId == profileId);
 
     /// Removes records whose age strictly exceeds their profile's retention.
     /// When several Spaces share a profile the shortest retention wins; a
     /// profile with no limit keeps its records. Live transfers never expire.
-    public IReadOnlyList<Guid> RemoveExpired(IReadOnlyList<DownloadRetention> retentions, DateTimeOffset now) {
+    public IReadOnlyList<DownloadState> RemoveExpired(IReadOnlyList<DownloadRetention> retentions, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(retentions);
         var lifetimes = new Dictionary<Guid, TimeSpan?>();
         foreach (var retention in retentions) {
@@ -217,9 +218,13 @@ public sealed class DownloadLedger {
     private static TimeSpan? Shorter(TimeSpan? existing, TimeSpan? proposed) =>
         existing is not { } current ? proposed : proposed is not { } next ? current : TimeSpan.FromTicks(Math.Min(current.Ticks, next.Ticks));
 
-    private IReadOnlyList<Guid> RemoveWhere(Predicate<DownloadState> predicate) {
-        IReadOnlyList<Guid> removed = [.. items.Where(item => predicate(item)).Select(item => item.Id)];
-        if (items.RemoveAll(predicate) > 0) libraryItems = null;
+    internal IReadOnlyList<DownloadState> RemoveWhere(Predicate<DownloadState> predicate) {
+        List<DownloadState> removed = [];
+        if (items.RemoveAll(item => {
+            if (!predicate(item)) return false;
+            removed.Add(item);
+            return true;
+        }) > 0) libraryItems = null;
         return removed;
     }
 
