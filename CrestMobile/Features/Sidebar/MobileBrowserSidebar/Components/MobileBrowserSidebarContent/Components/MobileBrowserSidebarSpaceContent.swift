@@ -28,8 +28,6 @@ struct MobileBrowserSidebarSpaceContent: View {
                     browser: configuration.context.browser,
                     downloads: configuration.context.pageAccess.downloadCenter
                         .items(for: space.profileID),
-                    searchText: configuration.context.utilitySearchText
-                        .wrappedValue,
                     actions: configuration.context.utilityActions,
                     dismissOnBlankSpace:
                         configuration.context.dismissUtilityOnBlankSpace,

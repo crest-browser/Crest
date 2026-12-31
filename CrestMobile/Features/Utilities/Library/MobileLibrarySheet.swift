@@ -21,7 +21,6 @@ struct MobileLibrarySheet: View {
     @Environment(\.dismiss) private var dismiss
     private let appearance = BrowserDeviceAppearanceStore.shared
     @State private var surface: BrowserUtilitySurface
-    @State private var searches: [BrowserUtilitySurface: String] = [:]
     /// Whether the sheet opens Settings as it goes.
     @State private var opensSettings = false
 
@@ -43,6 +42,7 @@ struct MobileLibrarySheet: View {
     }
 
     var body: some View {
+        let search = browser.library.search(for: surface, in: space)
         NavigationStack {
             VStack(spacing: 0) {
                 if let space {
@@ -52,17 +52,21 @@ struct MobileLibrarySheet: View {
                 }
                 MobileUtilityList(
                     surface: surface, space: space, browser: browser, downloads: downloads,
-                    searchText: searches[surface, default: ""], actions: actions, favicons: browser.core.state.favicons,
+                    actions: actions, favicons: browser.core.state.favicons,
                     layout: appearance.libraryLayout)
             }
             .navigationTitle("\(spaceName) Library")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(
-                text: Binding(get: { searches[surface, default: ""] }, set: { searches[surface] = $0 }),
+                text: search,
                 prompt: Text(surface.searchPrompt(in: spaceName))
             )
             .toolbar { toolbar }
         }
+        .modifier(
+            BrowserLibraryPresenter(
+                browser: browser, surface: surface, spaceAccess: spaceAccess, requiring: request.assignment)
+        )
         .presentationDetents([.medium, .large])
         .onChange(of: surface, initial: true) {
             acknowledgeDownloads()

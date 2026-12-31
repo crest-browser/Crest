@@ -1,7 +1,5 @@
 import { on } from "svelte/events";
 
-import { ShortcutModifiers } from "@crest/contracts";
-
 import { SpecialKey } from "../../core/SpecialKey";
 import type { AddressEdit } from "../AddressEdit.svelte";
 import type { CompletionInsertion } from "../CompletionEditing";
@@ -191,21 +189,16 @@ export class PaletteInput implements PaletteField {
         }
         if (key === SpecialKey.end) return this.model.acceptCompletion();
         if (key === SpecialKey.downArrow) {
-            if (event.altKey) this.model.step(1, true);
+            if (event.altKey) this.model.step((row) => row.nextSection);
             else this.model.pressDown();
             return true;
         }
         if (key === SpecialKey.upArrow) {
-            this.model.step(-1, event.altKey);
+            this.model.step((row) => (event.altKey ? row.previousSection : row.previous));
             return true;
         }
         if (key === SpecialKey.returnKey) {
-            const mask =
-                (event.ctrlKey ? ShortcutModifiers.Command : ShortcutModifiers.None) |
-                (event.shiftKey ? ShortcutModifiers.Shift : ShortcutModifiers.None) |
-                (event.altKey ? ShortcutModifiers.Option : ShortcutModifiers.None) |
-                (event.metaKey ? ShortcutModifiers.Control : ShortcutModifiers.None);
-            this.model.pressReturn(mask, this.edit?.revealed === false);
+            this.model.pressReturn(this.edit?.revealed === false);
             return true;
         }
         if (key === SpecialKey.delete || key === SpecialKey.forwardDelete) {

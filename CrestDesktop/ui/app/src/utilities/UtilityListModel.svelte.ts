@@ -108,6 +108,7 @@ export class UtilityListModel {
         const question = this.answer.answeredQuestion;
         if (
             !this.isShown() ||
+            !this.presentation.shows(this.space) ||
             this.answer.isPending ||
             this.answer.refusal ||
             !question ||
@@ -125,14 +126,14 @@ export class UtilityListModel {
     public get menuScope(): MenuChoiceScope {
         const list = this;
         const surface = this.surface;
-        const profileId = this.space.profileId;
+        const viewId = this.presentation.viewId;
         return {
             get isCurrent() {
                 return (
                     list.attached &&
                     list.isShown() &&
                     list.presentation.surface === surface &&
-                    list.space.profileId === profileId
+                    list.presentation.viewId === viewId
                 );
             },
         };
@@ -295,6 +296,8 @@ export class UtilityListModel {
     private question(): UtilityList | null {
         const surface = this.presentation.surface;
         if (surface === null) return null;
+        if (!this.isShown() || !this.presentation.shows(this.space))
+            return UtilityListModel.question(this.session, this.space.id, surface, "");
         return UtilityListModel.question(
             this.session,
             this.space.id,
@@ -305,7 +308,7 @@ export class UtilityListModel {
     }
 
     private debounceSearch(): (() => void) | undefined {
-        const text = this.presentation.searchText;
+        const text = this.presentation.shows(this.space) ? this.presentation.searchText : "";
         if (text.length === 0) {
             this.debouncedSearch = text;
             return undefined;

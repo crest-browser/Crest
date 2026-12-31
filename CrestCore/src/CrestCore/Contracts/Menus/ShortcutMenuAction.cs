@@ -10,11 +10,15 @@ public sealed class ShortcutMenuAction {
 
     /// Leaves the row without keys, while it has some.
     public static readonly ShortcutMenuAction ClearShortcut = new(name: "clearShortcut", MenuLabel.ClearShortcut,
-        symbol: "delete.left", allows: subject => subject.HasKeys, change: subject => subject.Clearing);
+        symbol: "delete.left", allows: subject => subject.HasKeys, change: (subject, turn) => {
+            turn.Commit(subject.Clearing);
+            return null;
+        });
 
     /// Gives the row back its defaults, once a person chose otherwise.
     public static readonly ShortcutMenuAction ResetToDefault = new(name: "resetToDefault", MenuLabel.ResetToDefault,
-        symbol: "arrow.counterclockwise", allows: subject => subject.IsCustomized, change: subject => subject.Resetting);
+        symbol: "arrow.counterclockwise", allows: subject => subject.IsCustomized, change: (subject, turn) =>
+            subject.Reset.Apply(turn.App.Device, turn.Turn));
 
     public static IReadOnlyList<ShortcutMenuAction> All { get; } = [ClearShortcut, ResetToDefault];
 
@@ -35,14 +39,14 @@ public sealed class ShortcutMenuAction {
     private readonly Func<ShortcutMenuSubject, bool> allows;
 
     /// What choosing the row commits.
-    private readonly Func<ShortcutMenuSubject, ShortcutIntent> change;
+    private readonly Func<ShortcutSubject, CommandTurn, ShortcutQuestion?> change;
 
     #endregion
 
     #region Constructors
 
     private ShortcutMenuAction(string name, MenuLabel label, string symbol, Func<ShortcutMenuSubject, bool> allows,
-        Func<ShortcutMenuSubject, ShortcutIntent> change) {
+        Func<ShortcutSubject, CommandTurn, ShortcutQuestion?> change) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -66,7 +70,7 @@ public sealed class ShortcutMenuAction {
 
     /// Commits what choosing the row asks, while it can run for `subject`.
     internal void Run(ShortcutMenuSubject subject, CommandTurn turn) {
-        if (allows(subject)) turn.Commit(change(subject));
+        if (allows(subject)) turn.Reply(new ShortcutRowAnswered(Recording: null, change(subject.WholeRow, turn)));
     }
 
     #endregion

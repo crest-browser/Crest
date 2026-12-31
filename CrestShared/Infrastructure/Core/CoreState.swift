@@ -214,12 +214,6 @@ final class CoreState {
         set { publish(newValue, into: \.sidebarShortcutsStorage, as: \.sidebarShortcuts) }
     }
     @ObservationIgnored private var sidebarShortcutsStorage: [SidebarShortcut] = []
-    /// The numbered commands' bindings, one for all the numbers of each target.
-    var numberedShortcuts: [NumberedShortcuts] {
-        get { observed(\.numberedShortcutsStorage, as: \.numberedShortcuts) }
-        set { publish(newValue, into: \.numberedShortcutsStorage, as: \.numberedShortcuts) }
-    }
-    @ObservationIgnored private var numberedShortcutsStorage: [NumberedShortcuts] = []
     /// The keys this device keeps for something of its own.
     var fixedShortcuts: [FixedShortcutBinding] {
         get { observed(\.fixedShortcutsStorage, as: \.fixedShortcuts) }

@@ -21,6 +21,7 @@ final class BrowserStore {
     let workspaceKind: WorkspaceKind
     let tabMultiSelection: BrowserTabMultiSelection
     let family: BrowserStoreFamily
+    @ObservationIgnored let library: BrowserWindowLibrary
     /// What this window's Library lists show.
     @ObservationIgnored let libraryLists: BrowserUtilityListModel
     /// The process's core, which every window of every browsing mode shares.
@@ -111,6 +112,7 @@ final class BrowserStore {
             credentialVault: credentialVault, family: family, isPrivateBrowsing: workspaceKind.isPrivate, core: core)
         self.workspaceKind = workspaceKind
         self.family = family
+        library = BrowserWindowLibrary(windowID: opening.id, core: core)
         libraryLists = BrowserUtilityListModel(workspaceID: family.workspaceID, core: core)
         localSyncErrorDescription = nil
         lastWindow = WindowState(

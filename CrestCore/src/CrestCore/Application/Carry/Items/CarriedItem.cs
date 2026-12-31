@@ -7,6 +7,9 @@ namespace CrestCore.Contracts;
 public abstract record CarriedItem {
     #region Variables
 
+    /// The picks a press on this row takes when it carries no selection.
+    internal virtual IReadOnlyList<CarryRowId> Picks => [Row];
+
     /// A tab layout opens a slot for the row and leaves it out where it
     /// left.
     internal virtual bool TakesTileSlot => false;
@@ -31,6 +34,9 @@ public abstract record CarriedItem {
 
     /// A tab takes the shape of what it aims at; anything else keeps its own.
     internal abstract bool MorphsIntoTarget { get; }
+
+    /// Where this row stands in the Space now, or null if it no longer stands for the same thing.
+    internal abstract SidebarLiftSource? SourceIn(SpaceState space);
 
     /// Whether the row, lifted alone, may land in `section`.
     internal abstract bool AcceptedAloneBy(CarrySection section);

@@ -39,7 +39,6 @@ struct BrowserUtilityListContent: View {
     /// The browser whose core answers for the list.
     let browser: BrowserStore
     let downloads: [DownloadState]
-    let searchText: String
     let actions: BrowserUtilityListActions
     var dismissOnBlankSpace: (() -> Void)? = nil
     /// The images the listed tabs wear, as the read model holds them.
@@ -50,7 +49,6 @@ struct BrowserUtilityListContent: View {
     @Environment(\.browserSpaceContentIsLocked) private var isLocked
     @Environment(\.sidebarSpaceIsSelected) private var isSpaceSelected
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var filters: [BrowserUtilitySurface: [LibraryChip]] = [:]
     @State private var loaded: BrowserUtilityLoadedList?
     /// The list whose wait has run long enough to cover, or nil.
     @State private var coveredListing: BrowserUtilityListing?
@@ -71,7 +69,9 @@ struct BrowserUtilityListContent: View {
 
     var body: some View {
         // Built once per update: a Space group's history is merged to build it.
-        let currentRequest = request
+        let draft = browser.library.draft(for: shown, in: isVisibleSpace && !isLocked ? space : nil)
+        let currentRequest = request(for: draft)
+        let viewID = draft?.id
         let displayed =
             (isVisibleSpace ? browser.libraryLists.list(for: currentRequest) : nil) ?? loadedList(for: currentRequest)
         let awaitedListing = awaitedListing(shown: displayed?.request, for: currentRequest)
@@ -82,11 +82,12 @@ struct BrowserUtilityListContent: View {
             VStack(spacing: 0) {
                 BrowserLibraryFilters(
                     browser: browser, spaceID: current == nil ? nil : space.id, surface: shown,
-                    chips: filters[shown, default: []],
+                    chips: currentRequest.chips,
                     selection: current?.selection,
-                    apply: { apply($0, replacing: $1, on: shown) }, remove: remove
+                    apply: { browser.library.edit($0, replacing: $1, in: viewID) },
+                    remove: { browser.library.clear($0, in: viewID) }
                 )
-                .id(currentRequest.assignment)
+                .id(viewID)
                 BrowserUtilityListPresentation(
                     presentationRequest: isCovered ? nil : displayed?.request,
                     answer: displayed?.answer,
@@ -101,8 +102,7 @@ struct BrowserUtilityListContent: View {
                     current == nil
                         ? nil
                         : BrowserLibraryRowActions(
-                            browser: browser, assignment: currentRequest.assignment, surface: shown,
-                            filter: { filterWebsite($0, on: shown) })
+                            browser: browser, assignment: currentRequest.assignment, surface: shown)
                 )
             }
             .id(shown)
@@ -137,13 +137,13 @@ struct BrowserUtilityListContent: View {
         let isVisibleSpace: Bool
     }
 
-    private var request: BrowserUtilityListRequest {
+    private func request(for draft: LibraryDraft?) -> BrowserUtilityListRequest {
         BrowserUtilityListRequest(
             surface: shown,
             space: space,
             downloads: downloads,
-            searchText: searchText,
-            chips: filters[shown, default: []], isUnlocked: !isLocked
+            searchText: draft?.searchText ?? "",
+            chips: draft?.chips ?? [], isUnlocked: !isLocked
         )
     }
 
@@ -161,28 +161,6 @@ struct BrowserUtilityListContent: View {
     ) -> BrowserUtilityListing? {
         if let shown, shown.showsSameView(as: request) { return nil }
         return request.listing
-    }
-
-    // MARK: - Actions - Library
-
-    private func filterWebsite(_ website: LibraryChip, on view: UtilitySurface) {
-        apply(.pickLibraryFilter(PickLibraryFilter(chip: website, fromWebsiteMenu: true)), replacing: nil, on: view)
-    }
-
-    /// A row's menu and the filter editor change the same view's draft.
-    private func apply(_ edit: LibraryFilterEdit, replacing chip: LibraryChip?, on view: UtilitySurface) {
-        guard isVisibleSpace, browser.selectedSpaceID == space.id, !isLocked, view == shown else { return }
-        let question = EditedLibraryFilters(surface: view, chips: filters[view, default: []], editing: chip, edit: edit)
-        if let changed = try? CrestCore.answer(question) { filters[view] = changed }
-    }
-
-    private func remove(_ selection: LibrarySelection) {
-        guard isVisibleSpace, browser.selectedSpaceID == space.id, !isLocked, selection.profileID == space.profileID
-        else { return }
-        _ = try? browser.core.send(
-            ClearLibrary(
-                workspaceID: browser.family.workspaceID, spaceID: space.id, surface: shown, selection: selection)
-        )
     }
 
     // MARK: - Actions - Sliding
@@ -267,7 +245,6 @@ private struct BrowserLibraryPageOffset: ViewModifier {
             space: space,
             browser: browser,
             downloads: [],
-            searchText: "",
             actions: BrowserUtilityListActions()
         )
     }

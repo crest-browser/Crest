@@ -11,6 +11,7 @@ import {
     SelectionMenuAction,
     ShowTab,
     type SidebarKeyActionVisitor,
+    type SidebarLiftPlaced,
     type SpaceState,
     type TabState,
     visitSidebarKeyAction,
@@ -22,7 +23,7 @@ import type { Session } from "../../Session";
 import { SpacePager } from "../../spaces/SpacePager";
 import { SidebarCommand } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";
-import { type Landing, type LiftItem, SidebarLift } from "./SidebarLift.svelte";
+import { type LiftItem, SidebarLift } from "./SidebarLift.svelte";
 import { SidebarLiftReach } from "./SidebarLiftReach";
 import type { SidebarMenus } from "./SidebarMenus";
 import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
@@ -150,15 +151,7 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
 
     /** The row `item` names as a lift takes it, with the picks it belongs to. */
     private liftItem(item: string): LiftItem {
-        const parts = this.sidebar.selection.pickedWith(item)?.map(SidebarItem.parts);
-        if (!parts) return SidebarItem.parts(item);
-        return {
-            ...SidebarItem.parts(item),
-            carried: {
-                tabIds: parts.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
-                folderIds: parts.filter(({ kind }) => kind.opensList).map(({ id }) => id),
-            },
-        };
+        return { ...SidebarItem.parts(item), carried: this.sidebar.selection.pickedWith(item)?.map(SidebarItem.row) };
     }
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */
@@ -222,16 +215,9 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
     }
 
     /** Carries the picks to the rows the lift placed if the selection stayed current. */
-    public landed({ leftSpace, selected, copies }: Landing): void {
+    public landed({ picks }: SidebarLiftPlaced): void {
         const { selection } = this.sidebar;
-        if (this.liftRevision === null || selection.changedSince(this.liftRevision)) return;
-        if (leftSpace) {
-            selection.clear();
-            return;
-        }
-        selection.reselect(
-            selected.roots.map((row) => (row.kind.opensList ? row : { ...row, id: copies.get(row.id) ?? row.id })),
-        );
+        if (this.liftRevision !== null && !selection.changedSince(this.liftRevision)) selection.reselect(picks);
     }
 
     // #endregion

@@ -7,9 +7,6 @@ import type { Session, SessionCatalogs } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { WindowCommands } from "../shell/WindowCommands";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
-import { SettingsLayoutRow } from "./OverWindow/SettingsLayoutRow";
-import type { SettingsOverWindowRow } from "./OverWindow/SettingsOverWindowRow";
-import { SettingsSpacesRow } from "./OverWindow/SettingsSpacesRow";
 import { SettingsEngineCredit } from "./SettingsEngineCredit.svelte";
 import { SettingsGlyphTint } from "./SettingsGlyphTint";
 import { SettingsNavigation } from "./SettingsNavigation.svelte";
@@ -74,9 +71,7 @@ export class SettingsViewModel {
     public readonly trailing = $derived.by(() => this.destinations.trailing(this.query));
 
     /** The rows that open something over the window rather than a page, each while the search finds its name. */
-    public readonly overWindow = $derived.by(() =>
-        this.overWindowRows.filter((row) => this.query.isEmpty || row.isFoundBy(this.query)),
-    );
+    public readonly overWindow = $derived.by(() => this.destinations.overWindow(this.query));
 
     /** A top-level Settings page or subpage currently shown. */
     public readonly destination = $derived.by(() => {
@@ -115,9 +110,6 @@ export class SettingsViewModel {
     /** The accessible title of the sidebar. */
     public readonly settingsTitle = MenuLabel.settings.text;
 
-    /** Every row that opens something over the window, in the Mac's order. */
-    private readonly overWindowRows: readonly SettingsOverWindowRow[];
-
     /** The app's build version as printed below its name. */
     public get version(): string {
         return UpdateLabel.version.text.replace("%@", () => this.source.session.buildVersion);
@@ -143,7 +135,6 @@ export class SettingsViewModel {
         this.memory = SettingsTabMemory.shared;
         this.kept = this.memory.place(source.tabId);
         this.destinations = source.session.presentedCatalogs.settings;
-        this.overWindowRows = [new SettingsSpacesRow(source.session), new SettingsLayoutRow(source.commands)];
         this.navigation = new SettingsNavigation(source.session, source.tabId, this.kept);
         this.credit = new SettingsEngineCredit(navigator);
         $effect(() => this.memory.markResident(this.source.tabId));

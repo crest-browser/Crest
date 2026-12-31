@@ -55,6 +55,8 @@ internal sealed class Window {
     /// Whether the window keeps its record in the device store.
     public bool Saved { get; }
     public Guid ShownSpaceId { get; private set; }
+
+    internal WindowLibrary Library { get; } = new();
     /// The tab the window moved to the Space it shows to show, while it has
     /// shown no other there; null when it went to the Space itself. Kept in
     /// memory only.

@@ -14,11 +14,13 @@ final class BrowserShortcutTests: XCTestCase {
                 characters: "i", charactersIgnoringModifiers: "i", isARepeat: false, keyCode: 34))
         XCTAssertEqual(store.command(for: event, isEnabled: { _ in true }), .toggleDeveloperToolbar)
         XCTAssertNil(store.command(for: event, isEnabled: { _ in false }))
-        store.clearShortcut(for: .toggleDeveloperToolbar)
+        let model = BrowserShortcutSettingsModel(shortcuts: store)
+        model.toggleRecording(try row(.toggleDeveloperToolbar, in: model))
+        model.clearRecorded()
         XCTAssertNil(store.command(for: event, isEnabled: { _ in true }))
-        XCTAssertTrue(
-            store.assign(BrowserShortcut(key: .character("i"), modifiers: [.command, .shift]), to: .newTab)
-                is BrowserShortcutAssigned)
+        model.toggleRecording(try row(.newTab, in: model))
+        model.record(BrowserShortcut(key: .character("i"), modifiers: [.command, .shift]))
+        XCTAssertNil(model.question)
         XCTAssertEqual(store.command(for: event, isEnabled: { _ in true }), .newTab)
     }
 
@@ -45,15 +47,24 @@ final class BrowserShortcutTests: XCTestCase {
         let commandH = BrowserShortcut(key: .character("h"), modifiers: .command)
         XCTAssertEqual(BrowserShortcut(keyEquivalentOf: hide), commandH)
 
-        XCTAssertTrue(store.assign(commandH, to: .showHistory) is BrowserShortcutInUse)
-        XCTAssertTrue(store.reassign(commandH, to: .showHistory) is BrowserShortcutAssigned)
+        let model = BrowserShortcutSettingsModel(shortcuts: store)
+        model.toggleRecording(try row(.showHistory, in: model))
+        model.record(commandH)
+        XCTAssertNotNil(model.question?.replacement)
+        model.answerQuestion()
+        XCTAssertNil(model.question)
         for menu in menus { menuBar.menuNeedsUpdate(menu) }
         XCTAssertEqual(BrowserShortcut(keyEquivalentOf: history), commandH)
         XCTAssertNil(BrowserShortcut(keyEquivalentOf: hide))
 
-        store.reset(.showHistory)
+        model.reset(try row(.showHistory, in: model))
         for menu in menus { menuBar.menuNeedsUpdate(menu) }
         XCTAssertNotEqual(BrowserShortcut(keyEquivalentOf: history), commandH)
         XCTAssertEqual(BrowserShortcut(keyEquivalentOf: hide), commandH)
+    }
+
+    @MainActor
+    private func row(_ command: BrowserCommand, in model: BrowserShortcutSettingsModel) throws -> ShortcutSettingsRow {
+        try XCTUnwrap(model.groups.flatMap(\.rows).first { $0.recording?.subject.command == command })
     }
 }

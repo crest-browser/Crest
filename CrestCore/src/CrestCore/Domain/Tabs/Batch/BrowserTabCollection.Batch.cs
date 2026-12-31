@@ -142,7 +142,7 @@ public sealed partial class BrowserTabCollection {
     /// selected folder, `PinnedTabsFull` when the destination cannot hold them
     /// all, and as `TransferFolderTo` refuses.
     public (Guid? Shown, Guid? DestinationShown) MoveSelected(ResolvedSelection selection, BrowserTabCollection destination, Guid? shown,
-        Guid? fallback, Guid? destinationShown, bool follows, IIdSource ids, DateTimeOffset now) {
+        Guid? fallback, Guid? destinationShown, bool follows, IIdSource ids, DateTimeOffset now, IDictionary<Guid, Guid>? movedFolders) {
         ArgumentNullException.ThrowIfNull(destination);
         RequireWholeSplits(selection);
         if (LooseTabs(selection).FirstOrDefault(tab => tab.SplitGroupId is not null) is { } member)
@@ -156,7 +156,7 @@ public sealed partial class BrowserTabCollection {
             (TabPlacement Section, ResolvedSelection Held)[] parts =
                 [.. TabPlacement.All.Select(placement => (placement, Within(selection, placement)))];
             foreach (var part in parts.Where(part => part.Held.Roots.Count > 0))
-                shown = FileSelectedInto(destination, part.Held, part.Section, null, null, null, shown, fallback, ids, now);
+                shown = FileSelectedInto(destination, part.Held, part.Section, null, null, null, shown, fallback, ids, now, movedFolders);
         } else {
             foreach (var id in selection.MemberIds)
                 shown = TransferTo(destination, id, shown, fallback, null, null, null, afterSelection: false, destinationShown, now);

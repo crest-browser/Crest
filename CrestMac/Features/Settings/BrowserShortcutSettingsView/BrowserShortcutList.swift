@@ -46,7 +46,7 @@ struct BrowserShortcutList: View {
 private struct BrowserShortcutCard: View {
     // MARK: - Variables
 
-    let group: BrowserShortcutGroup
+    let group: ShortcutSettingsGroup
     let isNarrow: Bool
     let model: BrowserShortcutSettingsModel
 
@@ -68,7 +68,7 @@ private struct BrowserShortcutCard: View {
                     BrowserShortcutRowView(
                         row: row,
                         recording: model.recording.flatMap { $0.rowID == row.id ? $0 : nil },
-                        question: model.question.flatMap { $0.request.rowID == row.id ? $0 : nil },
+                        question: model.question.flatMap { $0.recording.rowID == row.id ? $0 : nil },
                         isNarrow: isNarrow,
                         model: model
                     )

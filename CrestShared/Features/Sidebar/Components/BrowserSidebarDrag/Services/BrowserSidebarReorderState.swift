@@ -339,7 +339,7 @@ final class BrowserSidebarReorderState {
         geometry.hold()
         let registered = geometry.row(item.id, in: item.spaceAssignment)?.row
         let frame = registered?.frame
-        let rowIDs = item.selectionRowIDs
+        let rowIDs = plan?.rows ?? [item.id]
         lift = Lift(
             item: item,
             section: section,
@@ -440,9 +440,11 @@ final class BrowserSidebarReorderState {
 
     func end(suppressReleaseActivation: Bool = true) -> BrowserSidebarReorderDrop? {
         defer { reset(suppressesActivation: suppressReleaseActivation) }
-        guard picture.constraintMessage == nil, let lift, let plan = lift.plan, let place = picture.carry?.place
+        guard picture.constraintMessage == nil, let lift, let plan = lift.plan, let carry = picture.carry,
+            let place = carry.place
         else { return nil }
-        return BrowserSidebarReorderDrop(item: lift.item, place: place, plan: plan)
+        let destination = carry.targetedSpaceID ?? carry.aimedSpaceID ?? lift.item.spaceAssignment.spaceID
+        return BrowserSidebarReorderDrop(item: lift.item, place: place, destinationSpaceID: destination, plan: plan)
     }
 
     func cancel(session: BrowserDragSessionToken) {
@@ -508,5 +510,6 @@ extension BrowserSidebarReorderState: BrowserStoreFirstObservable {}
 struct BrowserSidebarReorderDrop: Equatable, Sendable {
     let item: BrowserSidebarReorderItem
     let place: SidebarLandingPlace
+    let destinationSpaceID: UUID
     let plan: BrowserSidebarLiftPlan
 }

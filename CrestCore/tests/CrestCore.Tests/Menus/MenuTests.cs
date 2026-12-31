@@ -278,9 +278,23 @@ public sealed class MenuTests {
         windows.Choose(Choice(ShortcutMenuAction.ClearShortcut));
         Assert.Equal(new KeyCombination?[9], Keys());
         windows.Device.Send(new AssignShortcut(BrowserCommand.PrintPage, second));
-        var refusal = Assert.Throws<Rejected>(() => windows.Choose(Choice(ShortcutMenuAction.ResetToDefault))).Rejection;
-        Assert.Equal([BrowserCommand.PrintPage], Assert.IsType<ShortcutInUse>(refusal).Commands);
+        ShortcutRowAnswered Answer(MenuChoice choice) =>
+            Assert.IsType<ShortcutRowAnswered>(Assert.Single(windows.Choose(choice).OfType<MenuReplied>()).Reply);
+        ShortcutEdit Replacement() =>
+            Assert.IsType<ShortcutEdit>(Answer(Choice(ShortcutMenuAction.ResetToDefault)).Question?.Replacement);
+        var edit = Replacement();
         Assert.Equal(new KeyCombination?[9], Keys());
+
+        // The second key changed hands while the row was asking. Only a
+        // fresh confirmation may take it from its new holder.
+        windows.Device.Send(new ReassignShortcut(BrowserCommand.NewTab, second));
+        windows.Device.Send(new ApplyShortcutEdit(edit));
+        Assert.Equal(new KeyCombination?[9], Keys());
+        windows.Device.Send(new ApplyShortcutEdit(Replacement()));
+        Assert.Equal(second, Keys()[1]);
+
+        var recording = Answer(new RecordShortcutChoice(BrowserCommand.SelectTab2)).Recording;
+        Assert.Equal(new ShortcutSubject(BrowserCommand.SelectTab2, AllNumbers: false), recording?.Subject);
     }
 
     [Theory]
@@ -489,24 +503,26 @@ public sealed class MenuTests {
     public void WebsiteFilterAnswersOnlyTheChoosingWindowWhileItShowsTheSameSpace(bool excluded) {
         using var fixture = MenuFixture.Build();
         var (window, space, profile) = (fixture.Window, fixture.Space, fixture.Profile);
-        var choice = new FilterLibraryWebsite(fixture.Workspace, window, space, profile, UtilitySurface.History,
-            "shown.example", excluded);
+        var show = new ShowWindowLibrary(window, space, profile, UtilitySurface.History);
+        var view = Assert.Single(fixture.Device.Send(show).OfType<LibraryDraftChanged>()).Draft;
+        var choice = new FilterLibraryWebsite(window, view.Id, "shown.example", excluded);
         var change = Assert.IsType<MenuReplied>(Assert.Single(fixture.Choose(choice)));
         Assert.Equal(window, change.WindowId);
-        var filter = Assert.IsType<ChooseUtilityFilter>(change.Reply);
-        Assert.Equal((space, profile, choice.Surface), (filter.SpaceId, filter.ProfileId, filter.Surface));
-        Assert.Equal(new LibraryChip(LibraryField.Website, null, choice.Host, excluded, null, null), filter.Website);
+        var draft = Assert.IsType<ChooseUtilityFilter>(change.Reply).Draft;
+        Assert.Equal((space, profile, show.Surface), (draft.SpaceId, draft.ProfileId, draft.Surface));
+        Assert.Equal(new LibraryChip(LibraryField.Website, null, choice.Host, excluded, null, null), Assert.Single(draft.Chips));
 
         var other = fixture.Device.Open(space, (space, fixture.Shown));
+        var next = Assert.Single(fixture.Device.Send(show with { WindowId = other }).OfType<LibraryDraftChanged>()).Draft;
         Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, ContextFor(other))));
-        Assert.Empty(fixture.Choose(choice with { ProfileId = Guid.NewGuid() }));
+        Assert.Empty(fixture.Choose(choice with { ViewId = next.Id }));
         fixture.Device.Send(new ShowSpace(window, fixture.OtherSpace));
         Assert.Empty(fixture.Choose(choice));
 
-        var second = new ChooseMenuEntry(choice with { WindowId = other }, ContextFor(other));
+        var second = new ChooseMenuEntry(choice with { WindowId = other, ViewId = next.Id }, ContextFor(other));
         var answer = Assert.IsType<MenuReplied>(Assert.Single(fixture.Device.Send(second)));
         Assert.Equal(other, answer.WindowId);
-        Assert.Equal(filter, answer.Reply);
+        Assert.Equal(draft.Chips, Assert.IsType<ChooseUtilityFilter>(answer.Reply).Draft.Chips);
     }
 
     [Fact]

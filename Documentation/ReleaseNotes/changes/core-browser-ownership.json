@@ -37,6 +37,33 @@
       "id": "core-library-and-sidebar-actions",
       "category": "internal",
       "message": "The core handles Library filters, sidebar selection and Space ordering. Menu replies go back to the view that asked for them."
+    },
+    {
+      "id": "window-library-drafts",
+      "category": "improved",
+      "message": "Each window keeps its own Library searches and filters as you switch lists. Closing the Library, switching Spaces or locking a Space clears them."
+    },
+    {
+      "id": "shared-sidebar-lift-and-landing",
+      "category": "internal",
+      "message": "The core resolves the rows in a sidebar drag and identifies the tabs and folders that land after a move or copy."
+    },
+    {
+      "id": "shared-palette-navigation",
+      "category": "internal",
+      "message": "The command palette uses shared rules for keyboard navigation, scoped searches and address completion."
+    },
+    {
+      "id": "shortcut-conflict-review",
+      "category": "fixed",
+      "message": "Confirming a shortcut replacement can no longer take keys that changed hands while the question was open.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "settings-search-includes-child-pages",
+      "category": "improved",
+      "message": "Searching Settings for a nested page also finds the page that opens it.",
+      "platforms": ["windows", "linux"]
     }
   ]
 }

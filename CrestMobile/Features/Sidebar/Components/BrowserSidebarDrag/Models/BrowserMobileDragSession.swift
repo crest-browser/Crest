@@ -33,20 +33,20 @@ final class BrowserMobileDragSession {
     /// the window picks joins them first. Nil when the core lets nothing go.
     static func lifting(
         _ item: BrowserSidebarReorderItem, from section: BrowserSidebarReorderSection,
-        parentItemID: BrowserSidebarReorderItemID? = nil, in reorder: BrowserSidebarReorderContext
+        in reorder: BrowserSidebarReorderContext
     ) -> BrowserMobileDragSession? {
         let selection = reorder.browser.tabMultiSelection
         if selection.isPicking, let row = item.firstSelectionID, !selection.contains(row) {
             BrowserSidebarPicks.begin(with: row, in: reorder.browser)
         }
-        guard let (lifted, section, plan) = reorder.lifting(item, from: section, parentItemID: parentItemID)
+        guard let (lifted, section, plan) = reorder.lifting(item, from: section)
         else { return nil }
         reorder.state.stage(item: lifted, section: section, plan: plan)
         let payload = (try? JSONEncoder().encode(lifted.dragged)) ?? Data()
         let token = reorder.state.sessionToken
         return BrowserMobileDragSession(
             provider: NSItemProvider(item: payload as NSData, typeIdentifier: UTType.json.identifier),
-            count: lifted.carriedCount
+            count: plan.rows.count > 1 ? max(plan.rows.count, lifted.selection?.ids.count ?? 0) : 1
         ) {
             guard let token else { return }
             reorder.state.cancel(session: token)

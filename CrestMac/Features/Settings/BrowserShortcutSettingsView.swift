@@ -57,17 +57,16 @@ private struct BrowserShortcutSettingsContent: View {
         .padding(.horizontal, BrowserSettingsLayout.formMinimumInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .confirmationDialog(
-            SettingsLabel.resetAllShortcutsQuestion.text,
+            model.resetConfirmation?.title ?? "",
             isPresented: $showsResetConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button(
-                SettingsLabel.resetCrestShortcuts.text,
-                role: .destructive,
-                action: model.resetAll
-            )
-        } message: {
-            Text(SettingsLabel.resetAllShortcutsMessage.text)
+            titleVisibility: .visible,
+            presenting: model.resetConfirmation
+        ) { confirmation in
+            Button(confirmation.confirmTitle, role: confirmation.isDestructive ? .destructive : nil) {
+                model.resetAll(confirmation)
+            }
+        } message: { confirmation in
+            Text(verbatim: confirmation.message)
         }
         .onChange(of: model.announcement) { _, announcement in
             if let announcement { AccessibilityNotification.Announcement(announcement.text).post() }

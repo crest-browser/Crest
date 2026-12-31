@@ -1,4 +1,9 @@
-import { SettingsCatalog, type SettingsDestination, type SettingsSpaceTab } from "@crest/contracts";
+import {
+    SettingsCatalog,
+    type SettingsDestination,
+    type SettingsSpaceTab,
+    type SettingsWindowRow,
+} from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import { AnswerRefreshCheck } from "../core/AnswerRefreshCheck";
@@ -52,12 +57,25 @@ export class SettingsDestinations {
 
     /** The sidebar's pages before the Spaces that `search` finds, in the Mac's order. */
     public leading(search: SettingsSearch): readonly SettingsDestination[] {
-        return this.held.current.leading.filter((destination) => search.finds(destination));
+        return this.held.current.leading
+            .filter((row) => row.searchIn.some((destination) => search.finds(destination)))
+            .map((row) => row.destination);
     }
 
     /** The sidebar's pages after the Spaces that `search` finds, in the Mac's order. */
     public trailing(search: SettingsSearch): readonly SettingsDestination[] {
-        return this.held.current.trailing.filter((destination) => search.finds(destination));
+        return this.held.current.trailing
+            .filter((row) => row.searchIn.some((destination) => search.finds(destination)))
+            .map((row) => row.destination);
+    }
+
+    /** The command rows the window offers between the two groups. */
+    public overWindow(search: SettingsSearch): readonly SettingsWindowRow[] {
+        return this.held.current.overWindow.filter(
+            (row) =>
+                search.findsCommand(row.command, row.title) ||
+                (row.destination !== null && search.finds(row.destination)),
+        );
     }
 
     /** Whether this device offers `destination` now. */

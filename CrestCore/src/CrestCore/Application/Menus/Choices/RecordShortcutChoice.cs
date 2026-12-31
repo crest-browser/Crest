@@ -16,7 +16,11 @@ public sealed record RecordShortcutChoice(BrowserCommand Recorded) : MenuChoice 
 
     #region Actions - Choosing
 
-    internal override void Perform(CommandTurn turn) { }
+    internal override void Perform(CommandTurn turn) {
+        var subject = new ShortcutSubject(Recorded, AllNumbers: false);
+        if (Recorded.Selects is not null && subject.Offered(turn.Turn.Offered))
+            turn.Reply(new ShortcutRowAnswered(subject.Recording, Question: null));
+    }
 
     #endregion
 }

@@ -24,6 +24,7 @@ import {
     type HistoryChanged,
     type HistoryEntryState,
     type InstalledExtensionsChanged,
+    type LibraryDraftChanged,
     type LinkPreferencesChanged,
     type MenuReplied,
     type OfferedWindowAdopted,
@@ -42,6 +43,7 @@ import {
     type SetupFinished,
     type SetupFlowChanged,
     type SharedPinsChanged,
+    type ShortcutQuestionAsked,
     type ShortcutsChanged,
     type SidebarChanged,
     type SidebarList,
@@ -306,6 +308,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     // #region Actions - Windows and Pages
 
+    /** Only the window that opened this Library view reads its answer. */
+    public libraryDraftChanged(_change: LibraryDraftChanged, application: ChangeApplication): void {
+        application.updatesReadModel = false;
+    }
+
     /** Replaces a window's state snapshot. */
     public windowChanged(change: WindowChanged): void {
         this.state.windows.set(change.window.id, change.window);
@@ -446,6 +453,9 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public enginesChanged(change: EnginesChanged): void {
         this.state.engines = change.roster;
     }
+
+    /** Only the ShortcutsModel that sent the edit presents this question. */
+    public shortcutQuestionAsked(_change: ShortcutQuestionAsked): void {}
 
     /** Replaces the device's keyboard shortcuts snapshot. */
     public shortcutsChanged(change: ShortcutsChanged): void {
@@ -612,6 +622,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public syncJournalChanged(): void {}
     public syncRecordsSkipped(): void {}
     public syncStagingFailed(): void {}
+    /** The lift that placed the rows consumes its own receipt. */
+    public sidebarLiftPlaced(): void {}
     public tabCopied(): void {}
     // Windows and Linux release and reopen their engine pages inside the core.
     public tabPageLoadRequested(): void {}

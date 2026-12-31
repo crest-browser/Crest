@@ -92,8 +92,9 @@ internal sealed partial class CarryPass {
     /// The carry as views read it.
     private CarryState State() {
         var insertion = target?.Insertion;
+        var gap = gapTarget?.Insertion?.Gap(lift.SpaceId) ?? insertion?.Gap(lift.SpaceId);
         return new(pointer, direction, lifted, grab, carried, aimedSpaceId, target, gapTarget, layout, shape, lastShape, refusal,
-            enteredPage, target?.TargetedFolderId, target?.TabDrop, target?.SplitInsertion, Pins(insertion),
+            enteredPage, refusal is null ? gap : null, target?.TargetedFolderId, target?.TargetedSpaceId, target?.TabDrop, target?.SplitInsertion, Pins(insertion),
             layout is null ? insertion is not null ? Shifts(insertion) : [] : Steps(), MarkSteps(),
             layout is null ? Marker(insertion) : null, Reservation(insertion), Landing(), refusal is null ? target?.Place(lift) : null);
     }

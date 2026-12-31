@@ -48,7 +48,7 @@ struct BrowserShortcutSettingsControls: View {
                         .frame(height: BrowserShortcutSettingsMetrics.findByKeysSize.height)
                 }
                 .buttonStyle(CrestChromeButtonStyle(controlSize: nil, showsRestingFill: true))
-                .disabled(!model.hasCustomizations)
+                .disabled(model.resetConfirmation == nil)
                 .fixedSize()
                 .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.resetAll)
             }
@@ -73,8 +73,8 @@ private struct BrowserShortcutKeySearchField: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            if let holders = search.holders {
-                CrestKeyCaps(caps: holders.caps)
+            if let caps = model.searchedCaps {
+                CrestKeyCaps(caps: caps)
             } else {
                 Text(SettingsLabel.pressKeysToFind.text)
                     .foregroundStyle(.secondary)

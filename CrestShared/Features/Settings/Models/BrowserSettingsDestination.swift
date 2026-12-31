@@ -14,15 +14,20 @@ extension SettingsDestination: Identifiable {
         state.settingsCatalog?.offered.contains(self) == true
     }
 
-    /// The native search field matches the core's localized catalog metadata.
     @MainActor
     static func visible(matching searchText: String, locale: Locale, in state: CoreState) -> [SettingsDestination] {
+        groups(matching: searchText, locale: locale, in: state).flatMap { $0 }
+    }
+
+    /// Match localized words only for the pages the core groups under each row.
+    @MainActor
+    static func groups(matching searchText: String, locale: Locale, in state: CoreState) -> [[SettingsDestination]] {
         guard let catalog = state.settingsCatalog else { return [] }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return catalog.leading + catalog.trailing }
-        let matches = catalog.offered.filter { $0.matchesSearchQuery(query, locale: locale) }
-        return (catalog.leading + catalog.trailing).filter { destination in
-            matches.contains(destination) || matches.contains { $0.parent == destination }
+        return [catalog.leading, catalog.trailing].map { rows in
+            rows.filter { row in
+                query.isEmpty || row.searchIn.contains { $0.matchesSearchQuery(query, locale: locale) }
+            }.map(\.destination)
         }
     }
 }

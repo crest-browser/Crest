@@ -100,6 +100,32 @@ public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
         Assert.Empty(SettingsPage(mobile, SettingsDestination.Shortcuts).Sections);
     }
 
+    /// A number selected in the menu records on its own, but a recording
+    /// started on the row only takes digits and assigns the entire range.
+    [Fact]
+    public void AShortcutRowKeepsItsPlaceAndOnlyAcceptsItsOwnKeys() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var query = new ReadShortcutSettings("", ShortcutFilter.Everything, Keys: null, Keeping: null);
+        var rows = device.Query(query).Groups.SelectMany(group => group.Rows);
+        var numbers = Assert.Single(rows, row => row.Recording?.Subject.Command.Selects == NumberedSelectionTarget.Tab);
+        var subject = numbers.Recording!.Subject;
+        Assert.True(subject.AllNumbers);
+        var invalid = new ShortcutEdit(subject, new("0", false, ShortcutModifiers.Command), RestoresDefault: false);
+        var refusal = Assert.Single(device.Send(new ApplyShortcutEdit(invalid)).OfType<ShortcutQuestionAsked>());
+        Assert.Null(refusal.Question.Replacement);
+        Assert.Equal(numbers.Recording, refusal.Question.Recording);
+
+        device.Send(new ClearRecordedShortcut(subject));
+        var changed = query with { Filter = ShortcutFilter.Changed };
+        var found = device.Query(changed);
+        var cleared = Assert.Single(found.Groups.SelectMany(group => group.Rows), row => row.Id == numbers.Id);
+        Assert.False(cleared.HasKeys);
+        device.Send(new ApplyShortcutEdit(cleared.Reset!));
+        Assert.DoesNotContain(device.Query(changed).Groups.SelectMany(group => group.Rows), row => row.Id == numbers.Id);
+        var kept = device.Query(changed with { Keeping = found.Matches });
+        Assert.True(Assert.Single(kept.Groups.SelectMany(group => group.Rows), row => row.Id == numbers.Id).HasKeys);
+    }
+
     /// The Windows key's shortcuts are the system's, and ⌃ is a key like any other on a Mac.
     [Fact]
     public void AShortcutNeverHoldsTheWindowsKey() {

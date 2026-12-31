@@ -15,7 +15,9 @@ public sealed class SettingsCatalogTests {
         using var withoutCapabilities = AppWithCapabilities(DevicePlatform.Desktop, EngineCapability.Required);
         var limited = withoutCapabilities.Query(new SettingsCatalog());
 
-        Assert.DoesNotContain(SettingsDestination.AdBlocking, limited.Leading);
+        Assert.DoesNotContain(limited.Leading, row => row.Destination == SettingsDestination.AdBlocking);
+        Assert.DoesNotContain(SettingsDestination.FeatureFlags, limited.Trailing.Concat(limited.Leading)
+            .SelectMany(row => row.SearchIn));
         Assert.DoesNotContain(SettingsDestination.AdBlocking, limited.Offered);
         Assert.DoesNotContain(SettingsDestination.Extensions, limited.Offered);
         Assert.DoesNotContain(SettingsDestination.FeatureFlags, limited.Offered);
@@ -29,7 +31,10 @@ public sealed class SettingsCatalogTests {
         ]);
         var full = withCapabilities.Query(new SettingsCatalog());
 
-        Assert.Contains(SettingsDestination.AdBlocking, full.Leading);
+        Assert.Contains(full.Leading, row => row.Destination == SettingsDestination.AdBlocking);
+        var advanced = full.Trailing.Concat(full.Leading).Single(row => row.Destination == SettingsDestination.Advanced);
+        Assert.Contains(SettingsDestination.FeatureFlags, advanced.SearchIn);
+        Assert.Equal([BrowserCommand.ShowSpaces, BrowserCommand.CustomizeLayout], full.OverWindow.Select(row => row.Command));
         Assert.Contains(SettingsDestination.AdBlocking, full.Offered);
         Assert.Contains(SettingsDestination.Extensions, full.Offered);
         Assert.Contains(SettingsDestination.FeatureFlags, full.Offered);

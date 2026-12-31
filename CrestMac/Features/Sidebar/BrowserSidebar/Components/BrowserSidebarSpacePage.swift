@@ -17,7 +17,6 @@ struct BrowserSidebarSpacePage: View {
     private let chromeActions: BrowserSidebarChromeActions
     private let utilityPresentation: BrowserUtilityPresentationState
     private let utilityActions: BrowserUtilityListActions
-    private let utilitySearchText: Binding<String>
     private let downloadCenter: BrowserDownloadCenter
     private let dismissUtilityOnBlankSpace: () -> Void
     private let reorder: BrowserSidebarReorderState
@@ -43,7 +42,6 @@ struct BrowserSidebarSpacePage: View {
         chromeActions = context.chromeActions
         utilityPresentation = context.utilityPresentation
         utilityActions = context.utilityActions
-        utilitySearchText = context.utilitySearchText
         downloadCenter = context.pageAccess.downloadCenter
         dismissUtilityOnBlankSpace = context.dismissUtilityOnBlankSpace
         reorder = context.sidebarInteraction.sidebarReorderState
@@ -86,7 +84,6 @@ struct BrowserSidebarSpacePage: View {
             tabPromotionNamespace: tabPromotionNamespace,
             chromeActions: chromeActions,
             utilitySurface: utilityPresentation.surface,
-            utilitySearchText: utilitySearchText,
             downloadCenter: downloadCenter,
             utilityActions: utilityActions,
             dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace,

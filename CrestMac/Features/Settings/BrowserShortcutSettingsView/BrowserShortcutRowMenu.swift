@@ -6,7 +6,7 @@ import AppKit
 struct BrowserShortcutRowMenu {
     // MARK: - Variables
 
-    let row: BrowserShortcutRow
+    let row: ShortcutSettingsRow
     let model: BrowserShortcutSettingsModel
 
     // MARK: - Actions - Presentation
@@ -15,7 +15,7 @@ struct BrowserShortcutRowMenu {
     func present() {
         let rows = model.menuRows(for: row)
         guard !rows.isEmpty, let window = NSApp.keyWindow, let view = window.contentView else { return }
-        let menu = CoreAppKitMenu(rows: rows) { model.choose($0, in: row) }.make()
+        let menu = CoreAppKitMenu(rows: rows) { model.choose($0) }.make()
         let location =
             NSApp.currentEvent.map { view.convert($0.locationInWindow, from: nil) }
             ?? NSPoint(x: view.bounds.midX, y: view.bounds.midY)

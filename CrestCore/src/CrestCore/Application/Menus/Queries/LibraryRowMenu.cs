@@ -11,7 +11,8 @@ public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope) return new([]);
+        if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope ||
+            WindowLibrary.Shown(scope, Surface) is not { } draft) return new([]);
         var visits = History.Select(record => record.Id).ToHashSet();
         var history = Surface.Includes(UtilitySurface.History)
             ? scope.Session.GroupHistory(scope.Space).FirstOrDefault(entry => visits.Contains(entry.Id)) : null;
@@ -26,11 +27,11 @@ public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
         menu.Separator();
         if (archive is not null && Archive is not null) {
             menu.Add(new MenuActionRow(MenuLabel.RemoveArchivedTab.Plain(), new SymbolMenuIcon(UtilitySurface.Archive.Symbol),
-                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, [], [Archive], [])), IsDestructive: true));
+                new RemoveLibraryRecord(new(WindowId, draft.Id, new(scope.Space.ProfileId, [], [Archive], []))), IsDestructive: true));
         }
         if (history is not null) {
             menu.Add(new MenuActionRow(MenuLabel.RemoveHistoryEntry.Plain(), new SymbolMenuIcon(UtilitySurface.History.Symbol),
-                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, History, [], [])), IsDestructive: true));
+                new RemoveLibraryRecord(new(WindowId, draft.Id, new(scope.Space.ProfileId, History, [], []))), IsDestructive: true));
         }
         return menu.Build();
     }

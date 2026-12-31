@@ -207,7 +207,7 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         guard let offer = model.items.first(where: { $0.row.kind == .pasteAndGo }) else {
             return XCTFail("Expected a clipboard offer")
         }
-        model.moveSelection(by: offer.index - model.selectedResultIndex)
+        model.selectResult(at: offer.index)
         model.pressReturn(locationOnly: true)
         await model.waitForPendingResults()
         XCTAssertFalse(committed)

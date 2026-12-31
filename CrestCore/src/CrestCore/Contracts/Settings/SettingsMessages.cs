@@ -5,10 +5,19 @@ namespace CrestCore.Contracts;
 /// Spaces, every offered destination (including Space-hosted and child
 /// destinations), and the per-Space tabs.
 public sealed record SettingsCatalogAnswer(
-    IReadOnlyList<SettingsDestination> Leading,
-    IReadOnlyList<SettingsDestination> Trailing,
+    IReadOnlyList<SettingsSidebarPage> Leading,
+    IReadOnlyList<SettingsWindowRow> OverWindow,
+    IReadOnlyList<SettingsSidebarPage> Trailing,
     IReadOnlyList<SettingsDestination> Offered,
     IReadOnlyList<SettingsSpaceTab> SpaceTabs);
+
+/// A sidebar page and all the offered pages whose localized words find it.
+public sealed record SettingsSidebarPage(SettingsDestination Destination, IReadOnlyList<SettingsDestination> SearchIn);
+
+/// A Settings row that runs a window command. The host can also match the
+/// words of the associated Settings destination in its own language.
+public sealed record SettingsWindowRow(string Identifier, BrowserCommand Command, string Symbol, SettingsText Title,
+    SettingsText Help, SettingsDestination? Destination);
 
 #region Pages
 

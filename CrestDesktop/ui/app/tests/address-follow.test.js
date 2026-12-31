@@ -32,7 +32,7 @@ const open = () => {
     };
     const origin = { windowId: "w", spaceId: "s", tabId: "t", pageId: null, surface: PaletteSurface.location };
     const source = { shown: true };
-    const model = new PaletteInteraction({ session, held: 0, hasOrigin: () => source.shown }, origin, first, true);
+    const model = new PaletteInteraction({ session, held: 0, hasOrigin: () => source.shown }, origin, first);
     const replaced = [];
     model.attach({
         replaceText: (text, selectAll) => {

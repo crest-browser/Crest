@@ -1,18 +1,17 @@
 import Foundation
 import Observation
 
-/// The shortcut settings: what a person looks for, the row that waits for
-/// keys, and the row that asks before it takes them from another. The core
-/// searches, decides and keeps the choices.
+/// The shortcut settings keep keyboard focus and a search's place. The core
+/// lists the rows, validates edits and answers with the next question.
 @Observable
 @MainActor
 final class BrowserShortcutSettingsModel {
     // MARK: - Types
 
-    /// What the rows were last looked up for.
     private struct Search: Equatable {
         let text: String
         let filter: ShortcutFilter
+        let keys: KeyCombination?
         let offered: [BrowserCommand]
     }
 
@@ -31,58 +30,35 @@ final class BrowserShortcutSettingsModel {
         }
     }
 
-    /// The search for whoever holds a combination, or nil while the person
-    /// searches by words.
     private(set) var keySearch: BrowserShortcutKeySearch?
-    private(set) var recording: BrowserShortcutRecording?
-    private(set) var question: BrowserShortcutQuestion?
-    /// What the page last had to say aloud, which the view that shows it says.
+    private(set) var recording: ShortcutRecording?
+    private(set) var question: ShortcutQuestion?
     private(set) var announcement: BrowserShortcutAnnouncement?
 
-    /// What the search found. It stays until the person looks for something
-    /// else or leaves the page, so a row whose keys they change does not leave
-    /// from under them.
-    @ObservationIgnored private var found: (search: Search, matches: ShortcutMatches)?
+    /// Keep the matches while an edit changes the keys. The core reads them
+    /// against the new bindings, so a row stays under the person's hand.
+    @ObservationIgnored private var found:
+        (
+            search: Search, bindings: [ShortcutBinding], customized: Bool, list: ShortcutSettingsList
+        )?
 
-    var hasCustomizations: Bool { shortcuts.hasCustomizations }
+    var groups: [ShortcutSettingsGroup] { list?.groups ?? [] }
+    var resetConfirmation: SettingsConfirmedCommit? { list?.resetAll }
+    var searchedCaps: [KeyCap]? { list?.searchedCaps }
 
-    /// The rows the search found, in cards by section, the system's keys last.
-    var groups: [BrowserShortcutGroup] {
-        let matches = matches
-        var rows: [CommandSection: [BrowserShortcutRow]] = [:]
-        var shownTargets: Set<NumberedSelectionTarget> = []
-        for match in matches.matches {
-            if let target = match.command.selects, let numbers = shortcuts.numberedShortcuts(for: target) {
-                guard shownTargets.insert(target).inserted else { continue }
-                rows[match.command.section, default: []].append(
-                    BrowserShortcutRow(numbers, symbol: match.command.symbol, foundBy: match.foundBy))
-            } else if let binding = shortcuts.binding(for: match.command) {
-                rows[match.command.section, default: []].append(BrowserShortcutRow(binding, foundBy: match.foundBy))
-            }
-        }
-        var groups = CommandSection.all.compactMap { section in
-            rows[section].map { BrowserShortcutGroup(id: section.name, title: section.title, rows: $0) }
-        }
-        let fixed = shortcuts.fixedShortcuts.filter { matches.fixed.contains($0.shortcut) }.map(BrowserShortcutRow.init)
-        if !fixed.isEmpty {
-            let filter = ShortcutFilter.setBySystem
-            groups.append(BrowserShortcutGroup(id: filter.name, title: filter.title, rows: fixed))
-        }
-        return groups
-    }
-
-    private var matches: ShortcutMatches {
-        if let holders = keySearch?.holders {
-            return ShortcutMatches(
-                matches: holders.commands.map { CommandMatch(command: $0, foundBy: nil) },
-                fixed: holders.fixed.map { [$0] } ?? [])
-        }
+    private var list: ShortcutSettingsList? {
+        let bindings = shortcuts.bindings
+        let customized = shortcuts.hasCustomizations
         let search = Search(
-            text: keySearch == nil ? searchText : "", filter: filter, offered: shortcuts.bindings.map(\.command))
-        if let found, found.search == search { return found.matches }
-        let matches = shortcuts.shortcuts(matching: search.text, in: search.filter)
-        found = (search, matches)
-        return matches
+            text: keySearch == nil ? searchText : "", filter: filter, keys: keySearch?.keys,
+            offered: bindings.map(\.command))
+        let kept = found.flatMap { $0.search == search ? $0 : nil }
+        if let kept, kept.bindings == bindings, kept.customized == customized { return kept.list }
+        let query = ReadShortcutSettings(
+            text: search.text, filter: search.filter, keys: search.keys, keeping: kept?.list.matches)
+        guard let result = shortcuts.settings(query) else { return nil }
+        found = (search, bindings, customized, result)
+        return result
     }
 
     // MARK: - Initializers
@@ -93,15 +69,12 @@ final class BrowserShortcutSettingsModel {
 
     // MARK: - Actions - Searching
 
-    /// Leaves nothing waiting on a page that is no longer shown, and has what
-    /// it lists right for when it shows once more.
     func disappear() {
         stopAsking()
         endKeySearch()
-        lookAgain()
+        found = nil
     }
 
-    /// Waits for a combination to look for, or goes back to searching by words.
     func toggleKeySearch() {
         stopAsking()
         guard keySearch == nil else {
@@ -112,123 +85,85 @@ final class BrowserShortcutSettingsModel {
         keySearch = BrowserShortcutKeySearch()
     }
 
-    /// Finds who holds `shortcut`.
     func search(for shortcut: BrowserShortcut) {
-        let holders = shortcuts.holders(of: shortcut)
-        keySearch?.shortcut = shortcut
-        keySearch?.holders = holders
-        let titles = groups.flatMap(\.rows).map { String(localized: $0.title) }
+        keySearch?.keys = shortcut.keys
+        guard let list else { return }
+        let titles = list.groups.flatMap(\.rows).map(\.title)
         let answer = titles.isEmpty ? [String(localized: SettingsLabel.noActionUsesKeys.text)] : titles
-        announce([holders.caps.spokenDescription()] + answer)
+        announce([(list.searchedCaps ?? []).spokenDescription()] + answer)
     }
 
-    /// Waits again for a combination to look for in place of the one found.
     func resumeKeySearch() {
         guard keySearch != nil else { return }
         stopAsking()
         keySearch?.isWaiting = true
     }
 
-    /// Ends the wait for a combination, keeping the one already found.
     func endKeySearch() {
-        if keySearch?.holders == nil { keySearch = nil }
+        if keySearch?.keys == nil { keySearch = nil }
         keySearch?.isWaiting = false
-    }
-
-    /// Looks up again what the person looks for, so a row that no longer
-    /// answers to it leaves.
-    private func lookAgain() {
-        found = nil
-        if let shortcut = keySearch?.shortcut { keySearch?.holders = shortcuts.holders(of: shortcut) }
     }
 
     // MARK: - Actions - Recording
 
-    /// Waits for keys for `row`, or stops waiting for them.
-    func toggleRecording(_ row: BrowserShortcutRow) {
-        guard let subject = row.subject else { return }
-        if recording?.rowID == row.id {
-            recording = nil
-        } else {
-            beginRecording(subject, in: row.id)
-        }
+    func toggleRecording(_ row: ShortcutSettingsRow) {
+        if recording?.rowID == row.id { recording = nil } else if let next = row.recording { beginRecording(next) }
     }
 
-    /// Waits for keys for `subject`, a row's own or one number of it, in the
-    /// row `id`.
-    func beginRecording(_ subject: any BrowserShortcutSubject, in id: BrowserShortcutRow.ID) {
+    private func beginRecording(_ next: ShortcutRecording) {
         endKeySearch()
         question = nil
-        recording = BrowserShortcutRecording(rowID: id, subject: subject)
+        recording = next
     }
 
-    func endRecording(in id: BrowserShortcutRow.ID) {
+    func endRecording(in id: String) {
         if recording?.rowID == id { recording = nil }
     }
 
-    /// Gives what waits the keys that were pressed, or says why it can't have
-    /// them: nil stands for keys that could not be read.
     func record(_ shortcut: BrowserShortcut?) {
         guard let recording else { return }
-        self.recording = nil
-        guard let shortcut, shortcut.isValid else {
-            let request = BrowserShortcutRequest(
-                rowID: recording.rowID, subject: recording.subject, shortcut: shortcut)
-            return ask(BrowserShortcutInvalid().question(about: request, caps: []))
-        }
-        send(BrowserShortcutRequest(rowID: recording.rowID, subject: recording.subject, shortcut: shortcut))
+        send(
+            ShortcutEdit(
+                subject: recording.subject, keys: shortcut?.keys, restoresDefault: false, confirmedRevision: nil))
     }
 
-    /// Leaves what waits without keys.
     func clearRecorded() {
         guard let recording else { return }
         self.recording = nil
-        recording.subject.clear(in: shortcuts)
+        shortcuts.send(ClearRecordedShortcut(subject: recording.subject))
     }
 
     // MARK: - Actions - Changes
 
-    func clear(_ row: BrowserShortcutRow) {
-        stopAsking()
-        row.subject?.clear(in: shortcuts)
+    func reset(_ row: ShortcutSettingsRow) {
+        if let edit = row.reset { send(edit) }
     }
 
-    func reset(_ row: BrowserShortcutRow) {
-        guard let subject = row.subject else { return }
+    func resetAll(_ confirmation: SettingsConfirmedCommit) {
         stopAsking()
-        send(BrowserShortcutRequest(rowID: row.id, subject: subject, shortcut: nil), caps: row.defaultCaps)
+        found = nil
+        shortcuts.send(confirmation.intent)
     }
 
-    func resetAll() {
+    private func send(_ edit: ShortcutEdit) {
         stopAsking()
-        shortcuts.resetAll()
-        lookAgain()
-    }
-
-    /// Asks the core for `request`, whose row then asks what the core left to
-    /// the person. `caps` are its keys as they are written, where the row
-    /// already knows them.
-    func send(_ request: BrowserShortcutRequest, takingKeys takesKeys: Bool = false, caps: [KeyCap]? = nil) {
-        let result = request.send(to: shortcuts, takingKeys: takesKeys)
-        let pressed = request.shortcut.map { shortcuts.holders(of: $0).caps }
-        ask(result.question(about: request, caps: caps ?? pressed ?? []))
+        let changes = shortcuts.send(ApplyShortcutEdit(edit: edit))
+        if let answer = changes.compactMap(\.shortcutQuestionAsked).first { ask(answer.question) }
     }
 
     // MARK: - Actions - Questions
 
     func answerQuestion() {
         guard let question else { return }
-        self.question = nil
-        question.answer.give(self, question.request)
+        if let edit = question.replacement { send(edit) } else { beginRecording(question.recording) }
     }
 
     func cancelQuestion() {
         question = nil
     }
 
-    private func ask(_ question: BrowserShortcutQuestion?) {
+    private func ask(_ question: ShortcutQuestion) {
         self.question = question
-        guard let question else { return }
         announce([question.caps.spokenDescription(), question.message])
     }
 
@@ -243,37 +178,26 @@ final class BrowserShortcutSettingsModel {
 
     // MARK: - Actions - Menu
 
-    /// The rows of the menu of `row`, none for a row of the system's keys.
-    func menuRows(for row: BrowserShortcutRow) -> [MenuRow] {
-        guard let command = row.subject?.commands(in: shortcuts).first else { return [] }
+    func menuRows(for row: ShortcutSettingsRow) -> [MenuRow] {
+        guard let command = row.recording?.subject.command else { return [] }
         return shortcuts.menuRows(for: command)
     }
 
-    /// Runs a row of the menu of `row`. The page waits for the keys of the
-    /// number the person picked, and the row asks before its default keys are
-    /// taken from another; the core does the rest.
-    func choose(_ choice: MenuChoice, in row: BrowserShortcutRow) {
-        switch choice {
-        case .recordShortcutChoice(let picked):
-            beginRecording(picked.recorded, in: row.id)
-        case .shortcutMenuChoice(let change) where change.action == .resetToDefault: reset(row)
-        case .shortcutMenuChoice: clear(row)
-        default: shortcuts.choose(choice)
-        }
+    func choose(_ choice: MenuChoice) {
+        guard let answer = shortcuts.choose(choice) else { return }
+        stopAsking()
+        if let recording = answer.recording { beginRecording(recording) }
+        if let question = answer.question { ask(question) }
     }
 }
 
-/// What the page says aloud as it answers: a new one each time, so the same
-/// words are said again.
+/// A fresh identity makes assistive technology repeat the same words.
 struct BrowserShortcutAnnouncement: Identifiable, Equatable, Sendable {
     let id = UUID()
     let text: String
 }
 
-/// A search by pressing keys: who holds those last pressed, and whether the
-/// next ones are looked for in their place.
 struct BrowserShortcutKeySearch: Equatable, Sendable {
     var isWaiting = true
-    var shortcut: BrowserShortcut?
-    var holders: ShortcutHolders?
+    var keys: KeyCombination?
 }

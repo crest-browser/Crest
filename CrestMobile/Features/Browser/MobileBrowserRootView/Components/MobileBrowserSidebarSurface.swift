@@ -97,6 +97,9 @@ struct MobileBrowserSidebarSurface: View {
                 )
             }
         }
+        .modifier(
+            BrowserLibraryPresenter(browser: browser, surface: utilityPresentation.surface, spaceAccess: spaceAccess)
+        )
         .environment(openFolder)
         .toolbarVisibility(controlPlacement.barVisibility, for: .navigationBar)
         .onChange(of: outsideLinkCount) {

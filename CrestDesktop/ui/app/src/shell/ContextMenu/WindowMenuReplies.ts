@@ -142,6 +142,11 @@ export class WindowMenuReplies implements Actions.MenuReplyPerformer {
         this.parts?.settings.openPasswords(action.spaceId);
     }
 
+    /** Only the shortcut row's own menu scope can receive this reply. */
+    public shortcutRowAnswered(_action: Actions.ShortcutRowAnswered): void {
+        throw new Error("A shortcut row reply needs its Settings editor.");
+    }
+
     public tidyOpenTabs(action: Actions.TidyOpenTabs): void {
         this.neverOffered(action);
     }
@@ -180,9 +185,7 @@ export class WindowMenuReplies implements Actions.MenuReplyPerformer {
     }
 
     public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {
-        const space = this.session.state.workspaces.get(this.session.workspaceId)?.spaces.get(action.spaceId);
-        if (space?.profileId !== action.profileId) return;
-        this.parts?.utilities.filterWebsite(action.surface, action.spaceId, action.website);
+        this.parts?.utilities.accept(action.draft);
     }
 
     // #endregion

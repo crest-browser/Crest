@@ -72,7 +72,6 @@ export class QuickWindowPalette implements PaletteHost {
                 surface: PaletteSurface.detached,
             },
             this.window.page?.live.url ?? "",
-            true,
         );
     }
 

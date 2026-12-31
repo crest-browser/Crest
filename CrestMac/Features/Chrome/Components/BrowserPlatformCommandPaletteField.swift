@@ -237,7 +237,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
 
         func refreshSuffix() {
             field?.placeholderString = model.fieldPlaceholder
-            if model.urlCompletion == nil, model.providerOffer != nil {
+            if model.urlCompletion == nil, model.searchOffer?.provider != nil {
                 suffixLabelStorage?.isHidden = true
                 suffixLabelStorage?.rootView.isVisible = false
                 field?.setAccessibilityHelp(model.completionHelp)
@@ -363,7 +363,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                 return true
             case #selector(NSResponder.moveRight(_:)):
                 guard !hidesResults else { return false }
-                let handled = model.acceptURLCompletion() || model.fillSelectedRowAddress()
+                let handled = model.pressRightArrow()
                 if handled { refreshSuffix() }
                 return handled
             case #selector(NSResponder.moveToEndOfLine(_:)), #selector(NSResponder.moveToEndOfDocument(_:)):
@@ -380,13 +380,17 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
                 return navigateResults {
                     let down = selector == #selector(NSResponder.moveDown(_:))
-                    if down == presentation.listsUpward { model.moveSelection(by: -1) } else { model.pressDown() }
+                    if down == presentation.listsUpward {
+                        model.moveSelection(to: \.previous)
+                    } else {
+                        model.pressDown()
+                    }
                 }
             case #selector(NSResponder.moveToEndOfParagraph(_:)), #selector(NSResponder.moveToBeginningOfParagraph(_:)):
                 let forward = selector == #selector(NSResponder.moveToEndOfParagraph(_:))
                 // Control-A and Control-E are line commands, even with the list hidden.
                 if controlHeld { return forward && model.acceptURLCompletion() }
-                return navigateResults { model.moveSection(by: forward ? 1 : -1) }
+                return navigateResults { model.moveSelection(to: forward ? \.nextSection : \.previousSection) }
             case #selector(NSResponder.cancelOperation(_:)):
                 if let edit {
                     edit.escape(model)
@@ -395,12 +399,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                     }
                     return true
                 }
-                if model.leaveScope() {
-                    refreshSuffix()
-                    return true
-                }
-                if model.urlCompletion != nil {
-                    model.rejectURLCompletion()
+                if model.cancelFieldOffer() {
                     refreshSuffix()
                     return true
                 }

@@ -39,8 +39,6 @@ final class BrowserCommandPaletteModel {
     /// How far apart, in points, the palette and a row may place one pointer
     /// position, as each converts it into window coordinates.
     private static let samePointerTolerance: CGFloat = 0.5
-    /// Matches the core's Paste and Go address limit, measured before encoding the query.
-    private static let maximumPasteboardAddressLength = 2_048
 
     // MARK: - Variables
 
@@ -68,22 +66,21 @@ final class BrowserCommandPaletteModel {
     }
     private(set) var query: String
 
-    private(set) var groups: [BrowserCommandPaletteGroup] = []
+    private(set) var groups: [PaletteRankedGroup] = []
     /// Every row, in the order the keyboard steps through them.
-    private(set) var items: [BrowserCommandPaletteItem] = []
+    private(set) var items: [PaletteRankedRow] = []
     private(set) var selectedResultIndex = 0
     private(set) var keyboardSelectionRevision = 0
     private(set) var completionEditing = BrowserURLCompletionEditingState()
     /// The search provider the person narrowed the palette to, or nil.
-    private(set) var activeProvider: SearchProvider?
+    var activeProvider: SearchProvider? { search?.provider }
     /// The kind of result the person narrowed the palette to, or nil.
-    private(set) var activeScope: PaletteScope?
+    var activeScope: PaletteScope? { search?.scope }
     /// The modifier keys the person holds, which choose where a row opens.
     private(set) var heldModifiers: ShortcutModifiers = []
     private var frame: PaletteFrame?
     private var completionProposal: AddressContinuation?
-    private var field = PaletteFieldText(
-        placeholder: "", leaveSearchTitle: nil, leaveSearchLabel: nil)
+    private var search: PaletteNarrowMove?
     private var sequence = 0
     private var shownSequence = 0
     private var isClosed = false
@@ -151,25 +148,20 @@ final class BrowserCommandPaletteModel {
     /// Where this platform can open a row, which the modifier keys choose among.
     var openingModifiers: [ShortcutModifiers] {
         guard items.indices.contains(selectedResultIndex) else { return [] }
-        return items[selectedResultIndex].ranked.alternates.map(\.modifiers)
+        return items[selectedResultIndex].alternates.map(\.modifiers)
     }
 
     /// How the person set the palette to rank and arrange its rows.
     var preferences: PalettePreferences { BrowserAppPreferenceStore.shared.preferences.palette }
 
-    var providerOffer: PaletteProviderMove? {
-        guard case .paletteProviderMove(let offer) = tabMove else { return nil }
+    var searchOffer: PaletteNarrowMove? {
+        guard case .paletteNarrowMove(let offer) = tabMove else { return nil }
         return offer
     }
 
     var providerChips: [PaletteProviderChip] {
         guard isCurrent else { return [] }
         return frame?.providerChips ?? []
-    }
-
-    var scopeOffer: PaletteScopeMove? {
-        guard case .paletteScopeMove(let offer) = tabMove else { return nil }
-        return offer
     }
 
     private var tabMove: PaletteMove? {
@@ -188,17 +180,13 @@ final class BrowserCommandPaletteModel {
     /// The selected row's full address when Right Arrow at the end of the field
     /// can fill it for editing, or nil when it cannot.
     var selectedEditableAddress: String? {
-        guard isCurrent, completionEditing.isAtEnd, items.indices.contains(selectedResultIndex),
-            let address = items[selectedResultIndex].ranked.editableAddress,
-            !address.isEmpty,
-            !address.utf16.elementsEqual(query.utf16)
-        else { return nil }
-        return address
+        guard isCurrent, completionEditing.isAtEnd, items.indices.contains(selectedResultIndex) else { return nil }
+        return items[selectedResultIndex].editableAddress
     }
 
     var fieldPlaceholder: String {
-        if let provider = activeProvider, field.leaveSearchLabel != nil { return "\(provider.actionTitle)…" }
-        if let scope = activeScope, field.leaveSearchLabel != nil {
+        if let provider = activeProvider { return "\(provider.actionTitle)…" }
+        if let scope = activeScope {
             return String(localized: "Search \(String(localized: scope.title))…")
         }
         return String(localized: PaletteLabel.placeholder.text)
@@ -206,8 +194,7 @@ final class BrowserCommandPaletteModel {
 
     var leaveSearchTitle: String? {
         activeProvider.map { String(localized: "Stop searching \($0.title)") }
-            ?? (activeScope == nil
-                ? nil : field.leaveSearchTitle.map { _ in String(localized: PaletteLabel.showAllResults.text) })
+            ?? activeScope.map { _ in String(localized: PaletteLabel.showAllResults.text) }
     }
 
     var leaveSearchLabel: String? {
@@ -218,8 +205,8 @@ final class BrowserCommandPaletteModel {
     /// What assistive technology hears about the completion or provider offer
     /// the field shows, or nil when it shows neither.
     var completionHelp: String? {
-        if urlCompletion == nil, let provider = providerOffer {
-            return String(localized: "\(provider.provider.actionTitle). Press Tab to enter a query.")
+        if urlCompletion == nil, let provider = searchOffer?.provider {
+            return String(localized: "\(provider.actionTitle). Press Tab to enter a query.")
         }
         return urlCompletion.map {
             String(localized: "URL completion: \($0.accepted). Press Tab or Right Arrow to accept.")
@@ -237,14 +224,14 @@ final class BrowserCommandPaletteModel {
     /// nothing.
     var selectedOpening: PaletteOpening {
         guard items.indices.contains(selectedResultIndex) else { return .here }
-        return choice(for: items[selectedResultIndex], modifiers: heldModifiers).opening
+        return items[selectedResultIndex].choice(for: heldModifiers).opening
     }
 
     private var isCurrent: Bool {
         !isClosed && shownSequence == sequence && !completionEditing.isComposing && isCompletionSourceAvailable
     }
 
-    private var isUnscoped: Bool { activeProvider == nil && activeScope == nil }
+    private var isUnscoped: Bool { search == nil }
 
     /// The selected row's identity, which a fresh answer to the same text
     /// keeps selected, or moves to the row nearest its place when it is gone.
@@ -302,9 +289,10 @@ final class BrowserCommandPaletteModel {
         dismissAction = dismiss
         self.destination = destination
         openedWith = initialQuery
+        let limit = PaletteMatches.maximumPasteboardAddressLength
         if BrowserAppPreferenceStore.shared.preferences.palette.offers(.pasteAndGo),
             let text = readPasteboard(),
-            text.utf16.prefix(Self.maximumPasteboardAddressLength + 1).count <= Self.maximumPasteboardAddressLength
+            text.utf16.prefix(limit + 1).count <= limit
         {
             pasteboard = text
         } else {
@@ -359,11 +347,9 @@ final class BrowserCommandPaletteModel {
 
     /// Fills the selected row's full URL into the field for editing, leaving
     /// any active search provider or scope so Return opens the edited address.
-    @discardableResult
-    func fillSelectedRowAddress() -> Bool {
+    private func fillSelectedRowAddress() -> Bool {
         guard let address = selectedEditableAddress, let replaceText else { return false }
-        activeProvider = nil
-        activeScope = nil
+        search = nil
         dropWaitingKey()
         invalidateURLCompletion()
         query = address
@@ -379,6 +365,18 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Keys
 
+    /// Right Arrow takes a visible completion before offering the current row for editing.
+    @discardableResult
+    func pressRightArrow() -> Bool { acceptURLCompletion() || fillSelectedRowAddress() }
+
+    /// Escape leaves a narrowed search or rejects a completion before the host closes its presentation.
+    func cancelFieldOffer() -> Bool {
+        if leaveScope() { return true }
+        guard urlCompletion != nil else { return false }
+        rejectURLCompletion()
+        return true
+    }
+
     /// Tab: enters the search provider whose shortcut the text is, else
     /// accepts the completion the field shows, else enters the provider or
     /// scope the text names, else moves to the next row. It never moves focus
@@ -391,7 +389,7 @@ final class BrowserCommandPaletteModel {
     }
 
     /// Shift-Tab moves to the row before.
-    func pressBacktab() { moveSelection(by: -1) }
+    func pressBacktab() { moveSelection(to: \.previous) }
 
     /// Return runs the selected row, once the answer to what was typed
     /// arrived. While the palette can no longer act for its window, Return
@@ -402,10 +400,8 @@ final class BrowserCommandPaletteModel {
         waitForAnswer(picks: true) { [weak self] in
             guard let self else { return }
             if locationOnly {
-                // No suggestion is visible. Never run a hidden clipboard offer.
-                if let address = items.first(where: { $0.row.kind == .openAddress }) {
-                    activate(address, modifiers: mask)
-                }
+                guard let index = frame?.locationIndex, items.indices.contains(index) else { return }
+                activate(items[index], modifiers: mask)
             } else {
                 activateSelectedResult(modifiers: mask)
             }
@@ -430,7 +426,7 @@ final class BrowserCommandPaletteModel {
 
     /// Down moves to the next row, once the answer to what was typed arrived.
     func pressDown() {
-        waitForAnswer { [weak self] in self?.moveSelection(by: 1) }
+        waitForAnswer { [weak self] in self?.moveSelection(to: \.next) }
     }
 
     /// Notes the modifier keys the person holds.
@@ -491,8 +487,7 @@ final class BrowserCommandPaletteModel {
     @discardableResult
     func restoreOpeningAddress() -> Bool {
         guard !query.utf16.elementsEqual(openedWith.utf16) || !isUnscoped else { return false }
-        activeProvider = nil
-        activeScope = nil
+        search = nil
         narrowed(keeping: openedWith)
         return true
     }
@@ -517,8 +512,7 @@ final class BrowserCommandPaletteModel {
     @discardableResult
     func leaveScope() -> Bool {
         guard !isUnscoped else { return false }
-        activeProvider = nil
-        activeScope = nil
+        search = nil
         narrowed(keeping: query)
         return true
     }
@@ -534,22 +528,11 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Selection
 
-    func moveSelection(by offset: Int) {
-        guard isCurrent, !items.isEmpty else { return }
+    /// Follows one of the current row's keyboard destinations.
+    func moveSelection(to destination: KeyPath<PaletteRankedRow, Int>) {
+        guard isCurrent, items.indices.contains(selectedResultIndex) else { return }
         rejectURLCompletion()
-        selectedResultIndex = (selectedResultIndex + offset + items.count) % items.count
-        keyboardSelectionRevision &+= 1
-        forgetPointerMovement()
-    }
-
-    /// Moves to the first row of the next or previous section.
-    func moveSection(by offset: Int) {
-        guard isCurrent, !groups.isEmpty,
-            let current = groups.firstIndex(where: { $0.items.contains { $0.index == selectedResultIndex } }),
-            let first = groups[(current + offset + groups.count) % groups.count].items.first
-        else { return }
-        rejectURLCompletion()
-        selectedResultIndex = first.index
+        selectedResultIndex = items[selectedResultIndex][keyPath: destination]
         keyboardSelectionRevision &+= 1
         forgetPointerMovement()
     }
@@ -615,7 +598,7 @@ final class BrowserCommandPaletteModel {
     @discardableResult
     func forgetSelectedRow() -> Bool {
         guard isCurrent, items.indices.contains(selectedResultIndex),
-            let forget = items[selectedResultIndex].ranked.forget
+            let forget = items[selectedResultIndex].forget
         else { return false }
         guard (try? browser.core.send(forget)) != nil else { return false }
         requestAnswer()
@@ -631,7 +614,7 @@ final class BrowserCommandPaletteModel {
         activate(items[selectedResultIndex], modifiers: modifiers)
     }
 
-    func activate(_ item: BrowserCommandPaletteItem) {
+    func activate(_ item: PaletteRankedRow) {
         activate(item, modifiers: heldModifiers)
     }
 
@@ -640,18 +623,14 @@ final class BrowserCommandPaletteModel {
     /// it, and one that answer no longer has says so. A row picked
     /// mid-composition does nothing, since the rows catch up once the text is
     /// committed. A row the palette can no longer act on says so.
-    private func activate(_ item: BrowserCommandPaletteItem, modifiers: ShortcutModifiers) {
+    private func activate(_ item: PaletteRankedRow, modifiers: ShortcutModifiers) {
         guard canAct else { return refuseUnavailable() }
         guard !completionEditing.isComposing else { return }
         waitForAnswer(picks: true) { [weak self] in
             guard let self else { return }
             guard let current = items.first(where: { $0.id == item.id }) else { return refuse("rowGone") }
-            choice(for: current, modifiers: modifiers).move.perform(on: self)
+            current.choice(for: modifiers).move.perform(on: self)
         }
-    }
-
-    private func choice(for item: BrowserCommandPaletteItem, modifiers: ShortcutModifiers) -> PaletteKeyChoice {
-        item.ranked.alternates.first { $0.modifiers == modifiers } ?? item.ranked.primary
     }
 
     func appear() {
@@ -685,7 +664,7 @@ final class BrowserCommandPaletteModel {
         close()
         groups = []
         items = []
-        if let surface = origin?.surface, surface != .embedded, surface != .preview {
+        if let surface = origin?.surface, !surface.requiresStartPage, !surface.usesRememberedTabAsStandIn {
             dismissAction()
         } else {
             isClosedForSource = true
@@ -711,7 +690,7 @@ final class BrowserCommandPaletteModel {
     }
 
     func dismiss() {
-        if origin?.surface != .embedded { close() }
+        if origin?.surface.requiresStartPage != true { close() }
         dismissAction()
     }
 
@@ -802,16 +781,8 @@ final class BrowserCommandPaletteModel {
 
     private func question(remote: PaletteRemoteReply? = nil) -> PaletteMatches? {
         guard let origin else { return nil }
-        let narrowing: PaletteNarrowing
-        if let activeProvider {
-            narrowing = .paletteProviderFilter(PaletteProviderFilter(name: activeProvider.name))
-        } else if let activeScope {
-            narrowing = .paletteScopeFilter(PaletteScopeFilter(scope: activeScope))
-        } else {
-            narrowing = .paletteUnfiltered(PaletteUnfiltered())
-        }
         return PaletteMatches(
-            origin: origin, text: query, narrowing: narrowing,
+            origin: origin, text: query, narrowing: search?.narrowing ?? .paletteUnfiltered(PaletteUnfiltered()),
             allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
             remote: remote, pageFacts: nil,
@@ -933,9 +904,8 @@ final class BrowserCommandPaletteModel {
     private func show(_ answer: PaletteFrame, for asked: Int, keeping selected: String? = nil) {
         shownSequence = asked
         frame = answer
-        field = answer.field
-        groups = BrowserCommandPaletteGroup.groups(of: answer)
-        items = groups.flatMap(\.items)
+        groups = answer.groups
+        items = groups.flatMap(\.rows)
         forgetPointerMovement()
         completionProposal = answer.continuation
         if let selected {
@@ -947,10 +917,13 @@ final class BrowserCommandPaletteModel {
             selectedResultIndex = 0
         }
 
-        if isCurrent, isUnscoped, let entry = answer.entry {
-            installsRankedEntry = true
-            entry.perform(on: self)
-            installsRankedEntry = false
+        if isCurrent {
+            search = answer.search
+            if let text = answer.enteredText {
+                installsRankedEntry = true
+                narrowed(keeping: text)
+                installsRankedEntry = false
+            }
         }
         if asked == sequence, isCurrent { runWaitingKey() }
     }
@@ -985,21 +958,12 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
     }
 
     func paletteNextMove(_ value: PaletteNextMove) {
-        moveSelection(by: 1)
+        moveSelection(to: \.next)
     }
 
-    func paletteProviderMove(_ value: PaletteProviderMove) {
-        activeProvider = value.provider
-        activeScope = nil
-        field = value.field
-        narrowed(keeping: value.text)
-    }
-
-    func paletteScopeMove(_ value: PaletteScopeMove) {
-        activeScope = value.scope
-        activeProvider = nil
-        field = value.field
-        narrowed(keeping: value.text)
+    func paletteNarrowMove(_ value: PaletteNarrowMove) {
+        search = value
+        narrowed(keeping: "")
     }
 
     func paletteCommandMove(_ value: PaletteCommandMove) {
@@ -1058,7 +1022,7 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
     }
 
     func paletteSpaceMove(_ value: PaletteSpaceMove) {
-        if origin?.surface == .detached {
+        if origin?.surface.opensNatively == true {
             guard commands?.switchSpace(value.spaceID) == true else { return refuse("spaceUnavailable") }
             finish(value.commit.remember)
         } else {
@@ -1070,7 +1034,7 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
         let commit = value.commit
         guard canAct else { return refuseUnavailable() }
         guard commit.origin == origin, isCurrent else { return refuse("stalePick") }
-        if origin?.surface == .detached {
+        if origin?.surface.opensNatively == true {
             guard takeDetachedPick(commit.target) else { return refuse("detachedPickUnavailable") }
             finish(commit.remember)
             return

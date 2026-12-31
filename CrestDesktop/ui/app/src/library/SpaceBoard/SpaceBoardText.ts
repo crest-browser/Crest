@@ -22,9 +22,6 @@ export class SpaceBoardText {
     public static readonly moveSpace = "Move Space";
     public static readonly close = PaletteLabel.close.text;
 
-    /** The help on Settings' Spaces row. */
-    public static readonly opensBoard = "Open the Space manager";
-
     // #endregion
 
     // #region Constructors

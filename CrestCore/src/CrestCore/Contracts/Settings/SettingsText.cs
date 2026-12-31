@@ -70,6 +70,23 @@ public sealed record SettingsSpaceQuestionPairText(SpaceQuestionLabel Label, str
 /// Words from a `SpaceQuestionLabel` naming a Space and counting its Sub-Spaces.
 public sealed record SettingsSpaceQuestionCountText(SpaceQuestionLabel Label, string Argument, int Count) : SettingsText;
 
+/// The command a shortcut runs, numbered where it selects one tab or Space.
+[LocalizedSource(nameof(BrowserCommand.Title))]
+public sealed record SettingsCommandText(BrowserCommand Command) : SettingsText;
+
+/// Each section groups commands in catalog order.
+public sealed record SettingsCommandSectionText(CommandSection Section) : SettingsText;
+
+/// One row stands for all the numbers of a target.
+public sealed record SettingsShortcutNumbersText(NumberedSelectionTarget Target) : SettingsText;
+
+/// The name of a shortcut reserved by the system.
+public sealed record SettingsFixedShortcutText(FixedShortcut Shortcut) : SettingsText;
+
+/// The heading for keys set by the system.
+[LocalizedSource(nameof(ShortcutFilter.Title))]
+public sealed record SettingsShortcutFilterText(ShortcutFilter Filter) : SettingsText;
+
 /// Words from `SettingsLabel` with no arguments.
 public sealed record SettingsLabelText(SettingsLabel Label) : SettingsText;
 

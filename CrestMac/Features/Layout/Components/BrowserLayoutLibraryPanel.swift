@@ -77,7 +77,6 @@ struct BrowserLayoutLibraryPanel: View {
                 space: space,
                 browser: context.browser,
                 favicons: context.browser.core.state.favicons,
-                searchText: context.utilitySearchText,
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 downloads: context.pageAccess.downloadCenter.items(for: space.profileID),
                 actions: context.utilityActions,

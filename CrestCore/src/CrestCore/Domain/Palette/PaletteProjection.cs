@@ -9,25 +9,40 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     /// Occurrences of each subject across the ordered answer.
     private readonly Dictionary<string, int> occurrences = new(StringComparer.Ordinal);
 
-    /// The ordinal among all displayed rows.
-    private int ordinal;
+    /// The row the address field can open before it reveals the list.
+    internal int? LocationIndex { get; private set; }
 
     #endregion
 
     #region Actions - Rows
 
-    /// Projects each group and its rows in ranking order.
-    internal IReadOnlyList<PaletteRankedGroup> Groups(IReadOnlyList<PaletteGroup> groups) =>
-        [.. groups.Select(group => new PaletteRankedGroup(group.Section, [.. group.Rows.Select(row => Row(group.Section, row))]))];
+    /// Projects keyboard destinations with the rows so stepping needs no further round trip.
+    internal IReadOnlyList<PaletteRankedGroup> Groups(IReadOnlyList<PaletteGroup> groups) {
+        int count = groups.Sum(group => group.Rows.Count);
+        if (count == 0) return [];
+        int previousSection = count - groups[^1].Rows.Count;
+        int first = 0;
+        var ranked = new List<PaletteRankedGroup>(groups.Count);
+        foreach (var group in groups) {
+            int nextSection = (first + group.Rows.Count) % count;
+            ranked.Add(new(group.Section, [.. group.Rows.Select((row, offset) =>
+                Row(group.Section, row, first + offset, count, previousSection, nextSection))]));
+            previousSection = first;
+            first += group.Rows.Count;
+        }
+        return ranked;
+    }
 
     /// Gives a row its key choices, identity, and any forget operation.
-    private PaletteRankedRow Row(PaletteSection section, PaletteRow row) {
+    private PaletteRankedRow Row(PaletteSection section, PaletteRow row, int index, int count, int previousSection, int nextSection) {
         var destination = context.Destination(row);
         var (primary, alternates) = row.Kind.Activation.Project(this, row, Memory(row, destination));
-        var forget = ordinal++ == 0 ? null : Forget(row, destination);
+        var forget = index == 0 ? null : Forget(row, destination);
         bool prominent = row.Kind.IsPrimary || section == PaletteSection.TopHit;
-        string? editableAddress = row.Kind.EditableAddress(row, context.Space);
-        return new(Id(row), row, primary, alternates, forget, prominent, section == PaletteSection.Results, editableAddress);
+        string? editableAddress = row.Kind.EditableAddress(row, context.Space, text);
+        if (row.Kind.OpensWhileHidden) LocationIndex ??= index;
+        return new(Id(row), index, (index + count - 1) % count, (index + 1) % count, previousSection, nextSection,
+            row, primary, alternates, forget, prominent, section == PaletteSection.Results, editableAddress);
     }
 
     /// A stable key based on the result's subject, with an occurrence for duplicate subjects.
@@ -97,25 +112,19 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
 
     /// Offers a matching provider as a chip that clears the field and narrows the search.
     internal static PaletteProviderChip Chip(SearchProvider provider) =>
-        new(provider, provider.Kind.RowTitle(provider.Title), Enter(provider, ""));
+        new(provider, provider.Kind.RowTitle(provider.Title), Enter(provider));
 
-    /// Offers the provider with the text that remains after narrowing.
-    internal static PaletteProviderMove Enter(SearchProvider provider, string remaining) =>
-        new(provider, remaining, $"Press Tab to {provider.Kind.RowTitle(provider.Title)}", Field(provider, scope: null));
-
-    /// Offers the scope with the text that remains after narrowing.
-    internal static PaletteScopeMove Enter(PaletteScope scope, string remaining) =>
-        new(scope, remaining, $"Search {scope.Title}", Field(provider: null, scope));
-
-    /// Names the field and leave control both in a narrowing move and after it ranks.
-    internal static PaletteFieldText Field(SearchProvider? provider, PaletteScope? scope) {
-        if (provider is not null) {
-            string leave = $"Stop searching {provider.Title}";
-            return new($"{provider.Kind.RowTitle(provider.Title)}…", leave, leave);
-        }
-        if (scope is not null) return new($"Search {scope.Title}…", PaletteLabel.ShowAllResults.Text, $"Stop searching {scope.Title}");
-        return new(PaletteLabel.Placeholder.Text, null, null);
+    /// The provider's filter and the field that immediately reflects it.
+    internal static PaletteNarrowMove Enter(SearchProvider provider) {
+        string title = provider.Kind.RowTitle(provider.Title);
+        string leave = $"Stop searching {provider.Title}";
+        return new(new PaletteProviderFilter(provider.Name), provider, null, $"Press Tab to {title}", $"{title}…", leave, leave);
     }
+
+    /// The scope's filter and the field that immediately reflects it.
+    internal static PaletteNarrowMove Enter(PaletteScope scope) =>
+        new(new PaletteScopeFilter(scope), null, scope, $"Search {scope.Title}", $"Search {scope.Title}…",
+            PaletteLabel.ShowAllResults.Text, $"Stop searching {scope.Title}");
 
     #endregion
 }

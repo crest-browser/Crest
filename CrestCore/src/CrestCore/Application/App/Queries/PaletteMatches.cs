@@ -21,6 +21,13 @@ namespace CrestCore.Contracts;
 public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNarrowing Narrowing, bool AllowsCompletion,
     string? Pasteboard, PaletteRemoteReply? Remote, CommandPageFacts? PageFacts = null,
     string? ExternalApplicationName = null) : Query<PaletteFrame> {
+    #region Static Variables
+
+    /// The most UTF-16 code units the palette accepts for Paste and Go.
+    public const int MaximumPasteboardAddressLength = 2_048;
+
+    #endregion
+
     #region Variables
 
     /// Only capture holds the app lock.

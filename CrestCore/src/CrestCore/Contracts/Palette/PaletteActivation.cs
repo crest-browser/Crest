@@ -43,7 +43,7 @@ internal sealed class PaletteActivation {
 
     /// Narrows to the row’s scope.
     public static readonly PaletteActivation EntersScope = new((projection, row, remember) =>
-            PaletteProjection.Primary(PaletteProjection.Enter(row.Scope!, "")));
+            PaletteProjection.Primary(PaletteProjection.Enter(row.Scope!)));
 
     /// Asks the host to confirm an external application handoff.
     public static readonly PaletteActivation OpensExternalApplication = new((projection, row, _) =>

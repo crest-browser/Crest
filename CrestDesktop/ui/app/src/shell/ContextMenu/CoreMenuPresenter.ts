@@ -7,6 +7,7 @@ import {
     type MenuAnswer,
     type MenuChoice,
     type MenuReplied,
+    type MenuReply,
     type MenuReplyPerformer,
     type MenuRow,
     performMenuReply,
@@ -37,11 +38,18 @@ export interface MenuChoiceScope {
     readonly isCurrent: boolean;
     /** The row's choice was sent, and `refusal` answers why the core turned it down, or null once it took it. */
     didChoose?(choice: MenuChoice, refusal: Promise<Rejection | null>): void;
+    /** A menu with its own editor receives its replies in the scope that opened it. */
+    didReply?(reply: MenuReply): void;
 }
 
 /** What a choice is sent with: the window's context as the command runs (`WindowCommandContext`). */
 export interface MenuCommandContext {
     current(): CommandContext;
+}
+
+interface MenuDelivery {
+    readonly context: CommandContext;
+    readonly scope?: MenuChoiceScope;
 }
 
 // #endregion
@@ -55,7 +63,7 @@ export interface MenuCommandContext {
  * are the core's; work only the window can do comes back to the window's
  * performer by itself.
  */
-export class CoreMenuPresenter extends ChangeResponder<CommandContext> {
+export class CoreMenuPresenter extends ChangeResponder<MenuDelivery> {
     // #region Variables
 
     private readonly session: Session;
@@ -187,7 +195,7 @@ export class CoreMenuPresenter extends ChangeResponder<CommandContext> {
         try {
             const context = this.context.current();
             const changes = await this.session.core.send(ChooseMenuEntry({ choice, context, surface: null }));
-            if (!scope || scope.isCurrent) for (const change of changes) this.respond(change, context);
+            if (!scope || scope.isCurrent) for (const change of changes) this.respond(change, { context, scope });
             return null;
         } catch (error) {
             if (!(error instanceof CoreRejection)) throw error;
@@ -196,8 +204,9 @@ export class CoreMenuPresenter extends ChangeResponder<CommandContext> {
     }
 
     /** Only the choosing presenter reads a reply. A window applying the batch never replays it. */
-    public override menuReplied(change: MenuReplied, context: CommandContext): void {
+    public override menuReplied(change: MenuReplied, { context, scope }: MenuDelivery): void {
         if (change.windowId !== context.windowId) return;
+        if (scope?.didReply) return scope.didReply(change.reply);
         if (!this.replies) throw new Error("This menu has no recipient for its reply.");
         performMenuReply(change.reply, this.replies);
     }

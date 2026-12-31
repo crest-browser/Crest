@@ -10,7 +10,15 @@ internal sealed partial class Device {
     #region Variables
 
     private ShortcutOverrides shortcuts = ShortcutOverrides.None;
-    internal ShortcutOverrides ShortcutOverrides { get => shortcuts; set => shortcuts = value; }
+    internal ShortcutOverrides ShortcutOverrides {
+        get => shortcuts;
+        set {
+            shortcuts = value;
+            ShortcutRevision++;
+        }
+    }
+    /// A confirmation applies only to the choices, defaults and offered commands the person saw.
+    internal int ShortcutRevision { get; private set; }
     /// Which way the platform says its interface reads.
     private InterfaceLayoutDirection layoutDirection = InterfaceLayoutDirection.LeftToRight;
     private IReadOnlyList<SidebarShortcut>? sidebarShortcuts;
@@ -29,7 +37,7 @@ internal sealed partial class Device {
             var revised = revise(shortcuts, ShortcutCatalog(turn.Offered));
             if (revised.SameAs(shortcuts)) return;
             var before = Shortcuts(turn.Offered);
-            shortcuts = revised;
+            ShortcutOverrides = revised;
             storage?.EnqueueDevice(Records());
             PublishShortcuts(turn, before);
         }
@@ -41,6 +49,7 @@ internal sealed partial class Device {
         lock (gate) {
             if (layoutDirection == direction) return;
             layoutDirection = direction;
+            ShortcutRevision++;
             sidebarShortcuts = null;
             // The selection's arrows turn even when every command is unbound.
             turn.Changes.Publish(Shortcuts(turn.Offered));
@@ -64,7 +73,9 @@ internal sealed partial class Device {
         lock (gate) {
             var previous = Shortcuts(before);
             var next = Shortcuts(offered);
-            return next.Bindings.SequenceEqual(previous.Bindings) ? null : next;
+            if (next.Bindings.SequenceEqual(previous.Bindings)) return null;
+            ShortcutRevision++;
+            return next;
         }
     }
 

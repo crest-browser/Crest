@@ -9,8 +9,6 @@ struct BrowserLibraryRowActions: Equatable {
     let browser: BrowserStore
     let assignment: BrowserSpaceRuntimeAssignment
     let surface: BrowserUtilitySurface
-    /// Narrows the list to a website, or leaves the website out.
-    let filter: @MainActor (LibraryChip) -> Void
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.browser === rhs.browser && lhs.assignment == rhs.assignment && lhs.surface == rhs.surface
@@ -68,12 +66,8 @@ struct BrowserLibraryRowMenu: ViewModifier {
 
     // MARK: - Actions - Following
 
-    /// Filters the list the row stands in, which holds its own filters.
     private func follow(_ action: MenuReply) {
-        guard case .chooseUtilityFilter(let chosen) = action, let library,
-            library.surface == chosen.surface, library.assignment.spaceID == chosen.spaceID,
-            library.assignment.profileID == chosen.profileID
-        else { return }
-        library.filter(chosen.website)
+        guard case .chooseUtilityFilter(let chosen) = action else { return }
+        library?.browser.library.accept(chosen.draft)
     }
 }

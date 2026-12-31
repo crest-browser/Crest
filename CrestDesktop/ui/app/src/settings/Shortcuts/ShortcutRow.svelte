@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { SettingsLabel, TextFormat } from "@crest/contracts";
+    import { SettingsLabel, type ShortcutSettingsRow, TextFormat } from "@crest/contracts";
     import { motion } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
@@ -9,7 +9,6 @@
     import ShortcutDefaultKeys from "./ShortcutDefaultKeys.svelte";
     import ShortcutKeyButton from "./ShortcutKeyButton.svelte";
     import ShortcutQuestionView from "./ShortcutQuestionView.svelte";
-    import type { ShortcutSettingsRow } from "./ShortcutSettingsRow";
     import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
     /**
@@ -20,7 +19,7 @@
      */
     let { row, model }: { row: ShortcutSettingsRow; model: ShortcutsModel } = $props();
 
-    const question = $derived(model.question?.rowId === row.id ? model.question : null);
+    const question = $derived(model.question?.recording.rowId === row.id ? model.question : null);
     const actionsLabel = $derived(TextFormat.shared.format(SettingsLabel.shortcutActionsForCommand.text, [row.title]));
     const fade = { pose: { opacity: 0 }, timing: motion.surface };
 </script>
@@ -38,14 +37,14 @@
                         {#if row.detail}<span class="reason">{row.detail}</span>{/if}
                         {#if row.alternates.length > 0}
                             <span>{SettingsLabel.otherKeys.text}</span>
-                            {#each row.alternates as caps, index (index)}
+                            {#each row.alternates as { caps }, index (index)}
                                 <KeyCaps {caps} compact />
                             {/each}
                         {/if}
                     </span>
                 {/if}
             </span>
-            {#if row.subject}
+            {#if row.recording}
                 <ShortcutDefaultKeys {row} {model} />
                 <ShortcutKeyButton {row} {model} />
                 <button

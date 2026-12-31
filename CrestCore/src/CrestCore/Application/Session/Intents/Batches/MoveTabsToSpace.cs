@@ -32,13 +32,15 @@ public sealed record MoveTabsToSpace(Guid WorkspaceId, Guid WindowId, Guid Space
         if (destination.ArchivedTabs.FirstOrDefault(archived => batch.Selected.Holds(archived.Tab.Id)) is { } held)
             throw new Rejected(new TabAlreadyExists(held.Tab.Id));
         var receiving = BrowserTabCollection.Restore(destination);
+        Dictionary<Guid, Guid>? movedFolders = batch.Selected.HoldsFolders ? [] : null;
         var follows = workspace.FollowsMovedTabs && batch.FollowUp.Follows;
         var (shown, shownThere) = batch.Edited.MoveSelected(batch.Selected, receiving, batch.Shown, batch.Fallback(),
-            batch.FollowUp.Window?.Tab(destination.Id), follows, turn.Ids, turn.Now);
+            batch.FollowUp.Window?.Tab(destination.Id), follows, turn.Ids, turn.Now, movedFolders);
         receiving.PruneSplitMetadata();
         batch.FollowUp.ShowTab(batch.Space.Id, shown).ShowTab(destination.Id, shownThere);
         if (follows) batch.FollowUp.ShowSpace(destination.Id);
-        return batch.Result(turn.Basis, batch.Selected.HoldsFolders ? SyncStaging.FolderMove : SyncStaging.Batch, alsoEdited: receiving.Capture(destination));
+        return batch.Result(turn.Basis, batch.Selected.HoldsFolders ? SyncStaging.FolderMove : SyncStaging.Batch,
+            movedFolders is null ? null : SessionTabEvents.None with { MovedFolders = movedFolders }, receiving.Capture(destination));
     }
 
     #endregion

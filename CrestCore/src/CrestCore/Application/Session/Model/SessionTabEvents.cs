@@ -53,12 +53,12 @@ internal sealed record SessionTabsOpened(Guid WindowId, IReadOnlyList<OpenedTab>
 /// The tabs a command copied, the image it assigned, the transient page it
 /// kept as a tab, the tabs an import placed from its Spaces, the pages saved
 /// or pinned tabs put away, what became of the images kept for tabs' saved
-/// pages and the tabs a window opened, which comparing the sessions before
+/// pages, the tabs a window opened and where a lift landed, which comparing the sessions before
 /// and after it cannot tell.
 internal sealed record SessionTabEvents(IReadOnlyList<SessionTabCopy> Copies, SessionFaviconUpdate? Favicon,
     SessionTransientPromotion? Promotion = null, IReadOnlyList<ImportedTab>? Imported = null,
     IReadOnlyList<TabPagePutAway>? PutAways = null, IReadOnlyList<SessionSavedImage>? SavedImages = null,
-    SessionTabsOpened? Opened = null) {
+    SessionTabsOpened? Opened = null, IReadOnlyDictionary<Guid, Guid>? MovedFolders = null, SessionSidebarLanding? Landing = null) {
     #region Static Variables
 
     public static SessionTabEvents None { get; } = new([], null);
@@ -85,7 +85,8 @@ internal sealed record SessionTabEvents(IReadOnlyList<SessionTabCopy> Copies, Se
             .Concat(Promotion is { } promotion ? [promotion.Promoted(workspaceId)] : [])
             .Concat(Imported is { Count: > 0 } imported ? [new TabsImported(workspaceId, imported)] : [])
             .Concat(PutAways ?? [])
-            .Concat(Opened is { Tabs.Count: > 0 } opened ? [opened.Opened(workspaceId)] : []);
+            .Concat(Opened is { Tabs.Count: > 0 } opened ? [opened.Opened(workspaceId)] : [])
+            .Concat(Landing is { } landing ? [landing.Placed(workspaceId, this)] : []);
 
     #endregion
 }

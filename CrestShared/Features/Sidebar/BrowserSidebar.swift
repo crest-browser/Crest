@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Owns shared Space selection and the search for each Library section.
+/// Connects Space selection and the window's Library to the shell.
 /// Each platform supplies its layout through `BrowserSidebarContext`.
 struct BrowserSidebar<Content: View>: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
@@ -30,8 +30,6 @@ struct BrowserSidebar<Content: View>: View {
 
     @ViewBuilder let content: (BrowserSidebarContext) -> Content
 
-    @State private var searches: [BrowserUtilitySurface: String] = [:]
-
     init(
         browser: BrowserStore,
         pageAccess: BrowserSidebarPageAccess,
@@ -60,9 +58,6 @@ struct BrowserSidebar<Content: View>: View {
         content(context)
             .environment(\.browserInteractionCapabilities, capabilities)
             .onChange(of: utilityPresentation.surface) { _, current in
-                if current == nil {
-                    searches.removeAll()
-                }
                 utilityCoordinator.acknowledgeDownloads(ifPresented: current)
             }
             .onChange(of: selectedDownloadIDs) {
@@ -82,9 +77,7 @@ struct BrowserSidebar<Content: View>: View {
             availableSpaces: browser.availableSpaces,
             utilityPresentation: utilityPresentation,
             utilityActions: utilityCoordinator.actions,
-            utilitySearchText: Binding(
-                get: { searches[utilityPresentation.surface ?? .library, default: ""] },
-                set: { searches[utilityPresentation.surface ?? .library] = $0 }),
+            utilitySearchText: browser.library.search(for: utilityPresentation.surface, in: selectedUnlockedSpace),
             chromeActions: chromeActions,
             selectSpace: selectSpace,
             dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace

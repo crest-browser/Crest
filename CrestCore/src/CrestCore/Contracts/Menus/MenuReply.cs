@@ -26,10 +26,18 @@ public abstract record MenuReply : IMenuRequest {
     #endregion
 }
 
+#region Shortcut Settings
+
+/// Only the Settings row that chose the menu item starts its recorder or
+/// asks its question. A successful clear or reset ends both.
+public sealed record ShortcutRowAnswered(ShortcutRecording? Recording, ShortcutQuestion? Question) : MenuReply;
+
+#endregion
+
 #region Lists and Spaces
 
 /// Filters only the Library list whose menu supplied the website.
-public sealed record ChooseUtilityFilter(UtilitySurface Surface, Guid SpaceId, Guid ProfileId, LibraryChip Website) : MenuReply;
+public sealed record ChooseUtilityFilter(LibraryDraft Draft) : MenuReply;
 
 /// Opens Settings directly on the appearance page for `SpaceId`.
 public sealed record OpenSpaceAppearance(Guid SpaceId) : MenuReply;

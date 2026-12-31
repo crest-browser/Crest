@@ -2,9 +2,6 @@ import SwiftUI
 
 /// Everything the root sidebar owns, handed to the shell that lays it out.
 ///
-/// The root holds the pending page selection and the search for each Library
-/// section. Each shell lays out its own chrome and the current page.
-///
 /// The Spaces are read here rather than in each consumer so Observation tracks
 /// them once, in the root's body, for every view the shell hangs off this.
 @MainActor

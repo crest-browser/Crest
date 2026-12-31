@@ -15,6 +15,14 @@ public sealed record CarriedTab(Guid TabId) : CarriedItem {
 
     #endregion
 
+    #region Actions - Lifting
+
+    internal override SidebarLiftSource? SourceIn(SpaceState space) =>
+        space.Tabs.FirstOrDefault(tab => tab.Id == TabId && !tab.IsStartPage) is { } tab
+            ? new(space.ProfileId, this, new(tab.Placement, tab.FolderId), tab.SplitGroupId) : null;
+
+    #endregion
+
     #region Actions - Landing
 
     internal override bool AcceptedAloneBy(CarrySection section) => section.Tabs is not null;

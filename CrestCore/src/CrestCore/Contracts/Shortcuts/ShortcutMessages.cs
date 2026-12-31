@@ -86,22 +86,6 @@ public sealed record NumberedShortcuts(NumberedSelectionTarget Target, ShortcutM
 
 #endregion
 
-#region Rejections
-
-/// The keys can never be a shortcut: they hold no supported modifier and are
-/// not a function key, so a plain key would never reach the focused text
-/// field, or they name no key.
-public sealed record InvalidShortcut(KeyCombination Keys) : Rejection;
-
-/// Other offered commands answer to the keys already, or none does and the
-/// platform has them for `Fixed`, which gives way once the person agrees.
-public sealed record ShortcutInUse(IReadOnlyList<BrowserCommand> Commands, FixedShortcut? Fixed) : Rejection;
-
-/// The platform keeps the keys for `Shortcut`, so no command can have them.
-public sealed record ShortcutIsFixed(FixedShortcut Shortcut) : Rejection;
-
-#endregion
-
 #region Models
 
 /// A key and the modifiers held with it, as the shortcut catalog writes a

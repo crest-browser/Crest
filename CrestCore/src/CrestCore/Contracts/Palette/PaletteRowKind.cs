@@ -15,7 +15,7 @@ public sealed class PaletteRowKind {
     public static readonly PaletteRowKind OpenAddress = new(name: "openAddress", PaletteActivation.OpensAddress,
         symbol: "globe", action: null, label: "Website", isPrimary: true, forgetsFromHistory: false,
         destination: (row, _) => PaletteDestination.Address(row.Address),
-        editableAddress: (row, _) => NonEmpty(row.Address));
+        editableAddress: (row, _) => NonEmpty(row.Address), opensWhileHidden: true);
     public static readonly PaletteRowKind Search = new(name: "search", PaletteActivation.Searches,
         symbol: "magnifyingglass", action: null, label: "Search", isPrimary: true, forgetsFromHistory: false,
         destination: (_, _) => null, subject: row => row.Provider?.Name ?? "");
@@ -98,6 +98,9 @@ public sealed class PaletteRowKind {
     /// What activating a row of this kind does.
     internal PaletteActivation Activation { get; }
 
+    /// Only the field's address can open while the list is hidden, never an unseen suggestion or clipboard offer.
+    internal bool OpensWhileHidden { get; }
+
     /// Forgetting the row, as Shift-Delete does, removes its page from the
     /// Space's history as well as what the palette learned about it.
     internal bool ForgetsFromHistory { get; }
@@ -123,10 +126,11 @@ public sealed class PaletteRowKind {
     private PaletteRowKind(string name, PaletteActivation activation, string? symbol, string? action, string label, bool isPrimary,
         bool forgetsFromHistory, Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination,
         Func<PaletteRow, SpaceState?, string?>? editableAddress = null,
-        Func<PaletteRow, string>? subject = null) {
+        Func<PaletteRow, string>? subject = null, bool opensWhileHidden = false) {
         Name = name;
         Activation = activation;
         ForgetsFromHistory = forgetsFromHistory;
+        OpensWhileHidden = opensWhileHidden;
         this.symbol = symbol;
         Action = action;
         Label = label;
@@ -160,9 +164,11 @@ public sealed class PaletteRowKind {
     /// Where `row`, of this kind, leads, reading a tab's address from `tabAddress`.
     internal PaletteDestination? Destination(PaletteRow row, Func<Guid, string?> tabAddress) => destination(row, tabAddress);
 
-    /// The full address this row fills into the palette field for editing, or
-    /// null for a row that has no page address.
-    internal string? EditableAddress(PaletteRow row, SpaceState? space) => editableAddress?.Invoke(row, space);
+    /// Offers a page address to Right Arrow only when filling it would change the field.
+    internal string? EditableAddress(PaletteRow row, SpaceState? space, string text) {
+        string? address = editableAddress?.Invoke(row, space);
+        return address != text ? address : null;
+    }
 
     private static string? NonEmpty(string? address) => string.IsNullOrWhiteSpace(address) ? null : address;
 

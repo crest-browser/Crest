@@ -13,17 +13,17 @@ import SwiftUI
 struct BrowserShortcutRowView: View, @MainActor Equatable {
     // MARK: - Variables
 
-    let row: BrowserShortcutRow
+    let row: ShortcutSettingsRow
     /// What the row waits for keys for, or nil while it does not.
-    let recording: BrowserShortcutRecording?
-    let question: BrowserShortcutQuestion?
+    let recording: ShortcutRecording?
+    let question: ShortcutQuestion?
     /// Whether the page is too narrow for the row's full width of keys.
     let isNarrow: Bool
     let model: BrowserShortcutSettingsModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var title: String { String(localized: row.title) }
+    private var title: String { row.title }
     private var keysWidth: CGFloat {
         isNarrow ? BrowserShortcutSettingsMetrics.narrowKeysWidth : BrowserShortcutSettingsMetrics.keysWidth
     }
@@ -32,8 +32,8 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
     // MARK: - Actions - Identity
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.question?.id == rhs.question?.id && lhs.isNarrow == rhs.isNarrow
-            && lhs.recording?.subject.title == rhs.recording?.subject.title
+        lhs.row == rhs.row && lhs.question == rhs.question && lhs.isNarrow == rhs.isNarrow
+            && lhs.recording == rhs.recording
     }
 
     // MARK: - Actions - Drawing
@@ -54,7 +54,7 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
                         .transition(.opacity)
                 }
             }
-            .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: question?.id)
+            .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: question)
         }
         .padding(.horizontal, CrestSpacing.medium)
         .padding(.vertical, isNarrow ? CrestSpacing.extraSmall : 0)
@@ -78,7 +78,7 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
             } else {
                 rowTitle
             }
-            if row.subject == nil {
+            if row.recording == nil {
                 kept
             } else {
                 if !isNarrow || row.isCustomized { resetButton }
@@ -182,7 +182,7 @@ struct BrowserShortcutRowView: View, @MainActor Equatable {
 private struct BrowserShortcutRowTitle: View {
     // MARK: - Variables
 
-    let row: BrowserShortcutRow
+    let row: ShortcutSettingsRow
     let isNarrow: Bool
 
     /// How many lines the title may take: as many as it needs in a row that
@@ -190,13 +190,7 @@ private struct BrowserShortcutRowTitle: View {
     private var titleLines: Int? { isNarrow ? nil : hasSecondLine ? 1 : 2 }
 
     /// Whether a second line stands under the title.
-    private var hasSecondLine: Bool { detail != nil || !row.alternates.isEmpty }
-
-    private var detail: String? {
-        if let word = row.foundBy { return SettingsLabel.foundByWord.text.filled(with: word) }
-        if let command = row.takenBy { return SettingsLabel.usedBy.text.filled(with: command.title()) }
-        return nil
-    }
+    private var hasSecondLine: Bool { row.detail != nil || !row.alternates.isEmpty }
 
     // MARK: - Actions - Drawing
 
@@ -207,7 +201,7 @@ private struct BrowserShortcutRowTitle: View {
                 .help(Text(row.title))
             if hasSecondLine {
                 HStack(spacing: CrestSpacing.small) {
-                    if let detail {
+                    if let detail = row.detail {
                         Text(verbatim: detail)
                             .lineLimit(1)
                     }
@@ -233,11 +227,11 @@ private struct BrowserShortcutRowTitle: View {
     }
 
     /// `combinations` far enough apart to read as one each.
-    private func otherKeys(_ combinations: some Collection<[KeyCap]>) -> some View {
+    private func otherKeys(_ combinations: some Collection<ShortcutAlternate>) -> some View {
         HStack(spacing: CrestSpacing.medium) {
             Text(SettingsLabel.otherKeys.text)
-            ForEach(Array(combinations.enumerated()), id: \.offset) { _, caps in
-                CrestKeyCaps(caps: caps, size: .compact)
+            ForEach(Array(combinations.enumerated()), id: \.offset) { _, alternate in
+                CrestKeyCaps(caps: alternate.caps, size: .compact)
             }
         }
     }
@@ -248,10 +242,10 @@ private struct BrowserShortcutRowTitle: View {
 private struct BrowserShortcutKeyButton: View {
     // MARK: - Variables
 
-    let row: BrowserShortcutRow
+    let row: ShortcutSettingsRow
     let title: String
     let width: CGFloat
-    let recording: BrowserShortcutRecording?
+    let recording: ShortcutRecording?
     let model: BrowserShortcutSettingsModel
 
     private var isRecording: Bool { recording != nil }
@@ -312,15 +306,7 @@ private struct BrowserShortcutKeyButton: View {
         }
     }
 
-    /// What the button waits for: the row's keys, or those of the one number
-    /// the person is changing.
-    private var prompt: String {
-        guard let subject = recording?.subject else { return "" }
-        let isWholeRow = subject.title == row.title
-        return isWholeRow
-            ? String(localized: subject.keysPrompt)
-            : SettingsLabel.keysFor.text.filled(with: String(localized: subject.title))
-    }
+    private var prompt: String { recording?.prompt ?? "" }
 
     private var spokenValue: String {
         if isRecording { return prompt }
@@ -334,7 +320,7 @@ private struct BrowserShortcutQuestionView: View {
     // MARK: - Variables
 
     let title: String
-    let question: BrowserShortcutQuestion
+    let question: ShortcutQuestion
     let model: BrowserShortcutSettingsModel
 
     // MARK: - Actions - Drawing
@@ -359,7 +345,7 @@ private struct BrowserShortcutQuestionView: View {
 
             Button(PromptLabel.cancel.text, role: .cancel, action: model.cancelQuestion)
                 .keyboardShortcut(.cancelAction)
-            Button(String(localized: question.answer.title), action: model.answerQuestion)
+            Button(question.answerTitle, action: model.answerQuestion)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

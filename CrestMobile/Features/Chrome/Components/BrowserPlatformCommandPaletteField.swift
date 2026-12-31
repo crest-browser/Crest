@@ -293,9 +293,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
 
         @objc private func pressRightArrow() {
-            guard let model else { return }
-            _ = model.acceptURLCompletion() || model.fillSelectedRowAddress()
-            refreshSuffix()
+            if model?.pressRightArrow() == true { refreshSuffix() }
         }
 
         @objc private func pressTab() {
@@ -309,9 +307,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
 
         @objc private func pressEscape() {
             guard let model else { return }
-            if model.leaveScope() { return }
-            if model.urlCompletion != nil {
-                model.rejectURLCompletion()
+            if model.cancelFieldOffer() {
                 refreshSuffix()
             } else {
                 model.dismiss()

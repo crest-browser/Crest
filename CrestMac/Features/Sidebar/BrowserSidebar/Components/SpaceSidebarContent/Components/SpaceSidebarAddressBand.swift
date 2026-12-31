@@ -118,7 +118,7 @@ struct SpaceSidebarAddressBand: View {
         return ZStack {
             if let result, let model = edit?.model {
                 BrowserCommandPaletteActionIcon(
-                    model: model, row: result.row, size: 16, isProminent: result.ranked.isProminent
+                    model: model, row: result.row, size: 16, isProminent: result.isProminent
                 )
                 .accessibilityHidden(true)
                 .id(result.id)

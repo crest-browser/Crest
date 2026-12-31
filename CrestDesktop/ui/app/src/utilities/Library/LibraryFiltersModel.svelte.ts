@@ -1,6 +1,6 @@
 import {
     ChooseLibraryLayout,
-    ClearLibrary,
+    ClearWindowLibrary,
     type LibraryChip,
     type LibraryField,
     type LibraryFilterEdit,
@@ -12,7 +12,6 @@ import {
     RemoveLibraryFilters,
     SetLibraryDateRange,
     TypeLibraryFilter,
-    type UtilitySurface,
 } from "@crest/contracts";
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
@@ -24,7 +23,7 @@ import { LibraryCalendarModel } from "./LibraryCalendarModel.svelte";
 // #region Types
 
 interface LibraryReview {
-    readonly surface: UtilitySurface;
+    readonly viewId: string;
     readonly selection: LibrarySelection;
     readonly count: number;
     readonly title: string;
@@ -71,6 +70,7 @@ export class LibraryFiltersModel {
     private readonly list: UtilityListModel;
     private readonly presentation: UtilityPresentation;
     private readonly offered: CoreAnswer<LibraryFilterOptions>;
+    private viewId: string | null = null;
     private editing = $state.raw<LibraryChip | null>(null);
     public anchor = $state.raw<DOMRect | null>(null);
     public review = $state.raw<LibraryReview | null>(null);
@@ -222,6 +222,7 @@ export class LibraryFiltersModel {
 
     public open(element: Element, chip: LibraryChip | null = null): void {
         this.review = null;
+        this.viewId = this.presentation.viewId;
         this.anchor = element.getBoundingClientRect();
         this.editing = chip;
         this.field = chip?.field ?? null;
@@ -260,7 +261,7 @@ export class LibraryFiltersModel {
     }
 
     private apply(edit: LibraryFilterEdit): void {
-        this.presentation.editFilters(this.list.surface, this.list.spaceId, edit, this.editing);
+        this.presentation.editFilters(this.viewId, edit, this.editing);
         this.close();
     }
 
@@ -274,7 +275,7 @@ export class LibraryFiltersModel {
     }
 
     public remove(chip: LibraryChip | null): void {
-        this.presentation.editFilters(this.list.surface, this.list.spaceId, RemoveLibraryFilters({ chip }), null);
+        this.presentation.editFilters(this.presentation.viewId, RemoveLibraryFilters({ chip }), null);
     }
 
     public reset(): void {
@@ -292,7 +293,8 @@ export class LibraryFiltersModel {
 
     public confirm(element: Element): void {
         const selection = this.selection;
-        if (!selection || !this.count) return;
+        const viewId = this.presentation.viewId;
+        if (!viewId || !selection || !this.count) return;
         const lines: string[] = [];
         if (selection.history.length) lines.push(`History entries: ${selection.history.length}`);
         if (selection.archive.length) lines.push(`Archived tabs: ${selection.archive.length}`);
@@ -302,29 +304,18 @@ export class LibraryFiltersModel {
         const scope = [this.presentation.searchText, ...this.chips.map((chip) => this.title(chip))]
             .filter(Boolean)
             .join(" · ");
-        this.review = { selection, surface: this.list.surface, count: this.count, title, scope, lines };
+        this.review = { selection, viewId, count: this.count, title, scope, lines };
         this.anchor = element.getBoundingClientRect();
     }
 
     public clear(): void {
         const review = this.review;
         this.close();
-        if (
-            !review ||
-            this.presentation.space?.id !== this.list.spaceId ||
-            this.presentation.surface !== review.surface
-        )
-            return;
+        if (!review) return;
+        const { viewId, selection } = review;
         void this.session.core
-            .send(
-                ClearLibrary({
-                    workspaceId: this.session.workspaceId,
-                    spaceId: this.list.spaceId,
-                    surface: review.surface,
-                    selection: review.selection,
-                }),
-            )
-            .catch(() => undefined);
+            .send(ClearWindowLibrary({ windowId: this.session.windowId, viewId, selection }))
+            .catch(() => {});
     }
 
     // #endregion
