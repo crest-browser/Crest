@@ -68,24 +68,23 @@ struct BrowserUtilityListContent: View {
     }
 
     var body: some View {
-        // Built once per update: a Space group's history is merged to build it.
+        // Capture the displayed visit and data revisions together.
         let draft = browser.library.draft(for: shown, in: isVisibleSpace && !isLocked ? space : nil)
         let currentRequest = request(for: draft)
-        let viewID = draft?.id
-        let displayed =
-            (isVisibleSpace ? browser.libraryLists.list(for: currentRequest) : nil) ?? loadedList(for: currentRequest)
+        let viewID = draft?.visit.viewID
+        let displayed = loadedList(for: currentRequest)
         let awaitedListing = awaitedListing(shown: displayed?.request, for: currentRequest)
         let isCovered = awaitedListing != nil && awaitedListing == coveredListing
-        let current = displayed?.request == currentRequest && !isLocked && isVisibleSpace ? displayed?.answer : nil
+        let current = displayed?.request == currentRequest ? draft : nil
         let shown = shown
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 BrowserLibraryFilters(
-                    browser: browser, spaceID: current == nil ? nil : space.id, surface: shown,
+                    browser: browser, draft: current, surface: shown,
                     chips: currentRequest.chips,
-                    selection: current?.selection,
+                    selection: current == nil ? nil : displayed?.answer.review,
                     apply: { browser.library.edit($0, replacing: $1, in: viewID) },
-                    remove: { browser.library.clear($0, in: viewID) }
+                    remove: browser.library.clear
                 )
                 .id(viewID)
                 BrowserUtilityListPresentation(
@@ -99,10 +98,9 @@ struct BrowserUtilityListContent: View {
                 .allowsHitTesting(current != nil)
                 .environment(
                     \.libraryRowActions,
-                    current == nil
-                        ? nil
-                        : BrowserLibraryRowActions(
-                            browser: browser, assignment: currentRequest.assignment, surface: shown)
+                    current.map {
+                        BrowserLibraryRowActions(browser: browser, assignment: currentRequest.assignment, draft: $0)
+                    }
                 )
             }
             .id(shown)
@@ -142,14 +140,17 @@ struct BrowserUtilityListContent: View {
             surface: shown,
             space: space,
             downloads: downloads,
-            searchText: draft?.searchText ?? "",
-            chips: draft?.chips ?? [], isUnlocked: !isLocked
+            draft: draft, isUnlocked: !isLocked
         )
     }
 
     /// The rows last loaded, or nil when they are another Space's or the list
     /// has yet to load.
     private func loadedList(for current: BrowserUtilityListRequest) -> BrowserUtilityLoadedList? {
+        if loaded?.request == current { return loaded }
+        if isVisibleSpace, let preview = current.preview, let kept = browser.libraryLists.list(for: preview) {
+            return kept
+        }
         guard let loaded, loaded.request.hasSamePresentationOwnership(as: current) else { return nil }
         return loaded
     }

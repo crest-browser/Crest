@@ -505,7 +505,7 @@ public sealed class MenuTests {
         var (window, space, profile) = (fixture.Window, fixture.Space, fixture.Profile);
         var show = new ShowWindowLibrary(window, space, profile, UtilitySurface.History);
         var view = Assert.Single(fixture.Device.Send(show).OfType<LibraryDraftChanged>()).Draft;
-        var choice = new FilterLibraryWebsite(window, view.Id, "shown.example", excluded);
+        var choice = new FilterLibraryWebsite(window, view.Visit.ViewId, "shown.example", excluded);
         var change = Assert.IsType<MenuReplied>(Assert.Single(fixture.Choose(choice)));
         Assert.Equal(window, change.WindowId);
         var draft = Assert.IsType<ChooseUtilityFilter>(change.Reply).Draft;
@@ -515,11 +515,11 @@ public sealed class MenuTests {
         var other = fixture.Device.Open(space, (space, fixture.Shown));
         var next = Assert.Single(fixture.Device.Send(show with { WindowId = other }).OfType<LibraryDraftChanged>()).Draft;
         Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, ContextFor(other))));
-        Assert.Empty(fixture.Choose(choice with { ViewId = next.Id }));
+        Assert.Empty(fixture.Choose(choice with { ViewId = next.Visit.ViewId }));
         fixture.Device.Send(new ShowSpace(window, fixture.OtherSpace));
         Assert.Empty(fixture.Choose(choice));
 
-        var second = new ChooseMenuEntry(choice with { WindowId = other, ViewId = next.Id }, ContextFor(other));
+        var second = new ChooseMenuEntry(choice with { WindowId = other, ViewId = next.Visit.ViewId }, ContextFor(other));
         var answer = Assert.IsType<MenuReplied>(Assert.Single(fixture.Device.Send(second)));
         Assert.Equal(other, answer.WindowId);
         Assert.Equal(draft.Chips, Assert.IsType<ChooseUtilityFilter>(answer.Reply).Draft.Chips);

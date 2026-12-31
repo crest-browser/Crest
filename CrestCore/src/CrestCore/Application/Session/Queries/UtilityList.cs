@@ -2,11 +2,9 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// What a Space's Archive, History, Downloads or Library list shows for
-/// `Surface`, filtered by `Chips` and searched with `SearchText` against the
-/// person's local calendar (`Now`, `LocalMidnight`, `NextLocalMidnight`,
-/// `UtcOffsetMinutes`),
-/// newest first and grouped by time section. History and the Library include
+/// A Space's Library list on the person's local calendar, newest first.
+/// A visit reads its search and filters from the window. Without one the
+/// answer is an unfiltered, read-only preview. History and All include
 /// the Space group's shared history. A locked Space or one pending deletion
 /// yields an empty answer. Refused with `UnknownSpace` for a Space the
 /// workspace does not hold. Only reading the Space holds the core's lock;
@@ -17,6 +15,10 @@ namespace CrestCore.Contracts;
     typeof(DownloadUpdated),
     typeof(DownloadsRemoved),
     typeof(HistoryChanged),
+    typeof(LibraryDraftChanged),
+    typeof(MenuReplied),
+    typeof(WindowChanged),
+    typeof(WindowClosed),
     typeof(SpaceLockChanged),
     typeof(SpaceSettingsChanged),
     typeof(SpacesChanged),
@@ -27,12 +29,11 @@ public sealed record UtilityList(
     Guid WorkspaceId,
     Guid SpaceId,
     UtilitySurface Surface,
-    string SearchText,
     DateTimeOffset Now,
     DateTimeOffset LocalMidnight,
     DateTimeOffset NextLocalMidnight,
     int UtcOffsetMinutes,
-    IReadOnlyList<LibraryChip> Chips) : Query<UtilityListAnswer> {
+    LibraryVisit? Visit) : Query<UtilityListAnswer> {
     #region Variables
 
     /// Only reading the Space holds the app lock.
@@ -44,46 +45,48 @@ public sealed record UtilityList(
 
     internal override UtilityListAnswer Answer(CrestApp app) {
         ArgumentNullException.ThrowIfNull(Surface);
-        ArgumentNullException.ThrowIfNull(SearchText);
+        var draft = Visit?.Shown(app.Device, WorkspaceId, SpaceId, Surface);
+        if (Visit is not null && draft is null) return EmptyAnswer("", null);
+        if (UtilityListContext.Read(app, WorkspaceId, SpaceId, Surface) is not { } context ||
+            draft is not null && draft.ProfileId != context.Space.ProfileId) return EmptyAnswer("", null);
 
-        string trimmed = SearchText.Trim();
         var calendar = new UtilityCalendar(Now, LocalMidnight, NextLocalMidnight, UtcOffsetMinutes);
+        var answer = List(context, calendar, draft?.SearchText.Trim() ?? "", draft?.Chips ?? []);
+        // A slow sort can finish after a lock, a dismissal or a newer search.
+        return Visit is null || Visit.Current(app.Device) is not null ? answer : EmptyAnswer("", null);
+    }
 
-        if (UtilityListContext.Read(app, WorkspaceId, SpaceId, Surface) is not { } context) {
-            return EmptyAnswer(trimmed, refreshesAt: null);
-        }
-
-        if (Chips.Any(chip => !Surface.Fields.Contains(chip.Field) || !chip.Field.Accepts(chip))) {
-            return EmptyAnswer(trimmed, refreshesAt: null, filtered: true);
-        }
+    private UtilityListAnswer List(UtilityListContext context, UtilityCalendar calendar, string trimmed, IReadOnlyList<LibraryChip> chips) {
         var collected = Surface.Collect(context);
-        var refreshesAt = RefreshMoment(collected, calendar);
-        var fields = Chips.GroupBy(chip => chip.Field).ToArray();
+        var refreshesAt = RefreshMoment(collected, calendar, chips);
+        var fields = chips.GroupBy(chip => chip.Field).Select(group => (group.Key, Chips: group.ToArray())).ToArray();
         var matched = new List<UtilityEntry>(collected.Count);
         foreach (var entry in collected) {
             if (!entry.Matches(trimmed)) continue;
             bool included = true;
             foreach (var group in fields) {
-                if (group.Key.Includes(entry, group, calendar)) continue;
+                if (group.Key.Includes(entry, group.Chips, calendar)) continue;
                 included = false;
                 break;
             }
             if (included) matched.Add(entry);
         }
         if (matched.Count == 0) {
-            return EmptyAnswer(trimmed, refreshesAt, Chips.Count > 0);
+            return EmptyAnswer(trimmed, refreshesAt, chips.Count > 0);
         }
 
         var archive = new List<LibraryRecord>();
-        var history = new List<LibraryRecord>();
+        var history = new List<LibraryRecord>(Visit is not null && Surface.Includes(UtilitySurface.History) ? matched.Count : 0);
         var files = new List<LibraryRecord>();
         var byAddress = new Dictionary<string, UtilityEntry>(StringComparer.Ordinal);
         foreach (var entry in matched) {
-            var target = new LibraryRecord(entry.Row.Id, entry.Date);
-            if (entry.History is not null) history.Add(target);
-            if (entry.DownloadPhase is { IsLive: false }) files.Add(target);
+            if (Visit is not null) {
+                var target = new LibraryRecord(entry.Id, entry.Date);
+                if (entry.History is not null) history.Add(target);
+                if (entry.DownloadPhase is { IsLive: false }) files.Add(target);
+                if (entry.ArchiveFilterGroup is not null) archive.Add(target);
+            }
             if (entry.ArchiveFilterGroup is null) continue;
-            archive.Add(target);
             if (Surface.GathersLists && entry.Address is { } url && new WebAddress(url).Normalized is { } address
                 && (!byAddress.TryGetValue(address, out var existing) || existing.Date < entry.Date)) byAddress[address] = entry;
         }
@@ -97,17 +100,21 @@ public sealed record UtilityList(
                 return true;
             });
         }
-        var selection = new LibrarySelection(context.Space.ProfileId, history, archive, files);
+        int count = history.Count + archive.Count + files.Count;
+        LibraryReview? review = Visit is not null && count > 0
+            ? new(count, history.Count, archive.Count, files.Count, new(Visit, new(context.Space.ProfileId, history, archive, files)))
+            : null;
         var sections = GroupByTime(matched.OrderByDescending(static entry => entry.Date), calendar);
-        return new UtilityListSections(Surface, refreshesAt, sections, selection);
+        return new UtilityListSections(Surface, refreshesAt, sections, review);
     }
 
     /// The next local midnight moves the time headings. A rolling date
     /// filter may lose an entry sooner.
-    private DateTimeOffset? RefreshMoment(IReadOnlyList<UtilityEntry> collected, UtilityCalendar calendar) {
+    private static DateTimeOffset? RefreshMoment(IReadOnlyList<UtilityEntry> collected, UtilityCalendar calendar,
+        IReadOnlyList<LibraryChip> chips) {
         if (collected.Count == 0 || calendar.NextMidnight <= calendar.Now) return null;
         var next = calendar.NextMidnight;
-        foreach (var chip in Chips) {
+        foreach (var chip in chips) {
             if (chip.Choice is { } choice) next = choice.RefreshBy(next, collected, calendar);
         }
         return next;

@@ -2,9 +2,8 @@ using System.Globalization;
 
 namespace CrestCore.Contracts;
 
-/// One collected entry before filtering, searching and sectioning. Each factory
-/// populates the row and its filter/search facts so neither filtering nor search
-/// switches on surface kind.
+/// A collected entry's search and filter facts. A visit needs a presentation
+/// only if it matches and is not folded into an archived tab.
 internal sealed class UtilityEntry {
     #region Static Variables
 
@@ -15,11 +14,15 @@ internal sealed class UtilityEntry {
 
     #region Variables
 
-    public UtilityListRow Row { get; private set; }
+    private UtilityListRow? row;
+    private List<LibraryRecord>? visits;
+
+    public UtilityListRow Row => row ??= HistoryRow(History!, Host);
+    public Guid Id => History?.Id ?? Row.Id;
     public HistoryEntryState? History { get; }
     public string? Host { get; }
     public string? Address => DownloadPhase is null ? secondarySearchText : null;
-    public DateTimeOffset Date => Row.Date;
+    public DateTimeOffset Date => History?.LastVisitedAt ?? Row.Date;
     public ArchiveFilterGroup? ArchiveFilterGroup { get; }
     public DownloadPhase? DownloadPhase { get; }
 
@@ -30,10 +33,10 @@ internal sealed class UtilityEntry {
 
     #region Constructors
 
-    private UtilityEntry(UtilityListRow row, string primarySearchText, string? secondarySearchText,
+    private UtilityEntry(UtilityListRow? row, string primarySearchText, string? secondarySearchText,
         ArchiveFilterGroup? archiveFilterGroup = null, DownloadPhase? downloadPhase = null,
         HistoryEntryState? history = null, string? host = null) {
-        Row = row;
+        this.row = row;
         History = history;
         Host = host;
         this.primarySearchText = primarySearchText;
@@ -76,13 +79,15 @@ internal sealed class UtilityEntry {
         return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup, host: host);
     }
 
-    public static UtilityEntry FromHistory(HistoryEntryState entry) {
-        string? domain = HostOf(entry.Url);
-        string host = domain ?? entry.Url;
+    public static UtilityEntry FromHistory(HistoryEntryState entry) =>
+        new(null, entry.Title, entry.Url, history: entry, host: HostOf(entry.Url));
+
+    private static HistoryUtilityRow HistoryRow(HistoryEntryState entry, string? domain) {
+        var host = new UtilityLiteralText(domain ?? entry.Url);
         UtilityText subtitle = entry.VisitCount > 1
-            ? new UtilityNamedCountText(UtilityLabel.HistoryVisits, new UtilityLiteralText(host), entry.VisitCount)
-            : new UtilityLiteralText(host);
-        var row = new HistoryUtilityRow(
+            ? new UtilityNamedCountText(UtilityLabel.HistoryVisits, host, entry.VisitCount)
+            : host;
+        return new HistoryUtilityRow(
             entry.Id,
             entry.LastVisitedAt,
             entry.Title,
@@ -90,8 +95,7 @@ internal sealed class UtilityEntry {
             new UtilityFormattedText(UtilityLabel.OpenHistoryEntry, new UtilityLiteralText(entry.Title)),
             "arrow.up.forward",
             entry,
-            TileSubtitleOf(new UtilityLiteralText(host), entry.LastVisitedAt));
-        return new(row, entry.Title, entry.Url, history: entry, host: domain);
+            TileSubtitleOf(host, entry.LastVisitedAt));
     }
 
     public static UtilityEntry FromDownload(DownloadState download, DevicePlatform platform) {
@@ -125,17 +129,18 @@ internal sealed class UtilityEntry {
     /// keeps the record of every visit that joined it, which its menu removes,
     /// and shows the latest.
     public void IncludeVisit(HistoryEntryState visit) {
-        if (Row is not ArchiveUtilityRow archived) return;
-        archived = archived with { Visits = [.. archived.Visits, new(visit.Id, visit.LastVisitedAt)] };
-        if (!(archived.History?.LastVisitedAt >= visit.LastVisitedAt)) {
-            var latest = visit.LastVisitedAt > Date ? visit.LastVisitedAt : Date;
-            archived = archived with {
-                History = visit,
-                Date = latest,
-                TileSubtitle = TileSubtitleOf(new UtilityArchiveReasonText(archived.ArchivedTab.Reason), latest)
-            };
-        }
-        Row = archived;
+        if (row is not ArchiveUtilityRow archived) return;
+        // Only this query builds the collection. The finished row exposes
+        // the visits after grouping, so each append need not copy the prefix.
+        (visits ??= []).Add(new(visit.Id, visit.LastVisitedAt));
+        if (archived.History?.LastVisitedAt >= visit.LastVisitedAt) return;
+        var latest = visit.LastVisitedAt > archived.Date ? visit.LastVisitedAt : archived.Date;
+        row = archived with {
+            Visits = visits,
+            History = visit,
+            Date = latest,
+            TileSubtitle = TileSubtitleOf(new UtilityArchiveReasonText(archived.ArchivedTab.Reason), latest)
+        };
     }
 
     internal static bool ContainsFolded(string? text, string query) =>

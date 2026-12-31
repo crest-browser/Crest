@@ -5,10 +5,10 @@ namespace CrestCore.Contracts;
 #region Types
 
 /// Only the active draft of the window's Library travels back to its presenter.
-public sealed record LibraryDraft(Guid Id, Guid SpaceId, Guid ProfileId, UtilitySurface Surface,
-    string SearchText, IReadOnlyList<LibraryChip> Chips, int Revision = 0);
+public sealed record LibraryDraft(LibraryVisit Visit, Guid SpaceId, Guid ProfileId, UtilitySurface Surface,
+    string SearchText, IReadOnlyList<LibraryChip> Chips);
 
-public sealed record LibraryDraftChanged(Guid WindowId, LibraryDraft Draft) : Change;
+public sealed record LibraryDraftChanged(LibraryDraft Draft) : Change;
 
 #endregion
 
@@ -25,7 +25,7 @@ public abstract record WindowLibraryIntent(Guid WindowId, Guid ViewId) : TurnInt
 
     internal sealed override void Run(CoreTurn turn) {
         if (Apply(turn.App.Device) is { } updated)
-            turn.Changes.Publish(new LibraryDraftChanged(WindowId, updated));
+            turn.Changes.Publish(new LibraryDraftChanged(updated));
     }
 
     /// A website menu and the list's own controls both edit the current
@@ -33,7 +33,7 @@ public abstract record WindowLibraryIntent(Guid WindowId, Guid ViewId) : TurnInt
     internal LibraryDraft? Apply(Device device) {
         if (device.OpenWindow(WindowId) is not { } window) return null;
         lock (device.Gate) {
-            if (window.Library.Current is not { } draft || draft.Id != ViewId) return null;
+            if (window.Library.Current is not { } draft || draft.Visit.ViewId != ViewId) return null;
             Apply(window.Library, draft);
             return window.Library.Current;
         }

@@ -96,7 +96,7 @@ public sealed class LibraryField {
 
     /// Included values of this field are alternatives. A matching exclusion
     /// wins even when one of those values would otherwise admit the row.
-    internal bool Includes(UtilityEntry entry, IEnumerable<LibraryChip> chips, UtilityCalendar calendar) {
+    internal bool Includes(UtilityEntry entry, ReadOnlySpan<LibraryChip> chips, UtilityCalendar calendar) {
         bool required = false;
         bool included = false;
         foreach (var chip in chips) {

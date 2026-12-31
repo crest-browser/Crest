@@ -84,12 +84,17 @@ public sealed record UtilityListSection(
 [ContractUnion(HasVisitor = true)]
 public abstract record UtilityListAnswer(UtilitySurface Surface, DateTimeOffset? RefreshesAt);
 
-/// The rows a utility list shows, grouped by when, newest first.
+/// Clear is the exact action the presenter can offer for these rows. The
+/// counts refer to records before visits are folded into archived pages.
+public sealed record LibraryReview(int Count, int HistoryCount, int ArchiveCount, int DownloadCount, ClearWindowLibrary Clear);
+
+/// The rows a utility list shows, grouped by when, newest first. A preview
+/// and a list of running transfers offer no removal.
 public sealed record UtilityListSections(
     UtilitySurface Surface,
     DateTimeOffset? RefreshesAt,
     IReadOnlyList<UtilityListSection> Sections,
-    LibrarySelection Selection) : UtilityListAnswer(Surface, RefreshesAt);
+    LibraryReview? Review) : UtilityListAnswer(Surface, RefreshesAt);
 
 /// What a utility list shows when nothing matches: the symbol, title and
 /// description for a search that matches nothing, a filter that leaves

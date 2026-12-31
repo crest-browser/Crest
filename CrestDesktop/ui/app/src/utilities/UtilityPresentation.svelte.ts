@@ -12,12 +12,13 @@ import {
     type LibraryDraftChanged,
     type LibraryFilterEdit,
     LibraryMenu,
+    type LibraryVisit,
     SearchWindowLibrary,
     ShowWindowLibrary,
     type SpaceState,
     SpaceTextTone,
     SpaceWell,
-    type UtilityList,
+    UtilityList,
     type UtilityListAnswer,
     UtilitySurface,
 } from "@crest/contracts";
@@ -27,11 +28,13 @@ import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
-import { UtilityListModel } from "./UtilityListModel.svelte";
+import { LibraryRefresh } from "./Library/LibraryRefresh";
 
 /** Shows the active view of this window's Library and prepares its rows before sliding it in. */
 export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChanged> {
     // #region Static Variables
+
+    private static readonly searchDebounceMs = 60;
 
     /** What draws the Library: its search and its pane. */
     private static readonly libraryParts = ".library-search, .library-pane";
@@ -51,9 +54,31 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     private edit = 0;
     private requested: UtilitySurface | null = null;
     private trigger = $state.raw<HTMLButtonElement | null>(null);
-    private prepared = $state.raw<PreparedAnswer<UtilityList> | null>(null);
+    private listing = $state.raw<LibraryDraft | null>(null);
+    private opening: UtilityList | null = null;
+    private readonly rows: CoreAnswer<UtilityList>;
     /** Order presentation calls, so a dismissal can close even a view whose ID is still on its way. */
     private visit = Promise.resolve<LibraryDraft | null>(null);
+
+    /** A prepared page and every pane that presents it share the same answer. */
+    public get answer(): UtilityListAnswer | null {
+        const draft = this.draft;
+        return draft && this.owns(draft) && this.rows.answeredQuestion?.visit?.viewId === draft.visit.viewId
+            ? this.rows.current
+            : null;
+    }
+
+    /** Only the acknowledged, visible edit can supply actions during typing. */
+    public get reviewed(): LibraryVisit | null {
+        const visit = this.draft?.visit;
+        return visit &&
+            this.typing === null &&
+            this.answer &&
+            this.rows.answeredQuestion?.visit === visit &&
+            this.rows.isFresh
+            ? visit
+            : null;
+    }
 
     /** The Library's views in the order its picker shows them, as the core ranks them. */
     public readonly libraryViews: readonly UtilitySurface[] = [...UtilitySurface.all].sort(
@@ -63,13 +88,11 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     /** Advances when a file reaches this window's Library button. */
     public downloadArrival = $state(0);
 
-    /** The Library's view open in place of the Space's tabs, or null while its tabs show. */
-    public get surface(): UtilitySurface | null {
-        return this.draft?.surface ?? null;
-    }
+    /** A new search keeps the offscreen previews on the same surface. */
+    public readonly surface = $derived(this.draft?.surface ?? null);
 
     public get viewId(): string | null {
-        return this.draft?.id ?? null;
+        return this.draft?.visit.viewId ?? null;
     }
 
     public readonly isOpen = $derived(this.surface !== null);
@@ -129,6 +152,9 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         super();
         this.session = session;
         this.downloadBadge = new CoreAnswer(session, () => this.badgeQuestion());
+        this.rows = new CoreAnswer<UtilityList>(session, () => this.listQuestion(), null, LibraryRefresh.shared);
+        $effect(() => this.searchAfterTyping());
+        $effect(() => this.refreshOnTime());
         $effect(() => this.dismissOnPageFocus());
         $effect(() => {
             const draft = this.draft;
@@ -169,11 +195,55 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         void this.open(this.visit);
     }
 
-    /** The answer the core gave `spaceId`'s `surface` before it opened, which its list shows until its own comes. */
-    public preparedFor(spaceId: string, surface: UtilitySurface): UtilityListAnswer | null {
-        const prepared = this.prepared;
-        if (!prepared || prepared.question.spaceId !== spaceId || !this.draft || !this.owns(this.draft)) return null;
-        return prepared.answer.surface === surface ? prepared.answer : null;
+    /** Use local calendar boundaries even across a daylight-saving change. */
+    public question(spaceId: string, surface: UtilitySurface, visit: LibraryVisit | null): UtilityList {
+        const now = new Date();
+        return UtilityList({
+            workspaceId: this.session.workspaceId,
+            spaceId,
+            surface,
+            now,
+            localMidnight: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+            nextLocalMidnight: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
+            utcOffsetMinutes: -now.getTimezoneOffset(),
+            visit,
+        });
+    }
+
+    /** Leave the previous rows in place until typing rests. Filters and a
+     * cleared field ask immediately. An opening already brought its answer. */
+    private searchAfterTyping(): (() => void) | undefined {
+        const draft = this.draft;
+        if (!draft || this.typing !== null || this.listing?.visit === draft.visit) return undefined;
+        const ask = (): void => {
+            this.listing = draft;
+        };
+        if (!draft.searchText || draft.searchText === this.listing?.searchText) {
+            ask();
+            return undefined;
+        }
+        const timer = setTimeout(ask, UtilityPresentation.searchDebounceMs);
+        return () => clearTimeout(timer);
+    }
+
+    /** Adopt the exact question asked while the page slid in. Each
+     * subsequent refresh samples the clock again, including a refresh
+     * brought on by a new visit or a download. */
+    private listQuestion(): UtilityList | null {
+        const draft = this.listing;
+        if (!draft) return null;
+        const prepared = this.opening;
+        this.opening = null;
+        return prepared?.visit === draft.visit ? prepared : this.question(draft.spaceId, draft.surface, draft.visit);
+    }
+
+    /** The core knows when a rolling filter or the next local midnight
+     * changes this answer. An empty list needs no timer. */
+    private refreshOnTime(): (() => void) | undefined {
+        const next = this.answer?.refreshesAt;
+        if (!next || !this.reviewed) return undefined;
+        const timer = setTimeout(() => this.rows.refresh(), Math.max(100, next.getTime() - Date.now()));
+        return () => clearTimeout(timer);
     }
 
     public shows(space: SpaceState): boolean {
@@ -194,17 +264,13 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         const draft = await visit;
         if (visit !== this.visit) return;
         if (!draft || !this.owns(draft)) return this.dismiss();
-        const question = UtilityListModel.question(
-            this.session,
-            draft.spaceId,
-            draft.surface,
-            draft.searchText,
-            draft.chips,
-        );
+        const question = this.question(draft.spaceId, draft.surface, draft.visit);
         const prepared = await PreparedAnswer.ask(this.session.core, question).catch(() => null);
         if (visit !== this.visit) return;
         if (!this.owns(draft)) return this.dismiss();
-        this.prepared = prepared;
+        this.listing = draft;
+        this.opening = question;
+        if (prepared) this.rows.hold(prepared);
         this.draft = draft;
         this.typing = null;
     }
@@ -215,7 +281,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         this.requested = null;
         const shown = this.draft;
         this.visit = this.visit.then(async (opened) => {
-            const viewId = (opened ?? shown)?.id;
+            const viewId = (opened ?? shown)?.visit.viewId;
             if (viewId)
                 await this.session.core
                     .send(CloseWindowLibrary({ windowId: this.session.windowId, viewId }))
@@ -227,7 +293,8 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         if (document.activeElement?.closest(UtilityPresentation.libraryParts))
             this.trigger?.focus({ preventScroll: true });
         this.draft = null;
-        this.prepared = null;
+        this.listing = null;
+        this.opening = null;
         this.typing = null;
     }
 
@@ -260,7 +327,12 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
 
     /** A late menu or field cannot replace the answer to a newer edit. */
     public accept(draft: LibraryDraft): void {
-        if (draft.id === this.draft?.id && draft.revision > this.draft.revision && this.owns(draft)) this.draft = draft;
+        if (
+            draft.visit.viewId === this.draft?.visit.viewId &&
+            draft.visit.revision > this.draft.visit.revision &&
+            this.owns(draft)
+        )
+            this.draft = draft;
     }
 
     public editFilters(viewId: string | null, edit: LibraryFilterEdit, editing: LibraryChip | null): void {
@@ -271,7 +343,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         const draft = this.draft;
         if (!draft || !this.owns(draft)) return;
         this.typing = text;
-        void this.update(SearchWindowLibrary({ windowId: this.session.windowId, viewId: draft.id, text }));
+        void this.update(SearchWindowLibrary({ windowId: this.session.windowId, viewId: draft.visit.viewId, text }));
     }
 
     public clearSearch(): void {
@@ -291,7 +363,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         const changes = await this.session.core.send(intent).catch(() => []);
         for (const change of changes) {
             const reply = this.respond(change);
-            if (reply?.windowId === this.session.windowId) return reply.draft;
+            if (reply?.draft.visit.windowId === this.session.windowId) return reply.draft;
         }
         return null;
     }

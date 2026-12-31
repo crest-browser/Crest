@@ -3,12 +3,12 @@ import type { TransitionConfig } from "svelte/transition";
 
 import {
     AcknowledgeDownloads,
-    type LibraryChip,
     type LibraryLayout,
     type LibraryRecord,
     LibraryRowMenu,
+    type LibraryVisit,
     type SpaceState,
-    UtilityList,
+    type UtilityList,
     type UtilityListAnswer,
     UtilitySurface,
 } from "@crest/contracts";
@@ -21,6 +21,7 @@ import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter, MenuChoiceScope } from "../shell/ContextMenu/CoreMenuPresenter";
+import { LibraryRefresh } from "./Library/LibraryRefresh";
 import { LibraryTileView } from "./Library/LibraryTileView";
 import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
@@ -43,18 +44,11 @@ interface PageSlide {
  * One Space's Library in its sidebar page, matching the Mac's
  * `BrowserSidebarUtilityCoordinator`: it asks the core's `UtilityList` for the
  * window's open view, search and filter, waits out typing before it searches,
- * asks again each minute so the time sections move on, and acknowledges the
+ * refreshes when the core says time changes the answer, and acknowledges the
  * Space's downloads while Downloads shows them. It lays the list out in rows
  * or tiles, as the person chose for every window.
  */
 export class UtilityListModel {
-    // #region Static Variables
-
-    private static readonly searchDebounceMs = 60;
-    private static readonly clockRefreshMs = 60_000;
-
-    // #endregion
-
     // #region Variables
 
     /** The components that draw the list's rows. */
@@ -70,14 +64,13 @@ export class UtilityListModel {
     private readonly isShown: () => boolean;
     private attached = true;
     private readonly answers: UtilityAnswerView;
-    private readonly answer: CoreAnswer<UtilityList>;
+    private readonly preview: CoreAnswer<UtilityList>;
     /** The list this one opened as, which it keeps showing while it closes. */
     private readonly opened: UtilitySurface;
     /** Where the view whose page shows stands among the Library's views, which the next page slides in beside. */
     private shownRank: number;
     /** Whether the page coming in stands after the one leaving, so it comes in from the trailing side. */
     private slidesForward = true;
-    private debouncedSearch = $state("");
 
     /**
      * The first unread download while a list that reads the Downloads list is
@@ -103,23 +96,13 @@ export class UtilityListModel {
         return this.presentation.surface ?? this.opened;
     }
 
-    /** Never clear a prepared or superseded answer, even during the search debounce. */
+    /** A Space beside the one on screen gets a read-only preview. */
+    public get visit(): LibraryVisit | null {
+        return this.isShown() && this.presentation.shows(this.space) ? this.presentation.reviewed : null;
+    }
+
     public get reviewed(): UtilityListAnswer | null {
-        const question = this.answer.answeredQuestion;
-        if (
-            !this.isShown() ||
-            !this.presentation.shows(this.space) ||
-            this.answer.isPending ||
-            this.answer.refusal ||
-            !question ||
-            question.surface !== this.presentation.surface ||
-            question.spaceId !== this.space.id ||
-            question.searchText !== this.presentation.searchText
-        )
-            return null;
-        // Picking an applied filter can return an equal set of chips in a new array.
-        const chips = this.presentation.chips;
-        return question.chips === chips ? this.answer.current : this.answer.freshFor({ ...question, chips });
+        return this.visit ? this.presentation.answer : null;
     }
 
     /** A menu stays with the list it opened in, even while another list slides into its place. */
@@ -156,9 +139,9 @@ export class UtilityListModel {
 
     /** The core's latest answer, while it is for the list shown, or else the one the list opened with. */
     private get currentAnswer(): UtilityListAnswer | null {
-        const latest = this.answer.current;
-        if (latest !== null && latest.surface === this.surface) return latest;
-        return this.presentation.preparedFor(this.space.id, this.surface);
+        if (this.isShown() && this.presentation.shows(this.space)) return this.presentation.answer;
+        const preview = this.preview.current;
+        return preview?.surface === this.surface ? preview : null;
     }
 
     // #endregion
@@ -188,12 +171,10 @@ export class UtilityListModel {
         this.rows = new UtilityRowView(this, session, space, downloads, menus);
         this.tiles = new LibraryTileView(this, session, space, downloads, menus);
         this.answers = new UtilityAnswerView(this);
-        this.answer = new CoreAnswer(session, () => this.question());
+        this.preview = new CoreAnswer<UtilityList>(session, () => this.question(), null, LibraryRefresh.shared);
         $effect(() => () => {
             this.attached = false;
         });
-        $effect(() => this.debounceSearch());
-        $effect(() => this.tickClock());
         $effect(() => this.acknowledgeDownloads());
     }
 
@@ -204,13 +185,8 @@ export class UtilityListModel {
     /** The core resolves each action for the active Space and list. */
     public pageMenu(event: MouseEvent, history: readonly LibraryRecord[], archive: LibraryRecord | null): void {
         event.preventDefault();
-        if (!this.reviewed) return;
-        const { workspaceId, windowId } = this.session;
-        this.menus.openAt(
-            event,
-            LibraryRowMenu({ workspaceId, windowId, spaceId: this.space.id, surface: this.surface, history, archive }),
-            this.menuScope,
-        );
+        const visit = this.visit;
+        if (visit) this.menus.openAt(event, LibraryRowMenu({ visit, history, archive }), this.menuScope);
     }
 
     /**
@@ -268,62 +244,10 @@ export class UtilityListModel {
 
     // #region Actions - Asking
 
-    /** The rows matching the view's search and filters on the person's local calendar. */
-    public static question(
-        session: Session,
-        spaceId: string,
-        surface: UtilitySurface,
-        searchText: string,
-        chips: readonly LibraryChip[] = [],
-    ): UtilityList {
-        const now = new Date();
-        const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        // The calendar's next day, which a daylight saving change makes 23 or 25 hours away.
-        const nextLocalMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-        return UtilityList({
-            workspaceId: session.workspaceId,
-            spaceId,
-            surface,
-            searchText,
-            now,
-            localMidnight,
-            nextLocalMidnight,
-            utcOffsetMinutes: -now.getTimezoneOffset(),
-            chips,
-        });
-    }
-
     private question(): UtilityList | null {
         const surface = this.presentation.surface;
-        if (surface === null) return null;
-        if (!this.isShown() || !this.presentation.shows(this.space))
-            return UtilityListModel.question(this.session, this.space.id, surface, "");
-        return UtilityListModel.question(
-            this.session,
-            this.space.id,
-            surface,
-            this.debouncedSearch,
-            this.presentation.chips,
-        );
-    }
-
-    private debounceSearch(): (() => void) | undefined {
-        const text = this.presentation.shows(this.space) ? this.presentation.searchText : "";
-        if (text.length === 0) {
-            this.debouncedSearch = text;
-            return undefined;
-        }
-        const timer = setTimeout(() => {
-            this.debouncedSearch = text;
-        }, UtilityListModel.searchDebounceMs);
-        return () => clearTimeout(timer);
-    }
-
-    private tickClock(): () => void {
-        const timer = setInterval(() => {
-            this.answer.refresh();
-        }, UtilityListModel.clockRefreshMs);
-        return () => clearInterval(timer);
+        if (!surface || this.isShown()) return null;
+        return this.presentation.question(this.space.id, surface, null);
     }
 
     private acknowledgeDownloads(): void {

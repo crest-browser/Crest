@@ -13,8 +13,8 @@ public sealed record ShowWindowLibrary(Guid WindowId, Guid SpaceId, Guid Profile
             MenuSpace.Shown(turn.App, window.WorkspaceId, WindowId, SpaceId, ProfileId) is not { } scope) return;
         var id = turn.App.Ids.Next();
         lock (device.Gate) {
-            var draft = window.Library.Present(id, scope.Space, Surface);
-            turn.Changes.Publish(new LibraryDraftChanged(WindowId, draft));
+            var draft = window.Library.Present(new(WindowId, id, 0), scope.Space, Surface);
+            turn.Changes.Publish(new LibraryDraftChanged(draft));
         }
     }
 

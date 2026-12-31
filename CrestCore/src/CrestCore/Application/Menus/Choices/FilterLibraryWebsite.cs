@@ -9,7 +9,7 @@ public sealed record FilterLibraryWebsite(Guid WindowId, Guid ViewId, string Hos
     internal static IReadOnlyList<MenuRow> Rows(MenuSpace scope, UtilitySurface surface, string? host) {
         if (host is null || scope.WindowId is not { } window || WindowLibrary.Shown(scope, surface) is not { } draft) return [];
         MenuActionRow Row(MenuLabel label, string symbol, bool excluded) =>
-            new(new MenuNamedTitle(label, host), new SymbolMenuIcon(symbol), new FilterLibraryWebsite(window, draft.Id, host, excluded));
+            new(new MenuNamedTitle(label, host), new SymbolMenuIcon(symbol), new FilterLibraryWebsite(window, draft.Visit.ViewId, host, excluded));
         return [Row(MenuLabel.OnlyWebsite, "globe", false), Row(MenuLabel.ExcludeWebsite, "minus.circle", true)];
     }
 

@@ -30,7 +30,9 @@ export class CoreAnswer<Q extends Query> {
 
     private readonly session: CoreConnection;
     private readonly buildQuestion: () => Q | null;
-    private readonly refreshScope: ChangeResponder<Q, boolean> | null;
+    /** A scope answers false for an unrelated change, null for a retired
+     * question and otherwise follows the core's refresh declaration. */
+    private readonly refreshScope: ChangeResponder<Q, boolean | null> | null;
     private readonly refreshCheck: AnswerRefreshCheck;
     private latest = $state.raw<AnswerOfQuery<Q> | null>(null);
     private answered = $state.raw<Q | null>(null);
@@ -42,6 +44,11 @@ export class CoreAnswer<Q extends Query> {
     private askedBytes: Uint8Array | null = null;
     private askedRevision = -1;
     private generation = 0;
+
+    /** Whether the last answer still owns the active question. */
+    public get isFresh(): boolean {
+        return this.latest !== null && this.answerRevision === this.revision;
+    }
 
     /** The latest accepted answer, or null before the first answer or when no question is active. */
     public get current(): AnswerOfQuery<Q> | null {
@@ -71,7 +78,7 @@ export class CoreAnswer<Q extends Query> {
         session: CoreConnection,
         buildQuestion: () => Q | null,
         prepared: PreparedAnswer<Q> | null = null,
-        refreshScope: ChangeResponder<Q, boolean> | null = null,
+        refreshScope: ChangeResponder<Q, boolean | null> | null = null,
     ) {
         this.session = session;
         this.buildQuestion = buildQuestion;
@@ -102,7 +109,11 @@ export class CoreAnswer<Q extends Query> {
     }
 
     /** Starts from `prepared`'s answer, as if it had asked its question itself, unless that answer may be behind. */
-    private hold(prepared: PreparedAnswer<Q>): void {
+    public hold(prepared: PreparedAnswer<Q>): void {
+        this.refreshCheck.invalidate();
+        this.generation += 1;
+        this.pending = false;
+        this.refused = null;
         this.latest = prepared.answer;
         this.answered = prepared.question;
         this.askedQuestion = prepared.question;
@@ -139,12 +150,25 @@ export class CoreAnswer<Q extends Query> {
     private onBatch(changes: readonly Change[]): void {
         const question = this.askedQuestion;
         if (question === null) return;
-        if (
-            changes.some(
-                (change) =>
-                    isQueryRefreshedBy(question, change) && this.refreshScope?.respond(change, question) !== false,
-            )
-        ) {
+        let refresh = false;
+        for (const change of changes) {
+            if (!isQueryRefreshedBy(question, change)) continue;
+            const applies = this.refreshScope?.respond(change, question);
+            // A retired question can never produce fresh rows again. Keep
+            // drawing the old rows until the presenter asks its replacement.
+            if (applies === null) {
+                this.refreshCheck.invalidate();
+                this.generation++;
+                this.pending = false;
+                this.askedRevision = -1;
+                this.askedQuestion = null;
+                this.askedBytes = null;
+                this.answerRevision = null;
+                return;
+            }
+            if (applies !== false) refresh = true;
+        }
+        if (refresh) {
             this.refreshCheck.invalidate();
             this.refresh();
             return;

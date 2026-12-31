@@ -34,7 +34,7 @@ struct BrowserLibraryFilterEditor: View {
     // MARK: - Variables
 
     let browser: BrowserStore
-    let spaceID: UUID?
+    let draft: LibraryDraft?
     let surface: BrowserUtilitySurface
     let chips: [LibraryChip]
     let editing: LibraryChip?
@@ -72,11 +72,12 @@ struct BrowserLibraryFilterEditor: View {
     // MARK: - Initializers
 
     init(
-        browser: BrowserStore, spaceID: UUID?, surface: BrowserUtilitySurface, chips: [LibraryChip], chip: LibraryChip?,
+        browser: BrowserStore, draft: LibraryDraft?, surface: BrowserUtilitySurface, chips: [LibraryChip],
+        chip: LibraryChip?,
         apply: @escaping (LibraryFilterEdit) -> Void, close: @escaping () -> Void
     ) {
         self.browser = browser
-        self.spaceID = spaceID
+        self.draft = draft
         self.surface = surface
         self.chips = chips
         editing = chip
@@ -286,10 +287,10 @@ struct BrowserLibraryFilterEditor: View {
     /// The questions for the previous field, text or Space cannot supply
     /// rows for this one, even if a long history is still being searched.
     private var question: LibraryFilterOptions? {
-        guard case .field(let field) = page, let spaceID else { return nil }
+        guard case .field(let field) = page, let draft else { return nil }
         return LibraryFilterOptions(
-            workspaceID: browser.family.workspaceID, spaceID: spaceID, surface: surface, field: field,
-            text: value, excluded: excluded, chips: chips, websiteLimit: nil)
+            workspaceID: browser.family.workspaceID, spaceID: draft.spaceID, surface: surface, field: field,
+            text: value, excluded: excluded, visit: draft.visit, websiteLimit: nil)
     }
 
     private func loadOptions() async {

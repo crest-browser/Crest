@@ -1,13 +1,13 @@
 import {
     ChooseLibraryLayout,
-    ClearWindowLibrary,
+    type ClearWindowLibrary,
     type LibraryChip,
     type LibraryField,
     type LibraryFilterEdit,
     type LibraryFilterOption,
     LibraryFilterOptions,
     LibraryLayout,
-    type LibrarySelection,
+    type LibraryReview,
     PickLibraryFilter,
     RemoveLibraryFilters,
     SetLibraryDateRange,
@@ -19,12 +19,12 @@ import type { Session } from "../../Session";
 import type { UtilityListModel } from "../UtilityListModel.svelte";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 import { LibraryCalendarModel } from "./LibraryCalendarModel.svelte";
+import { LibraryRefresh } from "./LibraryRefresh";
 
 // #region Types
 
-interface LibraryReview {
-    readonly viewId: string;
-    readonly selection: LibrarySelection;
+interface ClearConfirmation {
+    readonly action: ClearWindowLibrary;
     readonly count: number;
     readonly title: string;
     readonly lines: string[];
@@ -73,7 +73,7 @@ export class LibraryFiltersModel {
     private viewId: string | null = null;
     private editing = $state.raw<LibraryChip | null>(null);
     public anchor = $state.raw<DOMRect | null>(null);
-    public review = $state.raw<LibraryReview | null>(null);
+    public review = $state.raw<ClearConfirmation | null>(null);
     /** The field whose page the flyout shows, or null on the page of fields. */
     public field = $state.raw<LibraryField | null>(null);
     public value = $state("");
@@ -123,13 +123,12 @@ export class LibraryFiltersModel {
     public get canApplyRange(): boolean {
         return this.calendar.start !== null;
     }
-    public get selection(): LibrarySelection | null {
+    private get selection(): LibraryReview | null {
         const answer = this.list.reviewed;
-        return answer && "selection" in answer ? answer.selection : null;
+        return answer && "review" in answer ? answer.review : null;
     }
     public get count(): number {
-        const set = this.selection;
-        return set ? set.history.length + set.archive.length + set.downloads.length : 0;
+        return this.selection?.count ?? 0;
     }
     public get clearTitle(): string {
         return `${LibraryFiltersModel.clear} ${this.count}`;
@@ -146,7 +145,12 @@ export class LibraryFiltersModel {
         this.session = session;
         this.list = list;
         this.presentation = presentation;
-        this.offered = new CoreAnswer(session, () => this.question());
+        this.offered = new CoreAnswer<LibraryFilterOptions>(
+            session,
+            () => this.question(),
+            null,
+            LibraryRefresh.shared,
+        );
     }
 
     // #endregion
@@ -211,7 +215,7 @@ export class LibraryFiltersModel {
             field: this.field,
             text: this.value,
             excluded: this.excluded,
-            chips: this.chips,
+            visit: this.list.visit,
             websiteLimit: 100,
         });
     }
@@ -293,18 +297,17 @@ export class LibraryFiltersModel {
 
     public confirm(element: Element): void {
         const selection = this.selection;
-        const viewId = this.presentation.viewId;
-        if (!viewId || !selection || !this.count) return;
+        if (!selection) return;
         const lines: string[] = [];
-        if (selection.history.length) lines.push(`History entries: ${selection.history.length}`);
-        if (selection.archive.length) lines.push(`Archived tabs: ${selection.archive.length}`);
-        if (selection.downloads.length)
-            lines.push(`Download records: ${selection.downloads.length}`, "Downloaded files stay on disk.");
+        if (selection.historyCount) lines.push(`History entries: ${selection.historyCount}`);
+        if (selection.archiveCount) lines.push(`Archived tabs: ${selection.archiveCount}`);
+        if (selection.downloadCount)
+            lines.push(`Download records: ${selection.downloadCount}`, "Downloaded files stay on disk.");
         const title = `Clear ${this.count} from ${this.heading}?`;
         const scope = [this.presentation.searchText, ...this.chips.map((chip) => this.title(chip))]
             .filter(Boolean)
             .join(" · ");
-        this.review = { selection, viewId, count: this.count, title, scope, lines };
+        this.review = { action: selection.clear, count: selection.count, title, scope, lines };
         this.anchor = element.getBoundingClientRect();
     }
 
@@ -312,10 +315,7 @@ export class LibraryFiltersModel {
         const review = this.review;
         this.close();
         if (!review) return;
-        const { viewId, selection } = review;
-        void this.session.core
-            .send(ClearWindowLibrary({ windowId: this.session.windowId, viewId, selection }))
-            .catch(() => {});
+        void this.session.core.send(review.action).catch(() => {});
     }
 
     // #endregion

@@ -31,22 +31,22 @@ public sealed class UtilityListTests {
 
         var history = Read(History(first));
         var other = Read(History(second));
-        var search = new SearchWindowLibrary(first, history.Id, "release");
+        var search = new SearchWindowLibrary(first, history.Visit.ViewId, "release");
         Read(search);
-        var filtered = Read(new EditWindowLibrary(first, history.Id, null,
+        var filtered = Read(new EditWindowLibrary(first, history.Visit.ViewId, null,
             new TypeLibraryFilter(LibraryField.Website, "docs.example", false)));
         Assert.Equal("release", filtered.SearchText);
         Assert.Single(filtered.Chips);
         Assert.Empty(device.Send(search with { WindowId = second }));
-        Assert.Empty(Read(new SearchWindowLibrary(second, other.Id, "jobs")).Chips);
+        Assert.Empty(Read(new SearchWindowLibrary(second, other.Visit.ViewId, "jobs")).Chips);
         Assert.Empty(Read(History(first) with { Surface = UtilitySurface.Downloads }).SearchText);
         var back = Read(History(first));
         Assert.Equal("release", back.SearchText);
         Assert.Equal(filtered.Chips, back.Chips);
-        Assert.Empty(device.Send(new EditWindowLibrary(first, history.Id, null, new RemoveLibraryFilters(null))));
-        device.Send(new CloseWindowLibrary(first, history.Id));
-        Assert.Single(Read(search with { ViewId = back.Id }).Chips);
-        device.Send(new CloseWindowLibrary(first, back.Id));
+        Assert.Empty(device.Send(new EditWindowLibrary(first, history.Visit.ViewId, null, new RemoveLibraryFilters(null))));
+        device.Send(new CloseWindowLibrary(first, history.Visit.ViewId));
+        Assert.Single(Read(search with { ViewId = back.Visit.ViewId }).Chips);
+        device.Send(new CloseWindowLibrary(first, back.Visit.ViewId));
         var reopened = Read(History(first));
         Assert.Empty(reopened.SearchText);
         Assert.Empty(reopened.Chips);
@@ -64,15 +64,15 @@ public sealed class UtilityListTests {
             Assert.Single(device.Send(history with { Surface = surface }).OfType<LibraryDraftChanged>()).Draft;
 
         var draft = Show(UtilitySurface.History);
-        device.Send(new SearchWindowLibrary(window, draft.Id, "private"));
+        device.Send(new SearchWindowLibrary(window, draft.Visit.ViewId, "private"));
         var downloads = Show(UtilitySurface.Downloads);
         device.Send(new LockSpace(space.Id));
         Assert.Empty(device.Send(history));
         SessionFixtures.Unlock(device.Send, device.Workspace, space.Id);
-        Assert.Empty(device.Send(new SearchWindowLibrary(window, downloads.Id, "late")));
+        Assert.Empty(device.Send(new SearchWindowLibrary(window, downloads.Visit.ViewId, "late")));
         var cleared = Show(UtilitySurface.History);
         Assert.Empty(cleared.SearchText);
-        device.Send(new SearchWindowLibrary(window, cleared.Id, "another"));
+        device.Send(new SearchWindowLibrary(window, cleared.Visit.ViewId, "another"));
         device.Send(new ShowSpace(window, device.Authority.Current.Spaces[1].Id));
         Assert.Empty(device.Send(history));
         device.Send(new ShowSpace(window, space.Id));
@@ -93,8 +93,8 @@ public sealed class UtilityListTests {
         app.Send(new RecordDownloadTransfer(ownedId, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4));
 
         var answer = Assert.IsType<UtilityListSections>(app.Query(new UtilityList(opened.WorkspaceId, space.Id,
-            UtilitySurface.Downloads, "", Now, LocalMidnight, LocalMidnight.AddDays(1),
-            UtcOffsetMinutes: 0, Chips: [])));
+            UtilitySurface.Downloads, Now, LocalMidnight, LocalMidnight.AddDays(1),
+            UtcOffsetMinutes: 0, Visit: null)));
 
         var row = Assert.IsType<DownloadUtilityRow>(Assert.Single(Assert.Single(answer.Sections).Rows));
         Assert.Equal(ownedId, row.Id);
@@ -105,7 +105,7 @@ public sealed class UtilityListTests {
         app.Send(new RemoveDownload(ownedId));
 
         var afterRemoval = app.Query(new UtilityList(opened.WorkspaceId, space.Id, UtilitySurface.Downloads,
-            "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Chips: []));
+            Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Visit: null));
         Assert.IsType<UtilityListEmpty>(afterRemoval);
     }
 
@@ -142,9 +142,9 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var lockedAnswer = app.Query(new UtilityList(opened.WorkspaceId, spaceId, surface,
-                "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Chips: []));
+                Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Visit: null));
             Assert.IsType<UtilityListEmpty>(lockedAnswer);
-            Assert.Empty(app.Query(new LibraryFilterOptions(opened.WorkspaceId, spaceId, surface, LibraryField.Website, "", false, [])));
+            Assert.Empty(app.Query(new LibraryFilterOptions(opened.WorkspaceId, spaceId, surface, LibraryField.Website, "", false, null)));
         }
 
         var windowId = Guid.NewGuid();
@@ -154,9 +154,9 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var deletingAnswer = app.Query(new UtilityList(opened.WorkspaceId, otherSpaceId, surface,
-                "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Chips: []));
+                Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Visit: null));
             Assert.IsType<UtilityListEmpty>(deletingAnswer);
-            Assert.Empty(app.Query(new LibraryFilterOptions(opened.WorkspaceId, otherSpaceId, surface, LibraryField.Website, "", false, [])));
+            Assert.Empty(app.Query(new LibraryFilterOptions(opened.WorkspaceId, otherSpaceId, surface, LibraryField.Website, "", false, null)));
         }
     }
 
@@ -238,24 +238,25 @@ public sealed class UtilityListTests {
         ], [Visit("closed", Now), Visit("other", Now)]);
         using var disposal = app;
         var surface = UtilitySurface.Library;
-        var today = app.Query(new LibraryFilterOptions(workspace, space, surface, LibraryField.Date, "", false, []))
+        var today = app.Query(new LibraryFilterOptions(workspace, space, surface, LibraryField.Date, "", false, null))
             .Single(option => option.Chip.Choice == UtilityFilter.RecentToday).Chip;
         var filters = new EditedLibraryFilters(surface, [today], null,
             new TypeLibraryFilter(LibraryField.Website, " CLOSED.example ", false)).Result;
-        var search = new LibraryFilterOptions(workspace, space, surface, LibraryField.Website, "closed.example", false, filters);
+        var visit = Present(app, workspace, space, surface, "", filters);
+        var search = new LibraryFilterOptions(workspace, space, surface, LibraryField.Website, "closed.example", false, visit);
         var site = Assert.Single(app.Query(search));
         Assert.True(site.Applied);
         Assert.False(site.Typed);
         var other = Assert.Single(app.Query(search with { Text = "other.example" })).Chip;
         filters = new EditedLibraryFilters(surface, filters, null, new PickLibraryFilter(other, FromWebsiteMenu: false)).Result;
-        Assert.Equal(2, Sections(Read(app, workspace, space, surface, chips: filters)).Selection.History.Count);
+        Assert.Equal(2, Sections(Read(app, workspace, space, surface, chips: filters)).Review!.Clear.Selection.History.Count);
         var excluded = site.Chip with { Excluded = true };
         filters = new EditedLibraryFilters(surface, filters, null, new PickLibraryFilter(excluded, FromWebsiteMenu: true)).Result;
         Assert.Equal([today, other, excluded], filters);
         var only = site.Chip;
         var narrowed = new EditedLibraryFilters(surface, filters, null, new PickLibraryFilter(only, FromWebsiteMenu: true)).Result;
         Assert.Equal([today, only], narrowed);
-        Assert.Single(Sections(Read(app, workspace, space, surface, chips: narrowed)).Selection.History);
+        Assert.Single(Sections(Read(app, workspace, space, surface, chips: narrowed)).Review!.Clear.Selection.History);
 
         var removed = new EditedLibraryFilters(surface, narrowed, null, new RemoveLibraryFilters(today with { })).Result;
         Assert.Equal([only], removed);
@@ -276,7 +277,7 @@ public sealed class UtilityListTests {
         var history = UtilitySurface.History;
         LibraryChip week = new(LibraryField.Date, UtilityFilter.RecentPastWeek, "", false, null, null);
         var listed = Sections(Read(app, workspace, space, history, " OLD ", chips: [week]));
-        Assert.Single(listed.Selection.History);
+        Assert.Single(listed.Review!.Clear.Selection.History);
         Assert.Equal(expires, listed.RefreshesAt);
         Assert.IsType<UtilityListEmpty>(Read(app, workspace, space, history, "old", now: expires.AddSeconds(1), chips: [week]));
     }
@@ -294,7 +295,7 @@ public sealed class UtilityListTests {
         LibraryChip title = new(LibraryField.Title, null, "next", false, null, null);
         var chips = new EditedLibraryFilters(surface, [date, title], title, new SetLibraryDateRange(start, until)).Result;
         Assert.Single(chips);
-        var visit = Assert.Single(Sections(Read(app, workspace, space, surface, chips: chips)).Selection.History);
+        var visit = Assert.Single(Sections(Read(app, workspace, space, surface, chips: chips)).Review!.Clear.Selection.History);
         Assert.Equal(start, visit.Date);
     }
 
@@ -313,40 +314,46 @@ public sealed class UtilityListTests {
         app.Send(new BeginDownload(Guid.NewGuid(), profile, "b.pdf", Now, false));
         LibraryChip host = new(LibraryField.Website, null, "closed.example", false, null, null);
         var all = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
-        Assert.Single(all.Selection.Downloads);
-        var outdated = all.Selection with {
+        Assert.Single(all.Review!.Clear.Selection.Downloads);
+        var outdated = all.Review!.Clear.Selection with {
             Downloads = [new LibraryRecord(file, Now.AddMinutes(-1))]
         };
         app.Send(new ClearLibrary(workspace, space, UtilitySurface.Downloads, outdated));
-        Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Downloads)).Selection.Downloads);
-        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Downloads, all.Selection));
+        Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Downloads)).Review!.Clear.Selection.Downloads);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Downloads, all.Review!.Clear.Selection));
         Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Downloads)).Sections.Single().Rows);
         LibraryChip today = new(LibraryField.Date, UtilityFilter.RecentToday, "", false, null, null);
         var recent = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host, today]));
-        Assert.Single(recent.Selection.History);
-        Assert.Empty(recent.Selection.Archive);
+        Assert.Equal(1, recent.Review!.HistoryCount);
+        Assert.Equal(0, recent.Review.ArchiveCount);
         var paired = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
         var pairedRow = Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows));
         Assert.Equal(Now, pairedRow.History?.LastVisitedAt);
         Assert.Equal(2, pairedRow.Visits.Count);
-        Assert.Equal(2, paired.Selection.History.Count);
-        Assert.Single(paired.Selection.Archive);
-        var window = Guid.NewGuid();
-        app.Send(new OpenWindow(window, workspace, false, null, space, [], false));
-        var show = new ShowWindowLibrary(window, space, profile, UtilitySurface.Library);
-        var first = Assert.Single(app.Send(show).OfType<LibraryDraftChanged>()).Draft;
-        var clear = new ClearWindowLibrary(window, first.Id, recent.Selection);
-        app.Send(new CloseWindowLibrary(window, first.Id));
-        var second = Assert.Single(app.Send(show).OfType<LibraryDraftChanged>()).Draft;
+        Assert.Equal(3, paired.Review!.Count);
+        Assert.Equal(2, paired.Review.HistoryCount);
+        Assert.Equal(1, paired.Review.ArchiveCount);
+        var clear = recent.Review.Clear;
+        var visit = clear.Visit;
+        var question = new UtilityList(workspace, space, UtilitySurface.Library, Now, LocalMidnight, LocalMidnight.AddDays(1), 0, visit);
+        Assert.Null(Sections(app.Query(question with { Visit = null })).Review);
+        Assert.IsType<UtilityListEmpty>(app.Query(question with { Visit = visit with { WindowId = paired.Review.Clear.Visit.WindowId } }));
+        app.Send(new SearchWindowLibrary(visit.WindowId, visit.ViewId, "other"));
+        app.Send(new SearchWindowLibrary(visit.WindowId, visit.ViewId, ""));
+        Assert.IsType<UtilityListEmpty>(app.Query(question));
         Assert.Empty(app.Send(clear));
-        Assert.Equal(2, Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host])).Selection.History.Count);
-        app.Send(clear with { ViewId = second.Id });
+        app.Send(new CloseWindowLibrary(visit.WindowId, visit.ViewId));
+        app.Send(new ShowWindowLibrary(visit.WindowId, space, profile, UtilitySurface.Library));
+        Assert.Empty(app.Send(clear));
+        Assert.Equal(2, Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host])).Review!.HistoryCount);
+        var fresh = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host, today]));
+        app.Send(fresh.Review!.Clear);
         var earlier = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
         Assert.Equal(Now.AddDays(-3),
             Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(earlier.Sections).Rows)).History?.LastVisitedAt);
-        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, earlier.Selection));
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, earlier.Review!.Clear.Selection));
         var remaining = Sections(Read(app, workspace, space, UtilitySurface.Library));
-        Assert.Empty(remaining.Selection.Archive);
+        Assert.Equal(0, remaining.Review!.ArchiveCount);
         Assert.Equal("https://other.example/", remaining.Sections.SelectMany(section => section.Rows)
             .OfType<HistoryUtilityRow>().Single().HistoryEntry.Url);
     }
@@ -390,6 +397,18 @@ public sealed class UtilityListTests {
     private static HistoryEntryState Visit(string name, DateTimeOffset at) =>
         new(Guid.NewGuid(), $"https://{name}.example/", name, at, at, 1);
 
+    private static LibraryVisit Present(CrestApp app, Guid workspace, Guid space, UtilitySurface surface,
+        string search, IReadOnlyList<LibraryChip> chips) {
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, false, null, space, [], false));
+        LibraryVisit Apply(Intent intent) => Assert.Single(app.Send(intent).OfType<LibraryDraftChanged>()).Draft.Visit;
+        var profile = app.Device.Workspace(workspace).Current.KnownSpace(space).ProfileId;
+        var visit = Apply(new ShowWindowLibrary(window, space, profile, surface));
+        if (search.Length > 0) visit = Apply(new SearchWindowLibrary(window, visit.ViewId, search));
+        foreach (var chip in chips) visit = Apply(new EditWindowLibrary(window, visit.ViewId, null, new PickLibraryFilter(chip, false)));
+        return visit;
+    }
+
     /// The list's answer for `surface`, written with the generated codec and
     /// read back as a platform receives it. The person's calendar is UTC
     /// unless `now` and `utcOffsetMinutes` say otherwise.
@@ -399,8 +418,8 @@ public sealed class UtilityListTests {
         var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
         var localNow = (now ?? Now).ToOffset(offset);
         var localMidnight = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, offset);
-        var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, search,
-            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes, chips ?? []));
+        var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, localNow, localMidnight, localMidnight.AddDays(1),
+            utcOffsetMinutes, Present(app, workspaceId, spaceId, surface, search, chips ?? [])));
         return RoundTrip(answer, ContractCodec.WriteUtilityListAnswer, ContractCodec.ReadUtilityListAnswer);
     }
 

@@ -5,7 +5,7 @@ import Foundation
 struct BrowserUtilityListAnswer: Sendable {
     // MARK: - Variables
 
-    let selection: LibrarySelection?
+    var review: LibraryReview?
     let sections: [BrowserUtilityListSection]
     /// Why the list is empty, when it lists nothing.
     let empty: UtilityListEmpty?
@@ -19,12 +19,12 @@ struct BrowserUtilityListAnswer: Sendable {
     init(_ answer: UtilityListAnswer) {
         switch answer {
         case .utilityListEmpty(let empty):
-            selection = nil
+            review = nil
             sections = []
             self.empty = empty
             refreshesAt = empty.refreshesAt
         case .utilityListSections(let listed):
-            selection = listed.selection
+            review = listed.review
             sections = listed.sections.map(BrowserUtilityListSection.init)
             empty = nil
             refreshesAt = listed.refreshesAt
@@ -34,7 +34,7 @@ struct BrowserUtilityListAnswer: Sendable {
     /// The list of a Space whose contents are withheld, which says only what
     /// `surface` lists.
     private init(withholding surface: BrowserUtilitySurface) {
-        selection = nil
+        review = nil
         sections = []
         empty = UtilityListEmpty(
             surface: surface, refreshesAt: nil, symbol: surface.systemImage,
@@ -60,9 +60,9 @@ struct BrowserUtilityListAnswer: Sendable {
         let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
         let query = UtilityList(
             workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface,
-            searchText: request.searchText, now: now,
+            now: now,
             localMidnight: midnight, nextLocalMidnight: nextMidnight,
-            utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60, chips: request.chips)
+            utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60, visit: request.draft?.visit)
         // A Space the workspace no longer holds lists nothing.
         guard let answer = try? core.query(query) else { return BrowserUtilityListAnswer(withholding: request.surface) }
         return BrowserUtilityListAnswer(answer)

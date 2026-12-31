@@ -9,7 +9,7 @@ struct BrowserUtilityLoadedList {
 }
 
 /// What a window's Library lists show: it asks the core for each list, warms
-/// the views beside the one shown, and keeps the latest answers, so switching
+/// the views beside the one shown, and keeps only plain previews, so switching
 /// views and reopening the Library show their rows at once. A request carries
 /// the revisions of what it lists, so changed data never meets an old answer.
 ///
@@ -33,7 +33,7 @@ final class BrowserUtilityListModel {
 
     private let core: CrestCore
     private let workspaceID: UUID
-    /// The answers kept, the latest used last.
+    /// Read-only previews, the latest used last.
     private var lists: [BrowserUtilityLoadedList] = []
     /// The requests being warmed, each asked for once.
     private var warming: [BrowserUtilityListRequest] = []
@@ -63,11 +63,11 @@ final class BrowserUtilityListModel {
             try? await Task.sleep(for: Self.offscreenDeferral)
             guard !Task.isCancelled else { return }
         }
-        if let kept = list(for: request) {
+        if request.draft == nil, let kept = list(for: request) {
             if shown != request { show(kept) }
             if isVisibleSpace { warmOtherViews(than: request, in: space, downloads: downloads) }
             guard await Self.waitForRefresh(of: kept) else { return }
-        } else if let shown, shown.searchText != request.searchText {
+        } else if let shown, !request.searchText.isEmpty, shown.searchText != request.searchText {
             try? await Task.sleep(for: Self.searchDebounce)
         }
         while !Task.isCancelled {
@@ -110,9 +110,9 @@ final class BrowserUtilityListModel {
     private func warmOtherViews(
         than request: BrowserUtilityListRequest, in space: SpaceModel, downloads: [DownloadState]
     ) {
-        guard request.isUnlocked, request.searchText.isEmpty, request.chips.isEmpty else { return }
+        guard request.draft != nil, request.preview != nil else { return }
         let pending = BrowserUtilitySurface.libraryViews.filter { $0 != request.surface }.map {
-            BrowserUtilityListRequest(surface: $0, space: space, downloads: downloads, searchText: "")
+            BrowserUtilityListRequest(surface: $0, space: space, downloads: downloads)
         }.filter { !warming.contains($0) && list(for: $0) == nil }
         guard !pending.isEmpty else { return }
         warming += pending
@@ -137,8 +137,13 @@ final class BrowserUtilityListModel {
     }
 
     private func keep(_ list: BrowserUtilityLoadedList) {
-        lists.removeAll { $0.request == list.request }
-        lists.append(list)
+        // Never keep a search, a filter, or the action that deletes the
+        // records in an old visit. A new visit must get its own review.
+        guard let request = list.request.preview else { return }
+        var preview = list.answer
+        preview.review = nil
+        lists.removeAll { $0.request.assignment == request.assignment && $0.request.surface == request.surface }
+        lists.append(BrowserUtilityLoadedList(request: request, answer: preview))
         if lists.count > Self.capacity { lists.removeFirst(lists.count - Self.capacity) }
     }
 

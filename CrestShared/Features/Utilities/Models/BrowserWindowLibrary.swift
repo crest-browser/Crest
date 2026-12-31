@@ -30,11 +30,11 @@ final class BrowserWindowLibrary {
         active = reply(
             to: ShowWindowLibrary(
                 windowID: windowID, spaceID: space.spaceID, profileID: space.profileID, surface: surface))
-        return active?.id
+        return active?.visit.viewID
     }
 
     fileprivate func dismiss(_ id: UUID?) {
-        guard let id, id == active?.id else { return }
+        guard let id, id == active?.visit.viewID else { return }
         active = nil
         _ = try? core.send(CloseWindowLibrary(windowID: windowID, viewID: id))
     }
@@ -42,9 +42,9 @@ final class BrowserWindowLibrary {
     // MARK: - Actions - Editing
 
     func search(for surface: UtilitySurface?, in space: SpaceModel?) -> Binding<String> {
-        guard let id = draft(for: surface, in: space)?.id else { return .constant("") }
+        guard let id = draft(for: surface, in: space)?.visit.viewID else { return .constant("") }
         return Binding(
-            get: { self.active?.id == id ? self.active?.searchText ?? "" : "" },
+            get: { self.active?.visit.viewID == id ? self.active?.searchText ?? "" : "" },
             set: { text in
                 self.update(SearchWindowLibrary(windowID: self.windowID, viewID: id, text: text))
             })
@@ -55,13 +55,14 @@ final class BrowserWindowLibrary {
         update(EditWindowLibrary(windowID: windowID, viewID: id, editing: chip, edit: edit))
     }
 
-    func clear(_ selection: LibrarySelection, in id: UUID?) {
-        guard let id else { return }
-        _ = try? core.send(ClearWindowLibrary(windowID: windowID, viewID: id, selection: selection))
+    func clear(_ review: LibraryReview) {
+        _ = try? core.send(review.clear)
     }
 
     func accept(_ draft: LibraryDraft) {
-        guard let active, draft.id == active.id, draft.revision > active.revision else { return }
+        guard let active, draft.visit.viewID == active.visit.viewID, draft.visit.revision > active.visit.revision else {
+            return
+        }
         self.active = draft
     }
 
@@ -70,7 +71,7 @@ final class BrowserWindowLibrary {
     }
 
     private func reply(to intent: some Intent) -> LibraryDraft? {
-        (try? core.send(intent))?.compactMap(\.libraryDraftChanged).first { $0.windowID == windowID }?.draft
+        (try? core.send(intent))?.compactMap(\.libraryDraftChanged).first { $0.draft.visit.windowID == windowID }?.draft
     }
 }
 

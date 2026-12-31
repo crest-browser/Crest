@@ -18,11 +18,11 @@ internal sealed class WindowLibrary {
 
     /// A new identity retires every field and menu from the outgoing view,
     /// even when a person goes back to the same view before a reply arrives.
-    internal LibraryDraft Present(Guid id, SpaceState space, UtilitySurface surface) {
+    internal LibraryDraft Present(LibraryVisit visit, SpaceState space, UtilitySurface surface) {
         Retain(space.Id, space.ProfileId);
         Current = drafts.TryGetValue(surface, out var draft)
-            ? draft with { Id = id }
-            : new(id, space.Id, space.ProfileId, surface, "", []);
+            ? draft with { Visit = visit }
+            : new(visit, space.Id, space.ProfileId, surface, "", []);
         return Current;
     }
 
@@ -52,7 +52,8 @@ internal sealed class WindowLibrary {
     #region Actions - Editing
 
     internal void Update(LibraryDraft draft) {
-        Current = draft with { Revision = draft.Revision + 1 };
+        if (Current is { } current && draft.SearchText == current.SearchText && draft.Chips.SequenceEqual(current.Chips)) return;
+        Current = draft with { Visit = draft.Visit with { Revision = draft.Visit.Revision + 1 } };
         drafts[draft.Surface] = Current;
     }
 

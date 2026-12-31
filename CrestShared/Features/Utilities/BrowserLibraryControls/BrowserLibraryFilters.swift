@@ -45,15 +45,13 @@ extension LibraryChip: Hashable {
     }
 }
 
-extension LibrarySelection {
-    var count: Int { history.count + archive.count + downloads.count }
-
+extension LibraryReview {
     var details: String {
         var lines: [String] = []
-        if !history.isEmpty { lines.append(String(localized: "History entries: \(history.count)")) }
-        if !archive.isEmpty { lines.append(String(localized: "Archived tabs: \(archive.count)")) }
-        if !downloads.isEmpty {
-            lines.append(String(localized: "Download records: \(downloads.count)"))
+        if historyCount > 0 { lines.append(String(localized: "History entries: \(historyCount)")) }
+        if archiveCount > 0 { lines.append(String(localized: "Archived tabs: \(archiveCount)")) }
+        if downloadCount > 0 {
+            lines.append(String(localized: "Download records: \(downloadCount)"))
             lines.append(String(localized: "Downloaded files stay on disk."))
         }
         return lines.joined(separator: "\n")
@@ -69,16 +67,16 @@ struct BrowserLibraryFilters: View {
     // MARK: - Variables
 
     let browser: BrowserStore
-    let spaceID: UUID?
+    let draft: LibraryDraft?
     let surface: BrowserUtilitySurface
     let chips: [LibraryChip]
-    let selection: LibrarySelection?
+    let selection: LibraryReview?
     let apply: (LibraryFilterEdit, LibraryChip?) -> Void
-    let remove: (LibrarySelection) -> Void
+    let remove: (LibraryReview) -> Void
 
     @State private var editing: LibraryChip?
     @State private var adding = false
-    @State private var review: LibrarySelection?
+    @State private var review: LibraryReview?
     @State private var width: CGFloat = 0
     private let appearance = BrowserDeviceAppearanceStore.shared
     @Environment(\.browserInteractionCapabilities) private var capabilities
@@ -93,7 +91,7 @@ struct BrowserLibraryFilters: View {
             HStack(spacing: CrestSpacing.extraExtraSmall) {
                 addButton
                 Spacer(minLength: 0)
-                if let selection, selection.count > 0 {
+                if let selection {
                     clearButton(selection)
                 }
                 BrowserUtilityListLayoutSwitch(
@@ -141,7 +139,7 @@ struct BrowserLibraryFilters: View {
         .crestPopover(isPresented: $adding, arrowEdge: .bottom) { editor(nil) }
     }
 
-    private func clearButton(_ selection: LibrarySelection) -> some View {
+    private func clearButton(_ selection: LibraryReview) -> some View {
         Button {
             review = selection
         } label: {
@@ -195,7 +193,7 @@ struct BrowserLibraryFilters: View {
     }
 
     private func editor(_ old: LibraryChip?) -> some View {
-        BrowserLibraryFilterEditor(browser: browser, spaceID: spaceID, surface: surface, chips: chips, chip: old) {
+        BrowserLibraryFilterEditor(browser: browser, draft: draft, surface: surface, chips: chips, chip: old) {
             edit in
             apply(edit, old)
             adding = false

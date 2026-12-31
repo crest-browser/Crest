@@ -7,7 +7,7 @@ public sealed record RemoveLibraryRecord(ClearWindowLibrary Review) : MenuChoice
     #region Actions - Choosing
 
     internal override void Perform(CommandTurn turn) {
-        if (turn.WindowId == Review.WindowId && Review.Reviewed(turn.App.Device) is { } clear)
+        if (turn.WindowId == Review.Visit.WindowId && Review.Reviewed(turn.App.Device) is { } clear)
             turn.TryCommit(clear, announces: false);
     }
 

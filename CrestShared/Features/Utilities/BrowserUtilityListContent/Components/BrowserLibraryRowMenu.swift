@@ -8,10 +8,10 @@ import SwiftUI
 struct BrowserLibraryRowActions: Equatable {
     let browser: BrowserStore
     let assignment: BrowserSpaceRuntimeAssignment
-    let surface: BrowserUtilitySurface
+    let draft: LibraryDraft
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.browser === rhs.browser && lhs.assignment == rhs.assignment && lhs.surface == rhs.surface
+        lhs.browser === rhs.browser && lhs.assignment == rhs.assignment && lhs.draft.visit == rhs.draft.visit
     }
 }
 
@@ -46,7 +46,7 @@ struct BrowserLibraryRowMenu: ViewModifier {
             CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
                 DownloadRowMenu(
                     workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
-                    spaceID: library.assignment.spaceID, downloadID: row.download.id, surface: library.surface)
+                    spaceID: library.assignment.spaceID, downloadID: row.download.id, surface: library.draft.surface)
             }
         }
     }
@@ -57,10 +57,7 @@ struct BrowserLibraryRowMenu: ViewModifier {
         history: [LibraryRecord], archive: LibraryRecord?, in library: BrowserLibraryRowActions
     ) -> some View {
         CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
-            LibraryRowMenu(
-                workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
-                spaceID: library.assignment.spaceID, surface: library.surface, history: history,
-                archive: archive)
+            LibraryRowMenu(visit: library.draft.visit, history: history, archive: archive)
         }
     }
 

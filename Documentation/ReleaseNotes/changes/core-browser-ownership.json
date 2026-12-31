@@ -64,6 +64,16 @@
       "category": "improved",
       "message": "Searching Settings for a nested page also finds the page that opens it.",
       "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "library-clear-reviewed-results",
+      "category": "fixed",
+      "message": "Changing a Library search or filter now cancels an earlier Clear confirmation."
+    },
+    {
+      "id": "library-filter-before-drawing",
+      "category": "improved",
+      "message": "Searching long histories and grouping repeated visits in the Library use less memory."
     }
   ]
 }

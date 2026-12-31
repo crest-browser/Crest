@@ -42,8 +42,9 @@ struct BrowserUtilityListing: Hashable, Sendable {
 struct BrowserUtilityListRequest: Equatable, Sendable {
     let surface: BrowserUtilitySurface
     let assignment: BrowserSpaceRuntimeAssignment
-    let searchText: String
-    let chips: [LibraryChip]
+    private(set) var draft: LibraryDraft?
+    var searchText: String { draft?.searchText ?? "" }
+    var chips: [LibraryChip] { draft?.chips ?? [] }
     /// A locked Space's list never asks the core for rows, so no title or
     /// address the lock withholds is ever read into the list.
     let isUnlocked: Bool
@@ -56,15 +57,13 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
         surface: BrowserUtilitySurface,
         space: SpaceModel,
         downloads: [DownloadState],
-        searchText: String,
-        chips: [LibraryChip] = [],
+        draft: LibraryDraft? = nil,
         isUnlocked: Bool = true
     ) {
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         self.surface = surface
         self.assignment = assignment
-        self.searchText = searchText
-        self.chips = chips
+        self.draft = draft
         self.isUnlocked = isUnlocked
         archiveRevision = isUnlocked && surface.reads(.archive) ? space.archive.revision : 0
         historyRevisions = isUnlocked && surface.reads(.history) ? space.groupHistoryRevisions : []
@@ -79,7 +78,15 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
     func hasSamePresentationOwnership(
         as other: BrowserUtilityListRequest
     ) -> Bool {
-        assignment == other.assignment
+        isUnlocked && other.isUnlocked && assignment == other.assignment
+    }
+
+    /// Only plain, unlocked rows can warm a future presentation.
+    var preview: Self? {
+        guard isUnlocked, searchText.isEmpty, chips.isEmpty else { return nil }
+        var request = self
+        request.draft = nil
+        return request
     }
 
     /// Which of its Space's lists this request shows.
