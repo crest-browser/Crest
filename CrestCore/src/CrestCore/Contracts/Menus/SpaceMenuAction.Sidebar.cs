@@ -58,12 +58,9 @@ public sealed partial class SpaceMenuAction {
         offers: scope => MakesSpaces(scope),
         then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
 
-    /// Makes a Sub-Space after this Space, sharing its sign-ins, which the
-    /// window shows.
-    public static readonly SpaceMenuAction NewSubSpaceHere = Committing(name: "newSubSpaceHere", MenuLabel.NewSubSpace,
-        symbol: "plus.square.on.square",
-        (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
-        offers: scope => MakesSpaces(scope) && !scope.IsPrivate, announces: true);
+    /// Starts a Sub-Space from the sidebar of the Space the window shows.
+    public static readonly SpaceMenuAction NewSubSpaceHere = MakingSubSpace(name: "newSubSpaceHere",
+        offers: scope => MakesSpaces(scope) && !scope.IsPrivate);
 
     #endregion
 
@@ -81,11 +78,6 @@ public sealed partial class SpaceMenuAction {
     /// workspace that borrows its Space can't.
     private static bool MakesSpaces(MenuSpace scope) =>
         Shows(scope) && scope.WindowId is not null && scope.Workspace.Kind.OwnsSpaces;
-
-    /// Opens the settings of the Space `spaceId` a row just made, on its
-    /// appearance page with its name ready to type.
-    private static void Opening(CommandTurn turn, Guid spaceId) =>
-        turn.Reply(new BeginSpaceRename(spaceId, OpensAppearance: true));
 
     #endregion
 }

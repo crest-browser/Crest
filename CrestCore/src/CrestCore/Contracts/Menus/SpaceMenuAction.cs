@@ -142,6 +142,17 @@ public sealed partial class SpaceMenuAction {
             if (action(scope, turn) is { } requested) requested.Deliver(turn);
         }, title, isDestructive);
 
+    /// Settings and the sidebar differ in which Spaces they offer. Both
+    /// create the Sub-Space beside its parent and ask once for its name.
+    private static SpaceMenuAction MakingSubSpace(string name, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null) =>
+        Committing(name, MenuLabel.NewSubSpace, symbol: "plus.square.on.square",
+            (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
+            offers, enables, then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
+
+    /// Opens the new Space's appearance settings with its name ready to type.
+    private static void Opening(CommandTurn turn, Guid spaceId) =>
+        turn.Reply(new BeginSpaceRename(spaceId, OpensAppearance: true));
+
     /// A row that moves the Space one place in the workspace's order, enabled
     /// while it can move that way.
     private static SpaceMenuAction Moving(string name, MenuLabel label, string symbol, AdjacentDirection direction,

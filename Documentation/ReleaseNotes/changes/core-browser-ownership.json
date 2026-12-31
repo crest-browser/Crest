@@ -20,7 +20,7 @@
     {
       "id": "open-new-space-editor-once",
       "category": "fixed",
-      "message": "Creating a Space from its menu opens a single editor with the name ready to type.",
+      "message": "Creating a Space or Sub-Space from a menu opens one editor with the name ready to type.",
       "platforms": ["mac", "windows", "linux"]
     },
     {

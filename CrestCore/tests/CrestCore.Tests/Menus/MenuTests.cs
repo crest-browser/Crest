@@ -1056,7 +1056,7 @@ public sealed class MenuTests {
     /// Space that was just made, never another for its parent.
     [Fact]
     public void ANewSpaceAsksOnceToNameTheSpaceItMade() {
-        foreach (var choice in new[] { SpaceMenuAction.NewSpace, SpaceMenuAction.NewSubSpace }) {
+        foreach (var choice in new[] { SpaceMenuAction.NewSpace, SpaceMenuAction.NewSubSpace, SpaceMenuAction.NewSubSpaceHere }) {
             using var fixture = MenuFixture.Build();
             var before = fixture.Device.Authority.Current.Spaces.Select(space => space.Id).ToHashSet();
             var changes = fixture.Choose(new SpaceMenuChoice(fixture.Workspace, fixture.Space, choice));
