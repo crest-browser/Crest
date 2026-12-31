@@ -1,37 +1,40 @@
 name: macOS 15 smoke
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        default: v0.14.138
 permissions:
   contents: read
+  actions: read
 jobs:
-  freeze:
-    name: ${{ matrix.ime.name }} ${{ matrix.place }} ${{ matrix.os }}
-    runs-on: blacksmith-6vcpu-macos-${{ matrix.os }}
+  build:
+    name: build ${{ matrix.version }}
+    runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: ["26"]
-        place: [start, settings]
-        ime:
-          - { name: pinyin, parent: com.apple.inputmethod.SCIM, mode: com.apple.inputmethod.SCIM.ITABC, text: nihao }
-          - { name: japanese, parent: com.apple.inputmethod.Kotoeri.RomajiTyping, mode: com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese, text: nihon }
-          - { name: korean, parent: com.apple.inputmethod.Korean, mode: com.apple.inputmethod.Korean.2SetKorean, text: gksrnr }
-    env:
-      TAG: ${{ inputs.tag }}
-      LABEL: ${{ inputs.tag }}-${{ matrix.ime.name }}-${{ matrix.os }}
-      PLACE: ${{ matrix.place }}
-      PARENT: ${{ matrix.ime.parent }}
-      MODE: ${{ matrix.ime.mode }}
-      TEXT: ${{ matrix.ime.text }}
-      GH_TOKEN: ${{ github.token }}
+        include:
+          - { version: before, ref: 7bec94de4b825060d71efd393045a165d4f6c1d1 }
+          - { version: reported, ref: eb203c5918a9637bf57635c0e77ba030295a14b9 }
+          - { version: after, ref: 38b2613c21ed15016e022cf0972cbd8b2e42a21b }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ matrix.ref }}
           persist-credentials: false
-      - run: bash .menu-check/freeze.sh
-        timeout-minutes: 20
+      - uses: ./.github/actions/prepare-apple-build
+      - run: mise run --skip-tools package:mac-core
+      - name: Build
+        timeout-minutes: 45
+        shell: bash
+        run: |
+          xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Debug \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
+            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ matrix.version }}
+          path: ${{ runner.temp }}/CrestSmoke.zip
+          retention-days: 1
