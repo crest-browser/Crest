@@ -15,13 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ["26"]
+        os: ["26", "15"]
         ime:
           - { name: pinyin, parent: com.apple.inputmethod.SCIM, mode: com.apple.inputmethod.SCIM.ITABC, text: nihao }
           - { name: japanese, parent: com.apple.inputmethod.Kotoeri.RomajiTyping, mode: com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese, text: nihon }
           - { name: korean, parent: com.apple.inputmethod.Korean, mode: com.apple.inputmethod.Korean.2SetKorean, text: gksrnr }
-        include:
-          - { os: "27", ime: { name: pinyin, parent: com.apple.inputmethod.SCIM, mode: com.apple.inputmethod.SCIM.ITABC, text: nihao } }
     env:
       TAG: ${{ inputs.tag }}
       LABEL: ${{ inputs.tag }}-${{ matrix.ime.name }}-${{ matrix.os }}

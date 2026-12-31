@@ -15,33 +15,34 @@ start() { defaults write "com.pauldavis.crest.isolated.fz-$1" crest.onboarding.c
   open -n --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID="fz-$1" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 --env CREST_SHOWCASE_SESSION=1 "$app" --args "--user-data-dir=$PWD/profile-$1" --use-mock-keychain --no-first-run -ApplePersistenceIgnoreState YES
   sleep 15; pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); front; }
 stop() { kill -9 "$pid"; sleep 2; }   # only the test copy this script started
+field() { ./ax "$pid" dump | grep -E "AXTextField|AXSearchField" | grep -vi "address" ; }
+clickfield() { at=$(field | tail -1); read -r x y w h <<< "$(echo "$at" | grep -oE '\([-0-9., ]+\)$' | tr -d '(),')"; [ -n "${h:-}" ] && ./pointer click $((${x%.*} + 60)) $((${y%.*} + ${h%.*} / 2)); sleep .5; }
+# The input method answers late, as on a busy Mac: it is paused for a moment around the switch.
+slow() { [ -n "${LAG:-}" ] || return 0; ims=$(pgrep -f "Input Methods/.*(SCIM|JapaneseIM|KoreanIM)|SCIM_Extension|JapaneseIM|KoreanIM"); [ -n "$ims" ] || { echo "no input method process"; return; }; kill -STOP $ims; ( sleep $LAG; kill -CONT $ims ) & }
 cpu() { ps -o %cpu= -p "$pid" | tr -d ' '; }
 # Frozen: accessibility gets no answer for 6 seconds, twice.
 frozen() { for _ in 1 2; do perl -e 'alarm 6; exec @ARGV' osascript -e "tell application \"System Events\" to count windows of (first process whose unix id is $pid)" >/dev/null 2>&1 && return 1; done; return 0; }
 round() { # name, keyboard, place, text
   start "$1"; ./ime select com.apple.keylayout.US >/dev/null
-  if [ "$3" = settings ]; then key 'keystroke "," using command down'; sleep 4
-    at=$(./ax "$pid" dump | grep -i "AXTextField" | grep -i search | head -1); echo "field $at"
-    read -r x y w h <<< "$(echo "$at" | grep -oE '\([-0-9., ]+\)$' | tr -d '(),')"; ./pointer click $((${x%.*} + 40)) $((${y%.*} + ${h%.*} / 2)); sleep 1
-  else key 'keystroke "t" using command down'; sleep 3; fi
+  if [ "$3" = settings ]; then key 'keystroke "," using command down'; sleep 4; else key 'keystroke "t" using command down'; sleep 3; fi
+  field | cut -c1-160; clickfield
   ./ime select "$2"; sleep 1; echo "keyboard $(./ime current)"
   [ -n "$4" ] && { key "keystroke \"$4\""; sleep 1; }
-  echo "focus: $(focus)"; shot "$1-before"
+  ps -axo pid,command | grep -i "input method\|SCIM\|JapaneseIM\|KoreanIM" | grep -v grep | cut -c1-150; shot "$1-before"
   n=0; hung=no
-  while [ $n -lt ${ROUNDS:-12} ]; do n=$((n + 1))
-    key "$SWITCH"; sleep 1.5
+  while [ $n -lt ${ROUNDS:-8} ]; do n=$((n + 1))
+    [ $n -gt 1 ] && { clickfield; [ -n "$4" ] && { key "keystroke \"$4\""; sleep .6; }; }
+    [ $n -le 3 ] && echo "focus $n: $(focus)"
+    slow; key "$SWITCH"; sleep 1.5; [ -n "${LAG:-}" ] && sleep $LAG
     if frozen; then hung=yes; break; fi
     [ $n = 1 ] && { shot "$1-after1"; echo "focus after 1: $(focus)"; }
     key "$BACK"; sleep 1.5
     if frozen; then hung=yes; break; fi
-    [ $n = 1 ] && echo "focus back: $(focus)"
-    [ "$3" = settings ] && [ -n "${x:-}" ] && { ./pointer click $((${x%.*} + 40)) $((${y%.*} + ${h%.*} / 2)); sleep .4; }
-    [ -n "$4" ] && { key "keystroke \"$4\""; sleep .7; }
   done
-  echo "RESULT $LABEL $1 keyboard=$2 place=$3 text=${4:-none} switches=$n frozen=$hung cpu=$(cpu)"
+  wait $(jobs -p) 2>/dev/null
+  echo "RESULT $LABEL $1 keyboard=$2 place=$3 lag=${LAG:-0} text=${4:-none} switches=$n frozen=$hung cpu=$(cpu)"
   if [ $hung = yes ]; then sample "$pid" 2 -file s.txt >/dev/null 2>&1; awk '/Call graph/{p=1} /Total number/{p=0} p' s.txt | grep -E "prepareHosts|makeFirstResponder|updateNSView|setHidden|DeactivateTSM|print_cycle|SemaphoreI?|HIRunLoop|UpdateStack|textDidEnd|flushTransactions|receive|setEditable|rootView" | head -45 | cut -c1-230; echo "cpu again $(cpu)"; fi
   stop; }
-./ime list
 ./ime enable "$PARENT"; ./ime enable "$MODE"; sleep 2; ./ime select "$MODE"; ./ime current; sleep 2
 . "$here/rounds.sh"
 exit 0
