@@ -26,20 +26,27 @@ struct BrowserLayoutRowFit: Layout {
         static let defaultValue = false
     }
 
+    /// One update for the entire row, including pieces that fold without a
+    /// menu item. No child has to observe its own position.
+    struct Overflow: Equatable, Sendable {
+        var folded: Set<UUID> = []
+        var pieces: [LayoutPiece] = []
+    }
+
     struct Cache {
-        /// The narrowest each piece draws.
-        var widths: [CGFloat] = []
-        /// The width each piece takes while the row has room: its least
-        /// width, or a compressible piece's full width.
+        var measures: [LayoutMeasure] = []
         var full: [CGFloat] = []
-        var grows: [Bool] = []
+        var naturalWidth: CGFloat = 0
+        var menuIndex: Int?
+        var question: PlaceRow?
+        var placement: LayoutRowPlacement?
+        var spots: [UUID: LayoutRowSpot] = [:]
+        var overflow: Overflow?
     }
 
     // MARK: - Static Variables
 
-    /// How far past the row's end a folded piece sits, so the piece can tell
-    /// it folded from where it is drawn.
-    static let foldedOffset: CGFloat = 100_000
+    private static let foldedOffset: CGFloat = 100_000
 
     /// Wider than any window: a piece this wide given all the room there is
     /// grows into the row's room, and a narrower one stops at its full size.
@@ -54,6 +61,8 @@ struct BrowserLayoutRowFit: Layout {
     /// The pieces that never fold, as the core names them.
     let keptInView: [UUID]
     let core: CrestCore
+    var hiddenButtons: [UUID] = []
+    var onOverflow: (@MainActor @Sendable (Overflow) -> Void)?
 
     // MARK: - Initializers
 
@@ -63,50 +72,64 @@ struct BrowserLayoutRowFit: Layout {
             let least = subview.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
             let most = subview.sizeThatFits(ProposedViewSize(width: .infinity, height: nil)).width
             let grows = most >= Self.unbounded
-            cache.widths.append(least)
-            cache.full.append(grows ? least : max(least, most))
-            cache.grows.append(grows)
+            let full = grows ? least : max(least, most)
+            if let id = subview[PieceID.self] {
+                cache.naturalWidth += full
+                cache.measures.append(
+                    LayoutMeasure(
+                        componentID: id, least: least, full: full, grows: grows, whole: subview[WholeWidth.self]))
+            } else if subview[IsOverflow.self] {
+                cache.menuIndex = cache.full.count
+            }
+            cache.full.append(full)
         }
         return cache
     }
 
     func updateCache(_ cache: inout Cache, subviews: Subviews) {
-        cache = makeCache(subviews: subviews)
+        let measured = makeCache(subviews: subviews)
+        cache.measures = measured.measures
+        cache.full = measured.full
+        cache.naturalWidth = measured.naturalWidth
+        cache.menuIndex = measured.menuIndex
     }
 
     // MARK: - Actions - Layout
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-        let height =
-            subviews.map { $0.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height)).height }
-            .max() ?? 0
-        let pieces = subviews.indices.filter { subviews[$0][PieceID.self] != nil }
-        let needed =
-            pieces.reduce(0) { $0 + cache.full[$1] } + CGFloat(max(0, pieces.count - 1)) * spacing
-        return CGSize(width: proposal.width ?? needed, height: proposal.height ?? height)
+        let width = proposal.width ?? (cache.naturalWidth + CGFloat(max(0, cache.measures.count - 1)) * spacing)
+        let height = proposal.height ?? subviews.reduce(0) { max($0, $1.sizeThatFits(.unspecified).height) }
+        return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-        let overflow = subviews.indices.first { subviews[$0][IsOverflow.self] }
-        let measures = subviews.indices.compactMap { index in
-            subviews[index][PieceID.self].map {
-                LayoutMeasure(
-                    componentID: $0, least: cache.widths[index], full: cache.full[index], grows: cache.grows[index],
-                    whole: subviews[index][WholeWidth.self])
+        let question = PlaceRow(
+            row: row, width: bounds.width, gap: spacing, folds: folds,
+            moreWidth: cache.menuIndex.map { cache.full[$0] } ?? 0, keptInView: keptInView, measures: cache.measures,
+            keepsInReach: false, hiddenButtons: hiddenButtons)
+        // Placement is a pure function of these inputs. Reuse only an exact
+        // answer, even within a range where the same pieces stay folded.
+        if cache.question != question {
+            let placement = try? core.query(question)
+            cache.placement = placement
+            cache.question = placement == nil ? nil : question
+            cache.spots.removeAll(keepingCapacity: true)
+            var overflow = Overflow(pieces: placement?.more ?? [])
+            for spot in placement?.spots ?? [] {
+                cache.spots[spot.componentID] = spot
+                if spot.isFolded { overflow.folded.insert(spot.componentID) }
+            }
+            if let onOverflow, overflow != cache.overflow {
+                cache.overflow = overflow
+                // Publish together after SwiftUI's current layout pass.
+                DispatchQueue.main.async { [overflow] in onOverflow(overflow) }
             }
         }
-        let placement = try? core.query(
-            PlaceRow(
-                row: row, width: bounds.width, gap: spacing, folds: folds,
-                moreWidth: overflow.map { cache.full[$0] } ?? 0, keptInView: keptInView, measures: measures,
-                keepsInReach: false))
-        let spots = Dictionary(
-            (placement?.spots ?? []).map { ($0.componentID, $0) }, uniquingKeysWith: { first, _ in first })
         var fallback = bounds.minX
         for index in subviews.indices {
-            if index == overflow {
-                place(subviews[index], at: placement?.moreX, width: cache.full[index], in: bounds)
-            } else if let id = subviews[index][PieceID.self], let spot = spots[id] {
+            if index == cache.menuIndex {
+                place(subviews[index], at: cache.placement?.moreX, width: cache.full[index], in: bounds)
+            } else if let id = subviews[index][PieceID.self], let spot = cache.spots[id] {
                 place(subviews[index], at: spot.isFolded ? nil : spot.x, width: spot.width, in: bounds)
             } else {
                 // Without the core's answer, every piece stands at its full

@@ -89,6 +89,17 @@
       "id": "settings-native-tabs",
       "category": "internal",
       "message": "Resolve Settings destinations, available pages and native tab reuse in the core."
+    },
+    {
+      "id": "layout-folded-actions",
+      "category": "fixed",
+      "message": "Toolbar menus now leave out hidden buttons and controls that need their own place on the toolbar.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "layout-measurement-reuse",
+      "category": "internal",
+      "message": "Reuse unchanged row placements and measure toolbar overflow in the core."
     }
   ]
 }
