@@ -24,7 +24,7 @@ cpu() { ps -o %cpu= -p "$pid" | tr -d ' '; }
 frozen() { for _ in 1 2; do perl -e 'alarm 6; exec @ARGV' osascript -e "tell application \"System Events\" to count windows of (first process whose unix id is $pid)" >/dev/null 2>&1 && return 1; done; return 0; }
 round() { # name, keyboard, place, text
   start "$1"; ./ime select com.apple.keylayout.US >/dev/null
-  if [ "$3" = settings ]; then key 'keystroke "," using command down'; sleep 4; else key 'keystroke "t" using command down'; sleep 3; fi
+  if [ "$3" = settings ]; then key 'keystroke "," using command down'; sleep 4; else key "$SWITCH"; sleep 3; fi
   field | cut -c1-160; clickfield
   ./ime select "$2"; sleep 1; echo "keyboard $(./ime current)"
   [ -n "$4" ] && { key "keystroke \"$4\""; sleep 1; }
@@ -33,10 +33,11 @@ round() { # name, keyboard, place, text
   while [ $n -lt ${ROUNDS:-8} ]; do n=$((n + 1))
     [ $n -gt 1 ] && { clickfield; [ -n "$4" ] && { key "keystroke \"$4\""; sleep .6; }; }
     [ $n -le 3 ] && echo "focus $n: $(focus)"
-    slow; key "$SWITCH"; sleep 1.5; [ -n "${LAG:-}" ] && sleep $LAG
+    if [ "$3" = settings ]; then go="$SWITCH"; return="$BACK"; else go="$BACK"; return="$SWITCH"; fi
+    slow; key "$go"; sleep 1.5; [ -n "${LAG:-}" ] && sleep $LAG
     if frozen; then hung=yes; break; fi
     [ $n = 1 ] && { shot "$1-after1"; echo "focus after 1: $(focus)"; }
-    key "$BACK"; sleep 1.5
+    slow; key "$return"; sleep 1.5; [ -n "${LAG:-}" ] && sleep $LAG
     if frozen; then hung=yes; break; fi
   done
   wait $(jobs -p) 2>/dev/null
