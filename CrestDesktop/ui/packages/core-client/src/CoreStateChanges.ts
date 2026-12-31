@@ -163,12 +163,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Records an opened workspace session. */
     public workspaceOpened(change: WorkspaceOpened): void {
+        this.state.passwordRevision++;
         this.state.sidebarVersion++;
         this.state.openSession(change.workspaceId, change.kind, change.session);
     }
 
     /** Removes a closed workspace from the read model. */
     public workspaceClosed(change: WorkspaceClosed): void {
+        this.state.passwordRevision++;
         this.state.sidebarVersion++;
         this.state.workspaces.delete(change.workspaceId);
     }
@@ -187,12 +189,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Records the groups a workspace's Spaces now form. */
     public spaceGroupsChanged(change: SpaceGroupsChanged): void {
+        this.state.passwordRevision++;
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (workspace) this.state.workspaces.set(change.workspaceId, { ...workspace, spaceGroups: change.groups });
     }
 
     /** Takes the core's order and updates the session of each retained Space that changed groups. */
     public spacesChanged(change: SpacesChanged): void {
+        this.state.passwordRevision++;
         this.state.sidebarVersion++;
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (!workspace) return;
@@ -208,6 +212,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Replaces a Space's settings snapshot. */
     public spaceSettingsChanged(change: SpaceSettingsChanged): void {
+        this.state.passwordRevision++;
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             settings: change.settings,
@@ -216,6 +221,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Takes whether this process may not show a Space, and whether this device is deleting it. */
     public spaceAvailabilityChanged(change: SpaceAvailabilityChanged): void {
+        this.state.passwordRevision++;
         this.state.sidebarVersion++;
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
@@ -320,6 +326,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Records a Space's latest lock and authentication status. */
     public spaceLockChanged(change: SpaceLockChanged): void {
+        this.state.passwordRevision++;
         this.state.spaceAccess.set(change.spaceId, change);
     }
 
@@ -643,6 +650,10 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public cloudTransportChanged(): void {}
     public contentRuleListsChanged(): void {}
     public downloadStarted(): void {}
+    public passwordsChanged(): void {
+        this.state.passwordRevision++;
+    }
+
     public elementsUnblocked(): void {}
     public enginePreferencesChanged(): void {}
     /** The window still keeps its pages' media sessions itself. */

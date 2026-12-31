@@ -159,10 +159,6 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
         else this.parts.utilities.dismiss();
     }
 
-    public presentUtility(action: Actions.PresentUtility): void {
-        this.parts.utilities.present(action.surface);
-    }
-
     public openSettings(_action: Actions.OpenSettings): void {
         this.parts.settings.open();
     }
@@ -211,12 +207,8 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
         if (!this.parts.utilities.focusSearch() && action.pageId) this.parts.finds.present(action.pageId);
     }
 
-    public findNextInPage(action: Actions.FindNextInPage): void {
-        if (action.pageId) this.parts.finds.findAgain(action.pageId, false);
-    }
-
-    public findPreviousInPage(action: Actions.FindPreviousInPage): void {
-        if (action.pageId) this.parts.finds.findAgain(action.pageId, true);
+    public findAgainInPage(action: Actions.FindAgainInPage): void {
+        this.parts.finds.findAgain(action.pageId, action.backwards);
     }
 
     public startElementBlocking(action: Actions.StartElementBlocking): void {

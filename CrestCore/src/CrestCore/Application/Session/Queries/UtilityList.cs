@@ -35,7 +35,22 @@ public sealed record UtilityList(
     /// the rendered history rows. Recheck the unlocked snapshot on every read.
     internal sealed record Pages(UtilityList Query, IReadOnlyList<HistoryEntryState>? History,
         IReadOnlyList<ArchivedTabState>? Archive, IReadOnlyList<DownloadState> Downloads,
-        List<UtilityEntry> Entries, int Version, DateTimeOffset? RefreshesAt, LibraryClearOffer? Offer, int RestoreThrough);
+        List<UtilityEntry> Entries, int Version, DateTimeOffset? RefreshesAt, LibraryClearOffer? Offer, int RestoreThrough) {
+        #region Actions - Refreshing
+
+        internal Pages? Reuse(UtilityList query, UtilityListContext context, int depth, LibraryDraft draft) {
+            if (History is not null && History != context.History ||
+                Archive is not null && Archive != context.Space.ArchivedTabs || Downloads != context.Downloads ||
+                Query != query with { Page = null, Now = Query.Now }) return null;
+            if (Query.Now == query.Now) return this;
+            // A forward clock change within the same filter interval leaves the index intact.
+            return query.Page is null && query.Now > Query.Now && query.Now < RefreshesAt &&
+                !draft.Chips.Any(static chip => chip.Field.OffersRange)
+                ? this with { Query = query, RestoreThrough = depth } : null;
+        }
+
+        #endregion
+    }
 
     #endregion
 
@@ -71,11 +86,9 @@ public sealed record UtilityList(
                 depth = shown.Library.Depth;
             }
         }
-        Pages? index = cached;
-        var answer = cached is not null && cached.Query == this with { Page = null } &&
-            (cached.History is null || cached.History == context.History) &&
-            (cached.Archive is null || cached.Archive == context.Space.ArchivedTabs) && cached.Downloads == context.Downloads
-            ? Slice(cached.Entries, cached.Version, calendar, cached.RefreshesAt, cached.Offer, cached.RestoreThrough)
+        var index = draft is null ? null : cached?.Reuse(this, context, depth, draft);
+        var answer = index is not null
+            ? Slice(index.Entries, index.Version, calendar, index.RefreshesAt, index.Offer, index.RestoreThrough)
             : List(context, calendar, draft?.SearchText.Trim() ?? "", draft?.Chips ?? [], depth, out index);
 
         if (Visit is null) return answer;
@@ -152,9 +165,12 @@ public sealed record UtilityList(
         DateTimeOffset? refreshesAt, LibraryClearOffer? review, int restoreThrough) {
         int start = Page?.Offset ?? 0;
         if (start < 0 || start >= entries.Count || Page is not null && Page.Version != version) return EmptyAnswer("", null);
-        int end = start + Math.Min(PageSize, entries.Count - start);
+        // Batch only rows already on screen. Bound the transfer even for a fully scrolled history.
+        int limit = Math.Clamp(restoreThrough - start, PageSize, 3 * PageSize);
+        int end = start + Math.Min(limit, entries.Count - start);
         var next = Visit is not null && end < entries.Count ? this with { Page = new(end, version, end < restoreThrough) } : null;
-        return new UtilityListSections(Surface, refreshesAt, GroupByTime(entries, start, end, calendar), Page is null ? review : null, next);
+        return new UtilityListSections(Surface, refreshesAt, GroupByTime(entries, start, end, calendar),
+            Page is null ? review : null, next, FitsPreview: end <= PageSize);
     }
 
     /// The next local midnight moves the time headings. A rolling date

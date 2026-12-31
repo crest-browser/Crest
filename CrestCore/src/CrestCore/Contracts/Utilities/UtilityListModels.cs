@@ -100,7 +100,8 @@ public sealed record UtilityListSections(
     DateTimeOffset? RefreshesAt,
     IReadOnlyList<UtilityListSection> Sections,
     LibraryClearOffer? Review,
-    UtilityList? Next) : UtilityListAnswer(Surface, RefreshesAt);
+    UtilityList? Next,
+    bool FitsPreview) : UtilityListAnswer(Surface, RefreshesAt);
 
 /// What a utility list shows when nothing matches: the symbol, title and
 /// description for a search that matches nothing, a filter that leaves

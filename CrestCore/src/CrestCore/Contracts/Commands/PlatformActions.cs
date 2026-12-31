@@ -55,13 +55,8 @@ public sealed record PresentLayoutEditor() : PlatformAction;
 /// edge, or brings them back as they were.
 public sealed record TogglePageOnly() : PlatformAction;
 
-/// Sets the Library button or shortcut's target. The core resolves the
-/// current view from the window's switches before the request leaves it.
-public sealed record SetLibraryView(UtilitySurface Surface, bool IsOpen) : PlatformAction;
-
-/// Opens the `Surface` utility list on its own, and leaves it open when it
-/// already shows, as a row of the Library button's menu does.
-public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
+/// Shortcuts toggle the view. A menu choice always opens it and reveals a hidden sidebar.
+public sealed record SetLibraryView(UtilitySurface Surface, bool IsOpen, bool RevealsSidebar = false) : PlatformAction;
 
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
@@ -143,13 +138,8 @@ public sealed record StopHostPage(Guid PageId) : PlatformAction;
 /// Page for `PageId`.
 public sealed record PresentFindInPage(Guid? PageId) : PlatformAction;
 
-/// Advances to the next Find match on `PageId`, keeping
-/// what the person searched for.
-public sealed record FindNextInPage(Guid? PageId) : PlatformAction;
-
-/// Steps to the previous Find match on `PageId`, keeping
-/// what the person searched for.
-public sealed record FindPreviousInPage(Guid? PageId) : PlatformAction;
+/// Steps through matches without changing the search.
+public sealed record FindAgainInPage(Guid PageId, bool Backwards) : PlatformAction;
 
 /// Applies zoom `Factor` to `PageId` and displays `Percent` in the zoom
 /// indicator.

@@ -170,6 +170,7 @@ export class CoreState {
     /** Window readers follow this counter. Transfers have their own immutable list per batch. */
     public windowVersion = 0;
     public sidebarVersion = 0;
+    public passwordRevision = 0;
     public pageVersion = 0;
     public pageMembershipVersion = 0;
     public pageActivityVersion = 0;

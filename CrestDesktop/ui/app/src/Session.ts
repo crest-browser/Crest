@@ -90,6 +90,7 @@ export class Session implements CoreConnection {
     public readonly searchCatalog = this.snapshot("search");
     public readonly deletionsEnded = this.snapshot("deletionsEnded");
     public readonly engines = this.snapshot("engines");
+    public readonly passwordRevision = this.snapshot("passwordRevision");
     public readonly sidebarVersion = this.snapshot("sidebarVersion");
     public readonly pages = this.snapshot("pages", "pageVersion");
     public readonly pageMembership = this.snapshot("pages", "pageMembershipVersion");

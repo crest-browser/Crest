@@ -83,7 +83,7 @@ internal sealed partial class LoginManagement {
     }
 
     internal LoginImportResult? CommitImport(Guid id, IReadOnlyList<int> rows) {
-        lock (app.Gate) {
+        using (new CrestApp.PasswordEdit(app, vault)) {
             if (importReview is not { } review || review.Id != id) return null;
             importReview = null;
             if (FileSpace(review.Space.Id, importing: true)?.Profile != review.Space.Profile) return null;

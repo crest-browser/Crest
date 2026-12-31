@@ -129,7 +129,7 @@ final class BrowserUtilityListModel {
     private func keep(_ list: BrowserUtilityLoadedList) {
         // Never keep a search, a filter, or the action that deletes the
         // records in an old visit. A new visit must get its own review.
-        guard let request = list.request.preview else { return }
+        guard list.answer.fitsPreview, let request = list.request.preview else { return }
         var preview = list.answer
         preview.review = nil
         preview.next = nil

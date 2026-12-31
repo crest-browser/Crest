@@ -61,6 +61,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     private trigger = $state.raw<HTMLButtonElement | null>(null);
     private listing = $state.raw<LibraryDraft | null>(null);
     private opening: UtilityList | null = null;
+    public readonly refreshScope: LibraryRefresh;
     private readonly rows: CoreAnswer<UtilityList>;
     private pages = $state.raw<UtilityListAnswer | null>(null);
     private applied = $state.raw<UtilityList | null>(null);
@@ -154,7 +155,8 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         super();
         this.session = session;
         this.downloadBadge = new CoreAnswer(session, () => this.badgeQuestion());
-        this.rows = new CoreAnswer<UtilityList>(session, () => this.listQuestion(), null, LibraryRefresh.shared);
+        this.refreshScope = new LibraryRefresh(session.core.state);
+        this.rows = new CoreAnswer<UtilityList>(session, () => this.listQuestion(), null, this.refreshScope);
         $effect(() => void this.replace(this.rows.answeredQuestion, this.rows.current, getAbortSignal()));
         $effect(() => this.searchAfterTyping());
         $effect(() => this.refreshOnTime());

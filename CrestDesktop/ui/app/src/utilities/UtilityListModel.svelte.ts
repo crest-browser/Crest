@@ -23,7 +23,6 @@ import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter, MenuChoiceScope } from "../shell/ContextMenu/CoreMenuPresenter";
-import { LibraryRefresh } from "./Library/LibraryRefresh";
 import { LibraryTileView } from "./Library/LibraryTileView";
 import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
@@ -161,7 +160,7 @@ export class UtilityListModel {
         this.rows = new UtilityRowView(this, session, space, downloads, menus);
         this.tiles = new LibraryTileView(this, session, space, downloads, menus);
         this.answers = new UtilityAnswerView(this);
-        this.preview = new CoreAnswer<UtilityList>(session, () => this.question(), null, LibraryRefresh.shared);
+        this.preview = new CoreAnswer<UtilityList>(session, () => this.question(), null, presentation.refreshScope);
         $effect(() => () => {
             this.attached = false;
         });

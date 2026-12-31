@@ -59,9 +59,7 @@ export abstract class AuxiliaryWindowActions extends WindowPageActions {
 
     // #region Actions - Browser Window Tools and Lists
 
-    public findNextInPage(_action: Actions.FindNextInPage): void {}
-
-    public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}
+    public findAgainInPage(_action: Actions.FindAgainInPage): void {}
 
     public presentFindInPage(_action: Actions.PresentFindInPage): void {}
 
@@ -78,8 +76,6 @@ export abstract class AuxiliaryWindowActions extends WindowPageActions {
     public startElementBlocking(_action: Actions.StartElementBlocking): void {}
 
     public setLibraryView(_action: Actions.SetLibraryView): void {}
-
-    public presentUtility(_action: Actions.PresentUtility): void {}
 
     public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
 

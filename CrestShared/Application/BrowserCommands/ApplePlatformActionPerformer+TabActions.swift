@@ -36,12 +36,8 @@ extension ApplePlatformActionPerformer {
         value.pageID.flatMap { page($0) }?.presentFind()
     }
 
-    func findNextInPage(_ value: FindNextInPage) {
-        value.pageID.flatMap { page($0) }?.findAgain(.forward)
-    }
-
-    func findPreviousInPage(_ value: FindPreviousInPage) {
-        value.pageID.flatMap { page($0) }?.findAgain(.backward)
+    func findAgainInPage(_ value: FindAgainInPage) {
+        page(value.pageID)?.findAgain(value.backwards ? .backward : .forward)
     }
 
     func toggleTranslationToolbar(_ value: ToggleTranslationToolbar) {

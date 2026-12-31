@@ -12,6 +12,7 @@ import {
     type WindowChanged,
     type WindowClosed,
 } from "@crest/contracts";
+import type { CoreState } from "@crest/core-client";
 
 // #region Types
 
@@ -24,33 +25,51 @@ type LibraryQuestion = UtilityList | LibraryFilterOptions;
  * next question waits until the presenter has received the new draft.
  */
 export class LibraryRefresh extends ChangeResponder<LibraryQuestion, boolean | null> {
-    // #region Static Variables
+    // #region Constructors
 
-    public static readonly shared = new LibraryRefresh();
+    public constructor(private readonly state: CoreState) {
+        super();
+    }
 
     // #endregion
 
     // #region Actions - Sources
 
+    private readsRows(question: LibraryQuestion): boolean {
+        return !("field" in question) || question.field.suggestsHosts;
+    }
+
     public override archiveChanged(change: ArchiveChanged, question: LibraryQuestion): boolean {
         return (
             question.surface.readsArchive &&
+            this.readsRows(question) &&
             change.workspaceId === question.workspaceId &&
             change.spaceId === question.spaceId
         );
     }
 
     public override historyChanged(change: HistoryChanged, question: LibraryQuestion): boolean {
-        // Visits can belong to another Space sharing this history.
-        return question.surface.readsHistory && change.workspaceId === question.workspaceId;
+        const { workspaceId, spaceId } = question;
+        if (!question.surface.readsHistory || !this.readsRows(question) || change.workspaceId !== workspaceId)
+            return false;
+        return (
+            change.spaceId === spaceId ||
+            (this.state.spaceGroup(workspaceId, spaceId)?.members.some((member) => member.spaceId === change.spaceId) ??
+                false)
+        );
     }
 
     public override downloadUpdated(change: DownloadUpdated, question: LibraryQuestion): boolean {
-        return change.refreshesLibrary && question.surface.readsDownloads;
+        return (
+            change.refreshesLibrary &&
+            question.surface.readsDownloads &&
+            this.readsRows(question) &&
+            change.row.download.profileId === this.state.space(question.workspaceId, question.spaceId)?.profileId
+        );
     }
 
     public override downloadsRemoved(_change: DownloadsRemoved, question: LibraryQuestion): boolean {
-        return question.surface.readsDownloads;
+        return question.surface.readsDownloads && this.readsRows(question);
     }
 
     // #endregion

@@ -207,6 +207,10 @@ final class BrowserChromeState {
 
     /// Utility shortcuts preserve the docked preference and toggle a floating sidebar when hidden.
     func setLibraryView(_ view: SetLibraryView) {
+        if view.revealsSidebar {
+            presentUtility(view.surface)
+            return
+        }
         let floating = columnVisibility == .detailOnly && !view.surface.gathersLists
         if view.isOpen {
             if floating { isFloatingSidebarPresented = true }

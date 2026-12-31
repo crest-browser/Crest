@@ -19,7 +19,6 @@ import type { Session } from "../../Session";
 import type { UtilityListModel } from "../UtilityListModel.svelte";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 import { LibraryCalendarModel } from "./LibraryCalendarModel.svelte";
-import { LibraryRefresh } from "./LibraryRefresh";
 
 // #region Types
 
@@ -149,7 +148,7 @@ export class LibraryFiltersModel {
             session,
             () => this.question(),
             null,
-            LibraryRefresh.shared,
+            presentation.refreshScope,
         );
     }
 

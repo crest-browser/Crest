@@ -154,10 +154,6 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         chrome.setLibraryView(value)
     }
 
-    func presentUtility(_ value: PresentUtility) {
-        chrome.presentUtility(value.surface)
-    }
-
     func showSpaceForShortcut(_ value: ShowSpaceForShortcut) {
         chrome.requestSpaceShortcutSidebar()
     }

@@ -164,6 +164,22 @@
       "id": "blocking-sites-shared-search",
       "category": "internal",
       "message": "Share site search and actions in Ad Blocking settings across platforms."
+    },
+    {
+      "id": "library-refresh-loaded-rows",
+      "category": "improved",
+      "message": "Long Library lists refresh in fewer steps while keeping your place."
+    },
+    {
+      "id": "password-inventory-changes",
+      "category": "fixed",
+      "message": "Password searches keep working while pages load, and saved changes appear across windows.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-find-library-actions",
+      "category": "internal",
+      "message": "Share Find direction and Library opening actions across platforms."
     }
   ]
 }

@@ -21,7 +21,7 @@ public sealed class UtilityListTests {
 
     [Fact]
     public void PagingPreservesTiesAndReviewsAllMatchesOnlyOnceUntilTheVisitChanges() {
-        var visits = Enumerable.Range(0, 510).Select(i => Visit($"page{i}", Now)).ToArray();
+        var visits = Enumerable.Range(0, 1010).Select(i => Visit($"page{i}", Now)).ToArray();
         var (app, workspace, space) = Seeded(DevicePlatform.Windows, [], visits);
         using var lifetime = app;
         var first = Sections(Read(app, workspace, space, UtilitySurface.History));
@@ -37,7 +37,13 @@ public sealed class UtilityListTests {
         Assert.Equal(visits.Select(v => v.Id), rows.Select(r => r.Id));
         var same = next with { Page = null };
         Assert.Equal(first.Next, Sections(app.Query(same)).Next);
-        Assert.True(Sections(app.Query(same with { Now = Now.AddSeconds(1) })).Next!.Page!.IsRestoring);
+        var refresh = Sections(app.Query(same with { Now = Now.AddSeconds(1) }));
+        Assert.True(first.FitsPreview);
+        Assert.False(refresh.FitsPreview);
+        Assert.True(refresh.Next!.Page!.IsRestoring);
+        Assert.InRange(refresh.Next.Page.Offset, next.Page!.Offset + 1, visits.Length - 1);
+        Assert.Equal(rows.Select(row => row.Id), refresh.Sections.Concat(Sections(app.Query(refresh.Next)).Sections)
+            .SelectMany(section => section.Rows).Select(row => row.Id));
         var clear = Confirm(app, first).Clear;
         Assert.Empty(app.Send(clear with { ReviewId = Guid.NewGuid() }));
         var profile = app.Device.Workspace(workspace).Current.KnownSpace(space).ProfileId;

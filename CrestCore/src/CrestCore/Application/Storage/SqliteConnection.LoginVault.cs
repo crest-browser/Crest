@@ -8,6 +8,12 @@ internal sealed partial class SqliteConnection {
 
     #endregion
 
+    #region Variables
+
+    internal bool WroteVaultRows { get; private set; }
+
+    #endregion
+
     #region Actions - Vault schema
 
     internal bool IsEmptyVaultFile() => Query("SELECT 1 FROM sqlite_master LIMIT 1", statement => {
@@ -113,19 +119,25 @@ internal sealed partial class SqliteConnection {
     internal void AddLogin(LoginVaultRevision version, byte[] envelope) =>
         AddVaultRow(version, LoginVaultRecordKind.WebLogin, envelope);
 
-    internal void AddVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) =>
+    internal void AddVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) {
         Insert("INSERT INTO vault_record (owner, revision, kind, schema_version, envelope, id) VALUES (?, ?, ?, ?, ?, ?)",
             statement => BindVaultRow(statement, version, kind, envelope));
+        WroteVaultRows = true;
+    }
 
     internal void ReplaceLogin(LoginVaultRevision version, byte[] envelope) =>
         ReplaceVaultRow(version, LoginVaultRecordKind.WebLogin, envelope);
 
-    internal void ReplaceVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) =>
+    internal void ReplaceVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) {
         Insert("UPDATE vault_record SET owner = ?, revision = ?, kind = ?, schema_version = ?, envelope = ? WHERE id = ?",
             statement => BindVaultRow(statement, version, kind, envelope));
+        WroteVaultRows = true;
+    }
 
-    internal void RemoveLogin(Guid id) =>
+    internal void RemoveLogin(Guid id) {
         Insert("DELETE FROM vault_record WHERE id = ?", statement => Bind(statement, 1, Spelling(id)));
+        WroteVaultRows = true;
+    }
 
     internal void RemoveVaultOwner(Guid owner) =>
         Insert("DELETE FROM vault_record WHERE owner = ?", statement => Bind(statement, 1, Spelling(owner)));

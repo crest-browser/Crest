@@ -5,6 +5,7 @@ import Foundation
 struct BrowserUtilityListAnswer: Sendable {
     // MARK: - Variables
 
+    private(set) var fitsPreview = true
     var review: LibraryClearOffer?
     var next: UtilityList?
     private(set) var sections: [BrowserUtilityListSection]
@@ -25,6 +26,7 @@ struct BrowserUtilityListAnswer: Sendable {
             self.empty = empty
             refreshesAt = empty.refreshesAt
         case .utilityListSections(let listed):
+            fitsPreview = listed.fitsPreview
             review = listed.review
             next = listed.next
             sections = listed.sections.map(BrowserUtilityListSection.init)
@@ -77,6 +79,7 @@ struct BrowserUtilityListAnswer: Sendable {
     }
 
     mutating func append(_ page: Self) {
+        fitsPreview = false
         next = page.next
         if let first = page.sections.first, first.id == sections.last?.id {
             sections[sections.count - 1].append(first)

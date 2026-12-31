@@ -135,11 +135,6 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         }
     }
 
-    func presentUtility(_ value: PresentUtility) {
-        guard let content else { return }
-        content.presentation.presentList(value.surface, in: content)
-    }
-
     func hideCompactToolbar(_ value: HideCompactToolbar) {
         content?.navigation.hideCompactToolbar()
     }

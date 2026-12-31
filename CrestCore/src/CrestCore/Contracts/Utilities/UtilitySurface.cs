@@ -220,7 +220,7 @@ public sealed class UtilitySurface {
         turn.Request(new SetLibraryView(this, IsOpen: Command.Turns is not { } button || turn.Place.IsOn(button) != true));
 
     /// Asks the platform to open this surface on its own.
-    internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));
+    internal void Present(CommandTurn turn) => turn.Request(new SetLibraryView(this, IsOpen: true, RevealsSidebar: true));
 
     #endregion
 }
