@@ -597,6 +597,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public protectedMediaOffered(): void {}
     /** The window hears this through `CoreState.subscribe` and posts a notice for its shown page. */
     public protectedMediaUnplayable(): void {}
+    public quitConfirmationAsked(): void {}
     public quitWithDownloadsAsked(): void {}
     /** The Mac opens What's New on crestbrowser.com; Windows has no release page yet. */
     public releaseNotesDue(): void {}
@@ -610,7 +611,10 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public syncRecordsSkipped(): void {}
     public syncStagingFailed(): void {}
     public tabCopied(): void {}
+    // Windows and Linux release and reopen their engine pages inside the core.
+    public tabPageLoadRequested(): void {}
     public tabPagePutAway(): void {}
+    public tabPagesUnloadRequested(): void {}
     /** Windows never hears it: its core releases closed tabs' pages itself. */
     public tabPagesDismissed(): void {}
     public tabSavedImageChanged(): void {}

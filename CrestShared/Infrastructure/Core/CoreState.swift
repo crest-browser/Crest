@@ -208,6 +208,12 @@ final class CoreState {
         set { publish(newValue, into: \.shortcutsStorage, as: \.shortcuts) }
     }
     @ObservationIgnored private var shortcutsStorage: [BrowserCommand: ShortcutBinding] = [:]
+    /// The keys a window's sidebar selection answers before its commands.
+    var sidebarShortcuts: [SidebarShortcut] {
+        get { observed(\.sidebarShortcutsStorage, as: \.sidebarShortcuts) }
+        set { publish(newValue, into: \.sidebarShortcutsStorage, as: \.sidebarShortcuts) }
+    }
+    @ObservationIgnored private var sidebarShortcutsStorage: [SidebarShortcut] = []
     /// The numbered commands' bindings, one for all the numbers of each target.
     var numberedShortcuts: [NumberedShortcuts] {
         get { observed(\.numberedShortcutsStorage, as: \.numberedShortcuts) }

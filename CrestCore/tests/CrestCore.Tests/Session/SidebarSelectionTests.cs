@@ -37,6 +37,22 @@ public sealed class SidebarSelectionTests : IDisposable {
     #region Tests
 
     [Fact]
+    public void ASelectionExtendedToTheLeftEdgeFollowsTheReadingDirection() {
+        var rows = Rows([First], [Second], [Third], [Fourth]);
+        var marked = Stepped(rows, Second, null, new PickRow(Second, Toggles: false, Extends: false));
+        var keys = new KeyCombination(ShortcutSpecialKey.LeftArrow.Name, true, ShortcutModifiers.Command | ShortcutModifiers.Shift);
+
+        SidebarSelection ExtendedAfter(Intent intent) {
+            var bindings = Assert.Single(device.Send(intent).OfType<ShortcutsChanged>());
+            var action = Assert.Single(bindings.Sidebar, binding => binding.Keys == keys).Action;
+            return Stepped(rows, Second, marked, Assert.IsType<MoveSidebarFocus>(action).Step);
+        }
+
+        Assert.Equal([First, Second], ExtendedAfter(new AdoptShortcuts(null)).Picked);
+        Assert.Equal([Second, Third, Fourth], ExtendedAfter(new ReportLayoutDirection(InterfaceLayoutDirection.RightToLeft)).Picked);
+    }
+
+    [Fact]
     public void ARangeDoesNotBringBackPartOfASplitThatChanged() {
         var before = Stepped(Rows([First], [Second], [Third], [Fourth]), null, null,
             new PickRow(First, Toggles: true, Extends: false), new PickRow(Third, Toggles: true, Extends: false),

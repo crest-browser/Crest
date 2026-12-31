@@ -1,3 +1,5 @@
+import { AnswerQuitConfirmation, type QuitConfirmationAsked } from "@crest/contracts";
+
 import { QuestionDetail } from "../questions/QuestionDetail";
 import { QuitButton } from "./QuitButton";
 import { QuitQuestion } from "./QuitQuestion";
@@ -13,8 +15,6 @@ import QuitSuppression from "./QuitSuppression.svelte";
 export class QuitConfirmation extends QuitQuestion {
     // #region Variables
 
-    private readonly questions: QuitQuestions;
-
     public readonly title = "Quit Crest?";
     public readonly warns = false;
     public readonly elementId = "crest-quit-confirmation";
@@ -28,9 +28,8 @@ export class QuitConfirmation extends QuitQuestion {
 
     // #region Constructors
 
-    public constructor(questions: QuitQuestions) {
-        super();
-        this.questions = questions;
+    public constructor(questions: QuitQuestions, asked: QuitConfirmationAsked) {
+        super(questions, asked.promptId);
         this.buttons = [new QuitButton(this, "Cancel", false, false), new QuitButton(this, "Quit", true, true)];
         this.fields = QuestionDetail.of(QuitSuppression, { confirmation: this });
     }
@@ -40,7 +39,10 @@ export class QuitConfirmation extends QuitQuestion {
     // #region Actions - Answering
 
     public answer(quits: boolean): void {
-        this.questions.confirmed(this, quits, quits && this.stopsAsking);
+        void this.questions.answer(
+            this,
+            AnswerQuitConfirmation({ promptId: this.promptId, quits, stopsAsking: this.stopsAsking }),
+        );
     }
 
     // #endregion

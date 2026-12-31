@@ -1,9 +1,11 @@
 import type * as Actions from "@crest/contracts";
 import {
+    BrowserCommand,
     messageOfRejection,
     type PlatformActionPerformer,
     SettingsDestination,
     SettingsSpaceTab,
+    SiteControlLabel,
 } from "@crest/contracts";
 
 import type { Downloads } from "../Downloads.svelte";
@@ -33,8 +35,7 @@ import type { PageDocuments } from "./PageDocuments";
 import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
-import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
-import type { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
+import type { SiteControlsPopover } from "./SiteControl/SiteControlsPopover.svelte";
 import { StandardMenuWork } from "./StandardMenuWork";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -65,7 +66,7 @@ export interface WindowParts {
     readonly clipboard: WindowClipboard;
     readonly clearUndo: ClearUndo;
     readonly files: LocalDocuments;
-    readonly siteControls: SiteControlsRequests;
+    readonly siteControls: SiteControlsPopover;
     readonly cosmetics: PageCosmetics;
     readonly reader: WindowReaderMode;
     readonly editing: WindowEditing;
@@ -169,10 +170,16 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.utilities.toggleLibrary();
     }
 
-    /** The address field opens these two from its own buttons, so no command of the window's asks for them. */
-    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+    public presentSiteControls(action: Actions.PresentSiteControls): void {
+        this.parts.siteControls.present(action.pageId);
+    }
 
-    public presentExtensions(_action: Actions.PresentExtensions): void {}
+    public presentExtensions(action: Actions.PresentExtensions): void {
+        this.parts.siteControls.present(action.pageId, {
+            button: BrowserCommand.listExtensions,
+            destination: SiteControlLabel.extensions,
+        });
+    }
 
     public toggleUtility(action: Actions.ToggleUtility): void {
         this.parts.utilities.toggle(action.surface);
@@ -361,9 +368,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public showPageQrCode(action: Actions.ShowPageQrCode): void {
-        const page = this.session.core.state.pages.get(action.pageId);
-        const target = page && AcceptedSiteAction.targetFor(page);
-        if (target) this.parts.siteControls.showQrCode(target, action.link);
+        this.parts.siteControls.present(action.pageId, { link: action.link });
     }
 
     public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {
@@ -387,14 +392,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public returnHostTabToSavedAddress(action: Actions.ReturnHostTabToSavedAddress): void {
-        this.neverOffered(action);
-    }
-
-    public unloadHostTabs(action: Actions.UnloadHostTabs): void {
-        this.parts.pages.unload(action.tabIds);
-    }
-
-    public loadHostTab(action: Actions.LoadHostTab): void {
         this.neverOffered(action);
     }
 
@@ -428,7 +425,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
      * platform has one, as the Mac's new Space opens there.
      */
     public beginSpaceRename(action: Actions.BeginSpaceRename): void {
-        if (!this.editInSpaceManager(action.spaceId, true)) this.parts.settings.renameSpace(action.spaceId);
+        if (!this.editInSpaceManager(action.spaceId, true)) {
+            this.parts.settings.renameSpace(action.spaceId, action.opensAppearance);
+        }
     }
 
     /**
@@ -522,15 +521,19 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
     }
 
-    /** The window already shows the tab the core restored, whose page loads as any shown one does. */
-    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
+    /** RestoreSyncedTabs shows the tab and the core opens its page on this platform. */
+    public showRestoredTab(action: Actions.ShowRestoredTab): void {
+        this.neverOffered(action);
+    }
 
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {
         this.parts.sidebar.revealForSpaceShortcut();
     }
 
-    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
-    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
+    /** Only a sidebar menu surface that picks by tapping asks for this. */
+    public beginSidebarPicking(action: Actions.BeginSidebarPicking): void {
+        this.neverOffered(action);
+    }
 
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
         this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);

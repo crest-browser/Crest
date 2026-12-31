@@ -20,6 +20,10 @@ extension PrepareToCloseWindows: CloseRequest {
     var quits: Bool { false }
 }
 
+extension ConfirmQuit: CloseRequest {
+    var quits: Bool { false }
+}
+
 extension PrepareToQuit: CloseRequest {
     var quits: Bool { true }
 }

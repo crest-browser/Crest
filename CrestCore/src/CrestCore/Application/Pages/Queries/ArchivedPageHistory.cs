@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 public sealed record ArchivedPageHistory(Guid PageId) : Query<PageHistoryArchive> {
     #region Actions - Answering
 
-    internal override PageHistoryArchive Answer(CrestApp app) => new(app.Pages.ArchivedHistory(PageId));
+    internal override PageHistoryArchive Answer(CrestApp app) => app.Pages.ArchivedHistory(PageId);
 
     #endregion
 }

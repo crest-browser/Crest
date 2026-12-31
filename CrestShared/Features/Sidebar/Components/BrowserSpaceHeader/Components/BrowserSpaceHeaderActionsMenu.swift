@@ -54,7 +54,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
         CoreMenu(browser: browser, assignment: tabActions.assignment, surface: surface, follow: follow) { context in
             SpaceHeaderMenu(
                 workspaceID: browser.family.workspaceID, spaceID: tabActions.assignment.spaceID, context: context,
-                tidyIsReady: TabTidying.shared.isReady, canTidy: tabActions.canTidy, surface: surface)
+                tidyIsReady: TabTidying.shared.isReady, surface: surface)
         } face: {
             label
         }

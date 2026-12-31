@@ -191,10 +191,6 @@ final class BrowserPagePool:
     /// Every tab whose page some window over the workspace presents now.
     var presentedTabIDsAcrossWindows: Set<UUID> { runtimeStore.presentedTabIDs }
 
-    func isPresentedElsewhere(_ tabID: UUID) -> Bool {
-        runtimeStore.isPresented(tabID, outside: windowID)
-    }
-
     func bindNativeWindow(_ window: NSWindow?) {
         presentationWindow = window
     }
@@ -249,9 +245,8 @@ final class BrowserPagePool:
         }
         guard let runtime = source.tabRuntimes[tab.id] else {
             if let url = tab.url {
-                let history = source.host.tabState.history(for: assignment, expecting: url)
-                let state = source.host.archivedInteractionState(for: assignment, expecting: url)
-                host.tabState.prepareCopy(state, url: url, history: history, for: assignment)
+                let kept = source.host.tabState.envelope(for: assignment, expecting: url)
+                host.tabState.prepareCopy(kept?.restorableState, url: url, history: kept?.history, for: assignment)
             }
             source.host.discardArchivedTabState(matching: assignment)
             source.runtimeStore.removePresentation(of: tab.id)
@@ -414,7 +409,9 @@ final class BrowserPagePool:
     /// Presents what the window shows: the tab it shows and the cards beside
     /// it, each on the page the core opens for it.
     func select(at time: Date = .now) {
-        startInitialNavigations(presentCards(tab: browser.shownTab, space: browser.shownSpace, at: time))
+        for card in presentCards(tab: browser.shownTab, space: browser.shownSpace, at: time) {
+            card.start()
+        }
         reconcileCredentialAccess()
     }
 
@@ -424,7 +421,7 @@ final class BrowserPagePool:
         tab: TabStateModel?,
         space: SpaceModel?,
         at time: Date
-    ) -> [(tab: BrowserPageTab, page: BrowserPage)] {
+    ) -> [BrowserTabOpening] {
         let interval = Self.lifecycleSignposter.beginInterval("Select Browser Page")
         defer {
             Self.lifecycleSignposter.endInterval("Select Browser Page", interval)
@@ -449,41 +446,14 @@ final class BrowserPagePool:
         // A card the core refuses a page, such as one in a locked Space,
         // presents without one.
         let images = browser.core.state.favicons
-        let memberPages = members.filter { $0.nativeContent == nil }.compactMap { member in
-            let pageTab = BrowserPageTab(member, images: images)
-            return page(for: pageTab, space: space).map { (tab: pageTab, page: $0) }
-        }
+        let memberPages = members.compactMap { page(for: BrowserPageTab($0, images: images), in: space) }
         activate(tab.id, presenting: members.map(\.id))
         return memberPages
-    }
-
-    private func startInitialNavigations(
-        _ cards: [(tab: BrowserPageTab, page: BrowserPage)]
-    ) {
-        for card in cards {
-            loadInitialURL(for: card.tab, into: card.page)
-        }
     }
 
     /// The live page of tab `tabID`, if it has one.
     func residentPage(ofTab tabID: UUID) -> BrowserPage? {
         tabRuntimes[tabID]?.page
-    }
-
-    /// The live page of `tab` in `space` for an agent the person allowed: the
-    /// tab's resident page, or one made and loaded at the tab's address
-    /// without this window showing it. Nil when the core refuses the tab a
-    /// page.
-    func agentPage(for tab: TabStateModel, in space: SpaceModel) -> BrowserPage? {
-        let pageTab = BrowserPageTab(tab, images: browser.core.state.favicons)
-        guard let page = page(for: pageTab, space: space) else { return nil }
-        loadInitialURL(for: pageTab, into: page)
-        reconcileCredentialAccess()
-        return page
-    }
-
-    func loadPage(for tab: TabStateModel, in space: SpaceModel) {
-        _ = agentPage(for: tab, in: space)
     }
 
     /// Opens the link a person followed with a modifier in page `opener` as a
@@ -494,24 +464,8 @@ final class BrowserPagePool:
         selecting: Bool,
         opener: UUID
     ) {
-        guard let url = request.url,
-            let registration = openModifiedLink(url, spaceID, selecting),
-            let page = page(
-                for: BrowserPageTab(registration.tab, images: browser.core.state.favicons), space: registration.space,
-                opener: opener)
-        else {
-            return
-        }
-        page.load(request)
-        if selecting { select() }
-        reconcileCredentialAccess()
-    }
-
-    /// The cards `tab` brings on screen: the ones the core shows beside it in
-    /// this window, or the tab alone when the window shows it in none.
-    func presentedMembers(for tab: TabStateModel, in space: SpaceModel) -> [TabStateModel] {
-        let members = browser.cards(in: space)
-        return members.contains { $0.id == tab.id } ? members : [tab]
+        guard let url = request.url, let registration = openModifiedLink(url, spaceID, selecting) else { return }
+        loadOpenedLink(registration, request: request, selecting: selecting, opener: opener)
     }
 
     /// Whether every card the window shows is one of Crest's own pages,
@@ -591,13 +545,6 @@ final class BrowserPagePool:
     @discardableResult
     func navigate(to input: String) -> Bool {
         activePage?.corePage.navigate(to: input) ?? false
-    }
-
-    /// Asks the core to load `url`, an address Crest already holds, in the
-    /// page the window shows. False when there is none or a rule refused it.
-    @discardableResult
-    func load(_ url: URL) -> Bool {
-        activePage?.corePage.load(url) ?? false
     }
 
     /// The cards a visited-link restyle applies to.
@@ -937,32 +884,8 @@ final class BrowserPagePool:
         if shows { activate(tab.id) }
     }
 
-    /// The tab's resident page, or a new one the core opened for it, on
-    /// `opener`'s engine when another page opened the tab; nil when the core
-    /// refuses the tab a page.
-    private func page(for tab: BrowserPageTab, space: SpaceModel, opener: UUID? = nil) -> BrowserPage? {
-        if let existingPage = tabRuntimes[tab.id]?.page {
-            if host.serves(existingPage, tabID: tab.id, spaceID: space.id, profileID: space.profileID) {
-                let page = existingPage
-                page.setCredentialAccessEnabled(
-                    space.settings.credentialPreferences.isEnabled
-                )
-                page.updateNavigationContext(tab: tab)
-                return page
-            }
-            // The tab moved to another Space, so the state archived under its old
-            // profile describes a runtime it no longer belongs to.
-            host.releaseMismatchedPage(of: tab.id)
-        }
-        // A tab's page opens with the history its archive kept, on the engine
-        // of the entry that history shows; a page another page opened keeps
-        // its opener's engine instead.
-        if opener == nil {
-            host.restoreTabHistory(
-                for: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID),
-                expecting: tab.url, in: browser)
-        }
-        guard let page = makePage(space: space, tabID: tab.id, opener: opener) else { return nil }
+    func installPage(_ opened: Engines.OpenedPage, for tab: BrowserPageTab, in space: SpaceModel) -> BrowserPage? {
+        guard let page = makePage(space: space, tabID: tab.id, opened: opened) else { return nil }
         page.updateNavigationContext(tab: tab)
         retainResidentPage(page, for: tab.id)
         residencyRevision &+= 1
@@ -1037,29 +960,6 @@ final class BrowserPagePool:
         } else {
             runtimeStore.install(BrowserTabRuntime(page: page), for: tabID, from: self)
         }
-    }
-
-    private func loadInitialURL(for tab: BrowserPageTab, into page: BrowserPage) {
-        // WebKit owns an adopted popup's first navigation. Loading it here would
-        // replace the document `window.open()` handed to the opener.
-        guard !page.isAwaitingPopupNavigation else { return }
-        // A page its engine shows something in, or that is already heading
-        // somewhere, has had its first navigation.
-        guard page.pageEngine.currentURL == nil, page.navigationReporter?.pendingURL == nil,
-            page.live.pendingURL == nil, let url = tab.url
-        else { return }
-        let interval = Self.lifecycleSignposter.beginInterval("Start Initial Navigation")
-        // The adapter restores its own navigation state instead of a plain load.
-        // Missing or incompatible archives fall back to the tab's current URL.
-        if let state = host.archivedInteractionState(
-            for: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: page.spaceID, profileID: page.profileID),
-            expecting: url
-        ), page.restoreInteractionState(state, expecting: url) {
-            Self.lifecycleSignposter.endInterval("Start Initial Navigation", interval)
-            return
-        }
-        page.corePage.load(url)
-        Self.lifecycleSignposter.endInterval("Start Initial Navigation", interval)
     }
 
     /// Presents what the window shows, answering whether the tab it shows

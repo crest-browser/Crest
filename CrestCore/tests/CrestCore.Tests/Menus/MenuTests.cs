@@ -1026,6 +1026,19 @@ public sealed class MenuTests {
         Assert.Equal(shown, fixture.Device.Authority.Current.Space(fixture.Space));
     }
 
+    /// A Space or Sub-Space made from a menu opens one editor on the
+    /// Space that was just made, never another for its parent.
+    [Fact]
+    public void ANewSpaceAsksOnceToNameTheSpaceItMade() {
+        foreach (var choice in new[] { SpaceMenuAction.NewSpace, SpaceMenuAction.NewSubSpace }) {
+            using var fixture = MenuFixture.Build();
+            var before = fixture.Device.Authority.Current.Spaces.Select(space => space.Id).ToHashSet();
+            var changes = fixture.Choose(new SpaceMenuChoice(fixture.Workspace, fixture.Space, choice));
+            var added = Assert.Single(fixture.Device.Authority.Current.Spaces, space => !before.Contains(space.Id));
+            Assert.Equal(new BeginSpaceRename(added.Id, OpensAppearance: true), Assert.Single(PlatformActionsIn(changes)));
+        }
+    }
+
     /// The bar over the picks holds its five buttons whatever is picked. All
     /// are off, and do nothing when sent, while nothing is picked and once the
     /// Space locks. A saved folder alone leaves nothing to save, and still
@@ -1097,14 +1110,17 @@ public sealed class MenuTests {
             PageSnapshot.Blank with { Url = "https://pinned.example/" });
 
         var unload = SelectionRow(fixture, [fixture.Shown, fixture.Pinned], [], SelectionMenuAction.Unload);
-        Assert.Empty(PlatformActionsIn(fixture.Choose(unload, 3)));
+        var waiting = fixture.Choose(unload, 3);
+        Assert.Empty(waiting.OfType<TabPagesUnloadRequested>());
+        Assert.Empty(PlatformActionsIn(waiting));
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
 
         var agreed = fixture.Device.Report(new BeforeUnloadAnswered(page, Proceeds: true));
         Assert.Equal(fixture.Pinned, Assert.Single(agreed.OfType<TabPagePutAway>()).TabId);
-        var asked = PlatformActionsIn(agreed);
-        Assert.Equal([fixture.Shown], Assert.Single(asked.OfType<UnloadHostTabs>()).TabIds);
-        Assert.Equal(new ClearSidebarSelection(fixture.Space, 3), asked[^1]);
+        var release = Assert.Single(agreed.OfType<TabPagesUnloadRequested>());
+        Assert.Equal(fixture.Window, release.WindowId);
+        Assert.Equal([fixture.Shown], release.TabIds);
+        Assert.Equal(new ClearSidebarSelection(fixture.Space, 3), Assert.Single(PlatformActionsIn(agreed)));
     }
 
     /// A folder that took another tab while its pages were asked keeps that
@@ -1212,6 +1228,22 @@ public sealed class MenuTests {
 
         fixture.Choose(right.Choice);
         Assert.Equal([fixture.OtherSpace, fixture.Space], fixture.Device.Authority.Current.Spaces.Select(space => space.Id));
+    }
+
+    /// A Peek may move to another profile only when that was the one offered.
+    [Fact]
+    public void APeekCannotMoveToASpaceThatChangedProfilesSinceTheMenuOpened() {
+        using var fixture = MenuFixture.Build();
+        var menu = new PeekDestinationMenu(fixture.Workspace);
+        PeekDestinationChoice Destination() => Assert.Single(
+            Choosable(fixture.Answer(menu).Rows).Select(row => row.Choice).OfType<PeekDestinationChoice>(),
+            choice => choice.SpaceId == fixture.OtherSpace);
+
+        var before = Destination();
+        fixture.Device.Send(new JoinSpace(fixture.Workspace, fixture.OtherSpace, fixture.Space));
+
+        Assert.Empty(PlatformActionsIn(fixture.Choose(before)));
+        Assert.Equal([new PromotePeekToSpace(fixture.OtherSpace)], PlatformActionsIn(fixture.Choose(Destination())));
     }
 
     /// A page's context menu holds Crest's rows as the Mac places them around
@@ -1338,7 +1370,8 @@ public sealed class MenuTests {
         Assert.False(off.IsChecked);
         fixture.Choose(off.Choice);
 
-        Assert.True(fixture.Device.Query(new AppPreferencesOf(fixture.Workspace)).ChecksSpelling);
+        var authority = fixture.Device.Authority;
+        Assert.True(authority.Preferences(authority.Current).ChecksSpelling);
         Assert.True(Spelling().IsChecked);
         Assert.DoesNotContain(fixture.Device.Query(query with { CanCheckSpelling = false }).Trailing,
             row => row is MenuSubmenuRow);

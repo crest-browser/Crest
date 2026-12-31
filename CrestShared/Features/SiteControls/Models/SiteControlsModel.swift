@@ -287,11 +287,6 @@ final class SiteControlsModel {
 
     // MARK: - Actions - Menus
 
-    /// The Space the row `choice` opens the page in, or nil when it opens none.
-    func space(of choice: MenuChoice) -> SpaceModel? {
-        choice.destinationSpaceID.flatMap(platform.space(_:))
-    }
-
     /// Runs the row `choice` of one of the core's menus. A row that leads to
     /// another Space puts Site Controls away first, and one that edits the row
     /// on top opens the editor at its slot.

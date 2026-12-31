@@ -27,6 +27,14 @@ extension BrowserStore {
         return requested
     }
 
+    /// Asks the core to show a saved or pinned tab at its saved address,
+    /// for the row's original Space and profile.
+    func showSavedAddress(_ tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) {
+        let choice = SavedAddressChoice(
+            workspaceID: family.workspaceID, spaceID: assignment.spaceID, profileID: assignment.profileID, tabID: tabID)
+        choose(.savedAddressChoice(choice), matching: assignment)
+    }
+
     /// Runs the menu bar's row `choice` where `context` says: in this window,
     /// or where no browser window has the keyboard.
     func choose(_ choice: MenuChoice, in context: CommandContext) {

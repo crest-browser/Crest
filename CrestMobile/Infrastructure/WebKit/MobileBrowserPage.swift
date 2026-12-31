@@ -670,55 +670,19 @@ final class MobileBrowserPage: NSObject {
     }
 
     func pdfData() async throws -> Data {
-        guard webView.url != nil else { throw BrowserPageExportError.pageUnavailable }
-        return try await enginePage.export(.pdf)
+        try await enginePage.export(.pdf)
     }
 
-    func exportPDF(to destination: DownloadDestination) {
+    func save(_ document: BrowserPageExport, named filename: String) {
         guard webView.url != nil else { return }
-        let suggestedFilename = live.suggestedFilename(pathExtension: "pdf")
         Task { [weak self] in
             guard let self else { return }
             do {
-                let data = try await pdfData()
-                try await dialogPresenter.exportDocument(
-                    data,
-                    filename: suggestedFilename,
-                    to: destination
-                )
+                guard webView.url != nil else { throw BrowserPageExportError.pageUnavailable }
+                let data = try await document.data(self)
+                try await dialogPresenter.exportDocument(data, filename: filename, to: .files)
             } catch {
-                dialogPresenter.presentError(
-                    title: "The page couldn’t be exported.",
-                    message: error.localizedDescription
-                )
-            }
-        }
-    }
-
-    /// The page's document and resources, in the archive WebKit keeps.
-    func webArchiveData() async throws -> Data {
-        guard webView.url != nil else { throw BrowserPageExportError.pageUnavailable }
-        return try await enginePage.export(BrowserPageArchiveFormat.webArchive.exportFormat)
-    }
-
-    func exportWebArchive(to destination: DownloadDestination) {
-        guard webView.url != nil else { return }
-        let suggestedFilename = live.suggestedFilename(
-            pathExtension: BrowserPageArchiveFormat.webArchive.pathExtension)
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let data = try await webArchiveData()
-                try await dialogPresenter.exportDocument(
-                    data,
-                    filename: suggestedFilename,
-                    to: destination
-                )
-            } catch {
-                dialogPresenter.presentError(
-                    title: "The page couldn’t be saved as a web archive.",
-                    message: error.localizedDescription
-                )
+                dialogPresenter.presentError(title: document.failure, message: error.localizedDescription)
             }
         }
     }

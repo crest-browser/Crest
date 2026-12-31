@@ -11,6 +11,16 @@ protocol ApplePlatformActionPerformer: AnyObject, PlatformActionPerformer {
 
     var browser: BrowserStore { get }
     var pages: Pages { get }
+    var shownPage: BrowserPlatformPage? { get }
+
+    /// The native parts of the shared page actions. A platform can replace
+    /// just one of the defaults without replacing how a command reaches it.
+    func focusUtilitySearch() -> Bool
+    func presentReturnedTab()
+    func selectRestoredTab(_ tabID: UUID)
+    func reloadShownTab()
+    func presentSiteControls(_ destination: SiteControlsPage?, for page: BrowserPlatformPage)
+    func chooseLocalDocuments(in assignment: BrowserSpaceRuntimeAssignment, format: BrowserPageArchiveFormat)
 
     /// The loaded page the core calls `id`, while the place shows it.
     func page(_ id: UUID) -> BrowserPlatformPage?
@@ -44,6 +54,10 @@ extension ApplePlatformActionPerformer {
 // MARK: - Actions - Pages
 
 extension ApplePlatformActionPerformer {
+    func page(_ id: UUID) -> BrowserPlatformPage? {
+        pages.host.livePages.first { $0.corePage.id == id }
+    }
+
     func reloadHostPage(_ value: ReloadHostPage) {
         reload(value.pageID, with: .standard)
     }
@@ -194,25 +208,30 @@ extension ApplePlatformActionPerformer {
     func offerClearUndo(_ value: OfferClearUndo) {}
     /// `BrowserSidebarInteractionState` scrolls to the row.
     func revealSidebarTab(_ value: RevealSidebarTab) {}
-    /// `BrowserPageOwner.followPutAwayPages` lets the pages go and loads them.
-    func loadHostTab(_ value: LoadHostTab) {}
-    func unloadHostTabs(_ value: UnloadHostTabs) {}
 }
 
-// MARK: - Actions - Menus and dialogs the app still draws itself
+// MARK: - Actions - Platform-specific requests
 
-// Only a row of a menu, a dialog or a settings page the core lays out asks
-// for these. Windows and Linux show those; the Mac, iPhone and iPad draw
-// their own, which do the work where they are.
+// Only a platform that offers a request supplies its implementation. Keep
+// every exception explicit so a new request still needs a decision here or
+// in each performer, and an unsupported delivery fails in a debug build.
 extension ApplePlatformActionPerformer {
+    func addPageToHomeScreen(_ value: AddPageToHomeScreen) { neverAsked(value) }
     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
     func closeExtensionSidePanel(_ value: CloseExtensionSidePanel) { neverAsked(value) }
+    func closePrivateBrowsing(_ value: ClosePrivateBrowsing) { neverAsked(value) }
+    func closeSidebarSelection(_ value: CloseSidebarSelection) { neverAsked(value) }
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension) { neverAsked(value) }
     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
+    func hideCompactToolbar(_ value: HideCompactToolbar) { neverAsked(value) }
+    func openBlankWindow(_ value: OpenBlankWindow) { neverAsked(value) }
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
+    func openNextExtension(_ value: OpenNextExtension) { neverAsked(value) }
     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
+    func presentExtensions(_ value: PresentExtensions) { neverAsked(value) }
+    func presentLayoutEditor(_ value: PresentLayoutEditor) { neverAsked(value) }
     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }
     func presentSetup(_ value: PresentSetup) { neverAsked(value) }
     func promotePeekToSpace(_ value: PromotePeekToSpace) { neverAsked(value) }
@@ -220,7 +239,12 @@ extension ApplePlatformActionPerformer {
     func savePortraitCapture(_ value: SavePortraitCapture) { neverAsked(value) }
     func selectDeveloperViewport(_ value: SelectDeveloperViewport) { neverAsked(value) }
     func showAbout(_ value: ShowAbout) { neverAsked(value) }
+    func showSpaceForShortcut(_ value: ShowSpaceForShortcut) { neverAsked(value) }
+    func showWebInspector(_ value: ShowWebInspector) { neverAsked(value) }
     func showWebInspectorPanel(_ value: ShowWebInspectorPanel) { neverAsked(value) }
+    func toggleDeveloperToolbar(_ value: ToggleDeveloperToolbar) { neverAsked(value) }
+    func togglePageCapture(_ value: TogglePageCapture) { neverAsked(value) }
+    func togglePageOnly(_ value: TogglePageOnly) { neverAsked(value) }
     func translateHostPage(_ value: TranslateHostPage) { neverAsked(value) }
     func verifySpaceProtection(_ value: VerifySpaceProtection) { neverAsked(value) }
 }

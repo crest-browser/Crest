@@ -90,6 +90,29 @@ public sealed class CommandTurnTests {
     }
 
     [Fact]
+    public void ExtensionsRequiresTheShownTabsSiteControlsDestination() {
+        var (document, space, tab) = SavedSession();
+        using var device = new TestDevice(document["session"]!, platform: DevicePlatform.Windows);
+        device.Register(EngineKind.Chromium, EngineCapability.Extensions);
+        var window = device.Open(space, (space, tab));
+        const string address = "https://example.com/";
+        var page = device.ShowPage(window, space, tab,
+            new PageSnapshot(address, null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        device.Report(new NavigationCommitted(page, address, SameDocument: false));
+        var command = new PerformCommand(BrowserCommand.ListExtensions, ContextFor(window, page));
+
+        Assert.Equal([new PresentExtensions(page)], PlatformActionsIn(device.Send(command)));
+        device.Report(new NavigationFailed(page,
+            new PageFailure(NavigationError.CannotFindServer, address, ReplacedDocument: true, "net", -105)));
+        Assert.Empty(PlatformActionsIn(device.Send(command)));
+
+        device.Report(new NavigationCommitted(page, address, SameDocument: false));
+        Assert.Equal([new PresentExtensions(page)], PlatformActionsIn(device.Send(command)));
+        device.Send(new ShowStartPage(device.Workspace, window, space, Guid.NewGuid(), OutsideSplits: true));
+        Assert.Empty(PlatformActionsIn(device.Send(command)));
+    }
+
+    [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
         var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
         double? Target(PageZoomStep step, double current) =>

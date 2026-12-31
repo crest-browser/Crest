@@ -95,6 +95,12 @@ public sealed record TabState(
     /// and no sidebar lists it.
     public bool IsStartPage => Surface == TabSurface.StartPage;
 
+    /// An open page with a host outside every folder, group and split. Tidy
+    /// may describe such a tab only in an unlocked, non-private Space.
+    [Resolved]
+    public bool IsLooseWebPage => Placement == TabPlacement.Current && FolderId is null && SplitGroupId is null
+        && Url is { } url && new WebAddress(url).Host is not null;
+
     /// The tab is one of its Space's pinned tabs.
     internal bool IsPinned => Placement == TabPlacement.Pinned;
 

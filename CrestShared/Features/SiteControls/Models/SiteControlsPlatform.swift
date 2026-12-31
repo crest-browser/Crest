@@ -62,8 +62,6 @@ protocol SiteControlsPlatform: AnyObject {
     /// The page's tab, whose icon leads the header; nil for a page no tab
     /// holds, such as a Quick Window's.
     var tab: TabStateModel? { get }
-    /// The Space `id` names, whose crest a menu that leads there draws.
-    func space(_ id: UUID) -> SpaceModel?
 
     /// How `action` stands for the page now.
     func state(of action: SiteControlAction) -> SiteControlActionState

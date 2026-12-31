@@ -91,12 +91,6 @@ public sealed partial class SpaceMenuAction {
         ? new MenuActionRow(title(scope), new SymbolMenuIcon(Symbol), Choice(scope), allows(scope), IsDestructive)
         : null;
 
-    /// The row for `scope`, enabled only while `isReady` holds too, for a row
-    /// whose readiness only the platform knows.
-    internal MenuRow? Row(MenuSpace scope, bool isReady) => offers(scope)
-        ? new MenuActionRow(title(scope), new SymbolMenuIcon(Symbol), Choice(scope), isReady && allows(scope), IsDestructive)
-        : null;
-
     /// The row for `scope` as a toggle, checked when `isChecked`, or null when
     /// its menu does not hold it.
     internal MenuRow? ToggleRow(MenuSpace scope, bool isChecked) => offers(scope)

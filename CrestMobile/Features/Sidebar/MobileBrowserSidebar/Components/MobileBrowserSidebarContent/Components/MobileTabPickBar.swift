@@ -36,7 +36,7 @@ struct MobileTabPickBar: View {
         let host = host
         HStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                CoreMenuRowControl(row: row, space: host.destination, choose: host.choose)
+                CoreMenuRowControl(row: row, choose: host.choose)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -73,7 +73,7 @@ private struct MobileTabPickBarItem: View {
         let rows = bar.rows
         let host = bar.host
         if rows.indices.contains(index) {
-            CoreMenuRowControl(row: rows[index], space: host.destination, choose: host.choose)
+            CoreMenuRowControl(row: rows[index], choose: host.choose)
                 .tint(.primary)
         }
     }

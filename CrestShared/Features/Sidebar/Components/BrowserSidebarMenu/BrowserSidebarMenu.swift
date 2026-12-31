@@ -25,7 +25,7 @@ struct BrowserSidebarMenu: View {
             context: context, assignment: assignment, layoutDirection: layoutDirection,
             allowsMultiSelection: capabilities.allowsMultiSelection, picksByTapping: capabilities.picksByTapping,
             sidebarInteraction: sidebarInteraction, editing: editing, confirmDeletion: confirmDeletion)
-        CoreMenuRows(rows: host.rows(for: subject), space: host.destination, choose: host.choose)
+        CoreMenuRows(rows: host.rows(for: subject), choose: host.choose)
             .tint(.primary)
             .onAppear { sidebarInteraction?.rowMenuDidOpen(menuID) }
             .onDisappear { sidebarInteraction?.rowMenuDidClose(menuID) }

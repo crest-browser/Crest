@@ -83,9 +83,9 @@ type you touch. The rules that matter most:
   it. Add the command there and run it with `PerformCommand`; an app answers
   only the `PlatformAction` the core asks for. Each command says whether an
   agent may run it (`AgentAccess`), and there is no default to fall back on.
-  Commands that still run an app's own code are listed in
-  `Config/ArchitectureGuardrails.json` under `commandsOutsideCore`. Never add
-  one to that list; remove one when it moves.
+  Keep shared delivery on `ApplePlatformActionPerformer` and specialize
+  only the native step that differs. An action used by one host still needs
+  an explicit answer on the others. Keep new actions exhaustive.
 - **Engines stay behind adapters.** Shared code never calls WebKit or Chromium
   APIs; it talks to the engine abstraction. A page opened by another page runs
   in the opener's engine. Per-site and default engine rules apply only to

@@ -62,6 +62,8 @@ struct BrowserTabStateEnvelope: Equatable, Sendable {
             && (BrowserEngineInteractionState.isTagged(interactionState) || osBuild == Self.currentOSBuild)
     }
 
+    var restorableState: Data? { isRestorable ? interactionState : nil }
+
     func encoded() -> Data {
         let osBuildBytes = Data(osBuild.utf8)
         let urlBytes = Data((url?.absoluteString ?? "").utf8)

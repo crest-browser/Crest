@@ -1,25 +1,29 @@
 import Foundation
 
-/// Owns session-state eligibility and pending copies without retaining pages.
-/// The platform supplies a page only while capturing its opaque engine state.
+/// Keeps pending copies and hands the core's retention decisions to the
+/// native archive. Only the platform reads the engine's opaque bytes.
 @MainActor
 final class BrowserTabStateCoordinator {
-    private let archive: (any BrowserTabStateArchiving)?
-    private var pendingCopies: [BrowserTabRuntimeAssignment: BrowserTabStateEnvelope] = [:]
-    private var lastPrunedTabIDsByProfileID: [UUID: Set<UUID>] = [:]
+    // MARK: - Variables
 
+    private let archive: (any BrowserTabStateArchiving)?
+    private var pendingCopies: [TabPageAssignment: BrowserTabStateEnvelope] = [:]
+    private var appliedRevision: Int64 = 0
+
+    var copies: [TabPageAssignment] { Array(pendingCopies.keys) }
+    var historyRevision: Int64? { archive == nil ? nil : appliedRevision }
     var archivesResidentPages: Bool { archive != nil }
+
+    // MARK: - Initializers
 
     init(archive: (any BrowserTabStateArchiving)?) {
         self.archive = archive
     }
 
+    // MARK: - Actions - Copies
+
     func retainCopies(for tabIDs: Set<UUID>) {
         pendingCopies = pendingCopies.filter { tabIDs.contains($0.key.tabID) }
-    }
-
-    func retainCopies(matching assignments: Set<BrowserTabRuntimeAssignment>) {
-        pendingCopies = pendingCopies.filter { assignments.contains($0.key) }
     }
 
     /// Keeps what the copy `assignment` opens with: its engine state, the
@@ -31,6 +35,8 @@ final class BrowserTabStateCoordinator {
             interactionState: state ?? Data(), url: url, history: history)
     }
 
+    // MARK: - Actions - Archiving
+
     func archivePage(_ page: BrowserPlatformPage, for tabID: UUID) {
         archivePage(page, showing: page.live.documentURL, for: tabID)
     }
@@ -39,12 +45,14 @@ final class BrowserTabStateCoordinator {
     /// the core no longer holds.
     func archivePage(_ page: BrowserPlatformPage, showing url: URL?, for tabID: UUID) {
         // WebKit drives adopted popups; they are never persisted as user tabs.
-        guard let archive, !page.wasOpenedAsPopup else { return }
+        guard let archive, !page.wasOpenedAsPopup, let allowed = page.corePage.archivedHistory,
+            allowed.file == TabPageAssignment(tabID: tabID, spaceID: page.spaceID, profileID: page.profileID)
+        else { return }
         // The core keeps the page's history whether or not its engine has
         // state to keep yet, as before its first document commits. Such a
         // page keeps the engine state its archive already holds, so an empty
         // renderer never replaces a useful one.
-        let history = page.corePage.archivedHistory
+        let history = allowed.archive
         var state = page.interactionState
         var shown = url
         if state == nil, history != nil,
@@ -65,33 +73,11 @@ final class BrowserTabStateCoordinator {
         )
     }
 
-    /// The back and forward history the tab's pending copy or archive keeps,
-    /// when it still shows `url`, which the core takes back before the tab's
-    /// page opens. Leaves the engine history for the page to restore.
-    func history(for assignment: BrowserTabRuntimeAssignment, expecting url: URL) -> Data? {
-        envelope(for: assignment, expecting: url, consumePendingCopy: false)?.history
-    }
-
-    func interactionState(
-        for assignment: BrowserTabRuntimeAssignment,
-        expecting url: URL,
-        consumePendingCopy: Bool = true
-    ) -> Data? {
-        guard let envelope = envelope(for: assignment, expecting: url, consumePendingCopy: consumePendingCopy),
-            envelope.isRestorable
-        else { return nil }
-        return envelope.interactionState
-    }
-
-    /// What the tab's pending copy keeps, or else its archive, when it still
-    /// shows `url`.
-    private func envelope(
-        for assignment: BrowserTabRuntimeAssignment,
-        expecting url: URL,
-        consumePendingCopy: Bool
-    ) -> BrowserTabStateEnvelope? {
+    /// The pending copy or disk state for this address. The history and
+    /// engine state come from one read, even on the first load of a cold tab.
+    func envelope(for assignment: BrowserTabRuntimeAssignment, expecting url: URL?) -> BrowserTabStateEnvelope? {
+        guard let url else { return nil }
         let pending = pendingCopies[assignment]
-        if consumePendingCopy { pendingCopies.removeValue(forKey: assignment) }
         if let pending,
             SamePage.restoresArchivedState(archivedURL: pending.url, tabURL: url)
         {
@@ -106,14 +92,19 @@ final class BrowserTabStateCoordinator {
         return envelope
     }
 
-    /// Only membership changes warrant another directory sweep. Closed tabs
-    /// retain state until they leave both the live and archived tab collections.
-    func prune(keeping tabIDsByProfileID: [UUID: Set<UUID>]) {
-        guard let archive, !tabIDsByProfileID.isEmpty,
-            tabIDsByProfileID != lastPrunedTabIDsByProfileID
-        else { return }
-        lastPrunedTabIDsByProfileID = tabIDsByProfileID
-        archive.pruneStates(keeping: tabIDsByProfileID)
+    /// Only a successfully opened page consumes the pending copy.
+    func opened(_ assignment: BrowserTabRuntimeAssignment) {
+        pendingCopies.removeValue(forKey: assignment)
+    }
+
+    // MARK: - Actions - Retention
+
+    func apply(_ changes: TabPageReconciliation) {
+        for copy in changes.discardCopies { pendingCopies.removeValue(forKey: copy) }
+        guard let history = changes.history, let archive else { return }
+        appliedRevision = history.revision
+        archive.pruneStates(
+            keeping: Dictionary(uniqueKeysWithValues: history.profiles.map { ($0.profileID, Set($0.tabIDs)) }))
     }
 
     func discardState(matching assignment: BrowserTabRuntimeAssignment) {

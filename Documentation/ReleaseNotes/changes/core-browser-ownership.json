@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "id": "desktop-extensions-button-opens-list",
+      "category": "fixed",
+      "message": "The Extensions button opens the list of extensions for the current site.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "return-shared-pin-to-saved-address",
+      "category": "fixed",
+      "message": "Return to Saved Address brings a shared pin back to its saved page even when you opened it in another Space."
+    },
+    {
+      "id": "open-new-space-editor-once",
+      "category": "fixed",
+      "message": "Creating a Space from its menu opens a single editor with the name ready to type.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "shared-tab-page-lifecycle",
+      "category": "internal",
+      "message": "The core decides when to start a tab, which window can release its page and which histories can stay on disk."
+    },
+    {
+      "id": "shared-browser-command-decisions",
+      "category": "internal",
+      "message": "Sidebar keys, quit confirmation, Tidy eligibility, engine capabilities and maintenance schedules now use shared core rules."
+    }
+  ]
+}

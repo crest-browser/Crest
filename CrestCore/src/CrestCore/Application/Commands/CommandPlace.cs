@@ -26,6 +26,13 @@ internal sealed class CommandPlace {
     internal SpaceState? ShownSpace { get; }
     internal TabState? ShownTab { get; }
 
+    /// The selected tab's return, read once for the command's check and
+    /// execution in the same turn.
+    private ReturnToSavedAddress? savedReturn;
+    internal ReturnToSavedAddress? SavedReturn => savedReturn ??= Window is { } window && ShownSpace is { } space
+        && ShownTab is { } tab && (ShownPage?.TabId is not { } named || named == tab.Id)
+        ? ReturnToSavedAddress.For(App, WorkspaceId, window.Id, space.Id, space.ProfileId, tab.Id) : null;
+
     /// The page a command about one page acts on: the one the context names,
     /// a Peek's included, else the shown tab's. A locked Space's page is none.
     internal CommandPage? CommandPage { get; }

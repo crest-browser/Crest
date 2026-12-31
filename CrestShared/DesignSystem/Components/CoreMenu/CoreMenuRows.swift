@@ -7,8 +7,6 @@ struct CoreMenuRows: View {
     // MARK: - Variables
 
     let rows: [MenuRow]
-    /// The Space a choice leads to, whose crest its row draws.
-    let space: (MenuChoice) -> BrowserSpaceIdentity?
     let choose: (MenuChoice) -> Void
 
     // MARK: - Actions - Presentation
@@ -27,7 +25,7 @@ struct CoreMenuRows: View {
 
     private func controls(_ rows: [MenuRow]) -> some View {
         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-            CoreMenuRowControl(row: row, space: space, choose: choose)
+            CoreMenuRowControl(row: row, choose: choose)
         }
     }
 }
@@ -69,8 +67,6 @@ struct CoreMenuRowControl: View {
     // MARK: - Variables
 
     let row: MenuRow
-    /// The Space a choice leads to, whose crest its row draws.
-    let space: (MenuChoice) -> BrowserSpaceIdentity?
     let choose: (MenuChoice) -> Void
 
     // MARK: - Actions - Presentation
@@ -92,7 +88,7 @@ struct CoreMenuRowControl: View {
         Button(role: value.isDestructive ? .destructive : nil) {
             choose(value.choice)
         } label: {
-            value.icon.drawn(by: CoreMenuLabel(title: value.title, space: space(value.choice)))
+            value.icon.drawn(by: CoreMenuLabel(title: value.title))
         }
         .menuKeys(value.keys)
         .disabled(!value.isEnabled)
@@ -101,16 +97,16 @@ struct CoreMenuRowControl: View {
     private func note(_ value: MenuNoteRow) -> some View {
         Button {
         } label: {
-            value.icon.drawn(by: CoreMenuLabel(title: value.title, space: nil))
+            value.icon.drawn(by: CoreMenuLabel(title: value.title))
         }
         .disabled(true)
     }
 
     private func submenu(_ value: MenuSubmenuRow) -> some View {
         Menu {
-            CoreMenuRows(rows: value.items, space: space, choose: choose)
+            CoreMenuRows(rows: value.items, choose: choose)
         } label: {
-            value.icon.drawn(by: CoreMenuLabel(title: value.title, space: nil))
+            value.icon.drawn(by: CoreMenuLabel(title: value.title))
         }
         .tint(.primary)
         .disabled(!value.isEnabled)
@@ -118,7 +114,7 @@ struct CoreMenuRowControl: View {
 
     private func toggle(_ value: MenuToggleRow) -> some View {
         Toggle(isOn: Binding(get: { value.isChecked }, set: { _ in choose(value.choice) })) {
-            value.icon.drawn(by: CoreMenuLabel(title: value.title, space: space(value.choice)))
+            value.icon.drawn(by: CoreMenuLabel(title: value.title))
         }
         .menuKeys(value.keys)
         .disabled(!value.isEnabled)

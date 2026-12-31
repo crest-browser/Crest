@@ -127,16 +127,12 @@ final class BrowserTabMultiSelection {
         isFocusMovedByKeys = false
     }
 
-    /// Moves to the row before or after the one in focus, or to the first or
-    /// last with `toEdge`, taking the rows between with `shift`.
+    /// Moves focus by the step the core bound to the key.
     func step(
-        backwards: Bool, toEdge: Bool, shift: Bool, units: [[BrowserSelectionItemID]],
-        activeItem: BrowserSelectionItemID?
+        _ step: StepRow, units: [[BrowserSelectionItemID]], activeItem: BrowserSelectionItemID?
     ) {
         interactionRevision &+= 1
-        take(
-            .stepRow(StepRow(row: nil, backwards: backwards, toEdge: toEdge, extends: shift)), over: units,
-            activeItem: activeItem)
+        take(.stepRow(step), over: units, activeItem: activeItem)
         ownsKeyboardFocus = true
         isFocusMovedByKeys = true
     }

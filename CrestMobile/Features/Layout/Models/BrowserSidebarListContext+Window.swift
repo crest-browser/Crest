@@ -28,20 +28,6 @@ extension BrowserSidebarListContext {
                 .pinned: promotionNamespace, .saved: promotionNamespace, .current: promotionNamespace,
             ],
             select: selectTab,
-            restoreSavedLocation: { tabID in
-                guard browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
-                else { return }
-                BrowserSavedLocationRestoreAction(
-                    browser: browser, pages: pages, spaceAccess: spaceAccess,
-                    show: { shown in
-                        selectTab(shown.tabID)
-                        return MobileSelectedPageActionPort(
-                            browser: browser, pages: pages, spaceAccess: spaceAccess, expectedAssignment: shown
-                        ).activePage
-                    }
-                ).perform(
-                    BrowserTabRuntimeAssignment(
-                        tabID: tabID, spaceID: assignment.spaceID, profileID: assignment.profileID))
-            })
+            restoreSavedLocation: { browser.showSavedAddress($0, in: assignment) })
     }
 }

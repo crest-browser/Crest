@@ -2,6 +2,15 @@ import SwiftUI
 
 extension MobileBrowserRootContent {
     func selectTab(_ id: UUID) {
+        showingTab { model.selectTab(id) }
+    }
+
+    /// Presents the tab the core selected, without selecting it a second time.
+    func showSelectedTab() {
+        showingTab { model.activateSelectedTab() }
+    }
+
+    private func showingTab(_ show: () -> Void) {
         openingKeyboard?.personTakesOver()
         dismissAddressFocus()
         closeSideTabs()
@@ -9,7 +18,7 @@ extension MobileBrowserRootContent {
             presentation.dismissesSidebarOnTabSelection(
                 sidebarPresentation: navigation.regularSidebarPresentation
             )
-        model.selectTab(id)
+        show()
         if dismissesFloatingPhoneSidebar {
             hideRegularSidebar()
         }

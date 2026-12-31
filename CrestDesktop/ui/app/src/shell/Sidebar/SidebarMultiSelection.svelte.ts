@@ -7,7 +7,7 @@ import {
     PickEveryRow,
     PickRow,
     type SelectionStep,
-    StepRow,
+    type StepRow,
     StepSidebarSelection,
 } from "@crest/contracts";
 
@@ -177,16 +177,13 @@ export class SidebarMultiSelection {
         );
     }
 
-    /** Moves by an arrow key, Home or End from `item`, or the unit in focus, and answers the unit it reached. */
-    public async step(
-        item: string | null,
-        backwards: boolean,
-        toEdge: boolean,
-        shift: boolean,
-        active: string | null,
-    ): Promise<readonly string[] | null> {
+    /** Applies the core's step from the row holding focus, or the selection's own focus. */
+    public async step(step: StepRow, item: string | null, active: string | null): Promise<readonly string[] | null> {
         const row = item === null ? null : SidebarItem.row(item);
-        await this.take(StepRow({ row, backwards, toEdge, extends: shift }), active, true);
+        const applying = this.take({ ...step, row }, active, true);
+        const expected = this.revision;
+        await applying;
+        if (this.changedSince(expected)) return null;
         const at = this.position(this.selection.focused);
         return at < 0 ? null : this.units[at];
     }

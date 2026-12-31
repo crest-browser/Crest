@@ -25,7 +25,3 @@ extension RefreshHostPageIcon {
 extension StopHostTabSharing {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) { turn.context.stopTabSharing(tabID) }
 }
-
-extension ReturnHostTabToSavedAddress {
-    @MainActor func perform(on turn: BrowserSidebarMenuTurn) { turn.context.restoreSavedLocation?(tabID) }
-}

@@ -451,10 +451,13 @@ final class CrestCore {
         tell(batch.take(SiteZoomChanged.self))
         tell(batch.take(AppPreferencesChanged.self))
         tell(batch.take((any CorePromptChange).self))
+        tell(batch.take(QuitConfirmationAsked.self))
         tell(batch.take(DownloadUpdated.self))
         tell(batch.take(DownloadStarted.self))
         tell(batch.take(PageUnloaded.self))
         tell(batch.take(TabPagePutAway.self))
+        tell(batch.take(TabPagesUnloadRequested.self))
+        tell(batch.take(TabPageLoadRequested.self))
         tell(batch.take(TabPagesDismissed.self))
         // The page's owner hosts it on its new engine before anyone hears it moved.
         if !batch.movedPages.isEmpty { engines.pagesMoved(batch.movedPages) }

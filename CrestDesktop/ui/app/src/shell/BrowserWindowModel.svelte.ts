@@ -49,7 +49,6 @@ import { ArchivedPageSharing } from "./ScreenSharing/ArchivedPageSharing.svelte"
 import { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
 import { SidebarMenus } from "./Sidebar/SidebarMenus";
 import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
-import { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
 import type { CardHost } from "./SpaceCardModel.svelte";
 import { WindowActionPerformer } from "./WindowActionPerformer.svelte";
 import { WindowAppMenu } from "./WindowAppMenu.svelte";
@@ -370,6 +369,7 @@ export class BrowserWindowModel implements CardHost {
         const pages = new HostPages(opened, pageFinds);
         $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
+        const model = this;
         new WindowActionPerformer(opened, {
             window: new HostWindow(opened),
             contents,
@@ -390,7 +390,9 @@ export class BrowserWindowModel implements CardHost {
             clipboard,
             clearUndo,
             files: new LocalDocuments(opened),
-            siteControls: SiteControlsRequests.of(opened),
+            get siteControls() {
+                return model.pieces.address.popover;
+            },
             cosmetics,
             reader,
             editing,
@@ -411,7 +413,6 @@ export class BrowserWindowModel implements CardHost {
         $effect(() => {
             if (this.layoutEditor.isPresented || this.spaceBoard.isPresented) untrack(() => layout.fullscreen.exit());
         });
-        const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {
                 return projection.space?.id ?? null;

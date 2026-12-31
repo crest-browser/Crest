@@ -13,6 +13,7 @@ internal sealed partial class Device {
     internal ShortcutOverrides ShortcutOverrides { get => shortcuts; set => shortcuts = value; }
     /// Which way the platform says its interface reads.
     private InterfaceLayoutDirection layoutDirection = InterfaceLayoutDirection.LeftToRight;
+    private IReadOnlyList<SidebarShortcut>? sidebarShortcuts;
 
     #endregion
 
@@ -38,9 +39,11 @@ internal sealed partial class Device {
     /// publishes the bindings when that changed any of them.
     internal void ReadShortcuts(CoreTurn turn, InterfaceLayoutDirection direction) {
         lock (gate) {
-            var before = Shortcuts(turn.Offered);
+            if (layoutDirection == direction) return;
             layoutDirection = direction;
-            PublishShortcuts(turn, before);
+            sidebarShortcuts = null;
+            // The selection's arrows turn even when every command is unbound.
+            turn.Changes.Publish(Shortcuts(turn.Offered));
         }
     }
 
@@ -71,7 +74,7 @@ internal sealed partial class Device {
     internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) {
         var catalog = ShortcutCatalog(offered);
         return new(shortcuts.Bindings(ShortcutCatalog([.. offered.Where(command => command.OffersInShortcuts)])), shortcuts.Numbered(catalog),
-            shortcuts.Fixed(catalog), shortcuts.IsCustomized);
+            shortcuts.Fixed(catalog), shortcuts.IsCustomized, sidebarShortcuts ??= SidebarShortcut.For(platform, layoutDirection));
     }
 
     /// Who answers to `keys` over `offered`. Takes the device lock.

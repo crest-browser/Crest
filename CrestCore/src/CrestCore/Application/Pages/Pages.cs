@@ -60,6 +60,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// device whose core keeps none there.
     internal TabHistories? Histories { get; } = historyFolder is null ? null : new(historyFolder, device);
 
+    /// Membership of the persistent workspace's per-profile archives.
+    internal ProfileHistories ProfileHistories { get; } = new();
+
     /// The tabs a launch loads again.
     internal TabReopening Reopening { get; } = new(device);
 
@@ -312,7 +315,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         return dismissal.Closing.SelectMany(tab => byTab[tab])
             .Concat(dismissal.Closing.Where(tab => Held(workspaceId, dismissal.SpaceId, tab) is { Placement.IsDurable: true })
                 .SelectMany(tab => PeeksPutAway(workspaceId, windowId, dismissal.SpaceId, tab)))
-            .Concat(dismissal.Unloading.SelectMany(tab => PagesPutAway(workspaceId, windowId, dismissal.SpaceId, tab)));
+            .Concat(dismissal.Unloading.SelectMany(tab => PagesPutAway(workspaceId, windowId, dismissal.SpaceId, tab,
+                ReleasesPage(workspaceId, windowId, tab))));
     }
 
     /// The live state of the page that shows `tabId` of a workspace in
@@ -330,23 +334,38 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The hosted page that shows `tabId` of a workspace in `windowId`, or in
     /// another window of the workspace when that window hosts none, or null
     /// when no page shows the tab.
-    internal Page? PageShowing(Guid workspaceId, Guid windowId, Guid tabId) {
+    internal Page? PageShowing(Guid workspaceId, Guid windowId, Guid tabId) =>
+        TabPage(workspaceId, windowId, tabId, needsEnginePage: true, includesOtherWindows: true);
+
+    /// The page this window can present, including a failed view it can
+    /// retry. Another window's page belongs here only when the two share.
+    internal Page? ResidentPage(Guid workspaceId, Guid windowId, Guid tabId) =>
+        TabPage(workspaceId, windowId, tabId, needsEnginePage: false, includesOtherWindows: SharesPages(workspaceId));
+
+    /// A page in the asking window always wins over another window's.
+    private Page? TabPage(Guid workspaceId, Guid windowId, Guid tabId, bool needsEnginePage, bool includesOtherWindows) {
         Page? elsewhere = null;
         foreach (var page in open.Values) {
-            if (page.WorkspaceId != workspaceId || page.TabId != tabId || !page.Phase.HoldsEnginePage) continue;
+            if (page.WorkspaceId != workspaceId || page.TabId != tabId || (needsEnginePage && !page.Phase.HoldsEnginePage)) continue;
             if (page.WindowId == windowId) return page;
-            elsewhere ??= page;
+            if (includesOtherWindows) elsewhere ??= page;
         }
         return elsewhere;
     }
 
-    /// The tab's page if no other window still shows it, and the Peek the
-    /// issuing window would release with it.
-    private IEnumerable<Page> PagesPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) {
-        if (PageShowing(workspaceId, windowId, tabId) is { } page &&
-            !device.WindowsShowingTab(workspaceId, tabId).Any(window => window != windowId
-                && ReferenceEquals(PageShowing(workspaceId, window, tabId), page)))
-            yield return page;
+    /// A tab's page stays when another window shows the same page. This also
+    /// covers native tabs, which have no engine page in the roster.
+    internal bool ReleasesPage(Guid workspaceId, Guid windowId, Guid tabId) {
+        if (!SharesPages(workspaceId)) return true;
+        var page = PageShowing(workspaceId, windowId, tabId);
+        return !device.WindowsShowingTab(workspaceId, tabId).Any(other => other != windowId
+            && ReferenceEquals(PageShowing(workspaceId, other, tabId), page));
+    }
+
+    /// The page this window would let go, and its own Peeks even when a
+    /// second window keeps the page.
+    private IEnumerable<Page> PagesPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId, bool releasesPage) {
+        if (releasesPage && ResidentPage(workspaceId, windowId, tabId) is { Phase.HoldsEnginePage: true } page) yield return page;
         foreach (var peek in PeeksPutAway(workspaceId, windowId, spaceId, tabId))
             yield return peek;
     }
@@ -359,10 +378,18 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         PeeksInWindow(workspaceId, windowId, spaceId).Where(page => page.UnloadsWithTab == tabId);
 
     internal void PutAway(TabPagePutAway putAway, CoreTurn turn) {
-        foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId).ToArray())
+        foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId, putAway.ReleasesPage).ToArray())
             new ReleasePage(page.Id, KeepsState: page.TabId is not null && putAway.KeepsState).Apply(this, turn);
         // A tab that returns to its saved address starts over there, loaded or not.
-        if (!putAway.KeepsState) Histories?.Forget(putAway.TabId);
+        if (!putAway.KeepsState) ForgetRestoration(putAway.WorkspaceId, putAway.TabId);
+    }
+
+    /// A saved tab starts over when next opened. Keep a live page's back
+    /// and forward history, including its file while that page stays open.
+    internal void ForgetRestoration(Guid workspaceId, Guid tabId) {
+        Kept.ForgetTab(workspaceId, tabId);
+        if (workspaceId == device.PersistentWorkspace && !open.Values.Any(page => page.WorkspaceId == workspaceId && page.TabId == tabId))
+            Histories?.Forget(tabId);
     }
 
     internal IEnumerable<Page> PagesUnloaded(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds) =>
@@ -557,13 +584,25 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (Histories.Read(workspaceId, space.Id, tabId) is { } stored) Kept.KeepStored(workspaceId, space.Id, tabId, stored);
     }
 
-    /// The history of the page `pageId` names, or of the tab's page it was
-    /// until it closed keeping its state, as its tab's archive keeps it. None
-    /// for a page of a private workspace, open or closed.
-    internal byte[]? ArchivedHistory(Guid pageId) {
-        (Guid, PageHistory)? held = Hosted(pageId) is { } page ? (page.WorkspaceId, page.History)
-            : Kept.Closed(pageId) is { } closed ? (closed.WorkspaceId, closed.History) : null;
-        return held is var (workspaceId, history) && device.Attached(workspaceId) is { IsPrivateBrowsing: false } ? history.Archive() : null;
+    /// A temporary copy can take the history without granting permission to
+    /// write a file. A native archive needs the same owner as the live tab
+    /// or the entry it left in the Archive, even if the engine has no history yet.
+    internal PageHistoryArchive ArchivedHistory(Guid pageId) {
+        if (Hosted(pageId) is { TabId: { } tabId } page)
+            return Archive(page.WorkspaceId, page.SpaceId, tabId, page.History);
+        if (Kept.Closed(pageId) is { } closed)
+            return Archive(closed.WorkspaceId, closed.SpaceId, closed.TabId, closed.History);
+        return new(null, null);
+    }
+
+    private PageHistoryArchive Archive(Guid workspaceId, Guid spaceId, Guid tabId, PageHistory history) {
+        if (device.Attached(workspaceId) is not { IsPrivateBrowsing: false } workspace || workspace.IsDeleting(spaceId))
+            return new(null, null);
+        var session = workspace.Current;
+        if (session.ViewedSpace(spaceId) is not { } space || workspace.IsLocked(space)) return new(null, null);
+        var file = TabHistories.Keeping(workspace, session, space).Contains(tabId)
+            ? new TabPageAssignment(tabId, spaceId, space.ProfileId) : null;
+        return new(history.Archive(), file);
     }
 
     /// The tab a page belongs to, as its Space holds it now.
@@ -628,8 +667,10 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// over one workspace share its pages only where both the device and the
     /// workspace's kind let them; a page they share stays for the workspace's
     /// other windows, or its next.
-    internal bool GoesWithItsWindow(Page page) => device.Attached(page.WorkspaceId) is not { } workspace
-        || !(device.Platform.SharesPagesAcrossWindows && workspace.Kind.SharesPagesAcrossWindows);
+    internal bool GoesWithItsWindow(Page page) => !SharesPages(page.WorkspaceId);
+
+    private bool SharesPages(Guid workspaceId) =>
+        device.Platform.SharesPagesAcrossWindows && device.Attached(workspaceId)?.Kind.SharesPagesAcrossWindows == true;
 
     /// The core hosts `page` from now on.
     internal void Add(Page page) {
@@ -702,7 +743,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// The page this window owns for the tab, including a failed view the card can retry.
     internal Page? PageForTab(Guid workspaceId, Guid windowId, Guid tabId) =>
-        open.Values.FirstOrDefault(page => page.WorkspaceId == workspaceId && page.WindowId == windowId && page.TabId == tabId);
+        TabPage(workspaceId, windowId, tabId, needsEnginePage: false, includesOtherWindows: false);
 
     /// A transient page the tab has kept, while its native surface travels to the window.
     internal bool AwaitsPromotedPage(Guid workspaceId, Guid windowId, Guid tabId) =>

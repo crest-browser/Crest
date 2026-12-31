@@ -2,10 +2,6 @@ namespace CrestCore.Contracts;
 
 #region Queries
 
-/// Whether returning a tab to its saved address would take it or its page
-/// somewhere else.
-public sealed record SavedAddressReturn(bool ChangesPage);
-
 /// What a page surface shows.
 public sealed record PagePresented(PagePresentation Presentation);
 
@@ -15,9 +11,21 @@ public sealed record PageLoadingPresented(bool WaitsForPaint, bool RevealsDocume
 /// The entries a page can go back and forward to, nearest first.
 public sealed record PageHistoryList(IReadOnlyList<PageHistoryEntry> Back, IReadOnlyList<PageHistoryEntry> Forward);
 
-/// A page's back and forward history as its tab's archive keeps it, opaque
-/// to the platform, or null for none.
-public sealed record PageHistoryArchive(byte[]? Archive);
+/// The native view or pending copy a host holds for one tab.
+public sealed record TabPageAssignment(Guid TabId, Guid SpaceId, Guid ProfileId);
+
+/// A page's history for a temporary copy, plus the assignment that may
+/// keep it and its engine state on disk, if any.
+public sealed record PageHistoryArchive(byte[]? Archive, TabPageAssignment? File) {
+    #region Static Variables
+
+    /// Both formats cap a single file at four MiB. The least recently
+    /// written file goes first in its Space or native profile.
+    public const int MaximumBytes = 4 * 1024 * 1024;
+    public const int MaximumFiles = 100;
+
+    #endregion
+}
 
 /// The HTTP(S) host whose zoom a page's address follows, and the zoom its
 /// profile keeps for that host, or null while the host follows the device's
@@ -28,6 +36,13 @@ public sealed record SiteZoomPreference(string? Host, double? Factor);
 #endregion
 
 #region Changes
+
+/// The page owner of this window can now let these views go. Their Peeks
+/// agreed to close and their tabs stay in the sidebar.
+public sealed record TabPagesUnloadRequested(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> TabIds) : Change;
+
+/// The page owner of this window should restore this tab without selecting it.
+public sealed record TabPageLoadRequested(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId) : Change;
 
 /// The core recorded a page's finished navigation to `Url` in a Space: the
 /// tab that owns the page, when it has one, shows the address and the page's

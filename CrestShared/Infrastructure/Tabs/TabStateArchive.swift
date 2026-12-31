@@ -6,10 +6,10 @@ final class BrowserTabStateArchive: BrowserTabStateArchiving, @unchecked Sendabl
     /// One tab's framed state may not exceed this. A page with an enormous
     /// back/forward list is worth less than the disk and main-thread read it
     /// would cost, so it falls back to a plain reload.
-    static let defaultMaximumStateByteCount = 4 * 1024 * 1024
+    static let defaultMaximumStateByteCount = PageHistoryArchive.maximumBytes
     /// How many tabs one profile may keep state for. Beyond this the
     /// least-recently-written states are dropped.
-    static let defaultMaximumStatesPerProfile = 100
+    static let defaultMaximumStatesPerProfile = PageHistoryArchive.maximumFiles
     static let directoryName = "TabState"
     static let fileExtension = "webarchive-state"
 

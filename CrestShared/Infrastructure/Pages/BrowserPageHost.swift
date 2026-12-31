@@ -163,24 +163,25 @@ final class BrowserPageHost {
         }
     }
 
-    /// Brings the resident pages in line with `workspace` in the read model,
-    /// whose tabs wear the icons `images` keeps: pages whose tab is gone or
-    /// moved go, a closed tab's state is kept first, and every page takes its
-    /// tab's context and its Space's password preference. A workspace the
-    /// core no longer holds keeps no page.
-    func reconcile(workspace: WorkspaceModel?, images: FaviconAssets) {
-        nativeTabs.reconcile(spaces: workspace?.spaces.models ?? [])
-        let reconciliation = BrowserPageReconciliation(
-            workspace: workspace, images: images, residentPages: runtimes.lazy.map { ($0.key, $0.value.page) })
-        tabState.retainCopies(matching: reconciliation.validAssignments)
-        for tabID in reconciliation.tabIDsToArchive {
-            archiveTabState(for: tabID)
+    /// Report the views and copies this host owns. The core tells it which
+    /// to release, which to archive first, and when the disk membership changes.
+    func reconcile(in browser: BrowserStore) {
+        guard let workspace = browser.workspaceModel else {
+            reconcile(validTabIDs: [])
+            return
         }
-        releasePages(for: reconciliation.invalidTabIDs, keepingStateOf: reconciliation.tabIDsToArchive)
-        for context in reconciliation.navigationContexts {
-            context.page.updateNavigationContext(tab: context.tab)
+        let residents = runtimes.map { tabID, runtime in
+            TabPageAssignment(tabID: tabID, spaceID: runtime.page.spaceID, profileID: runtime.page.profileID)
         }
-        tabState.prune(keeping: reconciliation.retainedTabIDsByProfileID)
+        let request = ReconcileTabPages(
+            workspaceID: workspace.id, residents: residents, copies: tabState.copies,
+            historyRevision: tabState.historyRevision)
+        guard let changes = try? browser.core.query(request) else { return }
+        nativeTabs.reconcile(spaces: workspace.spaces.models)
+        for tabID in changes.archive { archiveTabState(for: tabID) }
+        releasePages(for: Set(changes.release), keepingStateOf: Set(changes.archive))
+        tabState.apply(changes)
+        reconcileTabIcons(in: workspace, images: browser.core.state.favicons)
         reconcileCredentialAccess(in: workspace)
     }
 
@@ -204,12 +205,8 @@ final class BrowserPageHost {
     /// Gives each resident page its tab's current context in `workspace`,
     /// such as the icon `images` keeps for it.
     func reconcileTabIcons(in workspace: WorkspaceModel?, images: FaviconAssets) {
-        let tabsByID = Dictionary(
-            uniqueKeysWithValues: (workspace?.spaces.models ?? []).flatMap { space in
-                space.tabs.models.map { ($0.id, $0) }
-            })
         for (tabID, runtime) in runtimes {
-            guard let tab = tabsByID[tabID] else { continue }
+            guard let tab = workspace?.spaces.model(runtime.page.spaceID)?.shownTab(tabID) else { continue }
             runtime.page.updateNavigationContext(tab: BrowserPageTab(tab, images: images))
         }
     }
@@ -245,14 +242,6 @@ final class BrowserPageHost {
         tabState.archivePage(page, for: tabID)
     }
 
-    /// The engine state the tab left in its Space and profile, when it still
-    /// shows `url`.
-    func archivedInteractionState(
-        for assignment: BrowserTabRuntimeAssignment, expecting url: URL, consumePendingCopy: Bool = true
-    ) -> Data? {
-        tabState.interactionState(for: assignment, expecting: url, consumePendingCopy: consumePendingCopy)
-    }
-
     func discardArchivedTabState(matching assignment: BrowserTabRuntimeAssignment) {
         tabState.discardState(matching: assignment)
     }
@@ -272,26 +261,15 @@ final class BrowserPageHost {
         if let page = page(matching: sourceAssignment) {
             url = page.live.displayURL ?? sourceURL
             state = !page.wasOpenedAsPopup && page.live.documentURL == url ? page.interactionState : nil
-            history = page.corePage.archivedHistory
-        } else if let sourceURL {
-            url = sourceURL
-            state = archivedInteractionState(for: sourceAssignment, expecting: sourceURL, consumePendingCopy: false)
-            history = tabState.history(for: sourceAssignment, expecting: sourceURL)
+            history = page.corePage.archivedHistory?.archive
         } else {
-            url = nil
-            state = nil
-            history = nil
+            let kept = tabState.envelope(for: sourceAssignment, expecting: sourceURL)
+            url = sourceURL
+            state = kept?.restorableState
+            history = kept?.history
         }
         tabState.prepareCopy(
             state, url: url, history: history, for: BrowserTabRuntimeAssignment(tabID: copyID, in: space))
-    }
-
-    /// Hands the core the back and forward history the tab's pending copy or
-    /// archive keeps, before `browser` opens the tab's page, so the page opens
-    /// on the engine of the entry it shows and keeps every engine's history.
-    func restoreTabHistory(for assignment: BrowserTabRuntimeAssignment, expecting url: URL?, in browser: BrowserStore) {
-        guard let url, let history = tabState.history(for: assignment, expecting: url) else { return }
-        browser.restoreTabHistory(history, in: assignment.spaceID, for: assignment.tabID)
     }
 
     // MARK: - Actions - Unloading

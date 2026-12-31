@@ -158,7 +158,7 @@ internal sealed class CommandTurn {
                 || guard is not null && current.Refusal(guard) is not null) return;
             putAway?.CommitPrepared(App, answering.Changes);
             if (tabs.Count > 0 && !releases) {
-                answering.Changes.Publish(new PlatformActionRequested(windowId, new UnloadHostTabs(spaceId, [.. tabs])));
+                answering.Changes.Publish(new TabPagesUnloadRequested(scope.WorkspaceId, windowId, spaceId, [.. tabs]));
             } else if (tabs.Count > 0 && workspace.Current.ViewedSpace(spaceId) is { } space) {
                 App.Device.HoldUnloaded(scope.WorkspaceId, space, tabs, answering.Changes);
                 pages.UnloadTabs(scope.WorkspaceId, spaceId, tabs, answering);

@@ -166,8 +166,13 @@ public sealed record SpaceState(
     internal bool HoldsPagesOf(SpaceState other) => ReferenceEquals(Tabs, other.Tabs)
         || Tabs.Select(tab => (tab.Id, tab.Surface)).SequenceEqual(other.Tabs.Select(tab => (tab.Id, tab.Surface)));
 
-    /// The Space as a menu row draws it: its crest, from its symbol and look.
-    internal MenuIcon MenuIcon => new SpaceCrestMenuIcon(Settings.Symbol, Settings.Look);
+    /// The Space as a menu row draws it, using the profile it browses with.
+    internal MenuIcon MenuIcon => new SpaceCrestMenuIcon(Id, ProfileId, Settings.Symbol, Settings.Accent,
+        Settings.Look, Settings.RequiresAuthentication);
+
+    /// A row named and drawn as this Space. Its choice owns what it does.
+    internal MenuActionRow MenuRow(MenuChoice choice, bool isEnabled = true) =>
+        new(new MenuLiteralTitle(Settings.Name), MenuIcon, choice, isEnabled);
 
     /// The tab "Split With Next Tab" would add to the split of the shown tab
     /// <paramref name="shownTabId"/>: the first tab row after the row that holds it, in

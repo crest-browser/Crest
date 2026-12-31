@@ -50,7 +50,12 @@ struct BrowserSidebarBackgroundInteractionView: View {
         switch action {
         case .beginSpaceRename(let made):
             guard let space = browser.spaceModel(made.spaceID) else { return }
-            chromeActions.presentNewSpace?(BrowserSpaceRuntimeAssignment(space: space))
+            let assignment = BrowserSpaceRuntimeAssignment(space: space)
+            if let present = chromeActions.presentNewSpace {
+                present(assignment)
+            } else {
+                chromeActions.presentSpaceSettings(assignment)
+            }
         case .openSpaceAppearance(let asked):
             guard let space = browser.spaceModel(asked.spaceID) else { return }
             chromeActions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: space))

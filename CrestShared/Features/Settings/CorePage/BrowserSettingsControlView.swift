@@ -215,10 +215,8 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
                     )
                     .tag(Optional(index))
                 } else if let icon = option.icon {
-                    icon.drawn(
-                        by: BrowserSettingsOptionLabel(title: option.title, browser: surfaces.browser, option: option)
-                    )
-                    .tag(Optional(index))
+                    icon.drawn(by: BrowserSettingsOptionLabel(title: option.title))
+                        .tag(Optional(index))
                 } else {
                     Text(option.title).tag(Optional(index))
                 }

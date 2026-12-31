@@ -224,8 +224,13 @@ struct BrowserTabSelectionMonitor: View {
                     selection.clear()
                     return nil
                 }
-                guard window?.firstResponder === self || selection.hasKeyboard(in: window) else { return event }
-                return handleKey(event, browser: browser)
+                guard window?.firstResponder === self || selection.hasKeyboard(in: window),
+                    let shortcut = BrowserShortcut(event: event),
+                    let action = BrowserTabSelectionKey.action(for: shortcut, in: browser)
+                else { return event }
+                let press = BrowserTabSelectionKey(
+                    browser: browser, interaction: sidebarInteraction, assignment: assignment, activate: activate)
+                return action.visit(with: press) ? nil : event
             }
             if event.type == .leftMouseUp {
                 if consumedDown {
@@ -282,20 +287,6 @@ struct BrowserTabSelectionMonitor: View {
                 pressedAuxiliaryTabID = nil
                 if let hitTabID, hitTabID == pressedID { auxiliaryClick?(hitTabID) }
             }
-        }
-
-        private func handleKey(_ event: NSEvent, browser: BrowserStore) -> NSEvent? {
-            guard let sidebarInteraction else { return event }
-            let units = BrowserSidebarSelection.itemUnits(in: browser)
-            browser.tabMultiSelection.reconcile(units: units)
-            guard let shortcut = BrowserShortcut(event: event), let key = BrowserTabSelectionKey.of(shortcut) else {
-                return event
-            }
-            let press = BrowserTabSelectionKey.Press(
-                browser: browser, spaceAccess: spaceAccess, interaction: sidebarInteraction, assignment: assignment,
-                units: units, modifiers: shortcut.modifiers,
-                readsRightToLeft: userInterfaceLayoutDirection == .rightToLeft, activate: activate)
-            return key.perform(press) ? nil : event
         }
 
         override func selectAll(_ sender: Any?) {

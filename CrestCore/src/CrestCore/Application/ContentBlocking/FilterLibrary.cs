@@ -97,6 +97,9 @@ internal sealed class FilterLibrary {
         }
     }
 
+    /// When the updater should ask for downloads, without claiming them.
+    public FilterUpdateSchedule Schedule() => copies.Schedule();
+
     /// The downloads due now: each one in force whose copy is missing or due,
     /// unless one was handed out moments ago. Handing them out keeps them
     /// from being handed out again for a while.

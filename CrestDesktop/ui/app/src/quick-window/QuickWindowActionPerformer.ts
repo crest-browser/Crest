@@ -7,6 +7,7 @@ import {
 } from "@crest/contracts";
 
 import { Downloads } from "../Downloads.svelte";
+import { AuxiliaryWindowActions } from "../shell/AuxiliaryWindowActions";
 import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { HostWindow } from "../shell/HostWindow";
 import { PageDocuments } from "../shell/PageDocuments";
@@ -20,11 +21,10 @@ import type { QuickWindowModel } from "./QuickWindowModel.svelte";
  * for its own page, under the identity the shell gives it, come back here.
  * It opens windows, edits its address, keeps its page in a Space, reloads,
  * zooms, inspects, prints and saves its page, copies, and tells of refusals.
- * It has no sidebar, lists, Peek, Settings, Site Controls, application
- * menu or tabs of its own, so what the core asks of those does nothing there, and what the core
- * never offers on Windows says so if it ever arrives.
+ * It has no sidebar. AuxiliaryWindowActions covers what neither it nor
+ * the practice window owns.
  */
-export class QuickWindowActionPerformer implements PlatformActionPerformer {
+export class QuickWindowActionPerformer extends AuxiliaryWindowActions implements PlatformActionPerformer {
     // #region Static Variables
 
     /** What the person is told of a refused action whose rule says nothing of its own. */
@@ -35,7 +35,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     // #region Variables
 
     private readonly window: QuickWindowModel;
-    private readonly clipboard: WindowClipboard;
     private readonly documents: PageDocuments;
 
     // #endregion
@@ -43,8 +42,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     // #region Constructors
 
     public constructor(window: QuickWindowModel) {
+        super(new WindowClipboard(window.shell));
         this.window = window;
-        this.clipboard = new WindowClipboard(window.shell);
         this.documents = new PageDocuments(window.session);
     }
 
@@ -63,6 +62,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public openNormalWindow(_action: Actions.OpenNormalWindow): void {
         void this.window.shell.window("new");
+    }
+
+    public openBlankWindow(action: Actions.OpenBlankWindow): void {
+        new HostWindow(this.window.session).openBlank(action.spaceId);
     }
 
     public openPrivateWindow(action: Actions.OpenPrivateWindow): void {
@@ -124,239 +127,17 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         this.documents.print(action.pageId);
     }
 
+    public shareHostPage(action: Actions.ShareHostPage): void {
+        this.documents.share(action.pageId, action.link);
+    }
+
     private inspect(pageId: string, panel: InspectorPanel | null): void {
         DeveloperTools.of(this.window.session).inspect(pageId, panel);
     }
 
     // #endregion
 
-    // #region Actions - Clipboard and Notices
-
-    public copyLinkMarkdown(action: Actions.CopyLinkMarkdown): void {
-        this.clipboard.copyMarkdown(action.link);
-    }
-
-    public copyLinkUrls(action: Actions.CopyLinkUrls): void {
-        this.clipboard.copyLinks(action.links);
-    }
-
-    public copyPlainText(action: Actions.CopyPlainText): void {
-        this.clipboard.copyText(action.text);
-    }
-
-    public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
-        WindowNotices.shared.postFailure(
-            messageOfRejection(action.rejection) ?? QuickWindowActionPerformer.unexplained,
-        );
-    }
-
-    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
-        WindowNotices.shared.postSiteData(action.category, action.cleared);
-    }
-
-    // #endregion
-
-    // #region Actions - Parts a Quick Window Lacks
-
-    public addFolderToSidebarSelection(_action: Actions.AddFolderToSidebarSelection): void {}
-
-    public addTabToSidebarSelection(_action: Actions.AddTabToSidebarSelection): void {}
-
-    public beginFolderRename(_action: Actions.BeginFolderRename): void {}
-
-    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
-
-    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
-
-    public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}
-
-    public beginSpaceRename(_action: Actions.BeginSpaceRename): void {}
-
-    public beginSplitGroupRename(_action: Actions.BeginSplitGroupRename): void {}
-
-    public beginTabRename(_action: Actions.BeginTabRename): void {}
-
-    public chooseUtilityFilter(_action: Actions.ChooseUtilityFilter): void {}
-
-    public clearSidebarSelection(_action: Actions.ClearSidebarSelection): void {}
-
-    public confirmDeleteFolder(_action: Actions.ConfirmDeleteFolder): void {}
-
-    public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {}
-
-    public confirmDeleteSpaceWithSubSpaces(_action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {}
-
-    public confirmJoinSpaceGroup(_action: Actions.ConfirmJoinSpaceGroup): void {}
-
-    public confirmRemoveExtension(_action: Actions.ConfirmRemoveExtension): void {}
-
-    public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
-
-    public findNextInPage(_action: Actions.FindNextInPage): void {}
-
-    public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}
-
-    public offerClearUndo(_action: Actions.OfferClearUndo): void {}
-
-    public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
-
-    public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
-
-    public openLinkInPeek(_action: Actions.OpenLinkInPeek): void {}
-
-    public openLocalFile(_action: Actions.OpenLocalFile): void {}
-
-    public dismissPalette(_action: Actions.DismissPalette): void {}
-
-    public closePeek(_action: Actions.ClosePeek): void {}
-
-    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
-
-    public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
-
-    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
-
-    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
-
-    public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
-
-    public openSpaceAppearance(_action: Actions.OpenSpaceAppearance): void {}
-
-    public openWebLink(_action: Actions.OpenWebLink): void {}
-
-    public performStandardMenuAction(_action: Actions.PerformStandardMenuAction): void {}
-
-    public pickFolderColor(_action: Actions.PickFolderColor): void {}
-
-    public pickFolderIcon(_action: Actions.PickFolderIcon): void {}
-
-    public pickSplitGroupColor(_action: Actions.PickSplitGroupColor): void {}
-
-    public pickSplitGroupIcon(_action: Actions.PickSplitGroupIcon): void {}
-
-    public pickTabIcon(_action: Actions.PickTabIcon): void {}
-
-    public presentFindInPage(_action: Actions.PresentFindInPage): void {}
-
-    public presentSamplePeek(_action: Actions.PresentSamplePeek): void {}
-
-    public presentSetup(_action: Actions.PresentSetup): void {}
-
-    public presentUtility(_action: Actions.PresentUtility): void {}
-
-    public refreshExtensionActions(_action: Actions.RefreshExtensionActions): void {}
-
-    public reselectSidebarItems(_action: Actions.ReselectSidebarItems): void {}
-
-    public revealDownloadInFolder(_action: Actions.RevealDownloadInFolder): void {}
-
-    public selectAllSidebarItems(_action: Actions.SelectAllSidebarItems): void {}
-
-    public showArtworkCredits(_action: Actions.ShowArtworkCredits): void {}
-
-    public showPageQrCode(_action: Actions.ShowPageQrCode): void {}
-
-    public startElementBlocking(_action: Actions.StartElementBlocking): void {}
-
-    public toggleSidebar(_action: Actions.ToggleSidebar): void {}
-
-    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
-
-    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
-
-    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
-
-    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
-
-    public presentExtensions(_action: Actions.PresentExtensions): void {}
-
-    public toggleUtility(_action: Actions.ToggleUtility): void {}
-
-    public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
-
-    public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
-
-    public loadHostTab(_action: Actions.LoadHostTab): void {}
-
-    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
-
-    public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
-
-    // #endregion
-
-    // #region Actions - Never Offered
-
-    public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {
-        this.neverOffered(action);
-    }
-
-    public beginDownloadSaveToFiles(action: Actions.BeginDownloadSaveToFiles): void {
-        this.neverOffered(action);
-    }
-
-    public beginDownloadShare(action: Actions.BeginDownloadShare): void {
-        new Downloads(this.window.session).shareFile(action.downloadId);
-    }
-
-    public checkForUpdates(action: Actions.CheckForUpdates): void {
-        this.neverOffered(action);
-    }
-
-    public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {
-        this.neverOffered(action);
-    }
-
-    public hideCompactToolbar(action: Actions.HideCompactToolbar): void {
-        this.neverOffered(action);
-    }
-
-    public openBlankWindow(action: Actions.OpenBlankWindow): void {
-        new HostWindow(this.window.session).openBlank(action.spaceId);
-    }
-
-    public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
-        this.neverOffered(action);
-    }
-
-    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
-        this.neverOffered(action);
-    }
-
-    public openGettingStarted(action: Actions.OpenGettingStarted): void {
-        this.neverOffered(action);
-    }
-
-    public openNextExtension(_action: Actions.OpenNextExtension): void {
-        this.window.extensionPopups.openNext();
-    }
-
-    public openSettings(action: Actions.OpenSettings): void {
-        this.neverOffered(action);
-    }
-
-    public shareHostPage(action: Actions.ShareHostPage): void {
-        this.documents.share(action.pageId, action.link);
-    }
-
-    public showAbout(action: Actions.ShowAbout): void {
-        this.neverOffered(action);
-    }
-
-    public showDownloadPreview(action: Actions.ShowDownloadPreview): void {
-        this.neverOffered(action);
-    }
-
-    public showPasswords(action: Actions.ShowPasswords): void {
-        this.neverOffered(action);
-    }
-
-    public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
-        this.neverOffered(action);
-    }
-
-    public tidyOpenTabs(action: Actions.TidyOpenTabs): void {
-        this.neverOffered(action);
-    }
+    // #region Actions - Developer Tools
 
     public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
         DeveloperTools.of(this.window.session).toggle(action.pageId);
@@ -378,20 +159,73 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         DeveloperTools.of(this.window.session).toggleCapture(action.pageId);
     }
 
+    // #endregion
+
+    // #region Actions - Downloads, Extensions and Reading
+
+    public beginDownloadShare(action: Actions.BeginDownloadShare): void {
+        new Downloads(this.window.session).shareFile(action.downloadId);
+    }
+
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.window.extensionPopups.openNext();
+    }
+
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {
         this.window.reader.toggle(action.pageId);
     }
 
-    public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
-        this.neverOffered(action);
+    // #endregion
+
+    // #region Actions - Notices
+
+    public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
+        WindowNotices.shared.postFailure(
+            messageOfRejection(action.rejection) ?? QuickWindowActionPerformer.unexplained,
+        );
     }
 
-    public translateHostPage(action: Actions.TranslateHostPage): void {
-        this.neverOffered(action);
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
     }
 
-    /** An action the core never offers on Windows, which arriving means a rule changed underneath the window. */
-    private neverOffered(action: Actions.PlatformAction): never {
+    // #endregion
+
+    // #region Actions - No Sidebar
+
+    public addFolderToSidebarSelection(_action: Actions.AddFolderToSidebarSelection): void {}
+
+    public addTabToSidebarSelection(_action: Actions.AddTabToSidebarSelection): void {}
+
+    public beginFolderRename(_action: Actions.BeginFolderRename): void {}
+
+    public beginSplitGroupRename(_action: Actions.BeginSplitGroupRename): void {}
+
+    public beginTabRename(_action: Actions.BeginTabRename): void {}
+
+    public clearSidebarSelection(_action: Actions.ClearSidebarSelection): void {}
+
+    public confirmDeleteFolder(_action: Actions.ConfirmDeleteFolder): void {}
+
+    public pickFolderColor(_action: Actions.PickFolderColor): void {}
+
+    public pickFolderIcon(_action: Actions.PickFolderIcon): void {}
+
+    public pickSplitGroupColor(_action: Actions.PickSplitGroupColor): void {}
+
+    public pickSplitGroupIcon(_action: Actions.PickSplitGroupIcon): void {}
+
+    public pickTabIcon(_action: Actions.PickTabIcon): void {}
+
+    public reselectSidebarItems(_action: Actions.ReselectSidebarItems): void {}
+
+    public selectAllSidebarItems(_action: Actions.SelectAllSidebarItems): void {}
+
+    // #endregion
+
+    // #region Actions - Unexpected Requests
+
+    protected override neverOffered(action: Actions.PlatformAction): never {
         throw new Error(`The core never offers ${action.$kind} on Windows, yet asked a Quick Window to perform it.`);
     }
 

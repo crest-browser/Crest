@@ -9,11 +9,18 @@ extension BrowserStore {
     /// The name a new group takes, in the app's language.
     static var newGroupTitle: String { String(localized: "New Group") }
 
-    /// Files the Space's loose open tabs into a Group for each of Tidy's
-    /// `topics`, in one edit. Throws the rule that refused it, such as a tab
-    /// that moved while the topics were found.
-    func tidySessionTabs(into topics: [TidyTopic], in spaceID: UUID) throws(Rejection) {
-        _ = try family.commit(TidyTabs(workspaceID: family.workspaceID, spaceID: spaceID, topics: topics), from: self)
+    /// Only the suggested pages need to travel back for the core to check
+    /// whether they stayed unchanged while the model worked.
+    func tidySessionTabs(
+        into topics: [TidyTopic], from candidates: [TidyTabCandidate],
+        matching assignment: BrowserSpaceRuntimeAssignment
+    ) throws(Rejection) {
+        let suggested = Set(topics.flatMap(\.tabIDs))
+        let snapshot = TidySnapshot(
+            profileID: assignment.profileID, pages: candidates.filter { suggested.contains($0.tabID) }.map(\.page))
+        _ = try family.commit(
+            TidyTabs(workspaceID: family.workspaceID, spaceID: assignment.spaceID, topics: topics, snapshot: snapshot),
+            from: self)
     }
 
     /// Keeps a Quick Window's or Peek's page as a new tab of `spaceID` at the

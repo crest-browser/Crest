@@ -143,10 +143,14 @@ public sealed class ClosePreparationTests {
         app.Report(engine, new PageCreated(page));
         app.Drain();
 
-        Assert.DoesNotContain(new PageRemoved(page), app.Send(new PutAwayTabs(workspace, first, fixture.Space, [tab])));
+        var kept = app.Send(new PutAwayTabs(workspace, first, fixture.Space, [tab]));
+        Assert.False(Assert.Single(kept.OfType<TabPagePutAway>()).ReleasesPage);
+        Assert.DoesNotContain(new PageRemoved(page), kept);
         Assert.NotNull(app.Pages.Hosted(page));
 
-        Assert.Contains(new PageRemoved(page), app.Send(new PutAwayTabs(workspace, second, fixture.Space, [tab])));
+        var released = app.Send(new PutAwayTabs(workspace, second, fixture.Space, [tab]));
+        Assert.True(Assert.Single(released.OfType<TabPagePutAway>()).ReleasesPage);
+        Assert.Contains(new PageRemoved(page), released);
         Assert.Equal(page, Assert.IsType<ClosePage>(binding.Commands[^1]).PageId);
     }
 
@@ -193,6 +197,30 @@ public sealed class ClosePreparationTests {
         app.Send(new PrepareToQuit(window));
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
         Assert.Equal([new CloseReady(window, Allowed: true)], app.Drain());
+    }
+
+    [Fact]
+    public void OnlyTheWindowThatAskedMayConfirmQuitWhileItsQuestionWaits() {
+        using var host = new ClosingHost();
+        var app = host.App;
+        var other = host.OpenWindow();
+        app.Send(new SetAppPreferenceSwitch(host.Workspace, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+        var quit = new ConfirmQuit(host.Window, host.Workspace);
+        var asked = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        var answer = new AnswerQuitConfirmation(asked.PromptId, Quits: true, StopsAsking: true);
+
+        var simultaneous = app.Send(new ConfirmQuit(other, host.Workspace));
+        Assert.Contains(new WindowBroughtForward(host.Window), simultaneous);
+        Assert.Contains(new CloseReady(other, Allowed: false), simultaneous);
+        Assert.Equal(new PromptNotInWindow(asked.PromptId, other), Refusal(app, new AnswerWindowPrompt(other, answer)));
+
+        var interrupted = app.Send(new CancelQuitPreparation(host.Window));
+        Assert.Contains(new PromptSettled(asked.PromptId), interrupted);
+        Assert.Contains(new CloseReady(host.Window, Allowed: false), interrupted);
+        var next = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        Assert.Equal(new UnknownPrompt(asked.PromptId), Refusal(app, new AnswerWindowPrompt(host.Window, answer)));
+        Assert.Contains(new PromptSettled(next.PromptId), app.Send(new CloseWindow(host.Window)));
+        Assert.Single(app.Send(new ConfirmQuit(other, host.Workspace)).OfType<QuitConfirmationAsked>());
     }
 
     /// Where questions are answered only through windows, as on Windows,

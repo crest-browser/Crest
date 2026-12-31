@@ -82,7 +82,7 @@ public sealed partial class TabMenuAction {
     /// The row for `subject`, or null when its menu does not hold it.
     internal MenuRow? Row(TabMenuSubject subject) => offers(subject)
         ? new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol),
-            new TabMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, this, subject.IsNativeResident),
+            new TabMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, this, subject.IsNativeResident, subject.Scope.Space.ProfileId),
             allows(subject), IsDestructive, subject.Scope.Keys(command, subject.Tab.Id))
         : null;
 

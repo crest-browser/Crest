@@ -65,11 +65,6 @@ struct BrowserSidebarMenuHost {
         return (try? browser.core.query(selection).rows) ?? []
     }
 
-    /// The Space `choice` moves something to, whose crest its row draws.
-    func destination(of choice: MenuChoice) -> BrowserSpaceIdentity? {
-        choice.destinationSpaceID.flatMap { context.browser.spaceModel($0)?.identity }
-    }
-
     // MARK: - Actions - Choosing
 
     /// Runs the row the person chose, while the window shows the Space the
@@ -77,22 +72,5 @@ struct BrowserSidebarMenuHost {
     func choose(_ choice: MenuChoice) {
         guard context.isCurrent(assignment) else { return }
         BrowserSidebarMenuTurn(host: self, choice: choice).run()
-    }
-}
-
-extension MenuChoice {
-    /// The Space the choice moves a tab, folder, selection, page or Space to, or opens a link in, or nil
-    /// for a choice that names none.
-    var destinationSpaceID: UUID? {
-        switch self {
-        case .folderToSpaceChoice(let choice): choice.destinationSpaceID
-        case .joinSpaceGroupChoice(let choice): choice.primaryID
-        case .pageLinkToSpaceChoice(let choice): choice.spaceID
-        case .peekDestinationChoice(let choice): choice.spaceID
-        case .selectionToSpaceChoice(let choice): choice.destinationSpaceID
-        case .siteControlSpaceChoice(let choice): choice.spaceID
-        case .tabToSpaceChoice(let choice): choice.destinationSpaceID
-        default: nil
-        }
     }
 }

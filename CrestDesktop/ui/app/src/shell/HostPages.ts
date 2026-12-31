@@ -3,7 +3,6 @@ import {
     ChangeResponder,
     type InspectorPanel,
     RefreshPageIcon,
-    ReleasePage,
     type TabPagePutAway,
 } from "@crest/contracts";
 
@@ -49,17 +48,8 @@ export class HostPages extends ChangeResponder {
     }
 
     public override tabPagePutAway(change: TabPagePutAway): void {
-        const { windowId, workspaceId, state } = this.session;
-        if (change.windowId !== windowId || change.workspaceId !== workspaceId) return;
-        const shownElsewhere = [...state.windows.values()].some(
-            (window) =>
-                window.id !== windowId &&
-                window.workspaceId === workspaceId &&
-                window.cards.some(
-                    (cards) => cards.spaceId === window.shownSpaceId && cards.tabIds.includes(change.tabId),
-                ),
-        );
-        if (shownElsewhere) return;
+        const { windowId, workspaceId } = this.session;
+        if (!change.releasesPage || change.windowId !== windowId || change.workspaceId !== workspaceId) return;
         SettingsTabMemory.shared.release(change.tabId);
         GettingStartedGuide.release(change.tabId);
     }
@@ -80,14 +70,6 @@ export class HostPages extends ChangeResponder {
     /** Asks the page for its icon again. */
     public refreshIcon(pageId: string): void {
         void this.session.core.request(RefreshPageIcon({ pageId })).catch(() => undefined);
-    }
-
-    /** Puts away the live pages of `tabIds`, keeping each page's state for when its tab shows again. */
-    public unload(tabIds: readonly string[]): void {
-        for (const page of this.session.core.state.pages.values()) {
-            if (!page.tabId || !tabIds.includes(page.tabId)) continue;
-            void this.session.core.send(ReleasePage({ pageId: page.id, keepsState: true })).catch(() => undefined);
-        }
     }
 
     /** Stops the tab sharing the tab's pages take part in. */

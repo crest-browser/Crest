@@ -7,6 +7,10 @@ internal sealed class TabRules {
     /// Whether clicking a saved tab's favicon can return it to its saved URL.
     internal bool SupportsFaviconReturnToSavedUrl { get; }
 
+    /// Whether returning a tab through its menu brings it forward, as a
+    /// direct gesture on its row always does.
+    internal bool ShowsReturnedTab { get; }
+
     /// Whether the page of a Split View the pointer moves over can take the
     /// focus.
     internal bool SupportsSplitFocusFollowingPointer { get; }
@@ -18,6 +22,9 @@ internal sealed class TabRules {
     /// Whether the core releases explicitly unloaded and archived tab pages
     /// and keeps the state the engine returns for them.
     internal bool ManagesTabPageResidency { get; }
+
+    /// Whether a protected profile may keep tab histories until it relocks.
+    internal bool KeepsProtectedHistoryWhileUnlocked { get; }
 
     /// Whether going to a Space shows the tab left there only while it shows
     /// without loading, and otherwise no tab, which the platform draws as the
@@ -45,17 +52,21 @@ internal sealed class TabRules {
     /// Sets the rules for one platform.
     internal TabRules(
         bool supportsFaviconReturnToSavedUrl,
+        bool showsReturnedTab,
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
         bool managesTabPageResidency,
+        bool keepsProtectedHistoryWhileUnlocked,
         bool opensSpacesWithoutLoading,
         bool closesWindowWithLastTab,
         int tabsReopenedAtOnce,
         bool asksToReopenPages) {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
+        ShowsReturnedTab = showsReturnedTab;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         ManagesTabPageResidency = managesTabPageResidency;
+        KeepsProtectedHistoryWhileUnlocked = keepsProtectedHistoryWhileUnlocked;
         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
         ClosesWindowWithLastTab = closesWindowWithLastTab;
         TabsReopenedAtOnce = tabsReopenedAtOnce;

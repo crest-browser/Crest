@@ -9,16 +9,15 @@ import XCTest
 @MainActor
 final class BrowserTidyPrivacyTests: XCTestCase {
     func testTidyModelReadsTitleHostAndPathButNeverQueryOrFragment() throws {
-        let address = try XCTUnwrap(
-            URL(string: "https://mail.example.com/inbox/thread?token=secret-token&email=person@example.com#draft-7"))
-        let candidate = try XCTUnwrap(TidyTabCandidate(tabID: UUID(), pageTitle: "Trip plans", address: address))
+        let address = "https://mail.example.com/inbox/thread?token=secret-token&email=person@example.com#draft-7"
+        let candidate = try XCTUnwrap(TidyTabCandidate(TidyPage(tabID: UUID(), title: "Trip plans", address: address)))
 
         XCTAssertEqual(candidate.modelDescription, "Trip plans — mail.example.com/inbox/thread")
-        XCTAssertNil(TidyTabCandidate(tabID: UUID(), pageTitle: "Notes", address: URL(string: "about:blank")!))
+        XCTAssertNil(TidyTabCandidate(TidyPage(tabID: UUID(), title: "Notes", address: "about:blank")))
     }
 
     func testAPrivateWindowOffersNoTabToTidy() throws {
-        let tabs = (0..<TabTidying.minimumLooseTabCount).map { index in
+        let tabs = (0..<6).map { index in
             TabState.Seed(title: "Page \(index)", url: URL(string: "https://example.com/\(index)"), placement: .current)
         }
         let space = SpaceState.Seed(name: "Test", symbol: "circle", accent: .indigo, tabs: tabs)
@@ -31,7 +30,7 @@ final class BrowserTidyPrivacyTests: XCTestCase {
 
             XCTAssertEqual(
                 TabTidying.candidates(in: shown, of: browser).map(\.tabID), kind.isPrivate ? [] : tabs.map(\.id))
-            XCTAssertEqual(TabTidying.candidateCount(in: shown, of: browser), kind.isPrivate ? 0 : tabs.count)
+            XCTAssertEqual(TabTidying.selection(in: shown, of: browser)?.canTidy, !kind.isPrivate)
         }
     }
 }

@@ -170,6 +170,7 @@ public sealed class OfferedPageTests {
         var before = binding.Commands.Count;
 
         app.Send(new RestoreTabPage(Guid.NewGuid(), workspace, space, adopted.TabId, window));
+        app.Send(new StartTabPage(adopted.PageId, adopted.TabId));
         Assert.Equal(before, binding.Commands.Count);
 
         const string address = "https://restored.example/";
@@ -177,6 +178,7 @@ public sealed class OfferedPageTests {
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, View: null, Title: null),
             TabPlacement.Current, AfterTabId: null, Shows: false, TabOpening.Beside));
         app.Send(new RestoreTabPage(page, workspace, space, tab, window));
+        app.Send(new StartTabPage(page, tab));
 
         Assert.Equal(page, Assert.IsType<CreatePage>(binding.Commands[^2]).PageId);
         Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);

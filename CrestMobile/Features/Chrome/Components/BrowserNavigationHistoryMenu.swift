@@ -16,6 +16,6 @@ struct BrowserNavigationHistoryMenu: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        CoreMenuRows(rows: port.historyMenu(direction.menu), space: { _ in nil }, choose: port.choose)
+        CoreMenuRows(rows: port.historyMenu(direction.menu), choose: port.choose)
     }
 }

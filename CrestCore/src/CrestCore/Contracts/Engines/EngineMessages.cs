@@ -40,7 +40,29 @@ public sealed record EngineNotRegistered : Rejection;
 /// must support every required capability, one engine is the default, and each
 /// kind registers once.
 public sealed record EngineRegistration(EngineKind Kind, IReadOnlyList<EngineCapability> Capabilities, bool IsDefault)
-    : Configuration;
+    : Configuration {
+    #region Static Variables
+
+    /// The features both Chromium bindings implement. Each binding registers
+    /// its own build explicitly. An engine kind alone implies no capability.
+    public static IReadOnlyList<EngineCapability> DesktopChromium { get; } = [
+        EngineCapability.Pages, EngineCapability.Navigation, EngineCapability.Find, EngineCapability.Zoom,
+        EngineCapability.InteractionState, EngineCapability.PageResidency, EngineCapability.Popups,
+        EngineCapability.WorkspaceProfiles, EngineCapability.WorkspaceTransfer, EngineCapability.ProfileDeletion,
+        EngineCapability.ContentBlocking, EngineCapability.Downloads, EngineCapability.Permissions, EngineCapability.Reader,
+        EngineCapability.LocalFiles, EngineCapability.Extensions, EngineCapability.ViewportCapture,
+        EngineCapability.FullPageCapture, EngineCapability.Pdf, EngineCapability.WebArchive, EngineCapability.Print,
+        EngineCapability.Inspector, EngineCapability.FeatureFlags, EngineCapability.BeforeUnload,
+        EngineCapability.InternalPages, EngineCapability.AudioSpectrum
+    ];
+
+    /// The Mac binding also translates pages and selections.
+    public static IReadOnlyList<EngineCapability> MacChromium { get; } = [
+        .. DesktopChromium, EngineCapability.Translation, EngineCapability.SelectionTranslation
+    ];
+
+    #endregion
+}
 
 #endregion
 

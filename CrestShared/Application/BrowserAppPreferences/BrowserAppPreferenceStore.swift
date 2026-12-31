@@ -66,12 +66,6 @@ final class BrowserAppPreferenceStore {
     /// the Mac; off, the shortcut jumps at once.
     var showsRecentTabs: Bool { preferences.showsRecentTabs }
 
-    /// Whether quitting from the keyboard or the Quit menu item asks first.
-    var confirmsQuit: Bool {
-        get { preferences.confirmsQuit }
-        set { set { $0.confirmsQuit = newValue } }
-    }
-
     /// Whether the sidebar offers Tidy for open tabs. Off until the person
     /// turns it on.
     var offersTabTidying: Bool {

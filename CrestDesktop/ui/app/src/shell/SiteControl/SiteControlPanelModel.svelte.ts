@@ -181,6 +181,10 @@ export class SiteControlPanelModel {
         this.answer = new CoreAnswer(session, () => popover.question(), popover.prepared);
         this.actions = new SiteControlPanelActions(session, popover);
         this.strip = new SiteControlActionStrip(session, this);
+        if (popover.destination) {
+            this.page = SiteControlPageView.of(popover.destination);
+            this.invoker = popover.destination.name;
+        }
         this.focusHold = popover.openedForRequest ? SurfaceFocus.holdUnlessTyping() : SurfaceFocus.hold(false);
         $effect(() => this.align());
         $effect(() => this.listen());
@@ -349,7 +353,7 @@ export class SiteControlPanelModel {
     private align(): (() => void) | undefined {
         const element = this.element;
         const area = element?.offsetParent;
-        const trigger = area?.querySelector(".site-control-trigger");
+        const trigger = area?.querySelector(".site-control-trigger, :scope > .layout-button");
         if (!element || !area || !trigger) return;
         const place = (): void => this.place(element, area, trigger);
         place();

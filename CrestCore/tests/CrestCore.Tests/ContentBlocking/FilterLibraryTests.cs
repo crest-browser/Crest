@@ -139,7 +139,11 @@ public sealed partial class FilterLibraryTests {
     [Fact]
     public void ListsAreDueUntilDownloadedThenWhenTheyExpireAndFailuresBackOff() {
         var library = new Library();
+        var before = library.Filters.Schedule();
         var due = library.Filters.Due();
+        Assert.Equal(before.DueCount, due.Count);
+        Assert.Equal(FilterList.CheckIntervalMilliseconds, before.DelayMilliseconds);
+        Assert.Equal(new FilterUpdateSchedule(0, 10 * 60 * 1000), library.Filters.Schedule());
         Assert.Equal([.. FilterList.All.Where(list => list.IsDefault).Select(FilterCopies.IdOf), FilterCopies.ResourcesId], due.Select(fetch => fetch.Id));
         Assert.Equal(FilterCopies.PublishedResourcesUrl, due[^1].Url);
         Assert.All(due, fetch => Assert.Null(fetch.EntityTag));

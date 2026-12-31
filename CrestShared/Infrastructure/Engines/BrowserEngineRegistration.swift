@@ -58,14 +58,7 @@ enum BrowserEngineRegistration {
     static let chromium = BrowserAdapterRegistration(
         kind: .chromium,
         implementation: .chromiumMacOS,
-        supported: [
-            .pages, .navigation, .find, .zoom, .interactionState, .pageResidency,
-            .workspaceProfiles, .workspaceTransfer, .profileDeletion,
-            .beforeUnload, .downloads, .permissions, .viewportCapture, .inspector, .internalPages,
-            .fullPageCapture, .pdf, .webArchive, .print, .localFiles,
-            .extensions, .reader, .translation, .selectionTranslation, .popups, .featureFlags, .audioSpectrum,
-            .contentBlocking,
-        ],
+        supported: EngineRegistration.macChromium,
         archiveFormat: .mhtml)
 
     private static var desktopWebKit: [EngineCapability] {

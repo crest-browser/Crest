@@ -40,16 +40,6 @@ internal sealed record SessionTransientPromotion(Guid PageId, Guid TabId, bool A
     #endregion
 }
 
-/// A saved or pinned tab put its page away as window `WindowId` asked,
-/// keeping what brings it back unless it returned to its saved address.
-internal sealed record SessionPagePutAway(Guid WindowId, Guid SpaceId, Guid TabId, bool KeepsState) {
-    #region Actions - Publishing
-
-    public TabPagePutAway PutAway(Guid workspaceId) => new(workspaceId, WindowId, SpaceId, TabId, KeepsState);
-
-    #endregion
-}
-
 /// The tabs a command of window `WindowId` opened, in the order it opened
 /// them.
 internal sealed record SessionTabsOpened(Guid WindowId, IReadOnlyList<OpenedTab> Tabs) {
@@ -67,7 +57,7 @@ internal sealed record SessionTabsOpened(Guid WindowId, IReadOnlyList<OpenedTab>
 /// and after it cannot tell.
 internal sealed record SessionTabEvents(IReadOnlyList<SessionTabCopy> Copies, SessionFaviconUpdate? Favicon,
     SessionTransientPromotion? Promotion = null, IReadOnlyList<ImportedTab>? Imported = null,
-    IReadOnlyList<SessionPagePutAway>? PutAways = null, IReadOnlyList<SessionSavedImage>? SavedImages = null,
+    IReadOnlyList<TabPagePutAway>? PutAways = null, IReadOnlyList<SessionSavedImage>? SavedImages = null,
     SessionTabsOpened? Opened = null) {
     #region Static Variables
 
@@ -94,7 +84,7 @@ internal sealed record SessionTabEvents(IReadOnlyList<SessionTabCopy> Copies, Se
             .Concat(Favicon is { } favicon ? [favicon.Assigned(workspaceId)] : [])
             .Concat(Promotion is { } promotion ? [promotion.Promoted(workspaceId)] : [])
             .Concat(Imported is { Count: > 0 } imported ? [new TabsImported(workspaceId, imported)] : [])
-            .Concat((PutAways ?? []).Select(putAway => putAway.PutAway(workspaceId)))
+            .Concat(PutAways ?? [])
             .Concat(Opened is { Tabs.Count: > 0 } opened ? [opened.Opened(workspaceId)] : []);
 
     #endregion

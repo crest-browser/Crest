@@ -10,6 +10,9 @@ namespace CrestCore.Contracts;
 public sealed class FilterList {
     #region Static Variables
 
+    /// How often the updater checks for downloads while Crest runs. Each copy keeps its own due date.
+    public const int CheckIntervalMilliseconds = 60 * 60 * 1000;
+
     private const string UBlock = "https://ublockorigin.github.io/uAssets/filters/";
     private const string EasyListDownloads = "https://easylist-downloads.adblockplus.org/";
     internal const string AdGuard = "https://filters.adtidy.org/extension/ublock/filters/";

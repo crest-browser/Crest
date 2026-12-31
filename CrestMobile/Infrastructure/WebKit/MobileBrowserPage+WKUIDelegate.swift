@@ -5,6 +5,9 @@ import UIKit
 import UniformTypeIdentifiers
 import WebKit
 
+/// Keep runOpenPanelWith unimplemented here. WebKit's native upload flow
+/// offers Photos, camera and Files according to the input's attributes and
+/// retains upload copies for the content view's lifetime.
 extension MobileBrowserPage: WKUIDelegate {
     func webView(
         _ webView: WKWebView,
@@ -132,91 +135,5 @@ extension MobileBrowserPage: WKUIDelegate {
     func webView(_ webView: WKWebView, hasVideoInPictureInPictureDidChange isActive: Bool) {
         webKitEngine?.hasVideoInPictureInPicture = isActive
         refreshMediaActivity()
-    }
-
-    /// WebKit asks a page's beforeunload question only through this SPI;
-    /// without it a page with unsaved text would close or leave silently. It
-    /// covers ordinary navigations as well as a close the page's engine asked
-    /// to prepare.
-    @objc(_webView:runBeforeUnloadConfirmPanelWithMessage:initiatedByFrame:completionHandler:)
-    func webView(
-        _ webView: WKWebView,
-        runBeforeUnloadConfirmPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
-    ) {
-        let engine = webKitEngine
-        if engine?.hasAgreedToLeave == true { return completionHandler(true) }
-        engine?.beforeUnloadPanelWillAppear()
-        askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
-            completionHandler(leaving)
-            engine?.beforeUnloadPanelDidFinish(leaving: leaving)
-            if !leaving { self?.navigationReporter?.stayed() }
-        }
-    }
-
-    /// The page's script asked to close its window, as `window.close()` does,
-    /// once its document agreed to go. The core decides, as it does for every
-    /// engine: only a page another page opened closes what owns it.
-    func webViewDidClose(_ webView: WKWebView) {
-        if webKitEngine?.webViewDidClose() == true { return }
-        corePage.report(PageCloseRequested(pageID: corePage.id))
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        runJavaScriptAlertPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable () -> Void
-    ) {
-        askScriptDialog(.alert, message: message, defaultText: nil, frame: frame) { _, _ in completionHandler() }
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        runJavaScriptConfirmPanelWithMessage message: String,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
-    ) {
-        askScriptDialog(.confirm, message: message, defaultText: nil, frame: frame) { accepted, _ in
-            completionHandler(accepted)
-        }
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        runJavaScriptTextInputPanelWithPrompt prompt: String,
-        defaultText: String?,
-        initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable (String?) -> Void
-    ) {
-        askScriptDialog(.prompt, message: prompt, defaultText: defaultText, frame: frame) { accepted, text in
-            completionHandler(accepted ? text ?? "" : nil)
-        }
-    }
-
-    // Leave runOpenPanelWith unimplemented on iOS. WebKit's native upload flow
-    // offers Photos, camera and Files using the input's accept/capture/multiple
-    // attributes, owns presentation for this web view, and retains upload copies
-    // for the content view's lifetime. A custom delegate replaces that entire flow.
-
-    func webView(
-        _ webView: WKWebView,
-        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo,
-        type: WKMediaCaptureType,
-        decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void
-    ) {
-        answerMediaCapture(type, origin: origin, in: webView, decisionHandler: decisionHandler)
-    }
-
-    @available(iOS 27.0, *)
-    func webView(
-        _ webView: WKWebView,
-        requestGeolocationPermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo,
-        decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void
-    ) {
-        answerLocation(origin: origin, frame: frame, in: webView, decisionHandler: decisionHandler)
     }
 }

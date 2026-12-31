@@ -316,6 +316,41 @@ public sealed class TabHistoryFileTests {
         Assert.Equal(TabHistoryFolder.MaximumTabsPerSpace, Stored(directory).Count);
     }
 
+    [Fact]
+    public void TheNativeArchiveFollowsAssignmentsAndKeepsAClosedTabUntilItsProfileLocks() {
+        using var directory = new StorageDirectory();
+        using var launch = new Launch(directory, DevicePlatform.Desktop);
+        var workspace = launch.Workspace;
+        var space = Guid.NewGuid();
+        launch.App.Send(new CreateSpace(workspace, launch.Window, space));
+        var (tab, page) = launch.Browse(workspace, space, First, Second);
+        var profile = launch.App.Workspace(workspace).Current.KnownSpace(space).ProfileId;
+        var resident = new TabPageAssignment(tab, space, profile);
+        var stale = resident with { ProfileId = Guid.NewGuid() };
+        Assert.Equal(resident, launch.App.Query(new ArchivedPageHistory(page)).File);
+        var request = new ReconcileTabPages(workspace, [resident], [resident, stale], HistoryRevision: 0);
+        var open = launch.App.Query(request);
+        Assert.Empty(open.Release);
+        Assert.Equal([stale], open.DiscardCopies);
+        var initial = Assert.IsType<TabHistoryMembership>(open.History);
+        Assert.Contains(tab, initial.Profiles.Single(history => history.ProfileId == profile).TabIds);
+        request = request with { HistoryRevision = initial.Revision };
+        Assert.Null(launch.App.Query(request).History);
+
+        launch.App.Send(new CloseTab(workspace, launch.Window, space, tab));
+        var closed = launch.App.Query(request);
+        Assert.Equal([tab], closed.Release);
+        Assert.Equal([tab], closed.Archive);
+        Assert.Null(closed.History);
+        Assert.Contains(resident, closed.DiscardCopies);
+        Assert.Empty(launch.App.Query(request with { Residents = [stale] }).Archive);
+        launch.App.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        launch.App.Send(new LockSpace(space));
+        Assert.Null(launch.App.Query(new ArchivedPageHistory(page)).File);
+        var locked = Assert.IsType<TabHistoryMembership>(launch.App.Query(request).History);
+        Assert.Empty(locked.Profiles.Single(history => history.ProfileId == profile).TabIds);
+    }
+
     /// The Apple apps keep these histories themselves until the core opens
     /// their pages, so only one of the two ever writes.
     [Fact]

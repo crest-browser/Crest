@@ -36,7 +36,7 @@ public sealed class TabLifecycleIntentTests {
         var kept = core.Current.Spaces[0].Tabs.Single(tab => tab.Id == article);
         Assert.Equal((TabPlacement.Saved, "https://news.example/article"), (kept.Placement, kept.Url));
         Assert.Equal(right, device.Tab(window, space.Id));
-        Assert.Equal([new TabPagePutAway(device.Workspace, window, space.Id, article, KeepsState: false)], putAway);
+        Assert.Equal([new TabPagePutAway(device.Workspace, window, space.Id, article, KeepsState: false, ReleasesPage: true)], putAway);
 
         // An open tab is archived, and the window goes back to the tab it
         // showed before; no page is put away.

@@ -12,8 +12,7 @@ public sealed record SwitchSpaceChoice(Guid WorkspaceId, Guid SpaceId) : MenuCho
     internal static IEnumerable<MenuRow> Rows(CrestApp app, Guid workspaceId, Guid shownSpaceId) {
         if (app.Device.Attached(workspaceId) is not { } workspace) yield break;
         foreach (var space in Window.Showable(workspace.Current).Where(space => space.Id != shownSpaceId))
-            yield return new MenuActionRow(new MenuLiteralTitle(space.Settings.Name), space.MenuIcon,
-                new SwitchSpaceChoice(workspaceId, space.Id));
+            yield return space.MenuRow(new SwitchSpaceChoice(workspaceId, space.Id));
     }
 
     #endregion

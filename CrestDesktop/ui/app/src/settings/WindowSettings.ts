@@ -137,11 +137,11 @@ export class WindowSettings {
         if (space) this.show(space, { kind: "space", spaceId, tab: "appearance" });
     }
 
-    /** Shows a Space's own page of Settings, on the tab it shows, with its name ready to edit. */
-    public renameSpace(spaceId: string): void {
+    /** Edits the name on the current Settings tab or on Appearance for a new Space. */
+    public renameSpace(spaceId: string, opensAppearance: boolean): void {
         const space = this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
         if (!space) return;
-        this.show(space, { kind: "space", spaceId });
+        this.show(space, opensAppearance ? { kind: "space", spaceId, tab: "appearance" } : { kind: "space", spaceId });
         this.rename.request(spaceId);
     }
 

@@ -1,6 +1,7 @@
 import type * as Actions from "@crest/contracts";
 import { GuideLabel, messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
 
+import { AuxiliaryWindowActions } from "../shell/AuxiliaryWindowActions";
 import type { WindowSidebar } from "../shell/Sidebar/WindowSidebar.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
@@ -11,23 +12,20 @@ import { WindowNotices } from "../WindowNotices";
  * the practice window is a sidebar over pretend pages, so its sidebar renames,
  * picks looks, asks before deleting and keeps its selection as the window's
  * does, and a copy or a refusal reaches the clipboard and the notices as in
- * any window. It has no pages, palette, lists, Settings, Peek or other
- * windows of its own, so what the core asks of those does nothing there, and
- * what the core never offers on Windows says so if it ever arrives.
+ * any window. It has no live pages or other windows of its own.
  */
-export class PracticeActionPerformer implements PlatformActionPerformer {
+export class PracticeActionPerformer extends AuxiliaryWindowActions implements PlatformActionPerformer {
     // #region Variables
 
     private readonly sidebar: WindowSidebar;
-    private readonly clipboard: WindowClipboard;
 
     // #endregion
 
     // #region Constructors
 
     public constructor(sidebar: WindowSidebar, clipboard: WindowClipboard) {
+        super(clipboard);
         this.sidebar = sidebar;
-        this.clipboard = clipboard;
     }
 
     // #endregion
@@ -45,9 +43,6 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public beginFolderRename(action: Actions.BeginFolderRename): void {
         this.sidebar.renameFolder(action.spaceId, action.folderId);
     }
-
-    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
-    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
     public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
         this.sidebar.renameSplitGroup(action.spaceId, action.groupId);
@@ -95,19 +90,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     // #endregion
 
-    // #region Actions - Clipboard and Notices
-
-    public copyLinkMarkdown(action: Actions.CopyLinkMarkdown): void {
-        this.clipboard.copyMarkdown(action.link);
-    }
-
-    public copyLinkUrls(action: Actions.CopyLinkUrls): void {
-        this.clipboard.copyLinks(action.links);
-    }
-
-    public copyPlainText(action: Actions.CopyPlainText): void {
-        this.clipboard.copyText(action.text);
-    }
+    // #region Actions - Notices
 
     public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
         WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? GuideLabel.unexplainedFailure.text);
@@ -115,59 +98,11 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     // #endregion
 
-    // #region Actions - Parts the Practice Window Lacks
-
-    public showSiteDataNotice(_action: Actions.ShowSiteDataNotice): void {}
-
-    public applyPageZoom(_action: Actions.ApplyPageZoom): void {}
-
-    public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
-
-    public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}
-
-    public beginSpaceRename(_action: Actions.BeginSpaceRename): void {}
-
-    public chooseUtilityFilter(_action: Actions.ChooseUtilityFilter): void {}
+    // #region Actions - The Host Owns the Windows
 
     public closeHostWindow(_action: Actions.CloseHostWindow): void {}
 
-    public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {}
-
-    public confirmDeleteSpaceWithSubSpaces(_action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {}
-
-    public confirmJoinSpaceGroup(_action: Actions.ConfirmJoinSpaceGroup): void {}
-
-    public confirmRemoveExtension(_action: Actions.ConfirmRemoveExtension): void {}
-
-    public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
-
-    public findNextInPage(_action: Actions.FindNextInPage): void {}
-
-    public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}
-
-    public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
-
-    public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
-
-    public openLinkInPeek(_action: Actions.OpenLinkInPeek): void {}
-
-    public openLocationPalette(_action: Actions.OpenLocationPalette): void {}
-
-    public offerClearUndo(_action: Actions.OfferClearUndo): void {}
-
-    public dismissPalette(_action: Actions.DismissPalette): void {}
-
-    public closePeek(_action: Actions.ClosePeek): void {}
-
-    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
-
-    public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
-
-    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
-
-    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
-
-    public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
+    public openBlankWindow(_action: Actions.OpenBlankWindow): void {}
 
     public openNormalWindow(_action: Actions.OpenNormalWindow): void {}
 
@@ -175,23 +110,15 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public openQuickWindow(_action: Actions.OpenQuickWindow): void {}
 
-    public openSpaceAppearance(_action: Actions.OpenSpaceAppearance): void {}
-
-    public openWebLink(_action: Actions.OpenWebLink): void {}
-
-    public performStandardMenuAction(_action: Actions.PerformStandardMenuAction): void {}
-
-    public presentFindInPage(_action: Actions.PresentFindInPage): void {}
-
-    public presentSamplePeek(_action: Actions.PresentSamplePeek): void {}
-
-    public presentSetup(_action: Actions.PresentSetup): void {}
-
-    public presentUtility(_action: Actions.PresentUtility): void {}
+    public openLocationPalette(_action: Actions.OpenLocationPalette): void {}
 
     public promotePeekToSpace(_action: Actions.PromotePeekToSpace): void {}
 
-    public refreshExtensionActions(_action: Actions.RefreshExtensionActions): void {}
+    // #endregion
+
+    // #region Actions - No Live Pages
+
+    public applyPageZoom(_action: Actions.ApplyPageZoom): void {}
 
     public refreshHostPageIcon(_action: Actions.RefreshHostPageIcon): void {}
 
@@ -199,121 +126,23 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public reloadHostPageFromOrigin(_action: Actions.ReloadHostPageFromOrigin): void {}
 
-    public revealDownloadInFolder(_action: Actions.RevealDownloadInFolder): void {}
-
-    public showArtworkCredits(_action: Actions.ShowArtworkCredits): void {}
-
-    public showWebInspector(_action: Actions.ShowWebInspector): void {}
-
-    public showWebInspectorPanel(_action: Actions.ShowWebInspectorPanel): void {}
-
     public stopHostPage(_action: Actions.StopHostPage): void {}
 
-    public toggleSidebar(_action: Actions.ToggleSidebar): void {}
-
-    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
-
-    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
-
-    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
-
-    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
-
-    public presentExtensions(_action: Actions.PresentExtensions): void {}
-
-    public toggleUtility(_action: Actions.ToggleUtility): void {}
-
-    public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
-
-    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
-
-    public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
-
-    public loadHostTab(_action: Actions.LoadHostTab): void {}
-
-    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
+    public showSiteDataNotice(_action: Actions.ShowSiteDataNotice): void {}
 
     public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {}
-
-    public openLocalFile(_action: Actions.OpenLocalFile): void {}
 
     public printHostPage(_action: Actions.PrintHostPage): void {}
 
     public savePageAsWebArchive(_action: Actions.SavePageAsWebArchive): void {}
 
-    public showPageQrCode(_action: Actions.ShowPageQrCode): void {}
-
-    public startElementBlocking(_action: Actions.StartElementBlocking): void {}
-
-    // #endregion
-
-    // #region Actions - Never Offered
-
-    public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {
-        this.neverOffered(action);
-    }
-
-    public beginDownloadSaveToFiles(action: Actions.BeginDownloadSaveToFiles): void {
-        this.neverOffered(action);
-    }
+    public shareHostPage(_action: Actions.ShareHostPage): void {}
 
     public beginDownloadShare(_action: Actions.BeginDownloadShare): void {}
 
-    public checkForUpdates(action: Actions.CheckForUpdates): void {
-        this.neverOffered(action);
-    }
+    public showWebInspector(_action: Actions.ShowWebInspector): void {}
 
-    public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {
-        this.neverOffered(action);
-    }
-
-    public hideCompactToolbar(action: Actions.HideCompactToolbar): void {
-        this.neverOffered(action);
-    }
-
-    public openBlankWindow(_action: Actions.OpenBlankWindow): void {}
-
-    public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
-        this.neverOffered(action);
-    }
-
-    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
-        this.neverOffered(action);
-    }
-
-    public openGettingStarted(action: Actions.OpenGettingStarted): void {
-        this.neverOffered(action);
-    }
-
-    public openNextExtension(action: Actions.OpenNextExtension): void {
-        this.neverOffered(action);
-    }
-
-    public openSettings(action: Actions.OpenSettings): void {
-        this.neverOffered(action);
-    }
-
-    public shareHostPage(_action: Actions.ShareHostPage): void {}
-
-    public showAbout(action: Actions.ShowAbout): void {
-        this.neverOffered(action);
-    }
-
-    public showDownloadPreview(action: Actions.ShowDownloadPreview): void {
-        this.neverOffered(action);
-    }
-
-    public showPasswords(action: Actions.ShowPasswords): void {
-        this.neverOffered(action);
-    }
-
-    public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
-        this.neverOffered(action);
-    }
-
-    public tidyOpenTabs(action: Actions.TidyOpenTabs): void {
-        this.neverOffered(action);
-    }
+    public showWebInspectorPanel(_action: Actions.ShowWebInspectorPanel): void {}
 
     public toggleDeveloperToolbar(_action: Actions.ToggleDeveloperToolbar): void {}
 
@@ -325,20 +154,19 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public togglePageCapture(_action: Actions.TogglePageCapture): void {}
 
+    // #endregion
+
+    // #region Actions - Never Offered
+
+    public openNextExtension(action: Actions.OpenNextExtension): void {
+        this.neverOffered(action);
+    }
+
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {
         this.neverOffered(action);
     }
 
-    public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
-        this.neverOffered(action);
-    }
-
-    public translateHostPage(action: Actions.TranslateHostPage): void {
-        this.neverOffered(action);
-    }
-
-    /** An action the core never offers on Windows, which arriving means a rule changed underneath the window. */
-    private neverOffered(action: Actions.PlatformAction): never {
+    protected override neverOffered(action: Actions.PlatformAction): never {
         throw new Error(
             `The core never offers ${action.$kind} on Windows, yet asked the practice window to perform it.`,
         );

@@ -27,10 +27,11 @@ public sealed record NumberedSelectionList(IReadOnlyList<NumberedSelection> Sele
 /// those holding the same keys answers them; the settings list keeps the order
 /// of `BrowserCommand.All` instead. `Numbered` holds the numbered ones again,
 /// as a row for each target rather than one for each number, and `Fixed` the
-/// keys the platform keeps for itself. `IsCustomized` says whether the person
+/// keys the platform keeps for itself. `Sidebar` holds the keys a sidebar
+/// selection answers first. `IsCustomized` says whether the person
 /// changed any shortcut, including one this device does not offer.
 public sealed record ShortcutsChanged(IReadOnlyList<ShortcutBinding> Bindings, IReadOnlyList<NumberedShortcuts> Numbered,
-    IReadOnlyList<FixedShortcutBinding> Fixed, bool IsCustomized) : Change;
+    IReadOnlyList<FixedShortcutBinding> Fixed, bool IsCustomized, IReadOnlyList<SidebarShortcut> Sidebar) : Change;
 
 /// Keys the platform keeps for itself, as it shows them: none while the
 /// person gave them to `TakenBy`, a command.

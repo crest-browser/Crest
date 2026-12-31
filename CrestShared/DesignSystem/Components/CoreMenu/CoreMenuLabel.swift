@@ -6,9 +6,6 @@ struct CoreMenuLabel: MenuIconDrawing {
     // MARK: - Variables
 
     let title: String
-    /// The Space the row's crest stands for, whose own identity also draws its
-    /// lock, or nil when the row names none.
-    let space: BrowserSpaceIdentity?
 
     // MARK: - Actions - Drawing
 
@@ -21,7 +18,7 @@ struct CoreMenuLabel: MenuIconDrawing {
     }
 
     func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> some View {
-        BrowserSpaceIdentityLabel(identity: space ?? BrowserSpaceIdentity(crest: value, name: title), title: title)
+        BrowserSpaceIdentityLabel(identity: BrowserSpaceIdentity(crest: value, name: title))
     }
 
     func symbolMenuIcon(_ value: SymbolMenuIcon) -> some View {

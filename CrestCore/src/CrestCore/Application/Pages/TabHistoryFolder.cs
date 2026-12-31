@@ -1,3 +1,5 @@
+using CrestCore.Contracts;
+
 namespace CrestCore.Application;
 
 /// The files that keep tabs' back and forward histories, one for each tab, in
@@ -17,11 +19,11 @@ internal sealed class TabHistoryFolder : IDisposable {
     public const string DirectoryName = "TabHistory";
 
     /// The most bytes one tab's file may hold.
-    public const int MaximumBytes = 4 * 1024 * 1024;
+    public const int MaximumBytes = PageHistoryArchive.MaximumBytes;
 
     /// The most tabs of one Space that keep a file; past it, the one written
     /// longest ago goes.
-    public const int MaximumTabsPerSpace = 100;
+    public const int MaximumTabsPerSpace = PageHistoryArchive.MaximumFiles;
 
     private const string Extension = ".json";
     private const string PendingExtension = ".pending";

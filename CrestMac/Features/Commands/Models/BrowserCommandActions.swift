@@ -140,7 +140,7 @@ struct BrowserCommandActions {
     /// Whether the sidebar's selection has this window's keyboard and does
     /// something of its own with `shortcut`, before any command.
     func sidebarSelectionTakes(_ shortcut: BrowserShortcut) -> Bool {
-        BrowserTabSelectionKey.of(shortcut) != nil
+        BrowserTabSelectionKey.action(for: shortcut, in: browser) != nil
             && browser.tabMultiSelection.hasKeyboard(in: pages.presentationWindow)
     }
 

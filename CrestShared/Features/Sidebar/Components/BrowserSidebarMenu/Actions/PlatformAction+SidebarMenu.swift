@@ -7,8 +7,7 @@ extension PlatformAction {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
         switch self {
         // The window's performer does these, wherever they were asked.
-        case .copyLinkURLs where turn.browser.hasActionPerformer,
-            .returnHostTabToSavedAddress where turn.browser.hasActionPerformer:
+        case .copyLinkURLs where turn.browser.hasActionPerformer, .returnHostTabToSavedAddress:
             break
         case .addFolderToSidebarSelection(let action): action.perform(on: turn)
         case .addTabToSidebarSelection(let action): action.perform(on: turn)
@@ -24,12 +23,11 @@ extension PlatformAction {
         case .pickSplitGroupIcon(let action): action.perform(on: turn)
         case .pickTabIcon(let action): action.perform(on: turn)
         case .refreshHostPageIcon(let action): action.perform(on: turn)
-        case .returnHostTabToSavedAddress(let action): action.perform(on: turn)
         case .selectAllSidebarItems(let action): action.perform(on: turn)
         case .stopHostTabSharing(let action): action.perform(on: turn)
         // The window, its store and its pages follow these, which a row whose
         // pages were asked first asks for later.
-        case .clearSidebarSelection, .offerClearUndo, .reselectSidebarItems, .showRejectionNotice, .unloadHostTabs:
+        case .clearSidebarSelection, .offerClearUndo, .reselectSidebarItems, .showRejectionNotice:
             break
         default: assertionFailure("No sidebar menu performs \(self).")
         }

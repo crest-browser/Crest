@@ -41,14 +41,7 @@
         {:else}
             <div class="address-layer" transition:Presence.transition={swap}>
                 <PageAddress
-                    session={pieces.session}
-                    menus={pieces.menus}
-                    browsing={pieces.browsing}
-                    space={pieces.space}
-                    worn={pieces.worn}
-                    page={pieces.page}
-                    tab={pieces.shownTab}
-                    pageKeysActHere={pieces.keysActHere}
+                    {pieces}
                     held={pieces.held(piece).filter(({ id }) => !run?.leavesOut(id))}
                     asksForSite={pieces.asksFrom(piece)}
                     {renderHeld}

@@ -238,18 +238,9 @@ public sealed record RefreshHostPageIcon(Guid PageId) : PlatformAction;
 /// Stops active tab sharing for `TabId`.
 public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
 
-/// Unloads the live host pages for the open tabs `TabIds` of `SpaceId`,
-/// keeping their tabs, once the Peeks over them agreed to go with them.
-public sealed record UnloadHostTabs(Guid SpaceId, IReadOnlyList<Guid> TabIds) : PlatformAction;
-
-/// Loads the page of the unloaded tab `TabId` of `SpaceId` without showing
-/// it, on a platform that hosts its pages itself, as a launch loads again the
-/// tabs that were loaded when Crest ended.
-public sealed record LoadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
-
-/// Returns `TabId` in `SpaceId` to its saved address and shows it, on a
-/// platform that hosts its pages itself.
-public sealed record ReturnHostTabToSavedAddress(Guid SpaceId, Guid TabId) : PlatformAction;
+/// Drops what the host archived for the returned tab and presents the
+/// selection. The core has already committed the return and any live load.
+public sealed record ReturnHostTabToSavedAddress(Guid SpaceId, Guid ProfileId, Guid TabId) : PlatformAction;
 
 #endregion
 
@@ -267,9 +258,9 @@ public sealed record BeginFolderRename(Guid SpaceId, Guid FolderId) : PlatformAc
 /// `NameSplit` commits what the person types.
 public sealed record BeginSplitGroupRename(Guid SpaceId, Guid GroupId) : PlatformAction;
 
-/// Shows the name of `SpaceId` for editing in place; `SetSpaceIdentity`
-/// commits what the person types.
-public sealed record BeginSpaceRename(Guid SpaceId) : PlatformAction;
+/// Edits a Space's name in place, or opens its appearance page first for a
+/// Space the person just added. One request presents one editor.
+public sealed record BeginSpaceRename(Guid SpaceId, bool OpensAppearance = false) : PlatformAction;
 
 /// Shows `Address`, the saved address of `TabId` in `SpaceId`, for typing
 /// another; `EditSavedAddress` commits what the person types.
@@ -371,7 +362,8 @@ public sealed record CloseSidebarSelection() : PlatformAction;
 /// collapsed folder brings the folder's row.
 public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
-/// Brings on screen the tab `TabId` that a menu took out of the archive.
+/// Asks a host that loads its own tabs to show the tab a menu restored.
+/// Where the core loads shown pages, the restore already does that.
 public sealed record ShowRestoredTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
 /// Shows a hidden sidebar for a moment after a Space shortcut moved the window

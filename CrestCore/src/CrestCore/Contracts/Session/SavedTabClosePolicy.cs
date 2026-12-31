@@ -8,9 +8,10 @@ public sealed class SavedTabClosePolicy {
     #region Static Variables
 
     public static readonly SavedTabClosePolicy ResumeLastLocation = new(name: "resumeLastLocation",
-        title: "Resume last location");
+        title: "Resume last location", returnsToSavedUrl: false);
 
-    public static readonly SavedTabClosePolicy ReturnToSavedUrl = new(name: "returnToSavedURL", title: "Return to saved URL");
+    public static readonly SavedTabClosePolicy ReturnToSavedUrl = new(name: "returnToSavedURL",
+        title: "Return to saved URL", returnsToSavedUrl: true);
 
     public static IReadOnlyList<SavedTabClosePolicy> All { get; } = [ResumeLastLocation, ReturnToSavedUrl];
 
@@ -24,13 +25,16 @@ public sealed class SavedTabClosePolicy {
     [Localized]
     public string Title { get; }
 
+    internal bool ReturnsToSavedUrl { get; }
+
     #endregion
 
     #region Constructors
 
-    private SavedTabClosePolicy(string name, string title) {
+    private SavedTabClosePolicy(string name, string title, bool returnsToSavedUrl) {
         Name = name;
         Title = title;
+        ReturnsToSavedUrl = returnsToSavedUrl;
     }
 
     #endregion

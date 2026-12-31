@@ -138,13 +138,18 @@ internal sealed class TabHistories(TabHistoryFolder folder, Device device) {
     private bool Keeps(Guid workspaceId, Guid spaceId, Guid tabId) =>
         workspaceId == device.PersistentWorkspace && Persistent() is { } session && Keeping(session, spaceId).Contains(tabId);
 
-    /// The tabs of `spaceId` that may keep a file: those it shows or archived,
-    /// unless the Space is being deleted, or it, or a Space that browses with
-    /// its profile, asks for authentication.
-    private static HashSet<Guid> Keeping(SessionState session, Guid spaceId) {
-        if (session.PendingDeletion(spaceId) is not null || session.ViewedSpace(spaceId) is not { } space
-            || session.Spaces.Any(other => other.ProfileId == space.ProfileId && other.Settings.RequiresAuthentication)) return [];
-        return [.. space.Tabs.Select(tab => tab.Id), .. space.ArchivedTabs.Select(entry => entry.Tab.Id)];
+    private HashSet<Guid> Keeping(SessionState session, Guid spaceId) =>
+        device.PersistentWorkspace is { } workspaceId && device.Attached(workspaceId) is { } workspace
+            && session.ViewedSpace(spaceId) is { } space ? [.. Keeping(workspace, session, space)] : [];
+
+    /// Both stores keep live and archived tabs. An Apple archive is purged
+    /// when its profile locks. A desktop file for a protected profile may
+    /// never reach disk, even while the person has it unlocked.
+    internal static IEnumerable<Guid> Keeping(NativeSessionAuthority workspace, SessionState session, SpaceState space) {
+        if (session.PendingDeletion(space.Id) is not null || !workspace.Kind.KeepsFile || workspace.IsLocked(space)) return [];
+        if (workspace.Device?.Platform.Tabs.KeepsProtectedHistoryWhileUnlocked != true
+            && session.Spaces.Any(other => other.ProfileId == space.ProfileId && other.Settings.RequiresAuthentication)) return [];
+        return space.Tabs.Select(tab => tab.Id).Concat(space.ArchivedTabs.Select(entry => entry.Tab.Id));
     }
 
     #endregion

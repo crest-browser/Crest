@@ -14,6 +14,8 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
     /// A new window is no copy of the one the page goes back to.
     override var sourceWindowID: UUID? { nil }
 
+    override func windowForTab() -> BrowserMacActionPerformer? { windows?.performerBringingBrowserWindowForward() }
+
     // MARK: - Initializers
 
     init(
@@ -45,18 +47,6 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
     /// even before its page loads.
     override func openLocationPalette(_ value: OpenLocationPalette) {
         chrome.editLocation(model.address)
-    }
-
-    // MARK: - Actions - Tabs of Crest's own
-
-    /// Settings and Getting Started are tabs, which open in the browser window
-    /// the person used, brought forward, or else in a new one.
-    override func openSettings(_ value: OpenSettings) {
-        windows?.performerBringingBrowserWindowForward()?.openSettings(value)
-    }
-
-    override func openGettingStarted(_ value: OpenGettingStarted) {
-        windows?.performerBringingBrowserWindowForward()?.openGettingStarted(value)
     }
 
     // MARK: - Actions - Site Controls

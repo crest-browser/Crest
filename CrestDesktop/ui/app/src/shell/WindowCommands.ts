@@ -1,7 +1,7 @@
 import { type BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import { ShortcutKeys } from "../core/ShortcutKeys";
+import type { ShortcutKeys } from "../core/ShortcutKeys";
 import { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
@@ -129,7 +129,7 @@ export class WindowCommands {
     }
 
     private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
-        if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
+        if (keys && !window.dispatchEvent(new SidebarCommand(keys.keys))) return false;
         const wasHolding = this.recentTabs.isHolding;
         if (this.recentTabs.press(command, keys)) {
             this.palette.giveWay();
@@ -146,16 +146,6 @@ export class WindowCommands {
         const accepted = await this.send(PerformCommand({ command, context: { ...context, fromKeys: keys !== null } }));
         if (!accepted && destination) pager.abandon(destination);
         return accepted;
-    }
-
-    /** The keys `command` is bound to, which the sidebar selection answers before any command. */
-    private selectionKey(
-        command: BrowserCommand,
-    ): { code: number; control: boolean; shift: boolean; alt: boolean } | null {
-        const bound = this.session.core.state.shortcuts?.bindings.find((binding) => binding.command === command)?.keys;
-        const keys = bound ? new ShortcutKeys(bound) : null;
-        if (!keys || keys.code === null) return null;
-        return { code: keys.code, control: keys.control, shift: keys.shift, alt: keys.alt };
     }
 
     private async send(intent: Intent): Promise<boolean> {

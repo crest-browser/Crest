@@ -93,14 +93,22 @@ public sealed class SettingsPageTests {
         var privateSeed = TwoSpaceSession();
         privateSeed.AsObject().Remove("appPreferences");
         var privateWorkspace = TestWorkspaces.Open(app, privateSeed, WorkspaceKind.Private);
-        Assert.False(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, privateWorkspace, Saved: false, null, null, [], RestoresTabs: true));
+        var quit = new ConfirmQuit(window, privateWorkspace);
+        Assert.Contains(new CloseReady(window, Allowed: true), app.Send(quit));
 
-        var owner = app.Query(new AppPreferenceOwnerOf(privateWorkspace));
-        Assert.Equal(persistent, owner);
-        app.Send(new SetAppPreferenceSwitch(owner, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+        app.Send(new SetAppPreferenceSwitch(persistent, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+        var asked = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        var cancel = new AnswerQuitConfirmation(asked.PromptId, Quits: false, StopsAsking: true);
+        Assert.Contains(new CloseReady(window, Allowed: false), app.Send(new AnswerWindowPrompt(window, cancel)));
 
-        Assert.True(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
-        Assert.True(app.Query(new AppPreferencesOf(persistent)).ConfirmsQuit);
+        asked = Assert.Single(app.Send(quit).OfType<QuitConfirmationAsked>());
+        var accept = new AnswerQuitConfirmation(asked.PromptId, Quits: true, StopsAsking: true);
+        Assert.Contains(new CloseReady(window, Allowed: true), app.Send(new AnswerWindowPrompt(window, accept)));
+        var owner = app.Workspace(persistent);
+        Assert.False(owner.Preferences(owner.Current).ConfirmsQuit);
+        Assert.Contains(new CloseReady(window, Allowed: true), app.Send(quit));
     }
 
     [Fact]

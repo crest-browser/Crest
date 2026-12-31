@@ -246,6 +246,10 @@ internal sealed class Page {
         }
     }
 
+    /// A page an engine handed over owns its first navigation, even while
+    /// the engine has yet to report its first document.
+    internal bool WasOffered { get; private set; }
+
     /// Whether the page has loaded nothing yet: its engine is still creating
     /// it, or created it and it neither shows a document nor heads to one.
     public bool AwaitsFirstLoad => Phase == PagePhase.Opening
@@ -663,6 +667,7 @@ internal sealed class Page {
     /// a document. One opened for no address of a site shows an empty document
     /// at once, so it names nothing it heads to later.
     public void Opened(string url) {
+        WasOffered = true;
         if (new WebAddress(url).Origin is not null) requested = (url, Began: false, Loaded: false);
     }
 

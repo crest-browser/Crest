@@ -131,6 +131,13 @@ internal sealed class CommandNeed {
 
     internal static readonly CommandNeed ShownPage = AtPlace(place => place.ShownPage is not null, _ => new NoPageShown());
 
+    /// A press meant for a page the window no longer shows must not open another tab's extensions.
+    internal static readonly CommandNeed SiteExtensions = AtPlace(
+        place => place.Window is { } window && (place.Context.PageId ?? place.ShownPage?.Id) is { } pageId
+            && SiteControlTarget.VisiblePage(place.App, window.Id, pageId) is { TabId: { } tabId } page
+            && place.ShownTab?.Id == tabId && SiteControls.ListsExtensions(place.App, page),
+        _ => new NoExtensionToOpen());
+
     internal static readonly CommandNeed BlockingLevel = AtPlace(place => place.App.Device.ContentBlockingLevel.BlocksContent,
         _ => new ContentBlockingOff());
 
@@ -146,9 +153,7 @@ internal sealed class CommandNeed {
         place => place.CommandPage?.SiteAddress is { } address && new PageBlocksElements(address).Answer(place.App),
         _ => new NoBlockedElements());
 
-    internal static readonly CommandNeed AwayFromSavedAddress = AtPlace(
-        place => place is { Window: { } window, ShownSpace: { } space, ShownTab: { } tab }
-            && new CanReturnToSavedAddress(place.WorkspaceId, window.Id, space.Id, tab.Id).Answer(place.App).ChangesPage,
+    internal static readonly CommandNeed AwayFromSavedAddress = AtPlace(place => place.SavedReturn is not null,
         _ => new AtSavedAddress());
 
     internal static readonly CommandNeed Unlocked = AtPlace(place => !place.IsShownSpaceLocked,

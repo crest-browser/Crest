@@ -15,8 +15,7 @@ public sealed record PageLinkToSpaceChoice(Guid PageId, string LinkUrl, Guid Spa
         foreach (var run in subject.OtherSpaces) {
             spaces.Separator();
             foreach (var space in run)
-                spaces.Add(new MenuActionRow(new MenuLiteralTitle(space.Settings.Name), space.MenuIcon,
-                    new PageLinkToSpaceChoice(subject.Page.Id, subject.Link!, space.Id)));
+                spaces.Add(space.MenuRow(new PageLinkToSpaceChoice(subject.Page.Id, subject.Link!, space.Id)));
         }
     }
 

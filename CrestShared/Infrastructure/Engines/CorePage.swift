@@ -171,6 +171,13 @@ final class CorePage {
         }
     }
 
+    /// The native view is attached and did not take over navigation.
+    /// The core checks the current owner and whether the page still needs a load.
+    func start(for tabID: UUID) {
+        guard !isReleased, let core else { return }
+        _ = try? core.send(StartTabPage(pageID: id, tabID: tabID))
+    }
+
     /// Asks the core to load `url`, an address Crest already holds such as
     /// the tab's stored location, as it is rather than as typed words. False
     /// when a rule refuses it.
@@ -243,8 +250,8 @@ final class CorePage {
 
     /// The page's back and forward history as its tab's archive keeps it
     /// across a relaunch, opaque here; nil for none.
-    var archivedHistory: Data? {
-        (try? core?.query(ArchivedPageHistory(pageID: id)))?.archive
+    var archivedHistory: PageHistoryArchive? {
+        try? core?.query(ArchivedPageHistory(pageID: id))
     }
 
     /// Moves the page `offset` entries through its history: back when
