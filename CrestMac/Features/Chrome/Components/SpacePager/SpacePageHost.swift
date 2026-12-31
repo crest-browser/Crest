@@ -73,6 +73,26 @@ final class SpacePageHost<Content: View>: NSView {
 
     required init?(coder: NSCoder) { return nil }
 
+    // MARK: - Actions - Keyboard
+
+    /// Whether the page, or a field inside it, has the window's keyboard.
+    private var holdsKeyboard: Bool {
+        (window?.firstResponder as? NSView)?.isDescendant(of: self) == true
+    }
+
+    /// Takes the keyboard from a page that no longer accepts input, once the
+    /// SwiftUI update that says so is over. A field that ends editing waits
+    /// for its input method, as a Chinese, Japanese or Korean one, and AppKit
+    /// runs the run loop meanwhile: inside an update, that starts a second
+    /// one within the first, which never ends.
+    func giveUpKeyboard() {
+        guard holdsKeyboard else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, root.contentPresentation != .interactive, holdsKeyboard else { return }
+            window?.makeFirstResponder(nil)
+        }
+    }
+
     // MARK: - Actions - Layout
 
     override func layout() {

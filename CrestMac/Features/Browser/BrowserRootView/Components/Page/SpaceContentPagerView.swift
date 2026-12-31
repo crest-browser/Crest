@@ -365,12 +365,8 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
                 // hosting view beside the selected page can take its clicks.
                 host.isHidden = contentPresentation == .inactive || yieldsPlace(at: index)
                 if host.hostingView.rootView.content != root.content || previous != contentPresentation {
-                    if contentPresentation != .interactive,
-                        let responder = window?.firstResponder as? NSView, responder.isDescendant(of: host)
-                    {
-                        window?.makeFirstResponder(nil)
-                    }
                     host.root = root
+                    if contentPresentation != .interactive { host.giveUpKeyboard() }
                     if previous == .inactive, contentPresentation != .inactive {
                         // Admit the destination before moving its first frame
                         // into view, without refreshing roots on progress ticks.
