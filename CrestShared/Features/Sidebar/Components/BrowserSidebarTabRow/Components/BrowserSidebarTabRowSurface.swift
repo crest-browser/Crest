@@ -125,7 +125,7 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
             context: configuration.context,
             assignment: configuration.assignment,
             editing: BrowserSidebarMenuEditing(
-                rename: interaction.beginRenaming, changeIcon: interaction.beginChangingIcon,
+                rename: interaction.beginRenaming, changeIcon: { interaction.isChoosingIcon.wrappedValue = true },
                 editAddress: { [tabID = configuration.tab.id] in addressEdit = .init(tabID: tabID, address: $0) })
         )
         .onAppear {

@@ -48,7 +48,7 @@ struct BrowserLibraryRowMenu: ViewModifier {
             CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
                 DownloadRowMenu(
                     workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
-                    spaceID: library.assignment.spaceID, downloadID: row.download.id, surface: library.surface.core)
+                    spaceID: library.assignment.spaceID, downloadID: row.download.id, surface: library.surface)
             }
         }
     }
@@ -61,7 +61,7 @@ struct BrowserLibraryRowMenu: ViewModifier {
         CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
             LibraryRowMenu(
                 workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
-                spaceID: library.assignment.spaceID, surface: library.surface.core, history: history,
+                spaceID: library.assignment.spaceID, surface: library.surface, history: history,
                 archive: archive)
         }
     }

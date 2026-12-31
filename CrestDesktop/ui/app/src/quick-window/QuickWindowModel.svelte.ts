@@ -436,11 +436,6 @@ export class QuickWindowModel {
         requestAnimationFrame(() => this.palette.editLocation());
     }
 
-    /** Opens an empty Quick Window beside this one, in its Space, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
-    public openBeside(spaceId: string | null): void {
-        void this.request.emptied(spaceId ?? this.spaceId).open(this.shell);
-    }
-
     // #endregion
 
     // #region Actions - Activity

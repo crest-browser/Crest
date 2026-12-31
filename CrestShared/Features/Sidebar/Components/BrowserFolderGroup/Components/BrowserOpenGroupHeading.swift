@@ -19,7 +19,7 @@ struct BrowserOpenGroupHeading: View {
     private var folder: FolderStateModel { configuration.folder }
 
     private var isRenaming: Bool {
-        interaction.editingFolderRequest.wrappedValue == configuration.folderRuntimeAssignment
+        interaction.editingFolderRequest.wrappedValue == configuration.runtimeAssignment
     }
 
     // MARK: - Actions - Presentation

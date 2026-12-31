@@ -89,7 +89,8 @@ export class UtilityListModel {
     private readonly unacknowledged = $derived.by(() => {
         if (!this.isShown()) return null;
         const surface = this.presentation.surface;
-        if (surface === null || (surface !== UtilitySurface.downloads && !surface.gathersLists)) return null;
+        const downloads = UtilitySurface.downloads;
+        if (!surface || (surface !== downloads && !surface.sources.includes(downloads))) return null;
         return (
             this.session.state.downloads.find(
                 (download) => download.profileId === this.space.profileId && !download.isAcknowledged,

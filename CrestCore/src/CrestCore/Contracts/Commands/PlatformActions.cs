@@ -9,9 +9,8 @@ public abstract record PlatformAction;
 
 #region Windows and Chrome
 
-/// Opens a normal browser window, optionally starting on `SpaceId` or loading
-/// `InitialUrl`.
-public sealed record OpenNormalWindow(Guid? SpaceId, string? InitialUrl) : PlatformAction;
+/// Opens a normal browser window, copying its source window when it has one.
+public sealed record OpenNormalWindow() : PlatformAction;
 
 /// Opens a temporary blank window, optionally seeded from `SpaceId`.
 public sealed record OpenBlankWindow(Guid? SpaceId) : PlatformAction;

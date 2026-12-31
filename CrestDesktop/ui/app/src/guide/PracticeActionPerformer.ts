@@ -24,7 +24,7 @@ export class PracticeActionPerformer extends AuxiliaryWindowActions implements P
     // #region Constructors
 
     public constructor(sidebar: WindowSidebar, clipboard: WindowClipboard) {
-        super(clipboard);
+        super(clipboard, null);
         this.sidebar = sidebar;
     }
 
@@ -92,7 +92,7 @@ export class PracticeActionPerformer extends AuxiliaryWindowActions implements P
 
     // #region Actions - Notices
 
-    public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
+    public override showRejectionNotice(action: Actions.ShowRejectionNotice): void {
         WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? GuideLabel.unexplainedFailure.text);
     }
 
@@ -118,51 +118,19 @@ export class PracticeActionPerformer extends AuxiliaryWindowActions implements P
 
     // #region Actions - No Live Pages
 
-    public applyPageZoom(_action: Actions.ApplyPageZoom): void {}
-
-    public refreshHostPageIcon(_action: Actions.RefreshHostPageIcon): void {}
-
-    public reloadHostPage(_action: Actions.ReloadHostPage): void {}
-
-    public reloadHostPageFromOrigin(_action: Actions.ReloadHostPageFromOrigin): void {}
-
-    public stopHostPage(_action: Actions.StopHostPage): void {}
-
-    public showSiteDataNotice(_action: Actions.ShowSiteDataNotice): void {}
-
-    public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {}
-
-    public printHostPage(_action: Actions.PrintHostPage): void {}
-
-    public savePageAsWebArchive(_action: Actions.SavePageAsWebArchive): void {}
-
-    public shareHostPage(_action: Actions.ShareHostPage): void {}
+    public override showSiteDataNotice(_action: Actions.ShowSiteDataNotice): void {}
 
     public beginDownloadShare(_action: Actions.BeginDownloadShare): void {}
-
-    public showWebInspector(_action: Actions.ShowWebInspector): void {}
-
-    public showWebInspectorPanel(_action: Actions.ShowWebInspectorPanel): void {}
-
-    public toggleDeveloperToolbar(_action: Actions.ToggleDeveloperToolbar): void {}
-
-    public selectDeveloperViewport(_action: Actions.SelectDeveloperViewport): void {}
-
-    public copyFullPageCapture(_action: Actions.CopyFullPageCapture): void {}
-
-    public savePortraitCapture(_action: Actions.SavePortraitCapture): void {}
-
-    public togglePageCapture(_action: Actions.TogglePageCapture): void {}
 
     // #endregion
 
     // #region Actions - Never Offered
 
-    public openNextExtension(action: Actions.OpenNextExtension): void {
+    public override openNextExtension(action: Actions.OpenNextExtension): void {
         this.neverOffered(action);
     }
 
-    public toggleReaderMode(action: Actions.ToggleReaderMode): void {
+    public override toggleReaderMode(action: Actions.ToggleReaderMode): void {
         this.neverOffered(action);
     }
 

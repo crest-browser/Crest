@@ -12,18 +12,15 @@
      * a view of one kind already says what its rows are.
      */
     let { surface, paired = null }: { surface: UtilitySurface; paired?: HistoryEntryState | null } = $props();
-
-    /** A download's disc stands in for the list's circle. */
-    const glyph = $derived(surface === UtilitySurface.downloads ? "arrow.down" : surface.symbol);
 </script>
 
 <span class="library-badges" aria-hidden="true">
     {#if paired}
         <span class="library-badge" data-kind={UtilitySurface.history.name}>
-            <SymbolIcon name={UtilitySurface.history.symbol} size={8} strokeWidth={3} />
+            <SymbolIcon name={UtilitySurface.history.badgeSymbol} size={8} strokeWidth={3} />
         </span>
     {/if}
     <span class="library-badge" data-kind={surface.name}>
-        <SymbolIcon name={glyph} size={8} strokeWidth={3} />
+        <SymbolIcon name={surface.badgeSymbol} size={8} strokeWidth={3} />
     </span>
 </span>

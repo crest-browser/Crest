@@ -25,6 +25,7 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     /// The window a new one is a copy of, and a Quick Window it opens hands its
     /// page back to.
     var sourceWindowID: UUID? { browser.windowID }
+    var quickWindowSource: BrowserQuickWindowRequest? { nil }
 
     /// The window whose Space receives a tab Crest draws itself.
     func windowForTab() -> BrowserMacActionPerformer? { self }
@@ -72,30 +73,21 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
             activation: .key)
     }
 
-    func openQuickWindow(_ value: OpenQuickWindow) {
-        guard let space = value.spaceID.flatMap { browser.spaceModel($0) } ?? browser.shownSpace else { return }
-        openQuickWindow(value, in: BrowserSpaceRuntimeAssignment(space: space), handingBackTo: sourceWindowID)
+    func presentQuickWindow(_ url: URL?, in space: SpaceModel) {
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        let target = quickWindowSource?.targetWindowID ?? sourceWindowID
+        let request = url.map {
+            BrowserQuickWindowRequest(url: $0, spaceAssignment: assignment, targetWindowID: target)
+        }
+        windows?.openQuickWindow(request ?? .empty(spaceAssignment: assignment, targetWindowID: target))
     }
 
-    /// Opens a Quick Window in `assignment` on the link `value` names, or an
-    /// empty one, which hands its page back to the window `targetWindowID`.
-    final func openQuickWindow(
-        _ value: OpenQuickWindow, in assignment: BrowserSpaceRuntimeAssignment, handingBackTo targetWindowID: UUID?
-    ) {
-        guard let url = value.initialURL.flatMap(URL.init(string:)), ExternalWebLink.accepts(url) else {
-            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: targetWindowID))
-            return
-        }
-        windows?.openQuickWindow(
-            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: targetWindowID))
+    func beginPrivateBrowsing() {
+        windows?.openPrivateWindow()
     }
 
-    func openPrivateWindow(_ value: OpenPrivateWindow) {
-        if let url = value.initialURL.flatMap(URL.init(string:)) {
-            windows?.openInPrivateWindow(url)
-        } else {
-            windows?.openPrivateWindow()
-        }
+    func openPrivately(_ url: URL) {
+        windows?.openInPrivateWindow(url)
     }
 
     /// Closes the window as its own Close button does, which asks its pages.
@@ -163,13 +155,11 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     }
 
     func toggleUtility(_ value: ToggleUtility) {
-        guard let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        chrome.toggleUtility(surface)
+        chrome.toggleUtility(value.surface)
     }
 
     func presentUtility(_ value: PresentUtility) {
-        guard let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        chrome.presentUtility(surface)
+        chrome.presentUtility(value.surface)
     }
 
     func showSpaceForShortcut(_ value: ShowSpaceForShortcut) {

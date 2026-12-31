@@ -41,9 +41,9 @@ struct BrowserUtilityListAnswer: Sendable {
         websites = []
         sections = []
         empty = UtilityListEmpty(
-            surface: surface.core, filter: .everything, refreshesAt: nil, symbol: surface.systemImage,
-            title: String(localized: surface.core.emptyTitle),
-            description: String(localized: surface.core.emptyDescription), websites: [])
+            surface: surface, filter: .everything, refreshesAt: nil, symbol: surface.systemImage,
+            title: String(localized: surface.emptyTitle),
+            description: String(localized: surface.emptyDescription), websites: [])
         refreshesAt = nil
     }
 
@@ -63,7 +63,7 @@ struct BrowserUtilityListAnswer: Sendable {
         // The calendar's next day, which a daylight saving change makes 23 or 25 hours away.
         let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
         let query = UtilityList(
-            workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface.core,
+            workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface,
             filter: request.filter, searchText: request.searchText, now: now,
             localMidnight: midnight, nextLocalMidnight: nextMidnight,
             utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60, chips: request.chips)

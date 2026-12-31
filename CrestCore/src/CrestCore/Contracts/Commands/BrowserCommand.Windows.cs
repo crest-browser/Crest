@@ -11,7 +11,7 @@ public sealed partial class BrowserCommand {
         title: "New Window", symbol: "macwindow.badge.plus", shortcuts: Everywhere(Character("n", Command)), paletteRest: 1,
         reservedFromPages: true, withoutWindow: CommandReach.Anywhere, needsSeveralWindows: true,
         agents: AgentAccess.AsksEachTime,
-        perform: turn => turn.Request(new OpenNormalWindow(turn.Place.ShownSpace?.Id, InitialUrl: null)));
+        perform: turn => turn.Request(new OpenNormalWindow()));
 
     public static readonly BrowserCommand NewBlankWindow = new(Kinds.NewBlankWindow, name: "newBlankWindow",
         CommandSection.Windows, title: "New Blank Window", symbol: "macwindow.badge.plus",

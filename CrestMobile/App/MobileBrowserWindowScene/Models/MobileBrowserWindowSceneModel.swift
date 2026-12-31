@@ -199,7 +199,7 @@ final class MobileBrowserWindowSceneModel {
         if let space = privateBrowser.shownSpace ?? privateBrowser.spaceModels.first,
             privateBrowser.openNewTab(url: url, matching: BrowserSpaceRuntimeAssignment(space: space)) != nil
         {
-            privatePages.selectAndNavigate(to: url.absoluteString)
+            privatePages.select()
             privateNavigation.selectTab()
         }
         return destination
@@ -241,7 +241,7 @@ final class MobileBrowserWindowSceneModel {
             transientBrowsing.presentQuickWindow(BrowserQuickWindowRequest(url: url, spaceAssignment: assignment))
         } else {
             guard browser.openLink(url, matching: assignment) != nil else { return false }
-            pages.selectAndNavigate(to: url.absoluteString)
+            pages.select()
             navigation.selectTab()
         }
         navigation.showOutsideLink()

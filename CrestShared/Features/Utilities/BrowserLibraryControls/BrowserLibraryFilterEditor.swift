@@ -210,7 +210,7 @@ struct BrowserLibraryFilterEditor: View {
     /// The view's fields, a short set the page shows whole, so it never
     /// scrolls.
     private var fieldsPage: some View {
-        let fields = surface.core.fields
+        let fields = surface.fields
         return VStack(spacing: metrics.tileSpacing) {
             fieldGroup(fields.filter { $0.suggestsHosts || $0.offersRange })
             fieldGroup(fields.filter { !$0.suggestsHosts && !$0.offersRange })

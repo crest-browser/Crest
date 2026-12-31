@@ -1,10 +1,10 @@
 import type * as Actions from "@crest/contracts";
 import {
     BrowserCommand,
-    messageOfRejection,
     type PlatformActionPerformer,
     SettingsDestination,
     SettingsSpaceTab,
+    SetupLabel,
     SiteControlLabel,
 } from "@crest/contracts";
 
@@ -23,35 +23,30 @@ import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelt
 import type { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import type { ClearUndo } from "./ClearUndo";
-import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "./DocumentFocus";
 import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
-import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
-import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
 import type { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
-import type { PageDocuments } from "./PageDocuments";
-import type { PageZoom } from "./PageZoom.svelte";
-import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { SiteControlsPopover } from "./SiteControl/SiteControlsPopover.svelte";
 import { StandardMenuWork } from "./StandardMenuWork";
+import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowEditing } from "./WindowEditing";
+import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowGuide } from "./WindowGuide";
+import { WindowPageActions, type WindowPageParts } from "./WindowPageActions";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
 // #region Types
 
 /** The parts of a window that perform what the core asks of it. */
-export interface WindowParts {
+export interface WindowParts extends WindowPageParts {
     readonly window: HostWindow;
     readonly contents: WindowContents;
-    readonly pages: HostPages;
-    readonly documents: PageDocuments;
-    readonly zoom: PageZoom;
+    readonly finds: WindowFindPages;
     readonly sidebar: WindowSidebar;
     readonly palette: WindowPalette;
     readonly utilities: UtilityPresentation;
@@ -62,13 +57,11 @@ export interface WindowParts {
     readonly downloads: Downloads;
     readonly extensions: ExtensionStore;
     readonly extensionPanels: WindowExtensionPanels;
-    readonly extensionPopups: WindowExtensionPopups;
     readonly clipboard: WindowClipboard;
     readonly clearUndo: ClearUndo;
     readonly files: LocalDocuments;
     readonly siteControls: SiteControlsPopover;
     readonly cosmetics: PageCosmetics;
-    readonly reader: WindowReaderMode;
     readonly editing: WindowEditing;
     readonly guide: WindowGuide;
     readonly layoutEditor: LayoutEditorState;
@@ -83,14 +76,7 @@ export interface WindowParts {
  * the window that does the work. An action the core never offers on Windows
  * says so if it ever arrives.
  */
-export class WindowActionPerformer implements PlatformActionPerformer {
-    // #region Static Variables
-
-    /** What the person is told of a refused action whose rule says nothing of its own. */
-    private static readonly unexplained = "Crest couldn’t complete that. Try again.";
-
-    // #endregion
-
+export class WindowActionPerformer extends WindowPageActions implements PlatformActionPerformer {
     // #region Variables
 
     private readonly parts: WindowParts;
@@ -106,7 +92,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     // #region Constructors
 
-    public constructor(session: Session, parts: WindowParts) {
+    public constructor(parts: WindowParts) {
+        super(parts.clipboard, parts);
+        const { session } = parts;
         this.parts = parts;
         this.session = session;
         $effect(() => session.core.state.platformActions.attach(session.windowId, this, new DocumentFocus()));
@@ -204,7 +192,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {
-        void this.parts.files.choose().catch(() => WindowNotices.shared.postFailure(WindowActionPerformer.unexplained));
+        void this.parts.files.choose().catch(() => WindowNotices.shared.postFailure(SetupLabel.unexplained.text));
     }
 
     /** A row of the standard menus the window's application menu holds, as AppKit performs the Mac's. */
@@ -247,30 +235,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.guide.open();
     }
 
-    // #endregion
-
-    // #region Actions - Clipboard and Notices
-
-    public copyLinkUrls(action: Actions.CopyLinkUrls): void {
-        this.parts.clipboard.copyLinks(action.links);
-    }
-
-    public copyLinkMarkdown(action: Actions.CopyLinkMarkdown): void {
-        this.parts.clipboard.copyMarkdown(action.link);
-    }
-
-    public copyPlainText(action: Actions.CopyPlainText): void {
-        this.parts.clipboard.copyText(action.text);
-    }
-
-    public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
-        WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained);
-    }
-
-    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
-        WindowNotices.shared.postSiteData(action.category, action.cleared);
-    }
-
     public offerClearUndo(action: Actions.OfferClearUndo): void {
         this.parts.clearUndo.offer(action.spaceId, action.clearId, action.message);
     }
@@ -279,56 +243,20 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     // #region Actions - Page and Engine
 
-    public reloadHostPage(action: Actions.ReloadHostPage): void {
-        this.parts.pages.reload(action.pageId, false);
-    }
-
-    public reloadHostPageFromOrigin(action: Actions.ReloadHostPageFromOrigin): void {
-        this.parts.pages.reload(action.pageId, true);
-    }
-
-    public stopHostPage(action: Actions.StopHostPage): void {
-        this.parts.pages.stop(action.pageId);
-    }
-
     public presentFindInPage(action: Actions.PresentFindInPage): void {
-        if (!this.parts.utilities.focusSearch() && action.pageId) this.parts.pages.presentFind(action.pageId);
+        if (!this.parts.utilities.focusSearch() && action.pageId) this.parts.finds.present(action.pageId);
     }
 
     public findNextInPage(action: Actions.FindNextInPage): void {
-        if (action.pageId) this.parts.pages.findAgain(action.pageId, false);
+        if (action.pageId) this.parts.finds.findAgain(action.pageId, false);
     }
 
     public findPreviousInPage(action: Actions.FindPreviousInPage): void {
-        if (action.pageId) this.parts.pages.findAgain(action.pageId, true);
-    }
-
-    public applyPageZoom(action: Actions.ApplyPageZoom): void {
-        this.parts.zoom.apply(action.pageId, action.factor, action.percent);
-    }
-
-    public toggleReaderMode(action: Actions.ToggleReaderMode): void {
-        this.parts.reader.toggle(action.pageId);
+        if (action.pageId) this.parts.finds.findAgain(action.pageId, true);
     }
 
     public startElementBlocking(action: Actions.StartElementBlocking): void {
         this.parts.cosmetics.pick(action.pageId, action.fromContextMenu);
-    }
-
-    public showWebInspector(action: Actions.ShowWebInspector): void {
-        this.parts.pages.inspect(action.pageId, null);
-    }
-
-    public showWebInspectorPanel(action: Actions.ShowWebInspectorPanel): void {
-        this.parts.pages.inspect(action.pageId, action.panel);
-    }
-
-    public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        DeveloperTools.of(this.session).toggle(action.pageId);
-    }
-
-    public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
-        DeveloperTools.of(this.session).selectViewport(action);
     }
 
     public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
@@ -337,34 +265,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public translateHostPage(action: Actions.TranslateHostPage): void {
         this.neverOffered(action);
-    }
-
-    public shareHostPage(action: Actions.ShareHostPage): void {
-        this.parts.documents.share(action.pageId, action.link);
-    }
-
-    public exportPageAsPdf(action: Actions.ExportPageAsPdf): void {
-        this.parts.documents.exportAsPdf(action.pageId);
-    }
-
-    public savePageAsWebArchive(action: Actions.SavePageAsWebArchive): void {
-        this.parts.documents.saveAsWebArchive(action.pageId);
-    }
-
-    public printHostPage(action: Actions.PrintHostPage): void {
-        this.parts.documents.print(action.pageId);
-    }
-
-    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
-        void DeveloperTools.of(this.session).copyFullPage(action.pageId);
-    }
-
-    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
-        void DeveloperTools.of(this.session).savePortrait(action);
-    }
-
-    public togglePageCapture(action: Actions.TogglePageCapture): void {
-        DeveloperTools.of(this.session).toggleCapture(action.pageId);
     }
 
     public showPageQrCode(action: Actions.ShowPageQrCode): void {
@@ -379,16 +279,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(_action: Actions.OpenNextExtension): void {
-        this.parts.extensionPopups.openNext();
-    }
-
-    public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
-        this.parts.pages.refreshIcon(action.pageId);
-    }
-
     public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
-        this.parts.pages.stopSharing(action.tabId);
+        PageTabSharing.shared.stopTab(this.session, action.tabId);
     }
 
     public returnHostTabToSavedAddress(action: Actions.ReturnHostTabToSavedAddress): void {
@@ -608,7 +500,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openWebLink(action: Actions.OpenWebLink): void {
-        this.parts.pages.openLink(action.url);
+        this.parts.browsing.openLink(action.url);
     }
 
     public presentSetup(action: Actions.PresentSetup): void {

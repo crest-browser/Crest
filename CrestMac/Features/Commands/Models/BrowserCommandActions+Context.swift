@@ -72,8 +72,7 @@ extension BrowserCommandActions {
         if chrome.showsPageOnly { switches.append(.pageOnly) }
         if chrome.layoutEditor != nil { switches.append(.layoutEditor) }
         if let surface = chrome.utilityPresentation.surface {
-            switches.append(.library)
-            if surface != .library { switches.append(surface.turns) }
+            switches.append(contentsOf: surface.switches)
         }
         return switches
     }

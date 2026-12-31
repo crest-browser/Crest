@@ -1,10 +1,4 @@
-import {
-    type CommandContext,
-    CommandFront,
-    type CommandPageFacts,
-    CommandSwitch,
-    UtilitySurface,
-} from "@crest/contracts";
+import { type CommandContext, CommandFront, type CommandPageFacts, CommandSwitch } from "@crest/contracts";
 
 import { ReadingDirection } from "../core/ReadingDirection";
 import type { Session } from "../Session";
@@ -153,10 +147,7 @@ export class WindowCommandContext {
         if (layout.sidebar.isDocked) on.push(CommandSwitch.sidebar);
         if (layout.showsPageOnly) on.push(CommandSwitch.pageOnly);
         if (this.layoutEditor.isPresented) on.push(CommandSwitch.layoutEditor);
-        if (surface !== null) on.push(CommandSwitch.library);
-        if (surface === UtilitySurface.history) on.push(CommandSwitch.history);
-        if (surface === UtilitySurface.archive) on.push(CommandSwitch.archive);
-        if (surface === UtilitySurface.downloads) on.push(CommandSwitch.downloads);
+        if (surface !== null) on.push(...surface.switches);
         if (DeveloperTools.of(this.session).selectsCapture(pageId)) on.push(CommandSwitch.capture);
         return on;
     }

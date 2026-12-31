@@ -59,22 +59,18 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.openWindow(value: MobileWindowRequest())
     }
 
-    /// Opens the address as a new tab in the Space, unlocking it first, since
-    /// Quick Windows are the Mac's.
-    func openQuickWindow(_ value: OpenQuickWindow) {
-        guard let spaceID = value.spaceID, let url = value.initialURL.flatMap(URL.init(string:)) else { return }
-        content?.model.openPage(url, inSpace: spaceID)
+    /// Links to another Space open in a tab there on an iPhone or iPad.
+    func presentQuickWindow(_ url: URL?, in space: SpaceModel) {
+        if let url { content?.model.openPage(url, in: space) }
     }
 
-    /// Takes the window into private browsing and back, or opens the page
-    /// there.
-    func openPrivateWindow(_ value: OpenPrivateWindow) {
-        if let url = value.initialURL.flatMap(URL.init(string:)) {
-            guard ExternalWebLink.accepts(url) else { return }
-            content?.openInPrivateBrowsing?(url)
-        } else {
-            content?.togglePrivateBrowsing()
-        }
+    func beginPrivateBrowsing() {
+        content?.togglePrivateBrowsing()
+    }
+
+    func openPrivately(_ url: URL) {
+        guard ExternalWebLink.accepts(url) else { return }
+        content?.openInPrivateBrowsing?(url)
     }
 
     func closePrivateBrowsing(_ value: ClosePrivateBrowsing) {
@@ -133,13 +129,12 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
     }
 
     func toggleUtility(_ value: ToggleUtility) {
-        guard let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        content?.toggleList(surface)
+        content?.toggleList(value.surface)
     }
 
     func presentUtility(_ value: PresentUtility) {
-        guard let content, let surface = BrowserUtilitySurface.of(value.surface) else { return }
-        content.presentation.presentList(surface, in: content)
+        guard let content else { return }
+        content.presentation.presentList(value.surface, in: content)
     }
 
     func hideCompactToolbar(_ value: HideCompactToolbar) {

@@ -7,6 +7,12 @@
       "platforms": ["windows", "linux"]
     },
     {
+      "id": "quick-window-open-link-beside",
+      "category": "fixed",
+      "message": "Opening a link from a Quick Window in another Quick Window now loads the link.",
+      "platforms": ["windows", "linux"]
+    },
+    {
       "id": "return-shared-pin-to-saved-address",
       "category": "fixed",
       "message": "Return to Saved Address brings a shared pin back to its saved page even when you opened it in another Space."
@@ -25,7 +31,7 @@
     {
       "id": "shared-browser-command-decisions",
       "category": "internal",
-      "message": "Sidebar keys, quit confirmation, Tidy eligibility, engine capabilities and maintenance schedules now use shared core rules."
+      "message": "Library commands, sidebar keys, quit confirmation, Tidy eligibility, engine capabilities and maintenance schedules now use shared core rules."
     }
   ]
 }

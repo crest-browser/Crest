@@ -78,7 +78,8 @@ public sealed class CommandReadingTests {
         var window = device.Open(SpaceId(session["spaces"]![0]!));
 
         Assert.Null(Reading(device, BrowserCommand.ShowHistory, ContextFor(window)).IsOn);
-        var showing = ContextFor(window) with { On = [CommandSwitch.Library, CommandSwitch.History] };
+        var showing = ContextFor(window) with { On = UtilitySurface.History.Switches };
+        Assert.True(Reading(device, BrowserCommand.ToggleLibrary, showing).IsOn);
         Assert.True(Reading(device, BrowserCommand.ShowHistory, showing).IsOn);
         Assert.False(Reading(device, BrowserCommand.ShowDownloads, showing).IsOn);
         Assert.Null(Reading(device, BrowserCommand.OpenLocation, showing).IsOn);

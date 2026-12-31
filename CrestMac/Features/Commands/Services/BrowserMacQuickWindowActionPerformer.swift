@@ -13,6 +13,8 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
     override var nativeWindow: NSWindow? { windows?.quickWindow(id) }
     /// A new window is no copy of the one the page goes back to.
     override var sourceWindowID: UUID? { nil }
+    /// A neighbouring Quick Window uses this one's Space and hands its page back to the same window.
+    override var quickWindowSource: BrowserQuickWindowRequest? { model.presentedRequest }
 
     override func windowForTab() -> BrowserMacActionPerformer? { windows?.performerBringingBrowserWindowForward() }
 
@@ -34,14 +36,7 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
         model.page.flatMap { $0.corePage.id == id ? $0 : nil }
     }
 
-    // MARK: - Actions - Windows
-
-    /// Another Quick Window opens in this one's Space and hands its page to
-    /// the same browser window, with a page here or without.
-    override func openQuickWindow(_ value: OpenQuickWindow) {
-        let request = model.presentedRequest
-        openQuickWindow(value, in: request.assignment, handingBackTo: request.targetWindowID)
-    }
+    // MARK: - Actions - Palette
 
     /// Opens the palette from the window's address field, which has an address
     /// even before its page loads.

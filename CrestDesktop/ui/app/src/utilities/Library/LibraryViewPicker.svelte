@@ -1,9 +1,8 @@
 <script lang="ts">
-    import { UtilitySurface } from "@crest/contracts";
+    import type { UtilitySurface } from "@crest/contracts";
 
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { UtilityCommands } from "../UtilityCommands";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import { LibraryText } from "./LibraryText";
     import "./library.css";
@@ -46,9 +45,9 @@
             aria-pressed={selected}
             onclick={() => presentation.present(view)}
             {@attach CommandTooltip.of(() => ({
-                command: UtilityCommands.showing(view),
+                command: view.command,
                 title: view.libraryViewTitle,
-                showsKeys: !selected && view !== UtilitySurface.library,
+                showsKeys: !selected && !view.gathersLists,
             }))}
         >
             <SymbolIcon name={view.symbol} size={16} />

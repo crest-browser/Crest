@@ -25,7 +25,7 @@ struct BrowserUtilityListPresentation: View {
 
     var body: some View {
         presentedBody
-            .environment(\.libraryMarksRecords, presentationRequest?.surface.mixesRecords == true)
+            .environment(\.libraryMarksRecords, presentationRequest?.surface.gathersLists == true)
     }
 
     @ViewBuilder

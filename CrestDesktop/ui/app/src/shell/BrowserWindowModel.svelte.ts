@@ -36,7 +36,6 @@ import { PageBarGlide } from "./Layout/PageBarGlide.svelte";
 import { WindowEdges } from "./Layout/WindowEdges.svelte";
 import { WindowLayout } from "./Layout/WindowLayout.svelte";
 import { WindowLayoutFacts } from "./Layout/WindowLayoutFacts.svelte";
-import { PageDocuments } from "./PageDocuments";
 import { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
 import { PageZoom } from "./PageZoom.svelte";
 import { PopupWindowPresentation } from "./PopupWindowPresentation.svelte";
@@ -366,15 +365,17 @@ export class BrowserWindowModel implements CardHost {
         // Quick Window over this one; a Quick Window presents its own page's.
         new PopupWindowPresentation(opened);
         const cosmetics = new PageCosmetics(opened, projection);
-        const pages = new HostPages(opened, pageFinds);
+        const pages = new HostPages(opened);
+        const browsing = untrack(() => this.browsing);
         $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
         const model = this;
-        new WindowActionPerformer(opened, {
+        new WindowActionPerformer({
+            session: opened,
             window: new HostWindow(opened),
             contents,
-            pages,
-            documents: new PageDocuments(opened),
+            finds: pageFinds,
+            browsing,
             zoom: pageZoom,
             sidebar: windowSidebar,
             palette,
@@ -468,7 +469,7 @@ export class BrowserWindowModel implements CardHost {
         );
         this.pieces = new LayoutPieces({
             session: opened,
-            browsing: untrack(() => this.browsing),
+            browsing,
             projection,
             layout: windowLayout,
             chrome: layout,

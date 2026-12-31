@@ -5,18 +5,15 @@ namespace CrestCore.Contracts;
 /// A utility list a Space shows: its archive, its history, its downloads, or
 /// its Library, which lists all three on one timeline. Each surface carries
 /// its presentation, the filters it offers and how it collects its entries.
-/// Matches the Mac's `BrowserUtilitySurface`. `All` is append-only, since a
-/// surface travels as its index.
+/// `All` is append-only, since a surface travels as its index.
 public sealed class UtilitySurface {
     #region Static Variables
 
     public static readonly UtilitySurface Archive = new(
         name: "archive",
-        title: "Archive",
-        symbol: "archivebox",
+        command: BrowserCommand.ShowArchive,
         searchPrompt: "Search Archive…",
         spaceSearchPromptFormat: "Search %@ Archive",
-        libraryViewTitle: "Archive",
         libraryViewRank: 2,
         emptyTitle: "No Archived Tabs",
         emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.",
@@ -28,11 +25,9 @@ public sealed class UtilitySurface {
 
     public static readonly UtilitySurface History = new(
         name: "history",
-        title: "History",
-        symbol: "clock.arrow.circlepath",
+        command: BrowserCommand.ShowHistory,
         searchPrompt: "Search History…",
         spaceSearchPromptFormat: "Search %@ History",
-        libraryViewTitle: "History",
         libraryViewRank: 1,
         emptyTitle: "No History",
         emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.",
@@ -44,11 +39,10 @@ public sealed class UtilitySurface {
 
     public static readonly UtilitySurface Downloads = new(
         name: "downloads",
-        title: "Downloads",
-        symbol: "arrow.down.circle",
+        command: BrowserCommand.ShowDownloads,
+        badgeSymbol: "arrow.down",
         searchPrompt: "Search Downloads…",
         spaceSearchPromptFormat: "Search %@ Downloads",
-        libraryViewTitle: "Downloads",
         libraryViewRank: 3,
         emptyTitle: "No Downloads",
         emptyDescription: "Downloads from this Space appear here.",
@@ -67,8 +61,7 @@ public sealed class UtilitySurface {
     /// the same address.
     public static readonly UtilitySurface Library = new(
         name: "library",
-        title: "Library",
-        symbol: "books.vertical",
+        command: BrowserCommand.ToggleLibrary,
         searchPrompt: "Search Library…",
         spaceSearchPromptFormat: "Search %@ Library",
         libraryViewTitle: "All",
@@ -79,8 +72,7 @@ public sealed class UtilitySurface {
         filterLabel: "Filter Library",
         fields: LibraryField.All,
         filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => [.. Archive.Collect(context), .. History.Collect(context), .. Downloads.Collect(context)],
-        gathersLists: true);
+        collect: null);
 
     /// Every surface, in the order it travels.
     public static IReadOnlyList<UtilitySurface> All { get; } = [Archive, History, Downloads, Library];
@@ -95,15 +87,26 @@ public sealed class UtilitySurface {
 
     #region Variables
 
-    private readonly Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect;
+    /// A list collects its own entries. The Library gathers the lists instead.
+    private readonly Func<UtilityListContext, IReadOnlyList<UtilityEntry>>? collect;
 
     public string Name { get; }
 
+    /// The command that opens this view, or puts it away while it shows.
+    public BrowserCommand Command { get; }
+
+    /// The window marks the Library and the list it shows as open.
+    public IReadOnlyList<CommandSwitch> Switches =>
+        [.. Views.Where(view => view.Includes(this)).Select(view => view.Command.Turns).OfType<CommandSwitch>()];
+
     [Localized]
-    public string Title { get; }
+    public string Title => Command.ShortTitle ?? Command.Title;
 
     /// The SF Symbol for the surface.
-    public string Symbol { get; }
+    public string Symbol => Command.Symbol;
+
+    /// The mark on a Library record. For downloads the disc supplies the circle.
+    public string BadgeSymbol { get; }
 
     [Localized]
     public string SearchPrompt { get; }
@@ -119,8 +122,7 @@ public sealed class UtilitySurface {
     public string LibraryViewTitle { get; }
 
     /// Where the Library's view picker offers the surface, the Library first
-    /// and then its lists, as the Mac's `BrowserUtilitySurface.libraryViews`
-    /// orders them.
+    /// and then its lists.
     public int LibraryViewRank { get; }
 
     [Localized]
@@ -139,10 +141,11 @@ public sealed class UtilitySurface {
     /// The filters the surface offers, `Everything` first.
     public IReadOnlyList<UtilityFilter> Filters { get; }
 
-    /// Whether the surface gathers the Space's other lists onto one timeline,
-    /// as the Library does, rather than being one of the lists the Library
-    /// button's menu opens on its own.
-    public bool GathersLists { get; }
+    /// Whether the surface gathers the Space's other lists onto one timeline.
+    public bool GathersLists => collect is null;
+
+    /// The other lists whose entries this surface shows.
+    public IReadOnlyList<UtilitySurface> Sources => GathersLists ? Lists : [];
 
     public IReadOnlyList<LibraryField> Fields { get; }
 
@@ -150,16 +153,17 @@ public sealed class UtilitySurface {
 
     #region Constructors
 
-    private UtilitySurface(string name, string title, string symbol, string searchPrompt,
-        string spaceSearchPromptFormat, string libraryViewTitle, int libraryViewRank, string emptyTitle,
-        string emptyDescription, string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
-        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, bool gathersLists = false) {
+    private UtilitySurface(string name, BrowserCommand command, string searchPrompt,
+        string spaceSearchPromptFormat, int libraryViewRank, string emptyTitle, string emptyDescription,
+        string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
+        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>>? collect,
+        string? libraryViewTitle = null, string? badgeSymbol = null) {
         Name = name;
-        Title = title;
-        Symbol = symbol;
+        Command = command;
+        BadgeSymbol = badgeSymbol ?? Symbol;
         SearchPrompt = searchPrompt;
         SpaceSearchPromptFormat = spaceSearchPromptFormat;
-        LibraryViewTitle = libraryViewTitle;
+        LibraryViewTitle = libraryViewTitle ?? Title;
         LibraryViewRank = libraryViewRank;
         EmptyTitle = emptyTitle;
         EmptyDescription = emptyDescription;
@@ -167,7 +171,6 @@ public sealed class UtilitySurface {
         FilterLabel = filterLabel;
         Filters = filters;
         Fields = fields;
-        GathersLists = gathersLists;
         this.collect = collect;
     }
 
@@ -185,10 +188,11 @@ public sealed class UtilitySurface {
     public UtilityFilter NormalizeFilter(UtilityFilter? filter) =>
         filter is not null && Filters.Contains(filter) ? filter : UtilityFilter.Everything;
 
-    internal bool Includes(UtilitySurface source) => GathersLists || this == source;
+    internal bool Includes(UtilitySurface source) => this == source || Sources.Contains(source);
 
     /// The entries this surface lists from `context`, before search and filters.
-    internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) => collect(context);
+    internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) =>
+        collect?.Invoke(context) ?? [.. Sources.SelectMany(source => source.Collect(context))];
 
     #endregion
 

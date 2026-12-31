@@ -13,8 +13,12 @@ protocol ApplePlatformActionPerformer: AnyObject, PlatformActionPerformer {
     var pages: Pages { get }
     var shownPage: BrowserPlatformPage? { get }
 
-    /// The native parts of the shared page actions. A platform can replace
-    /// just one of the defaults without replacing how a command reaches it.
+    var quickWindowSource: BrowserQuickWindowRequest? { get }
+
+    /// A platform can replace one native step without replacing how the command reaches it.
+    func presentQuickWindow(_ url: URL?, in space: SpaceModel)
+    func beginPrivateBrowsing()
+    func openPrivately(_ url: URL)
     func focusUtilitySearch() -> Bool
     func presentReturnedTab()
     func selectRestoredTab(_ tabID: UUID)
@@ -48,6 +52,35 @@ extension ApplePlatformActionPerformer {
     /// so one that arrives stops a debug build rather than doing nothing.
     func neverAsked(_ request: Any) {
         assertionFailure("Nothing this platform offers asks for \(request).")
+    }
+}
+
+// MARK: - Actions - Windows
+
+extension ApplePlatformActionPerformer {
+    var quickWindowSource: BrowserQuickWindowRequest? { nil }
+
+    /// An empty request opens an address field. A named Space or a link
+    /// that has gone away must never become a different, empty request.
+    func openQuickWindow(_ value: OpenQuickWindow) {
+        guard let space = spaceForQuickWindow(value.spaceID) else { return }
+        guard let address = value.initialURL else { return presentQuickWindow(nil, in: space) }
+        guard let url = URL(string: address), ExternalWebLink.accepts(url) else { return }
+        presentQuickWindow(url, in: space)
+    }
+
+    private func spaceForQuickWindow(_ id: UUID?) -> SpaceModel? {
+        if let source = quickWindowSource, id == nil || id == source.spaceID {
+            return browser.spaceModel(matching: source.assignment)
+        }
+        if let id { return browser.spaceModel(id) }
+        return browser.shownSpace
+    }
+
+    func openPrivateWindow(_ value: OpenPrivateWindow) {
+        guard let address = value.initialURL else { return beginPrivateBrowsing() }
+        guard let url = URL(string: address) else { return }
+        openPrivately(url)
     }
 }
 

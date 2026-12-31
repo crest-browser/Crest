@@ -180,7 +180,7 @@ struct BrowserUtilityListContent: View {
         else { return }
         _ = try? browser.core.send(
             ClearLibrary(
-                workspaceID: browser.family.workspaceID, spaceID: space.id, surface: shown.core, selection: selection)
+                workspaceID: browser.family.workspaceID, spaceID: space.id, surface: shown, selection: selection)
         )
     }
 
@@ -203,7 +203,7 @@ struct BrowserUtilityListContent: View {
     /// Slides `new` in on the Space pager's timeline, which the picker's
     /// selection moves on in the same turn.
     private func slide(from old: BrowserUtilitySurface, to new: BrowserUtilitySurface) {
-        pageSlide.forward = new.core.libraryViewRank >= old.core.libraryViewRank
+        pageSlide.forward = new.libraryViewRank >= old.libraryViewRank
         withAnimation(reduceMotion ? CrestMotion.reducedMotionFade : SpacePagerSettlement.standardAnimation) {
             shownSurface = new
         }

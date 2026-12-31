@@ -1,6 +1,6 @@
 import type * as Actions from "@crest/contracts";
 
-import type { WindowClipboard } from "../WindowClipboard";
+import { WindowPageActions } from "./WindowPageActions";
 
 /**
  * The actions a Quick Window and Getting Started’s practice window have in
@@ -8,41 +8,10 @@ import type { WindowClipboard } from "../WindowClipboard";
  * Each concrete window still implements PlatformActionPerformer so a new
  * action must have an explicit home.
  */
-export abstract class AuxiliaryWindowActions {
-    // #region Variables
-
-    private readonly clipboard: WindowClipboard;
-
-    // #endregion
-
-    // #region Constructors
-
-    protected constructor(clipboard: WindowClipboard) {
-        this.clipboard = clipboard;
-    }
-
-    // #endregion
-
+export abstract class AuxiliaryWindowActions extends WindowPageActions {
     // #region Abstract Methods
 
-    /** Reports an action that the core never offers for this kind of window. */
     protected abstract neverOffered(action: Actions.PlatformAction): never;
-
-    // #endregion
-
-    // #region Actions - Clipboard
-
-    public copyLinkMarkdown(action: Actions.CopyLinkMarkdown): void {
-        this.clipboard.copyMarkdown(action.link);
-    }
-
-    public copyLinkUrls(action: Actions.CopyLinkUrls): void {
-        this.clipboard.copyLinks(action.links);
-    }
-
-    public copyPlainText(action: Actions.CopyPlainText): void {
-        this.clipboard.copyText(action.text);
-    }
 
     // #endregion
 

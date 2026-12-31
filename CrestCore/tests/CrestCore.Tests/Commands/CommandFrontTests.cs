@@ -68,7 +68,7 @@ public sealed class CommandFrontTests {
     [Fact]
     public void ACommandWithoutABrowserWindowRunsOnlyWhereItReaches() {
         using var host = new Host();
-        Assert.Equal([new OpenNormalWindow(null, null)], host.Run(BrowserCommand.NewWindow, Host.Without()));
+        Assert.Equal([new OpenNormalWindow()], host.Run(BrowserCommand.NewWindow, Host.Without()));
         Assert.Equal([new PresentLayoutEditor()], host.Run(BrowserCommand.CustomizeLayout, Host.Without()));
         Assert.Empty(host.Run(BrowserCommand.CloseWindow, Host.Without()));
         Assert.Empty(host.Run(BrowserCommand.OpenLocation, Host.Without()));

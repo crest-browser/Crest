@@ -29,7 +29,7 @@ struct BrowserFolderHeaderControl: View {
 
     private var isEditing: Bool {
         interaction.editingFolderRequest.wrappedValue
-            == configuration.folderRuntimeAssignment
+            == configuration.runtimeAssignment
     }
 
     var body: some View {

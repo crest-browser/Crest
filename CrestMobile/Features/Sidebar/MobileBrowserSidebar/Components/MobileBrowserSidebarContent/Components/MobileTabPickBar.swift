@@ -25,9 +25,8 @@ struct MobileTabPickBar: View {
     fileprivate var host: BrowserSidebarMenuHost {
         BrowserSidebarMenuHost(
             context: context, assignment: context.assignment, layoutDirection: layoutDirection,
-            allowsMultiSelection: context.capabilities.allowsMultiSelection,
-            picksByTapping: context.capabilities.picksByTapping, sidebarInteraction: sidebarInteraction,
-            editing: BrowserSidebarMenuEditing(rename: {}, changeIcon: {}), confirmDeletion: nil)
+            capabilities: context.capabilities, sidebarInteraction: sidebarInteraction,
+            editing: BrowserSidebarMenuEditing(rename: {}, changeIcon: {}))
     }
 
     // MARK: - Actions - Drawing

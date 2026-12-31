@@ -1,18 +1,10 @@
 import type * as Actions from "@crest/contracts";
-import {
-    type InspectorPanel,
-    messageOfRejection,
-    type PlatformActionPerformer,
-    RefreshPageIcon,
-} from "@crest/contracts";
+import type { PlatformActionPerformer } from "@crest/contracts";
 
 import { Downloads } from "../Downloads.svelte";
 import { AuxiliaryWindowActions } from "../shell/AuxiliaryWindowActions";
-import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { HostWindow } from "../shell/HostWindow";
-import { PageDocuments } from "../shell/PageDocuments";
 import { WindowClipboard } from "../WindowClipboard";
-import { WindowNotices } from "../WindowNotices";
 import type { QuickWindowModel } from "./QuickWindowModel.svelte";
 
 /**
@@ -25,26 +17,17 @@ import type { QuickWindowModel } from "./QuickWindowModel.svelte";
  * the practice window owns.
  */
 export class QuickWindowActionPerformer extends AuxiliaryWindowActions implements PlatformActionPerformer {
-    // #region Static Variables
-
-    /** What the person is told of a refused action whose rule says nothing of its own. */
-    private static readonly unexplained = "Crest couldn’t complete that. Try again.";
-
-    // #endregion
-
     // #region Variables
 
     private readonly window: QuickWindowModel;
-    private readonly documents: PageDocuments;
 
     // #endregion
 
     // #region Constructors
 
     public constructor(window: QuickWindowModel) {
-        super(new WindowClipboard(window.shell));
+        super(new WindowClipboard(window.shell), window);
         this.window = window;
-        this.documents = new PageDocuments(window.session);
     }
 
     // #endregion
@@ -74,7 +57,9 @@ export class QuickWindowActionPerformer extends AuxiliaryWindowActions implement
 
     /** Another Quick Window beside this one, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
     public openQuickWindow(action: Actions.OpenQuickWindow): void {
-        this.window.openBeside(action.spaceId);
+        void this.window.request
+            .beside(action.spaceId ?? this.window.spaceId, action.initialUrl)
+            .open(this.window.shell);
     }
 
     /** Open In's Spaces are the Peek's, as the Mac's Quick Window shares its `BrowserPeekDestinationControl`. */
@@ -84,109 +69,10 @@ export class QuickWindowActionPerformer extends AuxiliaryWindowActions implement
 
     // #endregion
 
-    // #region Actions - Page
-
-    public applyPageZoom(action: Actions.ApplyPageZoom): void {
-        this.window.zoom.apply(action.pageId, action.factor, action.percent);
-    }
-
-    public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
-        void this.window.session.core.request(RefreshPageIcon({ pageId: action.pageId })).catch(() => undefined);
-    }
-
-    public reloadHostPage(action: Actions.ReloadHostPage): void {
-        void this.window.browsing.reload(action.pageId);
-    }
-
-    public reloadHostPageFromOrigin(action: Actions.ReloadHostPageFromOrigin): void {
-        void this.window.browsing.reload(action.pageId, true);
-    }
-
-    public showWebInspector(action: Actions.ShowWebInspector): void {
-        this.inspect(action.pageId, null);
-    }
-
-    public showWebInspectorPanel(action: Actions.ShowWebInspectorPanel): void {
-        this.inspect(action.pageId, action.panel);
-    }
-
-    public stopHostPage(action: Actions.StopHostPage): void {
-        void this.window.browsing.stop(action.pageId);
-    }
-
-    /** Saves the window's page as a PDF, as the Mac's Quick Window does with the page in front. */
-    public exportPageAsPdf(action: Actions.ExportPageAsPdf): void {
-        this.documents.exportAsPdf(action.pageId);
-    }
-
-    public savePageAsWebArchive(action: Actions.SavePageAsWebArchive): void {
-        this.documents.saveAsWebArchive(action.pageId);
-    }
-
-    public printHostPage(action: Actions.PrintHostPage): void {
-        this.documents.print(action.pageId);
-    }
-
-    public shareHostPage(action: Actions.ShareHostPage): void {
-        this.documents.share(action.pageId, action.link);
-    }
-
-    private inspect(pageId: string, panel: InspectorPanel | null): void {
-        DeveloperTools.of(this.window.session).inspect(pageId, panel);
-    }
-
-    // #endregion
-
-    // #region Actions - Developer Tools
-
-    public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        DeveloperTools.of(this.window.session).toggle(action.pageId);
-    }
-
-    public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
-        DeveloperTools.of(this.window.session).selectViewport(action);
-    }
-
-    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
-        void DeveloperTools.of(this.window.session).copyFullPage(action.pageId);
-    }
-
-    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
-        void DeveloperTools.of(this.window.session).savePortrait(action);
-    }
-
-    public togglePageCapture(action: Actions.TogglePageCapture): void {
-        DeveloperTools.of(this.window.session).toggleCapture(action.pageId);
-    }
-
-    // #endregion
-
-    // #region Actions - Downloads, Extensions and Reading
+    // #region Actions - Downloads
 
     public beginDownloadShare(action: Actions.BeginDownloadShare): void {
         new Downloads(this.window.session).shareFile(action.downloadId);
-    }
-
-    public openNextExtension(_action: Actions.OpenNextExtension): void {
-        this.window.extensionPopups.openNext();
-    }
-
-    public toggleReaderMode(action: Actions.ToggleReaderMode): void {
-        this.window.reader.toggle(action.pageId);
-    }
-
-    // #endregion
-
-    // #region Actions - Notices
-
-    public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
-        WindowNotices.shared.postFailure(
-            messageOfRejection(action.rejection) ?? QuickWindowActionPerformer.unexplained,
-        );
-    }
-
-    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
-        WindowNotices.shared.postSiteData(action.category, action.cleared);
     }
 
     // #endregion
