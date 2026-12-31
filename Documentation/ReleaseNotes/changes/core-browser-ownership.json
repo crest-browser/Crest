@@ -105,6 +105,11 @@
       "id": "commands-share-readiness",
       "category": "internal",
       "message": "Share command availability across toolbar controls, menus and shortcuts and reuse window facts while checking them."
+    },
+    {
+      "id": "library-present-rows",
+      "category": "internal",
+      "message": "Share Library row descriptions and avoid preparing visits that a search excludes."
     }
   ]
 }

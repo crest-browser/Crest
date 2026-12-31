@@ -18,15 +18,14 @@ struct BrowserUtilityGridTile: View {
 
     var body: some View {
         switch item {
-        case .archive(let archived, _, let visit, _):
+        case .archive(let row):
+            let archived = row.archivedTab
             Button {
                 actions.restoreArchivedTab(archived.tab.id, assignment)
             } label: {
                 BrowserUtilityGridTileLabel(
                     title: archived.tab.shownTitle,
-                    subtitle: subtitle(
-                        Text(archived.reason.title),
-                        at: max(archived.archivedAt, visit?.lastVisitedAt ?? archived.archivedAt))
+                    subtitle: Text(verbatim: row.tileSubtitle)
                 ) {
                     favicon(of: archived.tab, size: Self.pageIconSize)
                         .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
@@ -35,18 +34,18 @@ struct BrowserUtilityGridTile: View {
                 }
             }
             .buttonStyle(Self.tileStyle)
-            .accessibilityLabel("Restore \(archived.tab.shownTitle)")
-            .accessibilityValue(visit == nil ? Text("") : Text(BrowserUtilitySurface.history.title))
+            .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
             .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
             .modifier(BrowserLibraryRowMenu(item: item))
 
-        case .history(let entry):
+        case .history(let row):
+            let entry = row.historyEntry
             Button {
                 actions.openHistoryEntry(entry, assignment)
             } label: {
                 BrowserUtilityGridTileLabel(
-                    title: entry.title,
-                    subtitle: subtitle(Text(verbatim: host(of: entry)), at: entry.lastVisitedAt)
+                    title: row.title,
+                    subtitle: Text(verbatim: row.tileSubtitle)
                 ) {
                     TabFaviconView(
                         subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID,
@@ -58,7 +57,7 @@ struct BrowserUtilityGridTile: View {
                 }
             }
             .buttonStyle(Self.tileStyle)
-            .accessibilityLabel("Open \(entry.title)")
+            .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
             .modifier(BrowserLibraryRowMenu(item: item))
 
@@ -82,14 +81,6 @@ struct BrowserUtilityGridTile: View {
             profileID: assignment.profileID,
             size: size
         )
-    }
-
-    private func subtitle(_ lead: Text, at date: Date) -> Text {
-        Text("\(lead) · \(date.formatted(date: .omitted, time: .shortened))")
-    }
-
-    private func host(of entry: HistoryEntryState) -> String {
-        URL(string: entry.url)?.host() ?? entry.url
     }
 }
 

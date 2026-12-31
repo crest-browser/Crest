@@ -38,10 +38,10 @@ struct BrowserLibraryRowMenu: ViewModifier {
 
     @ViewBuilder private func rows(in library: BrowserLibraryRowActions) -> some View {
         switch item {
-        case .archive(let entry, _, _, let visits):
-            page(history: visits, archive: LibraryRecord(id: entry.tab.id, date: entry.archivedAt), in: library)
+        case .archive(let row):
+            page(history: row.visits, archive: LibraryRecord(id: row.id, date: row.archivedTab.archivedAt), in: library)
         case .history(let entry):
-            page(history: [LibraryRecord(id: entry.id, date: entry.lastVisitedAt)], archive: nil, in: library)
+            page(history: [LibraryRecord(id: entry.id, date: entry.date)], archive: nil, in: library)
         case .download(let row):
             CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
                 DownloadRowMenu(

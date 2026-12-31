@@ -18,7 +18,7 @@
 <button
     type="button"
     class="chrome-button library-tile"
-    aria-label={model.accessibilityLabel}
+    aria-label={model.row.accessibilityLabel}
     oncontextmenu={(event) => model.menu(event)}
     onclick={() => void model.restore()}
     {@attach ChromeButtonPress.surface}

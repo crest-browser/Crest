@@ -1,4 +1,4 @@
-import { type ArchiveUtilityRow, RestoreArchivedTab, ShowTab, type SpaceState, UtilitySurface } from "@crest/contracts";
+import { type ArchiveUtilityRow, RestoreArchivedTab, ShowTab, type SpaceState } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import type { UtilityListModel } from "./UtilityListModel.svelte";
@@ -15,12 +15,6 @@ export class ArchiveRowModel {
     public readonly row: ArchiveUtilityRow;
     public readonly session: Session;
     private readonly space: SpaceState;
-
-    public get accessibilityLabel(): string {
-        return this.row.history
-            ? this.row.accessibilityLabel + ", " + UtilitySurface.history.title
-            : this.row.accessibilityLabel;
-    }
 
     /** The colour of the reason's tone, or the secondary text's when it has none. */
     public get subtitleColor(): string {

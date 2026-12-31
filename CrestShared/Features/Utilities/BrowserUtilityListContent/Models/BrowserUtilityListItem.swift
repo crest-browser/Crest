@@ -1,15 +1,15 @@
 import SwiftUI
 
 enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
-    /// An archived tab, and the latest visit to its page with the records of
-    /// every visit that joined it in All.
-    case archive(ArchivedTabState, SyncedTabRestore?, HistoryEntryState? = nil, [LibraryRecord] = [])
-    case history(HistoryEntryState)
-    case download(DownloadRowPresentation)
+    /// History makes up the long lists. Keep its rows inline without
+    /// reserving the size of a tab or download for every visit.
+    indirect case archive(ArchiveUtilityRow)
+    case history(HistoryUtilityRow)
+    indirect case download(DownloadRowPresentation)
 
     var id: BrowserUtilityListItemID {
         switch self {
-        case .archive(let item, _, _, _): .archive(item.tab.id)
+        case .archive(let item): .archive(item.id)
         case .history(let item): .history(item.id)
         case .download(let row): .download(row.download.id)
         }
@@ -32,8 +32,8 @@ enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
     /// The item a row of the core's answer lists.
     init(_ row: UtilityListRow) {
         switch row {
-        case .archiveUtilityRow(let row): self = .archive(row.archivedTab, row.restoreGroup, row.history, row.visits)
-        case .historyUtilityRow(let row): self = .history(row.historyEntry)
+        case .archiveUtilityRow(let row): self = .archive(row)
+        case .historyUtilityRow(let row): self = .history(row)
         case .downloadUtilityRow(let row): self = .download(row.presentation)
         }
     }
@@ -52,29 +52,33 @@ struct BrowserUtilityListSection: Identifiable, Sendable {
     let title: String
     let caption: String
     let items: [BrowserUtilityListItem]
-    /// Precomputed flag so download reconciliation skips pure-history sections
-    /// in O(1) without scanning or copying thousands of history items.
-    let hasDownloads: Bool
+    /// Only these items can change between answers. A progress update
+    /// need not scan the History rows sharing a day with a download.
+    let downloadIndices: [Int]
 
-    init(id: String, title: String, caption: String, items: [BrowserUtilityListItem], hasDownloads: Bool? = nil) {
+    var isActivelyDownloading: Bool {
+        downloadIndices.contains { items[$0].isActivelyDownloading }
+    }
+
+    init(id: String, title: String, caption: String, items: [BrowserUtilityListItem], downloadIndices: [Int]? = nil) {
         self.id = id
         self.title = title
         self.caption = caption
         self.items = items
-        self.hasDownloads = hasDownloads ?? items.contains(where: \.isDownload)
+        self.downloadIndices = downloadIndices ?? items.indices.filter { items[$0].isDownload }
     }
 
     /// The section the core's answer gives.
     init(_ section: UtilityListSection) {
-        var hasDownloads = false
-        let items: [BrowserUtilityListItem] = section.rows.map { row in
+        var downloads: [Int] = []
+        let items = section.rows.enumerated().map { index, row in
             let item = BrowserUtilityListItem(row)
-            if item.isDownload { hasDownloads = true }
+            if item.isDownload { downloads.append(index) }
             return item
         }
         self.init(
             id: section.id, title: section.title, caption: section.caption,
-            items: items, hasDownloads: hasDownloads
+            items: items, downloadIndices: downloads
         )
     }
 }
@@ -109,7 +113,7 @@ enum BrowserUtilityListWindow {
                         title: section.title,
                         caption: section.caption,
                         items: Array(section.items.prefix(remaining)),
-                        hasDownloads: section.hasDownloads
+                        downloadIndices: Array(section.downloadIndices.prefix { $0 < remaining })
                     )
                 )
                 return (sliced, true)

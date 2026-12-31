@@ -22,7 +22,7 @@ public sealed class LibraryField {
     #region Static Variables
 
     public static readonly LibraryField Website = new("website", "Website", "globe", suggestsHosts: true,
-        matches: (entry, chip) => string.Equals(entry.Host, chip.Value, StringComparison.OrdinalIgnoreCase));
+        matches: (entry, chip) => entry.MatchesHost(chip.Value));
     public static readonly LibraryField Date = new("date", "Date", "calendar",
         [UtilityFilter.RecentToday, UtilityFilter.Yesterday, UtilityFilter.RecentPastWeek, UtilityFilter.RecentPastMonth],
         offersRange: true, matches: (entry, chip) => entry.Date >= chip.Start && entry.Date < chip.Until);

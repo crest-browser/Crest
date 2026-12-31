@@ -15,7 +15,7 @@
 
 <button
     class="utility-row"
-    aria-label={model.accessibilityLabel}
+    aria-label={model.row.accessibilityLabel}
     oncontextmenu={(event) => model.menu(event)}
     onclick={() => void model.restore()}
 >

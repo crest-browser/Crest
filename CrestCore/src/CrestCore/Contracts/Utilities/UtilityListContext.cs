@@ -11,7 +11,7 @@ internal sealed record UtilityListContext(
     DevicePlatform Platform) {
     #region Variables
 
-    internal IEnumerable<HistoryEntryState> History => Session.GroupHistory(Space);
+    internal IReadOnlyList<HistoryEntryState> History => Session.GroupHistory(Space);
 
     internal IEnumerable<DownloadState> Files =>
         Downloads.Where(download => download.ProfileId == Space.ProfileId).DistinctBy(download => download.Id);

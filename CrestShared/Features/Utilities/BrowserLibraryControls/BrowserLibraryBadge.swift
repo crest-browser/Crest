@@ -41,9 +41,9 @@ struct BrowserLibraryBadge: ViewModifier {
     private var records: [Record] {
         let history = Record(surface: .history, tint: CrestBrandTheme.accent)
         switch item {
-        case .archive(_, _, let visit, _):
+        case .archive(let row):
             let archive = Record(surface: .archive, tint: CrestBrandTheme.label)
-            return visit == nil ? [archive] : [history, archive]
+            return row.history == nil ? [archive] : [history, archive]
         case .history:
             return [history]
         case .download:

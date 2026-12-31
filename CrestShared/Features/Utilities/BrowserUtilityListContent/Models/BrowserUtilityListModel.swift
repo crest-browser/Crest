@@ -65,7 +65,6 @@ final class BrowserUtilityListModel {
         }
         if request.draft == nil, let kept = list(for: request) {
             if shown != request { show(kept) }
-            if isVisibleSpace { warmOtherViews(than: request, in: space, downloads: downloads) }
             guard await Self.waitForRefresh(of: kept) else { return }
         } else if let shown, !request.searchText.isEmpty, shown.searchText != request.searchText {
             try? await Task.sleep(for: Self.searchDebounce)

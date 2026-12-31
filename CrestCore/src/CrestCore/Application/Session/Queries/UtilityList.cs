@@ -57,19 +57,18 @@ public sealed record UtilityList(
     }
 
     private UtilityListAnswer List(UtilityListContext context, UtilityCalendar calendar, string trimmed, IReadOnlyList<LibraryChip> chips) {
-        var collected = Surface.Collect(context);
-        var refreshesAt = RefreshMoment(collected, calendar, chips);
-        var fields = chips.GroupBy(chip => chip.Field).Select(group => (group.Key, Chips: group.ToArray())).ToArray();
-        var matched = new List<UtilityEntry>(collected.Count);
-        foreach (var entry in collected) {
-            if (!entry.Matches(trimmed)) continue;
-            bool included = true;
-            foreach (var group in fields) {
-                if (group.Key.Includes(entry, group.Chips, calendar)) continue;
-                included = false;
-                break;
-            }
-            if (included) matched.Add(entry);
+        var matched = new List<UtilityEntry>();
+        Surface.Collect(context, trimmed, matched);
+        // Time can change membership only for entries matching the text.
+        // Compute expiry before dropping rows outside the selected dates.
+        var refreshesAt = RefreshMoment(matched, calendar, chips);
+        if (chips.Count > 0) {
+            var fields = chips.GroupBy(chip => chip.Field).Select(group => (group.Key, Chips: group.ToArray())).ToArray();
+            matched.RemoveAll(entry => {
+                foreach (var group in fields)
+                    if (!group.Key.Includes(entry, group.Chips, calendar)) return true;
+                return false;
+            });
         }
         if (matched.Count == 0) {
             return EmptyAnswer(trimmed, refreshesAt, chips.Count > 0);
@@ -104,7 +103,7 @@ public sealed record UtilityList(
         LibraryReview? review = Visit is not null && count > 0
             ? new(count, history.Count, archive.Count, files.Count, new(Visit, new(context.Space.ProfileId, history, archive, files)))
             : null;
-        var sections = GroupByTime(matched.OrderByDescending(static entry => entry.Date), calendar);
+        var sections = GroupByTime(NewestFirst(matched), calendar);
         return new UtilityListSections(Surface, refreshesAt, sections, review);
     }
 
@@ -118,6 +117,15 @@ public sealed record UtilityList(
             if (chip.Choice is { } choice) next = choice.RefreshBy(next, collected, calendar);
         }
         return next;
+    }
+
+    /// A single history is normally in display order already. Merged and
+    /// imported lists still need a stable sort when their dates overlap.
+    private static IEnumerable<UtilityEntry> NewestFirst(List<UtilityEntry> entries) {
+        for (var i = 1; i < entries.Count; i++)
+            if (entries[i].Date > entries[i - 1].Date)
+                return entries.OrderByDescending(static entry => entry.Date);
+        return entries;
     }
 
     private static IReadOnlyList<UtilityListSection> GroupByTime(IEnumerable<UtilityEntry> entries, UtilityCalendar calendar) {

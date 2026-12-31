@@ -43,7 +43,7 @@ struct BrowserUtilityListSectionList: View {
                 return false
             }
             return !sections.contains { section in
-                section.hasDownloads && section.items.contains(where: \.isActivelyDownloading)
+                section.isActivelyDownloading
             }
         }
     #endif
