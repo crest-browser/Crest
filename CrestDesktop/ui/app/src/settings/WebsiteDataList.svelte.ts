@@ -63,7 +63,7 @@ export class WebsiteDataList implements SettingsRequest {
     private asked = "";
 
     /** How many deletions have ended, which changes only when one ends, so following it reads no other change. */
-    private readonly deletionsEnded = $derived.by(() => this.session.state.deletionsEnded);
+    private readonly deletionsEnded = $derived.by(() => this.session.deletionsEnded());
 
     /** The profile the Space browses with, which changes only when the Space does. */
     private readonly profileId = $derived.by(() => this.spaceOf().profileId);

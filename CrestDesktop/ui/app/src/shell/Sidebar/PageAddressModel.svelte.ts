@@ -57,7 +57,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
 
     /** Whether the Space this address belongs to is currently locked, or the one its chrome wears over a slide is. */
     public readonly shownLocked = $derived.by(() => {
-        this.session.coreVersion;
+        this.session.sidebarVersion();
         const { projection } = this.source;
         return (
             !projection.space ||

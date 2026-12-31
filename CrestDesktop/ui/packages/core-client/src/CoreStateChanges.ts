@@ -347,6 +347,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.pages.set(change.page.id, change.page);
         this.state.pageVersion++;
         this.state.pageMembershipVersion++;
+        this.state.pageActivityVersion++;
     }
 
     public pagePreferencesChanged(change: PagePreferencesChanged): void {
@@ -370,6 +371,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
             previous.phase.holdsEnginePage !== page.phase.holdsEnginePage
         )
             this.state.pageMembershipVersion++;
+        if (!previous || previous.phase !== page.phase || previous.live.isLoading !== page.live.isLoading)
+            this.state.pageActivityVersion++;
         if (page.tabId !== null) this.state.adoptedWindows.delete(page.id);
     }
 
@@ -378,6 +381,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.pages.delete(change.pageId);
         this.state.pageVersion++;
         this.state.pageMembershipVersion++;
+        this.state.pageActivityVersion++;
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
         this.state.pageIcons.delete(change.pageId);

@@ -1,6 +1,13 @@
 import { createSubscriber } from "svelte/reactivity";
 
-import type { DevicePlatform, LaunchWindowPlan, LookTiles, SetupEntry, WidgetLook } from "@crest/contracts";
+import {
+    type DevicePlatform,
+    type LaunchWindowPlan,
+    type LookTiles,
+    PagePhase,
+    type SetupEntry,
+    type WidgetLook,
+} from "@crest/contracts";
 import type { CoreState, ShellUpdateSettings } from "@crest/core-client";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
@@ -79,6 +86,10 @@ export class Session implements CoreConnection {
     private readonly followMembership = this.follow(() => this.core.state.downloadMembershipVersion);
     private readonly followEngine = createSubscriber((update) => this.engine?.subscribe(update));
 
+    private readonly pageActivity = this.snapshot("pages", "pageActivityVersion");
+    public readonly searchCatalog = this.snapshot("search");
+    public readonly deletionsEnded = this.snapshot("deletionsEnded");
+    public readonly engines = this.snapshot("engines");
     public readonly sidebarVersion = this.snapshot("sidebarVersion");
     public readonly pages = this.snapshot("pages", "pageVersion");
     public readonly pageMembership = this.snapshot("pages", "pageMembershipVersion");
@@ -193,6 +204,14 @@ export class Session implements CoreConnection {
     // #endregion
 
     // #region Actions - Reading
+
+    public isPageLive(id: string | null): boolean {
+        return id !== null && this.pageActivity().get(id)?.phase === PagePhase.live;
+    }
+
+    public isPageLoading(id: string | null): boolean {
+        return id !== null && this.pageActivity().get(id)?.live.isLoading === true;
+    }
 
     /** Immutable snapshots track identity. In-place maps track their own revision. */
     private snapshot<K extends keyof CoreState>(key: K, revision: keyof CoreState = key): () => CoreState[K] {

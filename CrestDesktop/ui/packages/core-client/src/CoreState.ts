@@ -172,6 +172,7 @@ export class CoreState {
     public sidebarVersion = 0;
     public pageVersion = 0;
     public pageMembershipVersion = 0;
+    public pageActivityVersion = 0;
     public downloadMembershipVersion = 0;
 
     private readonly listeners = new Set<CoreStateListener>();

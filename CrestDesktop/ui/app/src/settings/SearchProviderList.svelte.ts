@@ -65,7 +65,7 @@ export class SearchProviderList {
 
     /** Every provider as the device searches with it, the built-ins first. */
     private get providers(): readonly SearchProvider[] {
-        return this.session.state.search?.providers ?? [];
+        return this.session.searchCatalog()?.providers ?? [];
     }
 
     // #endregion
@@ -93,12 +93,12 @@ export class SearchProviderList {
 
     /** Whether the palette offers `provider` to Tab, as the core keeps it. */
     public isEnabled(provider: SearchProvider): boolean {
-        return this.session.state.search?.enabled.some((enabled) => enabled.name === provider.name) ?? false;
+        return this.session.searchCatalog()?.enabled.some((enabled) => enabled.name === provider.name) ?? false;
     }
 
     /** Whether `provider` is the default search, which stays offered. */
     public isDefault(provider: SearchProvider): boolean {
-        return this.session.state.search?.default.name === provider.name;
+        return this.session.searchCatalog()?.default.name === provider.name;
     }
 
     /** What the button that edits `provider` says. */
@@ -108,9 +108,9 @@ export class SearchProviderList {
 
     /** The value the person set for `option` of `provider`, or null for its default. */
     public valueOf(option: SearchProviderOption, provider: BuiltInSearchProvider): string | null {
-        const settings = this.session.state.search?.catalog.builtIns.find(
-            (kept) => kept.provider.name === provider.name,
-        );
+        const settings = this.session
+            .searchCatalog()
+            ?.catalog.builtIns.find((kept) => kept.provider.name === provider.name);
         return settings?.options.find((setting) => setting.option.name === option.name)?.value ?? null;
     }
 

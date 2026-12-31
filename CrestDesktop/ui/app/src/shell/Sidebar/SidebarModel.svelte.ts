@@ -8,7 +8,6 @@ import {
     FolderMenuChoice,
     type FolderState,
     type LayoutEdgePlacement,
-    PagePhase,
     type PageState,
     SetFolderColor,
     SetFolderSymbol,
@@ -125,7 +124,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** Whether the active Space is currently locked. */
     public readonly shownLocked = $derived.by(() => {
-        this.session.coreVersion;
+        this.session.sidebarVersion();
         return SpaceAccess.shared.isLocked(this.session.core, this.source.space);
     });
 
@@ -359,15 +358,12 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** Whether `tabId` is resident without an engine page (native view or practice tab). */
     public residesWithoutPage(tabId: string): boolean {
-        this.session.coreVersion;
         return Boolean(this.source.practice) || residentNativeTabs.has(tabId);
     }
 
     /** Whether `tabId` is resident or backed by a live engine page. */
     public isTabLoaded(tabId: string): boolean {
-        if (this.residesWithoutPage(tabId)) return true;
-        const pageId = this.source.pagesByTab.get(tabId) ?? null;
-        return pageId !== null && this.session.state.pages.get(pageId)?.phase === PagePhase.live;
+        return this.residesWithoutPage(tabId) || this.session.isPageLive(this.source.pagesByTab.get(tabId) ?? null);
     }
 
     /** Whether `item` is marked selected in the active Space. */
@@ -515,7 +511,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** Whether the tab's page is loading. */
     public tabLoading(pageId: string | null): boolean {
-        return pageId !== null && this.session.state.pages.get(pageId)?.live.isLoading === true;
+        return this.session.isPageLoading(pageId);
     }
 
     /** The tile's state is spoken separately from the page title. */
