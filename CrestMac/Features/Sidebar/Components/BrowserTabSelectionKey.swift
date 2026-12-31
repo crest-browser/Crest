@@ -12,7 +12,7 @@ struct BrowserTabSelectionKey {
     let activate: ((UUID) -> Void)?
 
     private var selection: BrowserTabMultiSelection { browser.tabMultiSelection }
-    private var units: [[BrowserSelectionItemID]] { BrowserSidebarSelection.itemUnits(in: browser) }
+    private var units: [SelectableRow] { BrowserSidebarSelection.itemUnits(in: browser) }
 
     // MARK: - Actions - Lookup
 

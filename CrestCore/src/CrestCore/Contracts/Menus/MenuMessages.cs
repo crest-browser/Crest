@@ -15,7 +15,7 @@ public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IRead
 /// Space's header, or `Count` alone where its words have no room, and `Rows`
 /// across the bar in order, each an action or a submenu, off while it cannot
 /// act.
-public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows);
+public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows, bool AllOpenTabsPicked);
 
 /// What the menu bar's row `Action` does now, and whether it can be chosen.
 public sealed record AppMenuReading(AppMenuAction Action, bool CanChoose);

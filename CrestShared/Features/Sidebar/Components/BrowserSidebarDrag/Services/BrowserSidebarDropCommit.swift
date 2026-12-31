@@ -102,6 +102,6 @@ struct BrowserSidebarDropCommit {
             BrowserSidebarPicks.take(landed, in: browser)
             return
         }
-        selection.selectAll(units: landed.map { [$0] })
+        selection.reselect(landed)
     }
 }

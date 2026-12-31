@@ -150,12 +150,8 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         chrome.togglePageOnly()
     }
 
-    func toggleLibrary(_ value: ToggleLibrary) {
-        chrome.utilityPresentation.toggleLibrary()
-    }
-
-    func toggleUtility(_ value: ToggleUtility) {
-        chrome.toggleUtility(value.surface)
+    func setLibraryView(_ value: SetLibraryView) {
+        chrome.setLibraryView(value)
     }
 
     func presentUtility(_ value: PresentUtility) {

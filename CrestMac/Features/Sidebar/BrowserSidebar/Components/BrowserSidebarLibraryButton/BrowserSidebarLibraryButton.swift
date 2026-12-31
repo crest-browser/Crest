@@ -75,7 +75,7 @@ struct BrowserSidebarLibraryButton: View {
     init(
         context: BrowserSidebarContext, flyout: BrowserSidebarLibraryFlyoutPresentation,
         surface: BrowserUtilitySurface = .library, carriesDownloads: Bool = true,
-        form: BrowserLayoutPieceForm = .row, action: BrowserLayoutCommandAction? = nil
+        form: BrowserLayoutPieceForm = .row, action: BrowserLayoutCommandAction
     ) {
         let space = context.browser.shownSpace
         let downloadCenter = context.pageAccess.downloadCenter
@@ -84,14 +84,12 @@ struct BrowserSidebarLibraryButton: View {
         let stacked = carriesDownloads ? corner.stacked : []
         self.init(
             browser: context.browser,
-            isOpen: surface == .library ? utility.surface != nil : utility.surface == surface,
+            isOpen: action.isOn,
             newDownloads: carriesDownloads
                 ? space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [] : [],
             stacked: stacked,
             listsDownloads: carriesDownloads && !corner.listed.isEmpty,
-            toggle: surface == .library
-                ? utility.toggleLibrary
-                : { utility.surface == surface ? utility.dismiss(surface) : utility.present(surface) },
+            toggle: action.perform,
             topHand: stacked.first.map { corner.hand(for: $0.download, presentation: flyout) }
                 ?? BrowserDownloadFilePickUp.Hand(),
             recordFrame: carriesDownloads ? utility.recordTriggerFrame : { _ in },

@@ -221,7 +221,7 @@ extension MobileBrowserRootContent {
             tabPromotionNamespace: tabPromotionNamespace,
             commandPaletteHandoff: commandPaletteHandoff,
             libraryIsOpen: navigation.utilityPresentation.surface != nil || presentedListSheet != nil,
-            toggleLibrary: { toggleList(.library) },
+            toggleLibrary: { model.commandReadings.commands(of: self).perform(.toggleLibrary) },
             openLibraryList: { presentation.presentList($0, in: self) },
             openLocation: openLocation,
             submitAddress: submitAddress,

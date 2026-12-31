@@ -272,7 +272,7 @@ public sealed class ContractGeneratorTests {
         var schema = ContractSchema.Load(typeof(Intent).Assembly);
         string swiftCodec = SwiftEmitter.EmitCodec(schema);
         string ts = TypeScriptEmitter.Emit(schema);
-        foreach (string root in new[] { "PlatformAction", "MenuRow", "MenuIcon", "MenuTitle", "MenuChoice" }) {
+        foreach (string root in new[] { "PlatformAction", "MenuReply", "MenuRow", "MenuIcon", "MenuTitle", "MenuChoice" }) {
             Assert.Contains($"throw WireError.malformed(\"Unknown {root} tag \\(tag)\")", swiftCodec, StringComparison.Ordinal);
             Assert.Contains($"throw new Error(`Unknown {root} tag ${{tag}}.`);", ts, StringComparison.Ordinal);
         }

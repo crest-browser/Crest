@@ -46,7 +46,7 @@ struct BrowserSidebarBackgroundInteractionView: View {
     // MARK: - Actions - Following
 
     /// Opens a Space's settings where this sidebar shows them.
-    private func follow(_ action: PlatformAction) {
+    private func follow(_ action: MenuReply) {
         switch action {
         case .beginSpaceRename(let made):
             guard let space = browser.spaceModel(made.spaceID) else { return }

@@ -6,7 +6,6 @@ struct BrowserUtilityListAnswer: Sendable {
     // MARK: - Variables
 
     let selection: LibrarySelection?
-    let websites: [String]
     let sections: [BrowserUtilityListSection]
     /// Why the list is empty, when it lists nothing.
     let empty: UtilityListEmpty?
@@ -21,13 +20,11 @@ struct BrowserUtilityListAnswer: Sendable {
         switch answer {
         case .utilityListEmpty(let empty):
             selection = nil
-            websites = empty.websites
             sections = []
             self.empty = empty
             refreshesAt = empty.refreshesAt
         case .utilityListSections(let listed):
             selection = listed.selection
-            websites = listed.websites
             sections = listed.sections.map(BrowserUtilityListSection.init)
             empty = nil
             refreshesAt = listed.refreshesAt
@@ -38,12 +35,11 @@ struct BrowserUtilityListAnswer: Sendable {
     /// `surface` lists.
     private init(withholding surface: BrowserUtilitySurface) {
         selection = nil
-        websites = []
         sections = []
         empty = UtilityListEmpty(
-            surface: surface, filter: .everything, refreshesAt: nil, symbol: surface.systemImage,
+            surface: surface, refreshesAt: nil, symbol: surface.systemImage,
             title: String(localized: surface.emptyTitle),
-            description: String(localized: surface.emptyDescription), websites: [])
+            description: String(localized: surface.emptyDescription))
         refreshesAt = nil
     }
 
@@ -64,7 +60,7 @@ struct BrowserUtilityListAnswer: Sendable {
         let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
         let query = UtilityList(
             workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface,
-            filter: request.filter, searchText: request.searchText, now: now,
+            searchText: request.searchText, now: now,
             localMidnight: midnight, nextLocalMidnight: nextMidnight,
             utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60, chips: request.chips)
         // A Space the workspace no longer holds lists nothing.

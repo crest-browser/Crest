@@ -40,7 +40,6 @@ struct BrowserUtilityListContent: View {
     let browser: BrowserStore
     let downloads: [DownloadState]
     let searchText: String
-    let filter: UtilityFilter
     let actions: BrowserUtilityListActions
     var dismissOnBlankSpace: (() -> Void)? = nil
     /// The images the listed tabs wear, as the read model holds them.
@@ -82,10 +81,10 @@ struct BrowserUtilityListContent: View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 BrowserLibraryFilters(
-                    surface: shown,
-                    chips: Binding(get: { filters[shown, default: []] }, set: { filters[shown] = $0 }),
-                    websites: current?.websites ?? [],
-                    selection: current?.selection, remove: remove
+                    browser: browser, spaceID: current == nil ? nil : space.id, surface: shown,
+                    chips: filters[shown, default: []],
+                    selection: current?.selection,
+                    apply: { apply($0, replacing: $1, on: shown) }, remove: remove
                 )
                 .id(currentRequest.assignment)
                 BrowserUtilityListPresentation(
@@ -103,7 +102,7 @@ struct BrowserUtilityListContent: View {
                         ? nil
                         : BrowserLibraryRowActions(
                             browser: browser, assignment: currentRequest.assignment, surface: shown,
-                            filter: filterWebsite)
+                            filter: { filterWebsite($0, on: shown) })
                 )
             }
             .id(shown)
@@ -144,7 +143,6 @@ struct BrowserUtilityListContent: View {
             space: space,
             downloads: downloads,
             searchText: searchText,
-            filter: filter,
             chips: filters[shown, default: []], isUnlocked: !isLocked
         )
     }
@@ -167,12 +165,15 @@ struct BrowserUtilityListContent: View {
 
     // MARK: - Actions - Library
 
-    /// Filters by `website`: showing only one takes the others away.
-    private func filterWebsite(_ website: LibraryChip) {
-        var chips = filters[shown, default: []]
-        chips.removeAll { $0.field.suggestsHosts && (!website.excluded || $0.value == website.value) }
-        chips.append(website)
-        filters[shown] = chips
+    private func filterWebsite(_ website: LibraryChip, on view: UtilitySurface) {
+        apply(.pickLibraryFilter(PickLibraryFilter(chip: website, fromWebsiteMenu: true)), replacing: nil, on: view)
+    }
+
+    /// A row's menu and the filter editor change the same view's draft.
+    private func apply(_ edit: LibraryFilterEdit, replacing chip: LibraryChip?, on view: UtilitySurface) {
+        guard isVisibleSpace, browser.selectedSpaceID == space.id, !isLocked, view == shown else { return }
+        let question = EditedLibraryFilters(surface: view, chips: filters[view, default: []], editing: chip, edit: edit)
+        if let changed = try? CrestCore.answer(question) { filters[view] = changed }
     }
 
     private func remove(_ selection: LibrarySelection) {
@@ -267,7 +268,6 @@ private struct BrowserLibraryPageOffset: ViewModifier {
             browser: browser,
             downloads: [],
             searchText: "",
-            filter: .everything,
             actions: BrowserUtilityListActions()
         )
     }

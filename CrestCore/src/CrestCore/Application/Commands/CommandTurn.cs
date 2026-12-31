@@ -167,6 +167,9 @@ internal sealed class CommandTurn {
         });
     }
 
+    /// Answers the caller directly, without asking a window to perform the reply.
+    internal void Reply(MenuReply reply) => Changes.Publish(new MenuReplied(WindowId, reply));
+
     /// Asks the window that hears the turn, or the application when none does,
     /// to perform `action`.
     internal void Request(PlatformAction action) => Changes.Publish(Asking(action));

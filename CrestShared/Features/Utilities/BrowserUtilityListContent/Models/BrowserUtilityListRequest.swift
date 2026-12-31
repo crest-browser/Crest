@@ -27,14 +27,13 @@ struct BrowserUtilityDownloadPreparationIdentity: Equatable, Sendable {
     }
 }
 
-/// Which of a Space's lists a request shows: its view, filter and search.
+/// Which of a Space's lists a request shows: its view, filters and search.
 /// A list's rows change in place as what it lists changes, but another
 /// list's rows never turn into its own: each list is drawn afresh, so a long
 /// one never measures every row it gains on its way in.
 struct BrowserUtilityListing: Hashable, Sendable {
     let surface: BrowserUtilitySurface
     let chips: [LibraryChip]
-    let filter: UtilityFilter
     let searchText: String
 }
 
@@ -45,7 +44,6 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
     let assignment: BrowserSpaceRuntimeAssignment
     let searchText: String
     let chips: [LibraryChip]
-    let filter: UtilityFilter
     /// A locked Space's list never asks the core for rows, so no title or
     /// address the lock withholds is ever read into the list.
     let isUnlocked: Bool
@@ -59,7 +57,6 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
         space: SpaceModel,
         downloads: [DownloadState],
         searchText: String,
-        filter: UtilityFilter,
         chips: [LibraryChip] = [],
         isUnlocked: Bool = true
     ) {
@@ -68,7 +65,6 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
         self.assignment = assignment
         self.searchText = searchText
         self.chips = chips
-        self.filter = filter
         self.isUnlocked = isUnlocked
         archiveRevision = isUnlocked && surface.reads(.archive) ? space.archive.revision : 0
         historyRevisions = isUnlocked && surface.reads(.history) ? space.groupHistoryRevisions : []
@@ -88,12 +84,12 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
 
     /// Which of its Space's lists this request shows.
     var listing: BrowserUtilityListing {
-        BrowserUtilityListing(surface: surface, chips: chips, filter: filter, searchText: searchText)
+        BrowserUtilityListing(surface: surface, chips: chips, searchText: searchText)
     }
 
     /// Whether `other` shows the same view of the same Space under the same
-    /// filter, whatever it searches for.
+    /// filters, whatever it searches for.
     func showsSameView(as other: BrowserUtilityListRequest) -> Bool {
-        assignment == other.assignment && surface == other.surface && filter == other.filter && chips == other.chips
+        assignment == other.assignment && surface == other.surface && chips == other.chips
     }
 }

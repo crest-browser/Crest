@@ -29,7 +29,7 @@ public sealed record JoinSpaceGroupChoice(Guid WorkspaceId, Guid SpaceId, Guid P
             return;
         }
         if (scope.Session.GroupOf(primary.Id)?.JoinQuestion(WorkspaceId, scope.Space) is { } action)
-            turn.Request(action);
+            turn.Reply(action);
     }
 
     /// Whether `scope`'s Space may join the group `primary` leads: it is

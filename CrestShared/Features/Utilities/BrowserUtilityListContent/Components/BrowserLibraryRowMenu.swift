@@ -69,7 +69,11 @@ struct BrowserLibraryRowMenu: ViewModifier {
     // MARK: - Actions - Following
 
     /// Filters the list the row stands in, which holds its own filters.
-    private func follow(_ action: PlatformAction) {
-        if case .chooseUtilityFilter(let chosen) = action, let website = chosen.website { library?.filter(website) }
+    private func follow(_ action: MenuReply) {
+        guard case .chooseUtilityFilter(let chosen) = action, let library,
+            library.surface == chosen.surface, library.assignment.spaceID == chosen.spaceID,
+            library.assignment.profileID == chosen.profileID
+        else { return }
+        library.filter(chosen.website)
     }
 }

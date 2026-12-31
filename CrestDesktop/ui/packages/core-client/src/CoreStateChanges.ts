@@ -25,6 +25,7 @@ import {
     type HistoryEntryState,
     type InstalledExtensionsChanged,
     type LinkPreferencesChanged,
+    type MenuReplied,
     type OfferedWindowAdopted,
     type PageChanged,
     type PageOpened,
@@ -183,22 +184,18 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         if (workspace) this.state.workspaces.set(change.workspaceId, { ...workspace, spaceGroups: change.groups });
     }
 
-    /**
-     * Removes the `removed` Spaces and places each `added` Space, whole, after
-     * the Spaces that stay, unless the change names the order. A Space named in
-     * both arrives again whole and leaves its old place.
-     */
+    /** Takes the core's order and updates the session of each retained Space that changed groups. */
     public spacesChanged(change: SpacesChanged): void {
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (!workspace) return;
         const spaces = new Map(workspace.spaces);
         for (const id of change.removed) spaces.delete(id);
         for (const space of change.added) spaces.set(space.id, space);
-        const arriving = change.added.map((space) => space.id);
-        const leaving = new Set([...change.removed, ...arriving]);
-        const staying = workspace.order.filter((id) => !leaving.has(id));
-        const order = (change.order ?? [...staying, ...arriving]).filter((id) => spaces.has(id));
-        this.state.workspaces.set(change.workspaceId, { ...workspace, spaces, order });
+        for (const { spaceId, ...update } of change.memberships) {
+            const space = spaces.get(spaceId);
+            if (space) spaces.set(spaceId, { ...space, ...update });
+        }
+        this.state.workspaces.set(change.workspaceId, { ...workspace, spaces, order: change.order });
     }
 
     /** Replaces a Space's settings snapshot. */
@@ -374,6 +371,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Records a transient page promoted to a tab. */
     public transientPagePromoted(change: TransientPagePromoted): void {
         this.state.promotedTransientPages.set(change.pageId, change);
+    }
+
+    /** Only the menu that sent the choice consumes its answer. */
+    public menuReplied(_change: MenuReplied, application: ChangeApplication): void {
+        application.updatesReadModel = false;
     }
 
     /** Queues a window platform action to run once the current batch finishes applying. */

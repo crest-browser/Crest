@@ -86,6 +86,14 @@ internal sealed class MenuSpace {
         lock (app.Device.Gate) return window.Presents(scope.Session, spaceId) ? scope : null;
     }
 
+    /// The active list and selection belong to the Space the window shows,
+    /// even when its manager also presents cards for other Spaces.
+    internal static MenuSpace? Shown(CrestApp app, Guid workspaceId, Guid windowId, Guid spaceId, Guid profileId) {
+        if (app.Device.OpenWindow(windowId) is not { } window || window.WorkspaceId != workspaceId
+            || Unlocked(app, workspaceId, windowId, spaceId) is not { } scope || scope.Space.ProfileId != profileId) return null;
+        lock (app.Device.Gate) return window.ShownSpaceId == spaceId ? scope : null;
+    }
+
     /// The Space `spaceId` of the workspace `workspaceId` when it stays and
     /// is unlocked, as a sidebar's menus act on it on `surface`; otherwise
     /// null.

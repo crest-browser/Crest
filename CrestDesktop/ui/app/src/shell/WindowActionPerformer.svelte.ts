@@ -3,21 +3,18 @@ import {
     BrowserCommand,
     type PlatformActionPerformer,
     SettingsDestination,
-    SettingsSpaceTab,
     SetupLabel,
     SiteControlLabel,
 } from "@crest/contracts";
 
 import type { Downloads } from "../Downloads.svelte";
 import type { ExtensionStore } from "../ExtensionStore";
-import { SpaceBoardState } from "../library/SpaceBoard/SpaceBoardState.svelte";
 import type { LocalDocuments } from "../LocalDocuments";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import { SpaceAccess } from "../spaces/SpaceAccess";
-import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { SoftwareUpdates } from "../updates/SoftwareUpdates.svelte";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
@@ -31,7 +28,6 @@ import type { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { SiteControlsPopover } from "./SiteControl/SiteControlsPopover.svelte";
 import { StandardMenuWork } from "./StandardMenuWork";
-import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowEditing } from "./WindowEditing";
@@ -52,7 +48,6 @@ export interface WindowParts extends WindowPageParts {
     readonly utilities: UtilityPresentation;
     readonly settings: WindowSettings;
     readonly setup: SetupLauncher;
-    readonly spaces: SpaceQuestions;
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
     readonly extensions: ExtensionStore;
@@ -81,12 +76,6 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
 
     private readonly parts: WindowParts;
     private readonly session: Session;
-
-    /** The sidebar a row's rename starts in: the Space manager's cards while it shows, else the window's. */
-    private get renamingSidebar(): WindowSidebar {
-        const board = SpaceBoardState.of(this.session);
-        return (board?.isPresented && board.sidebar) || this.parts.sidebar;
-    }
 
     // #endregion
 
@@ -154,10 +143,6 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
         this.parts.layout.togglePageOnly();
     }
 
-    public toggleLibrary(_action: Actions.ToggleLibrary): void {
-        this.parts.utilities.toggleLibrary();
-    }
-
     public presentSiteControls(action: Actions.PresentSiteControls): void {
         this.parts.siteControls.present(action.pageId);
     }
@@ -169,26 +154,17 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
         });
     }
 
-    public toggleUtility(action: Actions.ToggleUtility): void {
-        this.parts.utilities.toggle(action.surface);
+    public setLibraryView(action: Actions.SetLibraryView): void {
+        if (action.isOpen) this.parts.utilities.present(action.surface);
+        else this.parts.utilities.dismiss();
     }
 
     public presentUtility(action: Actions.PresentUtility): void {
         this.parts.utilities.present(action.surface);
     }
 
-    public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {
-        if (action.website) return this.parts.utilities.filterWebsite(action.surface, action.spaceId, action.website);
-        this.parts.utilities.chooseFilter(action.surface, action.filter);
-    }
-
     public openSettings(_action: Actions.OpenSettings): void {
         this.parts.settings.open();
-    }
-
-    /** Edit Space…: the Space's settings beside its card in the Space manager, as the Mac's `presentSpaceSettings`. */
-    public openSpaceAppearance(action: Actions.OpenSpaceAppearance): void {
-        if (!this.editInSpaceManager(action.spaceId, false)) this.parts.settings.openSpaceAppearance(action.spaceId);
     }
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {
@@ -204,20 +180,8 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
 
     // #region Actions - App and Space Services
 
-    public showPasswords(action: Actions.ShowPasswords): void {
-        this.parts.settings.openPasswords(action.spaceId);
-    }
-
     public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {
         this.neverOffered(action);
-    }
-
-    public tidyOpenTabs(action: Actions.TidyOpenTabs): void {
-        this.neverOffered(action);
-    }
-
-    public showArtworkCredits(_action: Actions.ShowArtworkCredits): void {
-        this.parts.spaces.showCredits();
     }
 
     /** Windows shows Crest's version, its updates and where to get help on the About page of Settings. */
@@ -279,10 +243,6 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
         this.neverOffered(action);
     }
 
-    public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
-        PageTabSharing.shared.stopTab(this.session, action.tabId);
-    }
-
     public returnHostTabToSavedAddress(action: Actions.ReturnHostTabToSavedAddress): void {
         this.neverOffered(action);
     }
@@ -293,113 +253,16 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
 
     // #endregion
 
-    // #region Actions - Inline Renaming
-
-    public beginTabRename(action: Actions.BeginTabRename): void {
-        this.renamingSidebar.renameTab(action.spaceId, action.tabId);
-    }
-
-    public beginFolderRename(action: Actions.BeginFolderRename): void {
-        this.renamingSidebar.renameFolder(action.spaceId, action.folderId);
-    }
-
-    public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
-        this.renamingSidebar.renameSplitGroup(action.spaceId, action.groupId);
-    }
-
-    public beginSavedAddressEdit(action: Actions.BeginSavedAddressEdit): void {
-        this.neverOffered(action);
-    }
-
-    /**
-     * Windows names a Space on its own page of Settings, which opens with its
-     * name ready to edit: beside its card in the Space manager, where the
-     * platform has one, as the Mac's new Space opens there.
-     */
-    public beginSpaceRename(action: Actions.BeginSpaceRename): void {
-        if (!this.editInSpaceManager(action.spaceId, true)) {
-            this.parts.settings.renameSpace(action.spaceId, action.opensAppearance);
-        }
-    }
-
-    /**
-     * Opens the Space manager with the Space's settings beside its card, its
-     * name ready to type where `names`, as the Mac's sidebar opens a Space's
-     * settings; answers whether the platform has a Space manager to open.
-     */
-    private editInSpaceManager(spaceId: string, names: boolean): boolean {
-        const board = SpaceBoardState.of(this.session);
-        if (!board || !this.session.platform.supportsSpaceManager) return false;
-        if (names) board.editNew(spaceId);
-        else board.edit(spaceId, SettingsSpaceTab.appearance);
-        board.present();
-        return true;
-    }
-
-    // #endregion
-
-    // #region Actions - Pickers
-
-    public pickTabIcon(action: Actions.PickTabIcon): void {
-        this.parts.sidebar.chooseTabIcon(action.spaceId, action.tabId);
-    }
-
-    public pickFolderIcon(action: Actions.PickFolderIcon): void {
-        this.parts.sidebar.chooseFolderLook(action.spaceId, action.folderId, false);
-    }
-
-    public pickFolderColor(action: Actions.PickFolderColor): void {
-        this.parts.sidebar.chooseFolderLook(action.spaceId, action.folderId, true);
-    }
-
-    public pickSplitGroupIcon(action: Actions.PickSplitGroupIcon): void {
-        this.parts.sidebar.chooseSplitLook(action.spaceId, action.groupId, false);
-    }
-
-    public pickSplitGroupColor(action: Actions.PickSplitGroupColor): void {
-        this.parts.sidebar.chooseSplitLook(action.spaceId, action.groupId, true);
-    }
-
-    // #endregion
-
     // #region Actions - Confirmations
-
-    public confirmDeleteFolder(action: Actions.ConfirmDeleteFolder): void {
-        this.parts.sidebar.confirmDeleteFolder(action.spaceId, action.folderId);
-    }
-
-    public confirmSeparateSpace(action: Actions.ConfirmSeparateSpace): void {
-        this.parts.spaces.confirmSeparation(action);
-    }
-
-    public confirmJoinSpaceGroup(action: Actions.ConfirmJoinSpaceGroup): void {
-        this.parts.spaces.confirmJoin(action);
-    }
-
-    public confirmDeleteSpace(action: Actions.ConfirmDeleteSpace): void {
-        this.parts.spaces.confirmDeletion(action);
-    }
-
-    public confirmDeleteSpaceWithSubSpaces(action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {
-        this.parts.spaces.confirmGroupDeletion(action);
-    }
 
     /** Verifies the device owner before the Space receives its protection. */
     public verifySpaceProtection(action: Actions.VerifySpaceProtection): void {
         void SpaceAccess.shared.protectSpace(this.session, action);
     }
 
-    public beginSpaceLockRemoval(action: Actions.BeginSpaceLockRemoval): void {
-        this.parts.spaces.removeLock(action);
-    }
-
     // #endregion
 
     // #region Actions - Sidebar Selection
-
-    public selectAllSidebarItems(action: Actions.SelectAllSidebarItems): void {
-        this.parts.sidebar.selectAll(action.spaceId, action.sections);
-    }
 
     public clearSidebarSelection(action: Actions.ClearSidebarSelection): void {
         this.parts.sidebar.clearSelection(action.spaceId, action.expectedRevision);
@@ -425,14 +288,6 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
     /** Only a sidebar menu surface that picks by tapping asks for this. */
     public beginSidebarPicking(action: Actions.BeginSidebarPicking): void {
         this.neverOffered(action);
-    }
-
-    public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
-        this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);
-    }
-
-    public addFolderToSidebarSelection(action: Actions.AddFolderToSidebarSelection): void {
-        this.parts.sidebar.addFolderToSelection(action.spaceId, action.folderId);
     }
 
     public reselectSidebarItems(action: Actions.ReselectSidebarItems): void {

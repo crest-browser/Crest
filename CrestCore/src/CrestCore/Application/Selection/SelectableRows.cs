@@ -13,16 +13,16 @@ internal sealed class SelectableRows(IReadOnlyList<SelectableRow> rows) {
 
     internal int Count => rows.Count;
 
-    /// Every row, as Select All takes them.
-    internal SidebarSelection All => new([.. rows.SelectMany(row => row.Items)], rows.FirstOrDefault()?.Items[0],
-        rows.LastOrDefault()?.Items[0], IsEngaged: true, RangeBase: null);
-
     #endregion
 
     #region Actions - Reading
 
     /// Where the row that holds `item` stands, or null while it isn't listed.
     internal int? Place(CarryRowId? item) => item is not null && places.TryGetValue(item, out int at) ? at : null;
+
+    /// The rows between two positions, including both ends.
+    internal IEnumerable<CarryRowId> Between(int first, int last) =>
+        rows.Take(Math.Max(first, last) + 1).Skip(Math.Min(first, last)).SelectMany(taken => taken.Items);
 
     /// `selection` with only what is still listed, and never part of a row
     /// that changed under it.
@@ -42,6 +42,15 @@ internal sealed class SelectableRows(IReadOnlyList<SelectableRow> rows) {
 
     #region Actions - Picking
 
+    /// A section command picks its tabs, never their folders. A split is
+    /// one stop for the anchor and the focus, including at the far end.
+    internal SidebarSelection All(IReadOnlyList<TabPlacement>? sections) {
+        IReadOnlyList<SelectableRow> taken = sections is null ? rows
+            : [.. rows.Where(row => !row.Items[0].Kind.OpensList && sections.Contains(row.Section))];
+        return new([.. taken.SelectMany(row => row.Items)], taken.FirstOrDefault()?.Items[0],
+            taken.LastOrDefault()?.Items[0], IsEngaged: true, RangeBase: null);
+    }
+
     /// `current` after a click on the row at `target`. A range with no anchor,
     /// as right after a tab was opened, grows from the `shown` tab.
     internal SidebarSelection Picking(SidebarSelection current, int target, bool toggles, bool extends, CarryRowId? shown) {
@@ -53,8 +62,7 @@ internal sealed class SelectableRows(IReadOnlyList<SelectableRow> rows) {
                 current = current with { Anchor = rows[from].Items[0], RangeBase = null };
             if (Place(current.Anchor) is { } anchor) {
                 var kept = current.RangeBase ?? (toggles ? current.Picked : []);
-                var range = rows.Take(Math.Max(anchor, target) + 1).Skip(Math.Min(anchor, target)).SelectMany(taken => taken.Items);
-                return new([.. kept.Union(range)], current.Anchor, row[0], IsEngaged: true, kept);
+                return new([.. kept.Union(Between(anchor, target))], current.Anchor, row[0], IsEngaged: true, kept);
             }
         }
         IEnumerable<CarryRowId> picked = !toggles ? row : row.All(current.Picked.Contains) ? current.Picked.Except(row) : current.Picked.Union(row);

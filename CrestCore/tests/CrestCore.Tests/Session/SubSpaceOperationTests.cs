@@ -154,9 +154,11 @@ public sealed class SubSpaceOperationTests {
         Assert.Empty(device.Authority.Current.Space(subSpace)!.History);
 
         var separated = device.Send(new SetSeparatePinnedTabs(device.Workspace, subSpace, Separates: true));
-        var independent = Assert.Single(separated.OfType<SpacesChanged>().SelectMany(change => change.Added),
-            space => space.Id == subSpace);
-        Assert.Null(independent.SharedPins);
+        var changed = Assert.Single(separated.OfType<SpacesChanged>());
+        Assert.Empty(changed.Added);
+        Assert.Empty(changed.Removed);
+        Assert.Null(Assert.Single(changed.Memberships, update => update.SpaceId == subSpace).PinOwnerId);
+        Assert.Null(Assert.Single(separated.OfType<SharedPinsChanged>(), change => change.SpaceId == subSpace).SharedPins);
         Assert.True(device.Authority.Current.Space(primary)!.Settings.SeparatesPinnedTabs);
         Assert.NotEqual(pins[0], device.Tab(window, subSpace));
         device.Send(new TogglePin(device.Workspace, subSpace, second));

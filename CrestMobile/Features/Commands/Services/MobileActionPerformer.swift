@@ -124,12 +124,15 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.toggleSidebar()
     }
 
-    func toggleLibrary(_ value: ToggleLibrary) {
-        content?.toggleList(.library)
-    }
-
-    func toggleUtility(_ value: ToggleUtility) {
-        content?.toggleList(value.surface)
+    func setLibraryView(_ value: SetLibraryView) {
+        guard let content else { return }
+        if value.isOpen {
+            content.presentation.presentList(value.surface, in: content)
+        } else if content.presentedListSheet != nil {
+            content.presentedListSheet = nil
+        } else {
+            content.navigation.utilityPresentation.dismiss()
+        }
     }
 
     func presentUtility(_ value: PresentUtility) {

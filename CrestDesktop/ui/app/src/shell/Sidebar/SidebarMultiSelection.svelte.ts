@@ -6,27 +6,18 @@ import {
     LetRowsGo,
     PickEveryRow,
     PickRow,
+    ReselectRows,
+    type SelectableRow,
     type SelectionStep,
+    type SidebarSelection,
     type StepRow,
     StepSidebarSelection,
+    type TabPlacement,
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { SidebarItem } from "./SidebarItem";
 import type { SidebarProjection } from "./VisibleSidebar.svelte";
-
-// #region Types
-
-/** The state a drag carries or a selection change replaces. */
-export interface SidebarSelectionState {
-    readonly items: ReadonlySet<string>;
-    readonly anchor: string | null;
-    readonly focused: string | null;
-    readonly engaged: boolean;
-    readonly rangeBase: ReadonlySet<string> | null;
-}
-
-// #endregion
 
 /**
  * A window's picks, endpoints and range, as in the Mac's BrowserTabMultiSelection.
@@ -37,11 +28,11 @@ export interface SidebarSelectionState {
 export class SidebarMultiSelection {
     // #region Static Variables
 
-    private static readonly none: SidebarSelectionState = {
-        items: new Set(),
+    private static readonly none: SidebarSelection = {
+        picked: [],
         anchor: null,
-        focused: null,
-        engaged: false,
+        focus: null,
+        isEngaged: false,
         rangeBase: null,
     };
 
@@ -52,11 +43,11 @@ export class SidebarMultiSelection {
     private readonly core: Session["core"];
     private readonly marks: SvelteSet<string>;
     private basis: SidebarProjection | null;
-    private selection: SidebarSelectionState;
+    private selection: SidebarSelection;
     private changes: number;
 
     /** The picks a row's menu let go, and the revision they went with. */
-    private released: { readonly picks: SidebarSelectionState; readonly revision: number } | null;
+    private released: { readonly picks: SidebarSelection; readonly revision: number } | null;
 
     private engaged: boolean;
 
@@ -72,13 +63,13 @@ export class SidebarMultiSelection {
     private replacements: number;
 
     /** The ordered units of the sidebar being drawn. */
-    public get units(): readonly (readonly string[])[] {
+    public get units(): readonly SelectableRow[] {
         return this.basis?.units ?? [];
     }
 
-    /** What the selection currently holds. */
-    public get current(): SidebarSelectionState {
-        return this.selection;
+    /** Which DOM row the core focused, if any. */
+    public get focused(): string | null {
+        return this.selection.focus ? SidebarItem.of(this.selection.focus) : null;
     }
 
     /** Advances with each user transition, so a late action cannot replace it. */
@@ -98,7 +89,7 @@ export class SidebarMultiSelection {
 
     /** Whether rows are picked together, or will be once the steps still waiting have their answers. */
     public get isEngaged(): boolean {
-        return this.isPicking ? this.engages : this.selection.engaged;
+        return this.isPicking ? this.engages : this.selection.isEngaged;
     }
 
     // #endregion
@@ -149,8 +140,8 @@ export class SidebarMultiSelection {
      * While a step a person took waits, no item belongs to picks about to change.
      */
     public pickedWith(item: string): string[] | null {
-        if (this.isPicking || !this.contains(item) || this.position(item) < 0) return null;
-        return this.units.flat().filter((candidate) => this.selection.items.has(candidate));
+        if (this.isPicking || !this.contains(item) || !this.basis?.positions.has(item)) return null;
+        return [...this.basis.positions.keys()].filter((candidate) => this.marks.has(candidate));
     }
 
     /** Whether the selection changed after an action captured it. */
@@ -184,13 +175,19 @@ export class SidebarMultiSelection {
         const expected = this.revision;
         await applying;
         if (this.changedSince(expected)) return null;
-        const at = this.position(this.selection.focused);
-        return at < 0 ? null : this.units[at];
+        const at = this.position(this.focused);
+        return at < 0 ? null : this.units[at].items.map(SidebarItem.of);
     }
 
     /** Selects all displayed units, in outline order. */
-    public selectAll(units = this.units): void {
-        void this.take(PickEveryRow(), null, true, units);
+    public selectAll(sections: readonly TabPlacement[] | null = null): void {
+        void this.take(PickEveryRow({ sections }), null, true);
+    }
+
+    /** The rows a move or copy left selected may arrive before the updated list. */
+    public reselect(items: readonly CarryRowId[]): void {
+        if (items.length) void this.take(ReselectRows({ items }), null, true, []);
+        else this.clear();
     }
 
     /** Lets go of pinned tabs a drag leaves behind, an endpoint on one moving to `next`. */
@@ -206,11 +203,16 @@ export class SidebarMultiSelection {
         this.changes++;
     }
 
+    /** A press outside the sidebar cancels a pending step or a mark left for a range. */
+    public pressedOutside(): void {
+        if (this.selection.picked.length || this.selection.isEngaged || this.isPicking) this.clear();
+    }
+
     /** Lets the picks go as the menu of a row outside them opens, whose Add to Selection has them back. */
     public release(): void {
         const picks = this.selection;
         this.clear();
-        this.released = picks.engaged ? { picks, revision: this.changes } : null;
+        this.released = picks.isEngaged ? { picks, revision: this.changes } : null;
     }
 
     /** Adds the unit of the row whose menu this was chosen in, as Ctrl-click does, to the picks that menu let go. */
@@ -223,8 +225,8 @@ export class SidebarMultiSelection {
     public reconcile(projection: SidebarProjection | null): void {
         if (this.basis === projection) return;
         this.basis = projection;
-        const { items, anchor, focused, rangeBase } = this.selection;
-        if (this.isStepping || items.size > 0 || anchor || focused || rangeBase) void this.ask(KeepListedRows(), null);
+        const { picked, anchor, focus, rangeBase } = this.selection;
+        if (this.isStepping || picked.length || anchor || focus || rangeBase) void this.ask(KeepListedRows(), null);
     }
 
     // #endregion
@@ -246,38 +248,17 @@ export class SidebarMultiSelection {
         });
     }
 
-    private ask(step: SelectionStep, active: string | null, units = this.units, answered?: () => void): Promise<void> {
+    private ask(step: SelectionStep, active: string | null, rows = this.units, answered?: () => void): Promise<void> {
         const replacements = this.replacements;
-        const rows = units.map((unit) => ({ items: unit.map(SidebarItem.row) }));
         const shown = active === null ? null : SidebarItem.row(active);
         this.waiting++;
         this.asked = this.asked.then(async () => {
             try {
                 if (replacements !== this.replacements) return;
-                const { items, anchor, focused, engaged, rangeBase } = this.selection;
                 const next = await this.core.query(
-                    StepSidebarSelection({
-                        rows,
-                        current: {
-                            picked: [...items].map(SidebarItem.row),
-                            anchor: anchor === null ? null : SidebarItem.row(anchor),
-                            focus: focused === null ? null : SidebarItem.row(focused),
-                            isEngaged: engaged,
-                            rangeBase: rangeBase && [...rangeBase].map(SidebarItem.row),
-                        },
-                        step,
-                        shown,
-                    }),
+                    StepSidebarSelection({ rows, current: this.selection, step, shown }),
                 );
-                if (replacements !== this.replacements) return;
-                const key = (row: CarryRowId | null): string | null => (row ? SidebarItem.of(row) : null);
-                this.keep({
-                    items: new Set(next.picked.map(SidebarItem.of)),
-                    anchor: key(next.anchor),
-                    focused: key(next.focus),
-                    engaged: next.isEngaged,
-                    rangeBase: next.rangeBase && new Set(next.rangeBase.map(SidebarItem.of)),
-                });
+                if (replacements === this.replacements) this.keep(next);
             } catch (error) {
                 // The picks stay as they were, and the steps after this one still run.
                 console.error("The sidebar selection did not step.", error);
@@ -289,16 +270,17 @@ export class SidebarMultiSelection {
         return this.asked;
     }
 
-    private replace(next: SidebarSelectionState): void {
+    private replace(next: SidebarSelection): void {
         this.replacements++;
         this.picking = 0;
         this.keep(next);
     }
 
-    private keep(next: SidebarSelectionState): void {
-        for (const member of this.marks) if (!next.items.has(member)) this.marks.delete(member);
-        for (const member of next.items) this.marks.add(member);
-        this.engaged = next.engaged;
+    private keep(next: SidebarSelection): void {
+        const picked = new Set(next.picked.map(SidebarItem.of));
+        for (const member of this.marks) if (!picked.has(member)) this.marks.delete(member);
+        for (const member of picked) this.marks.add(member);
+        this.engaged = next.isEngaged;
         this.selection = next;
     }
 

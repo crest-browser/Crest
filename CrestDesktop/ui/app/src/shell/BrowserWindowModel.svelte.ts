@@ -22,6 +22,7 @@ import { WindowNotices } from "../WindowNotices";
 import { ClearUndo } from "./ClearUndo";
 import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
+import { WindowMenuReplies } from "./ContextMenu/WindowMenuReplies";
 import { WindowPageMenus } from "./ContextMenu/WindowPageMenus.svelte";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
@@ -330,6 +331,11 @@ export class BrowserWindowModel implements CardHost {
             opened,
             commandContext,
             untrack(() => source.menuLayer),
+            new WindowMenuReplies(opened, windowSidebar, {
+                settings: windowSettings,
+                spaces: spaceQuestions,
+                utilities,
+            }),
         );
         const editing = new WindowEditing(opened.shell, commandContext);
         const appMenu = new WindowAppMenu(opened, windowMenus, commandContext, editing);
@@ -382,7 +388,6 @@ export class BrowserWindowModel implements CardHost {
             utilities,
             settings: windowSettings,
             setup: SetupLauncher.shared,
-            spaces: spaceQuestions,
             peek: windowPeek,
             downloads,
             extensions: ExtensionStore.shared,

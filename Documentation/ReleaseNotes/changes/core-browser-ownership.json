@@ -32,6 +32,11 @@
       "id": "shared-browser-command-decisions",
       "category": "internal",
       "message": "Library commands, sidebar keys, quit confirmation, Tidy eligibility, engine capabilities and maintenance schedules now use shared core rules."
+    },
+    {
+      "id": "core-library-and-sidebar-actions",
+      "category": "internal",
+      "message": "The core handles Library filters, sidebar selection and Space ordering. Menu replies go back to the view that asked for them."
     }
   ]
 }

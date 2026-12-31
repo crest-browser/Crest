@@ -51,7 +51,9 @@ public sealed class LibraryField {
     [Localized]
     public string Label { get; }
     public string Symbol { get; }
-    public IReadOnlyList<UtilityFilter> Choices { get; }
+    internal IReadOnlyList<UtilityFilter> Choices { get; }
+    public bool AcceptsText => Choices.Count == 0;
+    public bool NamesText => AcceptsText && !SuggestsHosts;
     public bool SuggestsHosts { get; }
     public bool OffersRange { get; }
     private readonly Func<UtilityEntry, LibraryChip, bool>? matches;
@@ -77,6 +79,21 @@ public sealed class LibraryField {
 
     public static LibraryField? Named(string? name) => All.FirstOrDefault(field => field.Name == name);
 
+    internal LibraryChip? Typed(string text, bool excluded) =>
+        AcceptsText && text.Trim() is { Length: > 0 } value ? new(this, null, value, excluded, null, null) : null;
+
+    internal bool Accepts(LibraryChip chip) {
+        if (OffersRange && chip.Excluded) return false;
+        if (chip.Choice is { } choice) return Choices.Contains(choice);
+        return OffersRange ? chip.Start < chip.Until : AcceptsText && !string.IsNullOrWhiteSpace(chip.Value);
+    }
+
+    /// Website filters identify a host in the same case-insensitive way a
+    /// matching entry does, including when the host was typed by hand.
+    internal bool SameValue(LibraryChip first, LibraryChip second) =>
+        first.Field == second.Field && first.Choice == second.Choice
+        && string.Equals(first.Value, second.Value, SuggestsHosts ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
     /// Included values of this field are alternatives. A matching exclusion
     /// wins even when one of those values would otherwise admit the row.
     internal bool Includes(UtilityEntry entry, IEnumerable<LibraryChip> chips, UtilityCalendar calendar) {
@@ -92,8 +109,7 @@ public sealed class LibraryField {
     }
 
     private bool Matches(UtilityEntry entry, LibraryChip chip, UtilityCalendar calendar) =>
-        chip.Choice is { } choice ? Choices.Contains(choice) && choice.Includes(entry, calendar)
-            : matches is not null && (OffersRange || !string.IsNullOrWhiteSpace(chip.Value)) && matches(entry, chip);
+        chip.Choice?.Includes(entry, calendar) ?? matches?.Invoke(entry, chip) == true;
 
     #endregion
 }

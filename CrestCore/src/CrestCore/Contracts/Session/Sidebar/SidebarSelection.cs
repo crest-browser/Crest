@@ -1,7 +1,7 @@
 namespace CrestCore.Contracts;
 
 /// What one click takes in a sidebar: a tab, a folder, or every tab of a split.
-public sealed record SelectableRow(IReadOnlyList<CarryRowId> Items);
+public sealed record SelectableRow(IReadOnlyList<CarryRowId> Items, TabPlacement Section);
 
 /// The rows a person picked in a window's sidebar, which the window keeps and
 /// the core steps on. A range grows from `Anchor`, over the picks

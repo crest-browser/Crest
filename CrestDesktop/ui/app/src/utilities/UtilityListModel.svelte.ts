@@ -8,7 +8,6 @@ import {
     type LibraryRecord,
     LibraryRowMenu,
     type SpaceState,
-    type UtilityFilter,
     UtilityList,
     type UtilityListAnswer,
     UtilitySurface,
@@ -21,7 +20,7 @@ import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
-import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import type { CoreMenuPresenter, MenuChoiceScope } from "../shell/ContextMenu/CoreMenuPresenter";
 import { LibraryTileView } from "./Library/LibraryTileView";
 import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
@@ -69,6 +68,7 @@ export class UtilityListModel {
     private readonly menus: CoreMenuPresenter;
     /** Whether the list's Space is the one the window shows, not a page beside it that a swipe would bring in. */
     private readonly isShown: () => boolean;
+    private attached = true;
     private readonly answers: UtilityAnswerView;
     private readonly answer: CoreAnswer<UtilityList>;
     /** The list this one opened as, which it keeps showing while it closes. */
@@ -113,12 +113,29 @@ export class UtilityListModel {
             !question ||
             question.surface !== this.presentation.surface ||
             question.spaceId !== this.space.id ||
-            question.searchText !== this.presentation.searchText ||
-            question.filter !== this.presentation.filter ||
-            question.chips !== this.presentation.chips
+            question.searchText !== this.presentation.searchText
         )
             return null;
-        return this.answer.current;
+        // Picking an applied filter can return an equal set of chips in a new array.
+        const chips = this.presentation.chips;
+        return question.chips === chips ? this.answer.current : this.answer.freshFor({ ...question, chips });
+    }
+
+    /** A menu stays with the list it opened in, even while another list slides into its place. */
+    public get menuScope(): MenuChoiceScope {
+        const list = this;
+        const surface = this.surface;
+        const profileId = this.space.profileId;
+        return {
+            get isCurrent() {
+                return (
+                    list.attached &&
+                    list.isShown() &&
+                    list.presentation.surface === surface &&
+                    list.space.profileId === profileId
+                );
+            },
+        };
     }
 
     public get spaceId(): string {
@@ -171,6 +188,9 @@ export class UtilityListModel {
         this.tiles = new LibraryTileView(this, session, space, downloads, menus);
         this.answers = new UtilityAnswerView(this);
         this.answer = new CoreAnswer(session, () => this.question());
+        $effect(() => () => {
+            this.attached = false;
+        });
         $effect(() => this.debounceSearch());
         $effect(() => this.tickClock());
         $effect(() => this.acknowledgeDownloads());
@@ -188,6 +208,7 @@ export class UtilityListModel {
         this.menus.openAt(
             event,
             LibraryRowMenu({ workspaceId, windowId, spaceId: this.space.id, surface: this.surface, history, archive }),
+            this.menuScope,
         );
     }
 
@@ -246,12 +267,11 @@ export class UtilityListModel {
 
     // #region Actions - Asking
 
-    /** What the core is asked for `spaceId`'s `surface`, showing what `filter` keeps and matching `searchText`, now. */
+    /** The rows matching the view's search and filters on the person's local calendar. */
     public static question(
         session: Session,
         spaceId: string,
         surface: UtilitySurface,
-        filter: UtilityFilter,
         searchText: string,
         chips: readonly LibraryChip[] = [],
     ): UtilityList {
@@ -263,7 +283,6 @@ export class UtilityListModel {
             workspaceId: session.workspaceId,
             spaceId,
             surface,
-            filter,
             searchText,
             now,
             localMidnight,
@@ -280,7 +299,6 @@ export class UtilityListModel {
             this.session,
             this.space.id,
             surface,
-            this.presentation.filter,
             this.debouncedSearch,
             this.presentation.chips,
         );

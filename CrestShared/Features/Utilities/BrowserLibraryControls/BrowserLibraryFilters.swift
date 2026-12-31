@@ -21,8 +21,7 @@ extension LibraryChip: Hashable {
     /// The chip as its capsule reads. A website or a choice names itself,
     /// while text names the field it is looked for in.
     var title: String {
-        let namesItself = choice != nil || start != nil || field.suggestsHosts
-        let shown = namesItself ? name : String(localized: field.label) + " · " + name
+        let shown = field.namesText ? String(localized: field.label) + " · " + name : name
         return excluded ? String(localized: "Exclude \(shown)") : shown
     }
 
@@ -69,10 +68,12 @@ extension LibrarySelection {
 struct BrowserLibraryFilters: View {
     // MARK: - Variables
 
+    let browser: BrowserStore
+    let spaceID: UUID?
     let surface: BrowserUtilitySurface
-    @Binding var chips: [LibraryChip]
-    let websites: [String]
+    let chips: [LibraryChip]
     let selection: LibrarySelection?
+    let apply: (LibraryFilterEdit, LibraryChip?) -> Void
     let remove: (LibrarySelection) -> Void
 
     @State private var editing: LibraryChip?
@@ -168,7 +169,7 @@ struct BrowserLibraryFilters: View {
 
     private var resetButton: some View {
         Button {
-            chips = []
+            apply(.removeLibraryFilters(RemoveLibraryFilters(chip: nil)), nil)
         } label: {
             Text("Reset")
                 .padding(.horizontal, CrestSpacing.small)
@@ -188,19 +189,15 @@ struct BrowserLibraryFilters: View {
         return BrowserLibraryFilterChip(
             chip: chip, height: height, maxWidth: max(width, height * 3),
             edit: { editing = chip },
-            remove: { chips.removeAll { $0 == chip } }
+            remove: { apply(.removeLibraryFilters(RemoveLibraryFilters(chip: chip)), nil) }
         )
         .crestPopover(isPresented: isEditing, arrowEdge: .bottom) { editor(chip) }
     }
 
     private func editor(_ old: LibraryChip?) -> some View {
-        BrowserLibraryFilterEditor(surface: surface, chips: chips, websites: websites, chip: old) { new in
-            chips.removeAll {
-                $0 == old
-                    || ($0.field == new.field
-                        && (new.field.offersRange || ($0.choice == new.choice && $0.value == new.value)))
-            }
-            chips.append(new)
+        BrowserLibraryFilterEditor(browser: browser, spaceID: spaceID, surface: surface, chips: chips, chip: old) {
+            edit in
+            apply(edit, old)
             adding = false
             editing = nil
         } close: {

@@ -116,11 +116,11 @@ public sealed partial class TabMenuAction {
             (subject, turn) => turn.TryCommit(intent(subject), announces: false),
             isDestructive: true, command);
 
-    /// A row that asks the platform for the action `action` makes.
+    /// A row that delivers what `action` makes.
     private static TabMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<TabMenuSubject, PlatformAction> action, Func<TabMenuSubject, bool>? offers = null,
+        Func<TabMenuSubject, IMenuRequest> action, Func<TabMenuSubject, bool>? offers = null,
         Func<TabMenuSubject, bool>? enables = null, BrowserCommand? command = null) =>
-        new(name, label, symbol, offers ?? Always, enables ?? Always, (subject, turn) => turn.Request(action(subject)), command: command);
+        new(name, label, symbol, offers ?? Always, enables ?? Always, (subject, turn) => action(subject).Deliver(turn), command: command);
 
     /// A row that moves the tab to the top level of `placement`'s section.
     private static TabMenuAction Moving(string name, MenuLabel label, string symbol, TabPlacement placement,

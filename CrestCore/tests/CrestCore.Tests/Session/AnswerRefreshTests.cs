@@ -143,8 +143,9 @@ public sealed class AnswerRefreshTests {
             device.Hold(new WorkspaceAllowsProtectedExport(workspace)),
             .. new[] { "", "e" }.Select(text => device.Hold(new PaletteMatches(new(window, space, tab, page, PaletteSurface.Location), text,
                 new PaletteUnfiltered(), AllowsCompletion: true, Pasteboard: null, Remote: null))),
-            .. UtilitySurface.All.Select(surface => device.Hold(new UtilityList(workspace, space, surface, UtilityFilter.Everything, "",
-                now, midnight, midnight.AddDays(1), UtcOffsetMinutes: 0))),
+            device.Hold(new LibraryFilterOptions(workspace, space, UtilitySurface.Library, LibraryField.Website, "", false, [])),
+            .. UtilitySurface.All.Select(surface => device.Hold(new UtilityList(workspace, space, surface, "",
+                now, midnight, midnight.AddDays(1), UtcOffsetMinutes: 0, Chips: []))),
             .. new[] { SettingsDestination.General, SettingsDestination.Tabs, SettingsDestination.Search, SettingsDestination.LookAndFeel,
                 SettingsDestination.Links, SettingsDestination.Shortcuts, SettingsDestination.Privacy, SettingsDestination.AdBlocking,
                 SettingsDestination.Advanced, SettingsDestination.FeatureFlags, SettingsDestination.MoreCustomization }

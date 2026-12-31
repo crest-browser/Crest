@@ -22,8 +22,13 @@ final class SpaceModel: ObservedModel, Identifiable {
     let sidebar: SidebarModel
     let history: HistoryModel
     let archive: ArchiveModel
-    /// The profile the Space was made with, which never changes.
-    let ownProfileID: UUID
+    /// The Space's own profile stays with it through a change of group.
+    /// A replacement Space with the same ID can bring a different profile.
+    private(set) var ownProfileID: UUID {
+        get { observed(\.ownProfileIDStorage, as: \.ownProfileID) }
+        set { publish(newValue, into: \.ownProfileIDStorage, as: \.ownProfileID) }
+    }
+    @ObservationIgnored private var ownProfileIDStorage: UUID
     /// The profile the Space browses with: its own, or the session it shares
     /// as a Sub-Space.
     private(set) var profileID: UUID {
@@ -96,7 +101,7 @@ final class SpaceModel: ObservedModel, Identifiable {
 
     init(_ value: SpaceState) {
         id = value.id
-        ownProfileID = value.ownProfileID
+        ownProfileIDStorage = value.ownProfileID
         profileIDStorage = value.profileID
         membershipStorage = value.membership
         pinOwnerIDStorage = value.pinOwnerID
@@ -117,6 +122,7 @@ final class SpaceModel: ObservedModel, Identifiable {
         precondition(value.id == id, "A SpaceModel takes only its own Space's values.")
         isLocked = value.isLocked
         isDeleting = value.isDeleting
+        ownProfileID = value.ownProfileID
         profileID = value.profileID
         membership = value.membership
         pinOwnerID = value.pinOwnerID
@@ -179,6 +185,12 @@ final class SpaceModel: ObservedModel, Identifiable {
     func apply(_ change: SpaceAvailabilityChanged) {
         isLocked = change.isLocked
         isDeleting = change.isDeleting
+    }
+
+    func apply(_ change: SpaceMembershipUpdate) {
+        profileID = change.profileID
+        membership = change.membership
+        pinOwnerID = change.pinOwnerID
     }
 
     func apply(_ change: SpaceSettingsChanged) {

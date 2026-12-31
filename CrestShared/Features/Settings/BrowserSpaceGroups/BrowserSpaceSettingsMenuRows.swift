@@ -22,11 +22,11 @@ struct BrowserSpaceMenuFollower {
     // MARK: - Actions - Following
 
     /// Follows each request once, including the single editor a new Sub-Space opens.
-    func follow(_ actions: [PlatformAction], from space: SpaceModel) {
+    func follow(_ actions: [MenuReply], from space: SpaceModel) {
         for action in actions { ask(action, about: space) }
     }
 
-    private func ask(_ action: PlatformAction, about space: SpaceModel) {
+    private func ask(_ action: MenuReply, about space: SpaceModel) {
         switch action {
         case .openSpaceAppearance(let asked): editAppearance(asked.spaceID)
         case .beginSpaceRename(let asked):

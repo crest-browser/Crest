@@ -57,7 +57,7 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
     private get closable(): string[] | null {
         if (!this.hasKeyboard()) return null;
         const selection = this.sidebar.selection;
-        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
+        const item = this.selectionItemAt(document.activeElement) ?? selection.focused;
         const picks = item ? selection.pickedWith(item) : null;
         return picks?.length === 1 && picks[0] === this.active ? null : picks;
     }
@@ -229,10 +229,8 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
             selection.clear();
             return;
         }
-        selection.selectAll(
-            selected.roots.map((row) => [
-                row.kind.opensList ? SidebarItem.folder(row.id) : SidebarItem.tab(copies.get(row.id) ?? row.id),
-            ]),
+        selection.reselect(
+            selected.roots.map((row) => (row.kind.opensList ? row : { ...row, id: copies.get(row.id) ?? row.id })),
         );
     }
 
@@ -255,8 +253,7 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
                 if (this.sidebar.element?.contains(event.target) && this.sidebar.elements.contains(event.target))
                     return;
             }
-            const { current, isPicking } = this.sidebar.selection;
-            if (current.items.size || current.engaged || isPicking) this.sidebar.selection.clear();
+            this.sidebar.selection.pressedOutside();
         };
         const focus = (event: FocusEvent): void => {
             if (event.target instanceof HTMLEmbedElement && this.sidebar.selection.isEngaged)
@@ -325,7 +322,7 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
         const { selection } = this.sidebar;
         const row = selection.isPicking ? undefined : this.selectionItemAt(document.activeElement);
         return this.whenSettled(() => {
-            const item = row ?? selection.current.focused;
+            const item = row ?? selection.focused;
             return item !== null && this.act(selection.pickedWith(item), action);
         });
     }
@@ -346,7 +343,7 @@ export class SidebarInput implements SidebarKeyActionVisitor<boolean> {
         const { selection } = this.sidebar;
         if (!selection.isPicking && this.rowHasFocus(document.activeElement)) return false;
         return this.whenSettled(() => {
-            const { focused } = selection.current;
+            const { focused } = selection;
             if (!focused || selection.position(focused) < 0) return false;
             const { kind, id } = SidebarItem.parts(focused);
             if (kind.opensList) {

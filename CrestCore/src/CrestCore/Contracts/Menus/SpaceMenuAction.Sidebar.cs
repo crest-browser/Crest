@@ -18,7 +18,7 @@ public sealed partial class SpaceMenuAction {
             var folderId = turn.App.Ids.Next();
             if (!turn.TryCommit(MakingSavedFolder(scope, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
             turn.TryCommit(new ExpandSavedTabs(scope.WorkspaceId, scope.Space.Id, IsExpanded: true), announces: false);
-            turn.Request(new BeginFolderRename(scope.Space.Id, folderId));
+            turn.Reply(new BeginFolderRename(scope.Space.Id, folderId));
         });
 
     /// Starts picking the Space's tabs by tapping, where the surface that shows
@@ -85,7 +85,7 @@ public sealed partial class SpaceMenuAction {
     /// Opens the settings of the Space `spaceId` a row just made, on its
     /// appearance page with its name ready to type.
     private static void Opening(CommandTurn turn, Guid spaceId) =>
-        turn.Request(new BeginSpaceRename(spaceId, OpensAppearance: true));
+        turn.Reply(new BeginSpaceRename(spaceId, OpensAppearance: true));
 
     #endregion
 }

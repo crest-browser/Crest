@@ -37,7 +37,7 @@ public sealed class TidyIntentTests {
         var last = Opened(device, window, f.Space, 2);
         var choice = new ChooseMenuEntry(Tidy().Choice, menu.Context);
         Assert.True(Tidy().IsEnabled);
-        Assert.Equal([new TidyOpenTabs(f.Space)], PlatformActionsIn(device.Send(choice)));
+        Assert.Equal([new TidyOpenTabs(f.Space)], MenuRepliesIn(device.Send(choice)));
 
         var candidates = device.Query(query);
         var pages = device.Authority.Current.Spaces[0].Tabs.Where(tab => candidates.TabIds.Contains(tab.Id))

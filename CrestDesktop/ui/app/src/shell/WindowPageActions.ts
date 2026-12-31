@@ -1,5 +1,5 @@
 import type * as Actions from "@crest/contracts";
-import { messageOfRejection, RefreshPageIcon, SetupLabel } from "@crest/contracts";
+import { messageOfRejection, SetupLabel } from "@crest/contracts";
 
 import type { Browsing } from "../core/Browsing";
 import type { Session } from "../Session";
@@ -88,10 +88,6 @@ export abstract class WindowPageActions {
 
     public stopHostPage(action: Actions.StopHostPage): void {
         void this.browser?.browsing.stop(action.pageId);
-    }
-
-    public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
-        void this.browser?.session.core.request(RefreshPageIcon({ pageId: action.pageId })).catch(() => undefined);
     }
 
     public applyPageZoom(action: Actions.ApplyPageZoom): void {

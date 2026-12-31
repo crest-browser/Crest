@@ -19,22 +19,6 @@ export abstract class AuxiliaryWindowActions extends WindowPageActions {
 
     public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
 
-    public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}
-
-    public beginSpaceRename(_action: Actions.BeginSpaceRename): void {}
-
-    public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {}
-
-    public confirmDeleteSpaceWithSubSpaces(_action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {}
-
-    public confirmJoinSpaceGroup(_action: Actions.ConfirmJoinSpaceGroup): void {}
-
-    public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
-
-    public openSpaceAppearance(_action: Actions.OpenSpaceAppearance): void {}
-
-    public showArtworkCredits(_action: Actions.ShowArtworkCredits): void {}
-
     // #endregion
 
     // #region Actions - Browser Tabs, Layout and Navigation
@@ -93,13 +77,9 @@ export abstract class AuxiliaryWindowActions extends WindowPageActions {
 
     public startElementBlocking(_action: Actions.StartElementBlocking): void {}
 
-    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
-
-    public toggleUtility(_action: Actions.ToggleUtility): void {}
+    public setLibraryView(_action: Actions.SetLibraryView): void {}
 
     public presentUtility(_action: Actions.PresentUtility): void {}
-
-    public chooseUtilityFilter(_action: Actions.ChooseUtilityFilter): void {}
 
     public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
 
@@ -112,8 +92,6 @@ export abstract class AuxiliaryWindowActions extends WindowPageActions {
     // #region Actions - Other Platforms’ Sidebar and Tab Hosts
 
     public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
-
-    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
 
     public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
 
@@ -166,18 +144,6 @@ export abstract class AuxiliaryWindowActions extends WindowPageActions {
     }
 
     public showDownloadPreview(action: Actions.ShowDownloadPreview): void {
-        this.neverOffered(action);
-    }
-
-    public showPasswords(action: Actions.ShowPasswords): void {
-        this.neverOffered(action);
-    }
-
-    public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
-        this.neverOffered(action);
-    }
-
-    public tidyOpenTabs(action: Actions.TidyOpenTabs): void {
         this.neverOffered(action);
     }
 

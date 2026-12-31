@@ -289,10 +289,9 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
 
         $effect.pre(() => {
-            const id = this.spaceId;
             const visible = this.projection;
             const selectable = !this.shownLocked && !this.libraryCoversTabs;
-            untrack(() => this.owner.present(id, visible, selectable));
+            untrack(() => this.owner.present(visible, selectable));
         });
 
         $effect.pre(() => {

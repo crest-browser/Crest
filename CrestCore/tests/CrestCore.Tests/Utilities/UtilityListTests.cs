@@ -33,8 +33,8 @@ public sealed class UtilityListTests {
         app.Send(new RecordDownloadTransfer(ownedId, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4));
 
         var answer = Assert.IsType<UtilityListSections>(app.Query(new UtilityList(opened.WorkspaceId, space.Id,
-            UtilitySurface.Downloads, UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1),
-            UtcOffsetMinutes: 0)));
+            UtilitySurface.Downloads, "", Now, LocalMidnight, LocalMidnight.AddDays(1),
+            UtcOffsetMinutes: 0, Chips: [])));
 
         var row = Assert.IsType<DownloadUtilityRow>(Assert.Single(Assert.Single(answer.Sections).Rows));
         Assert.Equal(ownedId, row.Id);
@@ -45,7 +45,7 @@ public sealed class UtilityListTests {
         app.Send(new RemoveDownload(ownedId));
 
         var afterRemoval = app.Query(new UtilityList(opened.WorkspaceId, space.Id, UtilitySurface.Downloads,
-            UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
+            "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Chips: []));
         Assert.IsType<UtilityListEmpty>(afterRemoval);
     }
 
@@ -82,8 +82,9 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var lockedAnswer = app.Query(new UtilityList(opened.WorkspaceId, spaceId, surface,
-                UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
+                "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Chips: []));
             Assert.IsType<UtilityListEmpty>(lockedAnswer);
+            Assert.Empty(app.Query(new LibraryFilterOptions(opened.WorkspaceId, spaceId, surface, LibraryField.Website, "", false, [])));
         }
 
         var windowId = Guid.NewGuid();
@@ -93,8 +94,9 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var deletingAnswer = app.Query(new UtilityList(opened.WorkspaceId, otherSpaceId, surface,
-                UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
+                "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Chips: []));
             Assert.IsType<UtilityListEmpty>(deletingAnswer);
+            Assert.Empty(app.Query(new LibraryFilterOptions(opened.WorkspaceId, otherSpaceId, surface, LibraryField.Website, "", false, [])));
         }
     }
 
@@ -165,6 +167,75 @@ public sealed class UtilityListTests {
 
         Assert.Equal([typeof(ArchiveUtilityRow), typeof(DownloadUtilityRow), typeof(HistoryUtilityRow)],
             rows.Select(row => row.GetType()));
+    }
+
+    /// Return and the website list identify the same host. The editor adds
+    /// alternatives, while the row menu narrows just the website field.
+    [Fact]
+    public void ChoosingAWebsitePreservesOtherFieldsAndReversesAMatchingExclusion() {
+        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [
+            Archived("Closed", "https://closed.example/", Now, ArchiveReason.Closed)
+        ], [Visit("closed", Now), Visit("other", Now)]);
+        using var disposal = app;
+        var surface = UtilitySurface.Library;
+        var today = app.Query(new LibraryFilterOptions(workspace, space, surface, LibraryField.Date, "", false, []))
+            .Single(option => option.Chip.Choice == UtilityFilter.RecentToday).Chip;
+        var filters = app.Query(new EditedLibraryFilters(surface, [today], null,
+            new TypeLibraryFilter(LibraryField.Website, " CLOSED.example ", false)));
+        var search = new LibraryFilterOptions(workspace, space, surface, LibraryField.Website, "closed.example", false, filters);
+        var site = Assert.Single(app.Query(search));
+        Assert.True(site.Applied);
+        Assert.False(site.Typed);
+        var other = Assert.Single(app.Query(search with { Text = "other.example" })).Chip;
+        filters = app.Query(new EditedLibraryFilters(surface, filters, null, new PickLibraryFilter(other, FromWebsiteMenu: false)));
+        Assert.Equal(2, Sections(Read(app, workspace, space, surface, chips: filters)).Selection.History.Count);
+        var excluded = site.Chip with { Excluded = true };
+        filters = app.Query(new EditedLibraryFilters(surface, filters, null, new PickLibraryFilter(excluded, FromWebsiteMenu: true)));
+        Assert.Equal([today, other, excluded], filters);
+        var only = site.Chip;
+        var narrowed = app.Query(new EditedLibraryFilters(surface, filters, null, new PickLibraryFilter(only, FromWebsiteMenu: true)));
+        Assert.Equal([today, only], narrowed);
+        Assert.Single(Sections(Read(app, workspace, space, surface, chips: narrowed)).Selection.History);
+
+        var removed = app.Query(new EditedLibraryFilters(surface, narrowed, null, new RemoveLibraryFilters(today with { })));
+        Assert.Equal([only], removed);
+        var late = new EditedLibraryFilters(surface, removed, today, new PickLibraryFilter(other, FromWebsiteMenu: false));
+        Assert.Equal(removed, app.Query(late));
+        Assert.Empty(app.Query(new EditedLibraryFilters(surface, removed, null, new RemoveLibraryFilters(null))));
+    }
+
+    /// Search and the rolling date choice narrow the same set, which can
+    /// change before the next midnight even when the person does nothing.
+    [Fact]
+    public void ASearchFilteredToThePastWeekRefreshesWhenTheLastMatchExpires() {
+        var expires = Now.AddMinutes(20);
+        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [], [
+            Visit("older", expires.AddDays(-7)), Visit("oldest", Now.AddDays(-8)), Visit("newer", Now)
+        ]);
+        using var disposal = app;
+        var history = UtilitySurface.History;
+        LibraryChip week = new(LibraryField.Date, UtilityFilter.RecentPastWeek, "", false, null, null);
+        var listed = Sections(Read(app, workspace, space, history, " OLD ", chips: [week]));
+        Assert.Single(listed.Selection.History);
+        Assert.Equal(expires, listed.RefreshesAt);
+        Assert.IsType<UtilityListEmpty>(Read(app, workspace, space, history, "old", now: expires.AddSeconds(1), chips: [week]));
+    }
+
+    /// An edited filter can move to another field. A custom range replaces a
+    /// preset and keeps both local midnights, even on a short day.
+    [Fact]
+    public void ChangingAFilterToADateRangeReplacesThePreviousDateAndKeepsTheLastMidnightExclusive() {
+        var start = new DateTimeOffset(2026, 3, 8, 0, 0, 0, TimeSpan.FromHours(-6));
+        var until = new DateTimeOffset(2026, 3, 9, 0, 0, 0, TimeSpan.FromHours(-5));
+        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [], [Visit("first", start), Visit("next", until)]);
+        using var disposal = app;
+        var surface = UtilitySurface.History;
+        LibraryChip date = new(LibraryField.Date, UtilityFilter.RecentToday, "", false, null, null);
+        LibraryChip title = new(LibraryField.Title, null, "next", false, null, null);
+        var chips = app.Query(new EditedLibraryFilters(surface, [date, title], title, new SetLibraryDateRange(start, until)));
+        Assert.Single(chips);
+        var visit = Assert.Single(Sections(Read(app, workspace, space, surface, chips: chips)).Selection.History);
+        Assert.Equal(start, visit.Date);
     }
 
     [Fact]
@@ -254,13 +325,13 @@ public sealed class UtilityListTests {
     /// read back as a platform receives it. The person's calendar is UTC
     /// unless `now` and `utcOffsetMinutes` say otherwise.
     private static UtilityListAnswer Read(CrestApp app, Guid workspaceId, Guid spaceId, UtilitySurface surface,
-        string search = "", UtilityFilter? filter = null, DateTimeOffset? now = null, int utcOffsetMinutes = 0,
+        string search = "", DateTimeOffset? now = null, int utcOffsetMinutes = 0,
         IReadOnlyList<LibraryChip>? chips = null) {
         var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
         var localNow = (now ?? Now).ToOffset(offset);
         var localMidnight = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, offset);
-        var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, filter ?? UtilityFilter.Everything, search,
-            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes, chips));
+        var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, search,
+            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes, chips ?? []));
         return RoundTrip(answer, ContractCodec.WriteUtilityListAnswer, ContractCodec.ReadUtilityListAnswer);
     }
 

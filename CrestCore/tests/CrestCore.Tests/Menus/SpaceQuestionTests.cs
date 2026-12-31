@@ -114,8 +114,8 @@ public sealed class SpaceQuestionTests {
         var window = device.Open(personal, (personal, personalTab));
         var context = new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight);
 
-        var join = Assert.IsType<ConfirmJoinSpaceGroup>(Assert.IsType<PlatformActionRequested>(
-            Assert.Single(device.Send(new ChooseMenuEntry(new JoinSpaceGroupChoice(device.Workspace, personal, work), context)))).Action);
+        var join = Assert.IsType<ConfirmJoinSpaceGroup>(Assert.IsType<MenuReplied>(
+            Assert.Single(device.Send(new ChooseMenuEntry(new JoinSpaceGroupChoice(device.Workspace, personal, work), context)))).Reply);
         Assert.False(join.Question.IsDestructive);
         Assert.Equal([personal, work], join.UnlockingSpaceIds);
 
@@ -183,11 +183,11 @@ public sealed class SpaceQuestionTests {
 
     #region Actions - Fixtures
 
-    private static PlatformAction ChooseSpaceAction(TestDevice device, Guid window, Guid spaceId, SpaceMenuAction action) {
+    private static MenuReply ChooseSpaceAction(TestDevice device, Guid window, Guid spaceId, SpaceMenuAction action) {
         var context = new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight);
         var change = Assert.Single(device.Send(new ChooseMenuEntry(
             new SpaceMenuChoice(device.Workspace, spaceId, action), context)));
-        return Assert.IsType<PlatformActionRequested>(change).Action;
+        return Assert.IsType<MenuReplied>(change).Reply;
     }
 
     #endregion

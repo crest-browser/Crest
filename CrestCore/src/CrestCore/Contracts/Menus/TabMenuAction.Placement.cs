@@ -85,7 +85,7 @@ public sealed partial class TabMenuAction {
                 if (!turn.TryCommit(Making(subject, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
                 if (placement.IsDurable)
                     turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
-                turn.Request(new BeginFolderRename(subject.SpaceId, folderId));
+                turn.Reply(new BeginFolderRename(subject.SpaceId, folderId));
             });
     }
 

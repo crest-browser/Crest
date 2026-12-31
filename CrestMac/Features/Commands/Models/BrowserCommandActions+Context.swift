@@ -71,7 +71,7 @@ extension BrowserCommandActions {
         if chrome.columnVisibility != .detailOnly { switches.append(.sidebar) }
         if chrome.showsPageOnly { switches.append(.pageOnly) }
         if chrome.layoutEditor != nil { switches.append(.layoutEditor) }
-        if let surface = chrome.utilityPresentation.surface {
+        if chrome.showsUtilitySearch, let surface = chrome.utilityPresentation.surface {
             switches.append(contentsOf: surface.switches)
         }
         return switches

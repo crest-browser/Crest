@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// A platform-owned action the core asks a host window or application to
@@ -5,7 +7,13 @@ namespace CrestCore.Contracts;
 /// host page surface. Each case is a concrete record with no kind parameters
 /// or mode flags.
 [ContractUnion(HasPerformer = true)]
-public abstract record PlatformAction;
+public abstract record PlatformAction : IMenuRequest {
+    #region Actions - Delivery
+
+    void IMenuRequest.Deliver(CommandTurn turn) => turn.Request(this);
+
+    #endregion
+}
 
 #region Windows and Chrome
 
@@ -47,24 +55,16 @@ public sealed record PresentLayoutEditor() : PlatformAction;
 /// edge, or brings them back as they were.
 public sealed record TogglePageOnly() : PlatformAction;
 
-/// Opens the `Surface` utility list, or closes it when it is already shown.
-public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
-
-/// Opens the Library, or closes whichever of its lists is open.
-public sealed record ToggleLibrary() : PlatformAction;
+/// Sets the Library button or shortcut's target. The core resolves the
+/// current view from the window's switches before the request leaves it.
+public sealed record SetLibraryView(UtilitySurface Surface, bool IsOpen) : PlatformAction;
 
 /// Opens the `Surface` utility list on its own, and leaves it open when it
 /// already shows, as a row of the Library button's menu does.
 public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
 
-/// Applies `Filter` to the `Surface` utility list.
-public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter, LibraryChip? Website = null, Guid? SpaceId = null) : PlatformAction;
-
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
-
-/// Opens Settings directly on the appearance page for `SpaceId`.
-public sealed record OpenSpaceAppearance(Guid SpaceId) : PlatformAction;
 
 /// Opens the platform's file picker to load a local file in a tab.
 public sealed record OpenLocalFile() : PlatformAction;
@@ -79,17 +79,8 @@ public sealed record PerformStandardMenuAction(StandardMenuAction Action) : Plat
 
 #region App and Space Services
 
-/// Presents saved passwords for `SpaceId`.
-public sealed record ShowPasswords(Guid SpaceId) : PlatformAction;
-
 /// Closes private browsing for `WorkspaceId`.
 public sealed record ClosePrivateBrowsing(Guid WorkspaceId) : PlatformAction;
-
-/// Starts tab tidying for open tabs in `SpaceId`.
-public sealed record TidyOpenTabs(Guid SpaceId) : PlatformAction;
-
-/// Shows artwork credits for Space themes and backdrops.
-public sealed record ShowArtworkCredits() : PlatformAction;
 
 /// Shows the application's About panel.
 public sealed record ShowAbout() : PlatformAction;
@@ -231,122 +222,13 @@ public sealed record HideCompactToolbar() : PlatformAction;
 /// Opens the next extension popup in the toolbar.
 public sealed record OpenNextExtension() : PlatformAction;
 
-/// Refreshes the favicon of `PageId`.
-public sealed record RefreshHostPageIcon(Guid PageId) : PlatformAction;
-
-/// Stops active tab sharing for `TabId`.
-public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
-
 /// Drops what the host archived for the returned tab and presents the
 /// selection. The core has already committed the return and any live load.
 public sealed record ReturnHostTabToSavedAddress(Guid SpaceId, Guid ProfileId, Guid TabId) : PlatformAction;
 
 #endregion
 
-#region Inline Renaming
-
-/// Shows the name of `TabId` in `SpaceId` for editing in place; `RenameTab`
-/// commits what the person types.
-public sealed record BeginTabRename(Guid SpaceId, Guid TabId) : PlatformAction;
-
-/// Shows the name of `FolderId` in `SpaceId` for editing in place;
-/// `RenameFolder` commits what the person types.
-public sealed record BeginFolderRename(Guid SpaceId, Guid FolderId) : PlatformAction;
-
-/// Shows the name of split `GroupId` in `SpaceId` for editing in place;
-/// `NameSplit` commits what the person types.
-public sealed record BeginSplitGroupRename(Guid SpaceId, Guid GroupId) : PlatformAction;
-
-/// Edits a Space's name in place, or opens its appearance page first for a
-/// Space the person just added. One request presents one editor.
-public sealed record BeginSpaceRename(Guid SpaceId, bool OpensAppearance = false) : PlatformAction;
-
-/// Shows `Address`, the saved address of `TabId` in `SpaceId`, for typing
-/// another; `EditSavedAddress` commits what the person types.
-public sealed record BeginSavedAddressEdit(Guid SpaceId, Guid TabId, string Address) : PlatformAction;
-
-#endregion
-
-#region Pickers
-
-/// Opens the icon picker for `TabId` in `SpaceId`.
-public sealed record PickTabIcon(Guid SpaceId, Guid TabId) : PlatformAction;
-
-/// Opens the icon picker for `FolderId` in `SpaceId`.
-public sealed record PickFolderIcon(Guid SpaceId, Guid FolderId) : PlatformAction;
-
-/// Opens the color picker for `FolderId` in `SpaceId`.
-public sealed record PickFolderColor(Guid SpaceId, Guid FolderId) : PlatformAction;
-
-/// Opens the icon picker for split `GroupId` in `SpaceId`.
-public sealed record PickSplitGroupIcon(Guid SpaceId, Guid GroupId) : PlatformAction;
-
-/// Opens the color picker for split `GroupId` in `SpaceId`.
-public sealed record PickSplitGroupColor(Guid SpaceId, Guid GroupId) : PlatformAction;
-
-#endregion
-
-#region Confirmations
-
-/// Prompts the person to confirm deleting `FolderId` in `SpaceId`.
-public sealed record ConfirmDeleteFolder(Guid SpaceId, Guid FolderId) : PlatformAction;
-
-/// A Sub-Space that may take over a deleted primary's group, with the concrete
-/// intent the platform sends unchanged when the person chooses it.
-public sealed record SpaceDeletionSuccessor(Guid SpaceId, string Name, Intent Intent);
-
-/// Prompts the person to confirm separating `SpaceId` from its Space group,
-/// unlocking `UnlockingSpaceIds` first and then sending `Question`'s intent.
-public sealed record ConfirmSeparateSpace(
-    Guid SpaceId,
-    IReadOnlyList<Guid> UnlockingSpaceIds,
-    SettingsConfirmedCommit Question) : PlatformAction;
-
-/// Prompts the person to confirm joining `SpaceId` into the Space group led by
-/// `DestinationPrimaryId`, unlocking `UnlockingSpaceIds` first, sending
-/// `Question`'s intent, and showing `UpdateNotice` on the device's first group.
-public sealed record ConfirmJoinSpaceGroup(
-    Guid SpaceId,
-    Guid DestinationPrimaryId,
-    IReadOnlyList<Guid> UnlockingSpaceIds,
-    SettingsConfirmedCommit Question,
-    SettingsText UpdateNotice) : PlatformAction;
-
-/// Prompts the person to confirm deleting `SpaceId`, unlocking
-/// `UnlockingSpaceIds` first when it hands a group over, and sending
-/// `Question`'s intent — or the chosen successor's intent from `Successors`
-/// when a primary with Sub-Spaces goes alone.
-public sealed record ConfirmDeleteSpace(
-    Guid SpaceId,
-    IReadOnlyList<Guid> UnlockingSpaceIds,
-    SettingsConfirmedCommit Question,
-    IReadOnlyList<SpaceDeletionSuccessor> Successors) : PlatformAction;
-
-/// Prompts the person to confirm deleting `SpaceId` along with its Sub-Spaces,
-/// then sending `Question`'s intent.
-public sealed record ConfirmDeleteSpaceWithSubSpaces(
-    Guid SpaceId,
-    SettingsConfirmedCommit Question) : PlatformAction;
-
-/// Starts the platform's device-owner authentication exchange
-/// (`BeginUnlockingSpace` / `FinishUnlockingSpace`) showing `Reason` to unlock
-/// `SpaceId`, then sends `Intent`. Shows `RelockedMessage` when the Space
-/// relocked during authentication, or `FailureMessage` when changing the lock
-/// fails.
-public sealed record BeginSpaceLockRemoval(
-    Guid SpaceId,
-    SettingsText Reason,
-    SettingsText FailureMessage,
-    SettingsText RelockedMessage,
-    Intent Intent) : PlatformAction;
-
-#endregion
-
 #region Sidebar Selection
-
-/// Selects the visible tabs in the named sections of `SpaceId`, or all
-/// visible sidebar items, including folders, when `Sections` is null.
-public sealed record SelectAllSidebarItems(Guid SpaceId, IReadOnlyList<TabPlacement>? Sections) : PlatformAction;
 
 /// Clears the sidebar selection in `SpaceId` when the selection revision
 /// matches `ExpectedRevision`, or unconditionally when null.
@@ -372,12 +254,6 @@ public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
 /// Starts picking items of `SpaceId` in the sidebar by tapping, with none
 /// picked yet.
 public sealed record BeginSidebarPicking(Guid SpaceId) : PlatformAction;
-
-/// Adds `TabId` to the sidebar selection in `SpaceId`.
-public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;
-
-/// Adds `FolderId` to the sidebar selection in `SpaceId`.
-public sealed record AddFolderToSidebarSelection(Guid SpaceId, Guid FolderId) : PlatformAction;
 
 /// Replaces the sidebar selection in `SpaceId` with `TabIds` and `FolderIds`
 /// when the selection revision matches `ExpectedRevision`, or unconditionally

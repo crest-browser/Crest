@@ -76,23 +76,20 @@ public sealed record UtilityListSection(
     DateTimeOffset SortDate,
     IReadOnlyList<UtilityListRow> Rows);
 
-/// The core's answer for a Space's utility list on `Surface` under the
-/// normalized `Filter`: the rows it lists in sections, or what it says when it
-/// lists none. `RefreshesAt` is the next moment the answer changes with time
+/// The rows `Surface` lists in sections, or what it says when it lists none.
+/// `RefreshesAt` is the next moment the answer changes with time
 /// alone, the next local midnight or a row growing too old for the filter,
 /// for the platform to ask again then; it is null when the list holds
 /// nothing that grows older.
 [ContractUnion(HasVisitor = true)]
-public abstract record UtilityListAnswer(UtilitySurface Surface, UtilityFilter Filter, DateTimeOffset? RefreshesAt);
+public abstract record UtilityListAnswer(UtilitySurface Surface, DateTimeOffset? RefreshesAt);
 
 /// The rows a utility list shows, grouped by when, newest first.
 public sealed record UtilityListSections(
     UtilitySurface Surface,
-    UtilityFilter Filter,
     DateTimeOffset? RefreshesAt,
     IReadOnlyList<UtilityListSection> Sections,
-    LibrarySelection Selection,
-    IReadOnlyList<string> Websites) : UtilityListAnswer(Surface, Filter, RefreshesAt);
+    LibrarySelection Selection) : UtilityListAnswer(Surface, RefreshesAt);
 
 /// What a utility list shows when nothing matches: the symbol, title and
 /// description for a search that matches nothing, a filter that leaves
@@ -100,11 +97,9 @@ public sealed record UtilityListSections(
 /// `BrowserUtilityListEmptyPresentation`.
 public sealed record UtilityListEmpty(
     UtilitySurface Surface,
-    UtilityFilter Filter,
     DateTimeOffset? RefreshesAt,
     string Symbol,
     UtilityText Title,
-    UtilityText Description,
-    IReadOnlyList<string> Websites) : UtilityListAnswer(Surface, Filter, RefreshesAt);
+    UtilityText Description) : UtilityListAnswer(Surface, RefreshesAt);
 
 #endregion

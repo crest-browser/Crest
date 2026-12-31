@@ -29,7 +29,7 @@ public sealed record SelectionBar(Guid WorkspaceId, Guid WindowId, Guid SpaceId,
             Submenu(MenuLabel.Move, "square.grid.2x2", Destinations(subject)),
             Button(subject, SelectionMenuAction.Archive, MenuLabel.Archive),
             Submenu(MenuLabel.More, "ellipsis", Others(subject))
-        ]);
+        ], subject is not null && SidebarPicks.AllOpenTabsPicked(subject.Scope.Space, TabIds));
     }
 
     #endregion

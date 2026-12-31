@@ -79,33 +79,9 @@ export class QuickWindowActionPerformer extends AuxiliaryWindowActions implement
 
     // #region Actions - No Sidebar
 
-    public addFolderToSidebarSelection(_action: Actions.AddFolderToSidebarSelection): void {}
-
-    public addTabToSidebarSelection(_action: Actions.AddTabToSidebarSelection): void {}
-
-    public beginFolderRename(_action: Actions.BeginFolderRename): void {}
-
-    public beginSplitGroupRename(_action: Actions.BeginSplitGroupRename): void {}
-
-    public beginTabRename(_action: Actions.BeginTabRename): void {}
-
     public clearSidebarSelection(_action: Actions.ClearSidebarSelection): void {}
 
-    public confirmDeleteFolder(_action: Actions.ConfirmDeleteFolder): void {}
-
-    public pickFolderColor(_action: Actions.PickFolderColor): void {}
-
-    public pickFolderIcon(_action: Actions.PickFolderIcon): void {}
-
-    public pickSplitGroupColor(_action: Actions.PickSplitGroupColor): void {}
-
-    public pickSplitGroupIcon(_action: Actions.PickSplitGroupIcon): void {}
-
-    public pickTabIcon(_action: Actions.PickTabIcon): void {}
-
     public reselectSidebarItems(_action: Actions.ReselectSidebarItems): void {}
-
-    public selectAllSidebarItems(_action: Actions.SelectAllSidebarItems): void {}
 
     // #endregion
 

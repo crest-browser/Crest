@@ -3,9 +3,6 @@ import Foundation
 // The actions a menu's row takes on the pages the window hosts.
 
 extension CopyLinkUrls {
-    /// One link goes to the pasteboard as an address, several as their text.
-    @MainActor func perform(on turn: BrowserSidebarMenuTurn) { copy() }
-
     /// Answers whether the pasteboard took them.
     @discardableResult
     @MainActor func copy() -> Bool {

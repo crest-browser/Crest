@@ -206,19 +206,14 @@ final class BrowserChromeState {
     }
 
     /// Utility shortcuts preserve the docked preference and toggle a floating sidebar when hidden.
-    func toggleUtility(_ surface: BrowserUtilitySurface) {
-        if utilityPresentation.surface == surface,
-            columnVisibility != .detailOnly || isFloatingSidebarPresented
-        {
-            utilityPresentation.dismiss(surface)
-            if columnVisibility == .detailOnly {
-                isFloatingSidebarPresented = false
-            }
+    func setLibraryView(_ view: SetLibraryView) {
+        let floating = columnVisibility == .detailOnly && !view.surface.gathersLists
+        if view.isOpen {
+            if floating { isFloatingSidebarPresented = true }
+            utilityPresentation.present(view.surface)
         } else {
-            if columnVisibility == .detailOnly {
-                isFloatingSidebarPresented = true
-            }
-            presentUtility(surface)
+            utilityPresentation.dismiss()
+            if floating { isFloatingSidebarPresented = false }
         }
     }
 

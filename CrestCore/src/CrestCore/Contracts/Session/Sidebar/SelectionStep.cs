@@ -40,9 +40,16 @@ public sealed record StepRow(CarryRowId? Row, bool Backwards, bool ToEdge, bool 
     }
 }
 
-/// Takes every listed row.
-public sealed record PickEveryRow : SelectionStep {
-    internal override SidebarSelection From(SidebarSelection current, SelectableRows rows, CarryRowId? shown) => rows.All;
+/// Takes every listed row, or only the tabs in the given sections.
+public sealed record PickEveryRow(IReadOnlyList<TabPlacement>? Sections = null) : SelectionStep {
+    internal override SidebarSelection From(SidebarSelection current, SelectableRows rows, CarryRowId? shown) => rows.All(Sections);
+}
+
+/// The items a move or copy left selected. They can arrive before their
+/// new rows do, so no old outline should trim or regroup them.
+public sealed record ReselectRows(IReadOnlyList<CarryRowId> Items) : SelectionStep {
+    internal override SidebarSelection From(SidebarSelection current, SelectableRows rows, CarryRowId? shown) =>
+        Items.Count == 0 ? SidebarSelection.None : new(Items, Items[0], Items[^1], IsEngaged: true, RangeBase: null);
 }
 
 /// Lets `Rows` go, as pinned tabs a drag leaves behind, moving the anchor and

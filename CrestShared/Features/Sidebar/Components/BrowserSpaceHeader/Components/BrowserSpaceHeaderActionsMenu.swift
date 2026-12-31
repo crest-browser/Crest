@@ -80,7 +80,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
     // MARK: - Actions - Following
 
     /// Does what only this sidebar can of what a row asks for.
-    private func follow(_ action: PlatformAction) {
+    private func follow(_ action: MenuReply) {
         switch action {
         case .beginFolderRename(let made):
             guard let space = browser.spaceModel(made.spaceID) else { return }

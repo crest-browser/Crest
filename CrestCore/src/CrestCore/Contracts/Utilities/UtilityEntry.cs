@@ -2,17 +2,6 @@ using System.Globalization;
 
 namespace CrestCore.Contracts;
 
-#region Types
-
-/// The session, Space, downloads and platform a utility surface collects from.
-internal sealed record UtilityListContext(
-    SessionState Session,
-    SpaceState Space,
-    IReadOnlyList<DownloadState> Downloads,
-    DevicePlatform Platform);
-
-#endregion
-
 /// One collected entry before filtering, searching and sectioning. Each factory
 /// populates the row and its filter/search facts so neither filtering nor search
 /// switches on surface kind.
@@ -57,10 +46,12 @@ internal sealed class UtilityEntry {
 
     #region Actions - Building
 
+    internal static IEnumerable<ArchivedTabState> ArchivedPages(SpaceState space) =>
+        space.ArchivedTabs.Where(entry => entry.Tab.Surface != TabSurface.StartPage);
+
     public static IReadOnlyList<UtilityEntry> FromArchive(SpaceState space) {
         var counts = SyncedTabRestore.Counts(space);
-        return [.. space.ArchivedTabs.Where(entry => entry.Tab.Surface != TabSurface.StartPage).Select(entry =>
-            FromArchive(entry, SyncedTabRestore.Of(entry, counts)))];
+        return [.. ArchivedPages(space).Select(entry => FromArchive(entry, SyncedTabRestore.Of(entry, counts)))];
     }
 
     private static UtilityEntry FromArchive(ArchivedTabState archived, SyncedTabRestore? restoreGroup) {
@@ -147,11 +138,11 @@ internal sealed class UtilityEntry {
         Row = archived;
     }
 
-    private static bool ContainsFolded(string? text, string query) =>
+    internal static bool ContainsFolded(string? text, string query) =>
         !string.IsNullOrEmpty(text)
         && CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, query, SearchOptions) >= 0;
 
-    private static string? HostOf(string? url) {
+    internal static string? HostOf(string? url) {
         if (string.IsNullOrEmpty(url)) return null;
         return TryFastAsciiHttpHost(url, out string? fastHost) ? fastHost : new WebAddress(url).Host;
     }

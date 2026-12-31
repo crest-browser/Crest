@@ -2,12 +2,14 @@ import {
     type BrandColor,
     DownloadBadge,
     type DownloadBadgeState,
+    EditedLibraryFilters,
     type LibraryChip,
+    type LibraryFilterEdit,
     LibraryMenu,
+    PickLibraryFilter,
     type SpaceState,
     SpaceTextTone,
     SpaceWell,
-    UtilityFilter,
     type UtilityList,
     type UtilityListAnswer,
     UtilitySurface,
@@ -17,6 +19,7 @@ import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { UtilityListModel } from "./UtilityListModel.svelte";
 
 /**
@@ -46,9 +49,9 @@ export class UtilityPresentation {
     private readonly downloadBadge: CoreAnswer<DownloadBadge>;
     private shown = $state.raw<UtilitySurface | null>(null);
     private readonly drafts = new Map<UtilitySurface, { text: string; chips: readonly LibraryChip[] }>();
-    public chips = $state.raw<readonly LibraryChip[]>([]);
+    private selected = $state.raw<readonly LibraryChip[]>([]);
+    private edits = Promise.resolve(this.selected);
     private searched = $state("");
-    private filtered = $state.raw<UtilityFilter>(UtilityFilter.everything);
     private trigger = $state.raw<HTMLButtonElement | null>(null);
     private prepared = $state.raw<PreparedAnswer<UtilityList> | null>(null);
     private opening = 0;
@@ -69,6 +72,16 @@ export class UtilityPresentation {
     /** Whether the Library is open, which fills the Library button's symbol; switching views leaves it be. */
     public readonly isOpen = $derived(this.shown !== null);
 
+    /** Replacing the draft also retires any pending edits to its previous chips. */
+    public get chips(): readonly LibraryChip[] {
+        return this.selected;
+    }
+
+    private set chips(chips: readonly LibraryChip[]) {
+        this.selected = chips;
+        this.edits = Promise.resolve(chips);
+    }
+
     /** What the open list searches for. */
     public get searchText(): string {
         return this.searched;
@@ -82,11 +95,6 @@ export class UtilityPresentation {
     /** Whether there is a search to clear. */
     public get hasSearchText(): boolean {
         return this.searched.length > 0;
-    }
-
-    /** The filter the person chose for the open list. */
-    public get filter(): UtilityFilter {
-        return this.filtered;
     }
 
     /** The Library button while it is on screen, which a finished download flies to. */
@@ -137,9 +145,9 @@ export class UtilityPresentation {
      * answered for it; the list open meanwhile
      * stays whole until then.
      */
-    public present(surface: UtilitySurface, filter: UtilityFilter = UtilityFilter.everything): void {
+    public present(surface: UtilitySurface): void {
         if (this.shown === surface) return;
-        void this.open(surface, filter);
+        void this.open(surface);
     }
 
     /** The answer the core gave `spaceId`'s `surface` before it opened, which its list shows until its own comes. */
@@ -149,40 +157,27 @@ export class UtilityPresentation {
         return prepared.answer.surface === surface ? prepared.answer : null;
     }
 
-    private async open(surface: UtilitySurface, filter: UtilityFilter): Promise<void> {
+    private async open(surface: UtilitySurface): Promise<void> {
         const ticket = ++this.opening;
         const space = this.space;
         const draft = this.drafts.get(surface);
         const text = draft?.text ?? "";
         const chips = draft?.chips ?? [];
-        const question = space && UtilityListModel.question(this.session, space.id, surface, filter, text, chips);
+        const question = space && UtilityListModel.question(this.session, space.id, surface, text, chips);
         const prepared = question ? await PreparedAnswer.ask(this.session.core, question).catch(() => null) : null;
-        // A list asked for later, or closing the lists meanwhile, wins.
-        if (ticket !== this.opening) return;
+        // Another edit can arrive while the previous one is in flight.
+        // Put away the outgoing draft only once the queue has drained.
+        let pending;
+        do {
+            pending = this.edits;
+            await pending;
+            if (ticket !== this.opening) return;
+        } while (pending !== this.edits);
         this.prepared = prepared;
         if (this.shown) this.drafts.set(this.shown, { text: this.searched, chips: this.chips });
         this.shown = surface;
         this.chips = chips;
         this.searched = text;
-        this.filtered = filter;
-    }
-
-    /** Opens `surface`, or closes it when it is the list open, as Show Downloads does. */
-    public toggle(surface: UtilitySurface): void {
-        if (this.shown === surface) {
-            this.dismiss();
-            return;
-        }
-        this.present(surface);
-    }
-
-    /** Opens the Library, or closes whichever of its views is open, as the Mac's `toggleLibrary`. */
-    public toggleLibrary(): void {
-        if (this.shown !== null) {
-            this.dismiss();
-            return;
-        }
-        this.present(UtilitySurface.library);
     }
 
     /** Closes the open list, so the Space's tabs show again. */
@@ -196,7 +191,7 @@ export class UtilityPresentation {
         this.chips = [];
         this.shown = null;
         this.prepared = null;
-        this.startOver();
+        this.searched = "";
     }
 
     // #endregion
@@ -226,19 +221,38 @@ export class UtilityPresentation {
         return field !== undefined;
     }
 
-    /** Opens `surface` showing only what `filter` keeps. */
-    public chooseFilter(surface: UtilitySurface, filter: UtilityFilter): void {
-        if (this.shown === surface) this.filterBy(filter);
-        else this.present(surface, filter);
-    }
-
     /** Applies a website choice only to the view and Space that presented it. */
     public filterWebsite(surface: UtilitySurface, spaceId: string | null, chip: LibraryChip): void {
-        if (this.shown !== surface || this.space?.id !== spaceId) return;
-        this.chips = [
-            ...this.chips.filter((old) => !old.field.suggestsHosts || (chip.excluded && old.value !== chip.value)),
-            chip,
-        ];
+        this.editFilters(surface, spaceId, PickLibraryFilter({ chip, fromWebsiteMenu: true }), null);
+    }
+
+    /** Apply edits in order, discarding a reply if its list closed or the person reset the filters meanwhile. */
+    public editFilters(
+        surface: UtilitySurface,
+        spaceId: string | null,
+        edit: LibraryFilterEdit,
+        editing: LibraryChip | null,
+    ): void {
+        const profileId = this.space?.profileId;
+        const current = (): boolean => {
+            const space = this.space;
+            return (
+                this.shown === surface &&
+                space !== null &&
+                space.id === spaceId &&
+                space.profileId === profileId &&
+                !SpaceAccess.shared.isLocked(this.session.core, space)
+            );
+        };
+        if (!current()) return;
+        this.edits = this.edits.then(async (chips) => {
+            if (chips !== this.selected || !current()) return chips;
+            const question = EditedLibraryFilters({ surface, chips, editing, edit });
+            const changed = await this.session.core.query(question).catch(() => null);
+            if (!changed || chips !== this.selected || !current()) return chips;
+            this.selected = changed;
+            return changed;
+        });
     }
 
     /** Searches the open list for `text`. */
@@ -248,16 +262,6 @@ export class UtilityPresentation {
 
     public clearSearch(): void {
         this.searched = "";
-    }
-
-    /** Shows only what `filter` keeps. */
-    public filterBy(filter: UtilityFilter): void {
-        this.filtered = filter;
-    }
-
-    private startOver(): void {
-        this.searched = "";
-        this.filtered = UtilityFilter.everything;
     }
 
     // #endregion

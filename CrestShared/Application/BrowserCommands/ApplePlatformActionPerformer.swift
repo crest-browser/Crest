@@ -188,45 +188,6 @@ extension ApplePlatformActionPerformer {
     }
 }
 
-// MARK: - Actions - What a menu's own row does
-
-// The sidebar's menus show a name for editing, a picker or a question on the
-// very row they opened from, which only that row can: see
-// `BrowserSidebarMenuTurn`.
-extension ApplePlatformActionPerformer {
-    func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection) {}
-    func addTabToSidebarSelection(_ value: AddTabToSidebarSelection) {}
-    func beginFolderRename(_ value: BeginFolderRename) {}
-    func beginSavedAddressEdit(_ value: BeginSavedAddressEdit) {}
-    func beginSplitGroupRename(_ value: BeginSplitGroupRename) {}
-    func beginTabRename(_ value: BeginTabRename) {}
-    func confirmDeleteFolder(_ value: ConfirmDeleteFolder) {}
-    func pickFolderColor(_ value: PickFolderColor) {}
-    func pickFolderIcon(_ value: PickFolderIcon) {}
-    func pickSplitGroupColor(_ value: PickSplitGroupColor) {}
-    func pickSplitGroupIcon(_ value: PickSplitGroupIcon) {}
-    func pickTabIcon(_ value: PickTabIcon) {}
-    func refreshHostPageIcon(_ value: RefreshHostPageIcon) {}
-    func selectAllSidebarItems(_ value: SelectAllSidebarItems) {}
-    func stopHostTabSharing(_ value: StopHostTabSharing) {}
-    /// `BrowserSpaceHeaderActionsMenu` does these on the sidebar it is in.
-    func showPasswords(_ value: ShowPasswords) {}
-    func tidyOpenTabs(_ value: TidyOpenTabs) {}
-    /// `BrowserSidebarBackgroundInteractionView` does these on the sidebar it is
-    /// in.
-    func beginSpaceRename(_ value: BeginSpaceRename) {}
-    func openSpaceAppearance(_ value: OpenSpaceAppearance) {}
-    /// `BrowserSpaceMenuFollower` does these on the Settings page it is in.
-    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval) {}
-    func confirmDeleteSpace(_ value: ConfirmDeleteSpace) {}
-    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces) {}
-    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup) {}
-    func confirmSeparateSpace(_ value: ConfirmSeparateSpace) {}
-    func showArtworkCredits(_ value: ShowArtworkCredits) {}
-    /// `BrowserLibraryRowMenu` filters the list it is in.
-    func chooseUtilityFilter(_ value: ChooseUtilityFilter) {}
-}
-
 // MARK: - Actions - What the window's own parts follow
 
 // The window's store, its pages and its sidebar each follow what they hold,

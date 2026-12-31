@@ -49,33 +49,30 @@ internal static class SessionChanges {
         var changes = new List<Change>();
         var spaceChanges = new List<Change>();
         var availability = new List<Change>();
+        var memberships = new List<SpaceMembershipUpdate>();
         var before = previous.Spaces.ToDictionary(space => space.Id);
-        var resent = new HashSet<Guid>();
+        var retained = new HashSet<Guid>();
         foreach (var space in next.Spaces) {
             if (!before.TryGetValue(space.Id, out var old)) continue;
             if (next.Availability(space) is var available && available != previous.Availability(old))
                 availability.Add(new SpaceAvailabilityChanged(workspaceId, space.Id, available.IsLocked, available.IsDeleting));
             if (!ReferenceEquals(old, space)) {
-                // A Space whose profile, group or pinned tabs' owner changed,
-                // or whose records cannot be told apart by identity, arrives
-                // again whole.
-                if (old.OwnProfileId != space.OwnProfileId || old.Membership != space.Membership || old.PinOwnerId != space.PinOwnerId
-                    || SpaceChanged(workspaceId, old, space) is not { } changed) {
-                    resent.Add(space.Id);
-                    continue;
-                }
+                // Only a different underlying Space or records that cannot
+                // be told apart by identity need to arrive again whole.
+                if (old.OwnProfileId != space.OwnProfileId || SpaceChanged(workspaceId, old, space) is not { } changed) continue;
+                if (old.Membership != space.Membership || old.PinOwnerId != space.PinOwnerId)
+                    memberships.Add(new(space.Id, space.Membership, space.ProfileId, space.PinOwnerId));
                 spaceChanges.AddRange(changed);
             }
+            retained.Add(space.Id);
             if (ChangedSharedPins(workspaceId, previous, next, old, space) is { } shared) spaceChanges.Add(shared);
         }
-        var retained = next.Spaces.Select(space => space.Id).Where(id => before.ContainsKey(id) && !resent.Contains(id)).ToHashSet();
-        IReadOnlyList<SpaceState> added = [.. next.Spaces.Where(space => !retained.Contains(space.Id)).Select(next.Presenting)];
-        IReadOnlyList<Guid> removed = [.. previous.Spaces.Select(space => space.Id).Where(id => !retained.Contains(id))];
-        IReadOnlyList<Guid> order = [.. next.Spaces.Select(space => space.Id)];
-        var placed = previous.Spaces.Select(space => space.Id).Where(retained.Contains).Concat(added.Select(space => space.Id));
-        if (added.Count > 0 || removed.Count > 0 || !placed.SequenceEqual(order))
-            changes.Add(new SpacesChanged(workspaceId, added, removed, placed.SequenceEqual(order) ? null : order));
-        // A Space that joins or leaves a group arrives again whole, so only the Spaces' list and their deletions regroup them.
+        if (retained.Count != before.Count || retained.Count != next.Spaces.Count || memberships.Count > 0
+            || !previous.Spaces.Select(space => space.Id).SequenceEqual(next.Spaces.Select(space => space.Id))) {
+            IReadOnlyList<SpaceState> added = [.. next.Spaces.Where(space => !retained.Contains(space.Id)).Select(next.Presenting)];
+            IReadOnlyList<Guid> removed = [.. previous.Spaces.Select(space => space.Id).Where(id => !retained.Contains(id))];
+            changes.Add(new SpacesChanged(workspaceId, added, removed, [.. next.Spaces.Select(space => space.Id)], memberships));
+        }
         var deletionsChanged = !previous.SpaceDeletions.SequenceEqual(next.SpaceDeletions);
         if ((changes.Count > 0 || deletionsChanged) && next.SpaceGroups is var groups && !previous.SpaceGroups.SequenceEqual(groups))
             changes.Add(new SpaceGroupsChanged(workspaceId, groups));
@@ -116,6 +113,7 @@ internal static class SessionChanges {
     /// change, even if the Sub-Space itself kept the same records.
     private static SharedPinsChanged? ChangedSharedPins(Guid workspaceId, SessionState previous, SessionState next,
         SpaceState old, SpaceState space) {
+        if (space.PinOwnerId != old.PinOwnerId) return new(workspaceId, space.Id, next.SharedPinsOf(space));
         if (space.PinOwnerId is not { } ownerId) return null;
         var oldOwner = previous.Space(ownerId);
         var owner = next.Space(ownerId);

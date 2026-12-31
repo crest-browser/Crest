@@ -259,7 +259,7 @@ public sealed class PaletteMatchesTests {
                 Assert.Contains(space.ArchivedTabs, entry => entry.Tab.Id == tab);
             } else {
                 Assert.Contains(space.Tabs, entry => entry.Id == tab);
-                Assert.Contains(new ToggleUtility(UtilitySurface.History), PlatformActionsIn(changes));
+                Assert.Contains(new SetLibraryView(UtilitySurface.History, IsOpen: true), PlatformActionsIn(changes));
             }
             app.Send(intent);
             return app.Device.MemoryOf(spaceId);

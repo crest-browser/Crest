@@ -3,16 +3,23 @@ import {
     ClearLibrary,
     type LibraryChip,
     type LibraryField,
+    type LibraryFilterEdit,
+    type LibraryFilterOption,
+    LibraryFilterOptions,
     LibraryLayout,
     type LibrarySelection,
+    PickLibraryFilter,
+    RemoveLibraryFilters,
+    SetLibraryDateRange,
+    TypeLibraryFilter,
     type UtilitySurface,
 } from "@crest/contracts";
 
+import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Session } from "../../Session";
 import type { UtilityListModel } from "../UtilityListModel.svelte";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 import { LibraryCalendarModel } from "./LibraryCalendarModel.svelte";
-import { LibraryFilterOption } from "./LibraryFilterOption";
 
 // #region Types
 
@@ -63,6 +70,7 @@ export class LibraryFiltersModel {
     private readonly session: Session;
     private readonly list: UtilityListModel;
     private readonly presentation: UtilityPresentation;
+    private readonly offered: CoreAnswer<LibraryFilterOptions>;
     private editing = $state.raw<LibraryChip | null>(null);
     public anchor = $state.raw<DOMRect | null>(null);
     public review = $state.raw<LibraryReview | null>(null);
@@ -76,11 +84,7 @@ export class LibraryFiltersModel {
 
     /** Website and Date on the first card, the view's other fields on the second. */
     public get fieldGroups(): readonly (readonly LibraryField[])[] {
-        const fields = this.list.surface.fields;
-        return [
-            fields.filter((field) => field.suggestsHosts || field.offersRange),
-            fields.filter((field) => !field.suggestsHosts && !field.offersRange),
-        ].filter((group) => group.length > 0);
+        return this.list.surface.fieldGroups;
     }
     public get filterLabel(): string {
         return this.list.surface.filterLabel;
@@ -100,31 +104,10 @@ export class LibraryFiltersModel {
     public get nextLayout(): LibraryLayout {
         return LibraryLayout.all.find((candidate) => candidate !== this.list.layout) ?? this.list.layout;
     }
-    public get websites(): readonly string[] {
-        const query = this.value.trim().toLowerCase();
-        return (this.list.reviewed?.websites ?? []).filter((host) => host.toLowerCase().includes(query)).slice(0, 100);
-    }
-    /** The rows the field's page offers: its choices, or the text typed and the websites that match it. */
+    /** An old field, search, Space or choice of Include or Exclude cannot supply the rows shown now. */
     public get options(): readonly LibraryFilterOption[] {
-        const field = this.field;
-        if (!field) return [];
-        if (field.choices.length)
-            return field.choices.map((choice) => LibraryFilterOption.choice(field, choice, this.excluded, this.chips));
-        const typed = this.value.trim();
-        const hosts = field.suggestsHosts ? this.websites : [];
-        const offersTyped = typed.length > 0 && !hosts.some((host) => host.toLowerCase() === typed.toLowerCase());
-        const typedChip: LibraryChip = {
-            field,
-            choice: null,
-            value: typed,
-            excluded: this.excluded,
-            start: null,
-            until: null,
-        };
-        return [
-            ...(offersTyped ? [LibraryFilterOption.typed(field, typed, this.excluded, this.title(typedChip))] : []),
-            ...hosts.map((host) => LibraryFilterOption.host(field, host, this.excluded, this.chips)),
-        ];
+        const question = this.question();
+        return question ? (this.offered.freshFor(question) ?? []) : [];
     }
     /** The range the chip being edited covers, beside Custom Range. */
     public get customRangeValue(): string | null {
@@ -136,12 +119,6 @@ export class LibraryFiltersModel {
     }
     public get hasSeveral(): boolean {
         return this.chips.length > 1;
-    }
-    public get acceptsText(): boolean {
-        return this.field?.choices.length === 0;
-    }
-    public get canExclude(): boolean {
-        return !this.field?.offersRange;
     }
     public get canApplyRange(): boolean {
         return this.calendar.start !== null;
@@ -169,6 +146,7 @@ export class LibraryFiltersModel {
         this.session = session;
         this.list = list;
         this.presentation = presentation;
+        this.offered = new CoreAnswer(session, () => this.question());
     }
 
     // #endregion
@@ -189,8 +167,7 @@ export class LibraryFiltersModel {
 
     /** The chip as its capsule reads: a website or a choice names itself, while text names its field. */
     public title(chip: LibraryChip): string {
-        const named = chip.choice || chip.start || chip.field.suggestsHosts;
-        const shown = named ? this.name(chip) : `${chip.field.label} · ${this.name(chip)}`;
+        const shown = chip.field.namesText ? `${chip.field.label} · ${this.name(chip)}` : this.name(chip);
         return chip.excluded ? `Exclude ${shown}` : shown;
     }
 
@@ -225,6 +202,20 @@ export class LibraryFiltersModel {
 
     // #region Actions - Filtering
 
+    private question(): LibraryFilterOptions | null {
+        if (!this.anchor || !this.field || this.showsRange || this.review || !this.list.reviewed) return null;
+        return LibraryFilterOptions({
+            workspaceId: this.session.workspaceId,
+            spaceId: this.list.spaceId,
+            surface: this.list.surface,
+            field: this.field,
+            text: this.value,
+            excluded: this.excluded,
+            chips: this.chips,
+            websiteLimit: 100,
+        });
+    }
+
     public setExcluded(excluded: boolean): void {
         this.excluded = excluded;
     }
@@ -236,7 +227,7 @@ export class LibraryFiltersModel {
         this.field = chip?.field ?? null;
         this.excluded = chip?.excluded ?? false;
         // A website is picked from the list, which opens unfiltered; text opens as it was typed, to change it.
-        this.value = chip && !chip.field.suggestsHosts ? chip.value : "";
+        this.value = chip?.field.namesText ? chip.value : "";
         this.showsRange = Boolean(chip?.start);
         const today = LibraryCalendarModel.dayOf(new Date());
         this.calendar.reset(chip?.start ?? today, chip?.until ? new Date(chip.until.getTime() - 1) : today);
@@ -260,40 +251,36 @@ export class LibraryFiltersModel {
     /** Return adds the text typed, as its row does. */
     public submit(event: SubmitEvent): void {
         event.preventDefault();
-        const field = this.field;
-        const value = this.value.trim();
-        if (field && value) this.add({ field, choice: null, value, excluded: this.excluded, start: null, until: null });
+        if (!this.field || !this.value.trim()) return;
+        this.apply(TypeLibraryFilter({ field: this.field, text: this.value, excluded: this.excluded }));
     }
 
-    /** Adds `chip` in place of the one being edited and any it repeats; Date keeps one range. */
     public add(chip: LibraryChip): void {
-        const field = chip.field;
-        const keep = this.chips.filter(
-            (other) =>
-                other !== this.editing &&
-                (other.field !== field ||
-                    (!field.offersRange && (other.choice !== chip.choice || other.value !== chip.value))),
-        );
-        this.presentation.chips = [...keep, chip];
+        this.apply(PickLibraryFilter({ chip, fromWebsiteMenu: false }));
+    }
+
+    private apply(edit: LibraryFilterEdit): void {
+        this.presentation.editFilters(this.list.surface, this.list.spaceId, edit, this.editing);
         this.close();
     }
 
     /** Applies the days chosen, both ends included: the chip keeps the midnight after the last. */
     public applyRange(): void {
-        const field = this.field;
         const start = this.calendar.start;
-        if (!field || !start) return;
+        if (!start) return;
         const last = this.calendar.end ?? start;
         const until = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
-        this.add({ field, choice: null, value: "", excluded: false, start, until });
+        this.apply(SetLibraryDateRange({ start, until }));
     }
 
-    public remove(chip: LibraryChip): void {
-        this.presentation.chips = this.chips.filter((item) => item !== chip);
+    public remove(chip: LibraryChip | null): void {
+        this.presentation.editFilters(this.list.surface, this.list.spaceId, RemoveLibraryFilters({ chip }), null);
     }
+
     public reset(): void {
-        this.presentation.chips = [];
+        this.remove(null);
     }
+
     public close(): void {
         this.anchor = null;
         this.review = null;

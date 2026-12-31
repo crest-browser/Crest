@@ -20,7 +20,7 @@ struct MobileUtilityList: View {
         if let space {
             BrowserUtilityListContent(
                 surface: surface, space: space, browser: browser, downloads: downloads, searchText: searchText,
-                filter: .everything, actions: actions, favicons: favicons, layout: layout
+                actions: actions, favicons: favicons, layout: layout
             )
             .modifier(MobileUtilityListLoadingCover())
         } else {

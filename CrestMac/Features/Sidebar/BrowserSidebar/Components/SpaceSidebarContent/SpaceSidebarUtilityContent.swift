@@ -65,7 +65,6 @@ struct SpaceSidebarUtilityContent: View {
                 browser: browser,
                 downloads: downloads,
                 searchText: searchText,
-                filter: .everything,
                 actions: actions,
                 dismissOnBlankSpace: dismissOnBlankSpace,
                 favicons: favicons,

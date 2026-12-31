@@ -110,12 +110,9 @@ final class BrowserUtilityListModel {
     private func warmOtherViews(
         than request: BrowserUtilityListRequest, in space: SpaceModel, downloads: [DownloadState]
     ) {
-        guard request.isUnlocked, request.searchText.isEmpty, request.chips.isEmpty, request.filter == .everything
-        else { return }
-        let surfaces: [BrowserUtilitySurface] = [.history, .library, .archive, .downloads]
-        let pending = surfaces.filter { $0 != request.surface }.map {
-            BrowserUtilityListRequest(
-                surface: $0, space: space, downloads: downloads, searchText: "", filter: .everything)
+        guard request.isUnlocked, request.searchText.isEmpty, request.chips.isEmpty else { return }
+        let pending = BrowserUtilitySurface.libraryViews.filter { $0 != request.surface }.map {
+            BrowserUtilityListRequest(surface: $0, space: space, downloads: downloads, searchText: "")
         }.filter { !warming.contains($0) && list(for: $0) == nil }
         guard !pending.isEmpty else { return }
         warming += pending

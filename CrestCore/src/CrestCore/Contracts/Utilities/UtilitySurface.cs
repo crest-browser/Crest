@@ -20,8 +20,8 @@ public sealed class UtilitySurface {
         noResultsFormat: "No archived tabs in this Space match “%@”.",
         filterLabel: "Filter Archive",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Reason],
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Archive],
-        collect: context => UtilityEntry.FromArchive(context.Space));
+        collect: context => UtilityEntry.FromArchive(context.Space),
+        websites: context => UtilityEntry.ArchivedPages(context.Space).Select(entry => UtilityEntry.HostOf(entry.Tab.Url)));
 
     public static readonly UtilitySurface History = new(
         name: "history",
@@ -34,8 +34,8 @@ public sealed class UtilitySurface {
         noResultsFormat: "No history entries in this Space match “%@”.",
         filterLabel: "Filter History",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Visits],
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)]);
+        collect: context => [.. context.History.Select(UtilityEntry.FromHistory)],
+        websites: context => context.History.Select(entry => UtilityEntry.HostOf(entry.Url)));
 
     public static readonly UtilitySurface Downloads = new(
         name: "downloads",
@@ -49,11 +49,8 @@ public sealed class UtilitySurface {
         noResultsFormat: "No downloads in this Space match “%@”.",
         filterLabel: "Filter Downloads",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Status, LibraryField.FileType],
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Downloads],
-        collect: context => [.. context.Downloads
-            .Where(download => download.ProfileId == context.Space.ProfileId)
-            .DistinctBy(download => download.Id)
-            .Select(download => UtilityEntry.FromDownload(download, context.Platform))]);
+        collect: context => [.. context.Files.Select(download => UtilityEntry.FromDownload(download, context.Platform))],
+        websites: context => context.Files.Select(download => download.SourceHost));
 
     /// Everything the Space keeps on one timeline: its archive, its history
     /// and its downloads. A page closed into the archive is listed once, as
@@ -71,8 +68,8 @@ public sealed class UtilitySurface {
         noResultsFormat: "Nothing in this Space matches “%@”.",
         filterLabel: "Filter Library",
         fields: LibraryField.All,
-        filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: null);
+        collect: null,
+        websites: null);
 
     /// Every surface, in the order it travels.
     public static IReadOnlyList<UtilitySurface> All { get; } = [Archive, History, Downloads, Library];
@@ -89,6 +86,7 @@ public sealed class UtilitySurface {
 
     /// A list collects its own entries. The Library gathers the lists instead.
     private readonly Func<UtilityListContext, IReadOnlyList<UtilityEntry>>? collect;
+    private readonly Func<UtilityListContext, IEnumerable<string?>>? websites;
 
     public string Name { get; }
 
@@ -138,16 +136,16 @@ public sealed class UtilitySurface {
     [Localized]
     public string FilterLabel { get; }
 
-    /// The filters the surface offers, `Everything` first.
-    public IReadOnlyList<UtilityFilter> Filters { get; }
-
     /// Whether the surface gathers the Space's other lists onto one timeline.
     public bool GathersLists => collect is null;
 
     /// The other lists whose entries this surface shows.
     public IReadOnlyList<UtilitySurface> Sources => GathersLists ? Lists : [];
 
-    public IReadOnlyList<LibraryField> Fields { get; }
+    internal IReadOnlyList<LibraryField> Fields { get; }
+
+    /// The fields common to all views together, then the view's other fields.
+    public IReadOnlyList<IReadOnlyList<LibraryField>> FieldGroups { get; }
 
     #endregion
 
@@ -155,9 +153,9 @@ public sealed class UtilitySurface {
 
     private UtilitySurface(string name, BrowserCommand command, string searchPrompt,
         string spaceSearchPromptFormat, int libraryViewRank, string emptyTitle, string emptyDescription,
-        string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
-        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>>? collect,
-        string? libraryViewTitle = null, string? badgeSymbol = null) {
+        string noResultsFormat, string filterLabel, IReadOnlyList<LibraryField> fields,
+        Func<UtilityListContext, IReadOnlyList<UtilityEntry>>? collect,
+        Func<UtilityListContext, IEnumerable<string?>>? websites, string? libraryViewTitle = null, string? badgeSymbol = null) {
         Name = name;
         Command = command;
         BadgeSymbol = badgeSymbol ?? Symbol;
@@ -169,9 +167,10 @@ public sealed class UtilitySurface {
         EmptyDescription = emptyDescription;
         NoResultsFormat = noResultsFormat;
         FilterLabel = filterLabel;
-        Filters = filters;
         Fields = fields;
+        FieldGroups = [.. fields.GroupBy(field => field.SuggestsHosts || field.OffersRange).Select(group => group.ToArray())];
         this.collect = collect;
+        this.websites = websites;
     }
 
     #endregion
@@ -184,15 +183,15 @@ public sealed class UtilitySurface {
 
     #region Actions - Presentation
 
-    /// `filter` when this surface offers it, and otherwise `UtilityFilter.Everything`.
-    public UtilityFilter NormalizeFilter(UtilityFilter? filter) =>
-        filter is not null && Filters.Contains(filter) ? filter : UtilityFilter.Everything;
-
     internal bool Includes(UtilitySurface source) => this == source || Sources.Contains(source);
 
     /// The entries this surface lists from `context`, before search and filters.
     internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) =>
         collect?.Invoke(context) ?? [.. Sources.SelectMany(source => source.Collect(context))];
+
+    /// The hosts the list's entries name, even when another filter hides them.
+    internal IEnumerable<string?> Websites(UtilityListContext context) =>
+        websites?.Invoke(context) ?? Sources.SelectMany(source => source.Websites(context));
 
     #endregion
 
@@ -207,6 +206,11 @@ public sealed class UtilitySurface {
 
     private MenuActionRow LibraryMenuRow(MenuSpace scope, MenuTitle title) => new(title, new SymbolMenuIcon(Symbol),
         new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
+
+    /// The switches that light a button also decide what pressing it does.
+    /// Every view lights the whole Library. Only History lights History.
+    internal void Toggle(CommandTurn turn) =>
+        turn.Request(new SetLibraryView(this, IsOpen: Command.Turns is not { } button || turn.Place.IsOn(button) != true));
 
     /// Asks the platform to open this surface on its own.
     internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));

@@ -83,6 +83,12 @@ public sealed class CommandReadingTests {
         Assert.True(Reading(device, BrowserCommand.ShowHistory, showing).IsOn);
         Assert.False(Reading(device, BrowserCommand.ShowDownloads, showing).IsOn);
         Assert.Null(Reading(device, BrowserCommand.OpenLocation, showing).IsOn);
+
+        SetLibraryView Press(BrowserCommand command) =>
+            Assert.IsType<SetLibraryView>(Assert.Single(PlatformActionsIn(device.Send(new PerformCommand(command, showing)))));
+        Assert.Equal(new SetLibraryView(UtilitySurface.History, IsOpen: false), Press(BrowserCommand.ShowHistory));
+        Assert.Equal(new SetLibraryView(UtilitySurface.Library, IsOpen: false), Press(BrowserCommand.ToggleLibrary));
+        Assert.Equal(new SetLibraryView(UtilitySurface.Archive, IsOpen: true), Press(BrowserCommand.ShowArchive));
     }
 
     private static CommandReading Reading(TestDevice device, BrowserCommand command, CommandContext context) =>

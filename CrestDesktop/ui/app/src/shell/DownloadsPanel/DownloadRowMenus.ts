@@ -7,10 +7,10 @@ import {
     DownloadRowMenu,
     type DownloadState,
     type SpaceState,
-    type UtilitySurface,
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
+import type { UtilityListModel } from "../../utilities/UtilityListModel.svelte";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 
 /**
@@ -28,7 +28,7 @@ export class DownloadRowMenus {
     private readonly menus: CoreMenuPresenter;
 
     /** The Library's list the rows stand in, whose section a menu can narrow, or null in the downloads corner. */
-    private readonly list: { readonly surface: UtilitySurface } | null;
+    private readonly list: UtilityListModel | null;
 
     // #endregion
 
@@ -38,7 +38,7 @@ export class DownloadRowMenus {
         session: Session,
         space: SpaceState,
         menus: CoreMenuPresenter,
-        list: { readonly surface: UtilitySurface } | null = null,
+        list: UtilityListModel | null = null,
     ) {
         this.session = session;
         this.space = space;
@@ -62,6 +62,7 @@ export class DownloadRowMenus {
                 downloadId: download.id,
                 surface: this.list?.surface ?? null,
             }),
+            this.list?.menuScope,
         );
     }
 
