@@ -3,6 +3,6 @@
   "channels": {
     "stable": "reopen-tabs-off-by-default",
     "development": "reopen-tabs-off-by-default",
-    "nightly": "desktop-interface-lint-tooling-minimatch-11-0-31"
+    "nightly": "reopen-tabs-off-by-default"
   }
 }

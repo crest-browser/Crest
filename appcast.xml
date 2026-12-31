@@ -6,6 +6,36 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.14.139</title>
+            <pubDate>Thu, 31 Dec 2026 16:46:54 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>2202</sparkle:version>
+            <sparkle:shortVersionString>0.14.139</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+### Improved
+
+- Crest no longer loads all your tabs again when it opens, so it uses much less memory after a restart. Your tabs stay where they are and load when you select them. To load them all again, turn on Reopen tabs from last time in Settings, General.
+
+### Fixed
+
+- Typing on a page no longer lags when you use several extensions or have hundreds of saved tabs.
+- On macOS 15, the first click on the page while you edit the address now reaches it. A middle click there works too, on every Mac.
+- Shortcuts such as Command-T no longer lag when you use several extensions, and Crest does less work while pages load.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.14.139/) · [View all changes](https://github.com/crest-browser/Crest/compare/7f09710f5e67f1b3485ca5c7a38b9dcf92ba8ed4...7bec94de4b825060d71efd393045a165d4f6c1d1) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.14.139-2026-12-31-2202-r1202.1/Installer-Crest-0.14.139-nightly-2026-12-31-7bec94d.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.14.139-2026-12-31-2202-r1202.1/Installer-Crest-0.14.139-nightly-2026-12-31-7bec94d.dmg" length="446325231" type="application/octet-stream" sparkle:edSignature="gYbfer7C2V46G2mKvxjEIE1uz8OJxY+Ysvt+S3OxfW6erhJ5EMWQTz/nvU6H4inxR0Ni8DYc4gKjeFK1Q2j8Bg=="/>
+        </item>
+        <item>
             <title>0.14.138</title>
             <pubDate>Wed, 30 Dec 2026 22:39:08 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1604,6 +1634,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: XrICFCVFxn8ArUJU9/VUqkri/3QmQ/VUHv/lDMN/G4q0zUZXLb0wMSfaD+uOLqfUmrjVGdzYmxIU+abX6EYXDg==
-length: 149954
+edSignature: FQbckwvDbgDyp839n3poYZmqq1l/0tp8l8i/ubTkHZzFNy2piezEiKcWZoOSN4jtu35k1K/15kGJPQ6hYtXXCw==
+length: 152083
 -->
