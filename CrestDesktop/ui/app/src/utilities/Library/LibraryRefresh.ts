@@ -1,5 +1,9 @@
 import {
+    type ArchiveChanged,
     ChangeResponder,
+    type DownloadsRemoved,
+    type DownloadUpdated,
+    type HistoryChanged,
     type LibraryDraftChanged,
     type LibraryFilterOptions,
     type LibraryVisit,
@@ -23,6 +27,31 @@ export class LibraryRefresh extends ChangeResponder<LibraryQuestion, boolean | n
     // #region Static Variables
 
     public static readonly shared = new LibraryRefresh();
+
+    // #endregion
+
+    // #region Actions - Sources
+
+    public override archiveChanged(change: ArchiveChanged, question: LibraryQuestion): boolean {
+        return (
+            question.surface.readsArchive &&
+            change.workspaceId === question.workspaceId &&
+            change.spaceId === question.spaceId
+        );
+    }
+
+    public override historyChanged(change: HistoryChanged, question: LibraryQuestion): boolean {
+        // Visits can belong to another Space sharing this history.
+        return question.surface.readsHistory && change.workspaceId === question.workspaceId;
+    }
+
+    public override downloadUpdated(change: DownloadUpdated, question: LibraryQuestion): boolean {
+        return change.refreshesLibrary && question.surface.readsDownloads;
+    }
+
+    public override downloadsRemoved(_change: DownloadsRemoved, question: LibraryQuestion): boolean {
+        return question.surface.readsDownloads;
+    }
 
     // #endregion
 

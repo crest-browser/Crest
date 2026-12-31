@@ -110,6 +110,11 @@
       "id": "library-present-rows",
       "category": "internal",
       "message": "Share Library row descriptions and avoid preparing visits that a search excludes."
+    },
+    {
+      "id": "library-download-progress",
+      "category": "internal",
+      "message": "Let download progress update its row without refreshing a whole Library list."
     }
   ]
 }

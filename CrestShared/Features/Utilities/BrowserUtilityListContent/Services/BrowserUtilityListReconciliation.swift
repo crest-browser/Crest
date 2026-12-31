@@ -1,42 +1,27 @@
 import Foundation
 
 enum BrowserUtilityListReconciliation {
-    /// `sections` as the core answered them, each download row showing its
-    /// download as it is now, so progress moves without asking the core
-    /// again, and without the downloads removed since.
+    /// Drops only records removed since the last answer. A progress
+    /// update never changes the sections.
     nonisolated static func sections(
-        _ sections: [BrowserUtilityListSection],
-        surface: BrowserUtilitySurface,
-        downloadRows: [DownloadRowPresentation]
+        _ sections: [BrowserUtilityListSection], keeping exists: (UUID) -> Bool
     ) -> [BrowserUtilityListSection] {
-        guard surface.reads(.downloads), sections.contains(where: { !$0.downloadIndices.isEmpty }) else {
-            return sections
-        }
-
-        let liveRows = Dictionary(
-            downloadRows.lazy.map { ($0.download.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return sections.compactMap { section in
+        sections.compactMap { section in
             guard !section.downloadIndices.isEmpty else { return section }
-            var items = section.items
-            var removed = false
+            var removed: Set<UUID> = []
             for index in section.downloadIndices {
-                guard case .download(let answered) = items[index] else { continue }
-                guard let current = liveRows[answered.download.id] else {
-                    removed = true
-                    continue
+                if case .download(let row) = section.items[index], !exists(row.id) {
+                    removed.insert(row.id)
                 }
-                if current != answered { items[index] = .download(current) }
             }
-            if removed {
-                items.removeAll { item in
-                    guard case .download(let row) = item else { return false }
-                    return liveRows[row.download.id] == nil
-                }
+            guard !removed.isEmpty else { return section }
+            let items = section.items.filter { item in
+                guard case .download(let row) = item else { return true }
+                return !removed.contains(row.id)
             }
             guard !items.isEmpty else { return nil }
             return BrowserUtilityListSection(
-                id: section.id, title: section.title, caption: section.caption,
-                items: items, downloadIndices: removed ? nil : section.downloadIndices)
+                id: section.id, title: section.title, caption: section.caption, items: items)
         }
     }
 }

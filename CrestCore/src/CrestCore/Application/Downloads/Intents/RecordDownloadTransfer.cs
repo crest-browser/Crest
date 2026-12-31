@@ -8,7 +8,7 @@ public sealed record RecordDownloadTransfer(Guid DownloadId, DownloadTelemetry T
     #region Actions - Downloads
 
     internal override void Apply(Downloads downloads, ChangeFeed changes) =>
-        downloads.Updated(downloads.Ledger.RecordTransfer(DownloadId, Telemetry, Progress), changes);
+        downloads.Updated(downloads.Ledger.RecordTransfer(DownloadId, Telemetry, Progress), changes, refreshesLibrary: false);
 
     #endregion
 }

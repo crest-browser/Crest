@@ -51,7 +51,7 @@ struct MobileLibrarySheet: View {
                         .padding(.vertical, CrestSpacing.small)
                 }
                 MobileUtilityList(
-                    surface: surface, space: space, browser: browser, downloads: downloads,
+                    surface: surface, space: space, browser: browser,
                     actions: actions, favicons: browser.core.state.favicons,
                     layout: appearance.libraryLayout)
             }
@@ -96,11 +96,6 @@ struct MobileLibrarySheet: View {
         space?.settings.name ?? String(localized: "Space")
     }
 
-    private var downloads: [DownloadState] {
-        guard let space else { return [] }
-        return pages.downloadCenter.items(for: space.profileID)
-    }
-
     /// The sidebar's own utility actions, which put the sheet away as they
     /// take the person to a tab.
     private var actions: BrowserUtilityListActions {
@@ -132,7 +127,7 @@ struct MobileLibrarySheet: View {
 
     /// A list that shows downloads has shown the ones nobody had seen.
     private func acknowledgeDownloads() {
-        guard surface.reads(.downloads), space != nil else { return }
+        guard surface.readsDownloads, space != nil else { return }
         _ = pages.downloadCenter.acknowledgeItems(for: request.assignment.profileID)
     }
 }

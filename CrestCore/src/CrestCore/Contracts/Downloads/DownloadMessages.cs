@@ -28,8 +28,10 @@ public sealed record DownloadRiskVerdict(DownloadRiskAssessment Assessment, bool
 public sealed record DownloadStarted(Guid DownloadId, Guid PageId) : Change;
 
 /// A download record changed or began, as its row now shows it. `Position` is
-/// its place in the newest-first list after the change.
-public sealed record DownloadUpdated(DownloadRowPresentation Row, int Position) : Change;
+/// its place in the newest-first list after the change. When the change
+/// cannot affect membership, grouping, search or filters, the Library
+/// can update just this row in place.
+public sealed record DownloadUpdated(DownloadRowPresentation Row, int Position, bool RefreshesLibrary) : Change;
 
 /// One download record owned by a browsing profile. `Failure` says why a
 /// failed record stopped, when that is known; `Message` explains a canceled or

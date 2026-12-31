@@ -14,6 +14,7 @@ struct BrowserUtilityGridTile: View {
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    @Environment(\.libraryDownloadSource) private var downloads
     @Environment(\.browserFavicons) private var favicons
 
     var body: some View {
@@ -61,9 +62,11 @@ struct BrowserUtilityGridTile: View {
             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
             .modifier(BrowserLibraryRowMenu(item: item))
 
-        case .download(let row):
-            BrowserUtilityDownloadTile(row: row, assignment: assignment, actions: actions)
-                .modifier(BrowserLibraryRowMenu(item: item))
+        case .download(let entry):
+            if let row = downloads?.downloadRow(entry.id) {
+                BrowserUtilityDownloadTile(item: item, row: row, assignment: assignment, actions: actions)
+                    .modifier(BrowserLibraryRowMenu(item: item))
+            }
         }
     }
 
@@ -87,6 +90,7 @@ struct BrowserUtilityGridTile: View {
 /// A download's tile: the file as it looks once finished, its progress while
 /// it arrives, and the control that pauses, resumes or retries it.
 private struct BrowserUtilityDownloadTile: View {
+    let item: BrowserUtilityListItem
     let row: DownloadRowPresentation
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
@@ -125,7 +129,7 @@ private struct BrowserUtilityDownloadTile: View {
     private var label: some View {
         BrowserUtilityGridTileLabel(title: download.filename, subtitle: Text(verbatim: row.tileSubtitle)) {
             BrowserDownloadThumbnail(row: row, style: .tile)
-                .browserLibraryBadge(.download(row), size: BrowserLibraryBadge.tileSize, staysInside: true)
+                .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize, staysInside: true)
                 .browserDownloadPickUpPicture()
         } badge: {
             EmptyView()

@@ -24,13 +24,13 @@
         menus,
     }: { row: DownloadUtilityRow; session: Session; downloads: Downloads | null; menus: DownloadRowMenus } = $props();
 
-    /** The download as its latest change shows it, or as the list answered it. */
-    const presentation = $derived(session.state.downloadRows.get(row.id) ?? row.presentation);
+    /** Progress comes from this download’s live row, including while a list is held. */
+    const presentation = $derived(session.state.downloadRows.get(row.id));
 
     let lifted = $state<HTMLElement>();
     const pickUp = new DownloadPickUp({
         get downloadId() {
-            return DownloadPickUp.finished(presentation.download);
+            return presentation ? DownloadPickUp.finished(presentation.download) : null;
         },
         get downloads() {
             return downloads;
@@ -42,7 +42,7 @@
     });
 </script>
 
-{#if downloads}
+{#if downloads && presentation}
     <div class="utility-row-download">
         <DownloadRow {presentation} {menus} pickUp={(element) => pickUp.attach(element)}>
             {#snippet picture()}<span class="library-mark">

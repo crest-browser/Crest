@@ -140,7 +140,12 @@ public sealed class UtilitySurface {
     public bool GathersLists => collect is null;
 
     /// The other lists whose entries this surface shows.
-    public IReadOnlyList<UtilitySurface> Sources => GathersLists ? Lists : [];
+    private IReadOnlyList<UtilitySurface> Sources => GathersLists ? Lists : [];
+
+    /// Changes to these sources can change this view and its filter choices.
+    public bool ReadsArchive => Includes(Archive);
+    public bool ReadsHistory => Includes(History);
+    public bool ReadsDownloads => Includes(Downloads);
 
     internal IReadOnlyList<LibraryField> Fields { get; }
 

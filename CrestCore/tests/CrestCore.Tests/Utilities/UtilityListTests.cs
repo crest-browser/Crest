@@ -90,7 +90,9 @@ public sealed class UtilityListTests {
 
         app.Send(new BeginDownload(ownedId, space.ProfileId, "Crest.dmg", Now, IsAcknowledged: false));
         app.Send(new BeginDownload(foreignId, foreignProfile, "Other.dmg", Now, IsAcknowledged: false));
-        app.Send(new RecordDownloadTransfer(ownedId, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4));
+        var progress = app.Send(new RecordDownloadTransfer(ownedId, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4));
+        var updated = Assert.Single(progress.OfType<DownloadUpdated>());
+        Assert.False(updated.RefreshesLibrary);
 
         var answer = Assert.IsType<UtilityListSections>(app.Query(new UtilityList(opened.WorkspaceId, space.Id,
             UtilitySurface.Downloads, Now, LocalMidnight, LocalMidnight.AddDays(1),
@@ -98,10 +100,12 @@ public sealed class UtilityListTests {
 
         var row = Assert.IsType<DownloadUtilityRow>(Assert.Single(Assert.Single(answer.Sections).Rows));
         Assert.Equal(ownedId, row.Id);
-        Assert.Equal(space.ProfileId, row.Presentation.Download.ProfileId);
-        Assert.Equal(0.4, row.Presentation.Download.Progress);
+        Assert.Equal(row.Id, updated.Row.Download.Id);
+        Assert.Equal(space.ProfileId, updated.Row.Download.ProfileId);
+        Assert.Equal(0.4, updated.Row.Download.Progress);
 
-        app.Send(new CancelDownload(ownedId, "Canceled."));
+        var canceled = app.Send(new CancelDownload(ownedId, "Canceled."));
+        Assert.True(Assert.Single(canceled.OfType<DownloadUpdated>()).RefreshesLibrary);
         app.Send(new RemoveDownload(ownedId));
 
         var afterRemoval = app.Query(new UtilityList(opened.WorkspaceId, space.Id, UtilitySurface.Downloads,

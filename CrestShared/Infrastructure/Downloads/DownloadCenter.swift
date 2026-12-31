@@ -79,11 +79,13 @@ final class BrowserDownloadCenter: NSObject {
     // MARK: - Actions - Records
 
     func items(for profileID: UUID) -> [DownloadState] {
-        items.filter { $0.profileID == profileID }
+        core.state.downloadRows.compactMap { $0.download.profileID == profileID ? $0.download : nil }
     }
 
     func unacknowledgedItems(for profileID: UUID) -> [DownloadState] {
-        items.filter { $0.profileID == profileID && !$0.isAcknowledged }
+        core.state.downloadRows.compactMap {
+            $0.download.profileID == profileID && !$0.download.isAcknowledged ? $0.download : nil
+        }
     }
 
     func item(_ itemID: UUID) -> DownloadState? {
@@ -92,7 +94,7 @@ final class BrowserDownloadCenter: NSObject {
 
     /// The download `itemID` as its row shows it.
     func row(_ itemID: UUID) -> DownloadRowPresentation? {
-        core.state.downloadRows.first { $0.download.id == itemID }
+        core.state.downloadRow(itemID)
     }
 
     /// What the file of the download `itemID` is, or a plain document for a

@@ -26,8 +26,6 @@ struct MobileBrowserSidebarSpaceContent: View {
                     surface: utilitySurface,
                     space: space,
                     browser: configuration.context.browser,
-                    downloads: configuration.context.pageAccess.downloadCenter
-                        .items(for: space.profileID),
                     actions: configuration.context.utilityActions,
                     dismissOnBlankSpace:
                         configuration.context.dismissUtilityOnBlankSpace,

@@ -1,32 +1,5 @@
 import Foundation
 
-/// The fields that can change download membership, grouping, search results,
-/// text, or available actions. Progress is intentionally row-local and does
-/// not require asking the core again.
-struct BrowserUtilityDownloadPreparationIdentity: Equatable, Sendable {
-    let id: UUID
-    let profileID: UUID
-    let createdAt: Date
-    let sourceHost: String?
-    let filename: String
-    let destination: String?
-    let phase: DownloadPhase
-    let message: String?
-    let risk: DownloadRiskAssessment?
-
-    init(_ item: DownloadState) {
-        id = item.id
-        profileID = item.profileID
-        createdAt = item.createdAt
-        sourceHost = item.sourceHost
-        filename = item.filename
-        destination = item.destination
-        phase = item.phase
-        message = item.message
-        risk = item.risk
-    }
-}
-
 /// Which of a Space's lists a request shows: its view, filters and search.
 /// A list's rows change in place as what it lists changes, but another
 /// list's rows never turn into its own: each list is drawn afresh, so a long
@@ -50,13 +23,13 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
     let isUnlocked: Bool
     private let archiveRevision: UInt64
     private let historyRevisions: [SpaceHistoryRevision]
-    private let downloadPreparationIdentities: [BrowserUtilityDownloadPreparationIdentity]
+    let downloadRevision: UInt64
 
     @MainActor
     init(
         surface: BrowserUtilitySurface,
         space: SpaceModel,
-        downloads: [DownloadState],
+        state: CoreState,
         draft: LibraryDraft? = nil,
         isUnlocked: Bool = true
     ) {
@@ -65,11 +38,10 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
         self.assignment = assignment
         self.draft = draft
         self.isUnlocked = isUnlocked
-        archiveRevision = isUnlocked && surface.reads(.archive) ? space.archive.revision : 0
-        historyRevisions = isUnlocked && surface.reads(.history) ? space.groupHistoryRevisions : []
-        let listed = isUnlocked && surface.reads(.downloads) ? downloads : []
-        downloadPreparationIdentities = listed.filter { $0.profileID == assignment.profileID }.map(
-            BrowserUtilityDownloadPreparationIdentity.init)
+        archiveRevision = isUnlocked && surface.readsArchive ? space.archive.revision : 0
+        historyRevisions = isUnlocked && surface.readsHistory ? space.groupHistoryRevisions : []
+        downloadRevision =
+            isUnlocked && surface.readsDownloads ? state.downloadListRevisions[assignment.profileID] ?? 0 : 0
     }
 
     /// Whether rows prepared for `other` may stand in for this request's

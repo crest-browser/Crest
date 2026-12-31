@@ -18,7 +18,7 @@ final class BrowserDownloadNotices {
         self.access = access
         core.follow(PlatformActionRequested.self, owner: self) { [weak self] in
             guard case .announceFinishedDownload(let finished) = $0.action, let self,
-                let download = self.core?.state.downloads.first(where: { $0.id == finished.downloadID })
+                let download = self.core?.state.downloadRow(finished.downloadID)?.download
             else { return }
             announce(download, offersOpen: finished.offersOpen)
         }

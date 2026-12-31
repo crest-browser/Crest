@@ -268,7 +268,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     internal void SetControls(Tracked download, EngineDownload report, ChangeFeed changes) =>
         downloads.Updated(downloads.Ledger.SetControls(download.DownloadId,
             report.CanPause && !report.Paused && report.Warning is null,
-            report.CanResume && report.Warning is null), changes);
+            report.CanResume && report.Warning is null), changes, refreshesLibrary: false);
 
     internal void Resume(Tracked download, ChangeFeed changes) {
         downloads.Updated(downloads.Ledger.Resume(download.DownloadId), changes);

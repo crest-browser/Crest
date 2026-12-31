@@ -38,7 +38,6 @@ struct BrowserUtilityListContent: View {
     let space: SpaceModel
     /// The browser whose core answers for the list.
     let browser: BrowserStore
-    let downloads: [DownloadState]
     let actions: BrowserUtilityListActions
     var dismissOnBlankSpace: (() -> Void)? = nil
     /// The images the listed tabs wear, as the read model holds them.
@@ -90,7 +89,7 @@ struct BrowserUtilityListContent: View {
                 BrowserUtilityListPresentation(
                     presentationRequest: isCovered ? nil : displayed?.request,
                     answer: displayed?.answer,
-                    downloadRows: isLocked ? [] : browser.core.state.downloadRows,
+                    state: browser.core.state,
                     actions: actions,
                     dismissOnBlankSpace: dismissOnBlankSpace,
                     layout: layout
@@ -122,7 +121,7 @@ struct BrowserUtilityListContent: View {
         .preference(key: BrowserUtilityListLoadingKey.self, value: isCovered)
         .task(id: LoadTrigger(request: currentRequest, isVisibleSpace: isVisibleSpace)) {
             await browser.libraryLists.load(
-                currentRequest, in: space, downloads: downloads, isVisibleSpace: isVisibleSpace,
+                currentRequest, in: space, isVisibleSpace: isVisibleSpace,
                 replacing: loaded?.request, show: show)
         }
         .task(id: awaitedListing) {
@@ -139,7 +138,7 @@ struct BrowserUtilityListContent: View {
         BrowserUtilityListRequest(
             surface: shown,
             space: space,
-            downloads: downloads,
+            state: browser.core.state,
             draft: draft, isUnlocked: !isLocked
         )
     }
@@ -245,7 +244,6 @@ private struct BrowserLibraryPageOffset: ViewModifier {
             surface: .history,
             space: space,
             browser: browser,
-            downloads: [],
             actions: BrowserUtilityListActions()
         )
     }

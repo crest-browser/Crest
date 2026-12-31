@@ -46,7 +46,7 @@ struct BrowserLibraryRowMenu: ViewModifier {
             CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
                 DownloadRowMenu(
                     workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
-                    spaceID: library.assignment.spaceID, downloadID: row.download.id, surface: library.draft.surface)
+                    spaceID: library.assignment.spaceID, downloadID: row.id, surface: library.draft.surface)
             }
         }
     }

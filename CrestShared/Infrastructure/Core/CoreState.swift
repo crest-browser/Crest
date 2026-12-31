@@ -57,10 +57,15 @@ final class CoreState {
     let favicons = FaviconAssets()
     /// This run's downloads as their rows show them, newest first.
     var downloadRows: [DownloadRowPresentation] {
-        get { observed(\.downloadRowsStorage, as: \.downloadRows) }
-        set { publish(newValue, into: \.downloadRowsStorage, as: \.downloadRows) }
+        observed(\.downloadRowsStorage, as: \.downloadRows)
     }
-    @ObservationIgnored private var downloadRowsStorage: [DownloadRowPresentation] = []
+    @ObservationIgnored var downloadRowsStorage: [DownloadRowPresentation] = []
+    @ObservationIgnored var downloadPositions: [UUID: Int]?
+    /// Each profile's list changes independently of transfer telemetry.
+    var downloadListRevisions: [UUID: UInt64] {
+        observed(\.downloadListRevisionsStorage, as: \.downloadListRevisions)
+    }
+    @ObservationIgnored var downloadListRevisionsStorage: [UUID: UInt64] = [:]
     /// This run's download records, newest first.
     var downloads: [DownloadState] { downloadRows.map(\.download) }
     /// What each open window shows, by window. The dictionary changes only
@@ -290,6 +295,18 @@ final class CoreState {
         observed(\.spaceAccessStorage, as: \.spaceAccess)
     }
     @ObservationIgnored var spaceAccessStorage: [BrowserSpaceRuntimeAssignment: SpaceLockChanged] = [:]
+    // MARK: - Actions - Downloads
+
+    /// The rows keep their places while progress flows. Build the index
+    /// only if a reader needs it and share it across lists and windows.
+    func downloadRow(_ id: UUID) -> DownloadRowPresentation? {
+        let rows = downloadRows
+        if downloadPositions == nil {
+            downloadPositions = Dictionary(uniqueKeysWithValues: rows.indices.lazy.map { (rows[$0].download.id, $0) })
+        }
+        guard let index = downloadPositions?[id] else { return nil }
+        return rows[index]
+    }
 }
 
 extension CoreState: BrowserStoreFirstObservable {}

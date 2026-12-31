@@ -14,7 +14,6 @@ struct SpaceSidebarUtilityContent: View {
     let browser: BrowserStore
     let favicons: FaviconAssets
     let commandSurfaceNamespace: Namespace.ID
-    let downloads: [DownloadState]
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: () -> Void
     /// Shows another of the Library's views in its place.
@@ -62,7 +61,6 @@ struct SpaceSidebarUtilityContent: View {
                 surface: surface,
                 space: space,
                 browser: browser,
-                downloads: downloads,
                 actions: actions,
                 dismissOnBlankSpace: dismissOnBlankSpace,
                 favicons: favicons,

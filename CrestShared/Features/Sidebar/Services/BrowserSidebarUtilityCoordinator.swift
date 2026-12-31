@@ -34,7 +34,7 @@ struct BrowserSidebarUtilityCoordinator {
     }
 
     func acknowledgeDownloads(ifPresented surface: BrowserUtilitySurface?) {
-        guard surface?.reads(.downloads) == true, showsUtilityPane(), let space = browser.shownSpace,
+        guard surface?.readsDownloads == true, showsUtilityPane(), let space = browser.shownSpace,
             !spaceAccess.isLocked(space)
         else {
             return

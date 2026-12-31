@@ -5,6 +5,7 @@ struct BrowserUtilityListRow: View {
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    @Environment(\.libraryDownloadSource) private var downloads
     @Environment(\.browserFavicons) private var favicons
 
     var body: some View {
@@ -13,8 +14,9 @@ struct BrowserUtilityListRow: View {
         // or switching All <-> History <-> Archive updates labels in place
         // without tearing down and recreating 24 row subtrees.
         VStack(alignment: .leading, spacing: 0) {
-            if case .download(let row) = item {
+            if case .download(let entry) = item, let row = downloads?.downloadRow(entry.id) {
                 BrowserUtilityDownloadRow(
+                    item: item,
                     row: row,
                     assignment: assignment,
                     actions: actions
@@ -106,6 +108,7 @@ extension BrowserUtilityListRow: @MainActor Equatable {
 }
 
 private struct BrowserUtilityDownloadRow: View {
+    let item: BrowserUtilityListItem
     let row: DownloadRowPresentation
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
@@ -146,7 +149,7 @@ private struct BrowserUtilityDownloadRow: View {
         BrowserDownloadRowLabel(
             row: row,
             picture: BrowserDownloadThumbnail(row: row, style: .row).browserDownloadPickUpPicture()
-                .browserLibraryBadge(.download(row))
+                .browserLibraryBadge(item)
                 // A little larger than a page's icon, the picture stands
                 // centred in the same column, so every row's title lines up.
                 .frame(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize))

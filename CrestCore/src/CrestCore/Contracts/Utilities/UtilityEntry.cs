@@ -120,7 +120,7 @@ internal sealed class UtilityEntry {
         foreach (var download in context.Files) {
             var status = DownloadRowPresentation.SearchedStatusOf(download);
             if (!Matches(text, download.Filename, status, download.SourceHost)) continue;
-            var row = new DownloadUtilityRow(download.Id, download.CreatedAt, DownloadRowPresentation.Of(download, context.Platform));
+            var row = new DownloadUtilityRow(download.Id, download.CreatedAt, download.Phase == DownloadPhase.Downloading);
             entries.Add(new(row, download.Filename, status, downloadPhase: download.Phase, host: download.SourceHost));
         }
     }

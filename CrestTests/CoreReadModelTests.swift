@@ -11,6 +11,42 @@ import XCTest
 @MainActor
 final class CoreReadModelTests: XCTestCase {
 
+    func testTransferProgressFollowsItsDownloadWithoutRebuildingTheProfileList() throws {
+        let core = CrestCore.hostingPages()
+        let state = core.state
+        let work = UUID()
+        let active = UUID()
+        let other = UUID()
+        func begin(_ id: UUID, in profileID: UUID) throws {
+            _ = try core.send(
+                BeginDownload(
+                    downloadID: id, profileID: profileID, filename: "Notes.txt", createdAt: .now, isAcknowledged: false)
+            )
+        }
+        try begin(active, in: work)
+        let revision = try XCTUnwrap(state.downloadListRevisions[work])
+        XCTAssertEqual(state.downloadRow(active)?.download.profileID, work)
+        try begin(other, in: UUID())
+        XCTAssertEqual(state.downloadRow(other)?.download.id, other)
+        _ = try core.send(
+            RecordDownloadTransfer(
+                downloadID: active,
+                telemetry: DownloadTelemetry(
+                    bytesReceived: 50, totalBytes: 100, bytesPerSecond: nil, estimatedTimeRemaining: nil,
+                    isPaused: false),
+                progress: 0.5))
+        XCTAssertEqual(state.downloadRow(active)?.download.progress, 0.5)
+        XCTAssertEqual(state.downloadListRevisions[work], revision)
+
+        _ = try core.send(CancelDownload(downloadID: other, message: "Canceled."))
+        _ = try core.send(RemoveDownload(downloadID: other))
+        XCTAssertNil(state.downloadRow(other))
+        XCTAssertEqual(state.downloadRow(active)?.download.progress, 0.5)
+        XCTAssertEqual(state.downloadListRevisions[work], revision)
+        _ = try core.send(CancelDownload(downloadID: active, message: "Canceled."))
+        XCTAssertNotEqual(state.downloadListRevisions[work], revision)
+    }
+
     /// The window's model is written by hand for its per-tab slots, so it must
     /// carry every field of the core's `WindowState`: each one is stored, and
     /// a value that differs in every field reads back whole.

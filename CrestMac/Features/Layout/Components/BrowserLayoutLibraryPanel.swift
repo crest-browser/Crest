@@ -78,7 +78,6 @@ struct BrowserLayoutLibraryPanel: View {
                 browser: context.browser,
                 favicons: context.browser.core.state.favicons,
                 commandSurfaceNamespace: commandSurfaceNamespace,
-                downloads: context.pageAccess.downloadCenter.items(for: space.profileID),
                 actions: context.utilityActions,
                 dismissOnBlankSpace: context.dismissUtilityOnBlankSpace,
                 chooseSurface: utility.present,

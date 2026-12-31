@@ -420,7 +420,10 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Inserts or replaces a download in the core's ordered list, and keeps what its row shows. */
     public downloadUpdated(change: DownloadUpdated): void {
         const updated = change.row.download;
-        const index = this.state.downloads.findIndex((download) => download.id === updated.id);
+        const index =
+            this.state.downloads[change.position]?.id === updated.id
+                ? change.position
+                : this.state.downloads.findIndex((download) => download.id === updated.id);
         const downloads = [...this.state.downloads];
         if (index >= 0) downloads[index] = updated;
         else downloads.splice(Math.min(Math.max(change.position, 0), downloads.length), 0, updated);

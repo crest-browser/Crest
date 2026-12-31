@@ -7,7 +7,7 @@ public sealed record AcknowledgeDownloads(Guid ProfileId) : DownloadIntent {
     #region Actions - Downloads
 
     internal override void Apply(Downloads downloads, ChangeFeed changes) {
-        foreach (var download in downloads.Ledger.AcknowledgeProfile(ProfileId)) downloads.Updated(download, changes);
+        foreach (var download in downloads.Ledger.AcknowledgeProfile(ProfileId)) downloads.Updated(download, changes, refreshesLibrary: false);
     }
 
     #endregion

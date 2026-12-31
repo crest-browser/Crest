@@ -15,11 +15,6 @@ extension UtilitySurface: Identifiable {
 
     // MARK: - Actions - Presentation
 
-    /// Whether this surface lists `list`'s items, on their own or together.
-    func reads(_ list: UtilitySurface) -> Bool {
-        self == list || sources.contains(list)
-    }
-
     /// The prompt of a search that names the Space it searches, beside that
     /// Space's crest, in the core's words.
     func searchPrompt(in spaceName: String) -> String {

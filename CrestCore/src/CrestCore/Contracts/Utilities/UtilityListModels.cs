@@ -57,9 +57,9 @@ public sealed record HistoryUtilityRow(
     HistoryEntryState HistoryEntry,
     UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
-/// A download in the Downloads list or the Library, as its presentation
-/// shows it.
-public sealed record DownloadUtilityRow(Guid Id, DateTimeOffset Date, DownloadRowPresentation Presentation)
+/// The timeline places each download once. Its live row arrives with
+/// DownloadUpdated, so telemetry never goes stale in a list or preview.
+public sealed record DownloadUtilityRow(Guid Id, DateTimeOffset Date, bool IsActivelyDownloading)
     : UtilityListRow(Id, Date);
 
 #endregion

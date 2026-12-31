@@ -55,7 +55,7 @@ final class BrowserUtilityListModel {
     /// it, then asks again each time the answer says time alone changes it.
     /// `shown` is the request whose rows show until then.
     func load(
-        _ request: BrowserUtilityListRequest, in space: SpaceModel, downloads: [DownloadState],
+        _ request: BrowserUtilityListRequest, in space: SpaceModel,
         isVisibleSpace: Bool, replacing shown: BrowserUtilityListRequest?,
         show: @MainActor (BrowserUtilityLoadedList) -> Void
     ) async {
@@ -72,7 +72,7 @@ final class BrowserUtilityListModel {
         while !Task.isCancelled {
             guard let loaded = await ask(request, priority: isVisibleSpace ? .userInitiated : .utility) else { return }
             show(loaded)
-            if isVisibleSpace { warmOtherViews(than: request, in: space, downloads: downloads) }
+            if isVisibleSpace { warmOtherViews(than: request, in: space) }
             guard await Self.waitForRefresh(of: loaded) else { return }
         }
     }
@@ -107,11 +107,11 @@ final class BrowserUtilityListModel {
     /// priority, so clicking between `All`, `History`, `Archive` and
     /// `Downloads` shows their rows at once.
     private func warmOtherViews(
-        than request: BrowserUtilityListRequest, in space: SpaceModel, downloads: [DownloadState]
+        than request: BrowserUtilityListRequest, in space: SpaceModel
     ) {
         guard request.draft != nil, request.preview != nil else { return }
         let pending = BrowserUtilitySurface.libraryViews.filter { $0 != request.surface }.map {
-            BrowserUtilityListRequest(surface: $0, space: space, downloads: downloads)
+            BrowserUtilityListRequest(surface: $0, space: space, state: core.state)
         }.filter { !warming.contains($0) && list(for: $0) == nil }
         guard !pending.isEmpty else { return }
         warming += pending

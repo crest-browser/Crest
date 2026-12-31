@@ -2,16 +2,16 @@ import SwiftUI
 
 enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
     /// History makes up the long lists. Keep its rows inline without
-    /// reserving the size of a tab or download for every visit.
+    /// reserving the size of a tab for every visit.
     indirect case archive(ArchiveUtilityRow)
     case history(HistoryUtilityRow)
-    indirect case download(DownloadRowPresentation)
+    case download(DownloadUtilityRow)
 
     var id: BrowserUtilityListItemID {
         switch self {
         case .archive(let item): .archive(item.id)
         case .history(let item): .history(item.id)
-        case .download(let row): .download(row.download.id)
+        case .download(let row): .download(row.id)
         }
     }
 
@@ -21,7 +21,7 @@ enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
 
     var isActivelyDownloading: Bool {
         if case .download(let row) = self {
-            row.download.phase == .downloading
+            row.isActivelyDownloading
         } else {
             false
         }
@@ -34,7 +34,7 @@ enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
         switch row {
         case .archiveUtilityRow(let row): self = .archive(row)
         case .historyUtilityRow(let row): self = .history(row)
-        case .downloadUtilityRow(let row): self = .download(row.presentation)
+        case .downloadUtilityRow(let row): self = .download(row)
         }
     }
 }
@@ -242,4 +242,7 @@ extension EnvironmentValues {
     /// The images the tabs a utility list shows wear, which the list's host
     /// reads from the core's read model.
     @Entry var browserFavicons: FaviconAssets? = nil
+    /// Only visible download rows follow progress. All other rows keep
+    /// the values read from the original Library answer.
+    @Entry var libraryDownloadSource: CoreState? = nil
 }
