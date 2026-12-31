@@ -37,11 +37,10 @@ internal sealed record CommandPageToggle(MenuLabel Label, string Symbol, bool Is
 public sealed partial class BrowserCommand {
     #region Types
 
-    /// Each platform performs a command with its own code until it adopts
-    /// `PerformCommand`, so platform code can still dispatch on the kind.
-    /// Every numbered command selects what the core's numbered-selection rule
-    /// says, so they share one kind. The order of the kinds decides between two
-    /// commands, as `InPrecedence` says.
+    /// The order of the kinds breaks ties between shortcuts and palette
+    /// matches in `InPrecedence`. Numbered commands share one kind.
+    /// `PerformCommand` runs the command, which can ask the host to
+    /// perform a `PlatformAction`.
     public enum Kinds {
         NewWindow,
         NewBlankWindow,
