@@ -70,9 +70,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         let canFocus = context.environment.isEnabled && context.environment.spaceContentIsInteractive
         field.isEditable = canFocus
         field.isSelectable = canFocus
-        if !canFocus, let editor = field.currentEditor(), field.window?.firstResponder === editor {
-            field.window?.makeFirstResponder(nil)
-        }
+        if !canFocus { field.giveUpKeyboard() }
         if field.currentEditor() == nil, field.stringValue != model.query {
             field.stringValue = model.query
         }
@@ -108,6 +106,22 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         static func holdsKeyboard(in window: NSWindow?) -> Bool {
             let editor = window?.firstResponder as? NSTextView
             return (editor?.delegate as? Field)?.wantsKeyboard == true
+        }
+
+        private var hasKeyboard: Bool {
+            currentEditor().map { window?.firstResponder === $0 } ?? false
+        }
+
+        /// Ends editing in a field that no longer accepts input, once the
+        /// SwiftUI update that says so is over: AppKit runs the run loop
+        /// while the field's input method finishes, and an update must not
+        /// start inside another.
+        func giveUpKeyboard() {
+            guard hasKeyboard else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !isEditable, hasKeyboard else { return }
+                window?.makeFirstResponder(nil)
+            }
         }
 
         private func takeKeyboardIfNeeded() {
