@@ -25,7 +25,7 @@ public sealed class PaletteRowKind {
     public static readonly PaletteRowKind Tab = new(name: "tab", PaletteActivation.SwitchesToTab,
         symbol: null, action: "Switch to Tab", label: "Open Tab", isPrimary: false, forgetsFromHistory: false,
         destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null),
-        editableAddress: LiveTabAddress);
+        editableAddress: LiveTabAddress, display: DisplayTab);
     public static readonly PaletteRowKind PinnedTab = new(name: "pinnedTab", PaletteActivation.SwitchesToTab,
         symbol: null, action: "Switch to Tab", label: "Pinned", isPrimary: false, forgetsFromHistory: false,
         destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null),
@@ -45,7 +45,8 @@ public sealed class PaletteRowKind {
     public static readonly PaletteRowKind History = new(name: "history", PaletteActivation.OpensAddress,
         symbol: "clock", action: "Open", label: "History", isPrimary: false, forgetsFromHistory: true,
         destination: (row, _) => PaletteDestination.Address(row.Address),
-        editableAddress: (row, _) => NonEmpty(row.Address));
+        editableAddress: (row, _) => NonEmpty(row.Address),
+        display: (row, context, reason) => row with { IconTabIds = context.IconTabs(row.Address!), Reason = reason });
     public static readonly PaletteRowKind Space = new(name: "space", PaletteActivation.ShowsSpace,
         symbol: "square.stack", action: "Switch to Space", label: "Space", isPrimary: false, forgetsFromHistory: false,
         destination: (row, _) => row.SubjectId is { } space
@@ -110,8 +111,9 @@ public sealed class PaletteRowKind {
     /// search.
     private readonly Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination;
 
-    private readonly Func<PaletteRow, SpaceState?, string?>? editableAddress;
+    private readonly Func<PaletteRow, PaletteContext, string?>? editableAddress;
 
+    private readonly Func<PaletteRow, PaletteContext, PaletteReason?, PaletteRow>? display;
     private readonly Func<PaletteRow, string>? subject;
 
     /// The kind's own symbol, or null for a tab's row, which wears its
@@ -125,8 +127,9 @@ public sealed class PaletteRowKind {
 
     private PaletteRowKind(string name, PaletteActivation activation, string? symbol, string? action, string label, bool isPrimary,
         bool forgetsFromHistory, Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination,
-        Func<PaletteRow, SpaceState?, string?>? editableAddress = null,
-        Func<PaletteRow, string>? subject = null, bool opensWhileHidden = false) {
+        Func<PaletteRow, PaletteContext, string?>? editableAddress = null,
+        Func<PaletteRow, string>? subject = null, bool opensWhileHidden = false,
+        Func<PaletteRow, PaletteContext, PaletteReason?, PaletteRow>? display = null) {
         Name = name;
         Activation = activation;
         ForgetsFromHistory = forgetsFromHistory;
@@ -138,6 +141,7 @@ public sealed class PaletteRowKind {
         this.destination = destination;
         this.editableAddress = editableAddress;
         this.subject = subject;
+        this.display = display;
     }
 
     #endregion
@@ -164,9 +168,18 @@ public sealed class PaletteRowKind {
     /// Where `row`, of this kind, leads, reading a tab's address from `tabAddress`.
     internal PaletteDestination? Destination(PaletteRow row, Func<Guid, string?> tabAddress) => destination(row, tabAddress);
 
+    /// Resolve icons, hosts and the final reason only for results that made the cut.
+    internal PaletteRow Displayed(PaletteRow row, PaletteContext context, PaletteReason? reason) =>
+        display?.Invoke(row, context, reason) ?? (reason == row.Reason ? row : row with { Reason = reason });
+
+    private static PaletteRow DisplayTab(PaletteRow row, PaletteContext context, PaletteReason? reason) {
+        var url = row.TabId is { } id ? context.Tabs?.Tab(id)?.Url : null;
+        return row with { Subtitle = PaletteContext.Host(url) ?? url ?? "", Reason = reason };
+    }
+
     /// Offers a page address to Right Arrow only when filling it would change the field.
-    internal string? EditableAddress(PaletteRow row, SpaceState? space, string text) {
-        string? address = editableAddress?.Invoke(row, space);
+    internal string? EditableAddress(PaletteRow row, PaletteContext context, string text) {
+        string? address = editableAddress?.Invoke(row, context);
         return address != text ? address : null;
     }
 
@@ -175,11 +188,11 @@ public sealed class PaletteRowKind {
     private static string? TabEditableAddress(TabState? tab) =>
         tab is null || tab.NativeContent is not null ? null : NonEmpty(tab.Url ?? tab.SavedAddress);
 
-    private static string? LiveTabAddress(PaletteRow row, SpaceState? space) =>
-        row.TabId is { } id && space is not null ? TabEditableAddress(space.Tabs.FirstOrDefault(tab => tab.Id == id)) : null;
+    private static string? LiveTabAddress(PaletteRow row, PaletteContext context) =>
+        row.TabId is { } id ? TabEditableAddress(context.Tabs?.Tab(id)) : null;
 
-    private static string? ArchivedTabAddress(PaletteRow row, SpaceState? space) =>
-        row.SubjectId is { } id && space is not null
+    private static string? ArchivedTabAddress(PaletteRow row, PaletteContext context) =>
+        row.SubjectId is { } id && context.Space is { } space
             ? TabEditableAddress(space.ArchivedTabs.FirstOrDefault(archived => archived.Tab.Id == id)?.Tab)
             : null;
 

@@ -43,12 +43,12 @@ struct BrowserCommandPaletteContent: View {
         #endif
         .onKeyPress(.downArrow) {
             guard !model.completionEditing.isComposing else { return .ignored }
-            model.moveSelection(to: presentation.listsUpward ? \.previous : \.next)
+            model.press(presentation.listsUpward ? .backward : .forward)
             return .handled
         }
         .onKeyPress(.upArrow) {
             guard !model.completionEditing.isComposing else { return .ignored }
-            model.moveSelection(to: presentation.listsUpward ? \.next : \.previous)
+            model.press(presentation.listsUpward ? .forward : .backward)
             return .handled
         }
         .browserPaletteExitCommand(

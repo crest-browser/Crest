@@ -28,11 +28,11 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertNotNil(model.urlCompletion)
         browser.selectPresentedSpace(other.id)
         XCTAssertNil(model.urlCompletion)
-        XCTAssertFalse(model.acceptURLCompletion())
+        XCTAssertFalse(model.press(.end))
         browser.removeSpaceForTesting(other.id)
         browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: original.id)
         XCTAssertNil(model.urlCompletion)
-        XCTAssertFalse(model.acceptURLCompletion())
+        XCTAssertFalse(model.press(.end))
         browser.unlockForTesting(original)
         browser.updateSpaceAccessPolicy(.open, in: original.id)
         browser.dismissShownTab(tab.id, in: original.id)
@@ -40,7 +40,7 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         browser.replaceProfileForTesting(of: original.id)
         browser.activateSessionTab(tab.id, in: original.id)
         XCTAssertNil(model.urlCompletion)
-        XCTAssertFalse(model.acceptURLCompletion())
+        XCTAssertFalse(model.press(.end))
     }
 
     func testTabAfterABurstOfEditsAcceptsTheLastEditsCompletion() async {
@@ -60,7 +60,7 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
             model.updateCompletionEditing(
                 text: text, selection: NSRange(location: text.utf16.count, length: 0), isComposing: false)
         }
-        model.pressTab()
+        model.press(.tab)
         await model.waitForPendingResults()
 
         XCTAssertEqual(accepted, ["ta.example"])
@@ -208,7 +208,7 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
             return XCTFail("Expected a clipboard offer")
         }
         model.selectResult(at: offer.index)
-        model.pressReturn(locationOnly: true)
+        model.press(.enterLocation)
         await model.waitForPendingResults()
         XCTAssertFalse(committed)
         XCTAssertEqual(browser.shownTab?.url, "https://example.com/")

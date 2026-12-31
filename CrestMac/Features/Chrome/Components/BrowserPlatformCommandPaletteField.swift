@@ -182,7 +182,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                     !event.modifierFlags.intersection([.command, .shift, .option]).isEmpty,
                     (editor as? NSTextView)?.hasMarkedText() != true
                 else { return event }
-                model.pressReturn(modifiers: EventModifiers(event.modifierFlags), locationOnly: hidesResults)
+                model.press(hidesResults ? .enterLocation : .enter, modifiers: EventModifiers(event.modifierFlags))
                 return nil
             }
         }
@@ -353,44 +353,40 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             switch selector {
             case #selector(NSResponder.insertTab(_:)):
                 guard !hidesResults else { return true }
-                model.pressTab()
+                model.press(.tab)
                 refreshSuffix()
                 return true
             case #selector(NSResponder.insertBacktab(_:)):
                 guard !hidesResults else { return true }
-                model.pressBacktab()
+                model.press(.backward)
                 refreshSuffix()
                 return true
             case #selector(NSResponder.moveRight(_:)):
                 guard !hidesResults else { return false }
-                let handled = model.pressRightArrow()
+                let handled = model.press(.right)
                 if handled { refreshSuffix() }
                 return handled
             case #selector(NSResponder.moveToEndOfLine(_:)), #selector(NSResponder.moveToEndOfDocument(_:)):
-                return model.acceptURLCompletion()
+                return model.press(.end)
             case #selector(NSResponder.deleteBackward(_:)), #selector(NSResponder.deleteForward(_:)):
-                if !hidesResults, shifted, model.forgetSelectedRow() { return true }
+                if !hidesResults, shifted, model.press(.forget) { return true }
                 guard selector == #selector(NSResponder.deleteBackward(_:)), textView.string.isEmpty else {
                     return false
                 }
-                return model.leaveScope()
+                return model.press(.emptyBackspace)
             case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
-                model.pressReturn(modifiers: EventModifiers(modifiers), locationOnly: hidesResults)
+                model.press(hidesResults ? .enterLocation : .enter, modifiers: EventModifiers(modifiers))
                 return true
             case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
                 return navigateResults {
                     let down = selector == #selector(NSResponder.moveDown(_:))
-                    if down == presentation.listsUpward {
-                        model.moveSelection(to: \.previous)
-                    } else {
-                        model.pressDown()
-                    }
+                    model.press(down == presentation.listsUpward ? .backward : .forward)
                 }
             case #selector(NSResponder.moveToEndOfParagraph(_:)), #selector(NSResponder.moveToBeginningOfParagraph(_:)):
                 let forward = selector == #selector(NSResponder.moveToEndOfParagraph(_:))
                 // Control-A and Control-E are line commands, even with the list hidden.
-                if controlHeld { return forward && model.acceptURLCompletion() }
-                return navigateResults { model.moveSelection(to: forward ? \.nextSection : \.previousSection) }
+                if controlHeld { return forward && model.press(.end) }
+                return navigateResults { model.press(forward ? .nextSection : .previousSection) }
             case #selector(NSResponder.cancelOperation(_:)):
                 if let edit {
                     edit.escape(model)
@@ -399,7 +395,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                     }
                     return true
                 }
-                if model.cancelFieldOffer() {
+                if model.press(.escape) {
                     refreshSuffix()
                     return true
                 }

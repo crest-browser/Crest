@@ -10,6 +10,7 @@ import {
     type PaletteCommitMove,
     type PaletteCopyMove,
     type PaletteFrame,
+    type PaletteKey,
     type PaletteKeyChoice,
     PaletteMatches,
     PaletteMatchesStatics,
@@ -37,6 +38,7 @@ import { CoreRejection } from "@crest/core-client";
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import { CompletionEditing, type CompletionInsertion } from "./CompletionEditing";
+import { PaletteKeyActions } from "./PaletteKeyActions";
 import { PaletteSuggestionFetch } from "./PaletteSuggestionFetch";
 
 // #region Types
@@ -88,7 +90,8 @@ interface PaletteKeyPress {
     /** The source's access when the key was pressed. */
     readonly access: PaletteSourceAccess;
     /** The move as pressed, including its original modifiers. */
-    readonly perform: (model: PaletteInteraction) => void;
+    readonly key: PaletteKey;
+    readonly mask: ShortcutModifiers;
 }
 
 interface PaletteSourceAccess {
@@ -153,6 +156,12 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** The highlighted row in the drawn frame. */
     public get selected(): PaletteRankedRow | undefined {
         return this.chosen;
+    }
+
+    /** The only row the core lets Return run with the list hidden. */
+    public get location(): PaletteRankedRow | undefined {
+        const index = this.frame?.locationIndex;
+        return index == null ? undefined : this.ranked[index];
     }
 
     /** A model-driven replacement can dispatch a native input event synchronously. */
@@ -255,7 +264,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Updates native facts and starts ranking each committed edit once. */
     public update(text: string, start: number, end: number, composing: boolean): void {
         const couldPropose = this.editor.canPropose(this.text);
-        this.editor.update(text, start, end, composing);
+        if (!this.editor.update(text, start, end, composing)) return;
         this.edit += 1;
         if (composing || this.installingEntry) return;
         if (text !== this.text) {
@@ -291,15 +300,14 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Hides the offer for the current edit. */
     public rejectCompletion(): void {
         if (this.closed) return;
-        this.editor.reject();
-        this.edit += 1;
+        if (this.editor.reject()) this.edit += 1;
     }
 
     /** Accepts the visible completion without waiting for the next frame. */
     public acceptCompletion(): boolean {
         const completion = this.completion;
         if (!completion || !this.field) return false;
-        this.editor.reject();
+        this.rejectCompletion();
         this.field.applyCompletion(this.editor.insertion(completion));
         this.rejectCompletion();
         return true;
@@ -526,7 +534,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         const key = this.heldKey;
         if (key?.revision !== revision) return;
         this.dropKey();
-        if (this.isCurrent(revision) && this.keepsKeySource(key)) key.perform(this);
+        if (this.isCurrent(revision) && this.keepsKeySource(key)) new PaletteKeyActions(this, key.mask).take(key.key);
     }
 
     // #endregion
@@ -566,26 +574,14 @@ export class PaletteInteraction implements PaletteMovePerformer {
         if (this.hasCurrentFrame && this.canPerform()) performPaletteMove(move, this);
     }
 
-    /** Queues Tab or runs the current frame's offer. */
-    public pressTab(): void {
-        this.whenReady((model) => {
-            if (model.tab) model.perform(model.tab);
-        });
-    }
-
-    /** Queues Return using the modifier keys at keydown. */
-    public pressReturn(locationOnly = false): void {
+    /** Keep the original modifiers for a key that needs the first answer to this edit. */
+    public press(key: PaletteKey): boolean {
+        if (!this.canPerform()) return false;
         const mask = this.host.held;
-        this.whenReady((model) => {
-            const index = locationOnly ? model.frame?.locationIndex : (model.chosen?.index ?? 0);
-            const row = index == null ? undefined : model.rows[index];
-            if (row) model.activate(row, mask);
-        });
-    }
-
-    /** Queues a step if ranking the current text, without changing a previous result. */
-    public pressDown(): void {
-        this.whenReady((model) => model.step((row) => row.next));
+        if (!key.waitsForAnswer || this.hasCurrentFrame) return new PaletteKeyActions(this, mask).take(key);
+        const access = this.getSourceAccess();
+        if (access) this.heldKey = { revision: this.editRevision, access, key, mask };
+        return true;
     }
 
     /** Forgets the current row when the core provided a forget operation. */
@@ -597,17 +593,6 @@ export class PaletteInteraction implements PaletteMovePerformer {
             if (accepted && this.isCurrent(current)) this.ask();
         });
         return true;
-    }
-
-    /** Holds the latest key until the edit's first answer installs. */
-    private whenReady(perform: PaletteKeyPress["perform"]): void {
-        if (!this.canPerform()) return;
-        if (this.hasCurrentFrame) {
-            perform(this);
-            return;
-        }
-        const access = this.getSourceAccess();
-        if (access) this.heldKey = { revision: this.editRevision, access, perform };
     }
 
     /** Releases a held key without performing it. */

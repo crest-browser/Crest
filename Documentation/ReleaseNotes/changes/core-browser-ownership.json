@@ -79,6 +79,11 @@
       "id": "sidebar-selection-work",
       "category": "improved",
       "message": "Selecting and moving tabs in a long sidebar uses less memory."
+    },
+    {
+      "id": "palette-rank-once",
+      "category": "improved",
+      "message": "The command palette uses less memory to search tabs and history as you type."
     }
   ]
 }

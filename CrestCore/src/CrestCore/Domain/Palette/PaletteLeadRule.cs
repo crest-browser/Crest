@@ -52,7 +52,7 @@ internal sealed class PaletteLeadRule {
             && leading.Ranked.Where(entry => entry.Row.TabId is not null && Shows(entry))
                 .OrderByDescending(entry => entry.Source == PaletteSource.OpenTabs).ThenByDescending(entry => entry.Score)
                 .FirstOrDefault() is { } open)
-            return open with { Row = open.Row with { Reason = PaletteReason.Completion } };
+            return open with { Reason = PaletteReason.Completion };
         string host = completion.Text.Contains("://", StringComparison.Ordinal) ? completion.Text : completion.Text.TrimEnd('/');
         return new(PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {host}", completion.Opens, address: completion.Opens,
             reason: PaletteReason.Completion), PaletteSource.History, int.MaxValue, place, MayLead: true);
@@ -62,7 +62,7 @@ internal sealed class PaletteLeadRule {
     public static readonly PaletteLeadRule Habit = new((context, leading) =>
         leading.Completes && leading.Habit is { } habit && leading.Ranked.FirstOrDefault(entry => context.Destination(entry.Row) == habit)
             is { } learned
-            ? learned with { Row = learned.Row with { Reason = PaletteReason.Learned } }
+            ? learned with { Reason = PaletteReason.Learned }
             : null);
 
     /// For a person who puts sites before search, the strongest place a word

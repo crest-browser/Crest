@@ -365,46 +365,71 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Keys
 
-    /// Right Arrow takes a visible completion before offering the current row for editing.
+    /// The host translates native key events. The core supplies their priority
+    /// and says which ones to keep for the first answer to this edit.
     @discardableResult
-    func pressRightArrow() -> Bool { acceptURLCompletion() || fillSelectedRowAddress() }
-
-    /// Escape leaves a narrowed search or rejects a completion before the host closes its presentation.
-    func cancelFieldOffer() -> Bool {
-        if leaveScope() { return true }
-        guard urlCompletion != nil else { return false }
-        rejectURLCompletion()
-        return true
-    }
-
-    /// Tab: enters the search provider whose shortcut the text is, else
-    /// accepts the completion the field shows, else enters the provider or
-    /// scope the text names, else moves to the next row. It never moves focus
-    /// out of the field.
-    func pressTab() {
-        waitForAnswer { [weak self] in
-            guard let self, let tabMove else { return }
-            tabMove.perform(on: self)
+    func press(_ key: PaletteKey, modifiers: EventModifiers = []) -> Bool {
+        guard !completionEditing.isComposing else { return false }
+        if key.picks && !canAct {
+            refuseUnavailable()
+            return true
         }
+        let mask = ShortcutModifiers(paletteModifiers: modifiers)
+        if key.waitsForAnswer && shownSequence != sequence {
+            waitForAnswer(picks: key.picks) { [weak self] in
+                guard let self else { return }
+                _ = KeyActions(model: self, mask: mask).take(key)
+            }
+            return true
+        }
+        return KeyActions(model: self, mask: mask).take(key)
     }
 
-    /// Shift-Tab moves to the row before.
-    func pressBacktab() { moveSelection(to: \.previous) }
+    @MainActor
+    private struct KeyActions: PaletteKeyActionVisitor {
+        let model: BrowserCommandPaletteModel
+        let mask: ShortcutModifiers
 
-    /// Return runs the selected row, once the answer to what was typed
-    /// arrived. While the palette can no longer act for its window, Return
-    /// says so instead.
-    func pressReturn(modifiers: EventModifiers = [], locationOnly: Bool = false) {
-        guard canAct else { return refuseUnavailable() }
-        let mask = ShortcutModifiers(paletteModifiers: modifiers)
-        waitForAnswer(picks: true) { [weak self] in
-            guard let self else { return }
-            if locationOnly {
-                guard let index = frame?.locationIndex, items.indices.contains(index) else { return }
-                activate(items[index], modifiers: mask)
-            } else {
-                activateSelectedResult(modifiers: mask)
+        func take(_ key: PaletteKey) -> Bool {
+            key.actions.contains { $0.visit(with: self) }
+        }
+
+        func nextRow() -> Bool { move(to: \.next) }
+        func previousRow() -> Bool { move(to: \.previous) }
+        func nextGroup() -> Bool { move(to: \.nextSection) }
+        func previousGroup() -> Bool { move(to: \.previousSection) }
+
+        private func move(to destination: KeyPath<PaletteRankedRow, Int>) -> Bool {
+            model.moveSelection(to: destination)
+            return true
+        }
+
+        func takeTabOffer() -> Bool {
+            model.tabMove?.perform(on: model)
+            return true
+        }
+
+        func acceptCompletion() -> Bool { model.acceptURLCompletion() }
+        func editAddress() -> Bool { model.fillSelectedRowAddress() }
+        func leaveScope() -> Bool { model.leaveScope() }
+        func forgetResult() -> Bool { model.forgetSelectedRow() }
+
+        func rejectCompletion() -> Bool {
+            guard model.urlCompletion != nil else { return false }
+            model.rejectURLCompletion()
+            return true
+        }
+
+        func runSelection() -> Bool {
+            model.activateSelectedResult(modifiers: mask)
+            return true
+        }
+
+        func runLocation() -> Bool {
+            if let index = model.frame?.locationIndex, model.items.indices.contains(index) {
+                model.activate(model.items[index], modifiers: mask)
             }
+            return true
         }
     }
 
@@ -424,11 +449,6 @@ final class BrowserCommandPaletteModel {
         if needsRefresh { refreshRankedResults() }
     }
 
-    /// Down moves to the next row, once the answer to what was typed arrived.
-    func pressDown() {
-        waitForAnswer { [weak self] in self?.moveSelection(to: \.next) }
-    }
-
     /// Notes the modifier keys the person holds.
     func updateHeldModifiers(_ modifiers: EventModifiers) {
         let held = ShortcutModifiers(paletteModifiers: modifiers)
@@ -441,7 +461,7 @@ final class BrowserCommandPaletteModel {
     /// that answer an earlier keystroke, such as the search for half a typed
     /// address. A key the person typed past does nothing; a pick whose text
     /// has no answer says so.
-    private func waitForAnswer(picks: Bool = false, _ key: @escaping () -> Void) {
+    private func waitForAnswer(picks: Bool, _ key: @escaping () -> Void) {
         guard !isClosed, isCompletionSourceAvailable else { return }
         guard shownSequence != sequence else {
             key()
@@ -529,7 +549,7 @@ final class BrowserCommandPaletteModel {
     // MARK: - Actions - Selection
 
     /// Follows one of the current row's keyboard destinations.
-    func moveSelection(to destination: KeyPath<PaletteRankedRow, Int>) {
+    private func moveSelection(to destination: KeyPath<PaletteRankedRow, Int>) {
         guard isCurrent, items.indices.contains(selectedResultIndex) else { return }
         rejectURLCompletion()
         selectedResultIndex = items[selectedResultIndex][keyPath: destination]

@@ -15,7 +15,7 @@ internal sealed class HistoryFinder : PaletteFinder {
 
     #region Variables
 
-    protected override IReadOnlyList<PaletteSignal> Signals => [PaletteSignal.Learned, PaletteSignal.Usage, PaletteSignal.Match];
+    protected override IReadOnlyList<PaletteSignal> Signals { get; } = [PaletteSignal.Learned, PaletteSignal.Usage, PaletteSignal.Match];
 
     protected override bool MayLead => true;
 

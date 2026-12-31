@@ -179,5 +179,5 @@ internal readonly record struct PlaceMatch(int Score, bool Prefixes, bool Prefix
 /// title behind a name the person gave it), how much its page was used, when
 /// its tab was last used, whether it is open or kept, and what the person's
 /// earlier picks for the same text add.
-internal sealed record PaletteEvidence(int Match, bool Prefixes, bool PrefixesTitle, bool PrefixesName, double Frecency,
+internal readonly record struct PaletteEvidence(int Match, bool Prefixes, bool PrefixesTitle, bool PrefixesName, double Frecency,
     DateTimeOffset? LastUsed, bool IsOpen, bool IsKept, double Learned);

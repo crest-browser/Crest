@@ -1,5 +1,7 @@
 import { on } from "svelte/events";
 
+import { PaletteKey } from "@crest/contracts";
+
 import { SpecialKey } from "../../core/SpecialKey";
 import type { AddressEdit } from "../AddressEdit.svelte";
 import type { CompletionInsertion } from "../CompletionEditing";
@@ -179,35 +181,26 @@ export class PaletteInput implements PaletteField {
         }
         if (key === SpecialKey.tab) {
             if (event.shiftKey || (this.model.hasCurrentFrame && !this.offers.present(this.model.tab))) return false;
-            this.model.pressTab();
-            return true;
+            return this.model.press(PaletteKey.tab);
         }
         if (key === SpecialKey.rightArrow) {
-            if (this.model.acceptCompletion()) return true;
-            if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
-            return this.model.fillSelectedAddress();
+            const modified = event.shiftKey || event.ctrlKey || event.altKey || event.metaKey;
+            return this.model.press(modified ? PaletteKey.end : PaletteKey.right);
         }
-        if (key === SpecialKey.end) return this.model.acceptCompletion();
-        if (key === SpecialKey.downArrow) {
-            if (event.altKey) this.model.step((row) => row.nextSection);
-            else this.model.pressDown();
-            return true;
-        }
-        if (key === SpecialKey.upArrow) {
-            this.model.step((row) => (event.altKey ? row.previousSection : row.previous));
-            return true;
-        }
-        if (key === SpecialKey.returnKey) {
-            this.model.pressReturn(this.edit?.revealed === false);
-            return true;
-        }
+        if (key === SpecialKey.end) return this.model.press(PaletteKey.end);
+        if (key === SpecialKey.downArrow)
+            return this.model.press(event.altKey ? PaletteKey.nextSection : PaletteKey.forward);
+        if (key === SpecialKey.upArrow)
+            return this.model.press(event.altKey ? PaletteKey.previousSection : PaletteKey.backward);
+        if (key === SpecialKey.returnKey)
+            return this.model.press(this.edit?.revealed === false ? PaletteKey.enterLocation : PaletteKey.enter);
         if (key === SpecialKey.delete || key === SpecialKey.forwardDelete) {
-            if (event.shiftKey && this.model.forget()) return true;
+            if (event.shiftKey && this.model.press(PaletteKey.forget)) return true;
             return (
                 key === SpecialKey.delete &&
                 this.native?.value.length === 0 &&
                 this.native.selectionStart === 0 &&
-                this.model.leaveScope()
+                this.model.press(PaletteKey.emptyBackspace)
             );
         }
         if (key === SpecialKey.escape) {
@@ -215,11 +208,7 @@ export class PaletteInput implements PaletteField {
                 this.edit.escape();
                 return true;
             }
-            if (this.model.leaveScope()) return true;
-            if (this.model.completion) {
-                this.model.rejectCompletion();
-                return true;
-            }
+            if (this.model.press(PaletteKey.escape)) return true;
             if (this.embedded) return false;
             this.model.dismiss();
             return true;

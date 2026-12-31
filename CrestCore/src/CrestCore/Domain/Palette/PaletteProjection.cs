@@ -39,7 +39,7 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
         var (primary, alternates) = row.Kind.Activation.Project(this, row, Memory(row, destination));
         var forget = index == 0 ? null : Forget(row, destination);
         bool prominent = row.Kind.IsPrimary || section == PaletteSection.TopHit;
-        string? editableAddress = row.Kind.EditableAddress(row, context.Space, text);
+        string? editableAddress = row.Kind.EditableAddress(row, context, text);
         if (row.Kind.OpensWhileHidden) LocationIndex ??= index;
         return new(Id(row), index, (index + count - 1) % count, (index + 1) % count, previousSection, nextSection,
             row, primary, alternates, forget, prominent, section == PaletteSection.Results, editableAddress);
@@ -58,8 +58,7 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     private RememberPalettePick? Memory(PaletteRow row, PaletteDestination? destination) {
         if (destination is null || context.Space is null || context.IsPrivate) return null;
         string? address = destination.Kind == PaletteDestinationKind.Address
-            ? row.Address ?? (context.Space.Tabs.FirstOrDefault(tab => tab.Id == row.TabId) is { } tab
-                ? tab.SavedAddress ?? tab.Url : null)
+            ? row.Address ?? (row.TabId is { } id ? context.Tabs?.TabAddress(id) : null)
             : null;
         return new(origin, text, destination, address);
     }
