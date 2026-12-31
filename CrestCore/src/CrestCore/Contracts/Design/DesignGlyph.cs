@@ -45,10 +45,13 @@ public sealed class DesignGlyph {
     /// The document mark on the tile that flies toward Downloads.
     public static readonly DesignGlyph DownloadFlight = new(name: "downloadFlight", size: 28, weight: 500);
 
+    public static readonly DesignGlyph LibraryTile = new(name: "libraryTile", size: 32, weight: 400);
+    public static readonly DesignGlyph LibraryRow = new(name: "libraryRow", size: 16, weight: 400);
+
     public static IReadOnlyList<DesignGlyph> All { get; } = [
         Toolbar, Row, Menu, Badge, CompactControl, MenuAccessory, RowClose, TabStatusMark,
         PaletteSearch, PaletteResult, PaletteIntent, PaletteFavicon, AddressSecurity,
-        RecentTabPlaceholder, RecentTabFavicon, RecentTabSpace, FailureStatus, DownloadFlight
+        RecentTabPlaceholder, RecentTabFavicon, RecentTabSpace, FailureStatus, DownloadFlight, LibraryTile, LibraryRow
     ];
 
     #endregion

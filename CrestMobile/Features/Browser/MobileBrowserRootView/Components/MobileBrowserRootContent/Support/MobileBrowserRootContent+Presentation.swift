@@ -210,8 +210,8 @@ extension MobileBrowserRootContent {
 
     func listSheetContent(_ request: MobileBrowserSidebarSpaceSheet) -> some View {
         MobileLibrarySheet(
-            request: request, browser: browser, pages: pages, spaceAccess: spaceAccess, selectTab: selectTab,
-            openURL: openURL, openSettings: model.openSettings)
+            request: request, browser: browser, pages: pages, spaceAccess: spaceAccess,
+            openSettings: model.openSettings)
     }
 
     /// Site Controls a command opened, as a sheet from the page, or from the
@@ -239,9 +239,6 @@ extension MobileBrowserRootContent {
         guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return }
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         presentedListSheet = MobileBrowserSidebarSpaceSheet(surface: surface, assignment: assignment)
-        if surface == .downloads {
-            _ = pages.downloadCenter.acknowledgeItems(for: assignment.profileID)
-        }
     }
 
     var compactTransition: MobileCompactChromeTransition {

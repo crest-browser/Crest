@@ -21,8 +21,6 @@ struct MobileBrowserSidebarPresentation<Content: View>: View {
                     browser: configuration.browser,
                     pages: configuration.pages,
                     spaceAccess: configuration.spaceAccess,
-                    selectTab: configuration.selectTab,
-                    openURL: configuration.openURL,
                     openSettings: configuration.openSettings
                 )
             }

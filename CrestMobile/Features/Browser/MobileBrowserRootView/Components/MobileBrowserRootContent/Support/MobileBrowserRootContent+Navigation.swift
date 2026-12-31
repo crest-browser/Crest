@@ -27,20 +27,12 @@ extension MobileBrowserRootContent {
     /// Reopens a tab the shown Space closed and shows its page, as the
     /// Archive does.
     func reopenClosedTab(_ tabID: UUID, in space: BrowserSpaceRuntimeAssignment) {
-        BrowserSidebarUtilityCoordinator(
-            browser: browser, pages: pages, spaceAccess: spaceAccess, selectTab: selectTab, openURL: openURL
-        )
-        .actions.restoreArchivedTab(tabID, space)
+        browser.reopenArchivedTab(tabID, matching: space)
     }
 
     func submitAddress() {
         guard model.submitAddress() else { return }
         isAddressEditing = false
-    }
-
-    func openURL(_ url: URL) {
-        closeSideTabs()
-        model.openURL(url)
     }
 
     /// Opens a new tab's palette, which takes the keyboard. A palette that

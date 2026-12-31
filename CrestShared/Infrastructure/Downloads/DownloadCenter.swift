@@ -152,11 +152,6 @@ final class BrowserDownloadCenter: NSObject {
         }
     }
 
-    @discardableResult
-    func acknowledgeItems(for profileID: UUID) -> Int {
-        (try? core.send(AcknowledgeDownloads(profileID: profileID)))?.count ?? 0
-    }
-
     /// Opening or dragging away one file from the Library button acknowledges
     /// that download alone.
     func acknowledge(_ itemID: UUID) {

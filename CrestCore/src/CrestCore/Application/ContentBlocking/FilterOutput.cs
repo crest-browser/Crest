@@ -60,6 +60,7 @@ internal abstract class FilterOutput<TMade>(Lock gate, FilterCopies copies, Filt
     protected Lock Gate => gate;
     protected FilterCopies Copies => copies;
     protected FilterFolder Folder => folder;
+    protected FilterWorkers Workers => workers;
 
     /// What is in force, and the key of the inputs it was made from; null
     /// before anything is.
@@ -88,6 +89,19 @@ internal abstract class FilterOutput<TMade>(Lock gate, FilterCopies copies, Filt
     #endregion
 
     #region Actions - Making
+
+    /// Follow a first local build across replacements, without holding the
+    /// lock its worker needs. Later builds leave the current result usable.
+    protected async Task<TMade?> FirstAsync() {
+        while (true) {
+            Task worker;
+            lock (gate) {
+                if (InForce is not null || Worker is not { IsCompleted: false } pending) return InForce;
+                worker = pending;
+            }
+            await worker.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
 
     /// Makes it again unless what is in force matches the lists: at once from
     /// what an earlier launch stored, or on a worker. A stopped library makes

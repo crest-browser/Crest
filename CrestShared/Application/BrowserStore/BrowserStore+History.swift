@@ -78,19 +78,10 @@ extension BrowserStore {
                 tabID: id))
     }
 
-    @discardableResult
-    func restoreArchivedTab(
-        _ id: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment),
-            selectedSpaceID == assignment.spaceID,
-            space.archive.contains(tabID: id)
-        else { return false }
-        return sendRecords(
-            RestoreArchivedTab(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-                tabID: id))
+    func reopenArchivedTab(_ id: UUID, matching assignment: BrowserSpaceRuntimeAssignment) {
+        let choice = ReopenArchiveChoice(
+            workspaceID: family.workspaceID, spaceID: assignment.spaceID, profileID: assignment.profileID, tabID: id)
+        chooseInWindow(.reopenArchiveChoice(choice))
     }
 
     /// Runs a history, archive or retention intent from this window, and

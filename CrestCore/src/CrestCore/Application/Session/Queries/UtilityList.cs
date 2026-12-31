@@ -13,10 +13,9 @@ namespace CrestCore.Contracts;
     typeof(MenuReplied),
     typeof(WindowChanged),
     typeof(WindowClosed),
-    typeof(SpaceLockChanged),
-    typeof(SpaceSettingsChanged),
+    typeof(SpaceAvailabilityChanged),
+    typeof(SpaceGroupsChanged),
     typeof(SpacesChanged),
-    typeof(WorkspaceChanged),
     typeof(WorkspaceClosed),
     typeof(WorkspaceOpened))]
 public sealed record UtilityList(

@@ -57,14 +57,6 @@ struct BrowserSidebar<Content: View>: View {
     var body: some View {
         content(context)
             .environment(\.browserInteractionCapabilities, capabilities)
-            .onChange(of: utilityPresentation.surface) { _, current in
-                utilityCoordinator.acknowledgeDownloads(ifPresented: current)
-            }
-            .onChange(of: selectedDownloadIDs) {
-                utilityCoordinator.acknowledgeDownloads(
-                    ifPresented: utilityPresentation.surface
-                )
-            }
     }
 
     private var context: BrowserSidebarContext {
@@ -82,10 +74,6 @@ struct BrowserSidebar<Content: View>: View {
             selectSpace: selectSpace,
             dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace
         )
-    }
-
-    private var selectedDownloadIDs: [UUID] {
-        utilityCoordinator.selectedDownloads.map(\.id)
     }
 
     private func dismissUtilityOnBlankSpace() {

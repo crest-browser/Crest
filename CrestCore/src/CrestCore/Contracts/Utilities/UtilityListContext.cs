@@ -12,9 +12,6 @@ internal sealed record UtilityListContext(
 
     internal IReadOnlyList<HistoryEntryState> History => Session.GroupHistory(Space);
 
-    internal IEnumerable<DownloadState> Files =>
-        Downloads.Where(download => download.ProfileId == Space.ProfileId).DistinctBy(download => download.Id);
-
     #endregion
 
     #region Actions - Reading
@@ -27,7 +24,7 @@ internal sealed record UtilityListContext(
             var session = authority.Current;
             var space = session.KnownSpace(spaceId);
             if (authority.IsLocked(space) || session.PendingDeletion(space.Id) is not null) return null;
-            return new(session, space, surface.ReadsDownloads ? app.Downloads.Ledger.LibraryItems : []);
+            return new(session, space, surface.ReadsDownloads ? app.Downloads.Ledger.LibraryItems(space.ProfileId) : []);
         }
     }
 

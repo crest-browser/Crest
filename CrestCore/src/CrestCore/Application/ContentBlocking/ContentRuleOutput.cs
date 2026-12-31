@@ -30,20 +30,7 @@ internal sealed class ContentRuleOutput(Lock gate, FilterCopies copies, FilterFo
     /// device keeps for a switch back.
     private IReadOnlySet<string> previous = new HashSet<string>();
 
-    internal ContentRuleListSet Lists {
-        get {
-            // Wait only for a first local conversion. An update leaves the current rules usable.
-            while (true) {
-                Task worker;
-                lock (Gate) {
-                    if (InForce is { } lists) return lists;
-                    if (Worker is not { IsCompleted: false } pending) return None;
-                    worker = pending;
-                }
-                worker.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
-            }
-        }
-    }
+    internal ContentRuleListSet Lists => FirstAsync().GetAwaiter().GetResult() ?? None;
 
     #endregion
 

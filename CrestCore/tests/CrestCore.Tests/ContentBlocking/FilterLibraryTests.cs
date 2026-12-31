@@ -328,6 +328,18 @@ public sealed partial class FilterLibraryTests {
     }
 
     [Fact]
+    public void TheFirstEngineRequestUsesLocalRulesWithoutWaitingForAnyDownloads() {
+        var library = new Library { CustomFilters = "||local-ads.example^" };
+        try {
+            nint slot = library.Filters.SlotAddress();
+            Assert.True(SlotBlocks(slot, "https://local-ads.example/tag.js", "https://news.example/"));
+            Assert.False(SlotBlocks(slot, "https://news.example/site.js", "https://news.example/"));
+        } finally {
+            library.Filters.Stop();
+        }
+    }
+
+    [Fact]
     public void WorkersThatReadEveryListRunOneAtATime() {
         var gate = new Lock();
         var workers = new FilterWorkers(gate);

@@ -3,14 +3,9 @@ import Foundation
 extension ApplePlatformActionPerformer {
     // MARK: - Actions - Tabs
 
-    func showRestoredTab(_ value: ShowRestoredTab) {
-        guard browser.selectedSpaceID == value.spaceID else { return }
-        selectRestoredTab(value.tabID)
-    }
-
-    func selectRestoredTab(_ tabID: UUID) {
-        browser.selectTab(tabID)
-        pages.select(at: .now)
+    func showSelectedTab(_ value: ShowSelectedTab) {
+        guard browser.selectedSpaceID == value.spaceID, browser.shownTab?.id == value.tabID else { return }
+        presentSelectedTab()
     }
 
     func reloadHostTab(_ value: ReloadHostTab) {
@@ -19,10 +14,10 @@ extension ApplePlatformActionPerformer {
     }
 
     func returnHostTabToSavedAddress(_ value: ReturnHostTabToSavedAddress) {
-        if pages.prepareReturnedTab(value) { presentReturnedTab() }
+        if pages.prepareReturnedTab(value) { presentSelectedTab() }
     }
 
-    func presentReturnedTab() {
+    func presentSelectedTab() {
         pages.select(at: .now)
     }
 

@@ -27,8 +27,19 @@ public sealed class DownloadLedger {
 
     // Library reads titles, phases and ownership. Live controls and progress
     // arrive separately and must not invalidate a window's continuation.
-    private DownloadState[]? libraryItems;
-    internal IReadOnlyList<DownloadState> LibraryItems => libraryItems ??= [.. items];
+    private readonly Dictionary<Guid, DownloadState[]> libraryItems = [];
+
+    #endregion
+
+    #region Actions - Library
+
+    internal IReadOnlyList<DownloadState> LibraryItems(Guid profileId) {
+        if (items.Count == 0) return [];
+        if (libraryItems.TryGetValue(profileId, out var held)) return held;
+        DownloadState[] snapshot = [.. items.Where(item => item.ProfileId == profileId)];
+        if (snapshot.Length > 0) libraryItems[profileId] = snapshot;
+        return snapshot;
+    }
 
     #endregion
 
@@ -45,7 +56,7 @@ public sealed class DownloadLedger {
         var item = new DownloadState(id, profileId, createdAt, filename, null, 0, DownloadTelemetry.Empty,
             DownloadPhase.Preparing, null, null, null, isAcknowledged);
         items.Insert(0, item);
-        libraryItems = null;
+        libraryItems.Remove(profileId);
         return item;
     }
 
@@ -159,16 +170,14 @@ public sealed class DownloadLedger {
 
     #region Actions - Acknowledgement
 
-    /// Opening a profile's downloads acknowledges its records without clearing
-    /// them. Returns the records that were newly acknowledged.
-    public IReadOnlyList<DownloadState> AcknowledgeProfile(Guid profileId) {
-        var acknowledged = new List<DownloadState>();
+    /// The position travels with each acknowledged record so the publisher
+    /// does not have to look it up again.
+    internal IEnumerable<(DownloadState Download, int Position)> AcknowledgeProfile(Guid profileId) {
         for (int index = 0; index < items.Count; index++) {
             if (items[index].ProfileId != profileId || items[index].IsAcknowledged) continue;
             items[index] = items[index] with { IsAcknowledged = true };
-            acknowledged.Add(items[index]);
+            yield return (items[index], index);
         }
-        return acknowledged;
     }
 
     /// Opening or dragging one download's file away acknowledges that record
@@ -191,7 +200,7 @@ public sealed class DownloadLedger {
         if (index < 0) return null;
         var removed = items[index];
         items.RemoveAt(index);
-        libraryItems = null;
+        libraryItems.Remove(removed.ProfileId);
         return removed;
     }
 
@@ -220,11 +229,12 @@ public sealed class DownloadLedger {
 
     internal IReadOnlyList<DownloadState> RemoveWhere(Predicate<DownloadState> predicate) {
         List<DownloadState> removed = [];
-        if (items.RemoveAll(item => {
+        items.RemoveAll(item => {
             if (!predicate(item)) return false;
+            libraryItems.Remove(item.ProfileId);
             removed.Add(item);
             return true;
-        }) > 0) libraryItems = null;
+        });
         return removed;
     }
 
@@ -251,7 +261,7 @@ public sealed class DownloadLedger {
         var previous = items[index];
         var next = items[index] = transition(previous);
         if (previous.Phase != next.Phase || previous.Filename != next.Filename || previous.SourceHost != next.SourceHost ||
-            previous.Failure != next.Failure || previous.Message != next.Message) libraryItems = null;
+            previous.Failure != next.Failure || previous.Message != next.Message) libraryItems.Remove(previous.ProfileId);
         return next;
     }
 

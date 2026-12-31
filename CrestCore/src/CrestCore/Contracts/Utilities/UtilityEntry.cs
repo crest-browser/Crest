@@ -115,7 +115,7 @@ internal sealed class UtilityEntry {
     }
 
     internal static void CollectDownloads(UtilityListContext context, string text, List<UtilityEntry> entries) {
-        foreach (var download in context.Files) {
+        foreach (var download in context.Downloads) {
             var status = DownloadRowPresentation.SearchedStatusOf(download);
             if (!Matches(text, download.Filename, status, download.SourceHost)) continue;
             var row = new DownloadUtilityRow(download.Id, download.CreatedAt, download.Phase == DownloadPhase.Downloading);

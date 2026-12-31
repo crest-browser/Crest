@@ -67,11 +67,13 @@ public sealed class AnswerRefreshTests {
             new SetFilterList(FilterList.EasyListItaly, true), new SetCustomFilters("||news.example^$removeparam=id"),
             new SetSiteContentBlocking(space, origin, false));
 
+        var visit = device.Send(new ShowWindowLibrary(window, space, profile, UtilitySurface.Downloads))
+            .OfType<LibraryDraftChanged>().Single().Draft.Visit;
         var download = Guid.NewGuid();
         Send(new BeginDownload(download, profile, "Notes.txt", device.Clock.Now, IsAcknowledged: false),
             new SetDownloadDestination(download, Path.Combine(Path.GetTempPath(), "Notes.txt"), "Notes.txt"),
             new RecordDownloadTransfer(download, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4),
-            new AcknowledgeDownloads(profile), new CancelDownload(download, "Canceled."), new RemoveDownload(download));
+            new AcknowledgeDownloads(visit), new CancelDownload(download, "Canceled."), new RemoveDownload(download));
 
         var (second, folder) = (Guid.NewGuid(), Guid.NewGuid());
         Send(new TogglePin(workspace, space, tab), new TogglePin(workspace, space, tab), Opening(second, "https://essays.example/", shows: false), new RenameTab(workspace, space, second, "Elsewhere"),

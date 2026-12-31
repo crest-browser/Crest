@@ -220,7 +220,7 @@ public static unsafe partial class Exports {
     /// The address of the app's content filter slot, for an engine binding that
     /// checks each request itself with `crest_content_filter_slot_check`, which
     /// the core's library exports beside this. The first call compiles the
-    /// filter on a worker; until it is in force the slot allows every request.
+    /// filter on a worker. A request check waits for that first local build.
     [UnmanagedCallersOnly(EntryPoint = "crest_app_content_filter_slot", CallConvs = [typeof(CallConvCdecl)])]
     public static int AppContentFilterSlot(ulong app, nint* slot) {
         if (slot == null) return CoreStatus.InvalidArgument;

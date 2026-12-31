@@ -125,17 +125,17 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     }
 
     /** The Space the window shows. */
-    public get space(): SpaceState | null {
-        this.session.coreVersion;
-        const state = this.session.core.state;
-        const shownSpaceId = state.windows.get(this.session.windowId)?.shownSpaceId;
-        return shownSpaceId ? (state.workspaces.get(this.session.workspaceId)?.spaces.get(shownSpaceId) ?? null) : null;
-    }
+    public readonly space = $derived.by(() => {
+        const state = this.session.state;
+        const id = state.windows.get(this.session.windowId)?.shownSpaceId;
+        return id ? (state.workspaces.get(this.session.workspaceId)?.spaces.get(id) ?? null) : null;
+    });
+
+    private readonly profileId = $derived(this.space?.profileId);
 
     /** The shown Space's downloads badge, once the core has answered for its profile. */
     public get badge(): DownloadBadgeState | null {
-        const profileId = this.space?.profileId;
-        return this.downloadBadge.answeredQuestion?.profileId === profileId ? this.downloadBadge.current : null;
+        return this.downloadBadge.answeredQuestion?.profileId === this.profileId ? this.downloadBadge.current : null;
     }
 
     /** The colour the badge and the download ring wear: the first of the shown Space's Background, as the core draws it. */
@@ -445,8 +445,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     // #region Actions - Window
 
     private badgeQuestion(): DownloadBadge | null {
-        const space = this.space;
-        return space ? DownloadBadge({ profileId: space.profileId }) : null;
+        return this.profileId ? DownloadBadge({ profileId: this.profileId }) : null;
     }
 
     /** A click on the page puts the Library away, as the Mac's web content interaction does. */

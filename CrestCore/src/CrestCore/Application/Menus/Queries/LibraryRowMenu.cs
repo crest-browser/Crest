@@ -10,16 +10,8 @@ public sealed record LibraryRowMenu(LibraryVisit Visit, Guid RowId, bool IsArchi
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (Visit.Current(app.Device) is not { } view) return new([]);
-        var draft = view.Draft;
-        if (MenuSpace.Shown(app, view.WorkspaceId, Visit.WindowId, draft.SpaceId, draft.ProfileId) is not { } scope) return new([]);
-        UtilityEntry? entry;
-        lock (app.Device.Gate) {
-            if (view.Library.Current?.Visit != Visit) return new([]);
-            entry = view.Library.Pages?.Entries.Find(item =>
-                item.Id == RowId && item.DownloadPhase is null && (item.History is null) == IsArchive);
-        }
-        if (entry is null) return new([]);
+        if (new LibraryPageChoice(Visit, RowId, IsArchive).Current(app) is not { } page) return new([]);
+        var (scope, draft, entry) = page;
         var paired = IsArchive ? (ArchiveUtilityRow)entry.Row : null;
         var archive = paired is null ? null : scope.Space.ArchivedTabs.FirstOrDefault(item => item.Tab.Id == RowId);
         IReadOnlyList<LibraryRecord> records = paired?.Visits ?? [new(entry.Id, entry.Date)];
@@ -28,7 +20,7 @@ public sealed record LibraryRowMenu(LibraryVisit Visit, Guid RowId, bool IsArchi
         var menu = new MenuBuilder();
         if (archive is not null && SyncedTabRestore.Of(archive, SyncedTabRestore.Counts(scope.Space)) is { } restore) {
             menu.Add(new MenuActionRow(MenuLabel.RestoreSyncedTabs.Counting(restore.Count), new SymbolMenuIcon("arrow.uturn.backward"),
-                new RestoreSyncedRow(view.WorkspaceId, draft.SpaceId, restore)));
+                new RestoreSyncedRow(scope.WorkspaceId, draft.SpaceId, restore)));
         }
         if ((history?.Url ?? archive?.Tab.Url) is { } url) menu.Add(FilterLibraryWebsite.Rows(scope, draft.Surface, new WebAddress(url).Host));
         menu.Separator();

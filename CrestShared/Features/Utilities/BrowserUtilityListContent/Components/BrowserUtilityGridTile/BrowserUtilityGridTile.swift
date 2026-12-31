@@ -4,63 +4,27 @@ import SwiftUI
 /// download, each opening as its row does. A finished file shows itself and
 /// drags out to wherever it is dropped.
 struct BrowserUtilityGridTile: View {
-    // MARK: - Static Variables
-
-    private static let pageIconSize: CGFloat = 32
-
     // MARK: - Variables
 
     let item: BrowserUtilityListItem
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    @Environment(\.libraryRowActions) private var library
     @Environment(\.libraryDownloadSource) private var downloads
     @Environment(\.browserFavicons) private var favicons
 
     var body: some View {
         switch item {
         case .archive(let row):
-            let archived = row.archivedTab
-            Button {
-                actions.restoreArchivedTab(archived.tab.id, assignment)
-            } label: {
-                BrowserUtilityGridTileLabel(
-                    title: archived.tab.shownTitle,
-                    subtitle: Text(verbatim: row.tileSubtitle)
-                ) {
-                    favicon(of: archived.tab, size: Self.pageIconSize)
-                        .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
-                } badge: {
-                    favicon(of: archived.tab, size: TabFaviconMetrics.defaultSize)
-                }
-            }
-            .buttonStyle(Self.tileStyle)
-            .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
-            .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
-            .modifier(BrowserLibraryRowMenu(item: item))
-
+            page(
+                title: row.archivedTab.tab.shownTitle, subtitle: row.tileSubtitle,
+                favicon: BrowserTabFaviconSubject(tab: row.archivedTab.tab, image: favicons?.icon(of: row.id)),
+                label: row.accessibilityLabel, id: BrowserTabAccessibilityID.archivedRow(row.id))
         case .history(let row):
-            Button {
-                actions.openHistoryEntry(row.url, assignment)
-            } label: {
-                BrowserUtilityGridTileLabel(
-                    title: row.title,
-                    subtitle: Text(verbatim: row.tileSubtitle)
-                ) {
-                    TabFaviconView(
-                        subject: BrowserTabFaviconSubject(visit: row), profileID: assignment.profileID,
-                        size: Self.pageIconSize
-                    )
-                    .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
-                } badge: {
-                    TabFaviconView(subject: BrowserTabFaviconSubject(visit: row), profileID: assignment.profileID)
-                }
-            }
-            .buttonStyle(Self.tileStyle)
-            .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
-            .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(row.id))
-            .modifier(BrowserLibraryRowMenu(item: item))
-
+            page(
+                title: row.title, subtitle: row.tileSubtitle, favicon: BrowserTabFaviconSubject(visit: row),
+                label: row.accessibilityLabel, id: BrowserUtilityAccessibilityID.historyRow(row.id))
         case .download(let entry):
             if let row = downloads?.downloadRow(entry.id) {
                 BrowserUtilityDownloadTile(item: item, row: row, assignment: assignment, actions: actions)
@@ -77,12 +41,23 @@ struct BrowserUtilityGridTile: View {
 
     // MARK: - Actions - Drawing
 
-    private func favicon(of tab: TabState, size: CGFloat) -> some View {
-        TabFaviconView(
-            subject: BrowserTabFaviconSubject(tab: tab, image: favicons?.icon(of: tab.id)),
-            profileID: assignment.profileID,
-            size: size
-        )
+    private func page(
+        title: String, subtitle: String, favicon: BrowserTabFaviconSubject, label: String, id: String
+    ) -> some View {
+        Button {
+            library?.open(item, then: actions.didOpenPage)
+        } label: {
+            BrowserUtilityGridTileLabel(title: title, subtitle: Text(verbatim: subtitle)) {
+                TabFaviconView(subject: favicon, profileID: assignment.profileID, size: DesignGlyph.libraryTile.size)
+                    .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
+            } badge: {
+                TabFaviconView(subject: favicon, profileID: assignment.profileID)
+            }
+        }
+        .buttonStyle(Self.tileStyle)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityIdentifier(id)
+        .modifier(BrowserLibraryRowMenu(item: item))
     }
 }
 

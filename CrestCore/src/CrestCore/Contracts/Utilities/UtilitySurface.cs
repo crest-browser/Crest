@@ -50,7 +50,7 @@ public sealed class UtilitySurface {
         filterLabel: "Filter Downloads",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Status, LibraryField.FileType],
         collect: UtilityEntry.CollectDownloads,
-        websites: context => context.Files.Select(download => download.SourceHost));
+        websites: context => context.Downloads.Select(download => download.SourceHost));
 
     /// Everything the Space keeps on one timeline: its archive, its history
     /// and its downloads. A page closed into the archive is listed once, as

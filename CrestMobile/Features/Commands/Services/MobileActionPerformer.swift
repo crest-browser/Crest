@@ -146,10 +146,6 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Library
 
-    func selectRestoredTab(_ tabID: UUID) {
-        content?.selectTab(tabID)
-    }
-
     func openDownload(_ id: UUID, in destination: DownloadDestination) {
         pages.openDownload(id, in: destination)
     }
@@ -160,8 +156,9 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.model.activateSelectedTab()
     }
 
-    func presentReturnedTab() {
+    func presentSelectedTab() {
         guard let content else { return }
+        content.windowAnchor?.putKeyboardAway()
         content.showSelectedTab()
         presentedItself = true
     }

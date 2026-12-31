@@ -427,6 +427,28 @@ public sealed class UtilityListTests {
 
     /// The badge counts a profile's downloads and those of them still unseen.
     [Fact]
+    public void OpeningALibraryPageRequiresTheCurrentVisitAndSelectsItsTab() {
+        var closed = Archived("Closed", "https://closed.example/", Now, ArchiveReason.Closed);
+        var visit = Visit("history", Now);
+        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [closed], [visit]);
+        using var disposal = app;
+        var list = Present(app, workspace, space, UtilitySurface.Library, "", []);
+        var context = new CommandContext(list.WindowId, PageId: null, InterfaceLayoutDirection.LeftToRight);
+        var query = new UtilityList(workspace, space, UtilitySurface.Library, Now, LocalMidnight, LocalMidnight.AddDays(1), 0, list);
+        app.Query(query);
+        var open = new ChooseMenuEntry(new LibraryPageChoice(list, visit.Id, IsArchive: false), context);
+        var selected = Assert.Single(app.Send(open).OfType<PlatformActionRequested>().Select(item => item.Action).OfType<ShowSelectedTab>());
+        var current = app.Device.Workspace(workspace);
+        Assert.Equal(visit.Url, current.Current.KnownSpace(space).Tabs.Single(tab => tab.Id == selected.TabId).Url);
+        var next = app.Send(new SearchWindowLibrary(list.WindowId, list.ViewId, "closed")).OfType<LibraryDraftChanged>().Single().Draft.Visit;
+        Assert.Empty(app.Send(open));
+        app.Query(query with { Visit = next });
+        var restore = new ChooseMenuEntry(new LibraryPageChoice(next, closed.Tab.Id, IsArchive: true), context);
+        Assert.Contains(app.Send(restore).OfType<PlatformActionRequested>(), item => item.Action == new ShowSelectedTab(space, closed.Tab.Id));
+        Assert.Empty(current.Current.KnownSpace(space).ArchivedTabs);
+    }
+
+    [Fact]
     public void TheDownloadsBadgeCountsItsProfilesDownloads() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
         var opened = app.Send(new OpenWorkspace(WorkspaceKind.Practice, null)).OfType<WorkspaceOpened>().Single();
@@ -438,6 +460,18 @@ public sealed class UtilityListTests {
         var badge = app.Query(new DownloadBadge(profileId));
 
         Assert.Equal((2, 1), (badge.TotalCount, badge.NewCount));
+
+        var space = opened.Session.Spaces[0].Id;
+        var visit = Present(app, opened.WorkspaceId, space, UtilitySurface.Downloads, "", []);
+        var history = app.Send(new ShowWindowLibrary(visit.WindowId, space, profileId, UtilitySurface.History))
+            .OfType<LibraryDraftChanged>().Single().Draft.Visit;
+        Assert.Empty(app.Send(new AcknowledgeDownloads(visit)));
+        Assert.Empty(app.Send(new AcknowledgeDownloads(history)));
+        var current = app.Send(new ShowWindowLibrary(visit.WindowId, space, profileId, UtilitySurface.Library))
+            .OfType<LibraryDraftChanged>().Single().Draft.Visit;
+        var row = Assert.Single(app.Send(new AcknowledgeDownloads(current)).OfType<DownloadUpdated>());
+        Assert.Equal((1, profileId, true, false), (row.Position, row.Row.Download.ProfileId, row.Row.Download.IsAcknowledged, row.RefreshesLibrary));
+        Assert.Equal(0, app.Query(new DownloadBadge(profileId)).NewCount);
     }
 
     #endregion

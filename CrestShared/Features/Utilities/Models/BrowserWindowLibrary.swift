@@ -39,6 +39,12 @@ final class BrowserWindowLibrary {
         _ = try? core.send(CloseWindowLibrary(windowID: windowID, viewID: id))
     }
 
+    /// An outgoing sheet cannot acknowledge arrivals for its replacement.
+    fileprivate func acknowledgeDownloads(in id: UUID) {
+        guard let visit = active?.visit, visit.viewID == id else { return }
+        _ = try? core.send(AcknowledgeDownloads(visit: visit))
+    }
+
     // MARK: - Actions - Editing
 
     func search(for surface: UtilitySurface?, in space: SpaceModel?) -> Binding<String> {
@@ -83,13 +89,19 @@ struct BrowserLibraryPresenter: ViewModifier {
         let space: BrowserSpaceRuntimeAssignment?
     }
 
+    private struct VisibleDownloads: Equatable {
+        let viewID: UUID
+        let revision: UInt64
+    }
+
     private let library: BrowserWindowLibrary
+    private let downloadRevision: UInt64?
     private let request: ViewRequest
     @State private var viewID: UUID?
 
     init(
         browser: BrowserStore, surface: UtilitySurface?, spaceAccess: BrowserSpaceAccessController,
-        requiring owner: BrowserSpaceRuntimeAssignment? = nil
+        requiring owner: BrowserSpaceRuntimeAssignment? = nil, showsPane: Bool = true
     ) {
         library = browser.library
         let assignment = browser.shownSpace.flatMap { space -> BrowserSpaceRuntimeAssignment? in
@@ -97,6 +109,16 @@ struct BrowserLibraryPresenter: ViewModifier {
             return BrowserSpaceRuntimeAssignment(space: space)
         }
         request = ViewRequest(surface: surface, space: owner == nil || owner == assignment ? assignment : nil)
+        if showsPane, surface?.readsDownloads == true, let space = request.space {
+            downloadRevision = browser.core.state.downloadListRevisions[space.profileID] ?? 0
+        } else {
+            downloadRevision = nil
+        }
+    }
+
+    private var downloads: VisibleDownloads? {
+        guard let viewID, let downloadRevision else { return nil }
+        return VisibleDownloads(viewID: viewID, revision: downloadRevision)
     }
 
     func body(content: Content) -> some View {
@@ -108,6 +130,9 @@ struct BrowserLibraryPresenter: ViewModifier {
                     library.dismiss(viewID)
                     viewID = nil
                 }
+            }
+            .onChange(of: downloads) { _, shown in
+                if let shown { library.acknowledgeDownloads(in: shown.viewID) }
             }
             .onDisappear { library.dismiss(viewID) }
     }

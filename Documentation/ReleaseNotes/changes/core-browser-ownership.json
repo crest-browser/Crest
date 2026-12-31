@@ -202,6 +202,28 @@
       "id": "shared-new-tab-palette",
       "category": "internal",
       "message": "The core routes New Tab and identifies commands that need a snapshot of the open tabs."
+    },
+    {
+      "id": "chromium-first-request-protection",
+      "category": "fixed",
+      "message": "Chromium checks the first page’s scripts and other resources against your local blocking rules as soon as they’re ready.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "mac-open-current-space",
+      "category": "improved",
+      "message": "Windows open faster and use less memory when you have multiple Spaces.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "library-active-profile-refresh",
+      "category": "improved",
+      "message": "The Library stays responsive with many downloads, even while files finish in another profile."
+    },
+    {
+      "id": "shared-library-page-actions",
+      "category": "internal",
+      "message": "Share History and Archive actions between rows and tiles, scoped to the active Library view."
     }
   ]
 }

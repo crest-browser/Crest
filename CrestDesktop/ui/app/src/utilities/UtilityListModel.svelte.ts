@@ -6,6 +6,7 @@ import {
     type ArchiveUtilityRow,
     type HistoryUtilityRow,
     type LibraryLayout,
+    LibraryPageChoice,
     LibraryRowMenu,
     type LibraryVisit,
     type SpaceState,
@@ -23,7 +24,6 @@ import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter, MenuChoiceScope } from "../shell/ContextMenu/CoreMenuPresenter";
-import { LibraryTileView } from "./Library/LibraryTileView";
 import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
 import { UtilityRowView } from "./UtilityRowView";
@@ -56,7 +56,7 @@ export class UtilityListModel {
     public readonly rows: UtilityRowView;
 
     /** The components that draw the list's rows as tiles. */
-    public readonly tiles: LibraryTileView;
+    public readonly tiles: UtilityRowView;
     private readonly session: Session;
     private readonly presentation: UtilityPresentation;
     private readonly space: SpaceState;
@@ -158,7 +158,7 @@ export class UtilityListModel {
         this.opened = presentation.surface ?? UtilitySurface.archive;
         this.shownRank = this.opened.libraryViewRank;
         this.rows = new UtilityRowView(this, session, space, downloads, menus);
-        this.tiles = new LibraryTileView(this, session, space, downloads, menus);
+        this.tiles = new UtilityRowView(this, session, space, downloads, menus, true);
         this.answers = new UtilityAnswerView(this);
         this.preview = new CoreAnswer<UtilityList>(session, () => this.question(), null, presentation.refreshScope);
         $effect(() => () => {
@@ -172,15 +172,20 @@ export class UtilityListModel {
     // #region Actions - Presentation
 
     /** The core resolves each action for the active Space and list. */
+    private page(row: ArchiveUtilityRow | HistoryUtilityRow): Omit<LibraryPageChoice, "$kind"> | null {
+        const visit = this.visit;
+        return visit && { visit, rowId: row.id, isArchive: "archivedTab" in row };
+    }
+
+    public openPage(row: ArchiveUtilityRow | HistoryUtilityRow): void {
+        const page = this.page(row);
+        if (page) this.menus.choose(LibraryPageChoice(page));
+    }
+
     public pageMenu(event: MouseEvent, row: ArchiveUtilityRow | HistoryUtilityRow): void {
         event.preventDefault();
-        const visit = this.visit;
-        if (visit)
-            this.menus.openAt(
-                event,
-                LibraryRowMenu({ visit, rowId: row.id, isArchive: "archivedTab" in row }),
-                this.menuScope,
-            );
+        const page = this.page(row);
+        if (page) this.menus.openAt(event, LibraryRowMenu(page), this.menuScope);
     }
 
     /**
@@ -260,11 +265,8 @@ export class UtilityListModel {
     }
 
     private acknowledgeDownloads(): void {
-        if (!this.unacknowledged) return;
-        // A refused acknowledgement changes nothing: the downloads moved on meanwhile.
-        untrack(() =>
-            this.session.core.send(AcknowledgeDownloads({ profileId: this.space.profileId })).catch(() => {}),
-        );
+        const visit = this.unacknowledged && this.visit;
+        if (visit) untrack(() => this.session.core.send(AcknowledgeDownloads({ visit })).catch(() => {}));
     }
 
     // #endregion

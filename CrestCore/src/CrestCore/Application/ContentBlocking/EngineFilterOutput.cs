@@ -19,12 +19,19 @@ internal sealed class EngineFilterOutput(Lock gate, FilterCopies copies, FilterF
     internal nint SlotAddress() {
         lock (Gate) {
             if (slot is null) {
-                slot = new ContentFilterSlot();
-                // The filter compiled before an engine asked goes in at once.
-                slot.Install(InForce);
+                slot = new ContentFilterSlot(waitsForFirstInstall: true);
+                if (InForce is not null) slot.Install(InForce);
+                else Workers.Add(ReleaseOnFailure(slot));
             }
             return slot.Address;
         }
+    }
+
+    /// A successful build installs under the lock. On failure or shutdown,
+    /// release waiting checks with the ordinary empty-slot behavior.
+    private async Task ReleaseOnFailure(ContentFilterSlot waiting) {
+        if (await FirstAsync().ConfigureAwait(false) is null)
+            lock (Gate) waiting.Install(InForce);
     }
 
     #endregion

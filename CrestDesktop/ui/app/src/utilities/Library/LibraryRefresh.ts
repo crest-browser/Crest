@@ -8,6 +8,9 @@ import {
     type LibraryFilterOptions,
     type LibraryVisit,
     type MenuReplied,
+    type SpaceAvailabilityChanged,
+    type SpaceGroupsChanged,
+    type SpacesChanged,
     type UtilityList,
     type WindowChanged,
     type WindowClosed,
@@ -39,6 +42,23 @@ export class LibraryRefresh extends ChangeResponder<LibraryQuestion, boolean | n
         return !("field" in question) || question.field.suggestsHosts;
     }
 
+    public override spaceAvailabilityChanged(change: SpaceAvailabilityChanged, question: LibraryQuestion): boolean {
+        return change.workspaceId === question.workspaceId && change.spaceId === question.spaceId;
+    }
+
+    public override spaceGroupsChanged(change: SpaceGroupsChanged, question: LibraryQuestion): boolean {
+        return change.workspaceId === question.workspaceId && question.surface.readsHistory && this.readsRows(question);
+    }
+
+    public override spacesChanged(change: SpacesChanged, question: LibraryQuestion): boolean {
+        return (
+            change.workspaceId === question.workspaceId &&
+            (change.removed.includes(question.spaceId) ||
+                change.added.some((space) => space.id === question.spaceId || this.readsHistory(question, space.id)) ||
+                change.memberships.some((member) => member.spaceId === question.spaceId))
+        );
+    }
+
     public override archiveChanged(change: ArchiveChanged, question: LibraryQuestion): boolean {
         return (
             question.surface.readsArchive &&
@@ -49,13 +69,15 @@ export class LibraryRefresh extends ChangeResponder<LibraryQuestion, boolean | n
     }
 
     public override historyChanged(change: HistoryChanged, question: LibraryQuestion): boolean {
+        return change.workspaceId === question.workspaceId && this.readsHistory(question, change.spaceId);
+    }
+
+    private readsHistory(question: LibraryQuestion, source: string): boolean {
+        if (!question.surface.readsHistory || !this.readsRows(question)) return false;
         const { workspaceId, spaceId } = question;
-        if (!question.surface.readsHistory || !this.readsRows(question) || change.workspaceId !== workspaceId)
-            return false;
         return (
-            change.spaceId === spaceId ||
-            (this.state.spaceGroup(workspaceId, spaceId)?.members.some((member) => member.spaceId === change.spaceId) ??
-                false)
+            source === spaceId ||
+            (this.state.spaceGroup(workspaceId, spaceId)?.members.some((member) => member.spaceId === source) ?? false)
         );
     }
 

@@ -268,8 +268,8 @@ export class WindowActionPerformer extends WindowPageActions implements Platform
         void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
     }
 
-    /** RestoreSyncedTabs shows the tab and the core opens its page on this platform. */
-    public showRestoredTab(action: Actions.ShowRestoredTab): void {
+    /** The core loads the selected tab on this platform. */
+    public showSelectedTab(action: Actions.ShowSelectedTab): void {
         this.neverOffered(action);
     }
 

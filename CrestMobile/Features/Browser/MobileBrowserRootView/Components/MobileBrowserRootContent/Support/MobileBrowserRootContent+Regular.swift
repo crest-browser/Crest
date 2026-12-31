@@ -46,7 +46,6 @@ extension MobileBrowserRootContent {
                 selectTab: selectTab,
                 presentSettings: model.openSettings,
                 submitAddress: submitAddress,
-                openURL: openURL,
                 openNewTab: beginNewTab,
                 showsBottomSpaceSwitcher: true,
                 compactPageIsFullyPresented: false,

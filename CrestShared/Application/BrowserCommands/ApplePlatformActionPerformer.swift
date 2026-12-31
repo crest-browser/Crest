@@ -20,8 +20,7 @@ protocol ApplePlatformActionPerformer: AnyObject, PlatformActionPerformer {
     func beginPrivateBrowsing()
     func openPrivately(_ url: URL)
     func focusUtilitySearch() -> Bool
-    func presentReturnedTab()
-    func selectRestoredTab(_ tabID: UUID)
+    func presentSelectedTab()
     func reloadShownTab()
     func presentSiteControls(_ destination: SiteControlsPage?, for page: BrowserPlatformPage)
     func chooseLocalDocuments(in assignment: BrowserSpaceRuntimeAssignment, format: BrowserPageArchiveFormat)

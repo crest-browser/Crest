@@ -233,9 +233,8 @@ public sealed record CloseSidebarSelection() : PlatformAction;
 /// collapsed folder brings the folder's row.
 public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
-/// Asks a host that loads its own tabs to show the tab a menu restored.
-/// Where the core loads shown pages, the restore already does that.
-public sealed record ShowRestoredTab(Guid SpaceId, Guid TabId) : PlatformAction;
+/// Asks a host that loads its own pages to present the tab the core selected.
+public sealed record ShowSelectedTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
 /// Shows a hidden sidebar for a moment after a Space shortcut moved the window
 /// to `SpaceId`, where the person's appearance settings ask for it.

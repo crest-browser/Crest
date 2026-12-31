@@ -1,8 +1,8 @@
 import Foundation
 
 struct BrowserUtilityListActions {
+    var didOpenPage: (() -> Void)?
     var restoreArchivedTab: (UUID, BrowserSpaceRuntimeAssignment) -> Void = { _, _ in }
-    var openHistoryEntry: (String, BrowserSpaceRuntimeAssignment) -> Void = { _, _ in }
     var openDownload: (UUID, DownloadDestination, BrowserSpaceRuntimeAssignment) -> Void = { _, _, _ in }
     var performDownloadAction: (UUID, DownloadRowAction, BrowserSpaceRuntimeAssignment) -> Void = { _, _, _ in }
 }

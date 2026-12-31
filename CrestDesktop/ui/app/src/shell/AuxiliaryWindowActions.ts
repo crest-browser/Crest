@@ -89,7 +89,7 @@ export abstract class AuxiliaryWindowActions extends WindowPageActions {
 
     public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
-    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
+    public showSelectedTab(_action: Actions.ShowSelectedTab): void {}
 
     public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
 

@@ -135,6 +135,12 @@ internal sealed class CommandTurn {
 
     #region Actions - Platform
 
+    /// The edit selects the tab. Only hosts that load their own pages need a follow-up.
+    internal void SelectTab(SessionIntent edit, Guid spaceId, Guid tabId) {
+        if (TryCommit(edit, announces: true) && !App.Device.Platform.Tabs.ManagesTabPageResidency)
+            Request(new ShowSelectedTab(spaceId, tabId));
+    }
+
     /// Lets the pages of the open tabs `tabIds` go once the Peeks over them
     /// agree, keeping their cards selected, and then has the window do
     /// `afterUnload`. A mixed selection puts away its saved tabs in the same

@@ -5,6 +5,7 @@ struct BrowserUtilityListRow: View {
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    @Environment(\.libraryRowActions) private var library
     @Environment(\.libraryDownloadSource) private var downloads
     @Environment(\.browserFavicons) private var favicons
 
@@ -39,7 +40,6 @@ struct BrowserUtilityListRow: View {
         let trailingStyle: AnyShapeStyle
         let accessibilityLabel: String
         let accessibilityID: String
-        let activate: () -> Void
     }
 
     private var page: Page? {
@@ -53,8 +53,7 @@ struct BrowserUtilityListRow: View {
                 trailingSymbol: row.trailingSymbol,
                 trailingStyle: AnyShapeStyle(.secondary),
                 accessibilityLabel: row.accessibilityLabel,
-                accessibilityID: BrowserTabAccessibilityID.archivedRow(row.id),
-                activate: { actions.restoreArchivedTab(row.id, assignment) })
+                accessibilityID: BrowserTabAccessibilityID.archivedRow(row.id))
         case .history(let row):
             return Page(
                 title: row.title,
@@ -63,15 +62,16 @@ struct BrowserUtilityListRow: View {
                 trailingSymbol: row.trailingSymbol,
                 trailingStyle: AnyShapeStyle(.tertiary),
                 accessibilityLabel: row.accessibilityLabel,
-                accessibilityID: BrowserUtilityAccessibilityID.historyRow(row.id),
-                activate: { actions.openHistoryEntry(row.url, assignment) })
+                accessibilityID: BrowserUtilityAccessibilityID.historyRow(row.id))
         case .download:
             return nil
         }
     }
 
     private func pageRow(for page: Page) -> some View {
-        Button(action: page.activate) {
+        Button {
+            library?.open(item, then: actions.didOpenPage)
+        } label: {
             BrowserUtilityListRowLabel(
                 title: page.title,
                 subtitle: page.subtitle

@@ -205,13 +205,11 @@ internal sealed class FilterLibrary {
     #region Actions - Engine filter
 
     /// The address of the slot an engine that checks each request itself
-    /// checks against with `crest_content_filter_slot_check`. The first ask
-    /// makes it, with the compiled filter in it; the slot lives as long as the
-    /// core.
+    /// checks against with `crest_content_filter_slot_check`. Only request
+    /// checks wait for the first local build, never the attaching host.
     public nint SlotAddress() {
-        nint address = engineFilter.SlotAddress();
         RebuildFilters();
-        return address;
+        return engineFilter.SlotAddress();
     }
 
     /// What a document at `url` hides beyond what its engine blocks: on the

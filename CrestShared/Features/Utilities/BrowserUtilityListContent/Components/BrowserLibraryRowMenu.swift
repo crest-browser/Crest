@@ -10,6 +10,21 @@ struct BrowserLibraryRowActions: Equatable {
     let assignment: BrowserSpaceRuntimeAssignment
     let draft: LibraryDraft
 
+    func page(for item: BrowserUtilityListItem) -> LibraryPageChoice? {
+        switch item {
+        case .archive(let row): LibraryPageChoice(visit: draft.visit, rowID: row.id, isArchive: true)
+        case .history(let row): LibraryPageChoice(visit: draft.visit, rowID: row.id, isArchive: false)
+        case .download: nil
+        }
+    }
+
+    @MainActor func open(_ item: BrowserUtilityListItem, then didOpen: (() -> Void)?) {
+        guard let choice = page(for: item) else { return }
+        let before = browser.shownTab?.id
+        browser.chooseInWindow(.libraryPageChoice(choice))
+        if let didOpen, let selected = browser.shownTab?.id, selected != before { didOpen() }
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.browser === rhs.browser && lhs.assignment == rhs.assignment && lhs.draft.visit == rhs.draft.visit
     }
@@ -37,23 +52,16 @@ struct BrowserLibraryRowMenu: ViewModifier {
     }
 
     @ViewBuilder private func rows(in library: BrowserLibraryRowActions) -> some View {
-        switch item {
-        case .archive(let row):
-            page(row.id, isArchive: true, in: library)
-        case .history(let row):
-            page(row.id, isArchive: false, in: library)
-        case .download(let row):
+        if let page = library.page(for: item) {
+            CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
+                LibraryRowMenu(visit: page.visit, rowID: page.rowID, isArchive: page.isArchive)
+            }
+        } else if case .download(let row) = item {
             CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
                 DownloadRowMenu(
                     workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
                     spaceID: library.assignment.spaceID, downloadID: row.id, surface: library.draft.surface)
             }
-        }
-    }
-
-    private func page(_ id: UUID, isArchive: Bool, in library: BrowserLibraryRowActions) -> some View {
-        CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
-            LibraryRowMenu(visit: library.draft.visit, rowID: id, isArchive: isArchive)
         }
     }
 

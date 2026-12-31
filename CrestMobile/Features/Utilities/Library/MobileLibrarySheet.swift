@@ -12,8 +12,6 @@ struct MobileLibrarySheet: View {
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
     let spaceAccess: BrowserSpaceAccessController
-    let selectTab: (UUID) -> Void
-    let openURL: (URL) -> Void
     /// Opens Settings, which the sheet asks for once it has gone, since one
     /// sheet shows at a time.
     let openSettings: () -> Void
@@ -28,15 +26,12 @@ struct MobileLibrarySheet: View {
 
     init(
         request: MobileBrowserSidebarSpaceSheet, browser: BrowserStore, pages: MobileBrowserPageStore,
-        spaceAccess: BrowserSpaceAccessController, selectTab: @escaping (UUID) -> Void,
-        openURL: @escaping (URL) -> Void, openSettings: @escaping () -> Void
+        spaceAccess: BrowserSpaceAccessController, openSettings: @escaping () -> Void
     ) {
         self.request = request
         self.browser = browser
         self.pages = pages
         self.spaceAccess = spaceAccess
-        self.selectTab = selectTab
-        self.openURL = openURL
         self.openSettings = openSettings
         _surface = State(initialValue: request.surface)
     }
@@ -68,9 +63,6 @@ struct MobileLibrarySheet: View {
                 browser: browser, surface: surface, spaceAccess: spaceAccess, requiring: request.assignment)
         )
         .presentationDetents([.medium, .large])
-        .onChange(of: surface, initial: true) {
-            acknowledgeDownloads()
-        }
         .onDisappear {
             guard opensSettings else { return }
             opensSettings = false
@@ -96,20 +88,12 @@ struct MobileLibrarySheet: View {
         space?.settings.name ?? String(localized: "Space")
     }
 
-    /// The sidebar's own utility actions, which put the sheet away as they
-    /// take the person to a tab.
     private var actions: BrowserUtilityListActions {
-        BrowserSidebarUtilityCoordinator(
-            browser: browser, pages: pages, spaceAccess: spaceAccess,
-            selectTab: {
-                selectTab($0)
-                dismiss()
-            },
-            openURL: {
-                openURL($0)
-                dismiss()
-            }
+        var actions = BrowserSidebarUtilityCoordinator(
+            browser: browser, downloadCenter: pages.downloadCenter, spaceAccess: spaceAccess
         ).actions
+        actions.didOpenPage = dismiss.callAsFunction
+        return actions
     }
 
     // MARK: - Actions - Library
@@ -123,11 +107,5 @@ struct MobileLibrarySheet: View {
     private func open(_ page: BrowserLibraryPage) {
         opensSettings = true
         dismiss()
-    }
-
-    /// A list that shows downloads has shown the ones nobody had seen.
-    private func acknowledgeDownloads() {
-        guard surface.readsDownloads, space != nil else { return }
-        _ = pages.downloadCenter.acknowledgeItems(for: request.assignment.profileID)
     }
 }

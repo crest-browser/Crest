@@ -162,6 +162,9 @@ internal static unsafe partial class ContentFilterLibrary {
     public static partial SlotHandle crest_content_filter_slot_create();
 
     [LibraryImport(Library)]
+    public static partial SlotHandle crest_content_filter_slot_create_pending();
+
+    [LibraryImport(Library)]
     public static partial int crest_content_filter_slot_install(SlotHandle slot, FilterHandle filter);
 
     /// `crest_content_filter_slot_install` with no filter, which empties the slot.

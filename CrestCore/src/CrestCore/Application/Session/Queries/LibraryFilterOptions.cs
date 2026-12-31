@@ -14,8 +14,7 @@ public sealed record LibraryFilterOption(LibraryChip Chip, string Symbol, bool A
 /// of records, and suppresses the typed row when it repeats a suggestion.
 [RefreshedBy(typeof(ArchiveChanged), typeof(DownloadUpdated), typeof(DownloadsRemoved), typeof(HistoryChanged),
     typeof(LibraryDraftChanged), typeof(MenuReplied), typeof(WindowChanged), typeof(WindowClosed),
-    typeof(SpaceLockChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceChanged),
-    typeof(WorkspaceClosed), typeof(WorkspaceOpened))]
+    typeof(SpaceAvailabilityChanged), typeof(SpaceGroupsChanged), typeof(SpacesChanged), typeof(WorkspaceClosed), typeof(WorkspaceOpened))]
 public sealed record LibraryFilterOptions(Guid WorkspaceId, Guid SpaceId, UtilitySurface Surface,
     LibraryField Field, string Text, bool Excluded, LibraryVisit? Visit, int? WebsiteLimit = null)
     : Query<IReadOnlyList<LibraryFilterOption>> {

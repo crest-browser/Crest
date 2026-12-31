@@ -44,6 +44,11 @@ extension BrowserStore {
         choose(.savedAddressChoice(choice), matching: assignment)
     }
 
+    /// A choice that names its own source and needs no tab snapshot or sidebar selection.
+    func chooseInWindow(_ choice: MenuChoice) {
+        choose(choice, in: CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false))
+    }
+
     /// Runs the menu bar's row `choice` where `context` says: in this window,
     /// or where no browser window has the keyboard.
     func choose(_ choice: MenuChoice, in context: CommandContext) {

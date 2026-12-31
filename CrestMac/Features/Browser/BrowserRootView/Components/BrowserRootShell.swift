@@ -137,7 +137,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         .modifier(
             BrowserLibraryPresenter(
                 browser: model.browser, surface: model.chrome.utilityPresentation.surface,
-                spaceAccess: model.spaceAccess)
+                spaceAccess: model.spaceAccess, showsPane: model.showsUtilityPane(in: model.layoutPlan))
         )
         .environment(downloadFeedback)
         .environment(model.extensionTileLift)
