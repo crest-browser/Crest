@@ -622,6 +622,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public syncJournalChanged(): void {}
     public syncRecordsSkipped(): void {}
     public syncStagingFailed(): void {}
+    /** The requesting window takes the tab identity from its own reply. */
+    public nativeTabShown(): void {}
     /** The lift that placed the rows consumes its own receipt. */
     public sidebarLiftPlaced(): void {}
     public tabCopied(): void {}

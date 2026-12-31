@@ -9,7 +9,13 @@ public sealed record SettingsCatalogAnswer(
     IReadOnlyList<SettingsWindowRow> OverWindow,
     IReadOnlyList<SettingsSidebarPage> Trailing,
     IReadOnlyList<SettingsDestination> Offered,
-    IReadOnlyList<SettingsSpaceTab> SpaceTabs);
+    IReadOnlyList<SettingsSpaceTab> SpaceTabs,
+    SettingsDestination Home, SettingsSpaceTab SpaceHome, IReadOnlyList<SettingsPath> Paths);
+
+/// A deep link on this device. A subject held by a Space opens its tab.
+/// A nested page selects its parent's row. An unavailable page returns home.
+public sealed record SettingsPath(SettingsDestination Requested, SettingsDestination Page,
+    SettingsDestination Sidebar, SettingsSpaceTab? SpaceTab);
 
 /// A sidebar page and all the offered pages whose localized words find it.
 public sealed record SettingsSidebarPage(SettingsDestination Destination, IReadOnlyList<SettingsDestination> SearchIn);

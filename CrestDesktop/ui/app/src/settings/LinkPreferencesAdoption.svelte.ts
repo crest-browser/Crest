@@ -11,6 +11,12 @@ import type { Session } from "../Session";
  * rather than show a switch the adoption would then move.
  */
 export class LinkPreferencesAdoption {
+    // #region Static Variables
+
+    private static readonly requests = new WeakMap<Session, Promise<void>>();
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
@@ -34,7 +40,15 @@ export class LinkPreferencesAdoption {
     /** Answers once the core publishes the device's link preferences, adopting them first where it does not yet. */
     public async adopted(): Promise<void> {
         if (this.isAdopted) return;
-        await this.session.core.send(AdoptLinkPreferences({ preferences: null })).catch(() => undefined);
+        const requests = LinkPreferencesAdoption.requests;
+        const pending = requests.get(this.session);
+        if (pending) return pending;
+        const request = this.session.core
+            .sendQuietly(AdoptLinkPreferences({ preferences: null }))
+            .then(() => undefined)
+            .finally(() => requests.delete(this.session));
+        requests.set(this.session, request);
+        await request;
     }
 
     private adopt(): void {

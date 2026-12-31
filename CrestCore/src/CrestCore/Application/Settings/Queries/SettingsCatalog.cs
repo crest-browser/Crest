@@ -26,6 +26,13 @@ public sealed record SettingsCatalog : Query<SettingsCatalogAnswer> {
         var offered = SettingsDestination.All
             .Where(destination => destination.IsOffered(platform, capabilities.Contains, app.HasNativeLoginTestSession))
             .ToArray();
+        var tabs = SettingsSpaceTab.All.Where(tab => tab.IsOffered(platform, capabilities.Contains)).ToArray();
+        var home = SettingsDestination.General;
+        SettingsPath Path(SettingsDestination requested) {
+            var page = offered.Contains(requested) ? requested : home;
+            return new(requested, page, page.Parent ?? page, tabs.FirstOrDefault(tab => tab.Destination == page));
+        }
+
         // A nested page finds its parent only if this device can open it.
         SettingsSidebarPage Page(SettingsDestination page) =>
             new(page, [.. offered.Where(candidate => candidate == page || candidate.Parent == page)]);
@@ -35,7 +42,8 @@ public sealed record SettingsCatalog : Query<SettingsCatalogAnswer> {
             OverWindow: [.. WindowRows.Where(row => row.Command.IsOffered(platform, capabilities.Contains))],
             Trailing: [.. offered.Where(destination => destination.Placement.ListsInTrailing(platform)).Select(Page)],
             Offered: offered,
-            SpaceTabs: [.. SettingsSpaceTab.All.Where(tab => tab.IsOffered(platform, capabilities.Contains))]);
+            SpaceTabs: tabs,
+            Home: home, SpaceHome: SettingsSpaceTab.Appearance, Paths: [.. SettingsDestination.All.Select(Path)]);
     }
 
     #endregion

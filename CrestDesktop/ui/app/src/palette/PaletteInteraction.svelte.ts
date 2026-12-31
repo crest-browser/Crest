@@ -60,7 +60,7 @@ export interface PaletteHost {
     /** Runs a command through the window and reports acceptance. */
     runCommand(command: BrowserCommand): Promise<boolean>;
     /** Requests the Settings page through the window and reports acceptance. */
-    openSettings(destination: SettingsDestination): boolean;
+    openSettings(destination: SettingsDestination): boolean | Promise<boolean>;
     /** Copies a literal answer through the window clipboard. */
     copy(text: string): void;
     /** Commits once at the pager handoff. */
@@ -666,10 +666,14 @@ export class PaletteInteraction implements PaletteMovePerformer {
     }
 
     /** Opens the named Settings page through its presenter. */
-    public paletteSettingsMove(move: PaletteSettingsMove): void {
-        if (this.host.openSettings(move.destination)) {
+    public async paletteSettingsMove(move: PaletteSettingsMove): Promise<void> {
+        this.committing = true;
+        try {
+            if (!(await this.host.openSettings(move.destination))) return;
             this.dismiss();
-            void this.remember(move.remember);
+            await this.remember(move.remember);
+        } finally {
+            this.committing = false;
         }
     }
 

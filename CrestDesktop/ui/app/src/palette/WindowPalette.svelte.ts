@@ -14,7 +14,6 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { SettingsRequests } from "../settings/SettingsRequests.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { HostWindow } from "../shell/HostWindow";
@@ -326,10 +325,8 @@ export class WindowPalette implements PaletteHost {
     }
 
     /** Requests the named page and reports whether the Settings presenter accepted it. */
-    public openSettings(destination: SettingsDestination): boolean {
-        const previous = SettingsRequests.shared.current;
-        this.settings.openPage(destination);
-        return SettingsRequests.shared.current !== previous;
+    public openSettings(destination: SettingsDestination): Promise<boolean> {
+        return this.settings.openPage(destination);
     }
 
     /** Commits a Space selection once at the pager handoff. */

@@ -67,6 +67,9 @@ public sealed class SettingsSpaceTab {
     /// still draws the tab itself.
     private readonly SettingsPageDescription? page;
 
+    /// Whether to prepare a core page before presenting this selection.
+    public bool DescribesPage => page is not null;
+
     #endregion
 
     #region Constructors

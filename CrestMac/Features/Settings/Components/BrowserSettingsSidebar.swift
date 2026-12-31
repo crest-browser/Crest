@@ -18,22 +18,31 @@ struct BrowserSettingsSidebar: View {
 
     private var navigation: BrowserSettingsNavigationState { tabState.navigation }
     private var state: CoreState { browser.core.state }
+    private var selectedRow: BrowserSettingsSidebarItem {
+        guard case .destination(let page) = navigation.selection,
+            let path = state.settingsCatalog?.path(to: page)
+        else { return navigation.selection }
+        return .destination(path.sidebar)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             BrowserSettingsBuildHeader()
             searchField
             ScrollViewReader { reader in
+                let groups = visibleGroups
+                let commands = windowRows
+                let picked = selectedRow
                 List(selection: selection) {
-                    if windowRows.isEmpty, visibleGroups.allSatisfy(\.isEmpty) {
+                    if commands.isEmpty, groups.allSatisfy(\.isEmpty) {
                         Text("No matches").foregroundStyle(.secondary)
                     }
-                    if let first = visibleGroups.first {
-                        destinationSection(first)
+                    if let first = groups.first {
+                        destinationSection(first, picked: picked)
                     }
-                    overWindowSection
-                    ForEach(Array(visibleGroups.dropFirst().enumerated()), id: \.offset) { _, group in
-                        destinationSection(group)
+                    overWindowSection(commands)
+                    ForEach(Array(groups.dropFirst().enumerated()), id: \.offset) { _, group in
+                        destinationSection(group, picked: picked)
                     }
                 }
                 .listStyle(.sidebar)
@@ -43,7 +52,7 @@ struct BrowserSettingsSidebar: View {
                 // palette, and a search gives the picked row back as it ends.
                 // Each letter typed goes back to the first results.
                 .onAppear { followSearch(reader) }
-                .onChange(of: navigation.selection.row) { revealSelection(reader) }
+                .onChange(of: selectedRow) { revealSelection(reader) }
                 .onChange(of: navigation.query) { followSearch(reader) }
             }
         }
@@ -59,7 +68,9 @@ struct BrowserSettingsSidebar: View {
 
     // MARK: - Destinations
 
-    private func destinationSection(_ group: [BrowserSettingsDestination]) -> some View {
+    private func destinationSection(_ group: [BrowserSettingsDestination], picked: BrowserSettingsSidebarItem)
+        -> some View
+    {
         Section {
             ForEach(group) { destination in
                 Label {
@@ -69,7 +80,7 @@ struct BrowserSettingsSidebar: View {
                 }
                 .settingsSidebarRow(
                     .destination(destination),
-                    isSelected: navigation.selection.row == .destination(destination)
+                    isSelected: picked == .destination(destination)
                 )
                 .accessibilityIdentifier("settings-\(destination.name)")
             }
@@ -96,8 +107,7 @@ struct BrowserSettingsSidebar: View {
     }
 
     @ViewBuilder
-    private var overWindowSection: some View {
-        let rows = windowRows
+    private func overWindowSection(_ rows: [SettingsWindowRow]) -> some View {
         if !rows.isEmpty {
             Section {
                 ForEach(rows, id: \.identifier) { row in
@@ -133,7 +143,7 @@ struct BrowserSettingsSidebar: View {
     /// under; clearing the selection is ignored, so a pane is always shown.
     private var selection: Binding<BrowserSettingsSidebarItem?> {
         Binding {
-            navigation.selection.row
+            selectedRow
         } set: { item in
             item?.select(on: tabState) { id in
                 openSpace(id, tab: navigation.matchingSpaceTab(locale: locale, in: state))
@@ -152,7 +162,7 @@ struct BrowserSettingsSidebar: View {
     /// Scrolls the list as far as it takes to show the picked row, if the
     /// list has it.
     private func revealSelection(_ reader: ScrollViewProxy) {
-        guard case .destination(let destination) = navigation.selection.row else { return }
+        guard case .destination(let destination) = selectedRow else { return }
         reader.scrollTo(destination.id)
     }
 }

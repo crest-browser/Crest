@@ -50,14 +50,15 @@ final class BrowserSettingsTabState {
         _ request: any BrowserSettingsRequest,
         spaceID: UUID?,
         searchText: String?,
-        revision: Int
+        revision: Int,
+        catalog: SettingsCatalogAnswer
     ) {
         guard revision > consumedRouteRevision else { return }
         consumedRouteRevision = revision
         if let searchText { navigation.searchText = searchText }
         requestedSection = nil
         pictureInPicturePreviewSpace = nil
-        request.apply(to: self, spaceID: spaceID)
+        request.apply(to: self, spaceID: spaceID, catalog: catalog)
     }
 }
 

@@ -1,7 +1,7 @@
 import {
     type OperatingSystemFeature,
     type SettingsCommit,
-    SettingsDestination,
+    type SettingsDestination,
     SettingsPageContent,
     type SettingsPageContentAnswer,
     SettingsSpaceTab,
@@ -40,29 +40,6 @@ export type SettingsPageQuestion = SettingsPageContent | SettingsSpaceTabContent
  */
 export class SettingsPageModel {
     // #region Static Variables
-
-    /** The pages the core describes; every other page of Settings is still drawn by hand. */
-    private static readonly described: readonly SettingsDestination[] = [
-        SettingsDestination.general,
-        SettingsDestination.tabs,
-        SettingsDestination.links,
-        SettingsDestination.search,
-        SettingsDestination.shortcuts,
-        SettingsDestination.adBlocking,
-        SettingsDestination.advanced,
-        SettingsDestination.featureFlags,
-        SettingsDestination.about,
-        SettingsDestination.lookAndFeel,
-        SettingsDestination.moreCustomization,
-        SettingsDestination.privacy,
-    ];
-
-    /** The tabs of a Space's page the core describes; Appearance is still drawn by hand. */
-    private static readonly describedTabs: readonly SettingsSpaceTab[] = [
-        SettingsSpaceTab.browsing,
-        SettingsSpaceTab.privacy,
-        SettingsSpaceTab.extensions,
-    ];
 
     /** The features an operating system offers only from a version of its own that Windows has: none of them. */
     private static readonly systemFeatures: readonly OperatingSystemFeature[] = [];
@@ -121,16 +98,6 @@ export class SettingsPageModel {
     // #endregion
 
     // #region Actions - Pages
-
-    /** Whether the core describes `destination`'s page, which this object then holds. */
-    public static describes(destination: SettingsDestination): boolean {
-        return SettingsPageModel.described.includes(destination);
-    }
-
-    /** Whether the core describes `tab` of a Space's page, which this object then holds. */
-    public static describesTab(tab: SettingsSpaceTab): boolean {
-        return SettingsPageModel.describedTabs.includes(tab);
-    }
 
     /** Asks the core what `question` asks, as Settings does before it shows the page; the link preferences are adopted. */
     public static async prepare(

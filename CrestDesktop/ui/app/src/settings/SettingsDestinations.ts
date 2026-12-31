@@ -1,6 +1,7 @@
 import {
     SettingsCatalog,
     type SettingsDestination,
+    type SettingsPath,
     type SettingsSpaceTab,
     type SettingsWindowRow,
 } from "@crest/contracts";
@@ -33,6 +34,15 @@ export class SettingsDestinations {
         return this.answer;
     }
 
+    /** The catalog is also the route map for deep links and capability changes. */
+    public get home(): SettingsDestination {
+        return this.held.current.home;
+    }
+
+    public get spaceHome(): SettingsSpaceTab {
+        return this.held.current.spaceHome;
+    }
+
     /** Each Space page's tabs, in tab-bar order. */
     public get spaceTabs(): readonly SettingsSpaceTab[] {
         return this.held.current.spaceTabs;
@@ -54,6 +64,12 @@ export class SettingsDestinations {
     // #endregion
 
     // #region Actions - Sidebar
+
+    public path(page: SettingsDestination): SettingsPath {
+        const path = this.held.current.paths.find((candidate) => candidate.requested === page);
+        if (!path) throw new Error("The Settings catalog is missing a page.");
+        return path;
+    }
 
     /** The sidebar's pages before the Spaces that `search` finds, in the Mac's order. */
     public leading(search: SettingsSearch): readonly SettingsDestination[] {

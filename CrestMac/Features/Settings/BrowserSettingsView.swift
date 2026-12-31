@@ -69,27 +69,47 @@ struct BrowserSettingsView: View {
         .onChange(of: scenePhase) { previousPhase, phase in
             lockPrivateSettings(previousPhase, phase)
         }
-        .onChange(of: spaceSettingsPresentation.revision, initial: true) {
-            _, revision in
-            if let tabAssignment,
-                spaceSettingsPresentation.requestedAssignment
-                    != BrowserSpaceRuntimeAssignment(
-                        spaceID: tabAssignment.spaceID, profileID: tabAssignment.profileID)
+        .onChange(of: browser.core.state.settingsCatalog, initial: true) { _, catalog in
+            guard let catalog else { return }
+            if case .destination(let page) = tabState.navigation.selection,
+                let path = catalog.path(to: page), path.page != page
             {
-                return
+                tabState.navigation.selection = .destination(path.page)
+                tabState.requestedSection = nil
+                tabState.pictureInPicturePreviewSpace = nil
             }
-            tabState.applyExternalRoute(
-                spaceSettingsPresentation.request,
-                spaceID: spaceSettingsPresentation.requestedSpaceID(in: browser),
-                searchText: spaceSettingsPresentation.searchText,
-                revision: revision
-            )
+            let tab = catalog.available(tabState.spaceTab)
+            if tab != tabState.spaceTab { tabState.spaceTab = tab }
+            takeRequest(catalog)
         }
-        .onChange(of: browser.spaceModels.map(\.id)) { _, ids in
-            if case .space(let id) = tabState.navigation.selection, !ids.contains(id) {
-                tabState.navigation.selection = .destination(.general)
-            }
+        .onChange(of: spaceSettingsPresentation.revision) {
+            if let catalog = browser.core.state.settingsCatalog { takeRequest(catalog) }
         }
+        .onChange(of: missingSpaceFallback, initial: true) { _, home in
+            if let home { tabState.navigation.selection = .destination(home) }
+        }
+    }
+
+    private var missingSpaceFallback: SettingsDestination? {
+        guard case .space(let id) = tabState.navigation.selection, browser.spaceModel(id) == nil else { return nil }
+        return browser.core.state.settingsCatalog?.home
+    }
+
+    private func takeRequest(_ catalog: SettingsCatalogAnswer) {
+        if let tabAssignment,
+            spaceSettingsPresentation.requestedAssignment
+                != BrowserSpaceRuntimeAssignment(
+                    spaceID: tabAssignment.spaceID, profileID: tabAssignment.profileID)
+        {
+            return
+        }
+        tabState.applyExternalRoute(
+            spaceSettingsPresentation.request,
+            spaceID: spaceSettingsPresentation.requestedSpaceID(in: browser),
+            searchText: spaceSettingsPresentation.searchText,
+            revision: spaceSettingsPresentation.revision,
+            catalog: catalog
+        )
     }
 
     /// The list of pages beside the one picked.

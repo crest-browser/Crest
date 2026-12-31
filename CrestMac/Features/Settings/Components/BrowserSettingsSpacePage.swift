@@ -121,10 +121,7 @@ struct BrowserSettingsSpacePage: View {
         BrowserSpaceSettingsTab.provided(in: browser.core.state)
     }
 
-    /// The tab shown: the one last chosen, while this device offers it.
-    private var tab: BrowserSpaceSettingsTab {
-        tabs.contains(tabState.spaceTab) ? tabState.spaceTab : .appearance
-    }
+    private var tab: BrowserSpaceSettingsTab { tabState.spaceTab }
 
     private var tabPicker: some View {
         Picker("Page", selection: Binding(get: { tab }, set: { tabState.spaceTab = $0 })) {

@@ -15,8 +15,8 @@ struct BrowserSettingsSpaceRequest: BrowserSettingsRequest {
     // MARK: - Actions - Route
 
     @MainActor
-    func apply(to tabState: BrowserSettingsTabState, spaceID: UUID?) {
+    func apply(to tabState: BrowserSettingsTabState, spaceID: UUID?, catalog: SettingsCatalogAnswer) {
         guard let spaceID = pageSpaceID ?? spaceID else { return }
-        tabState.showSpace(spaceID, tab: tab, intent: intent)
+        tabState.showSpace(spaceID, tab: catalog.available(tab), intent: intent)
     }
 }

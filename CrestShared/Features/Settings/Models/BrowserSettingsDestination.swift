@@ -31,3 +31,14 @@ extension SettingsDestination: Identifiable {
         }
     }
 }
+
+extension SettingsCatalogAnswer {
+    /// The route for the current platform and engine roster.
+    func path(to destination: SettingsDestination) -> SettingsPath? {
+        paths.first { $0.requested == destination }
+    }
+
+    func available(_ tab: SettingsSpaceTab) -> SettingsSpaceTab {
+        spaceTabs.contains(tab) ? tab : spaceHome
+    }
+}

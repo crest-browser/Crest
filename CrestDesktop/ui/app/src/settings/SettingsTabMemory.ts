@@ -1,6 +1,7 @@
-import { SettingsDestination, SettingsSpaceTab, type SpaceState } from "@crest/contracts";
+import type { SpaceState } from "@crest/contracts";
 
 import { residentNativeTabs } from "../native-tabs";
+import type { SettingsDestinations } from "./SettingsDestinations";
 import type { SettingsTabPlace } from "./SettingsNavigation.svelte";
 
 // #region Types
@@ -38,12 +39,12 @@ export class SettingsTabMemory {
     // #region Actions - Retaining tabs
 
     /** Recovers a tab's previous place or starts it on General. */
-    public place(tabId: string): SettingsTabState {
+    public place(tabId: string, catalog: SettingsDestinations): SettingsTabState {
         const previous = this.states.get(tabId);
         if (previous) return previous;
         const state: SettingsTabState = {
-            selection: { kind: "page", destination: SettingsDestination.general },
-            spaceTab: SettingsSpaceTab.appearance,
+            selection: { destination: catalog.home },
+            spaceTab: catalog.spaceHome,
             taken: 0,
             scrolls: new Map(),
         };
@@ -63,11 +64,15 @@ export class SettingsTabMemory {
 
     /** Forgets closed Settings tabs. */
     public forgetClosed(spaces: readonly SpaceState[]): void {
-        const open = new Set(spaces.flatMap((space) => space.tabs.map((tab) => tab.id)));
-        for (const id of this.states.keys()) {
-            if (open.has(id)) continue;
-            this.release(id);
+        if (!this.states.size) return;
+        const missing = new Set(this.states.keys());
+        for (const space of spaces) {
+            for (const tab of space.tabs) {
+                missing.delete(tab.id);
+                if (!missing.size) return;
+            }
         }
+        for (const id of missing) this.release(id);
     }
 
     // #endregion

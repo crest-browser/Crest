@@ -99,7 +99,7 @@ export class SettingsViewModel {
 
     /** The query for the catalog page currently shown. */
     public readonly question: SettingsPageQuestion | null = $derived.by(() =>
-        this.destination && this.destination !== SettingsDestination.passwords
+        this.destination?.describesPage
             ? SettingsPageModel.destinationQuestion(this.source.session, this.destination)
             : null,
     );
@@ -133,8 +133,8 @@ export class SettingsViewModel {
     public constructor(source: SettingsViewSource) {
         this.source = source;
         this.memory = SettingsTabMemory.shared;
-        this.kept = this.memory.place(source.tabId);
         this.destinations = source.session.presentedCatalogs.settings;
+        this.kept = this.memory.place(source.tabId, this.destinations);
         this.navigation = new SettingsNavigation(source.session, source.tabId, this.kept);
         this.credit = new SettingsEngineCredit(navigator);
         $effect(() => this.memory.markResident(this.source.tabId));
@@ -156,7 +156,7 @@ export class SettingsViewModel {
 
     /** Whether the sidebar row represents the current catalog page or its parent. */
     public selectsPage(destination: SettingsDestination): boolean {
-        return this.destination === destination || this.destination?.parent === destination;
+        return this.destination !== null && this.destinations.path(this.destination).sidebar === destination;
     }
 
     /** Scrolls the sidebar to a page's row as it is picked, or as a search that hid it ends. */
@@ -215,7 +215,7 @@ export class SettingsViewModel {
     /** Returns to General when the selected Space closes. */
     private leaveMissingSpace(): void {
         if ("spaceId" in this.navigation.selection && !this.selectedSpace)
-            untrack(() => this.navigation.showPage(SettingsDestination.general));
+            untrack(() => this.navigation.showPage(this.destinations.home));
     }
 
     // #endregion

@@ -84,6 +84,11 @@
       "id": "palette-rank-once",
       "category": "improved",
       "message": "The command palette uses less memory to search tabs and history as you type."
+    },
+    {
+      "id": "settings-native-tabs",
+      "category": "internal",
+      "message": "Resolve Settings destinations, available pages and native tab reuse in the core."
     }
   ]
 }

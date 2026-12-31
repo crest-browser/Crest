@@ -54,6 +54,7 @@ export class SettingsNavigation implements SettingsPageNavigator {
     private shownTab: SettingsSpaceTab;
     private ready = $state(false);
     private asked = 0;
+    private pending: { selection: SettingsSelection; tab: SettingsSpaceTab } | null = null;
 
     /** What the tab shows. */
     public get selection(): SettingsSelection {
@@ -95,8 +96,20 @@ export class SettingsNavigation implements SettingsPageNavigator {
         this.links = new LinkPreferencesAdoption(session);
         this.shown = $state.raw(kept.selection);
         this.shownTab = $state.raw(kept.spaceTab);
-        this.show(kept.selection);
-        $effect(() => this.takeRequest());
+        if (!untrack(() => this.takeRequest())) this.show(kept.selection);
+        // An old view must not overwrite a remounted tab's remembered place.
+        $effect(() => () => {
+            this.asked++;
+        });
+        $effect(() => {
+            this.takeRequest();
+        });
+        $effect(() => {
+            const catalog = session.presentedCatalogs.settings;
+            // Recheck the latest request if the registered engines change during preparation.
+            void catalog.spaceTabs;
+            untrack(() => this.show(this.pending?.selection ?? this.shown, this.pending?.tab ?? this.shownTab));
+        });
     }
 
     // #endregion
@@ -105,17 +118,41 @@ export class SettingsNavigation implements SettingsPageNavigator {
 
     /** Shows `selection` on `tab`, once the core has answered for it where it describes what shows. */
     public show(selection: SettingsSelection, tab: SettingsSpaceTab = this.shownTab): void {
-        void this.reach(selection, tab);
+        const catalog = this.session.presentedCatalogs.settings;
+        if ("destination" in selection) {
+            const page = catalog.path(selection.destination).page;
+            selection = { destination: page };
+        }
+        if (!catalog.spaceTabs.includes(tab)) tab = catalog.spaceHome;
+        if (this.pending && SettingsNavigation.same(this.pending.selection, selection) && this.pending.tab === tab)
+            return;
+        if (this.ready && SettingsNavigation.same(this.shown, selection) && this.shownTab === tab) {
+            if (this.pending) {
+                this.asked++;
+                this.pending = null;
+            }
+            return;
+        }
+        this.pending = { selection, tab };
+        const ticket = ++this.asked;
+        void this.reach(selection, tab, ticket).finally(() => {
+            if (this.asked === ticket) this.pending = null;
+        });
+    }
+
+    private static same(left: SettingsSelection, right: SettingsSelection): boolean {
+        if ("destination" in left) return "destination" in right && left.destination === right.destination;
+        return "spaceId" in right && left.spaceId === right.spaceId;
     }
 
     /** Shows Settings' `destination` page, once the core has answered for it where it describes the page. */
     public showPage(destination: SettingsPageDestination): void {
-        this.show({ kind: "page", destination });
+        this.show({ destination });
     }
 
     /** Shows `tab` of the page of the Space `spaceId`, once what it shows is in. */
     public showSpace(spaceId: string, tab: SettingsSpaceTab): void {
-        this.show({ kind: "space", spaceId }, tab);
+        this.show({ spaceId }, tab);
     }
 
     /** Shows `tab` on a Space's page, now and as the selection moves between Spaces, once what it shows is in. */
@@ -129,14 +166,28 @@ export class SettingsNavigation implements SettingsPageNavigator {
      * such as an answer that cannot be read, was reported where it happened
      * and leaves the page shown as it is.
      */
-    private async reach(selection: SettingsSelection, tab: SettingsSpaceTab): Promise<void> {
-        const ticket = ++this.asked;
-        const [prepared, choices] = await Promise.all([
-            this.prepare(selection, tab).catch(SettingsNavigation.refusedAsNone),
-            this.prepareChoices(selection, tab).catch(SettingsNavigation.refusedAsNone),
-        ]);
-        // A later choice made meanwhile wins, so a slow answer never takes the page back.
+    private async reach(selection: SettingsSelection, tab: SettingsSpaceTab, ticket: number): Promise<void> {
+        const question = this.question(selection, tab);
+        let prepared: PreparedAnswer<SettingsPageQuestion> | null = null;
+        let choices: PreparedAnswer<LookChoices> | null = null;
+        if (question) {
+            await this.links.adopted();
+            if (ticket !== this.asked) return;
+            prepared = await SettingsPageModel.prepare(this.session, question).catch(SettingsNavigation.refusedAsNone);
+        }
+        if ("spaceId" in selection && tab === SettingsSpaceTab.appearance) {
+            const space = this.session.core.state.space(this.session.workspaceId, selection.spaceId);
+            if (space)
+                choices = await PreparedAnswer.ask(
+                    this.session.core,
+                    LookChoices({ look: space.settings.look, step: null }),
+                ).catch(SettingsNavigation.refusedAsNone);
+        }
         if (ticket !== this.asked) return;
+        if ("spaceId" in selection && !this.session.core.state.space(this.session.workspaceId, selection.spaceId)) {
+            this.showPage(this.session.presentedCatalogs.settings.home);
+            return;
+        }
         this.kept.selection = selection;
         this.kept.spaceTab = tab;
         this.shown = selection;
@@ -152,58 +203,25 @@ export class SettingsNavigation implements SettingsPageNavigator {
         throw error;
     }
 
-    /**
-     * The core's answer for `selection`'s page, or for `tab` of a Space's
-     * page, where the core describes it; what is drawn by hand needs none,
-     * and the page shown keeps the answer it has.
-     */
-    private async prepare(
-        selection: SettingsSelection,
-        tab: SettingsSpaceTab,
-    ): Promise<PreparedAnswer<SettingsPageQuestion> | null> {
-        if (selection === this.shown && tab === this.shownTab && this.prepared) return this.prepared;
-        const question = this.question(selection, tab);
-        if (!question) return null;
-        await this.links.adopted();
-        return SettingsPageModel.prepare(this.session, question);
-    }
-
     /** What the core is asked for `selection`'s page, or for `tab` of a Space's page, or null where the core describes neither. */
     private question(selection: SettingsSelection, tab: SettingsSpaceTab): SettingsPageQuestion | null {
         const destination = "destination" in selection ? selection.destination : null;
         if (destination) {
-            return SettingsPageModel.describes(destination)
-                ? SettingsPageModel.destinationQuestion(this.session, destination)
-                : null;
+            return destination.describesPage ? SettingsPageModel.destinationQuestion(this.session, destination) : null;
         }
         const spaceId = "spaceId" in selection ? selection.spaceId : null;
-        if (!spaceId || !SettingsPageModel.describesTab(tab)) return null;
+        if (!spaceId || !tab.describesPage) return null;
         return SettingsPageModel.spaceTabQuestion(this.session, tab, spaceId);
     }
 
-    /** What the core answers for the look of `selection`'s Space where `tab` is its Appearance, which needs it first. */
-    private async prepareChoices(
-        selection: SettingsSelection,
-        tab: SettingsSpaceTab,
-    ): Promise<PreparedAnswer<LookChoices> | null> {
-        const spaceId = "spaceId" in selection ? selection.spaceId : null;
-        if (!spaceId || tab !== SettingsSpaceTab.appearance) return null;
-        const space = this.session.core.state.space(this.session.workspaceId, spaceId);
-        return space
-            ? PreparedAnswer.ask(this.session.core, LookChoices({ look: space.settings.look, step: null }))
-            : null;
-    }
-
     /** Takes a request the window made of this tab, once, as the Mac's tab takes a newer request only. */
-    private takeRequest(): void {
+    private takeRequest(): boolean {
         const asked = SettingsRequests.shared.current;
-        untrack(() => {
-            if (!asked || asked.tabId !== this.tabId || asked.revision <= this.kept.taken) return;
-            this.kept.taken = asked.revision;
-            // A request for a Space's page may name its tab, as Extensions does.
-            const tab = "tab" in asked.destination ? SettingsSpaceTab.named(asked.destination.tab) : undefined;
-            this.show(asked.destination, tab ?? this.shownTab);
-        });
+        if (!asked || asked.tabId !== this.tabId || asked.revision <= this.kept.taken) return false;
+        this.kept.taken = asked.revision;
+        const destination = asked.destination;
+        untrack(() => this.show(destination, "tab" in destination ? destination.tab : undefined));
+        return true;
     }
 
     // #endregion
