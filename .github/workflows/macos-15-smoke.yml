@@ -5,24 +5,54 @@ permissions:
   contents: read
   actions: read
 jobs:
-  probe:
-    name: probe ${{ matrix.version }} ${{ matrix.os }} ${{ matrix.half }}
-    runs-on: blacksmith-6vcpu-macos-${{ matrix.os }}
+  build:
+    name: build ${{ matrix.version }}
+    runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: ["26", "27"]
-        version: [before, reported, after]
-        half: ["start start-spin start-reduce-spin page page-reduce", "settings settings-spin settings-reduce-spin start-reduce settings-reduce"]
-    env:
-      LABEL: ${{ matrix.version }}-${{ matrix.os }}
-      PARTS: ${{ matrix.half }}
-      GH_TOKEN: ${{ github.token }}
+        include:
+          - { version: after2, ref: cad55f75a7b61b42821d76a3bc217199961f66cf }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ matrix.ref }}
           persist-credentials: false
-      - run: gh run download 52982923646 --repo crest-browser/Crest --name app-${{ matrix.version }} --dir "$RUNNER_TEMP/built" && bash .menu-check/probe.sh
-        timeout-minutes: 20
+      - uses: ./.github/actions/prepare-apple-build
+      - run: mise run --skip-tools package:mac-core
+      - name: Build
+        timeout-minutes: 45
+        shell: bash
+        run: |
+          xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Debug \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
+            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ matrix.version }}
+          path: ${{ runner.temp }}/CrestSmoke.zip
+          retention-days: 1
+  tests:
+    name: app tests and style
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: cad55f75a7b61b42821d76a3bc217199961f66cf
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .menu-check
+          persist-credentials: false
+      - run: cp checks/.menu-check/unit.sh "$RUNNER_TEMP/unit.sh" && rm -rf checks
+      - uses: ./.github/actions/prepare-apple-build
+      - run: bash "$RUNNER_TEMP/unit.sh" mac
+        timeout-minutes: 50

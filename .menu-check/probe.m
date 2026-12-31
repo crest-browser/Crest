@@ -53,6 +53,9 @@ __attribute__((constructor)) static void load(void) {
         } else if ([part containsString:@"settings"]) { key(@",", 43, NSEventModifierFlagCommand);
             for (int i = 0; i < 4; i++) { after(3 + i * 5, ^{ type(YES); }); after(4 + i * 5, ^{ next(); }); after(6 + i * 5, ^{ say([@"  then " stringByAppendingString:owner()]); prev(); }); }
             after(24, ^{ end(part); });
+        } else if ([part containsString:@"tabs"]) { next(); // from the Start Page to a tab of the same Space
+            for (int i = 0; i < 4; i++) { after(3 + i * 5, ^{ type(NO); }); after(4 + i * 5, ^{ say(@"first tab"); key(@"1", 18, NSEventModifierFlagCommand); }); after(6 + i * 5, ^{ say([@"  then " stringByAppendingString:owner()]); prev(); }); after(7 + i * 5, ^{ next(); }); }
+            after(24, ^{ end(part); });
         } else { // a page keeps the keyboard over a round trip
             for (int i = 0; i < 3; i++) { after(1 + i * 6, ^{ [window() makeFirstResponder:web(window().contentView)]; say([@"  page: " stringByAppendingString:owner()]); }); after(2 + i * 6, ^{ next(); }); after(4 + i * 6, ^{ say([@"  then " stringByAppendingString:owner()]); prev(); }); after(6 + i * 6, ^{ say([@"  back: " stringByAppendingString:owner()]); }); }
             after(20, ^{ end(part); });
