@@ -171,6 +171,8 @@ internal sealed class FilterCopies {
 
     internal string? DigestOf(string name) => Named(name)?.Digest;
 
+    internal bool ExpectsLists(FilterPreferences chosen) => Lists(chosen).Any();
+
     /// The lists in force that the device holds a copy of, and the person's
     /// own filters.
     internal List<FilterInput> Subscribed(FilterPreferences chosen) {

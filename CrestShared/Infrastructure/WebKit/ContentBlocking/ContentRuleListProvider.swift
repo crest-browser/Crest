@@ -1,20 +1,12 @@
 import Foundation
 import WebKit
 
-/// Compiles the core's content rule lists into a WebKit rule-list store and
-/// hands out the compiled lists. A list the store already holds under its
-/// identifier is never compiled again, so a launch compiles only what changed,
-/// and the lists Crest compiled that no set names any more are removed. The
-/// set before the current one stays compiled for the rest of the launch: the
-/// store compiles on the main thread, parsing a whole set first, and a switch
-/// back, as between Balanced and Strict, then only looks its lists up.
+/// WebKit compiles only missing lists. The core decides when an older
+/// set can safely leave the shared store.
 @MainActor
 final class BrowserContentRuleListProvider: BrowserContentRuleListProviding {
     // MARK: - Static Variables
 
-    /// The identifiers of the lists Crest compiles, current and past, which
-    /// tell its own lists apart from another client's in a shared store.
-    private static let ownedPrefixes = ["com.pauldavis.crest.content-filter.", "com.pauldavis.crest.content-blocking."]
     /// How an isolated launch names its store in the temporary folder, its
     /// process identifier following.
     nonisolated private static let isolatedStorePrefix = "CrestIsolatedContentRules-"
@@ -27,9 +19,6 @@ final class BrowserContentRuleListProvider: BrowserContentRuleListProviding {
     private let ruleListStore: WKContentRuleListStore?
     private let compiler = BrowserContentRuleListCompilerAdapter()
     private var cached: (set: ContentRuleListSet, lists: [WKContentRuleList])?
-    /// The set compiled before the cached one this launch, whose lists stay
-    /// in the store.
-    private var previous: ContentRuleListSet?
 
     // MARK: - Initializers
 
@@ -71,18 +60,15 @@ final class BrowserContentRuleListProvider: BrowserContentRuleListProviding {
             source: { [core] identifier in try core.query(ContentRuleListSource(identifier: identifier)).source },
             store: ruleListStore
         )
-        previous = cached?.set
+        guard core.state.contentRuleLists == set else { return lists }
         cached = (set, lists)
-        await removeStaleLists(keeping: Set(set.identifiers + (previous?.identifiers ?? [])), from: ruleListStore)
-        return lists
-    }
-
-    /// Removes the lists Crest compiled earlier that `current` no longer names.
-    private func removeStaleLists(keeping current: Set<String>, from store: WKContentRuleListStore) async {
-        for identifier in await BrowserContentRuleListCompiler.availableIdentifiers(store: store)
-        where !current.contains(identifier) && Self.ownedPrefixes.contains(where: identifier.hasPrefix) {
-            await BrowserContentRuleListCompiler.remove(identifier: identifier, store: store)
+        let installed = await BrowserContentRuleListCompiler.availableIdentifiers(store: ruleListStore)
+        if let unused = try? core.query(UnusedContentRuleLists(installed: installed)) {
+            for identifier in unused where core.state.contentRuleLists == set {
+                await BrowserContentRuleListCompiler.remove(identifier: identifier, store: ruleListStore)
+            }
         }
+        return lists
     }
 
     // MARK: - Actions - Isolated Stores

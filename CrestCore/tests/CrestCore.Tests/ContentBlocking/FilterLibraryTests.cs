@@ -221,6 +221,8 @@ public sealed partial class FilterLibraryTests {
         var baseline = library.NextRules();
         Assert.True(before.Identifiers.Count == 0 || before == baseline);
         Assert.Equal(baseline, library.Filters.Rules());
+        const string old = "com.pauldavis.crest.content-filter.earlier.0";
+        Assert.Empty(library.Filters.UnusedRules([old]));
         var baselineRules = library.Rules(Assert.Single(baseline.Identifiers));
         Assert.Contains(baselineRules, rule => Action(rule) == "block"
             && rule["trigger"]!["url-filter"]!.GetValue<string>().Contains("doubleclick", StringComparison.Ordinal));
@@ -236,6 +238,7 @@ public sealed partial class FilterLibraryTests {
         var rules = library.NextRules();
 
         Assert.Equal(3, rules.Identifiers.Count);
+        Assert.Equal([old], library.Filters.UnusedRules([old, "another-client", .. baseline.Identifiers, .. rules.Identifiers]));
         Assert.DoesNotContain(baseline.Identifiers[0], rules.Identifiers);
         var compiled = rules.Identifiers.Select(library.Rules).ToList();
         Assert.All(compiled, rulesOfList => Assert.InRange(rulesOfList.Count, 1, 150_000));

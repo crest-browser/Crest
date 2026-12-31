@@ -189,6 +189,8 @@ internal sealed class FilterLibrary {
         return contentRules.Lists;
     }
 
+    internal IReadOnlyList<string> UnusedRules(IReadOnlyList<string> installed) => contentRules.Unused(installed);
+
     /// The source of the compiled list `identifier`, which the current or a
     /// recent set names. Throws `Rejected` for one the core no longer holds,
     /// or cannot read or make room for now, which the engine asks for again.

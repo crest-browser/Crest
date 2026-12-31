@@ -40,6 +40,19 @@ internal sealed class ContentRuleOutput(Lock gate, FilterCopies copies, FilterFo
 
     #region Actions - Asking
 
+    /// A cold conversion can publish the baseline before subscriptions arrive.
+    /// Pruning then would make WebKit compile the returning set all over again.
+    internal IReadOnlyList<string> Unused(IReadOnlyList<string> installed) {
+        var chosen = Copies.Chosen;
+        lock (Gate) {
+            if (InForce is null || Copies.AwaitsDownloads || Key == KeyOf([]) && Copies.ExpectsLists(chosen)) return [];
+            return [.. installed.Where(id =>
+                (id.StartsWith(IdentifierPrefix, StringComparison.Ordinal) ||
+                    id.StartsWith("com.pauldavis.crest.content-blocking.", StringComparison.Ordinal)) &&
+                !InForce.Identifiers.Contains(id) && !previous.Contains(id))];
+        }
+    }
+
     /// Notes that an engine asked for the rules, and answers whether any are
     /// in force.
     internal bool Request() {
