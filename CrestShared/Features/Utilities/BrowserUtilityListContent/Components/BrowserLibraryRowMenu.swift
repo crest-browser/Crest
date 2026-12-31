@@ -39,9 +39,9 @@ struct BrowserLibraryRowMenu: ViewModifier {
     @ViewBuilder private func rows(in library: BrowserLibraryRowActions) -> some View {
         switch item {
         case .archive(let row):
-            page(history: row.visits, archive: LibraryRecord(id: row.id, date: row.archivedTab.archivedAt), in: library)
-        case .history(let entry):
-            page(history: [LibraryRecord(id: entry.id, date: entry.date)], archive: nil, in: library)
+            page(row.id, isArchive: true, in: library)
+        case .history(let row):
+            page(row.id, isArchive: false, in: library)
         case .download(let row):
             CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
                 DownloadRowMenu(
@@ -51,13 +51,9 @@ struct BrowserLibraryRowMenu: ViewModifier {
         }
     }
 
-    /// The menu of a page's row, which in All can hold an archived tab and
-    /// every visit that joined it.
-    private func page(
-        history: [LibraryRecord], archive: LibraryRecord?, in library: BrowserLibraryRowActions
-    ) -> some View {
+    private func page(_ id: UUID, isArchive: Bool, in library: BrowserLibraryRowActions) -> some View {
         CoreMenuContent(browser: library.browser, assignment: library.assignment, follow: follow) { _ in
-            LibraryRowMenu(visit: library.draft.visit, history: history, archive: archive)
+            LibraryRowMenu(visit: library.draft.visit, rowID: id, isArchive: isArchive)
         }
     }
 

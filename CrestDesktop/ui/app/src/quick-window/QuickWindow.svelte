@@ -184,7 +184,7 @@
         <CommandPalette
             model={palette}
             morph={model.palette.morph}
-            bindings={session.state.shortcuts?.bindings ?? []}
+            bindings={session.shortcuts()?.bindings ?? []}
             tabs={space?.tabs ?? []}
         />
     {/if}

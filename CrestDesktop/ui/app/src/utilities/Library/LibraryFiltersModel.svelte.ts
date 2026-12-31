@@ -2,12 +2,12 @@ import {
     ChooseLibraryLayout,
     type ClearWindowLibrary,
     type LibraryChip,
+    type LibraryClearOffer,
     type LibraryField,
     type LibraryFilterEdit,
     type LibraryFilterOption,
     LibraryFilterOptions,
     LibraryLayout,
-    type LibraryReview,
     PickLibraryFilter,
     RemoveLibraryFilters,
     SetLibraryDateRange,
@@ -123,7 +123,7 @@ export class LibraryFiltersModel {
     public get canApplyRange(): boolean {
         return this.calendar.start !== null;
     }
-    private get selection(): LibraryReview | null {
+    private get selection(): LibraryClearOffer | null {
         const answer = this.list.reviewed;
         return answer && "review" in answer ? answer.review : null;
     }
@@ -295,15 +295,17 @@ export class LibraryFiltersModel {
 
     // #region Actions - Clearing
 
-    public confirm(element: Element): void {
-        const selection = this.selection;
-        if (!selection) return;
+    public async confirm(element: Element): Promise<void> {
+        const offer = this.selection;
+        if (!offer) return;
+        const selection = (await this.session.core.query(offer.request).catch(() => null))?.review;
+        if (!selection || this.selection !== offer || !element.isConnected) return;
         const lines: string[] = [];
         if (selection.historyCount) lines.push(`History entries: ${selection.historyCount}`);
         if (selection.archiveCount) lines.push(`Archived tabs: ${selection.archiveCount}`);
         if (selection.downloadCount)
             lines.push(`Download records: ${selection.downloadCount}`, "Downloaded files stay on disk.");
-        const title = `Clear ${this.count} from ${this.heading}?`;
+        const title = `Clear ${selection.count} from ${this.heading}?`;
         const scope = [this.presentation.searchText, ...this.chips.map((chip) => this.title(chip))]
             .filter(Boolean)
             .join(" · ");

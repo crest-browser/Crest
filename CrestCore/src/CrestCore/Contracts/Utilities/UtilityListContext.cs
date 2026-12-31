@@ -19,7 +19,7 @@ internal sealed record UtilityListContext(
 
     #region Actions - Reading
 
-    /// Only reading the Space and copying the mutable download ledger holds
+    /// Only reading the Space and its download snapshot holds
     /// the app lock. A locked Space or one pending deletion lists nothing.
     internal static UtilityListContext? Read(CrestApp app, Guid workspaceId, Guid spaceId, UtilitySurface surface) {
         lock (app.Gate) {
@@ -27,7 +27,7 @@ internal sealed record UtilityListContext(
             var session = authority.Current;
             var space = session.KnownSpace(spaceId);
             if (authority.IsLocked(space) || session.PendingDeletion(space.Id) is not null) return null;
-            return new(session, space, surface.ReadsDownloads ? [.. app.Downloads.Ledger.Items] : []);
+            return new(session, space, surface.ReadsDownloads ? app.Downloads.Ledger.LibraryItems : []);
         }
     }
 

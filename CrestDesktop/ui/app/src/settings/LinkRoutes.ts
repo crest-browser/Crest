@@ -17,7 +17,7 @@ export class LinkRoutes {
 
     /** The routes, in the order they are tried. */
     public get current(): readonly LinkRoute[] {
-        return this.session.state.links?.routes ?? [];
+        return this.session.links()?.routes ?? [];
     }
 
     /** The Spaces of the window's workspace, in order. */

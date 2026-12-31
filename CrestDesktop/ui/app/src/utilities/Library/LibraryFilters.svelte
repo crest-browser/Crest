@@ -70,7 +70,7 @@
             type="button"
             class="chrome-button library-clear"
             aria-label={model.clearTitle}
-            onclick={(event) => model.confirm(event.currentTarget)}
+            onclick={(event) => void model.confirm(event.currentTarget)}
             {@attach ChromeButtonPress.surface}
             {@attach CommandTooltip.of(() => ({ title: model.clearHelp }))}
         >

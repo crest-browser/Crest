@@ -177,7 +177,8 @@ internal abstract class FilterOutput<TMade>(Lock gate, FilterCopies copies, Filt
     protected string? RulesOf(string name, string customFilters) =>
         (name == FilterCopies.CustomFiltersName ? customFilters : folder.Text(name)) is { } text ? Resolved(text) : null;
 
-    protected string Resolved(string text) => new FilterListText(text).Resolved(conditions);
+    protected string Resolved(string text) => text.Contains("!#", StringComparison.Ordinal)
+        ? new FilterListText(text).Resolved(conditions) : text;
 
     #endregion
 

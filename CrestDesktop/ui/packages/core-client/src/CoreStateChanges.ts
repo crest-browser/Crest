@@ -163,11 +163,13 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Records an opened workspace session. */
     public workspaceOpened(change: WorkspaceOpened): void {
+        this.state.sidebarVersion++;
         this.state.openSession(change.workspaceId, change.kind, change.session);
     }
 
     /** Removes a closed workspace from the read model. */
     public workspaceClosed(change: WorkspaceClosed): void {
+        this.state.sidebarVersion++;
         this.state.workspaces.delete(change.workspaceId);
     }
 
@@ -191,6 +193,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Takes the core's order and updates the session of each retained Space that changed groups. */
     public spacesChanged(change: SpacesChanged): void {
+        this.state.sidebarVersion++;
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (!workspace) return;
         const spaces = new Map(workspace.spaces);
@@ -213,6 +216,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Takes whether this process may not show a Space, and whether this device is deleting it. */
     public spaceAvailabilityChanged(change: SpaceAvailabilityChanged): void {
+        this.state.sidebarVersion++;
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             isLocked: change.isLocked,
@@ -230,10 +234,22 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     /** Reconciles a Space's tabs against updated, removed, and reordered entries. */
     public tabsChanged(change: TabsChanged): void {
-        this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
-            ...space,
-            tabs: this.reconcile<TabState>(space.tabs, change.updated, change.removed, change.order),
-        }));
+        this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => {
+            const tabs = this.reconcile<TabState>(space.tabs, change.updated, change.removed, change.order);
+            if (
+                tabs.length !== space.tabs.length ||
+                tabs.some((tab, i) => {
+                    const old = space.tabs[i];
+                    return (
+                        tab.id !== old?.id ||
+                        tab.placement !== old.placement ||
+                        (tab.nativeContent === null) !== (old.nativeContent === null)
+                    );
+                })
+            )
+                this.state.sidebarVersion++;
+            return { ...space, tabs };
+        });
     }
 
     /** Reconciles a Space's folders against updated, removed, and reordered entries. */
@@ -329,6 +345,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Records a newly opened page. */
     public pageOpened(change: PageOpened): void {
         this.state.pages.set(change.page.id, change.page);
+        this.state.pageVersion++;
+        this.state.pageMembershipVersion++;
     }
 
     public pagePreferencesChanged(change: PagePreferencesChanged): void {
@@ -340,14 +358,26 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     }
 
     /** Replaces a page's state snapshot. */
-    public pageChanged(change: PageChanged): void {
-        this.state.pages.set(change.page.id, change.page);
-        if (change.page.tabId !== null) this.state.adoptedWindows.delete(change.page.id);
+    public pageChanged({ page }: PageChanged): void {
+        const previous = this.state.pages.get(page.id);
+        this.state.pages.set(page.id, page);
+        this.state.pageVersion++;
+        if (
+            !previous ||
+            previous.tabId !== page.tabId ||
+            previous.workspaceId !== page.workspaceId ||
+            previous.windowId !== page.windowId ||
+            previous.phase.holdsEnginePage !== page.phase.holdsEnginePage
+        )
+            this.state.pageMembershipVersion++;
+        if (page.tabId !== null) this.state.adoptedWindows.delete(page.id);
     }
 
     /** Removes a closed page from the read model. */
     public pageRemoved(change: PageRemoved): void {
         this.state.pages.delete(change.pageId);
+        this.state.pageVersion++;
+        this.state.pageMembershipVersion++;
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
         this.state.pageIcons.delete(change.pageId);
@@ -501,10 +531,10 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public appPreferencesChanged(change: AppPreferencesChanged): void {
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (workspace) {
-            this.state.workspaces.set(change.workspaceId, {
-                ...workspace,
-                appPreferences: change.preferences ?? AppPreferencesStatics.default,
-            });
+            const appPreferences = change.preferences ?? AppPreferencesStatics.default;
+            if (workspace.appPreferences.unloadedSavedTabsStay !== appPreferences.unloadedSavedTabsStay)
+                this.state.sidebarVersion++;
+            this.state.workspaces.set(change.workspaceId, { ...workspace, appPreferences });
         }
     }
 
@@ -560,9 +590,9 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.layoutHistory = change.history;
     }
 
-    /** Replaces the list of sites with ad blocking turned off. */
-    public siteContentBlockingChanged(change: SiteContentBlockingChanged): void {
-        this.state.blockingSites = change.sites;
+    /** Only an open Settings list follows the changed sites. */
+    public siteContentBlockingChanged(_change: SiteContentBlockingChanged, application: ChangeApplication): void {
+        application.updatesWindow = false;
     }
 
     /** Replaces the order of extensions among Site Controls' tiles. */

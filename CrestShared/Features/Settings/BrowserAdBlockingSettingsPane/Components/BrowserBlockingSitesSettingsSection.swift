@@ -4,11 +4,6 @@ import SwiftUI
 /// block on it again. A site gets here from its page's menu. A long list
 /// offers a field that finds a site, and makes only the rows on screen.
 struct BrowserBlockingSitesSettingsSection: View {
-    // MARK: - Static Variables
-
-    /// How many sites the section lists before it offers a field that finds one.
-    private static let searchableCount = 10
-
     // MARK: - Variables
 
     let core: CrestCore
@@ -16,23 +11,20 @@ struct BrowserBlockingSitesSettingsSection: View {
     @State private var query = ""
 
     var body: some View {
-        let sites = self.sites
-        let isSearchable = sites.count > Self.searchableCount
-        let matches =
-            query.isEmpty || !isSearchable
-            ? sites : sites.filter { $0.origin.displayName.localizedStandardContains(query) }
+        let _ = core.state.blockingSites
+        let sites = try? core.query(BlockingSiteSettings(search: query))
         Section {
-            if isSearchable {
+            if sites?.isSearchable == true {
                 CrestSearchField("Search Sites", text: $query)
                     .accessibilityIdentifier("ad-blocking-site-search")
             }
-            CrestFormRows(matches, id: \.origin) { site in
-                row(site)
-            }
-            if sites.isEmpty {
-                note("None")
-            } else if matches.isEmpty {
-                note("No Sites Found")
+            if let sites {
+                CrestFormRows(sites.matches, id: \.turnOn.origin) { site in
+                    row(site)
+                }
+                if sites.matches.isEmpty {
+                    note(sites.isSearchable ? "No Sites Found" : "None")
+                }
             }
         } header: {
             Text("Sites with Blocking Off")
@@ -43,25 +35,18 @@ struct BrowserBlockingSitesSettingsSection: View {
 
     // MARK: - Actions - Rows
 
-    /// One row per site, however many Spaces turned it off.
-    private var sites: [SiteContentBlocking] {
-        var seen = Set<SiteOrigin>()
-        return core.state.blockingSites.filter { seen.insert($0.origin).inserted }
-    }
-
-    private func row(_ site: SiteContentBlocking) -> some View {
+    private func row(_ site: BlockingSiteRow) -> some View {
         HStack(spacing: CrestFormRowMetrics.contentSpacing) {
-            Text(site.origin.displayName)
+            Text(site.name)
                 .lineLimit(1)
             Spacer(minLength: CrestSpacing.small)
             Button("Turn On Blocking", systemImage: "shield") {
-                // Turning it on again from any Space turns it on everywhere.
-                _ = try? core.send(SetSiteContentBlocking(spaceID: site.spaceID, origin: site.origin, blocks: true))
+                _ = try? core.send(site.turnOn)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(CrestChromeButtonStyle())
-            .accessibilityLabel("Turn on blocking for \(site.origin.displayName)")
-            .help("Turn on blocking for \(site.origin.displayName)")
+            .accessibilityLabel("Turn on blocking for \(site.name)")
+            .help("Turn on blocking for \(site.name)")
         }
         .frame(minHeight: CrestFormRowMetrics.minimumHeight)
     }

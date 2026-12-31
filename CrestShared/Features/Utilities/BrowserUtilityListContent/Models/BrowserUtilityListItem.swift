@@ -151,6 +151,15 @@ struct BrowserUtilityListTimeline {
         self.totalHeight = y
     }
 
+    func top(of id: BrowserUtilityListItemID) -> CGFloat? {
+        for span in spans {
+            if let index = sections[span.sectionIndex].items.firstIndex(where: { $0.id == id }) {
+                return span.itemsStartY + CGFloat(index) * rowHeight
+            }
+        }
+        return nil
+    }
+
     /// The first flat index intersecting `y`, found in O(log sections).
     func firstIndex(at y: CGFloat) -> Int {
         guard !spans.isEmpty, y > 0 else { return 0 }

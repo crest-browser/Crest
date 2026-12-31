@@ -35,7 +35,7 @@ public sealed record UtilityList(
     /// the rendered history rows. Recheck the unlocked snapshot on every read.
     internal sealed record Pages(UtilityList Query, IReadOnlyList<HistoryEntryState>? History,
         IReadOnlyList<ArchivedTabState>? Archive, IReadOnlyList<DownloadState> Downloads,
-        List<UtilityEntry> Entries, int Version, DateTimeOffset? RefreshesAt);
+        List<UtilityEntry> Entries, int Version, DateTimeOffset? RefreshesAt, LibraryClearOffer? Offer, int RestoreThrough);
 
     #endregion
 
@@ -63,26 +63,36 @@ public sealed record UtilityList(
 
         var calendar = new UtilityCalendar(Now, LocalMidnight, NextLocalMidnight, UtcOffsetMinutes);
         Pages? cached = null;
-        if (Page is not null) {
-            lock (app.Device.Gate) cached = Visit?.Current(app.Device)?.Library.Pages;
+        int depth = 0;
+        if (Visit is not null) {
+            lock (app.Device.Gate) {
+                if (Visit.Current(app.Device) is not { } shown) return EmptyAnswer("", null);
+                cached = shown.Library.Pages;
+                depth = shown.Library.Depth;
+            }
         }
-        Pages? index = null;
+        Pages? index = cached;
         var answer = cached is not null && cached.Query == this with { Page = null } &&
             (cached.History is null || cached.History == context.History) &&
-            (cached.Archive is null || cached.Archive == context.Space.ArchivedTabs) && cached.Downloads.SequenceEqual(context.Downloads)
-            ? Slice(cached.Entries, cached.Version, calendar, cached.RefreshesAt, null)
-            : List(context, calendar, draft?.SearchText.Trim() ?? "", draft?.Chips ?? [], out index);
+            (cached.Archive is null || cached.Archive == context.Space.ArchivedTabs) && cached.Downloads == context.Downloads
+            ? Slice(cached.Entries, cached.Version, calendar, cached.RefreshesAt, cached.Offer, cached.RestoreThrough)
+            : List(context, calendar, draft?.SearchText.Trim() ?? "", draft?.Chips ?? [], depth, out index);
 
         if (Visit is null) return answer;
         lock (app.Device.Gate) {
             if (Visit.Current(app.Device) is not { } view) return EmptyAnswer("", null);
-            if (Page is null) view.Library.Pages = index;
+            var library = view.Library;
+            if (Page is null) library.Pages = index;
+            if (library.Pages is { } pages && (Page is null || Page.Version == pages.Version) && answer is UtilityListSections sections) {
+                int end = sections.Next?.Page?.Offset ?? pages.Entries.Count;
+                library.Depth = Math.Min(pages.Entries.Count, Math.Max(library.Depth, end));
+            } else if (Page is null) library.Depth = 0;
             return answer;
         }
     }
 
     private UtilityListAnswer List(UtilityListContext context, UtilityCalendar calendar, string trimmed,
-        IReadOnlyList<LibraryChip> chips, out Pages? index) {
+        IReadOnlyList<LibraryChip> chips, int depth, out Pages? index) {
         index = null;
         var matched = new List<UtilityEntry>();
         Surface.Collect(context, trimmed, matched);
@@ -101,18 +111,10 @@ public sealed record UtilityList(
             return EmptyAnswer(trimmed, refreshesAt, chips.Count > 0);
         }
 
-        var reviewing = Visit is not null && Page is null;
-        List<LibraryRecord> archive = [];
-        List<LibraryRecord> history = [with(capacity: reviewing && Surface.ReadsHistory ? matched.Count : 0)];
-        List<LibraryRecord> files = [];
+        int count = 0;
         Dictionary<string, UtilityEntry> byAddress = [with(StringComparer.Ordinal)];
         foreach (var entry in matched) {
-            if (reviewing) {
-                var target = new LibraryRecord(entry.Id, entry.Date);
-                if (entry.History is not null) history.Add(target);
-                if (entry.DownloadPhase is { IsLive: false }) files.Add(target);
-                if (entry.ArchiveFilterGroup is not null) archive.Add(target);
-            }
+            if (entry.DownloadPhase is not { IsLive: true }) count++;
             if (entry.ArchiveFilterGroup is null) continue;
             if (Surface.GathersLists && entry.Address is { } url && new WebAddress(url).Normalized is { } address
                 && (!byAddress.TryGetValue(address, out var existing) || existing.Date < entry.Date)) byAddress[address] = entry;
@@ -127,10 +129,7 @@ public sealed record UtilityList(
                 return true;
             });
         }
-        int count = history.Count + archive.Count + files.Count;
-        LibraryReview? review = Visit is not null && count > 0
-            ? new(count, history.Count, archive.Count, files.Count, new(Visit, new(context.Space.ProfileId, history, archive, files)))
-            : null;
+        LibraryClearOffer? review = Visit is not null && Page is null && count > 0 ? new(count, new(Visit)) : null;
         var entries = NewestFirst(matched);
         int version = 0;
         if (Visit is not null && (Page is not null || entries.Count > PageSize)) {
@@ -141,19 +140,21 @@ public sealed record UtilityList(
                 stamp.Add(entry.Date);
             }
             version = stamp.ToHashCode();
-            if (Page is null) index = new(this, Surface.ReadsHistory ? context.History : null,
-                Surface.ReadsArchive ? context.Space.ArchivedTabs : null, context.Downloads, entries, version, refreshesAt);
         }
-        return Slice(entries, version, calendar, refreshesAt, review);
+        if (review is not null || Page is null && Visit is not null && entries.Count > PageSize) {
+            index = new(this, Surface.ReadsHistory ? context.History : null,
+                Surface.ReadsArchive ? context.Space.ArchivedTabs : null, context.Downloads, entries, version, refreshesAt, review, depth);
+        }
+        return Slice(entries, version, calendar, refreshesAt, review, depth);
     }
 
     private UtilityListAnswer Slice(List<UtilityEntry> entries, int version, UtilityCalendar calendar,
-        DateTimeOffset? refreshesAt, LibraryReview? review) {
+        DateTimeOffset? refreshesAt, LibraryClearOffer? review, int restoreThrough) {
         int start = Page?.Offset ?? 0;
         if (start < 0 || start >= entries.Count || Page is not null && Page.Version != version) return EmptyAnswer("", null);
         int end = start + Math.Min(PageSize, entries.Count - start);
-        var next = Visit is not null && end < entries.Count ? this with { Page = new(end, version) } : null;
-        return new UtilityListSections(Surface, refreshesAt, GroupByTime(entries, start, end, calendar), review, next);
+        var next = Visit is not null && end < entries.Count ? this with { Page = new(end, version, end < restoreThrough) } : null;
+        return new UtilityListSections(Surface, refreshesAt, GroupByTime(entries, start, end, calendar), Page is null ? review : null, next);
     }
 
     /// The next local midnight moves the time headings. A rolling date

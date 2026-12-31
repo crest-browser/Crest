@@ -49,7 +49,7 @@ export class CustomFilterListsModel implements CustomFilterListCheckVisitor<bool
 
     /** Subscribed custom filter lists in the order added. */
     public get lists(): readonly CustomFilterListState[] {
-        return this.session.state.filterLists?.customLists ?? [];
+        return this.session.filterLists()?.customLists ?? [];
     }
 
     /** Whether the current address input contains a non-blank string. */

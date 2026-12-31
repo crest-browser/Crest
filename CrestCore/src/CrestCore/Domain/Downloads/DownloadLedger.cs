@@ -25,6 +25,11 @@ public sealed class DownloadLedger {
 
     public IReadOnlyList<DownloadState> Items => items;
 
+    // Library reads titles, phases and ownership. Live controls and progress
+    // arrive separately and must not invalidate a window's continuation.
+    private DownloadState[]? libraryItems;
+    internal IReadOnlyList<DownloadState> LibraryItems => libraryItems ??= [.. items];
+
     #endregion
 
     #region Actions - Ordering
@@ -40,6 +45,7 @@ public sealed class DownloadLedger {
         var item = new DownloadState(id, profileId, createdAt, filename, null, 0, DownloadTelemetry.Empty,
             DownloadPhase.Preparing, null, null, null, isAcknowledged);
         items.Insert(0, item);
+        libraryItems = null;
         return item;
     }
 
@@ -184,6 +190,7 @@ public sealed class DownloadLedger {
         int index = IndexOf(id);
         if (index < 0) return false;
         items.RemoveAt(index);
+        libraryItems = null;
         return true;
     }
 
@@ -212,7 +219,7 @@ public sealed class DownloadLedger {
 
     private IReadOnlyList<Guid> RemoveWhere(Predicate<DownloadState> predicate) {
         IReadOnlyList<Guid> removed = [.. items.Where(item => predicate(item)).Select(item => item.Id)];
-        items.RemoveAll(predicate);
+        if (items.RemoveAll(predicate) > 0) libraryItems = null;
         return removed;
     }
 
@@ -236,8 +243,11 @@ public sealed class DownloadLedger {
     private DownloadState? Update(Guid id, Func<DownloadState, bool> accepts, Func<DownloadState, DownloadState> transition) {
         int index = IndexOf(id);
         if (index < 0 || !accepts(items[index])) return null;
-        items[index] = transition(items[index]);
-        return items[index];
+        var previous = items[index];
+        var next = items[index] = transition(previous);
+        if (previous.Phase != next.Phase || previous.Filename != next.Filename || previous.SourceHost != next.SourceHost ||
+            previous.Failure != next.Failure || previous.Message != next.Message) libraryItems = null;
+        return next;
     }
 
     #endregion

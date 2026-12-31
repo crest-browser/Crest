@@ -79,6 +79,15 @@ export class Session implements CoreConnection {
     private readonly followMembership = this.follow(() => this.core.state.downloadMembershipVersion);
     private readonly followEngine = createSubscriber((update) => this.engine?.subscribe(update));
 
+    public readonly sidebarVersion = this.snapshot("sidebarVersion");
+    public readonly pages = this.snapshot("pages", "pageVersion");
+    public readonly pageMembership = this.snapshot("pages", "pageMembershipVersion");
+    public readonly sitePermissions = this.snapshot("sitePermissions", "sitePermissionRevision");
+    public readonly shortcuts = this.snapshot("shortcuts");
+    public readonly links = this.snapshot("links");
+    public readonly filterLists = this.snapshot("filterLists");
+    public readonly downloadPreferences = this.snapshot("downloadPreferences");
+
     public readonly core: CrestCore;
     public readonly installedBuild: ShellUpdateSettings | null;
     public readonly platform: DevicePlatform;
@@ -184,6 +193,15 @@ export class Session implements CoreConnection {
     // #endregion
 
     // #region Actions - Reading
+
+    /** Immutable snapshots track identity. In-place maps track their own revision. */
+    private snapshot<K extends keyof CoreState>(key: K, revision: keyof CoreState = key): () => CoreState[K] {
+        const follow = this.follow(() => this.core.state[revision]);
+        return () => {
+            follow();
+            return this.core.state[key];
+        };
+    }
 
     private follow<T>(read: () => T): () => void {
         return createSubscriber((update) => {

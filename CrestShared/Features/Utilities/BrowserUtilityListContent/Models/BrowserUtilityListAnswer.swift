@@ -5,7 +5,7 @@ import Foundation
 struct BrowserUtilityListAnswer: Sendable {
     // MARK: - Variables
 
-    var review: LibraryReview?
+    var review: LibraryClearOffer?
     var next: UtilityList?
     private(set) var sections: [BrowserUtilityListSection]
     /// Why the list is empty, when it lists nothing.
@@ -68,7 +68,12 @@ struct BrowserUtilityListAnswer: Sendable {
     @concurrent
     static func load(_ query: UtilityList, from core: CrestCore) async -> Self {
         guard let answer = try? core.query(query) else { return Self(withholding: query.surface) }
-        return Self(answer)
+        var result = Self(answer)
+        while !Task.isCancelled, let next = result.next, next.page?.isRestoring == true {
+            guard let page = try? core.query(next) else { break }
+            result.append(Self(page))
+        }
+        return result
     }
 
     mutating func append(_ page: Self) {

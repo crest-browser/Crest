@@ -3,8 +3,9 @@ import type { TransitionConfig } from "svelte/transition";
 
 import {
     AcknowledgeDownloads,
+    type ArchiveUtilityRow,
+    type HistoryUtilityRow,
     type LibraryLayout,
-    type LibraryRecord,
     LibraryRowMenu,
     type LibraryVisit,
     type SpaceState,
@@ -172,10 +173,15 @@ export class UtilityListModel {
     // #region Actions - Presentation
 
     /** The core resolves each action for the active Space and list. */
-    public pageMenu(event: MouseEvent, history: readonly LibraryRecord[], archive: LibraryRecord | null): void {
+    public pageMenu(event: MouseEvent, row: ArchiveUtilityRow | HistoryUtilityRow): void {
         event.preventDefault();
         const visit = this.visit;
-        if (visit) this.menus.openAt(event, LibraryRowMenu({ visit, history, archive }), this.menuScope);
+        if (visit)
+            this.menus.openAt(
+                event,
+                LibraryRowMenu({ visit, rowId: row.id, isArchive: "archivedTab" in row }),
+                this.menuScope,
+            );
     }
 
     /**

@@ -47,7 +47,7 @@ export class SpaceDownloadFolder {
     /** The Space's download preferences, or the standard ones it keeps while it has none. */
     private get preferences(): SpaceDownloadPreferences {
         const spaceId = this.spaceOf().id;
-        const kept = this.session.state.downloadPreferences.find((preferences) => preferences.spaceId === spaceId);
+        const kept = this.session.downloadPreferences().find((preferences) => preferences.spaceId === spaceId);
         return kept ?? { spaceId, asksWhereToSave: false, folder: null };
     }
 

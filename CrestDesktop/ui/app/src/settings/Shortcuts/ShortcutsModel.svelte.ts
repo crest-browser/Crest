@@ -64,9 +64,8 @@ export class ShortcutsModel extends ChangeResponder {
     private searches = 0;
     private changes = 0;
     private awaitsReset = false;
-    private readonly offered = $derived.by(
-        () => this.session.state.shortcuts?.bindings.map(({ command }) => command.name).join() ?? "",
-    );
+    private readonly bindings = $derived.by(() => this.session.shortcuts()?.bindings);
+    private readonly offered = $derived(this.bindings?.map(({ command }) => command.name).join() ?? "");
     private readonly request: ShortcutSearch = $derived({
         text: this.keySearch ? "" : this.searched,
         filter: this.chosenFilter,
@@ -148,7 +147,7 @@ export class ShortcutsModel extends ChangeResponder {
         this.commits = commits;
         $effect(() => {
             const request = this.request;
-            const shortcuts = this.session.state.shortcuts;
+            const shortcuts = this.session.shortcuts();
             if (shortcuts) untrack(() => void this.find(request, this.awaitsReset && !shortcuts.isCustomized));
         });
         $effect(() => () => {

@@ -137,6 +137,33 @@
       "category": "fixed",
       "message": "Extension icons finish loading in Settings even when another part of the window updates.",
       "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "library-results-keep-place",
+      "category": "fixed",
+      "message": "Long Library lists keep your place when their contents change."
+    },
+    {
+      "id": "library-window-clear-review",
+      "category": "internal",
+      "message": "Keep the records for Clear and Library row menus in the window that owns them."
+    },
+    {
+      "id": "content-rule-preparation-memory",
+      "category": "internal",
+      "message": "Avoid temporary copies when preparing content blockers for WebKit.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "sidebar-settings-subscriptions",
+      "category": "internal",
+      "message": "Refresh sidebar controls and Settings only when the data they use changes.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "blocking-sites-shared-search",
+      "category": "internal",
+      "message": "Share site search and actions in Ad Blocking settings across platforms."
     }
   ]
 }

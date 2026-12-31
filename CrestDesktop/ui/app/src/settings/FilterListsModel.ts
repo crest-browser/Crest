@@ -36,7 +36,7 @@ export class FilterListsModel {
 
     /** The built-in filter lists belonging to `group`, in core order. */
     public statesIn(group: FilterListGroup): readonly FilterListState[] {
-        return (this.session.state.filterLists?.lists ?? []).filter((state) => state.list.group === group);
+        return (this.session.filterLists()?.lists ?? []).filter((state) => state.list.group === group);
     }
 
     /** The failure note under `state`, or undefined when it is off or healthy. */

@@ -15,10 +15,14 @@ internal sealed class WindowLibrary {
         private set {
             field = value;
             Pages = null;
+            Depth = 0;
+            pending = null;
         }
     }
 
     internal UtilityList.Pages? Pages { get; set; }
+    internal int Depth { get; set; }
+    private (Guid Id, LibrarySelection Selection)? pending;
 
     #endregion
 
@@ -53,6 +57,18 @@ internal sealed class WindowLibrary {
     internal void Close() {
         Current = null;
         drafts.Clear();
+    }
+
+    #endregion
+
+    #region Actions - Clearing
+
+    internal void Remember(Guid id, LibrarySelection selection) => pending = (id, selection);
+
+    internal LibrarySelection? TakeReview(Guid id) {
+        if (pending is not { } review || review.Id != id) return null;
+        pending = null;
+        return review.Selection;
     }
 
     #endregion

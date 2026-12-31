@@ -22,7 +22,7 @@ export class LinkPreferencesAdoption {
     private readonly session: Session;
 
     /** Whether the core publishes the device's link preferences. */
-    public readonly isAdopted = $derived.by(() => this.session.state.links !== null);
+    public readonly isAdopted = $derived.by(() => this.session.links() !== null);
 
     // #endregion
 

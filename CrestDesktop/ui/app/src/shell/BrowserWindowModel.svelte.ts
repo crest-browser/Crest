@@ -408,7 +408,7 @@ export class BrowserWindowModel implements CardHost {
         });
         if (opened.shell && opened.role.savesWindow) void new ReleasePages(opened).showDue();
         const { pictures } = new WindowPagePictures(projection);
-        this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
+        this.currentBindings = $derived(this.session.shortcuts()?.bindings);
 
         const windowLayout = new WindowLayout(opened, new WindowLayoutFacts(opened, projection, layout));
         $effect(() => {

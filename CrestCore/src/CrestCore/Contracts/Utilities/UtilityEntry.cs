@@ -76,8 +76,7 @@ internal sealed class UtilityEntry {
             "arrow.uturn.backward",
             archived,
             restoreGroup,
-            TileSubtitleOf(reasonText, archived.ArchivedAt),
-            []);
+            TileSubtitleOf(reasonText, archived.ArchivedAt));
         return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup, host: host);
     }
 

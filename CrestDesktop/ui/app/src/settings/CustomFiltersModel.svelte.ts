@@ -46,9 +46,7 @@ export class CustomFiltersModel {
         return this.draft !== null;
     }
 
-    private get saved(): string {
-        return this.session.state.filterLists?.customFilters ?? "";
-    }
+    private readonly saved = $derived.by(() => this.session.filterLists()?.customFilters ?? "");
 
     // #endregion
 

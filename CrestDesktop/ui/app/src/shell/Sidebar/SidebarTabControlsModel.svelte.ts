@@ -1,11 +1,10 @@
-import { untrack } from "svelte";
+import { getAbortSignal, untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
 import { SidebarTabAction, SidebarTabActionChoice, type SidebarTabControl, SidebarTabControls } from "@crest/contracts";
 
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
-import { SpaceAccess } from "../../spaces/SpaceAccess";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import type { SidebarSource } from "./SidebarModel.svelte";
 
@@ -26,25 +25,7 @@ export class SidebarTabControlsModel {
     private readonly deleteTimers = new SvelteMap<string, ReturnType<typeof setTimeout>>();
     private answer = $state.raw<{ spaceId: string; controls: ReadonlyMap<string, SidebarTabControl> } | null>(null);
 
-    /** Refresh on organization, residency and preference changes, rather than on page progress or title changes. */
-    private readonly revision = $derived.by(() => {
-        void this.session.coreVersion;
-        const placements = this.source.space.tabs.map((tab) => tab.id + ":" + tab.placement.name);
-        const loaded = [...this.source.pagesByTab.keys()].sort();
-        const native = [...residentNativeTabs].sort();
-        const preferences = [...this.session.state.workspaces.values()].map(
-            (workspace) => workspace.appPreferences?.unloadedSavedTabsStay,
-        );
-        const { space } = this.source;
-        return [
-            space.id,
-            SpaceAccess.shared.isLocked(this.session.core, space),
-            ...placements,
-            ...loaded,
-            ...native,
-            ...preferences,
-        ].join("|");
-    });
+    private readonly spaceId = $derived.by(() => this.source.space.id);
 
     // #endregion
 
@@ -56,8 +37,17 @@ export class SidebarTabControlsModel {
         this.menus = menus;
 
         $effect(() => {
-            const revision = this.revision;
-            untrack(() => void this.refresh(revision));
+            this.session.sidebarVersion();
+            void this.source.pagesByTab;
+            const { workspaceId, windowId } = this.session;
+            const question = SidebarTabControls({
+                workspaceId,
+                windowId,
+                spaceId: this.spaceId,
+                residentNativeTabIds: [...residentNativeTabs],
+            });
+            const signal = getAbortSignal();
+            untrack(() => void this.refresh(question, signal));
         });
         $effect(() => () => {
             for (const timer of this.deleteTimers.values()) clearTimeout(timer);
@@ -117,16 +107,13 @@ export class SidebarTabControlsModel {
         );
     }
 
-    private async refresh(revision: string): Promise<void> {
-        const { workspaceId, windowId } = this.session;
-        const spaceId = this.source.space.id;
-        const controls = await this.session.core
-            .query(
-                SidebarTabControls({ workspaceId, windowId, spaceId, residentNativeTabIds: [...residentNativeTabs] }),
-            )
-            .catch(() => null);
-        if (controls && this.revision === revision)
-            this.answer = { spaceId, controls: new Map(controls.map((control) => [control.tabId, control])) };
+    private async refresh(question: SidebarTabControls, signal: AbortSignal): Promise<void> {
+        const controls = await this.session.core.query(question).catch(() => null);
+        if (controls && !signal.aborted)
+            this.answer = {
+                spaceId: question.spaceId,
+                controls: new Map(controls.map((control) => [control.tabId, control])),
+            };
     }
 
     // #endregion

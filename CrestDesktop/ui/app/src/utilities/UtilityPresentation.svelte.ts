@@ -1,4 +1,4 @@
-import { untrack } from "svelte";
+import { getAbortSignal, untrack } from "svelte";
 
 import {
     type BrandColor,
@@ -62,7 +62,8 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     private listing = $state.raw<LibraryDraft | null>(null);
     private opening: UtilityList | null = null;
     private readonly rows: CoreAnswer<UtilityList>;
-    private pages = $derived.by(() => this.rows.current);
+    private pages = $state.raw<UtilityListAnswer | null>(null);
+    private applied = $state.raw<UtilityList | null>(null);
     private loading: UtilityList | null = null;
     /** Order presentation calls, so a dismissal can close even a view whose ID is still on its way. */
     private visit = Promise.resolve<LibraryDraft | null>(null);
@@ -70,9 +71,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
     /** A prepared page and every pane that presents it share the same answer. */
     public get answer(): UtilityListAnswer | null {
         const draft = this.draft;
-        return draft && this.owns(draft) && this.rows.answeredQuestion?.visit?.viewId === draft.visit.viewId
-            ? this.pages
-            : null;
+        return draft && this.owns(draft) && this.applied?.visit?.viewId === draft.visit.viewId ? this.pages : null;
     }
 
     /** Only the acknowledged, visible edit can supply actions during typing. */
@@ -80,8 +79,9 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         const visit = this.draft?.visit;
         return visit &&
             this.typing === null &&
+            this.applied === this.rows.answeredQuestion &&
             this.answer &&
-            this.rows.answeredQuestion?.visit === visit &&
+            this.applied?.visit === visit &&
             this.rows.isFresh
             ? visit
             : null;
@@ -155,6 +155,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         this.session = session;
         this.downloadBadge = new CoreAnswer(session, () => this.badgeQuestion());
         this.rows = new CoreAnswer<UtilityList>(session, () => this.listQuestion(), null, LibraryRefresh.shared);
+        $effect(() => void this.replace(this.rows.answeredQuestion, this.rows.current, getAbortSignal()));
         $effect(() => this.searchAfterTyping());
         $effect(() => this.refreshOnTime());
         $effect(() => this.dismissOnPageFocus());
@@ -213,6 +214,33 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
         });
     }
 
+    /** Keep the scrolled list mounted while restoring its previous depth. */
+    private async replace(
+        question: UtilityList | null,
+        result: UtilityListAnswer | null,
+        signal: AbortSignal,
+    ): Promise<void> {
+        while (result && "sections" in result && result.next?.page?.isRestoring) {
+            const page = await this.session.core.query(result.next).catch(() => null);
+            if (signal.aborted || this.rows.answeredQuestion !== question) return;
+            if (!page || !("sections" in page)) break;
+            result = this.join(result, page);
+        }
+        this.applied = question;
+        this.pages = result;
+    }
+
+    private join(previous: UtilityListSections, page: UtilityListSections): UtilityListSections {
+        const sections = [...previous.sections];
+        const last = sections.at(-1);
+        const [first, ...rest] = page.sections;
+        if (last && first && last.id === first.id) {
+            sections[sections.length - 1] = { ...last, rows: [...last.rows, ...first.rows] };
+            sections.push(...rest);
+        } else sections.push(...page.sections);
+        return { ...previous, sections, next: page.next };
+    }
+
     public async loadMore(previous: UtilityListSections): Promise<void> {
         const next = previous.next;
         if (!next || next === this.loading || previous !== this.answer || !this.reviewed) return;
@@ -224,14 +252,7 @@ export class UtilityPresentation extends ChangeResponder<void, LibraryDraftChang
                 this.rows.refresh();
                 return;
             }
-            const sections = [...previous.sections];
-            const last = sections.at(-1);
-            const [first, ...rest] = page.sections;
-            if (last && first && last.id === first.id) {
-                sections[sections.length - 1] = { ...last, rows: [...last.rows, ...first.rows] };
-                sections.push(...rest);
-            } else sections.push(...page.sections);
-            this.pages = { ...previous, sections, next: page.next };
+            this.pages = this.join(previous, page);
         } finally {
             if (this.loading === next) this.loading = null;
         }

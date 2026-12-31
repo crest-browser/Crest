@@ -312,7 +312,7 @@ export class QuickWindowModel {
         this.addressLoads = new PageAddressLoads();
         this.notifications = new WindowWebNotifications(session);
         this.clock = new TransientActivityClock(() => this.goUnused());
-        $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
+        $effect(() => this.clock.follow(this.session.links()?.archivePolicy.lifetime ?? null));
         $effect(() => this.clock.use(this.frame.active));
         $effect(() => {
             void this.page?.live.url;

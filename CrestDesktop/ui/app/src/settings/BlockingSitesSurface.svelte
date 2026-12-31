@@ -20,18 +20,17 @@
         <span class="settings-search-field settings-row-search">
             <SymbolIcon name="magnifyingglass" size={13} />
             <input
-                value={sites.query}
+                bind:value={sites.query}
                 placeholder={sites.searchPlaceholder}
                 aria-label={sites.searchPlaceholder}
                 disabled={!row.isEnabled}
-                oninput={(event) => sites.setQuery(event.currentTarget.value)}
             />
         </span>
     </div>
 {/if}
-{#each sites.matches as site (sites.displayName(site))}
+{#each sites.matches as site (site.name)}
     <div class="settings-row">
-        <span class="settings-row-title settings-truncates">{sites.displayName(site)}</span>
+        <span class="settings-row-title settings-truncates">{site.name}</span>
         <button
             type="button"
             class="settings-icon-button"

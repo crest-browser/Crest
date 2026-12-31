@@ -17,6 +17,8 @@ struct BrowserUtilityListSectionGrid: View {
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: (() -> Void)?
 
+    @State private var topItem: BrowserUtilityListItemID?
+
     private var viewportIdentity: GridViewportIdentity {
         GridViewportIdentity(surface: surface, spaceID: assignment.spaceID)
     }
@@ -37,9 +39,11 @@ struct BrowserUtilityListSectionGrid: View {
                     }
                 }
             }
+            .scrollTargetLayout()
             .padding(.horizontal, CrestSpacing.small)
             .padding(.bottom, CrestSpacing.medium)
         }
+        .scrollPosition(id: $topItem, anchor: .top)
         .modifier(BrowserPlatformUtilityScrollStyle())
         .id(identity)
         .background {

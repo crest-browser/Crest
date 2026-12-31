@@ -41,8 +41,10 @@ public sealed record ArchiveUtilityRow(
     ArchivedTabState ArchivedTab,
     SyncedTabRestore? RestoreGroup,
     UtilityText TileSubtitle,
-    IReadOnlyList<LibraryRecord> Visits,
-    HistoryEntryState? History = null) : UtilityListRow(Id, Date);
+    HistoryEntryState? History = null) : UtilityListRow(Id, Date) {
+    // Paired records stay with the window's index until Clear or a row menu needs them.
+    internal IReadOnlyList<LibraryRecord> Visits { get; init; } = [];
+}
 
 /// A visit in the History list or the Library, which opens its page in a new
 /// tab: its title, and its host with how often it was visited. As a Library
@@ -84,12 +86,12 @@ public sealed record UtilityListSection(
 [ContractUnion(HasVisitor = true)]
 public abstract record UtilityListAnswer(UtilitySurface Surface, DateTimeOffset? RefreshesAt);
 
-/// Clear is the exact action the presenter can offer for these rows. The
-/// counts refer to records before visits are folded into archived pages.
+public sealed record LibraryClearOffer(int Count, ReviewWindowLibrary Request);
+public sealed record LibraryConfirmation(LibraryReview? Review);
 public sealed record LibraryReview(int Count, int HistoryCount, int ArchiveCount, int DownloadCount, ClearWindowLibrary Clear);
 
 /// An offset into one ordered result, valid only for its original visit.
-public sealed record LibraryPage(int Offset, int Version);
+public sealed record LibraryPage(int Offset, int Version, bool IsRestoring);
 
 /// Only the first page reviews removal of the entire matching set. The next
 /// query preserves the visit and its calendar across page boundaries.
@@ -97,7 +99,7 @@ public sealed record UtilityListSections(
     UtilitySurface Surface,
     DateTimeOffset? RefreshesAt,
     IReadOnlyList<UtilityListSection> Sections,
-    LibraryReview? Review,
+    LibraryClearOffer? Review,
     UtilityList? Next) : UtilityListAnswer(Surface, RefreshesAt);
 
 /// What a utility list shows when nothing matches: the symbol, title and

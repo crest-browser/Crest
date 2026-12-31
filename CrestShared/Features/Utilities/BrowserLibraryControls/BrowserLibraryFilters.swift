@@ -70,7 +70,7 @@ struct BrowserLibraryFilters: View {
     let draft: LibraryDraft?
     let surface: BrowserUtilitySurface
     let chips: [LibraryChip]
-    let selection: LibraryReview?
+    let selection: LibraryClearOffer?
     let apply: (LibraryFilterEdit, LibraryChip?) -> Void
     let remove: (LibraryReview) -> Void
 
@@ -139,9 +139,9 @@ struct BrowserLibraryFilters: View {
         .crestPopover(isPresented: $adding, arrowEdge: .bottom) { editor(nil) }
     }
 
-    private func clearButton(_ selection: LibraryReview) -> some View {
+    private func clearButton(_ selection: LibraryClearOffer) -> some View {
         Button {
-            review = selection
+            review = try? browser.core.query(selection.request).review
         } label: {
             ViewThatFits(in: .horizontal) {
                 Label("Clear \(selection.count)", systemImage: "trash").fixedSize()

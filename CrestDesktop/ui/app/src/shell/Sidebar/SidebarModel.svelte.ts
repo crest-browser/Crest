@@ -131,7 +131,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** The set of tab ids currently resident (engine page, native view, or practice tab). */
     private readonly residents = $derived.by(() => {
-        this.session.coreVersion;
         return new Set([
             ...this.source.pagesByTab.keys(),
             ...residentNativeTabs,
@@ -331,7 +330,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         const canClearOthers = isLive && !this.shownLocked && (cards?.canClearOthers ?? canClearAll);
         const locked = isLive
             ? this.shownLocked
-            : (this.session.coreVersion, SpaceAccess.shared.isLocked(this.session.core, pageSpace));
+            : (this.session.sidebarVersion(), SpaceAccess.shared.isLocked(this.session.core, pageSpace));
         return new SidebarPageView(
             this,
             pageSpace,

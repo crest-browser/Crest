@@ -38,9 +38,7 @@ export class SavedSitePermissions {
     public readonly emptyNotice = SettingsLabel.noSavedPermissions.text;
 
     /** The choices the Space saved, as the core publishes them, in the core's order. */
-    public get records(): readonly SitePermissionRecordState[] {
-        return this.session.state.sitePermissions.get(this.spaceOf().id) ?? [];
-    }
+    public readonly records = $derived.by(() => this.session.sitePermissions().get(this.spaceOf().id) ?? []);
 
     // #endregion
 

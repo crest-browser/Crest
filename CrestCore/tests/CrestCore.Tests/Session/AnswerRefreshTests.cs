@@ -131,6 +131,7 @@ public sealed class AnswerRefreshTests {
             device.Hold(new DimmedSpaces(workspace)),
             device.Hold(new DownloadBadge(profile)),
             device.Hold(new FindShortcuts("unassigned", ShortcutFilter.Everything)),
+            device.Hold(new BlockingSiteSettings("")),
             device.Hold(new NextFilterCheck()),
             device.Hold(new PreparedCopiedLink("https://news.example/?utm_source=mail&id=7", "News")),
             device.Hold(new PrepareSidebarLift(workspace, window, space, profile, new CarriedTab(tab))),

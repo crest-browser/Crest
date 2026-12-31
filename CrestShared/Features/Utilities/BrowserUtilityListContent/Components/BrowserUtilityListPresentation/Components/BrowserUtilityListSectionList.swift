@@ -155,6 +155,12 @@ struct BrowserUtilityListSectionList: View {
             var viewportHeight: CGFloat = 820
         }
 
+        private struct ReadingPosition: Equatable {
+            let offset: CGFloat
+            let item: BrowserUtilityListItemID?
+            let top: CGFloat
+        }
+
         private struct QuantizedGeometry: Equatable {
             let quantizedMinY: CGFloat
             let quantizedHeight: CGFloat
@@ -171,6 +177,7 @@ struct BrowserUtilityListSectionList: View {
             let visibleRows = Int(ceil(viewportHeight / rowHeight))
             let poolSize = max(minimumPoolSize, visibleRows + overscanRows * 2)
             let firstVisible = timeline.firstIndex(at: activeMinY)
+            let anchor = position(in: timeline, at: firstVisible, offset: activeMinY)
             let startIndex = max(0, firstVisible - overscanRows)
             let endIndex = min(timeline.totalCount, startIndex + poolSize)
 
@@ -224,6 +231,13 @@ struct BrowserUtilityListSectionList: View {
                     }
                 }
             }
+            .onChange(of: anchor) { old, new in
+                // A change of rows under a stationary viewport, not a scroll.
+                guard old.offset == new.offset, old.offset > 0, let item = old.item, item != new.item,
+                    let top = timeline.top(of: item)
+                else { return }
+                scrollPosition.scrollTo(y: max(0, old.offset + top - old.top))
+            }
             .onChange(of: identity) { _, nextIdentity in
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
@@ -237,6 +251,17 @@ struct BrowserUtilityListSectionList: View {
                 }
             }
             .modifier(BrowserPlatformUtilityScrollStyle())
+        }
+
+        private func position(in timeline: BrowserUtilityListTimeline, at index: Int, offset: CGFloat)
+            -> ReadingPosition
+        {
+            for i in index...(index + 1) {
+                if let row = timeline.entry(at: i), case .item(let item) = row.entry {
+                    return ReadingPosition(offset: offset, item: item.id, top: row.y)
+                }
+            }
+            return ReadingPosition(offset: offset, item: nil, top: 0)
         }
 
         /// Assigns each flat index to `flatIndex % poolSize` so scrolling by

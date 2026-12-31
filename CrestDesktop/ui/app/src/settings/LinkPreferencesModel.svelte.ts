@@ -29,7 +29,7 @@ export class LinkPreferencesModel {
     /** Follows the preferences in the connection's current session. */
     public constructor(connection: LinkPreferencesConnection) {
         this.connection = connection;
-        this.current = $derived(connection.session.state.links);
+        this.current = $derived(connection.session.links());
         $effect(() => this.adopt(this.current));
     }
 

@@ -53,7 +53,7 @@ internal sealed class ContentFilter : IDisposable {
     /// and the `ignore-previous-rules` exceptions that must follow them in
     /// every compiled list they are split into, since an exception in one list
     /// never reaches another.
-    public sealed record ContentRules(IReadOnlyList<ReadOnlyMemory<byte>> Rules, IReadOnlyList<ReadOnlyMemory<byte>> Exceptions);
+    public sealed record ContentRules(List<ReadOnlyMemory<byte>> Rules, List<ReadOnlyMemory<byte>> Exceptions);
 
     /// What a page hides by the filter's site rules: selectors to hide, the
     /// generic selectors those rules exempt, whether the site turns generic

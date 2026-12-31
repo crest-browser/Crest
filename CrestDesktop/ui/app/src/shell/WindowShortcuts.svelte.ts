@@ -102,7 +102,7 @@ export class WindowShortcuts {
         this.palette = palette;
         this.peek = peek;
         this.recentTabs = recentTabs;
-        this.bindings = $derived(this.session.state.shortcuts?.bindings ?? []);
+        this.bindings = $derived(this.session.shortcuts()?.bindings ?? []);
         this.unavailable = $derived(this.session.state.windows.get(this.session.windowId)?.unavailableCommands);
         $effect(() => untrack(() => this.install()));
         $effect(() => untrack(() => this.listenForRecentTabs()));

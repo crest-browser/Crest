@@ -1,4 +1,4 @@
-import { type FilterLists, RefreshFilterLists, SettingsLabel } from "@crest/contracts";
+import { RefreshFilterLists, SettingsLabel } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { FilterListUpdater } from "../FilterListUpdater";
@@ -52,19 +52,17 @@ export class FilterListUpdatesModel {
         return latest ? this.formatRelative(latest) : SettingsLabel.filterListNotYetUpdated.text;
     }
 
-    private get filterLists(): FilterLists | null {
-        return this.session.state.filterLists;
-    }
-
-    private get lastUpdate(): Date | null {
+    private readonly filterLists = $derived.by(() => this.session.filterLists());
+    private readonly lastUpdate = $derived.by(() => {
         const current = this.filterLists;
         if (!current) return null;
-        const dates = [
-            ...current.lists.filter((state) => state.isOn).map((state) => state.updatedAt),
-            ...current.customLists.filter((state) => state.list.isOn).map((state) => state.updatedAt),
-        ].filter((date): date is Date => date !== null);
-        return dates.length > 0 ? new Date(Math.max(...dates.map((date) => date.getTime()))) : null;
-    }
+        let latest: Date | null = null;
+        for (const { isOn, updatedAt } of current.lists)
+            if (isOn && updatedAt && (!latest || updatedAt > latest)) latest = updatedAt;
+        for (const { list, updatedAt } of current.customLists)
+            if (list.isOn && updatedAt && (!latest || updatedAt > latest)) latest = updatedAt;
+        return latest;
+    });
 
     // #endregion
 

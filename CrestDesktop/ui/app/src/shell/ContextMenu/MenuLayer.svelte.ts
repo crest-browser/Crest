@@ -46,7 +46,7 @@ export class MenuLayer {
     /** Ends the wait of whoever presented the open menu. */
     private finished: (() => void) | null = null;
     private hoverTimer: ReturnType<typeof setTimeout> | undefined;
-    public element: HTMLElement | undefined;
+    public element = $state.raw<HTMLElement>();
     private restoreFocus: HTMLElement | null = null;
     private opened = 0;
 
