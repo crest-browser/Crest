@@ -16,14 +16,14 @@ start() { defaults write "com.pauldavis.crest.isolated.fz-$1" crest.onboarding.c
   sleep 15; pid=$(pgrep -f "^$app/Contents/MacOS/" | head -1); front; }
 stop() { kill -9 "$pid"; sleep 2; }   # only the test copy this script started
 field() { ./ax "$pid" dump | grep -E "AXTextField|AXSearchField" | grep -vi "address" ; }
-clickfield() { at=$(field | tail -1); read -r x y w h <<< "$(echo "$at" | grep -oE '\([-0-9., ]+\)$' | tr -d '(),')"; [ -n "${h:-}" ] && ./pointer click $((${x%.*} + 60)) $((${y%.*} + ${h%.*} / 2)); sleep .5; }
+clickfield() { [ "${place:-}" = settings ] && { ./pointer click 642 171; sleep .5; return; }; at=$(field | tail -1); read -r x y w h <<< "$(echo "$at" | grep -oE '\([-0-9., ]+\)$' | tr -d '(),')"; [ -n "${h:-}" ] && ./pointer click $((${x%.*} + 60)) $((${y%.*} + ${h%.*} / 2)); sleep .5; }
 # The input method answers late, as on a busy Mac: it is paused for a moment around the switch.
 slow() { [ -n "${LAG:-}" ] || return 0; ims=$(pgrep -f "Input Methods/.*(SCIM|JapaneseIM|KoreanIM)|SCIM_Extension|JapaneseIM|KoreanIM"); [ -n "$ims" ] || { echo "no input method process"; return; }; kill -STOP $ims; ( sleep $LAG; kill -CONT $ims ) & }
 cpu() { ps -o %cpu= -p "$pid" | tr -d ' '; }
 # Frozen: accessibility gets no answer for 6 seconds, twice.
 frozen() { for _ in 1 2; do perl -e 'alarm 6; exec @ARGV' osascript -e "tell application \"System Events\" to count windows of (first process whose unix id is $pid)" >/dev/null 2>&1 && return 1; done; return 0; }
 round() { # name, keyboard, place, text
-  start "$1"; ./ime select com.apple.keylayout.US >/dev/null
+  place="$3"; start "$1"; ./ime select com.apple.keylayout.US >/dev/null
   if [ "$3" = settings ]; then key 'keystroke "," using command down'; sleep 4; else key "$SWITCH"; sleep 3; fi
   field | cut -c1-160; clickfield
   ./ime select "$2"; sleep 1; echo "keyboard $(./ime current)"
@@ -34,8 +34,10 @@ round() { # name, keyboard, place, text
     [ $n -gt 1 ] && { clickfield; [ -n "$4" ] && { key "keystroke \"$4\""; sleep .6; }; }
     [ $n -le 3 ] && echo "focus $n: $(focus)"
     if [ "$3" = settings ]; then go="$SWITCH"; return="$BACK"; else go="$BACK"; return="$SWITCH"; fi
+    [ $n = 1 ] && { sample "$pid" 3 1 -file during.txt >/dev/null 2>&1 & smp=$!; sleep 1; }
     slow; key "$go"; sleep 1.5; [ -n "${LAG:-}" ] && sleep $LAG
     if frozen; then hung=yes; break; fi
+    [ $n = 1 ] && { wait $smp; echo "DURING $1"; grep -nE "makeFirstResponder|DeactivateTSM|prepareHosts|textDidEnd|HIRunLoop|flushObservers|CommandPaletteField|setHidden" during.txt | sed 's/  */ /g' | cut -c1-170 | head -40; }
     [ $n = 1 ] && { shot "$1-after1"; echo "focus after 1: $(focus)"; }
     slow; key "$return"; sleep 1.5; [ -n "${LAG:-}" ] && sleep $LAG
     if frozen; then hung=yes; break; fi

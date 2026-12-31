@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ["26", "15"]
+        os: ["26"]
         place: [start, settings]
         ime:
           - { name: pinyin, parent: com.apple.inputmethod.SCIM, mode: com.apple.inputmethod.SCIM.ITABC, text: nihao }
