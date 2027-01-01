@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "detached-inspector-closes-with-command-w",
+    "development": "quick-window-keeps-its-page",
     "nightly": "detached-inspector-closes-with-command-w"
   }
 }
