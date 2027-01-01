@@ -30,4 +30,9 @@
         position: relative;
         min-height: 100%;
     }
+
+    /* A grouped form insets its cards by 20 points on each side. These stay in line with the pages drawn natively. */
+    .settings-column {
+        max-width: calc(var(--crest-layout-settings-form-width) - 40px);
+    }
 </style>
