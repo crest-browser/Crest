@@ -178,13 +178,14 @@ public sealed record UnknownSpace(Guid SpaceId) : Rejection;
 public sealed record PageFailure(NavigationError Error, string? Url, bool ReplacedDocument, string Domain, long Code);
 
 /// What media a page runs now: audio or video playing, the camera or the
-/// microphone capturing, or a video in Picture in Picture.
+/// microphone capturing, or a presentation that must stay resident even when paused.
 [Flags]
 public enum PageMediaActivity {
     None = 0,
     Playing = 1 << 0,
     Capturing = 1 << 1,
-    PictureInPicture = 1 << 2
+    PictureInPicture = 1 << 2,
+    Fullscreen = 1 << 3
 }
 
 /// What a page's document took over a connection that was not secure, as its

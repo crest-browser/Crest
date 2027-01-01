@@ -518,7 +518,7 @@
  #if BUILDFLAG(IS_MAC)
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #include "ui/display/display.h"
-@@ -622,7 +626,7 @@
+@@ -647,7 +651,7 @@
                                    std::move(navigation_handle_callback));
    }
  
@@ -527,7 +527,7 @@
    bool opens_link_tab = false;
    if (crest::RouteModifiedLink(source, params, opens_link_tab)) return nullptr;
  #endif
-@@ -669,7 +673,7 @@
+@@ -694,7 +698,7 @@
      return source;
    }
  
@@ -536,7 +536,7 @@
    if (opens_link_tab && navigated_or_inserted_contents &&
        navigated_or_inserted_contents != source) {
      crest::MarkModifiedLinkTab(navigated_or_inserted_contents);
-@@ -864,7 +868,7 @@
+@@ -889,7 +893,7 @@
  
  bool BrowserWebContentsDelegate::CrestPageAskedToClose(
      content::WebContents* source) {
@@ -545,7 +545,7 @@
    // Crest decides whether a page it shows may close itself, and closes it.
    return crest::IsEnabled() && crest::RequestPageClose(source);
  #else
-@@ -895,7 +899,7 @@
+@@ -920,7 +924,7 @@
  
  void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
                                                   const GURL& url) {
@@ -554,7 +554,7 @@
    // Crest shows the hovered link itself; this build has no Views status
    // bubble to cast to.
    if (crest::IsEnabled()) {
-@@ -1217,7 +1221,7 @@
+@@ -1242,7 +1246,7 @@
  content::JavaScriptDialogManager*
  BrowserWebContentsDelegate::GetJavaScriptDialogManager(
      content::WebContents* source) {

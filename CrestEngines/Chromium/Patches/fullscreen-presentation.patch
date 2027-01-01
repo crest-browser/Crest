@@ -1,0 +1,397 @@
+# Crest: on macOS a page can occupy its own fullscreen Space while another
+# tab stays active in the same browser. Route fullscreen, input and popup
+# handling to the requesting page's exclusive-access manager. Captured tabs
+# keep Chromium's fullscreen-within-tab behavior. Wait for a presented frame
+# after resizing. Keep occluded players painting for Mission Control.
+--- a/components/remote_cocoa/app_shim/window_occlusion_checker_mac.mm
++++ b/components/remote_cocoa/app_shim/window_occlusion_checker_mac.mm
+@@ -695,6 +695,13 @@
+     // visible. That way, `window`'s content, if it becomes visible, will be
+     // fresh. We'll recompute `window`'s occlusion state after the move or
+     // resize ends.
++    // During a Space transition AppKit can list both full-screen windows
++    // as visible. Equal screen rectangles on different Spaces do not overlap.
++    if ((window.styleMask & NSWindowStyleMaskFullScreen) &&
++        (nextWindow.styleMask & NSWindowStyleMaskFullScreen) &&
++        window.isOnActiveSpace != nextWindow.isOnActiveSpace) {
++      continue;
++    }
+     if (nextWindow == _windowResizingOrMoving) {
+       continue;
+     }
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+@@ -130,6 +130,17 @@
+ 
+ namespace {
+ 
++// Keep the browser's manager for ordinary tabs. A Crest player still uses
++// normal content fullscreen, including its popup and security exit rules.
++ExclusiveAccessManager* AccessFor(const content::WebContents* contents,
++                                  ExclusiveAccessManager& browser) {
++#if BUILDFLAG(IS_MAC)
++  if (auto* player = crest::PlayerAccess(contents)) return player;
++#endif
++  return &browser;
++}
++
++
+ const extensions::Extension* GetExtensionForOrigin(
+     Profile* profile,
+     const GURL& security_origin) {
+@@ -394,7 +405,7 @@
+   // Forward keyboard events to the manager for fullscreen / mouse lock. This
+   // may consume the event (e.g., Esc exits fullscreen mode).
+   // TODO(koz): Write a test for this http://crbug.com/40647724.
+-  if (exclusive_access_manager_->HandleUserKeyEvent(event)) {
++  if (AccessFor(source, *exclusive_access_manager_)->HandleUserKeyEvent(event)) {
+     return content::KeyboardEventProcessingResult::HANDLED;
+   }
+ 
+@@ -414,11 +425,25 @@
+     content::WebContents* web_contents,
+     bool user_gesture,
+     bool last_unlocked_by_target) {
+-  exclusive_access_manager_->pointer_lock_controller()->RequestToLockPointer(
++  AccessFor(web_contents, *exclusive_access_manager_)->pointer_lock_controller()->RequestToLockPointer(
+       web_contents, user_gesture, last_unlocked_by_target);
+ }
+ 
+ void BrowserWebContentsDelegate::LostPointerLock() {
++#if BUILDFLAG(IS_MAC)
++  // This callback has no source. Only the manager holding the pointer lock
++  // should consume its loss.
++  if (crest::IsEnabled() && !exclusive_access_manager_->pointer_lock_controller()->IsPointerLocked()) {
++    auto* strip = browser_->GetTabStripModel();
++    for (int i = 0; i < strip->count(); ++i) {
++      auto* player = crest::PlayerAccess(strip->GetWebContentsAt(i));
++      if (player && player->pointer_lock_controller()->IsPointerLocked()) {
++        player->pointer_lock_controller()->ExitExclusiveAccessToPreviousState();
++        return;
++      }
++    }
++  }
++#endif
+   exclusive_access_manager_->pointer_lock_controller()
+       ->ExitExclusiveAccessToPreviousState();
+ }
+@@ -431,13 +456,13 @@
+ void BrowserWebContentsDelegate::RequestKeyboardLock(
+     content::WebContents* web_contents,
+     bool esc_key_locked) {
+-  exclusive_access_manager_->keyboard_lock_controller()->RequestKeyboardLock(
++  AccessFor(web_contents, *exclusive_access_manager_)->keyboard_lock_controller()->RequestKeyboardLock(
+       web_contents, esc_key_locked);
+ }
+ 
+ void BrowserWebContentsDelegate::CancelKeyboardLockRequest(
+     content::WebContents* web_contents) {
+-  exclusive_access_manager_->keyboard_lock_controller()
++  AccessFor(web_contents, *exclusive_access_manager_)->keyboard_lock_controller()
+       ->CancelKeyboardLockRequest(web_contents);
+ }
+ 
+@@ -758,7 +783,7 @@
+   }
+ 
+   FullscreenController* fullscreen_controller =
+-      exclusive_access_manager_->fullscreen_controller();
++      AccessFor(source, *exclusive_access_manager_)->fullscreen_controller();
+ #if BUILDFLAG(IS_MAC)
+   // On the Mac, the convention is to turn popups into new tabs when in browser
+   // fullscreen mode. Only worry about user-initiated fullscreen as showing a
+@@ -926,7 +951,7 @@
+   // without explicit user input events during window state changes.
+   if (type != ui::EventType::kMouseEntered && !exited &&
+       !event.IsSynthesized()) {
+-    exclusive_access_manager_->OnUserInput();
++    AccessFor(source, *exclusive_access_manager_)->OnUserInput();
+   }
+ 
+   // Mouse motion events update the status bubble, if it exists.
+@@ -1302,20 +1327,28 @@
+     return false;
+   }
+ 
+-  return exclusive_access_manager_->fullscreen_controller()
++  return AccessFor(content::WebContents::FromRenderFrameHost(requesting_frame), *exclusive_access_manager_)->fullscreen_controller()
+       ->CanEnterFullscreenModeForTab(requesting_frame);
+ }
+ 
+ void BrowserWebContentsDelegate::EnterFullscreenModeForTab(
+     content::RenderFrameHost* requesting_frame,
+     const blink::mojom::FullscreenOptions& options) {
+-  exclusive_access_manager_->fullscreen_controller()->EnterFullscreenModeForTab(
++  auto* contents = content::WebContents::FromRenderFrameHost(requesting_frame);
++  auto* manager = AccessFor(contents, *exclusive_access_manager_);
++#if BUILDFLAG(IS_MAC)
++  // Eligibility was checked on the source tab. Reserve only on actual entry.
++  if (manager == &*exclusive_access_manager_) {
++    if (auto* player = crest::BeginPlayerAccess(contents)) manager = player;
++  }
++#endif
++  manager->fullscreen_controller()->EnterFullscreenModeForTab(
+       requesting_frame, FullscreenTabParams{options.display_id});
+ }
+ 
+ void BrowserWebContentsDelegate::ExitFullscreenModeForTab(
+     content::WebContents* web_contents) {
+-  exclusive_access_manager_->fullscreen_controller()->ExitFullscreenModeForTab(
++  AccessFor(web_contents, *exclusive_access_manager_)->fullscreen_controller()->ExitFullscreenModeForTab(
+       web_contents);
+ }
+ 
+@@ -1328,12 +1361,16 @@
+ 
+ content::FullscreenState BrowserWebContentsDelegate::GetFullscreenState(
+     const content::WebContents* web_contents) const {
+-  return exclusive_access_manager_->fullscreen_controller()->GetFullscreenState(
++  return AccessFor(web_contents, *exclusive_access_manager_)->fullscreen_controller()->GetFullscreenState(
+       web_contents);
+ }
+ 
+ blink::mojom::DisplayMode BrowserWebContentsDelegate::GetDisplayMode(
+     const content::WebContents* web_contents) {
++#if BUILDFLAG(IS_MAC)
++  if (crest::PlayerAccess(web_contents) && IsFullscreenForTabOrPending(web_contents))
++    return blink::mojom::DisplayMode::kFullscreen;
++#endif
+   if (window_->IsFullscreen()) {
+     return blink::mojom::DisplayMode::kFullscreen;
+   }
+--- a/content/public/browser/render_widget_host_view_mac_delegate.h
++++ b/content/public/browser/render_widget_host_view_mac_delegate.h
+@@ -6,6 +6,23 @@
+ #define CONTENT_PUBLIC_BROWSER_RENDER_WIDGET_HOST_VIEW_MAC_DELEGATE_H_
+ 
+ #import <Cocoa/Cocoa.h>
++
++#include "base/functional/callback.h"
++#include "content/common/content_export.h"
++
++namespace content {
++class RenderWidgetHostView;
++
++// Hold the source page layout for the embedder's snapshot. Run the returned
++// closure when the player is attached or entry is cancelled.
++CONTENT_EXPORT base::OnceClosure DeferFullscreenLayout(RenderWidgetHostView* view);
++
++// Report a presented frame at the requested size. The callback may
++// be dropped if the widget disappears or changes size during presentation.
++CONTENT_EXPORT void ObserveFullscreenFrame(RenderWidgetHostView* widget_view,
++                                          NSSize size,
++                                          void (^presented)(void));
++}  // namespace content
+ 
+ namespace blink {
+ class WebGestureEvent;
+--- a/content/browser/renderer_host/render_widget_host_view_mac.h
++++ b/content/browser/renderer_host/render_widget_host_view_mac.h
+@@ -139,6 +139,8 @@
+   bool HasFocus() override;
+   void Hide() override;
+   bool IsShowing() override;
++  bool CanSynchronizeVisualProperties() override;
++  base::OnceClosure DeferFullscreenLayout();
+   void WasOccluded() override;
+   gfx::Rect GetViewBounds() override;
+   bool IsPointerLocked() override;
+@@ -671,6 +673,7 @@
+   // Whether the view's own frame stands for its window (see
+   // SetReportsViewAsWindow).
+   bool reports_view_as_window_ = false;
++  bool deferring_fullscreen_layout_ = false;
+ 
+   // Whether or not the NSView's NSWindow is the key window.
+   bool is_window_key_ = false;
+--- a/content/browser/renderer_host/render_widget_host_view_mac.mm
++++ b/content/browser/renderer_host/render_widget_host_view_mac.mm
+@@ -6,6 +6,7 @@
+ 
+ #import <Carbon/Carbon.h>
+ 
++#include <cmath>
+ #include <limits>
+ #include <memory>
+ #include <optional>
+@@ -80,6 +81,8 @@
+ #include "ui/base/ime/text_input_type.h"
+ #include "ui/base/mojom/attributed_string.mojom.h"
+ #include "ui/base/ui_base_features.h"
++#import "content/public/browser/render_widget_host_view_mac_delegate.h"
++#include "ui/compositor/compositor.h"
+ #include "ui/display/display.h"
+ #include "ui/display/display_util.h"
+ #include "ui/display/screen.h"
+@@ -440,6 +443,54 @@
+       setAccessibilityParentElement:parent_accessibility_element];
+ }
+ 
++base::OnceClosure DeferFullscreenLayout(RenderWidgetHostView* widget_view) {
++  auto* view = static_cast<RenderWidgetHostViewBase*>(widget_view);
++  if (!view || view->IsRenderWidgetHostViewChildFrame()) return {};
++  return static_cast<RenderWidgetHostViewMac*>(view)->DeferFullscreenLayout();
++}
++
++bool RenderWidgetHostViewMac::CanSynchronizeVisualProperties() {
++  return !deferring_fullscreen_layout_ &&
++         RenderWidgetHostViewBase::CanSynchronizeVisualProperties();
++}
++
++base::OnceClosure RenderWidgetHostViewMac::DeferFullscreenLayout() {
++  deferring_fullscreen_layout_ = true;
++  return base::BindOnce(
++      [](base::WeakPtr<RenderWidgetHostViewMac> view) {
++        if (!view) return;
++        view->deferring_fullscreen_layout_ = false;
++        if (view->host()) view->host()->SynchronizeVisualProperties();
++      },
++      weak_factory_.GetWeakPtr());
++}
++
++void ObserveFullscreenFrame(RenderWidgetHostView* widget_view,
++                            NSSize size,
++                            void (^presented)(void)) {
++  auto* view = static_cast<RenderWidgetHostViewBase*>(widget_view);
++  if (!view) return;
++  const gfx::Size target(std::lround(size.width), std::lround(size.height));
++  // Submission includes the preceding resize, but the display can still be
++  // showing the old surface. Wait for presentation on this view's compositor.
++  view->GetRenderWidgetHost()->InsertVisualStateCallback(base::BindOnce(
++      [](base::WeakPtr<RenderWidgetHostViewBase> view, gfx::Size target,
++         void (^presented)(void), bool submitted) {
++        if (!submitted || !view || view->GetViewBounds().size() != target) return;
++        ui::Compositor* compositor = view->GetCompositor();
++        if (!compositor) return;
++        compositor->RequestSuccessfulPresentationTimeForNextFrame(base::BindOnce(
++            [](base::WeakPtr<RenderWidgetHostViewBase> view, gfx::Size target,
++               void (^presented)(void), const viz::FrameTimingDetails&) {
++              if (view && view->GetViewBounds().size() == target) presented();
++            },
++            view, target, presented));
++        // A paused player may not supply another frame on its own.
++        compositor->ScheduleFullRedraw();
++      },
++      view->GetWeakPtr(), target, presented));
++}
++
+ void RenderWidgetHostViewMac::SetReportsViewAsWindow(
+     bool reports_view_as_window) {
+   reports_view_as_window_ = reports_view_as_window;
+@@ -633,10 +684,18 @@
+ 
+ void RenderWidgetHostViewMac::WasOccluded() {
+   if (host()->IsHidden()) {
++    if (!is_visible_ && reports_view_as_window_)
++      browser_compositor_->SetRenderWidgetHostIsHidden(true);
+     return;
+   }
+ 
+   host()->WasHidden();
++  // A swipe can reveal a player before the renderer resumes. Keep its last
++  // surface attached while occluded, but still throttle the hidden renderer.
++  if (is_visible_ && reports_view_as_window_ && host()->delegate() &&
++      host()->delegate()->IsFullscreen()) {
++    return;
++  }
+   browser_compositor_->SetRenderWidgetHostIsHidden(true);
+ 
+   // Headless mode forces focus change propagation inside Focus(), since there
+--- a/content/browser/web_contents/web_contents_impl.cc
++++ b/content/browser/web_contents/web_contents_impl.cc
+@@ -285,6 +285,10 @@
+ #include "content/browser/ios/nfc_host.h"
+ #endif
+ 
++#if BUILDFLAG(IS_MAC)
++#include "content/public/browser/crest_fullscreen_player.h"
++#endif
++
+ namespace content {
+ 
+ namespace {
+@@ -5078,8 +5082,29 @@
+       ->GetRenderWidgetHost();
+ }
+ 
++#if BUILDFLAG(IS_MAC)
++void EnterCrestPageFullscreen(WebContents* contents,
++                              bool (*reserve)(WebContents*)) {
++  auto* page = static_cast<WebContentsImpl*>(contents);
++  auto* frame = page->GetPrimaryMainFrame();
++  if (page->IsFullscreen() || !frame->IsActive() ||
++      !page->ContainsOrIsFocusedWebContents() ||
++      !page->CanEnterFullscreenMode(frame) || !reserve(page)) {
++    return;
++  }
++  page->EnterFullscreenMode(frame, *blink::mojom::FullscreenOptions::New());
++}
++#endif
++
+ bool WebContentsImpl::CanEnterFullscreenMode(
+     RenderFrameHostImpl* requesting_frame) {
++#if BUILDFLAG(IS_MAC)
++  auto* player = static_cast<CrestFullscreenPlayer*>(
++      GetUserData(&kCrestFullscreenPlayerKey));
++  if (player && player->RejectNestedFullscreen()) {
++    return false;
++  }
++#endif
+   // It's possible that this WebContents was spawned while blocking UI was on
+   // the screen, or that it was downstream from a WebContents when UI was
+   // blocked. Therefore, disqualify it from fullscreen if it or any upstream
+@@ -5349,7 +5374,16 @@
+   if (visibility == Visibility::VISIBLE || visible_capturer_count_ > 0 ||
+       web_contents_visible_in_vr) {
+     return PageVisibilityState::kVisible;
+-  } else if ((!did_first_set_visible_ && initially_hidden_but_painting_) ||
++  }
++#if BUILDFLAG(IS_MAC)
++  // AppKit temporarily detaches the player's view both during the move
++  // and when creating its Space. Keep the compositor and its presented
++  // frame alive through those hides and Mission Control occlusion.
++  if (GetUserData(&kCrestFullscreenPlayerKey)) {
++    return PageVisibilityState::kHiddenButPainting;
++  }
++#endif
++  if ((!did_first_set_visible_ && initially_hidden_but_painting_) ||
+              hidden_capturer_count_ > 0 || has_picture_in_picture_video_ ||
+              has_picture_in_picture_document_) {
+     return PageVisibilityState::kHiddenButPainting;
+--- a/third_party/blink/renderer/core/frame/fullscreen_controller.cc
++++ b/third_party/blink/renderer/core/frame/fullscreen_controller.cc
+@@ -30,6 +30,7 @@
+ 
+ #include "third_party/blink/renderer/core/frame/fullscreen_controller.h"
+ 
++#include "base/command_line.h"
+ #include "base/memory/ptr_util.h"
+ #include "base/trace_event/trace_event.h"
+ #include "third_party/blink/public/mojom/frame/fullscreen.mojom-blink.h"
+@@ -250,6 +251,26 @@
+   bool requesting_fullscreen_screen_change =
+       state_ == State::kFullscreen && requesting_other_screen;
+ 
++#if BUILDFLAG(IS_MAC)
++  // Crest's player belongs to the outer request. Ask the browser before
++  // stacking another element, without resetting the existing fullscreen
++  // state when the browser denies it. Ancestors follow the child's result.
++  if (state_ == State::kFullscreen &&
++      !(request_type & FullscreenRequestType::kForCrossProcessDescendant) &&
++      base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
++    frame.GetLocalFrameHostRemote().EnterFullscreen(
++        ToMojoOptions(&frame, options, request_type),
++        BindOnce(
++            [](Document* document, bool granted) {
++              if (document && document->IsActive()) {
++                Fullscreen::DidResolveEnterFullscreenRequest(*document, granted);
++              }
++            },
++            WrapWeakPersistent(frame.GetDocument())));
++    return;
++  }
++#endif
++
+   // TODO(dtapuska): If we are already in fullscreen. If the options are
+   // different than the currently requested one we may wish to request
+   // fullscreen mode again.

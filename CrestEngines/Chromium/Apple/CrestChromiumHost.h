@@ -58,10 +58,21 @@ typedef NS_ENUM(NSInteger, CrestEngineNoticeKind) {
 @property(nonatomic, readonly) NSRect rect;
 @end
 
+NS_SWIFT_UI_ACTOR
+@protocol CrestFullscreenNotice <NSObject>
+- (void)dismissAnimated:(BOOL)animated NS_SWIFT_NAME(dismiss(animated:));
+@end
+
 // Crest's own UI, which the Mac shell asks on the main thread for what only
 // Crest's windows can answer. The UI framework attaches it when it starts.
 NS_SWIFT_UI_ACTOR
 @protocol CrestMacUI <NSObject>
+- (nullable id<CrestFullscreenNotice>)showFullscreenNoticeInWindow:(NSWindow *)window
+    origin:(NSString *)origin nested:(BOOL)nested NS_SWIFT_NAME(showFullscreenNotice(in:origin:nested:));
+// Reserve synchronously, before Chromium decides whether to toggle the source.
+// Moving the renderer waits until the queued content fullscreen presentation.
+- (nullable NSWindow *)reserveFullscreenWindowForPage:(NSUUID *)pageID wholePage:(BOOL)wholePage
+    NS_SWIFT_NAME(reserveFullscreenWindow(page:wholePage:));
 // The Crest window named `windowID`, or with none, the window an engine
 // surface with no window of its own is shown in.
 - (nullable NSWindow *)windowWithID:(nullable NSUUID *)windowID NS_SWIFT_NAME(window(id:));
@@ -145,6 +156,8 @@ NS_SWIFT_UI_ACTOR
 @property(nonatomic, readonly, nullable) NSString *actionExtensionID;
 @end
 
+typedef void (^CrestFullscreenCommand)(void);
+
 // Chromium's Mac shell: what only AppKit does for the engine. It hosts each
 // page's view and the views an extension or the inspector puts beside it,
 // shows extension popups, runs system sign-in and answers the close and quit
@@ -155,6 +168,17 @@ NS_SWIFT_UI_ACTOR
 // Crest's own UI, which the shell keeps for as long as it runs.
 - (void)attachUI:(id<CrestMacUI>)ui NS_SWIFT_NAME(attach(ui:));
 - (nullable NSView *)viewForPage:(NSUUID *)pageID;
+// Resume an explicit command once its source page is presented again.
+- (nullable CrestFullscreenCommand)releaseFullscreenWindowForPage:(NSUUID *)pageID activate:(BOOL)activate
+    NS_SWIFT_NAME(releaseFullscreenWindow(page:activate:));
+// Entry waits for the fullscreen frame. The caller handles a lost presentation callback.
+- (void)observeFullscreenFrameForPage:(NSUUID *)pageID size:(NSSize)size presented:(void (^)(void))presented
+    NS_SWIFT_NAME(observeFullscreenFrame(page:size:presented:));
+- (void)enterPageFullscreenForPage:(NSUUID *)pageID NS_SWIFT_NAME(enterPageFullscreen(page:));
+- (BOOL)exitContentFullscreenForPage:(NSUUID *)pageID NS_SWIFT_NAME(exitContentFullscreen(page:));
+// A Crest menu action that needs the same document back in its page card.
+- (void)afterPlayerExitForPage:(NSUUID *)pageID command:(void (^)(void))command
+    NS_SWIFT_NAME(afterPlayerExit(page:command:));
 - (BOOL)runExtension:(NSString *)extensionID page:(NSUUID *)pageID
          anchorView:(NSView *)anchorView anchorRect:(NSRect)anchorRect;
 // Runs a pinned action with no page open. Only an action carrying its own

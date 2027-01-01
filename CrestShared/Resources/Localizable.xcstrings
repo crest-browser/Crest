@@ -1932,6 +1932,9 @@
     "Allowed on %@" : {
 
     },
+    "Already in Full Screen" : {
+
+    },
     "Already open" : {
 
     },
@@ -6139,7 +6142,13 @@
     "Enter Full Screen" : {
 
     },
+    "enter full screen for the page fullscreen" : {
+
+    },
     "Enter or Exit Full Screen" : {
+
+    },
+    "Enter Page Full Screen" : {
 
     },
     "equals" : {
@@ -6252,6 +6261,12 @@
 
     },
     "Exclude %@" : {
+
+    },
+    "Exit and try again" : {
+
+    },
+    "Exit Full Screen" : {
 
     },
     "Expanded" : {
@@ -6959,6 +6974,9 @@
 
     },
     "Full screen" : {
+
+    },
+    "Full Screen" : {
 
     },
     "Full URL" : {
@@ -8333,6 +8351,9 @@
 
     },
     "Loading" : {
+
+    },
+    "Loading Full Screen…" : {
 
     },
     "Loading Languages…" : {

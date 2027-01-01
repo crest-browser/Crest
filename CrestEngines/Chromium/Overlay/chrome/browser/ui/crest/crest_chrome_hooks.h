@@ -12,8 +12,10 @@
 #include <memory>
 
 #include "base/functional/callback_forward.h"
+#include "build/build_config.h"
 
 class Browser;
+class ExclusiveAccessManager;
 class BrowserWindowInterface;
 class DesktopMediaPicker;
 class MediaStreamUI;
@@ -23,7 +25,7 @@ enum class ToastId;
 namespace extensions { class Extension; class ExtensionHost; }
 namespace content { class WebContents; class NavigationThrottleRegistry; class JavaScriptDialogManager; struct DesktopMediaID; struct DropData; struct MediaStreamRequest; struct OpenURLParams; }
 namespace content { class VideoOverlayWindow; class VideoPictureInPictureWindowController; }
-namespace content { class WeakDocumentPtr; }
+namespace content { class NavigationHandle; class WeakDocumentPtr; }
 namespace url { class Origin; }
 namespace net { class AuthChallengeInfo; }
 namespace views { class Widget; }
@@ -39,6 +41,16 @@ inline constexpr int kContentWorldID = (1 << 29) - 1;
 inline constexpr int kAgentWorldID = (1 << 29) - 2;
 // Enabled only by the explicitly selected Crest host command-line switch.
 bool IsEnabled();
+// A fullscreen player has its own exclusive access, but stays in its tab strip.
+ExclusiveAccessManager* PlayerAccess(const content::WebContents* contents);
+ExclusiveAccessManager* BeginPlayerAccess(content::WebContents* contents, bool whole_page = false);
+#if BUILDFLAG(IS_MAC)
+// Bring the actual destination forward only if Crest accepts the video tab.
+void MarkFullscreenVideoTab(content::NavigationHandle& navigation);
+void FocusVideoTabWindow(const std::string& window_id);
+#endif
+// Resume a native page-menu command once its player releases exclusive access.
+void AfterPlayerExit(content::WebContents* contents, base::OnceClosure command);
 // The platform's BrowserWindow for `browser` was created or destroyed. The
 // engine binding keeps the Browser (see EngineBrowsers).
 void OnBrowserWindowCreated(Browser* browser);

@@ -233,7 +233,7 @@ final class BrowserMacApplication {
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            activateHostedNotificationSource: { spaceID, tabID in
+            activateHostedTab: { spaceID, tabID in
                 browser.selectSpace(spaceID)
                 browser.selectTab(tabID)
             }

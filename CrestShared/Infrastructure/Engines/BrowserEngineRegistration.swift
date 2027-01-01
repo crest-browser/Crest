@@ -61,7 +61,7 @@ enum BrowserEngineRegistration {
         supported: [
             .pages, .navigation, .find, .zoom, .interactionState, .pageResidency,
             .workspaceProfiles, .workspaceTransfer, .profileDeletion,
-            .beforeUnload, .downloads, .permissions, .viewportCapture, .inspector, .internalPages,
+            .beforeUnload, .downloads, .permissions, .viewportCapture, .inspector, .internalPages, .pageFullscreen,
             .fullPageCapture, .pdf, .webArchive, .print, .localFiles,
             .extensions, .reader, .translation, .selectionTranslation, .popups, .featureFlags, .audioSpectrum,
             .contentBlocking,

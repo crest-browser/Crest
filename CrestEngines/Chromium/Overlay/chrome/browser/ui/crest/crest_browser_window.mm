@@ -8,7 +8,6 @@
 static_assert(!std::is_abstract_v<CrestBrowserWindow>);
 
 #import <Cocoa/Cocoa.h>
-#import <QuartzCore/QuartzCore.h>
 #import "CrestChromiumHost.h"
 
 #include "base/functional/bind.h"
@@ -72,18 +71,6 @@ NSString* OriginDisclosureLabel(const url::Origin& origin) {
     return @"Crest Browser";
   }
   return base::SysUTF8ToNSString(serialized_origin);
-}
-
-void ConfigureDisclosureLabel(NSTextField* label,
-                              NSFont* font,
-                              NSColor* color) {
-  label.font = font;
-  label.textColor = color;
-  label.backgroundColor = NSColor.clearColor;
-  label.bordered = NO;
-  label.editable = NO;
-  label.selectable = NO;
-  label.lineBreakMode = NSLineBreakByTruncatingMiddle;
 }
 
 class CrestAutofillBubbleHandler final : public autofill::AutofillBubbleHandler {
@@ -444,12 +431,28 @@ CrestExclusiveAccessContext::CrestExclusiveAccessContext(Browser* browser)
                                               object:nil
                                                queue:nil
                                           usingBlock:^(NSNotification* notification) {
-                                            if (notification.object == crest::WindowForBrowser(browser_)) {
+                                            if (notification.object == Window().GetNativeNSWindow()) {
                                               WindowFullscreenChanged(entered);
                                             }
                                           }]];
   }
   window_fullscreen_observers_ = (__bridge_retained void*)observers;
+}
+
+CrestExclusiveAccessContext::CrestExclusiveAccessContext(content::WebContents* player_contents,
+                                                         gfx::NativeWindow window)
+    : CrestExclusiveAccessContext(nullptr) {
+  player_contents_ = player_contents->GetWeakPtr();
+  player_window_ = window;
+  player_manager_ = std::make_unique<ExclusiveAccessManager>(this);
+}
+
+gfx::NativeWindow CrestExclusiveAccessContext::Window() const {
+  return browser_ ? gfx::NativeWindow(crest::WindowForBrowser(browser_)) : player_window_;
+}
+
+ExclusiveAccessManager* CrestExclusiveAccessContext::manager() const {
+  return browser_ ? ExclusiveAccessManager::From(browser_) : player_manager_.get();
 }
 
 CrestExclusiveAccessContext::~CrestExclusiveAccessContext() {
@@ -462,11 +465,11 @@ CrestExclusiveAccessContext::~CrestExclusiveAccessContext() {
 }
 
 Profile* CrestExclusiveAccessContext::GetProfile() {
-  return browser_->GetProfile();
+  return browser_ ? browser_->GetProfile() : Profile::FromBrowserContext(player_contents_->GetBrowserContext());
 }
 
 bool CrestExclusiveAccessContext::IsFullscreen() const {
-  NSWindow* window = crest::WindowForBrowser(browser_);
+  NSWindow* window = Window().GetNativeNSWindow();
   return window && (window.styleMask & NSWindowStyleMaskFullScreen);
 }
 
@@ -480,8 +483,10 @@ void CrestExclusiveAccessContext::EnterFullscreen(
   if (contents && !exclusive_access_bubble::IsExclusiveAccessModeBrowserFullscreen(bubble_type)) {
     content_fullscreen_ = contents->GetWeakPtr();
     crest::ReportContentFullscreen(contents, true);
+    // Swift orders the player and starts its Space transition after entry.
+    if (player_manager_) return;
   }
-  NSWindow* window = crest::WindowForBrowser(browser_);
+  NSWindow* window = Window().GetNativeNSWindow();
   if (window && !(window.styleMask & NSWindowStyleMaskFullScreen)) {
     // The disclosure shows once the window is fullscreen, where it belongs.
     [window toggleFullScreen:nil];
@@ -493,7 +498,7 @@ void CrestExclusiveAccessContext::EnterFullscreen(
 void CrestExclusiveAccessContext::ExitFullscreen() {
   EndContentFullscreen();
   HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
-  NSWindow* window = crest::WindowForBrowser(browser_);
+  NSWindow* window = Window().GetNativeNSWindow();
   if (window && (window.styleMask & NSWindowStyleMaskFullScreen)) {
     [window toggleFullScreen:nil];
   }
@@ -503,7 +508,7 @@ void CrestExclusiveAccessContext::WindowFullscreenChanged(bool entered) {
   // Chromium's own windows report every transition, as the fullscreen
   // controller expects: entering shows its disclosure, and leaving ends the
   // page's fullscreen however the window left.
-  ExclusiveAccessManager::From(browser_)
+  manager()
       ->fullscreen_controller()
       ->WindowFullscreenStateChanged();
   if (!entered) {
@@ -519,7 +524,7 @@ void CrestExclusiveAccessContext::UpdateUIForTabFullscreen() {
   // lets go, leaving the window fullscreen as it was.
   content::WebContents* contents = GetWebContentsForExclusiveAccess();
   FullscreenController* controller =
-      ExclusiveAccessManager::From(browser_)->fullscreen_controller();
+      manager()->fullscreen_controller();
   if (contents && controller->exclusive_access_tab() == contents) {
     content_fullscreen_ = contents->GetWeakPtr();
     crest::ReportContentFullscreen(contents, true);
@@ -563,15 +568,11 @@ bool CrestExclusiveAccessContext::IsExclusiveAccessBubbleDisplayed() const {
   return exclusive_access_bubble_visible_;
 }
 
-void CrestExclusiveAccessContext::OnExclusiveAccessUserInput() {
-  NSPanel* panel = (__bridge NSPanel*)fullscreen_disclosure_;
-  if (panel) {
-    [panel orderFront:nil];
-  }
-}
+// The disclosure lives inside its window and follows it between Spaces.
+void CrestExclusiveAccessContext::OnExclusiveAccessUserInput() {}
 
 content::WebContents* CrestExclusiveAccessContext::GetWebContentsForExclusiveAccess() {
-  return browser_->tab_strip_model()->GetActiveWebContents();
+  return browser_ ? browser_->tab_strip_model()->GetActiveWebContents() : player_contents_.get();
 }
 
 bool CrestExclusiveAccessContext::CanUserEnterFullscreen() const {
@@ -586,11 +587,25 @@ bool CrestExclusiveAccessContext::CanUserExitFullscreen() const {
   return base::TimeTicks::Now() - page_left_fullscreen_window_ > kPageEscapeHoldGuard;
 }
 
+void CrestExclusiveAccessContext::ShowNestedFullscreenWarning() {
+  if (player_contents_ && Window().GetNativeNSWindow().isOnActiveSpace) {
+    ShowFullscreenDisclosure(url::Origin::Create(player_contents_->GetLastCommittedURL()),
+                             {}, /*nested=*/true);
+  }
+}
+
 void CrestExclusiveAccessContext::ShowFullscreenDisclosure(
     const url::Origin& origin,
-    ExclusiveAccessBubbleHideCallback first_hide_callback) {
-  NSWindow* parent = crest::WindowForBrowser(browser_);
-  if (!parent) {
+    ExclusiveAccessBubbleHideCallback first_hide_callback,
+    bool nested) {
+  HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
+  NSWindow* parent = Window().GetNativeNSWindow();
+  id<CrestFullscreenNotice> notice =
+      parent ? [crest::MacUI() showFullscreenNoticeInWindow:parent
+                                                   origin:OriginDisclosureLabel(origin)
+                                                   nested:nested]
+             : nil;
+  if (!notice) {
     if (first_hide_callback) {
       std::move(first_hide_callback)
           .Run(ExclusiveAccessBubbleHideReason::kNotShown);
@@ -598,70 +613,7 @@ void CrestExclusiveAccessContext::ShowFullscreenDisclosure(
     return;
   }
 
-  HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
-
-  const NSRect parent_frame = parent.frame;
-  const CGFloat width = std::min<CGFloat>(
-      520.0, std::max<CGFloat>(320.0, parent_frame.size.width - 48.0));
-  const CGFloat height = 72.0;
-  const NSRect frame = NSMakeRect(NSMidX(parent_frame) - width / 2.0,
-                                  NSMaxY(parent_frame) - height - 28.0,
-                                  width, height);
-
-  NSPanel* panel =
-      [[NSPanel alloc] initWithContentRect:frame
-                                 styleMask:NSWindowStyleMaskBorderless |
-                                           NSWindowStyleMaskNonactivatingPanel
-                                   backing:NSBackingStoreBuffered
-                                     defer:NO];
-  panel.opaque = NO;
-  panel.backgroundColor = NSColor.clearColor;
-  panel.hasShadow = YES;
-  panel.ignoresMouseEvents = YES;
-  panel.level = parent.level + 1;
-  panel.collectionBehavior = NSWindowCollectionBehaviorFullScreenAuxiliary |
-                             NSWindowCollectionBehaviorCanJoinAllSpaces |
-                             NSWindowCollectionBehaviorTransient;
-
-  NSView* container =
-      [[NSView alloc] initWithFrame:NSMakeRect(0.0, 0.0, width, height)];
-  container.wantsLayer = YES;
-  container.layer.cornerRadius = 14.0;
-  container.layer.masksToBounds = YES;
-  container.layer.backgroundColor =
-      [[NSColor colorWithCalibratedWhite:0.06 alpha:0.86] CGColor];
-
-  NSTextField* title = [NSTextField labelWithString:@"Full screen"];
-  title.frame = NSMakeRect(20.0, 45.0, width - 40.0, 18.0);
-  ConfigureDisclosureLabel(
-      title, [NSFont systemFontOfSize:13.0 weight:NSFontWeightSemibold],
-      NSColor.whiteColor);
-
-  NSTextField* origin_label =
-      [NSTextField labelWithString:OriginDisclosureLabel(origin)];
-  origin_label.frame = NSMakeRect(20.0, 26.0, width - 40.0, 16.0);
-  ConfigureDisclosureLabel(origin_label,
-                           [NSFont systemFontOfSize:12.0
-                                             weight:NSFontWeightRegular],
-                           [NSColor colorWithCalibratedWhite:1.0 alpha:0.78]);
-
-  NSTextField* instruction =
-      [NSTextField labelWithString:@"Press Esc to exit full screen"];
-  instruction.frame = NSMakeRect(20.0, 10.0, width - 40.0, 15.0);
-  ConfigureDisclosureLabel(instruction,
-                           [NSFont systemFontOfSize:11.0
-                                             weight:NSFontWeightRegular],
-                           [NSColor colorWithCalibratedWhite:1.0 alpha:0.58]);
-
-  [container addSubview:title];
-  [container addSubview:origin_label];
-  [container addSubview:instruction];
-  panel.contentView = container;
-
-  [parent addChildWindow:panel ordered:NSWindowAbove];
-  [panel orderFront:nil];
-
-  fullscreen_disclosure_ = (__bridge_retained void*)panel;
+  fullscreen_disclosure_ = (__bridge_retained void*)notice;
   fullscreen_disclosure_hide_callback_ = std::move(first_hide_callback);
   exclusive_access_bubble_visible_ = true;
   fullscreen_disclosure_timer_.Start(
@@ -674,15 +626,11 @@ void CrestExclusiveAccessContext::ShowFullscreenDisclosure(
 void CrestExclusiveAccessContext::HideFullscreenDisclosure(
     ExclusiveAccessBubbleHideReason reason) {
   fullscreen_disclosure_timer_.Stop();
-  NSPanel* panel = (__bridge_transfer NSPanel*)fullscreen_disclosure_;
+  id<CrestFullscreenNotice> notice =
+      (__bridge_transfer id<CrestFullscreenNotice>)fullscreen_disclosure_;
   fullscreen_disclosure_ = nullptr;
   exclusive_access_bubble_visible_ = false;
-
-  if (panel) {
-    [panel.parentWindow removeChildWindow:panel];
-    [panel orderOut:nil];
-    [panel close];
-  }
+  [notice dismissAnimated:reason == ExclusiveAccessBubbleHideReason::kTimeout];
 
   if (fullscreen_disclosure_hide_callback_) {
     std::move(fullscreen_disclosure_hide_callback_).Run(reason);

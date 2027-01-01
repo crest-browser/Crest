@@ -157,6 +157,8 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content.presentation.presentList(surface, in: content)
     }
 
+    func enterPageFullscreen(_ value: EnterPageFullscreen) { neverAsked(value) }
+
     func hideCompactToolbar(_ value: HideCompactToolbar) {
         content?.navigation.hideCompactToolbar()
     }

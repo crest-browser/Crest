@@ -56,6 +56,20 @@ public sealed class PageResidencyTests {
     }
 
     [Fact]
+    public void AFullscreenDocumentStaysResidentUntilItsSeparateWindowCloses() {
+        var (app, engine, _, clock, workspace, window, space, _) = ResidentHost();
+        using var disposal = app;
+        var (_, page) = ShowNewTab(app, engine, clock, workspace, window, space, "https://slides.example/");
+        var slides = Showing("https://slides.example/");
+        app.Report(engine, new PageStateChanged(page, slides with { Media = PageMediaActivity.Fullscreen }));
+        ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
+
+        Assert.Empty(Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        app.Report(engine, new PageStateChanged(page, slides));
+        Assert.Equal([page], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+    }
+
+    [Fact]
     public void AnUnloadedTabRestoresItsPageOnceAtTheSameAddressAndAClosedTabFreesWhatItKept() {
         var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();
         using var disposal = app;

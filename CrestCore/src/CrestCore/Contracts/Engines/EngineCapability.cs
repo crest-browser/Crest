@@ -39,11 +39,14 @@ public sealed class EngineCapability {
     /// show it.
     public static readonly EngineCapability AudioSpectrum = new(name: "audio-spectrum");
 
+    /// The engine can present a whole page in its own full-screen window.
+    public static readonly EngineCapability PageFullscreen = new(name: "page-fullscreen");
+
     public static IReadOnlyList<EngineCapability> All { get; } = [
         Pages, Navigation, Find, Zoom, InteractionState, PageResidency, Popups, WorkspaceProfiles, WorkspaceTransfer,
         ProfileDeletion, ContentBlocking, Downloads, Permissions, Reader, Translation, SelectionTranslation, LocalFiles,
         Extensions, ViewportCapture, FullPageCapture, Pdf, WebArchive, Print, Inspector, FeatureFlags, BeforeUnload,
-        InternalPages, ProtectedMedia, AudioSpectrum
+        InternalPages, ProtectedMedia, AudioSpectrum, PageFullscreen
     ];
 
     /// The capabilities an engine must support to register.

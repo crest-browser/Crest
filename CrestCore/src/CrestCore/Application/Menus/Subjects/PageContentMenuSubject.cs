@@ -28,7 +28,7 @@ internal sealed class PageContentMenuSubject {
     /// none or only blank text is.
     internal string? Selection { get; }
 
-    /// The page's Space while the window shows the page's tab in it unlocked,
+    /// The page's Space while the window or its fullscreen player shows the tab,
     /// which the menu's link and selection rows open in; otherwise null.
     internal MenuSpace? Space { get; }
 
@@ -36,6 +36,11 @@ internal sealed class PageContentMenuSubject {
 
     /// Whether the page shows in a tab, rather than in a Quick Window or Peek.
     internal bool HasTab => Page.TabId is not null;
+
+    /// The picker belongs to a visible browser card. A separate player can
+    /// still offer the action while its tab is hidden, then restore it first.
+    internal bool ShowsTabInWindow => WindowId is { } windowId && Page.TabId is { } tabId
+        && App.Device.OnScreen(windowId)?.TabIds.Contains(tabId) == true;
 
     /// Whether the link's rows open it in tabs, of this Space or another,
     /// rather than beside the page.
@@ -125,13 +130,10 @@ internal sealed class PageContentMenuSubject {
         return new(app, page, window?.Id, WebAddress(linkUrl), selection, space);
     }
 
-    /// The page's Space when `window` shows the page's tab there, unlocked and
-    /// staying; otherwise null.
+    /// The Space showing the tab, while unlocked and staying.
     private static MenuSpace? ShownSpace(CrestApp app, Window window, Page page) {
-        if (page.TabId is not { } tabId || app.Device.OnScreen(window.Id) is not { } shown
-            || shown.WorkspaceId != page.WorkspaceId || !shown.TabIds.Contains(tabId))
-            return null;
-        return MenuSpace.Unlocked(app, page.WorkspaceId, window.Id, shown.SpaceId) is { } space
+        if (page.TabId is not { } tabId || app.Device.SpaceShowingPage(window.Id, page) is not { } spaceId) return null;
+        return MenuSpace.Unlocked(app, page.WorkspaceId, window.Id, spaceId) is { } space
             && space.Space.ProfileId == page.ProfileId && space.Space.Tabs.Any(tab => tab.Id == tabId) ? space : null;
     }
 

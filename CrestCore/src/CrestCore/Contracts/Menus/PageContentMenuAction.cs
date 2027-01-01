@@ -36,13 +36,14 @@ public sealed class PageContentMenuAction {
     /// where links open, which the window shows.
     public static readonly PageContentMenuAction SearchSelection = new(name: "searchSelection", symbol: "magnifyingglass",
         isTrailing: false, title: subject => MenuLabel.SearchWith.WithName(subject.Search!.EngineTitle),
-        offers: subject => subject.Search is not null,
+        focusesDestination: true, offers: subject => subject.Search is not null,
         perform: (subject, turn) => subject.OpenTab(subject.Search!.Url!, subject.Space!.Space.Id, turn));
 
     /// Starts the element picker on what the person right-clicked, to block
     /// it on the page's site from now on.
     public static readonly PageContentMenuAction BlockElement = new(name: "blockElement", symbol: "eye.slash", isTrailing: true,
-        title: _ => MenuLabel.BlockElement.Plain(), offers: subject => subject.HasTab && subject.CanBlockElement && !subject.OpensLinksInTabs,
+        requiresInlinePage: true, title: _ => MenuLabel.BlockElement.Plain(),
+        offers: subject => subject.HasTab && subject.CanBlockElement && !subject.OpensLinksInTabs,
         perform: (subject, turn) => turn.Request(new StartElementBlocking(subject.Page.Id, FromContextMenu: true)));
 
     /// Switches the device's continuous spelling preference for the next launch.
@@ -74,6 +75,12 @@ public sealed class PageContentMenuAction {
     /// The row's stable name.
     public string Name { get; }
 
+    /// The element picker needs the page back in its original window.
+    public bool RequiresInlinePage { get; }
+
+    /// Bring the search result forward without interrupting fullscreen playback.
+    public bool FocusesDestination { get; }
+
     /// The SF Symbol beside the row.
     public string Symbol { get; }
 
@@ -102,10 +109,13 @@ public sealed class PageContentMenuAction {
 
     private PageContentMenuAction(string name, string symbol, bool isTrailing, Func<PageContentMenuSubject, MenuTitle> title,
         Func<PageContentMenuSubject, bool> offers, Action<PageContentMenuSubject, CommandTurn> perform,
-        Func<PageContentMenuSubject, bool>? isChecked = null, Func<PageContentMenuSubject, MenuIcon>? icon = null) {
+        Func<PageContentMenuSubject, bool>? isChecked = null, Func<PageContentMenuSubject, MenuIcon>? icon = null,
+        bool requiresInlinePage = false, bool focusesDestination = false) {
         Name = name;
         Symbol = symbol;
         IsTrailing = isTrailing;
+        RequiresInlinePage = requiresInlinePage;
+        FocusesDestination = focusesDestination;
         this.title = title;
         this.offers = offers;
         this.isChecked = isChecked;
@@ -135,6 +145,7 @@ public sealed class PageContentMenuAction {
     /// Does what choosing the row asks, while the page still offers it for
     /// the same link and selection.
     internal void Run(PageContentMenuSubject subject, CommandTurn turn) {
+        if (RequiresInlinePage && !subject.ShowsTabInWindow) return;
         if (offers(subject)) perform(subject, turn);
     }
 

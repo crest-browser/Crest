@@ -229,6 +229,9 @@ public sealed record AddPageToHomeScreen(Guid PageId) : PlatformAction;
 /// Hides the compact mobile page toolbar.
 public sealed record HideCompactToolbar() : PlatformAction;
 
+/// Presents the current document in its own full-screen window.
+public sealed record EnterPageFullscreen(Guid PageId) : PlatformAction;
+
 /// Opens the next extension popup in the toolbar.
 public sealed record OpenNextExtension() : PlatformAction;
 

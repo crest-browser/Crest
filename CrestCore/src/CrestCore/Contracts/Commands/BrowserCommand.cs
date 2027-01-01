@@ -117,7 +117,8 @@ public sealed partial class BrowserCommand {
         ShowSiteControls,
         ToggleLibrary,
         ListExtensions,
-        OpenSettings
+        OpenSettings,
+        EnterPageFullscreen
     }
 
     #endregion
@@ -261,6 +262,9 @@ public sealed partial class BrowserCommand {
     /// front shows too, so it runs on that page.
     public bool ActsOnPage { get; }
 
+    /// Targets the page in a separate fullscreen window even when its tab is hidden.
+    public bool FollowsFullscreenPage { get; }
+
     /// Whether the command opens or puts away the command palette itself;
     /// every other command puts an open palette away before it runs.
     public bool ManagesPalette { get; }
@@ -340,7 +344,7 @@ public sealed partial class BrowserCommand {
         string? summary = null, CommandButton? button = null, bool standsInLayout = true, bool repeatsWhileHeld = false,
         IReadOnlyList<ShortcutDefault>? alternates = null, IReadOnlyList<BrowserCommand>? standsFor = null,
         IReadOnlyList<CommandTag>? tags = null, bool namesSide = false, CommandSwitch? turns = null,
-        bool needsSeveralWindows = false) {
+        bool needsSeveralWindows = false, bool followsFullscreenPage = false) {
         Kind = kind;
         Name = name;
         FormerNames = formerNames ?? [];
@@ -368,6 +372,7 @@ public sealed partial class BrowserCommand {
         IsReservedFromPages = reservedFromPages;
         DefaultPreference = reservedFromPages ? ShortcutPreference.PreferCrest : whenPageUsesKeys ?? ShortcutPreference.PreferWebsite;
         ActsOnPage = actsOnPage;
+        FollowsFullscreenPage = followsFullscreenPage;
         ManagesPalette = managesPalette;
         ClosesFront = closesFront;
         WaitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable;

@@ -34,7 +34,7 @@ extension BrowserPage {
             switch event {
             case .clicked:
                 webNotificationIdentifiers.remove(identifier)
-                host?.activateNotificationSourcePage(self)
+                host?.activateSourcePage(self)
                 NSApp.activate()
                 clicked()
             }

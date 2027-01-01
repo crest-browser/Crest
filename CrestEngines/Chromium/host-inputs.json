@@ -77,11 +77,11 @@
   },
   "content/browser/renderer_host/render_widget_host_view_mac.h": {
     "before": "066c4a9603e52771b82938a7b413a0f174ae2990d635d9a941cb5dffd8cdffba",
-    "after": "24909f4936d782f92db865bfaa06ead3d688cf95d1a0a05116e4e7d35fb44df1"
+    "after": "78759062d95c82573faa715827669694a09c8fcbc54156efe73029a1b38e77e2"
   },
   "content/browser/renderer_host/render_widget_host_view_mac.mm": {
     "before": "388c805e0087413547570d1327fe9dcd82938ac4919d2cc79b0952aa493e9813",
-    "after": "a4f1a121743f5532bccef449cac13cd2b24beb300a924220e29b5ec3184b4003"
+    "after": "bf0c24fbbe9b2c976d3ccdd34241e99248a46fb6eb36b34b76ff497bc0bf40e1"
   },
   "content/browser/web_contents/web_contents_view_mac.mm": {
     "before": "3f2fe3113857dff0d05ccc40f2ea2912a1708bf150456ca152730c98a8cc06fa",
@@ -101,7 +101,7 @@
   },
   "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc": {
     "before": "59bbf814c001db0beb030c63455a7d9170975489b42071054d916eecafd63a13",
-    "after": "47e81bceb0ec3ffe7cbd272273a1bdb6b5083f3241c24122dbf00048baf3fce7"
+    "after": "492d8f96b91a04c04f8f54e5ca9a615ef991e5ff4706ac4f89427d209c681328"
   },
   "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h": {
     "before": "9802440e2a1ed3adbe21e22be5f3ccf4d60ad68c4a6ca16945c23f7ccea27301",
@@ -189,7 +189,7 @@
   },
   "chrome/browser/devtools/devtools_window.cc": {
     "before": "afbd10ee09f2c63455adbef9fd1f19cd152e23d9926959b7d690d0b161c82c09",
-    "after": "a79b96856703203af5029229f0c7aad8d189f622bbbf151043dc85beb5052992"
+    "after": "faefebf5bd1d00832cc164066130c491dda2655d0dc2ac03dcac45b364a1220a"
   },
   "chrome/browser/devtools/devtools_window_views.cc": {
     "before": "1a573f59f8a485d46eed80a138c947b5e786aa9bcda4c4f858b40bb08c80dc86",
@@ -281,7 +281,7 @@
   },
   "content/browser/web_contents/web_contents_impl.cc": {
     "before": "e4ee090a39fa040bf15ec1fda48fa9cb7a927fa00fdcf4d2dc15927439e6bd32",
-    "after": "92b814283d8750381abcd5e12c98ab3b1a11f959a43be02b9c91cd2d65ac0eb8"
+    "after": "f74a557ff2e8b198115d47542a2d632524ee331d781d77fb192e090efc75b7fb"
   },
   "content/public/browser/web_contents_observer.h": {
     "before": "cb4a1107a81cab852b19aadc976e84385dc41d4f926aeb36bcc13cab3cf201d3",
@@ -317,7 +317,7 @@
   },
   "chrome/browser/chrome_browser_field_trials.cc": {
     "before": "f80c043fb6b1db52aec50a2d1cd86009f54547e79d467124b9d4d1c87fe35e84",
-    "after": "c211b15faf8d72e2662671bc325b7d9ce8669818a81fccb118926089650ce563"
+    "after": "1711aabed516c248f98b98f9b4a56845927410f84af01e7ba312626b896d0f50"
   },
   "chrome/browser/media/webrtc/display_media_access_handler.cc": {
     "before": "90fa4d0580e537298dcea6f700bd1ce067d4c9cbd20edf22b41f58429a034088",
@@ -662,5 +662,25 @@
   "components/web_modal/modal_dialog_host.h": {
     "before": "e7b474ebd8e660ba129502c45a403c5c4ed6cba7d645fa348f5632a88b77fbd2",
     "after": "941fbff2752a165047e9b4a955195443b160b81cb40e1bd7c710d041d97a43db"
+  },
+  "content/public/browser/render_widget_host_view_mac_delegate.h": {
+    "before": "323a55b92f703f1ffc45e3d3e8b950fc54e4798c235edc6ad2d4e7b32e0ce906",
+    "after": "39d656a42b5ef95f31d4ccf283137aaa9d6ea533b652c78e7d6e67baf73ae5ad"
+  },
+  "components/remote_cocoa/app_shim/window_occlusion_checker_mac.mm": {
+    "before": "90f55358be090bc45ceb680708a48cd7310d3ee4d41be1eae640f8b2eb72f7b9",
+    "after": "9ee037f4f2a8e0c576415f451e23f7c43fb5b8f19fe2b00a869895c8374b6a90"
+  },
+  "chrome/browser/renderer_context_menu/render_view_context_menu.cc": {
+    "before": "fbd166fd6ea854a160563845cae0f76399dbbe0f0cefa79e850f59dd3eae4ad1",
+    "after": "40057c0169d23917536f0f616e32c2a779a952f192e594491f88e9da0baae142"
+  },
+  "content/browser/picture_in_picture/picture_in_picture_service_impl.cc": {
+    "before": "3f768590e85543546ed73af5dc4c139df0b52d74433fc6ade72a6fb41174397d",
+    "after": "d17faf64dd9f61aabc40275996b11813119318f0ef73bf7d037f892c4b535f30"
+  },
+  "third_party/blink/renderer/core/frame/fullscreen_controller.cc": {
+    "before": "7df3a46fc2ab19243150f803e8779f0689ba9527dc825cbb4324908640941ea6",
+    "after": "f360e6d51e155f01bbf0a5f571662d5dff7fab8deb16ad241e2b062f486003a3"
   }
 }

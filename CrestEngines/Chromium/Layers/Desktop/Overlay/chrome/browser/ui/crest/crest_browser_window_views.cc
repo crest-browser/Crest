@@ -448,8 +448,10 @@ bool CrestExclusiveAccessContext::CanUserExitFullscreen() const {
 }
 
 // The interface draws the Mac's disclosure panel in the embedding frame.
-void CrestExclusiveAccessContext::ShowFullscreenDisclosure(const url::Origin& origin,
-                                                           ExclusiveAccessBubbleHideCallback first_hide_callback) {
+void CrestExclusiveAccessContext::ShowFullscreenDisclosure(
+    const url::Origin& origin,
+    ExclusiveAccessBubbleHideCallback first_hide_callback,
+    bool /*nested*/) {
   auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_);
   if (!frame) {
     if (first_hide_callback) std::move(first_hide_callback).Run(ExclusiveAccessBubbleHideReason::kNotShown);

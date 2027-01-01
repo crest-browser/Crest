@@ -1,0 +1,163 @@
+# Crest: defer page commands until the player returns and inspect it in a separate Space.
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -38,6 +38,9 @@
+ #include "base/system/sys_info.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
++#if BUILDFLAG(IS_MAC)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
++#endif
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/app_mode/app_mode_utils.h"
+@@ -3995,6 +3998,27 @@
+ }
+ 
+ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
++#if BUILDFLAG(IS_MAC)
++  // The menu outlives tracking, but another menu or a navigation can
++  // invalidate the command while AppKit is restoring the original page.
++  if ((id == IDC_VIEW_SOURCE || id == IDC_CONTENT_CONTEXT_VIEWFRAMESOURCE ||
++       id == IDC_PRINT || id == IDC_SAVE_PAGE || id == IDC_ROUTE_MEDIA) &&
++      crest::PlayerAccess(embedder_web_contents_)) {
++    crest::AfterPlayerExit(embedder_web_contents_, base::BindOnce(
++        [](base::WeakPtr<RenderViewContextMenu> menu, int command, int flags) {
++          if (!menu || !menu->IsCommandIdEnabled(command)) {
++            return;
++          }
++          auto* frame = menu->source_document_at_menu_open_.AsRenderFrameHostIfValid();
++          if (frame && frame->IsActive() &&
++              !menu->embedder_web_contents_->IsFullscreen() &&
++              !crest::PlayerAccess(menu->embedder_web_contents_)) {
++            menu->ExecuteCommand(command, flags);
++          }
++        }, weak_pointer_factory_.GetWeakPtr(), id, event_flags));
++    return;
++  }
++#endif
+   RenderViewContextMenuBase::ExecuteCommand(id, event_flags);
+   if (command_executed_) {
+     return;
+@@ -4253,6 +4277,20 @@
+ 
+     case IDC_CONTENT_CONTEXT_OPENIMAGENEWTAB:
+     case IDC_CONTENT_CONTEXT_OPENAVNEWTAB:
++#if BUILDFLAG(IS_MAC)
++      if (params_.media_type == ContextMenuDataMediaType::kVideo &&
++          crest::PlayerAccess(embedder_web_contents_)) {
++        // Keep the player active in Chromium. Crest selects the new tab
++        // in its own window once the core adopts the navigation.
++        OpenURLWithExtraHeaders(
++            params_.src_url, params_.frame_url, params_.frame_origin,
++            ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
++            ui::PAGE_TRANSITION_LINK, /*extra_headers=*/"",
++            /*started_from_context_menu=*/true,
++            base::BindOnce(&crest::MarkFullscreenVideoTab));
++        break;
++      }
++#endif
+       OpenURL(params_.src_url, params_.frame_url, params_.frame_origin,
+               ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+               ui::PAGE_TRANSITION_LINK);
+@@ -5835,6 +5873,10 @@
+ void RenderViewContextMenu::ExecPrint() {
+ #if BUILDFLAG(ENABLE_PRINTING)
+   const bool print_preview_disabled =
++#if BUILDFLAG(IS_MAC)
++      // Chromium's preview requires a Views parent. Crest hosts the page in AppKit.
++      crest::IsEnabled() ||
++#endif
+       GetPrefs(browser_context_)->GetBoolean(prefs::kPrintPreviewDisabled);
+   if (params_.media_type != ContextMenuDataMediaType::kNone) {
+     RenderFrameHost* rfh = GetRenderFrameHost();
+--- a/chrome/browser/devtools/devtools_window.cc
++++ b/chrome/browser/devtools/devtools_window.cc
+@@ -133,6 +133,7 @@
+ #include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
+ #endif
+ #include "chrome/browser/ui/browser_window.h"
++#include "chrome/browser/ui/browser_commands.h"  // nogncheck
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck crbug.com/40147906
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"  // nogncheck crbug.com/40147906
+ #include "chrome/browser/ui/navigator/browser_navigator.h"
+@@ -1138,6 +1139,13 @@
+ 
+   OverrideAndSyncDevToolsRendererPrefs();
+ #else
++#if BUILDFLAG(IS_MAC)
++  // Inspect can reuse an already docked frontend. SetIsDocked calls Show again.
++  if (is_docked_ && crest::PlayerAccess(GetInspectedWebContents())) {
++    SetIsDocked(false);
++    return;
++  }
++#endif
+   if (is_docked_) {
+     CHECK(can_dock_, base::NotFatalUntil::M161);
+     content::WebContents* inspected_web_contents = GetInspectedWebContents();
+@@ -1205,6 +1213,12 @@
+ 
+   if (should_show_window) {
+     browser_->GetWindow()->Show();
++#if BUILDFLAG(IS_MAC)
++    if (crest::PlayerAccess(GetInspectedWebContents()) &&
++        !browser_->GetWindow()->IsFullscreen()) {
++      chrome::ToggleFullscreenMode(browser_);
++    }
++#endif
+     main_web_contents_->SetInitialFocus();
+   }
+   if (toolbox_web_contents_) {
+@@ -1507,6 +1521,11 @@
+     // never creates the Views contents container the controller needs.
+     can_dock_in_embedder = crest::CanDockDevTools(inspected_web_contents);
+ #endif
++#if BUILDFLAG(IS_MAC)
++    if (crest::PlayerAccess(inspected_web_contents)) {
++      can_dock = false;
++    }
++#endif
+     if (!can_dock_in_embedder &&
+         (!devtools_ui_controller ||
+          !devtools_ui_controller->CanDockDevtools())) {
+--- a/content/browser/picture_in_picture/picture_in_picture_service_impl.cc
++++ b/content/browser/picture_in_picture/picture_in_picture_service_impl.cc
+@@ -7,6 +7,7 @@
+ #include <utility>
+ 
+ #include "base/functional/bind.h"
++#include "build/build_config.h"
+ #include "content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.h"
+ #include "content/browser/renderer_host/render_frame_host_impl.h"
+ #include "content/public/browser/disallow_activation_reason.h"
+@@ -14,6 +15,10 @@
+ #include "content/public/browser/web_contents_delegate.h"
+ #include "media/base/video_spatial_format.h"
+ #include "mojo/public/cpp/bindings/callback_helpers.h"
++
++#if BUILDFLAG(IS_MAC)
++#include "content/public/browser/crest_fullscreen_player.h"
++#endif
+ 
+ namespace content {
+ namespace {
+@@ -93,6 +98,19 @@
+           std::move(callback), mojo::NullRemote(), gfx::Size()));
+ 
+   if (!request_immersive) {
++#if BUILDFLAG(IS_MAC)
++    // Keep the video Blink hit-tested. Replaying the menu command after
++    // fullscreen exit would hit-test the same point in a different layout.
++    auto* contents = WebContents::FromRenderFrameHost(&render_frame_host());
++    if (auto* player = static_cast<CrestFullscreenPlayer*>(
++            contents->GetUserData(&kCrestFullscreenPlayerKey))) {
++      player->AfterExit(base::BindOnce(
++          &PictureInPictureServiceImpl::StartSessionInternal,
++          immersive_confirmation_weak_factory_.GetWeakPtr(),
++          std::move(pending_session), std::nullopt));
++      return;
++    }
++#endif
+     StartSessionInternal(std::move(pending_session),
+                          /*immersive_options=*/std::nullopt);
+   } else {

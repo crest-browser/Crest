@@ -35,6 +35,15 @@
 
         // MARK: - Actions - Windows
 
+        func showFullscreenNotice(in window: NSWindow, origin: String, nested: Bool) -> (any CrestFullscreenNotice)? {
+            guard let content = window.contentView else { return nil }
+            return ChromiumFullscreenNotice.show(on: content, origin: origin, nested: nested)
+        }
+
+        func reserveFullscreenWindow(page: UUID, wholePage: Bool) -> NSWindow? {
+            ChromiumComposition.chromiumEngine?.presentedPage(page)?.reserveFullscreenWindow(wholePage: wholePage)
+        }
+
         func window(id: UUID?) -> NSWindow? {
             shell?.window(for: id)
         }

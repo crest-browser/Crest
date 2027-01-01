@@ -96,9 +96,11 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "url/origin.h"
+#include "content/public/browser/crest_fullscreen_player.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_widget_host_view.h"
+#import "content/public/browser/render_widget_host_view_mac_delegate.h"
 #include "ui/gfx/image/image.h"
 #include "extensions/browser/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -125,7 +127,10 @@
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/no_destructor.h"
+#include "components/performance_manager/public/features.h"
+#include "content/public/browser/frame_rate_throttling.h"
 #include "base/uuid.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -135,7 +140,9 @@
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/crest/crest_browser_window.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
@@ -671,6 +678,82 @@ struct PageViews final : content::WebContentsObserver {
   }
 };
 
+// Route by WebContents even when the user has selected another tab. The
+// window is weak and the access controller cannot outlive its document host.
+struct PlayerAccessData final : content::CrestFullscreenPlayer, content::WebContentsObserver {
+  PlayerAccessData(content::WebContents* contents, NSWindow* window)
+      : content::WebContentsObserver(contents), context(contents, gfx::NativeWindow(window)) {
+    resume_fullscreen_layout.ReplaceClosure(content::DeferFullscreenLayout(contents->GetRenderWidgetHostView()));
+    OnVisibilityChanged(contents->GetVisibility());
+  }
+  ~PlayerAccessData() override { SetThrottledFrame({}); }
+
+  bool RejectNestedFullscreen() override {
+    if (!web_contents()->IsFullscreen()) return false;
+    context.ShowNestedFullscreenWarning();
+    return true;
+  }
+
+  void AfterExit(base::OnceClosure command) override {
+    auto* contents = web_contents();
+    if (!contents || command_after_exit) return;
+    command_after_exit = std::move(command);
+    if (contents->IsFullscreen()) contents->ExitFullscreen(/*will_cause_resize=*/true);
+  }
+
+  void OnVisibilityChanged(content::Visibility visibility) override {
+    SetThrottledFrame(visibility == content::Visibility::OCCLUDED
+                        ? web_contents()->GetPrimaryMainFrame()->GetGlobalId()
+                        : content::GlobalRenderFrameHostId());
+  }
+
+  void PrimaryPageChanged(content::Page&) override {
+    OnVisibilityChanged(web_contents()->GetVisibility());
+  }
+
+  void WebContentsDestroyed() override { SetThrottledFrame({}); }
+
+  base::OnceClosure command_after_exit;
+  base::ScopedClosureRunner resume_fullscreen_layout;
+  CrestExclusiveAccessContext context;
+
+ private:
+  void SetThrottledFrame(content::GlobalRenderFrameHostId frame_id) {
+    // Viz replaces its whole per-frame list on each update. Leave it to
+    // Chromium's FrameThrottlingPolicy when that experiment is enabled.
+    if (frame_id == throttled_frame_id_ ||
+        base::FeatureList::IsEnabled(performance_manager::features::kThrottleUnimportantFrameRate))
+      return;
+    static base::NoDestructor<std::set<content::GlobalRenderFrameHostId>> throttled_frame_ids;
+    throttled_frame_ids->erase(throttled_frame_id_);
+    throttled_frame_id_ = frame_id;
+    if (frame_id) throttled_frame_ids->insert(frame_id);
+    content::UpdateThrottlingFrameSinks(*throttled_frame_ids, base::Hertz(5));
+  }
+
+  content::GlobalRenderFrameHostId throttled_frame_id_;
+};
+
+PlayerAccessData* PlayerFor(const content::WebContents* contents) {
+  return contents ? static_cast<PlayerAccessData*>(contents->GetUserData(&content::kCrestFullscreenPlayerKey)) : nullptr;
+}
+
+// A native sheet can hold up the first repaint after reparenting. Wait for
+// the inline frame before starting the command, outside the compositor callback.
+void RunAfterInlineFrame(base::WeakPtr<content::WebContents> contents, base::OnceClosure command) {
+  if (!contents || PlayerFor(contents.get())) return;
+  NSView* view = contents->GetNativeView().GetNativeNSView();
+  if (!view.window) return;
+  __block base::OnceClosure pending_command = std::move(command);
+  dispatch_block_t post_command = ^{
+    if (pending_command)
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, std::move(pending_command));
+  };
+  content::ObserveFullscreenFrame(contents->GetRenderWidgetHostView(), view.bounds.size, post_command);
+  // A resize or a replaced surface can drop the presentation callback.
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), post_command);
+}
+
 // The WebContents of the page the platform names `pageID`, or null.
 content::WebContents* PageContents(NSUUID* pageID) {
   crest::EnginePage* page = crest::EngineBinding::Get().Find(KeyFor(pageID));
@@ -844,6 +927,75 @@ using CrestChromiumUIStart = void (*)(id<CrestMacShell> shell, const crest_engin
   content::WebContents* contents = PageContents(pageID);
   return contents ? contents->GetNativeView().GetNativeNSView() : nil;
 }
+- (void)observeFullscreenFrameForPage:(NSUUID*)pageID size:(NSSize)size presented:(void (^)(void))presented {
+  CHECK(NSThread.isMainThread);
+  content::WebContents* contents = PageContents(pageID);
+  if (!contents || !contents->IsFullscreen()) return;
+  if (auto* player = PlayerFor(contents)) player->resume_fullscreen_layout.RunAndReset();
+  content::ObserveFullscreenFrame(contents->GetRenderWidgetHostView(), size, presented);
+}
+
+- (CrestFullscreenCommand)releaseFullscreenWindowForPage:(NSUUID*)pageID activate:(BOOL)activate {
+  CHECK(NSThread.isMainThread);
+  auto* contents = PageContents(pageID);
+  if (!contents) return nil;
+  CrestFullscreenCommand resume_command = nil;
+  if (auto* player = PlayerFor(contents)) {
+    if (player->command_after_exit) {
+      // Selecting a background tab can reattach its view on a later turn.
+      auto weak_contents = contents->GetWeakPtr();
+      __block base::OnceClosure pending_command = std::move(player->command_after_exit);
+      resume_command = ^{
+        if (!pending_command) return;
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(&RunAfterInlineFrame, weak_contents, std::move(pending_command)));
+      };
+    }
+    player->context.manager()->OnTabClosing(contents);
+    // An exit notification can still be on the controller's stack.
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(
+        FROM_HERE, contents->TakeUserData(&content::kCrestFullscreenPlayerKey));
+  }
+  if (activate) crest::EngineBinding::Get().Browsers().Activate(contents);
+  return resume_command;
+}
+
+- (void)afterPlayerExitForPage:(NSUUID*)pageID command:(void (^)(void))command {
+  CHECK(NSThread.isMainThread);
+  auto* contents = PageContents(pageID);
+  if (!contents || !PlayerFor(contents)) return;
+  auto document = contents->GetPrimaryMainFrame()->GetWeakDocumentPtr();
+  crest::AfterPlayerExit(contents, base::BindOnce(^{
+    auto* frame = document.AsRenderFrameHostIfValid();
+    if (!frame || !frame->IsActive()) return;
+    auto* page = content::WebContents::FromRenderFrameHost(frame);
+    if (page && !page->IsFullscreen() && !PlayerFor(page)) command();
+  }));
+}
+
+- (void)enterPageFullscreenForPage:(NSUUID*)pageID {
+  CHECK(NSThread.isMainThread);
+  auto* contents = PageContents(pageID);
+  if (!contents || PlayerFor(contents)) return;
+  content::EnterCrestPageFullscreen(contents, [](content::WebContents* page) {
+    return crest::BeginPlayerAccess(page, /*whole_page=*/true) != nullptr;
+  });
+}
+
+- (BOOL)exitContentFullscreenForPage:(NSUUID*)pageID {
+  CHECK(NSThread.isMainThread);
+  content::WebContents* contents = PageContents(pageID);
+  if (!contents || !contents->IsFullscreen()) return NO;
+  auto* player = PlayerFor(contents);
+  if (player && !player->context.IsFullscreen()) {
+    // AppKit can reject entry before the window changes style.
+    player->context.WindowFullscreenChanged(false);
+  } else {
+    contents->ExitFullscreen(/*will_cause_resize=*/true);
+  }
+  return YES;
+}
+
 - (BOOL)runExtension:(NSString*)extensionID page:(NSUUID*)pageID
          anchorView:(NSView*)anchorView anchorRect:(NSRect)anchorRect {
   CHECK(NSThread.isMainThread);
@@ -852,7 +1004,13 @@ using CrestChromiumUIStart = void (*)(id<CrestMacShell> shell, const crest_engin
   crest::EnginePage* page = binding.Find(key);
   content::WebContents* contents = page ? page->web_contents() : nullptr;
   Browser* browser = binding.Browsers().Holding(contents);
-  if (!browser || !anchorView.window || anchorView.window != crest::WindowForBrowser(browser)) return NO;
+  NSWindow* parent = anchorView.window;
+  if (!browser || !parent) return NO;
+  // Only the focused player displaying this exact page can substitute for
+  // the browser toolbar. Recheck it when the popup finishes loading.
+  const bool in_player_window = parent != crest::WindowForBrowser(browser);
+  if (in_player_window && (!PlayerFor(contents) || !parent.isKeyWindow ||
+                           contents->GetNativeView().GetNativeNSView().window != parent)) return NO;
   Profile* profile = browser->GetProfile();
   const auto id = base::SysNSStringToUTF8(extensionID);
   const auto* extension = crest::EngineExtensions::Usable(profile, id);
@@ -880,7 +1038,8 @@ using CrestChromiumUIStart = void (*)(id<CrestMacShell> shell, const crest_engin
   auto popup = extensions::ExtensionViewHostFactory::CreatePopupHost(*extension,
       action->GetPopupUrl(sessions::SessionTabHelper::IdForTab(contents).id()), browser);
   if (!popup) return NO;
-  ViewsFor(key, contents).extension_popup = std::make_unique<ExtensionPopup>(std::move(popup), anchorView, anchorRect);
+  ViewsFor(key, contents).extension_popup =
+      std::make_unique<ExtensionPopup>(std::move(popup), anchorView, anchorRect, in_player_window ? contents : nullptr);
   return YES;
 }
 - (BOOL)runExtension:(NSString*)extensionID profile:(NSUUID*)profileID window:(NSUUID*)windowID
@@ -1161,7 +1320,8 @@ void AppendLinkMenuItem(NSMenu* menu, content::WebContents* contents, const GURL
   NSURL* link = url.SchemeIsHTTPOrHTTPS() ? net::NSURLWithGURL(url) : nil;
   NSString* const selected = base::SysUTF16ToNSString(
       std::u16string(base::TrimWhitespace(selection, base::TRIM_ALL)));
-  if (!link && !selected.length) return;
+  // Block Element also applies to a fullscreen element without a link or selection.
+  if (!link && !selected.length && !PlayerFor(contents)) return;
   // Crest's rows go ahead of the engine's. MenuControllerCocoa identifies its
   // rows by their model indices, so rows inserted ahead of them change only
   // their native positions.
@@ -1380,6 +1540,31 @@ bool CanCreateEngineBrowser(Profile* profile) {
   if (!IsEnabled() || !State().started || State().disposing || State().quitting) return true;
   return crest::EngineBinding::Get().Browsers().MayCreate(profile);
 }
+ExclusiveAccessManager* PlayerAccess(const content::WebContents* contents) {
+  auto* player = PlayerFor(contents);
+  return player ? player->context.manager() : nullptr;
+}
+
+void FocusVideoTabWindow(const std::string& window_id) {
+  if (NSUUID* identifier = UUIDFor(window_id)) [[UI() windowWithID:identifier] makeKeyAndOrderFront:nil];
+}
+
+void AfterPlayerExit(content::WebContents* contents, base::OnceClosure command) {
+  if (auto* player = PlayerFor(contents)) player->AfterExit(std::move(command));
+}
+
+ExclusiveAccessManager* BeginPlayerAccess(content::WebContents* contents, bool whole_page) {
+  if (!IsEnabled() || !State().started || contents->IsFullscreen() || contents->IsBeingVisiblyCaptured()) return nullptr;
+  EnginePage* page = EngineBinding::Get().PageFor(contents);
+  if (!page) return nullptr;
+  NSWindow* window = [UI() reserveFullscreenWindowForPage:UUIDFor(page->key()) wholePage:whole_page];
+  if (!window) return nullptr;
+  auto player = std::make_unique<PlayerAccessData>(contents, window);
+  auto* manager = player->context.manager();
+  contents->SetUserData(&content::kCrestFullscreenPlayerKey, std::move(player));
+  return manager;
+}
+
 NSWindow* WindowForBrowser(Browser* browser) {
   if (!State().started) return nil;
   const auto& browsers = crest::EngineBinding::Get().Browsers();

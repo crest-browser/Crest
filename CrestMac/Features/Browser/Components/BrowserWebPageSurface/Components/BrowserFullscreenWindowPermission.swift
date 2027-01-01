@@ -16,15 +16,18 @@ struct BrowserFullscreenWindowPermission: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSView {
-        let card = context.coordinator
-        let webView = page.nativeView
-        card.translatesAutoresizingMaskIntoConstraints = false
-        webView.addSubview(card)
-        NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: webView.topAnchor, constant: BrowserRootMetrics.noticeInset),
-            card.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -BrowserRootMetrics.noticeInset),
-        ])
+        Self.mount(context.coordinator, on: page.nativeView)
         return NSView()
+    }
+
+    static func mount(_ overlay: NSView, on container: NSView) {
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(overlay)
+        NSLayoutConstraint.activate([
+            overlay.topAnchor.constraint(equalTo: container.topAnchor, constant: BrowserRootMetrics.noticeInset),
+            overlay.trailingAnchor.constraint(
+                equalTo: container.trailingAnchor, constant: -BrowserRootMetrics.noticeInset),
+        ])
     }
 
     func updateNSView(_ view: NSView, context: Context) {}

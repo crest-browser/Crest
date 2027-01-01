@@ -56,6 +56,19 @@ extension BrowserMacShell {
             choose(.settings)
             return true
         }
+        // The player owns its page's Find commands and extension shortcuts.
+        // Leave other browser shortcuts to the usual responder chain.
+        if let player = NSApp.keyWindow as? any BrowserFullscreenShortcutTarget {
+            guard let page = player.fullscreenShortcutPage else { return false }
+            if let command = application.shortcuts.command(for: event, isEnabled: answersKeys(of:)) {
+                guard command.followsFullscreenPage else { return false }
+                perform(command, fromKeys: true)
+                return true
+            }
+            guard application.shortcuts.command(for: event, isEnabled: \.isReservedFromPages) == nil
+            else { return false }
+            return engineHost.handleUnclaimedShortcut(event, page: page)
+        }
         // Inspector, extension popup and system dialog responders are not a
         // browser workspace. Their editing and close shortcuts stay local. The
         // inspector's keys pressed in its own window close it, as they do
@@ -149,7 +162,7 @@ extension BrowserMacShell {
     /// as a quit is prepared, or a modal window or sheet is up.
     func reading(of command: BrowserCommand) -> CommandReading? {
         guard !isQuitting, NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil else { return nil }
-        return keyActions?.reading(of: command)
+        return windows?.actions(for: command)?.reading(of: command)
     }
 
     /// Whether `command` can run now.
@@ -166,7 +179,7 @@ extension BrowserMacShell {
     /// Runs `command` where the person is. `fromKeys` says a person pressed
     /// keys for it, rather than picking it in the menu bar.
     func perform(_ command: BrowserCommand, fromKeys: Bool) {
-        guard answersKeys(of: command), var actions = keyActions else { return }
+        guard answersKeys(of: command), var actions = windows?.actions(for: command) else { return }
         actions.fromKeys = fromKeys
         actions.perform(command)
     }

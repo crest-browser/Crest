@@ -71,6 +71,9 @@ constexpr uint32_t kLinkShift = 4;
 constexpr uint32_t kLinkMiddleButton = 8;
 constexpr uint32_t kLinkScriptWindow = 16;
 constexpr uint32_t kLinkModifiers = kLinkCommand | kLinkOption | kLinkShift | kLinkMiddleButton;
+#if BUILDFLAG(IS_MAC)
+constexpr char kFullscreenVideoTabKey[] = "crest.fullscreen_video_tab";
+#endif
 constexpr char kModifiedLinkTabKey[] = "crest.modified_link_tab";
 
 // How a person followed a link: a trusted top-level click, with the keys and
@@ -634,10 +637,16 @@ void EngineBinding::Adopt(const engine::AdoptOfferedPage& adoption) {
                                                                       .window_id = adoption.window_id,
                                                                       .restore_state = std::nullopt}))
                           .first->second;
+#if BUILDFLAG(IS_MAC)
+  const bool should_focus_video_tab = !!contents->TakeUserData(kFullscreenVideoTabKey);
+#endif
   page.AwaitPlatform();
   Live(page, contents);
   // A held window's link goes ahead in the page the core adopted.
   ReleaseHeldWindow(contents->GetWeakPtr());
+#if BUILDFLAG(IS_MAC)
+  if (should_focus_video_tab) FocusVideoTabWindow(GuidText(adoption.window_id));
+#endif
 }
 
 void EngineBinding::ReleaseHeldWindow(base::WeakPtr<content::WebContents> contents) {
@@ -784,6 +793,9 @@ void EngineBinding::Offer(content::WebContents* contents,
   offers_.emplace(GuidText(offer), OfferedPage{.contents = contents->GetWeakPtr(), .profile = profile});
   const GURL url = contents->GetVisibleURL();
   const bool places_as_new_tab = !!contents->TakeUserData(kModifiedLinkTabKey);
+#if BUILDFLAG(IS_MAC)
+  foreground = foreground || contents->GetUserData(kFullscreenVideoTabKey);
+#endif
   Report(engine::PageOffered{.offer_id = offer,
                              .profile_id = *profile_id,
                              .source_page_id = source,
@@ -1799,6 +1811,12 @@ bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& par
   }
   return false;
 }
+
+#if BUILDFLAG(IS_MAC)
+void MarkFullscreenVideoTab(content::NavigationHandle& navigation) {
+  navigation.GetWebContents()->SetUserData(kFullscreenVideoTabKey, std::make_unique<base::SupportsUserData::Data>());
+}
+#endif
 
 void MarkModifiedLinkTab(content::WebContents* contents) {
   contents->SetUserData(kModifiedLinkTabKey, std::make_unique<base::SupportsUserData::Data>());

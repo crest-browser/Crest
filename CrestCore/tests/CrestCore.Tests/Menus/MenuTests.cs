@@ -1272,6 +1272,48 @@ public sealed class MenuTests {
         }
     }
 
+    /// An inline fullscreen tab has no separate window to defer its menu choice.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BlockElementReachesTheVisibleFullscreenTab(bool windows) {
+        using var host = windows ? MenuFixture.Build(DevicePlatform.Windows, new RecordingEngine())
+            : MenuFixture.Build(DevicePlatform.Desktop, new RecordingEngine(), EngineCapability.PageFullscreen);
+        host.Device.Send(new ShowTab(host.Window, host.Space, host.Shown));
+        var snapshot = PageSnapshot.Blank with { Url = "https://shown.example/", Media = PageMediaActivity.Fullscreen };
+        host.Device.Report(new PageStateChanged(host.Page, snapshot));
+        var query = new PageContentMenu(host.Window, host.Page, "https://linked.example/", null, IsMainFrame: true);
+        var choice = Assert.Single(Choosable(host.Device.Query(query).Trailing)).Choice;
+        var request = Assert.Single(host.Choose(choice).OfType<PlatformActionRequested>());
+        Assert.Equal(new StartElementBlocking(host.Page, FromContextMenu: true), request.Action);
+    }
+
+    [Fact]
+    public void ADetachedPlayerCanSearchImmediatelyAndBlockElementsAfterItsTabReturns() {
+        using var mac = MenuFixture.Build(DevicePlatform.Desktop, new RecordingEngine(), EngineCapability.PageFullscreen);
+        var snapshot = PageSnapshot.Blank with { Url = "https://shown.example/", Media = PageMediaActivity.Fullscreen };
+        mac.Device.Report(new PageStateChanged(mac.Page, snapshot));
+        mac.Device.Send(new ShowTab(mac.Window, mac.Space, mac.Filed));
+        var query = new PageContentMenu(mac.Window, mac.Page, "https://linked.example/", "crest", IsMainFrame: true);
+        var menu = mac.Device.Query(query);
+        var searchChoice = new PageContentMenuChoice(mac.Page, query.LinkUrl, "crest", PageContentMenuAction.SearchSelection);
+        Assert.Contains(searchChoice, Choosable(menu.Leading).Select(row => row.Choice));
+        var searchUrl = Assert.IsType<string>(mac.Device.Query(new SelectionSearch(mac.Device.Workspace, mac.Space, "crest")).Url);
+        mac.Choose(searchChoice);
+        Assert.Contains(mac.Device.Authority.Current.Space(mac.Space)!.Tabs, tab => tab.Url == searchUrl);
+        var blockElement = Assert.IsType<PageContentMenuChoice>(Assert.Single(Choosable(menu.Trailing)).Choice);
+        Assert.Same(PageContentMenuAction.BlockElement, blockElement.Action);
+        Assert.Empty(mac.Choose(blockElement));
+
+        mac.Device.Report(new PageStateChanged(mac.Page, snapshot with { Media = PageMediaActivity.None }));
+        Assert.Empty(mac.Device.Query(query).Trailing);
+        Assert.Empty(mac.Device.Query(query).Leading);
+        Assert.Empty(mac.Choose(searchChoice));
+        mac.Device.Send(new ShowTab(mac.Window, mac.Space, mac.Shown));
+        var pickerRequest = Assert.Single(mac.Choose(blockElement).OfType<PlatformActionRequested>());
+        Assert.Equal(new StartElementBlocking(mac.Page, FromContextMenu: true), pickerRequest.Action);
+    }
+
     /// A held link's menu on a touch device opens it in tabs: one of the
     /// page's Space after the page's own tab, or one the window shows in
     /// another Space. It offers nothing that opens beside the page, and nothing

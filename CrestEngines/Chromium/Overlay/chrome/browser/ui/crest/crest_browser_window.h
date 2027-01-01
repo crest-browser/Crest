@@ -25,6 +25,7 @@
 #include "components/web_modal/web_contents_modal_dialog_host.h"
 
 class Browser;
+class ExclusiveAccessManager;
 
 namespace qrcode_generator {
 class QRCodeGeneratorBubbleView;
@@ -140,6 +141,8 @@ class CrestLocationBar : public LocationBar {
 class CrestExclusiveAccessContext : public ExclusiveAccessContext {
  public:
   explicit CrestExclusiveAccessContext(Browser* browser);
+  CrestExclusiveAccessContext(content::WebContents* player_contents, gfx::NativeWindow window);
+  ExclusiveAccessManager* manager() const;
   ~CrestExclusiveAccessContext() override;
 
   Profile* GetProfile() override;
@@ -158,17 +161,25 @@ class CrestExclusiveAccessContext : public ExclusiveAccessContext {
   bool CanUserExitFullscreen() const override;
   void UpdateUIForTabFullscreen() override;
 
- private:
-  // The Browser's window finished entering (`entered`) or leaving fullscreen.
+  // A failed entry leaves the controller in the same state as a window exit.
   void WindowFullscreenChanged(bool entered);
+  void ShowNestedFullscreenWarning();
+
+ private:
   // The page shown fullscreen goes back to its place among Crest's chrome.
   void EndContentFullscreen();
   void ShowFullscreenDisclosure(
       const url::Origin& origin,
-      ExclusiveAccessBubbleHideCallback first_hide_callback = {});
+      ExclusiveAccessBubbleHideCallback first_hide_callback = {},
+      bool nested = false);
   void HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason reason);
 
+  gfx::NativeWindow Window() const;
   Browser* browser_;
+  // A separate player never borrows the active tab or the browser's window.
+  base::WeakPtr<content::WebContents> player_contents_;
+  gfx::NativeWindow player_window_;
+  std::unique_ptr<ExclusiveAccessManager> player_manager_;
   // The page shown fullscreen, from its request until its fullscreen ends.
   base::WeakPtr<content::WebContents> content_fullscreen_;
   // When a page last stopped showing alone in a window that stays fullscreen.

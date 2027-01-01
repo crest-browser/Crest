@@ -52,6 +52,7 @@ struct BrowserPageContextMenu {
     let page: BrowserPage
     /// The page's view, whose window the menu opened in.
     let view: NSView
+    var performAfterFullscreenExit: ((@escaping @MainActor () -> Void) -> Void)?
 
     // MARK: - Actions - Menu
 
@@ -88,10 +89,26 @@ struct BrowserPageContextMenu {
     /// view is still in the window the menu opened in.
     private func chooser() -> (MenuChoice) -> Void {
         let windowNumber = view.window?.windowNumber
-        return { [weak page, weak view] choice in
+        return { [weak page, weak view, performAfterFullscreenExit] choice in
             Task { @MainActor in
-                guard let view, view.window?.windowNumber == windowNumber else { return }
-                page?.choose(choice)
+                guard let page, let view, view.window?.windowNumber == windowNumber else { return }
+                if page.isInFullscreenWindow, case .pageContentMenuChoice(let row) = choice {
+                    // The picker bar belongs to the page card in the original window.
+                    if row.action.requiresInlinePage, let performAfterFullscreenExit {
+                        performAfterFullscreenExit { [weak page, weak view] in
+                            guard let page, !page.isInFullscreenWindow, view?.window != nil else { return }
+                            page.choose(choice)
+                        }
+                        return
+                    }
+                    // Search leaves the player open and focuses the new tab.
+                    if row.action.focusesDestination, let window = page.host?.presentationWindow {
+                        page.choose(choice)
+                        window.makeKeyAndOrderFront(nil)
+                        return
+                    }
+                }
+                page.choose(choice)
             }
         }
     }

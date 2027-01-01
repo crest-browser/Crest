@@ -253,6 +253,17 @@ internal sealed partial class Device {
         }
     }
 
+    /// The Space presenting a tab's page. Split cards and shared pinned tabs
+    /// follow the window's shown Space. A separate fullscreen window keeps
+    /// showing its own page when the browser switches tabs or Spaces.
+    internal Guid? SpaceShowingPage(Guid windowId, Page page) {
+        if (page.TabId is not { } tabId || OnScreen(windowId) is not { } shown || shown.WorkspaceId != page.WorkspaceId)
+            return null;
+        if (shown.TabIds.Contains(tabId)) return shown.SpaceId;
+        return page.WindowId == windowId && page.Engine.Supports(EngineCapability.PageFullscreen)
+            && page.Live.Media.HasFlag(PageMediaActivity.Fullscreen) ? page.SpaceId : null;
+    }
+
     /// The windows open on this device.
     internal IReadOnlyList<Guid> OpenWindowIds() {
         lock (gate) return [.. open.Keys];

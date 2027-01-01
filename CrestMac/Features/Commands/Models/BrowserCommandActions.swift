@@ -62,6 +62,8 @@ struct BrowserCommandActions {
     /// The page a Quick Window in front shows, which the page commands act on
     /// in place of the browser window's; nil in a browser window.
     var quickWindowPage: BrowserPage?
+    /// The page receiving Find while its renderer is in a separate window.
+    var fullscreenShortcutPage: BrowserPage?
     /// The Space the commands act on where it isn't the one the window shows,
     /// as on the Space manager's cards.
     var spaceID: UUID?
@@ -82,7 +84,7 @@ struct BrowserCommandActions {
     /// the one the window's pool names, a Peek open over the active tab or
     /// the tab's own page.
     var commandPage: BrowserPage? {
-        isInBrowserWindow ? pages.commandPage : quickWindowPage
+        fullscreenShortcutPage ?? (isInBrowserWindow ? pages.commandPage : quickWindowPage)
     }
 
     /// The page the window shows: a Quick Window's in front, or else the

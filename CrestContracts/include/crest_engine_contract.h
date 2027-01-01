@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0xea, 0x3e, 0xd0, 0xd9, 0x77, 0x59, 0x8d, 0x98, 0x86, 0x78, 0x71, 0xe1, 0x27, 0xfc, 0x1f, 0x9a, 0x36, 0x48, 0x11, 0xa2, 0x8c, 0xc9, 0x69, 0x8d, 0xd1, 0xa8, 0x6f, 0xea, 0x11, 0x94, 0xc9, 0xba};
+    0x83, 0xc8, 0xe5, 0x2b, 0xfa, 0x75, 0xae, 0xeb, 0xb2, 0xc4, 0x35, 0x0e, 0x3c, 0xfc, 0x83, 0xf8, 0xba, 0xad, 0x59, 0x3b, 0x10, 0xa3, 0x06, 0x02, 0x85, 0x6f, 0x58, 0xd6, 0x1c, 0x05, 0x18, 0x18};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -458,8 +458,9 @@ enum class PageMediaActivity : uint32_t {
   kPlaying = 1,
   kCapturing = 2,
   kPictureInPicture = 4,
+  kFullscreen = 8,
 };
-inline constexpr uint32_t kPageMediaActivityMask = 7;
+inline constexpr uint32_t kPageMediaActivityMask = 15;
 constexpr PageMediaActivity operator|(PageMediaActivity lhs, PageMediaActivity rhs) {
   return static_cast<PageMediaActivity>(static_cast<uint32_t>(lhs) | static_cast<uint32_t>(rhs));
 }
@@ -629,10 +630,11 @@ enum class EngineCapability : uint32_t {
   kInternalPages = 26,
   kProtectedMedia = 27,
   kAudioSpectrum = 28,
+  kPageFullscreen = 29,
 };
 inline void Write(WireWriter& writer, EngineCapability value) { writer.WriteVarint(static_cast<uint32_t>(value)); }
 inline bool Read(WireReader& reader, EngineCapability& value) {
-  value = static_cast<EngineCapability>(reader.ReadEnum(29));
+  value = static_cast<EngineCapability>(reader.ReadEnum(30));
   return reader.ok();
 }
 

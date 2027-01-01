@@ -41,9 +41,15 @@
             // extension list. A shortcut has no pointer location, so the pointer
             // is never the answer.
             if let extensionID = result.actionExtensionID {
-                page.runExtension(
-                    extensionID,
-                    anchor: BrowserExtensionToolbarAnchorRegistry.anchor(for: extensionID, in: page.surface.window))
+                let anchor: BrowserExtensionPopupAnchor?
+                if let player = NSApp.keyWindow as? ChromiumFullscreenWindow,
+                    player.fullscreenShortcutPage?.chromiumPage === page
+                {
+                    anchor = player.extensionPopupAnchor
+                } else {
+                    anchor = BrowserExtensionToolbarAnchorRegistry.anchor(for: extensionID, in: page.surface.window)
+                }
+                page.runExtension(extensionID, anchor: anchor)
             }
             return true
         }

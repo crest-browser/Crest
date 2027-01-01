@@ -306,6 +306,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
+    public enterPageFullscreen(action: Actions.EnterPageFullscreen): void {
+        this.neverOffered(action);
+    }
+
     public hideCompactToolbar(action: Actions.HideCompactToolbar): void {
         this.neverOffered(action);
     }

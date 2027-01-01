@@ -1618,7 +1618,9 @@ bool EnginePage::Answer(const engine::HidePage&) {
 }
 
 engine::PageMediaActivity EnginePage::MediaActivity() const {
-  return media_ ? media_->Activity() : engine::PageMediaActivity::kNone;
+  auto activity = media_ ? media_->Activity() : engine::PageMediaActivity::kNone;
+  if (content_fullscreen_) activity |= engine::PageMediaActivity::kFullscreen;
+  return activity;
 }
 
 // The page's tab shows its part in tab sharing for as long as it lasts.
@@ -1840,6 +1842,8 @@ void EnginePage::RefreshStore() {
 // The engine's hooks.
 
 void EnginePage::FullscreenChanged(bool active) {
+  content_fullscreen_ = active;
+  StateChanged();
   Present(engine::ContentFullscreenChanged{.page_id = id_, .active = active});
 }
 

@@ -7,7 +7,7 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand FindInPage = new(Kinds.FindInPage, name: "findInPage", CommandSection.Page,
         title: "Find in Page", symbol: "text.magnifyingglass", shortcuts: Everywhere(Character("f", Command)),
-        whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
+        whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true, followsFullscreenPage: true,
         needs: [CommandNeed.Findable],
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new PresentFindInPage(turn.Place.CommandPageId)));
@@ -21,7 +21,7 @@ public sealed partial class BrowserCommand {
             new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, ShortcutModifiers.None))
         ],
         needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.Find), CommandNeed.Finding],
-        actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
+        actsOnPage: true, followsFullscreenPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
         agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new FindNextInPage(page.Id));
@@ -34,7 +34,7 @@ public sealed partial class BrowserCommand {
             new(DevicePlatform.Windows, Special(ShortcutSpecialKey.F3, Shift))
         ],
         needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.Find), CommandNeed.Finding],
-        actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
+        actsOnPage: true, followsFullscreenPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
         agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new FindPreviousInPage(page.Id));
@@ -98,6 +98,16 @@ public sealed partial class BrowserCommand {
         formerNames: ["showTranslationControls"],
         agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new ToggleTranslationToolbar()));
+
+    public static readonly BrowserCommand EnterPageFullscreen = new(Kinds.EnterPageFullscreen, name: "enterPageFullscreen",
+        CommandSection.Page, title: "Enter Page Full Screen", symbol: "arrow.up.left.and.arrow.down.right",
+        requiredCapability: EngineCapability.PageFullscreen, actsOnPage: true, waitsInPaletteUntilAvailable: true,
+        searchTerms: "enter full screen for the page fullscreen", offersInShortcuts: false, standsInLayout: false,
+        needs: [CommandNeed.Document, CommandNeed.NotFullscreen, CommandNeed.Engine(EngineCapability.PageFullscreen)],
+        agents: AgentAccess.NotOffered,
+        perform: turn => {
+            if (turn.Place.CommandPage is { } page) turn.Request(new EnterPageFullscreen(page.Id));
+        });
 
     public static readonly BrowserCommand PrintPage = new(Kinds.PrintPage, name: "printPage", CommandSection.Page,
         title: "Print Page", symbol: "printer", shortcuts: Everywhere(Character("p", Command)), menuTitle: "Print…",

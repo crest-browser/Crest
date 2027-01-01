@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "chromium-fullscreen-window",
+      "category": "improved",
+      "message": "Full screen in Chromium has been overhauled. Videos, other page elements, and entire pages can now open in their own full-screen windows while you keep browsing in other tabs. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac"]
+    }
+  ]
+}

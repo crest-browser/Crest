@@ -2668,7 +2668,7 @@
  #if BUILDFLAG(IS_CHROMEOS)
  #include "chrome/common/channel_info.h"
  #include "chromeos/ash/services/multidevice_setup/public/cpp/first_run_field_trial.h"
-@@ -127,6 +134,28 @@
+@@ -127,6 +134,30 @@
      base::FeatureList* feature_list) {
    variations::FeatureOverrides feature_overrides(*feature_list);
  
@@ -2687,6 +2687,8 @@
 +    feature_overrides.DisableFeature(features::kHttpsFirstModeIncognito);
 +    feature_overrides.DisableFeature(
 +        security_interstitials::features::kHttpsFirstDialogUi);
++    // Chromium's video-frame search ignores the Space's selected provider.
++    feature_overrides.DisableFeature(media::kContextMenuSearchForVideoFrame);
 +    // Google Lens needs Chrome's side panel, which Crest's windows don't
 +    // have, so a page's menu offers a plain image search instead.
 +    feature_overrides.DisableFeature(lens::features::kLensOverlay);

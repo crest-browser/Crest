@@ -382,6 +382,8 @@ class EnginePage final : public content::WebContentsObserver,
   // The page painted visually non-empty content, which the platform waits on
   // before revealing a fresh surface.
   bool painted_content_ = false;
+  // A fullscreen document stays resident even when it isn't playing media.
+  bool content_fullscreen_ = false;
   // The page was adopted with a committed document the platform has not
   // heard of, which it hears when it first shows the page.
   bool presents_adopted_commit_ = false;

@@ -144,6 +144,17 @@ final class BrowserMacWindows {
         }
     }
 
+    /// Only Find follows the renderer into its own Space. Keep the source
+    /// window's command performer even if another tab is now selected there.
+    func actions(for command: BrowserCommand) -> BrowserCommandActions? {
+        guard command.followsFullscreenPage, let player = NSApp.keyWindow as? any BrowserFullscreenShortcutTarget
+        else { return keyActions }
+        guard let page = player.fullscreenShortcutPage, var actions = actions(showing: player.fullscreenSourceWindow)
+        else { return nil }
+        actions.fullscreenShortcutPage = page
+        return actions
+    }
+
     /// Whether the key window is a Quick Window.
     var isQuickWindowKey: Bool {
         controller(showing: NSApp.keyWindow)?.kind == .quick

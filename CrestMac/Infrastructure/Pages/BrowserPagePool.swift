@@ -102,7 +102,7 @@ final class BrowserPagePool:
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
     @ObservationIgnored private let hostedNotificationCenter: (any BrowserHostedWebNotificationCentering)?
     @ObservationIgnored let mediaSessionStore: BrowserMediaSessionStore?
-    @ObservationIgnored private let activateHostedNotificationSource: (UUID, UUID) -> Void
+    @ObservationIgnored private let activateHostedTab: (UUID, UUID) -> Void
     @ObservationIgnored private let loadHTTPAuthenticationCredential: HTTPAuthenticationCredentialLoader
     @ObservationIgnored private let saveHTTPAuthenticationCredential: HTTPAuthenticationCredentialSaver
     /// Built-in content blocking, which only the WebKit engine applies.
@@ -134,8 +134,7 @@ final class BrowserPagePool:
         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
-        activateHostedNotificationSource:
-            @escaping (UUID, UUID) -> Void = { _, _ in }
+        activateHostedTab: @escaping (UUID, UUID) -> Void = { _, _ in }
     ) {
         let dialogPresenter = BrowserDialogPresenter()
         let core = browser.core
@@ -161,7 +160,7 @@ final class BrowserPagePool:
         contentBlocking = BrowserContentBlockingController(rules: core.engines.webKit?.contentRules)
         self.openModifiedLink = openModifiedLink
         self.transientBrowsing = transientBrowsing
-        self.activateHostedNotificationSource = activateHostedNotificationSource
+        self.activateHostedTab = activateHostedTab
         self.downloadCenter =
             downloadCenter
             ?? BrowserDownloadCenter(core: core, permissionCenter: permissionCenter)
@@ -333,7 +332,7 @@ final class BrowserPagePool:
                 browser?.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
             transientBrowsing: transientBrowsing,
-            activateHostedNotificationSource: { [weak browser] spaceID, tabID in
+            activateHostedTab: { [weak browser] spaceID, tabID in
                 browser?.selectSpace(spaceID)
                 browser?.selectTab(tabID)
             })
@@ -898,10 +897,10 @@ final class BrowserPagePool:
         NSApp.activate()
     }
 
-    /// Brings the live tab that authored a clicked system notification forward.
-    func activateNotificationSourcePage(_ page: BrowserPage) {
+    /// Selects the live tab for a notification or a command returning from fullscreen.
+    func activateSourcePage(_ page: BrowserPage) {
         guard let tabID = tabID(for: page) else { return }
-        activateHostedNotificationSource(page.spaceID, tabID)
+        activateHostedTab(page.spaceID, tabID)
     }
 
     /// Ends focus restoration, Picture in Picture and any unanswered share

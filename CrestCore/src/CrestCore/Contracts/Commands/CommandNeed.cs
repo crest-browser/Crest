@@ -9,7 +9,11 @@ namespace CrestCore.Contracts;
 /// call names. A window that publishes which commands it can't run knows only
 /// itself, so `Page` and `Place` are null there, and what they would say is
 /// asked again where the command is.
-internal sealed record CommandConditions(WindowCommandFacts Window, CommandPageFacts? Page = null, CommandPlace? Place = null);
+internal sealed record CommandConditions(WindowCommandFacts Window, CommandPageFacts? Page = null, CommandPlace? Place = null,
+    Page? PalettePage = null) {
+    /// The palette knows its live page before a command has a place to run.
+    internal Page? HostedPage => Place?.CommandPage?.Page ?? PalettePage;
+}
 
 #endregion
 
@@ -67,6 +71,9 @@ internal sealed class CommandNeed {
 
     /// A page with a document, a Peek's over any tab included.
     internal static readonly CommandNeed Document = OnPage(page => page.HasDocument, new NoPageShown());
+
+    internal static readonly CommandNeed NotFullscreen = new(
+        conditions => conditions.HostedPage?.Live.Media.HasFlag(PageMediaActivity.Fullscreen) != true, _ => new NoPageShown());
 
     internal static readonly CommandNeed Finding = OnPage(page => page.CanFindAgain, new NothingToFindAgain());
 

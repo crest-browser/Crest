@@ -9,6 +9,7 @@
     final class ChromiumPageAdapter: BrowserPageEngineAdapter {
         // MARK: - Variables
 
+        let hostsFullscreenOverlay = true
         let native: ChromiumNativePage
         private weak var page: BrowserPage?
         var engine: any BrowserPageEngine { native }
@@ -23,7 +24,7 @@
             dragsLinksToPeek: { [weak self] in self?.page?.corePage.linkPreferences?.dragsLinksToPeek == true },
             handle: { [weak self] event in self?.page?.handleLinkDrag(event) })
         private(set) lazy var pictureInPicture: (any BrowserPagePictureInPictureController)? =
-            ChromiumPictureInPicturePageController(page: enginePage)
+            ChromiumPictureInPicturePageController(page: enginePage, native: native)
         /// Reader Mode runs through the engine's content scripting, sharing the
         /// exact same core-owned script and session as WebKit.
         private(set) lazy var readerModeSession: BrowserReaderModeSession? = page.map {
@@ -88,6 +89,8 @@
             native.dispose()
         }
 
+        func enterPageFullscreen() { native.enterPageFullscreen() }
+
         func setPrivateBrowsing(_ isPrivate: Bool) { native.isPrivateBrowsing = isPrivate }
 
         // MARK: - Actions - Engine-owned services
@@ -134,6 +137,7 @@
         // MARK: - Variables
 
         private let page: EnginePage
+        private weak var native: ChromiumNativePage?
         private let coordinator: BrowserAutomaticPictureInPictureCoordinator
         private var completion: (@MainActor (Bool) -> Void)?
         private var reconcileLateEntry: (@MainActor () -> Void)?
@@ -143,13 +147,18 @@
         var protectsPageResidency: Bool { isPictureInPictureActive || completion != nil }
         func canAutomaticallyEnterPictureInPicture(includesMuted: Bool) -> Bool {
             let activity = page.mediaActivity
-            return activity.contains(.playing) && !activity.contains(.pictureInPicture)
+            return native?.hasFullscreenWindow == false && activity.contains(.playing)
+                && !activity.contains(.pictureInPicture)
         }
 
         // MARK: - Initializers
 
-        init(page: EnginePage, coordinator: BrowserAutomaticPictureInPictureCoordinator = .shared) {
+        init(
+            page: EnginePage, native: ChromiumNativePage,
+            coordinator: BrowserAutomaticPictureInPictureCoordinator = .shared
+        ) {
             self.page = page
+            self.native = native
             self.coordinator = coordinator
             coordinator.register(self)
         }

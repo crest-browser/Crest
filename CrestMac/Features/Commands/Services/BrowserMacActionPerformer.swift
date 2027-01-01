@@ -266,7 +266,11 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     /// Find goes to the Library's search while that list shows, and to the
     /// page otherwise.
     func presentFindInPage(_ value: PresentFindInPage) {
-        if chrome.showsUtilitySearch, unlockedSpace(nil) != nil {
+        if let target = NSApp.keyWindow as? any BrowserFullscreenShortcutTarget,
+            let page = target.fullscreenShortcutPage, page.corePage.id == value.pageID
+        {
+            page.presentFind()
+        } else if chrome.showsUtilitySearch, unlockedSpace(nil) != nil {
             chrome.utilityPresentation.focusSearch()
         } else {
             value.pageID.flatMap { page($0) }?.presentFind()
@@ -298,6 +302,10 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     func showWebInspector(_ value: ShowWebInspector) {
         page(value.pageID)?.showWebInspector()
+    }
+
+    func enterPageFullscreen(_ value: EnterPageFullscreen) {
+        page(value.pageID)?.engineAdapter.enterPageFullscreen()
     }
 
     func showWebInspectorPanel(_ value: ShowWebInspectorPanel) {

@@ -9,6 +9,9 @@ import Foundation
 @MainActor
 protocol BrowserPageEngineAdapter: EngineHostedPage {
     var engine: any BrowserPageEngine { get }
+    /// The engine hosts Find and permission cards when its native view stays behind.
+    var hostsFullscreenOverlay: Bool { get }
+    func enterPageFullscreen()
     /// The page's direct path to its engine: going back, reloading, finding
     /// text, capturing and exporting the page, and carrying Crest's site
     /// decisions to it.
@@ -63,6 +66,9 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
 }
 
 extension BrowserPageEngineAdapter {
+    var hostsFullscreenOverlay: Bool { false }
+    func enterPageFullscreen() {}
+
     /// An engine without an active page of its own has nothing to restore.
     func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool { false }
 }

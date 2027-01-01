@@ -22,3 +22,5 @@ history-swipe-to-opener.patch
 picture-in-picture-fallback.patch
 page-drag-tracking-mode.patch
 page-dialogs-in-crest-window.patch
+fullscreen-presentation.patch
+fullscreen-menu.patch

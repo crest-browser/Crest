@@ -70,13 +70,13 @@ internal sealed partial class Device {
         return words.Find(text, filter.Listing([.. listed]), filter.Listing(shown.Fixed), platform);
     }
 
-    /// Applies the command catalog's window availability rules to the current question.
+    /// Applies the command catalog's window and live page availability rules to the current question.
     internal IReadOnlyList<SearchedCommand> PaletteCommands(Window window, NativeSessionAuthority workspace, PaletteCatalog catalog,
         CommandPageFacts? pageFacts, Page? page, Pages pages) {
-        var facts = CommandFacts(window, workspace, pages);
+        var conditions = new CommandConditions(CommandFacts(window, workspace, pages), PalettePage: page);
         var commands = new List<SearchedCommand>();
         foreach (var entry in catalog.Commands) {
-            if (entry.Command.WaitsInPaletteUntilAvailable && !entry.Command.IsAvailable(facts)) continue;
+            if (entry.Command.WaitsInPaletteUntilAvailable && entry.Command.Missing(conditions) is not null) continue;
             var toggle = entry.Command.PageToggle(Platform, pageFacts, page);
             if (toggle?.CanRun == false) continue;
             commands.Add(toggle is null ? entry : entry.Switching(toggle.ActionTitle));
