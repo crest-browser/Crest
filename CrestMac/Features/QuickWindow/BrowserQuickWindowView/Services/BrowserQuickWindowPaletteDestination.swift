@@ -15,7 +15,7 @@ struct BrowserQuickWindowPaletteDestination: BrowserPaletteDestination {
     /// did.
     let showTab: (BrowserTabRuntimeAssignment) -> Bool
 
-    var isAvailable: Bool { model.selectedAssignment == source && model.spaceModel != nil }
+    var isAvailable: Bool { model.assignment == source && model.spaceModel != nil }
 
     // MARK: - Initializers
 
@@ -24,7 +24,7 @@ struct BrowserQuickWindowPaletteDestination: BrowserPaletteDestination {
         showTab: @escaping (BrowserTabRuntimeAssignment) -> Bool
     ) {
         self.model = model
-        source = model.selectedAssignment
+        source = model.assignment
         self.isActive = isActive
         self.showTab = showTab
     }

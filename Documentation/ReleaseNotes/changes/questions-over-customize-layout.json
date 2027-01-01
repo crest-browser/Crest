@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "questions-over-customize-layout",
+      "category": "fixed",
+      "message": "A page’s question now shows in front of Customize Layout.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "escape-in-customize-layout-over-peek",
+      "category": "fixed",
+      "message": "Esc closes Customize Layout first when a Peek is open behind it.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

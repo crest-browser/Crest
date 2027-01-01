@@ -14,15 +14,31 @@ interface LoginPromptPosition {
     readonly visible: boolean;
 }
 
+/** Where the page stands in its card, which the developer toolbar and a viewport preview move and scale. */
+interface LoginPromptPage {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+    readonly scale: number;
+}
+
 // #endregion
 
 /** Places BrowserCredentialChrome's save and field prompts inside the page card. */
 export class LoginPromptModel {
+    // #region Static Variables
+
+    private static readonly shownPage = ".page-frame:not([data-hidden])";
+
+    // #endregion
+
     // #region Variables
 
     private readonly prompts: LoginPrompts;
     private readonly source: { readonly current: PageLoginPrompt };
     private size = $state.raw({ width: 0, height: 0, cardWidth: 0, cardHeight: 0 });
+    private page = $state.raw<LoginPromptPage>({ left: 0, top: 0, width: 0, height: 0, scale: 1 });
     private panel: HTMLElement | null = null;
     private previousFocus: HTMLElement | null = null;
 
@@ -65,6 +81,8 @@ export class LoginPromptModel {
             const observer = new ResizeObserver(() => this.measure());
             observer.observe(panel);
             if (card) observer.observe(card);
+            const page = card?.querySelector(LoginPromptModel.shownPage);
+            if (page) observer.observe(page);
             this.measure();
             const outside = (event: PointerEvent): void => this.outside(event);
             document.addEventListener("pointerdown", outside, true);
@@ -98,20 +116,43 @@ export class LoginPromptModel {
             cardWidth: card.clientWidth,
             cardHeight: card.clientHeight,
         };
+        this.page = this.measurePage(card);
+    }
+
+    /** The page's box in the card's own pixels, which a card still moving into place doesn't change. */
+    private measurePage(card: HTMLElement): LoginPromptPage {
+        const page = card.querySelector<HTMLElement>(LoginPromptModel.shownPage) ?? card;
+        const outer = card.getBoundingClientRect();
+        const inner = page.getBoundingClientRect();
+        const cardScale = outer.width / card.offsetWidth || 1;
+        const width = inner.width / cardScale;
+        return {
+            left: (inner.left - outer.left) / cardScale - card.clientLeft,
+            top: (inner.top - outer.top) / cardScale - card.clientTop,
+            width,
+            height: inner.height / cardScale,
+            scale: width / page.offsetWidth || 1,
+        };
     }
 
     private place(): LoginPromptPosition {
         const { field } = this.offer;
         if (!field) return { above: false, visible: true };
-        const { zoom } = this.source.current;
+        const { page } = this;
+        const zoom = this.source.current.zoom * page.scale;
         const { width, height, cardWidth, cardHeight } = this.size;
         const inset = DesignSpacing.large.points;
         const gap = DesignSpacing.small.points;
-        const x = field.x * zoom;
-        const y = field.y * zoom;
+        const x = page.left + field.x * zoom;
+        const y = page.top + field.y * zoom;
         const bottom = y + field.height * zoom;
         const visible =
-            !!width && !!height && bottom > 0 && y < cardHeight && x < cardWidth && x + field.width * zoom > 0;
+            !!width &&
+            !!height &&
+            bottom > page.top &&
+            y < page.top + page.height &&
+            x < page.left + page.width &&
+            x + field.width * zoom > page.left;
         const above = bottom + gap + height + inset > cardHeight && y - gap - height >= inset;
         return {
             left: Math.max(inset, Math.min(x, cardWidth - width - inset)),

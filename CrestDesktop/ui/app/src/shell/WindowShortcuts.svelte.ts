@@ -11,6 +11,7 @@ import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import { WindowNotices } from "../WindowNotices";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { InterfaceShortcut } from "./InterfaceShortcut";
+import type { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
 import type { WindowCommands } from "./WindowCommands";
@@ -57,6 +58,7 @@ export class WindowShortcuts {
     private readonly menuLayer: MenuLayer;
     private readonly questions: WindowQuestions;
     private readonly shareSources: WindowShareSources;
+    private readonly layoutEditor: LayoutEditorState;
     private table: readonly ShellShortcut[] = [];
     private sent = "";
 
@@ -69,14 +71,15 @@ export class WindowShortcuts {
         return this.peek.isShown || this.palette.isOpen || this.menuLayer.isOpen;
     }
 
-    /** Whether Esc closes the Peek: a question or the screen-share picker in front of it answers the key first. */
+    /** Whether Esc closes the Peek: a question, the screen-share picker or the layout editor in front of it answers the key first. */
     private get peekHasEscape(): boolean {
         return (
             this.peek.isShown &&
             !this.palette.isOpen &&
             !this.menuLayer.isOpen &&
             !this.questions.current &&
-            !this.shareSources.offer
+            !this.shareSources.offer &&
+            !this.layoutEditor.isPresented
         );
     }
 
@@ -93,11 +96,13 @@ export class WindowShortcuts {
         menuLayer: MenuLayer,
         questions: WindowQuestions,
         shareSources: WindowShareSources,
+        layoutEditor: LayoutEditorState,
     ) {
         this.session = session;
         this.menuLayer = menuLayer;
         this.questions = questions;
         this.shareSources = shareSources;
+        this.layoutEditor = layoutEditor;
         this.commands = commands;
         this.palette = palette;
         this.peek = peek;

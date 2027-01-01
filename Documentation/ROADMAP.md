@@ -28,7 +28,6 @@ the live status for each issue.
 
 #### Planned and in progress
 
-- [ ] [feature: Add Edit Pinned URL menu option and dialogue](https://github.com/crest-browser/Crest/issues/218)
 - [ ] [feature: Double-click a tab to rename](https://github.com/crest-browser/Crest/issues/264)
 - [ ] [feature: Github live folders from Arc](https://github.com/crest-browser/Crest/issues/279)
 - [ ] [feature: "New Empty Split View" From Zen](https://github.com/crest-browser/Crest/issues/297)
@@ -73,6 +72,7 @@ the live status for each issue.
 
 #### Completed
 
+- [x] [feature: Add Edit Pinned URL menu option and dialogue](https://github.com/crest-browser/Crest/issues/218)
 - [x] [bug: black bars and video crop on resizing Picture in Picture](https://github.com/crest-browser/Crest/issues/1467)
 - [x] [bug: HTML5 drag-and-drop (e.g. Gmail recipient chips) fails ~95%](https://github.com/crest-browser/Crest/issues/2013)
 

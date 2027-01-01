@@ -91,8 +91,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
 
     private func moveToSpace(_ id: UUID) -> Bool {
         guard let space = model.availableSpaceModels.first(where: { $0.id == id }) else { return false }
-        model.selectSpace(BrowserSpaceRuntimeAssignment(space: space))
-        return true
+        return model.window.move(to: BrowserSpaceRuntimeAssignment(space: space))
     }
 
     private func reopenArchivedTab(_ id: UUID) -> Bool {

@@ -61,7 +61,6 @@ export class QuickWindowPalette implements PaletteHost {
             return;
         }
         if (this.window.isLocked || this.window.questions.current) return;
-        this.window.recordActivity();
         this.model = new PaletteInteraction(
             this,
             {
@@ -125,7 +124,6 @@ export class QuickWindowPalette implements PaletteHost {
     public async openNatively(move: PaletteNativeOpenMove): Promise<boolean> {
         const pageId = this.window.pageId;
         if (!pageId) return false;
-        this.window.recordActivity();
         return this.session.core.sendQuietly(Navigate({ pageId, input: move.address })).catch(() => false);
     }
 

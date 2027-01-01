@@ -27,7 +27,7 @@ struct BrowserQuickWindowAddressControl: View {
             BrowserQuickWindowSourceSpaceIndicator(
                 space: model.spaceModel?.identity,
                 spaces: model.availableSpaceModels.map(\.identity),
-                selectSpace: model.selectSpace
+                selectSpace: { [model] in model.window.move(to: $0) }
             )
             .environment(\.browserWindowCommands, windowCommands)
             BrowserQuickWindowAddressSecurityIcon(
@@ -138,7 +138,7 @@ struct BrowserQuickWindowAddressControl: View {
     }
 
     private func perform(_ command: BrowserCommand) {
-        model.recordUserActivity()
+        model.window.useWhileActive()
         model.commands(chrome: chrome, windows: windows)?.perform(command)
     }
 }

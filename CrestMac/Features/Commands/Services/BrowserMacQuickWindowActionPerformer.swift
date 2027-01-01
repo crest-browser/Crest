@@ -37,8 +37,7 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
     /// Another Quick Window opens in this one's Space and hands its page to
     /// the same browser window, with a page here or without.
     override func openQuickWindow(_ value: OpenQuickWindow) {
-        let request = model.presentedRequest
-        openQuickWindow(value, in: request.assignment, handingBackTo: request.targetWindowID)
+        openQuickWindow(value, in: model.assignment, handingBackTo: model.request.targetWindowID)
     }
 
     /// Opens the palette from the window's address field, which has an address

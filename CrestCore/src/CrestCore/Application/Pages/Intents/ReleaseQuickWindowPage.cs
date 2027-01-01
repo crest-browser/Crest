@@ -4,12 +4,16 @@ namespace CrestCore.Contracts;
 
 /// Releases the transient page still owned by this frame. A lost reply
 /// during promotion may leave the page already owned by the browser tab.
-/// When archiving, a refusal leaves the page with its frame.
+/// When archiving, a refusal leaves the page with its frame. The Quick Window
+/// the frame showed closes with its page.
 public sealed record ReleaseQuickWindowPage(Guid PageId, Guid ShellWindowId, bool Archives = false) : PageIntent {
     #region Actions - Pages
 
     internal override void Apply(Pages pages, CoreTurn turn) {
-        if (pages.Hosted(PageId) is not { TabId: null } page) return;
+        if (pages.Hosted(PageId) is not { TabId: null } page) {
+            turn.App.TransientWindows.Left(ShellWindowId, turn);
+            return;
+        }
         var owner = page.QuickWindowFrameId ?? page.WindowHandoff?.Notice.ShellWindowId;
         if (owner != ShellWindowId) return;
         if (Archives) {
@@ -21,6 +25,7 @@ public sealed record ReleaseQuickWindowPage(Guid PageId, Guid ShellWindowId, boo
             }
         }
         new ReleasePage(PageId, KeepsState: false).Apply(pages, turn);
+        turn.App.TransientWindows.Left(ShellWindowId, turn);
     }
 
     #endregion

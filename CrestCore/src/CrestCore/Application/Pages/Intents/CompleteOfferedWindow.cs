@@ -12,6 +12,7 @@ public sealed record CompleteOfferedWindow(Guid PageId, Guid ShellWindowId) : Pa
         if (page.WindowHandoff?.Complete(ShellWindowId) != true || page.QuickWindowFrameId == ShellWindowId) return;
         page.QuickWindowFrameId = ShellWindowId;
         turn.Changes.Publish(new PageChanged(page.State));
+        turn.App.TransientWindows.Present(page, ShellWindowId, turn);
     }
 
     #endregion

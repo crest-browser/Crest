@@ -25,6 +25,8 @@ final class WebKitFormResubmission {
     // MARK: - Variables
 
     private var waiting: Waiting?
+    /// Whether the person has yet to answer.
+    var isAsking: Bool { waiting != nil }
 
     // MARK: - Actions - Asking
 

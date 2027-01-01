@@ -78,7 +78,27 @@
             return EnginePage(
                 id: pageID, pages: engine.pages, historyFamily: .chromium,
                 historyVersion: { [weak self] in self?.engine?.version },
-                inspectorPanels: [.console, .elements])
+                inspectorPanels: [.console, .elements],
+                inspectorStandsApart: { [weak self] in self?.offersNoDockedInspector ?? false },
+                inspectorOccupies: { [weak self] in self?.inspectorOccupies($0) ?? false })
+        }
+
+        /// An inspector the engine offers no docked frontend for is in a window
+        /// of its own. The host is asked, which knows before the page hears.
+        private var offersNoDockedInspector: Bool {
+            guard !disposed, let host else { return false }
+            return host.devToolsView(page: pageID) == nil
+        }
+
+        /// Whether `window` is one the engine opened on its own while this
+        /// page's inspector is in such a window.
+        private func inspectorOccupies(_ window: AnyObject) -> Bool {
+            // The host names no inspector window, so any window of its own the
+            // engine built counts.
+            guard offersNoDockedInspector, let host, let window = window as? NSWindow, window.parent == nil,
+                window.sheetParent == nil
+            else { return false }
+            return Bundle(for: type(of: window)) == Bundle(for: type(of: host as AnyObject))
         }
 
         var nativeView: NSView { surface }

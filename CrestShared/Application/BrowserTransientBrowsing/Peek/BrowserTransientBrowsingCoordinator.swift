@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 
+/// The Peeks a browser window shows, and on iPhone and iPad its Quick Window:
+/// how their cards move, and what each tab shows on its icon meanwhile. Which
+/// one makes way for another, and when one goes, is the core's.
 @Observable
 @MainActor
 final class BrowserTransientBrowsingCoordinator {
@@ -27,6 +30,9 @@ final class BrowserTransientBrowsingCoordinator {
 
     // MARK: - Variables
 
+    @ObservationIgnored let browser: BrowserStore
+    /// What each request shown here holds open, by request.
+    @ObservationIgnored private var windows = [UUID: BrowserTransientWindow]()
     private var peeks: [PeekPresentation] {
         get { observed(\.peeksStorage, as: \.peeks) }
         set {
@@ -53,6 +59,36 @@ final class BrowserTransientBrowsingCoordinator {
         quickWindowRequest != nil || peekRequests.contains { $0.isSelected(in: browser) }
     }
 
+    // MARK: - Initializers
+
+    init(browser: BrowserStore) {
+        self.browser = browser
+    }
+
+    // MARK: - Actions - Windows
+
+    /// What the request `id` names holds open, or nil once it left the screen.
+    func window(for id: UUID) -> BrowserTransientWindow? { windows[id] }
+
+    /// Holds `window` until the core closes it. A page the person kept stays
+    /// until its card has gone.
+    private func hold(_ window: BrowserTransientWindow) {
+        windows[window.id] = window
+        window.didClose = { [weak self, id = window.id] in self?.forget(id) }
+    }
+
+    /// Closes what the request `id` names holds open, and takes it off screen.
+    private func close(_ id: UUID) {
+        windows[id]?.close()
+        forget(id)
+    }
+
+    private func forget(_ id: UUID) {
+        guard windows.removeValue(forKey: id) != nil else { return }
+        peeks.removeAll { $0.request.id == id }
+        if quickWindowRequest?.id == id { quickWindowRequest = nil }
+    }
+
     // MARK: - Actions - Peek
 
     func presentationPhase(for request: BrowserPeekRequest) -> BrowserPeekPresentationPhase? {
@@ -72,13 +108,17 @@ final class BrowserTransientBrowsingCoordinator {
         commitPeek(request)
     }
 
-    func stagePeek(_ request: BrowserPeekRequest) {
-        peeks.removeAll {
-            $0.phase == .staged || $0.request.id == request.id
-                || ($0.request.assignment == request.assignment && $0.request.sourceTabID == request.sourceTabID)
-        }
-        peeks.append(PeekPresentation(request: request, phase: .staged))
-        quickWindowRequest = nil
+    /// Shows `request` at its link, `motion` saying how far a drag has pulled
+    /// it out, in place of a Peek still at its own link.
+    func stagePeek(_ request: BrowserPeekRequest, motion: BrowserPeekMotionState? = nil) {
+        for peek in peeks where peek.phase == .staged || peek.request.id == request.id { close(peek.request.id) }
+        guard
+            let window = BrowserTransientWindow(
+                id: request.id, showing: request.url, in: request.assignment, presentation: .peek, browser: browser,
+                windowID: browser.windowID, over: request.sourceTabID)
+        else { return }
+        hold(window)
+        peeks.append(PeekPresentation(request: request, phase: .staged, motion: motion))
     }
 
     func commitPeek(_ request: BrowserPeekRequest) {
@@ -87,16 +127,11 @@ final class BrowserTransientBrowsingCoordinator {
     }
 
     func cancelStagedPeek(id: UUID) {
-        peeks.removeAll { $0.request.id == id && $0.phase == .staged }
-    }
-
-    func dismissPeek() {
-        peeks.removeAll()
+        if peeks.contains(where: { $0.request.id == id && $0.phase == .staged }) { close(id) }
     }
 
     func beginPeekDrag(_ request: BrowserPeekRequest, state: BrowserPeekMotionState) {
-        stagePeek(request)
-        peeks[peeks.count - 1].motion = state
+        stagePeek(request, motion: state)
     }
 
     func updatePeekDrag(id: UUID, state: BrowserPeekMotionState) {
@@ -213,41 +248,34 @@ final class BrowserTransientBrowsingCoordinator {
     @discardableResult
     func dismissPeek(_ request: BrowserPeekRequest) -> Bool {
         guard isPresentingPeek(request) else { return false }
-        peeks.removeAll { $0.request == request }
+        close(request.id)
         return true
     }
 
-    /// The Peeks whose source tab left its Space, as `browser` reads it.
-    func orphanedPeeks(in browser: BrowserStore) -> [UUID] {
-        peeks.filter { !$0.request.hasSource(in: browser) }.map(\.request.id)
-    }
-
-    /// Dismisses every Peek whose source tab left its Space.
-    func reconcilePeeks(in browser: BrowserStore) {
-        peeks.removeAll { !$0.request.hasSource(in: browser) }
+    /// Closes every Peek.
+    func dismissPeek() {
+        for peek in peeks { close(peek.request.id) }
     }
 
     // MARK: - Actions - Quick Window
 
     func presentQuickWindow(_ request: BrowserQuickWindowRequest) {
+        guard
+            let window = BrowserTransientWindow(
+                id: request.id, showing: request.initialURL, in: request.assignment, presentation: .quickWindow,
+                browser: browser, windowID: browser.windowID)
+        else { return }
+        hold(window)
         quickWindowRequest = request
-        dismissPeek()
     }
 
     func dismissQuickWindow() {
-        quickWindowRequest = nil
+        if let quickWindowRequest { close(quickWindowRequest.id) }
     }
 
-    func isPresentingQuickWindow(_ request: BrowserQuickWindowRequest) -> Bool {
-        guard let current = quickWindowRequest else { return false }
-        return current.hasSamePresentationIdentity(as: request)
-    }
-
-    @discardableResult
-    func dismissQuickWindow(_ request: BrowserQuickWindowRequest) -> Bool {
-        guard isPresentingQuickWindow(request) else { return false }
-        dismissQuickWindow()
-        return true
+    /// Closes the Quick Window `request` opened, unless another took its place.
+    func dismissQuickWindow(_ request: BrowserQuickWindowRequest) {
+        if quickWindowRequest?.id == request.id { dismissQuickWindow() }
     }
 }
 

@@ -369,6 +369,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
 
     func beginInteractiveMotion() -> UInt? {
         guard !isInteractionLocked, bounds.width > 0, spaces.count > 1 else { return nil }
+        AddressFocusAction.endEditingOnSpacePage(in: window)
         stopPresentationSampling()
         let previous = motion
         let originID = previous?.origin.spaceID ?? presentationSpaceID
@@ -561,6 +562,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
             let shown = motion?.settledDestination ?? presentationSpaceID, assignment(for: id) != nil
         else { return false }
         guard id != shown else { return true }
+        AddressFocusAction.endEditingOnSpacePage(in: window)
         if motion != nil {
             guard let route = aroundEnds.map({ Route(step: $0, jump: nil) }) ?? continuation(from: shown, to: id),
                 continueSettling(to: id, from: shown, route: route, commitsSelection: true)

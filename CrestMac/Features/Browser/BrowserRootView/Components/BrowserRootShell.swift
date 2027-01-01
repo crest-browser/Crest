@@ -157,9 +157,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         .onChange(of: model.chrome.spaceShortcutSidebarRequest) {
             model.revealSidebarForSpaceShortcut(reduceMotion: reduceMotion)
         }
-        .onChange(of: transientBrowsing.orphanedPeeks(in: model.browser), initial: true) {
-            transientBrowsing.reconcilePeeks(in: model.browser)
-        }
         .onChange(of: transientBrowsing.peekRequests, initial: true) {
             model.pages.retainPeekPages(for: transientBrowsing.peekRequests)
         }
