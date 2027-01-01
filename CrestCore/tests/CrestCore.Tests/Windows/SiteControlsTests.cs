@@ -34,8 +34,6 @@ public sealed class SiteControlsTests {
         Intent[] oldActions = [
             new AllowPagePopups(Target: answer.Target),
             new SetPageBlocking(Target: answer.Target, Blocks: false),
-            new AcceptSiteControl(Target: answer.Target),
-            new CopySiteControlLink(Target: answer.Target),
             new PerformSiteControlAction(SiteControlAction.CopyLink, context, answer.Target),
             answer.DataActions[0].Request with { RequestId = Guid.NewGuid() },
             new ChooseMenuEntry(Choice: choice, Context: context)

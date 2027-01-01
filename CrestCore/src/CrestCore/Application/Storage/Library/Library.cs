@@ -42,9 +42,6 @@ internal sealed class Library : IDisposable {
     /// The device store.
     public SqliteConnection Device => connections[LibraryFile.Device];
 
-    /// Whether a file has yet to take part of what was saved.
-    public bool IsOwed => owed.Count > 0;
-
     #endregion
 
     #region Constructors
@@ -75,8 +72,8 @@ internal sealed class Library : IDisposable {
     #region Actions - Saving
 
     /// Writes `changes` before returning. Throws `StorageException` with every file as it was, unless the Spaces file
-    /// already decided: then the changes are saved, and `IsOwed` says that a
-    /// file could not take its part yet.
+    /// already decided: then the changes are saved, and a file that could not
+    /// take its part yet takes it later.
     public void Commit(LibraryChanges changes) {
         if (changes.IsEmpty) return;
         if (changes.Files.Count == 1 && changes.Files.Single() is var alone && alone != LibraryFile.Spaces) {

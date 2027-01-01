@@ -185,8 +185,9 @@ parser's facts; every caller refuses, blocks or asks when it gets no answer.
 
 Link preferences are device state too, never synced. `AddLinkRoute`,
 `EditLinkRoute`, `MoveLinkRoute`, `RemoveLinkRoute`, `SetLinkBehavior`,
-`ChoosePeekModifier`, `ChooseExternalLinkDestination`,
-`ChooseQuickWindowArchivePolicy` and `RememberQuickWindowSpace` edit them, and
+`ChoosePeekModifier`, `ChooseExternalLinkDestination` and
+`ChooseQuickWindowArchivePolicy` edit them, moving a Quick Window's page to
+another Space remembers that Space for the site, and
 `LinkPreferencesChanged` carries them. `AdoptLinkPreferences` carries the
 document earlier releases kept under `crest.link-preferences.v1` into the
 device store once. A deleted Space takes its routes with it and is forgotten

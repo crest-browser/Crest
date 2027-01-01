@@ -64,11 +64,10 @@ public sealed class LinkPreferenceTests {
             app.Send(new MoveLinkRoute(added, -1));
             app.Send(new SetLinkBehavior(LinkBehavior.DragsLinksToPeek, false));
             app.Send(new SetLinkBehavior(LinkBehavior.DimsPageBehindPeek, false));
-            app.Send(new ChoosePeekModifier(LinkPeekModifier.Command));
-            edited = Links(app.Send(new RememberQuickWindowSpace("https://www.Example.net/a", work)));
+            edited = Links(app.Send(new ChoosePeekModifier(LinkPeekModifier.Command)));
             Assert.Equal([added, route], edited.Routes.Select(link => link.Id));
             Assert.True(edited.Routes[0].IncludesInternalLinks);
-            Assert.Equal(new RememberedSite("example.net", work), edited.RememberedSites[^1]);
+            Assert.Equal(new RememberedSite("example.net", work), edited.Remembering("https://www.Example.net/a", work).RememberedSites[^1]);
             Assert.False(edited.DimsPageBehindPeek);
             Assert.Equal(new LinkRouteExists(added), Assert.Throws<Rejected>(() => app.Send(new AddLinkRoute(added, work))).Rejection);
             Assert.Empty(app.Send(new MoveLinkRoute(added, -1)).OfType<LinkPreferencesChanged>());
@@ -214,6 +213,14 @@ public sealed class LinkPreferenceTests {
         ExternalLinkPlacement Route(string url) => app.Query(new RouteExternalLink([window], url));
         var substituted = new ExternalLinkPlacement(open, OpensQuickWindow: true, SubstitutesForLockedSpace: true, window, OpensWindow: false);
 
+        // The person moves a Quick Window there while the Space is unlocked, which remembers it for the site.
+        var quick = Guid.NewGuid();
+        TestGrants.Unlock(app.Send, workspace, locked);
+        app.Send(new OpenTransientWindow(new(quick, workspace, open, TransientPresentation.QuickWindow, window, SourceTabId: null,
+            "https://example.org/", PageId: null)));
+        app.Send(new MoveTransientWindow(quick, locked));
+        app.Send(new LockSpace(locked));
+
         // A route, the chosen Space and a remembered site each name the locked Space.
         var route = Guid.NewGuid();
         app.Send(new AddLinkRoute(route, locked));
@@ -222,7 +229,6 @@ public sealed class LinkPreferenceTests {
         app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.ChosenSpace, locked));
         Assert.Equal(substituted, Route("https://example.org/"));
         app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.QuickWindow, SpaceId: null));
-        app.Send(new RememberQuickWindowSpace("https://example.org/", locked));
         Assert.Equal(substituted, Route("https://example.org/b"));
 
         // Once unlocked, each opens where it names.
