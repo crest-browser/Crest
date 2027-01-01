@@ -18,7 +18,7 @@ ready; ./press cmd+l 900 cmd+a delete 300 y 20 t 5 tab 900; say "1 yt and Tab at
 ready; ./press cmd+l 900 cmd+a delete 300 y 90 o 90 u 900 cmd+a x 15; screencapture -x out/2-fast.png; sleep 1; say "2 replaced by x" 2-replaced
 ready; ./press cmd+l 900 cmd+a delete 300 y 90 o 90 u 900 left 400; say "3 caret moved" 3-left; ./press right 400; say "3 caret back at the end" 3-right
 ready; ./press cmd+l 900 cmd+a delete 300 y 90 o 90 u 900 opt+e 600; say "4 an accent being composed" 4-compose; ./press e 900; say "4 accent typed" 4-accent
-ready; ./press cmd+l 900 cmd+a delete 300 y 90 o 90 u 900; say "5 the chip before the click" 5-before; at=$(./ax "$pid" find command-palette-provider-chip-youtube | head -1); [ -n "$at" ] && ./pointer click $at; sleep 1; say "5 chip clicked at $at" 5-chip
+ready; ./press cmd+l 900 cmd+a delete 300 y 90 o 90 u 900; say "5 the chip before the click" 5-before; at=$(./ax "$pid" find command-palette-provider-chip-YouTube | head -1); [ -n "$at" ] && ./pointer click $at; sleep 1; say "5 chip clicked at $at" 5-chip
 ready; ./press cmd+l 900 cmd+a delete 300 y 90 o 90 u 900; ./press b 5; [ -n "$at" ] && ./pointer click $at; sleep 1; say "6 chip clicked right after a key" 6-race
 ready; ./press cmd+l 900 cmd+a delete 300 y 90 o 90 u 900; field=$(area command-palette-field); echo "field $field"; record escape 4; ./press esc; sleep 2; say "7 after Escape" 7-escape; wait $recorder; ./blink "$PWD/out/escape.mov" "$PWD/out/escape" frames 0,0,$WW,200 1 3
 ready; key 'keystroke "n" using {command down, shift down}'; sleep 5; ./press cmd+l 900 y 90 o 90 u 900; say "8 private window" 8-private
