@@ -7,7 +7,8 @@ final class BrowserSettingsPrivacyPolicyTests: XCTestCase {
     func testSearchPageRestrictsEditsAndRequiresNativeConfirmation() throws {
         let browser = BrowserStore(seed: .preview)
         var confirmation: SettingsConfirmedCommit?
-        let page = BrowserSearchPageSession(browser: browser) { confirmation = $0 }
+        let page = BrowserSettingsPageSession(
+            browser: browser, destination: .search, icon: {}, more: {}, peek: nil, confirm: { confirmation = $0 })
         func edit(_ intent: any Intent) throws -> Data {
             var writer = WireWriter()
             intent.encodeIntent(into: &writer)

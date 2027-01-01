@@ -27,7 +27,6 @@ import ExtensionsTab from "./ExtensionsTab.svelte";
 import FilterListGroupSurface from "./FilterListGroupSurface.svelte";
 import { FilterListsModel } from "./FilterListsModel";
 import FilterListUpdatesSurface from "./FilterListUpdatesSurface.svelte";
-import { LinkRoutes } from "./LinkRoutes";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
 import { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
 import LookAndFeelPreviewSurface from "./LookAndFeelPreviewSurface.svelte";
@@ -62,7 +61,6 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly commits: SettingsCommits;
     private readonly spaceOf: () => SpaceState;
     private defaultBrowserCheck?: DefaultBrowserCheck;
-    private routes?: LinkRoutes;
     private filterLists?: FilterListsModel;
     private spaceIconCards?: SpaceIconDisplayCards;
     private accent?: AppearanceAccent;
@@ -119,7 +117,11 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public linkRoutes(): SettingsControlView {
-        return SettingsControlView.row(LinkRoutesSurface, { routes: (this.routes ??= new LinkRoutes(this.session)) });
+        return SettingsControlView.row(LinkRoutesSurface, {
+            page: this.page,
+            sender: this.session.core,
+            routeID: () => crypto.randomUUID(),
+        });
     }
 
     public appIdentity(): SettingsControlView {
@@ -241,7 +243,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     public appearanceAccent(): SettingsControlView {
         return SettingsControlView.row(AppearanceAccentSurface, {
             page: this.page,
-            accent: (this.accent ??= new AppearanceAccent(this.session, this.spaceOf)),
+            accent: (this.accent ??= new AppearanceAccent(this.session, () => this.spaceOf().settings.paint.primary)),
         });
     }
 

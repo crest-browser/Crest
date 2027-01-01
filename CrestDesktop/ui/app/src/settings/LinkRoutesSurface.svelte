@@ -1,11 +1,17 @@
 <script lang="ts">
     import type { SettingsRow } from "@crest/contracts";
 
-    import type { LinkRoutes } from "./LinkRoutes";
     import LinkRoutingSection from "./LinkRoutingSection.svelte";
+    import type { SettingsSender } from "./SettingsIntent";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
-    /** Links' routes, which the core leaves to the platform (`SettingsSurface.linkRoutes`), inside the Routing group. */
-    let { routes }: { row: SettingsRow; routes: LinkRoutes } = $props();
+    let {
+        page,
+        sender,
+        routeID,
+    }: { row: SettingsRow; page: SettingsPageModel; sender: SettingsSender; routeID: () => string } = $props();
 </script>
 
-<LinkRoutingSection {routes} />
+{#if page.content?.routing}
+    <LinkRoutingSection routes={page.content.routing} {sender} {routeID} />
+{/if}

@@ -8,6 +8,28 @@ struct BrowserSetupPages {
     let flow: BrowserOnboardingFlow
     @Binding var shownSpaceID: UUID?
     let openSpace: (UUID) -> Void
+
+    // MARK: - Actions - Shared pages
+
+    func session(for state: SetupFlowState) -> (any BrowserPageSession)? {
+        let document: BrowserInternalPage.Document
+        switch state.place {
+        case .setupStepPlace(let place):
+            switch place.step {
+            case .home: return BrowserSetupHomeSession(core: flow.manualSetup.core)
+            case .bring: document = .bring
+            case .spaces: document = .spaces
+            case .yourSpace:
+                guard let id = state.walk.editedSpaceID else { return nil }
+                document = .space(id, first: true)
+            default: return nil
+            }
+        case .setupSourcePlace(let place): document = .review(place.source)
+        case .setupSpacePlace(let place): document = .space(place.spaceID, first: false)
+        case .setupWelcomePlace: return nil
+        }
+        return BrowserSetupPageSession(pages: self, document: document, place: state.place)
+    }
 }
 
 extension BrowserSetupPages: SetupPlaceDrawing {
@@ -44,13 +66,11 @@ extension BrowserSetupPages: SetupPlaceDrawing {
     }
 
     private func spaces() -> BrowserSetupSpacesPage {
-        BrowserSetupSpacesPage(
-            preview: flow.setupPreview, setup: flow.manualSetup, incomingSpaceIDs: flow.incomingSpaceIDs,
-            open: openSpace)
+        BrowserSetupSpacesPage(browser: flow.browser, setup: flow.manualSetup, open: openSpace)
     }
 
-    private func home() -> BrowserDesktopHomePage {
-        BrowserDesktopHomePage(core: flow.manualSetup.core)
+    private func home() -> BrowserSetupHomePage {
+        BrowserSetupHomePage(core: flow.manualSetup.core)
     }
 
     private func spacePage(_ spaceID: UUID, title: LocalizedStringResource? = nil) -> BrowserSetupSpacePage {

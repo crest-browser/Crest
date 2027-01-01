@@ -62,6 +62,20 @@ public sealed class SetupWalkTests {
         var reviewed = Flowing(device.Send(new ReviewImport(ImportSource.Arc,
             ReadSpaces(ImportedSpace("Work", ImportedTab("https://work.example/"))), [])));
 
+        var list = new SetupSpaceList(device.Workspace);
+        var incoming = Assert.Single(device.Query(list).Incoming);
+        var row = Assert.Single(device.Query(new SetupImportList(device.Workspace)).Rows);
+        Assert.Equal(reviewed.Review!.Spaces[0].Source.Id, incoming);
+        Assert.Equal(incoming, row.Id);
+        Assert.Equal(SetupLabel.ImportNewSpace, row.Detail);
+        Assert.Equal(1, row.TabCount);
+        var primary = Guid.NewGuid();
+        var child = Guid.NewGuid();
+        device.Send(new AddSetupSpace(primary));
+        device.Send(new AddSetupSpace(child, primary));
+        var group = device.Query(list).Groups.Single(group => group.Primary.SpaceId == primary);
+        Assert.Contains(group.Members, member => member.SpaceId == child);
+
         Assert.Equal([SetupWalkStep.Bring, SetupWalkStep.Spaces, SetupWalkStep.Home],
             reviewed.Walk.Chips.Select(chip => chip.Step));
         Assert.Equal(onYourSpace.Place, reviewed.Place);
@@ -70,6 +84,13 @@ public sealed class SetupWalkTests {
         var spaces = Flowing(device.Send(Assert.IsType<SetupGoMove>(reviewed.Walk.Forward.Move).Show));
         Assert.Equal(new SetupStepPlace(SetupWalkStep.Spaces), spaces.Place);
         Assert.False(spaces.CameBack);
+
+        var editing = Flowing(device.Send(new ShowSetupPlace(new SetupSpacePlace(incoming))));
+        Assert.Equal(incoming, editing.Walk.EditedSpaceId);
+        device.Send(new CustomizeSetupSpace(incoming, reviewed.Review.Spaces[0].Customization with { Name = "Studio" }));
+        Assert.Equal("Studio", Assert.Single(device.Query(new SetupImportList(device.Workspace)).Rows).Name);
+        spaces = Flowing(device.Send(Assert.IsType<SetupGoMove>(editing.Walk.Forward.Move).Show));
+        Assert.Equal(new SetupStepPlace(SetupWalkStep.Spaces), spaces.Place);
 
         var bring = Flowing(device.Send(Assert.IsType<SetupGoMove>(spaces.Walk.Leading?.Move).Show));
         Assert.Equal(new SetupStepPlace(SetupWalkStep.Bring), bring.Place);

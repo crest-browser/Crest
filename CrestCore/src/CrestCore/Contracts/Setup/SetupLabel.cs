@@ -98,12 +98,17 @@ public sealed class SetupLabel {
     public static readonly SetupLabel ImportTabs = new(name: "importTabs", text: "%lld tabs");
     public static readonly SetupLabel ImportNoSpaceRoom = new(name: "importNoSpaceRoom", text: "There’s no room for another Space.");
 
+    public static readonly SetupLabel ImportPasswords = new(name: "importPasswords", text: "Passwords");
+    public static readonly SetupLabel ImportExtensions = new(name: "importExtensions", text: "Extensions");
+    public static readonly SetupLabel ImportInsecure = new(name: "importInsecure",
+        text: "Passwords for sites without HTTPS come in, but Crest won’t fill them in.");
+
     public static IReadOnlyList<SetupLabel> All { get; } = [WelcomeTitle, WindowTitle, Steps, Starting, Preview,
         PreviewSpaceActions, PreviewHideSidebar, NoSpaceToEdit, UntitledSpace, SpaceName, SpaceColors, SpaceIcon,
         AddSubSpace, AddSubSpaceTo, SubSpaceRow, SubSpacesExplained, NewSpace, SearchWith, Unexplained,
         FindBrowsers, NoBrowsers, ChooseImportProfile, ImportNoProfiles, ImportReading, ImportApplying, ImportRetry, ImportNewSpace,
         ImportJoinsSpace, ImportSubSpace, ImportReady, ImportFinished, ImportOneSpace, ImportSpaces, ImportOneTab, ImportTabs,
-        ImportNoSpaceRoom];
+        ImportNoSpaceRoom, ImportPasswords, ImportExtensions, ImportInsecure];
 
     #endregion
 

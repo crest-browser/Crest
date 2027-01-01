@@ -57,5 +57,12 @@ internal sealed class SettingsSectionDescription {
         return new SettingsPageSection(section, section.TitleText, resolvedFooter, shown, reset);
     }
 
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {
+        if (!offered(context)) return null;
+        foreach (var row in rows)
+            if (row.Offering(context, edit) is { } change) return change;
+        return null;
+    }
+
     #endregion
 }

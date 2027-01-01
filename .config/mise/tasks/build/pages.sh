@@ -9,7 +9,7 @@ cd CrestDesktop/ui
 # Xcode sees the directory change when a file moves, but misses edits deeper in the tree.
 if [[ -f $out/CrestPages.js && -f $out/CrestPages.css ]] &&
     [[ -z $(find app/src packages/*/src app/vite.config.ts package-lock.json "$0" \
-        ../../CrestShared/Resources/SearchProviderLogos.xcassets ../../Config/Version.xcconfig \
+        ../../CrestShared/Resources/{SearchProviderLogos.xcassets,CrestHeraldry.xcassets,Fonts} ../../Config/Version.xcconfig \
         -newer "$out/CrestPages.js" -print -quit) ]]; then
     exit 0
 fi

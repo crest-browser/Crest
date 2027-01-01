@@ -27,5 +27,12 @@ internal abstract class SettingsPageDescription {
     internal IReadOnlyList<SettingsPageSection> Offered(SettingsPageContext context) =>
         [.. sections.Select(section => section.Section(context)).OfType<SettingsPageSection>()];
 
+    /// Resolve against the live descriptions without constructing a second form on every edit.
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {
+        foreach (var section in sections)
+            if (section.Offering(context, edit) is { } change) return change;
+        return null;
+    }
+
     #endregion
 }

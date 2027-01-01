@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// A Settings row the platform draws by hand, because what it shows comes from
@@ -31,7 +33,10 @@ public sealed class SettingsSurface {
 
     /// The routes that send matching links from other apps to a Space, each
     /// edited in place, moved or removed, and the way to add one.
-    public static readonly SettingsSurface LinkRoutes = new(name: "linkRoutes");
+    public static readonly SettingsSurface LinkRoutes = new(name: "linkRoutes", permits: (context, edit) =>
+        LinksSettingsPage.CanShowRoutes(context) && (edit is MoveLinkRoute { Offset: 1 or -1 } or RemoveLinkRoute or EditLinkRoute { DestinationSpaceId: null }
+        || edit is EditLinkRoute { DestinationSpaceId: { } target } && context.Spaces.Any(space => space.Id == target)
+        || edit is AddLinkRoute add && context.Spaces.Any(space => space.Id == add.DestinationSpaceId)));
 
     /// The running app's icon, name, version and build on About.
     public static readonly SettingsSurface AppIdentity = new(name: "appIdentity");
@@ -50,11 +55,15 @@ public sealed class SettingsSurface {
 
     /// The kinds of result the palette shows as sections, in the person's
     /// order, each moved, shown or not, and given how many rows it shows.
-    public static readonly SettingsSurface PaletteSections = new(name: "paletteSections");
+    public static readonly SettingsSurface PaletteSections = new(name: "paletteSections", permits: (context, edit) =>
+        edit is AppPreferenceIntent preference && preference.WorkspaceId == context.PreferencesWorkspaceId
+        && preference is LimitPaletteSource or MovePaletteSection or SetPaletteSourceOffered);
 
     /// Every search provider by kind, each opened to its shortcuts and options
     /// and edited, and the ways to add one and to restore the built-ins.
-    public static readonly SettingsSurface SearchProviders = new(name: "searchProviders");
+    public static readonly SettingsSurface SearchProviders = new(name: "searchProviders", permits: (_, edit) =>
+        edit is RemoveSearchProvider or SaveSearchProvider or SetSearchOption or SetSearchProviderEnabled or SetSearchShortcuts
+            or ChooseDefaultSearch or ChoosePrivateSearch);
 
     /// Built-in Ads and Trackers filter lists, each with its own switch and failure note.
     public static readonly SettingsSurface AdsAndTrackersFilterLists = new(name: "adsAndTrackersFilterLists");
@@ -103,7 +112,7 @@ public sealed class SettingsSurface {
     /// Whether tabs and the address field follow each Space's accent, and the
     /// color well that picks the one they wear instead, which keeps its place
     /// while the Space's accent is in charge.
-    public static readonly SettingsSurface AppearanceAccent = new(name: "appearanceAccent");
+    public static readonly SettingsSurface AppearanceAccent = new(name: "appearanceAccent", permits: (_, edit) => edit is SetAppearanceAccent);
 
     /// The app's icons to choose from, Crest's and the houses', as the system
     /// draws them.
@@ -156,19 +165,29 @@ public sealed class SettingsSurface {
 
     #region Variables
 
+    private readonly Func<SettingsPageContext, Intent, bool>? permits;
     public string Name { get; }
 
     #endregion
 
     #region Constructors
 
-    private SettingsSurface(string name) {
+    private SettingsSurface(string name, Func<SettingsPageContext, Intent, bool>? permits = null) {
+        this.permits = permits;
         Name = name;
     }
 
     #endregion
 
     #region Actions - Lookup
+
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {
+        if (this == SearchProviders && edit is ResetSearchProviders)
+            return new SettingsConfirmedCommit(new SettingsLabelText(SettingsLabel.RestoreProvidersQuestion),
+                new SettingsLabelText(SettingsLabel.RestoreProvidersMessage), new SettingsLabelText(SettingsLabel.RestoreDefaults),
+                IsDestructive: true, edit);
+        return permits?.Invoke(context, edit) == true ? new SettingsImmediateCommit(edit) : null;
+    }
 
     public static SettingsSurface? Named(string? name) => All.FirstOrDefault(surface => surface.Name == name);
 

@@ -6,44 +6,41 @@ import SwiftUI
 /// Space. A Space's menu moves it up or down among the Spaces, or takes out
 /// one setup made.
 struct BrowserSetupSpacesPage: View {
-    // MARK: - Types
-
-    /// A Space and the Sub-Spaces that share its session.
-    private struct SpaceRows: Identifiable {
-        let primary: BrowserSpaceIdentity
-        var members: [BrowserSpaceIdentity]
-
-        var id: UUID { primary.id }
-    }
-
     // MARK: - Variables
 
-    /// The browser setup would leave, while there is one to show.
-    let preview: BrowserSessionPreview?
     let setup: BrowserManualSetupModel
-    /// The Spaces an import brings in, which the list marks as new.
-    var incomingSpaceIDs: Set<UUID> = []
     let open: (UUID) -> Void
+    @State private var list: CoreLiveAnswer<SetupSpaceListAnswer>
+
+    // MARK: - Initializers
+
+    init(browser: BrowserStore, setup: BrowserManualSetupModel, open: @escaping (UUID) -> Void) {
+        self.setup = setup
+        self.open = open
+        _list = State(
+            initialValue: CoreLiveAnswer(
+                core: setup.core, question: SetupSpaceList(workspaceID: browser.family.workspaceID)))
+    }
 
     // MARK: - Actions - Drawing
 
     var body: some View {
         Form {
             Section {
-                ForEach(groups) { group in
-                    row(group.primary, isSubSpace: false)
-                    ForEach(group.members) { member in
-                        row(member, isSubSpace: true)
+                ForEach(list.content?.groups ?? [], id: \.primary.spaceID) { group in
+                    row(BrowserSpaceIdentity(draft: group.primary), isSubSpace: false)
+                    ForEach(group.members, id: \.spaceID) { member in
+                        row(BrowserSpaceIdentity(draft: member), isSubSpace: true)
                     }
-                    if setup.space(group.primary.id) != nil {
+                    if setup.space(group.primary.spaceID) != nil {
                         Button {
-                            if let added = setup.addSubSpace(to: group.primary.id) { open(added) }
+                            if let added = setup.addSubSpace(to: group.primary.spaceID) { open(added) }
                         } label: {
                             Label("Add Sub-Space", systemImage: "plus")
                         }
                         .buttonStyle(.crestTertiary)
                         .padding(.leading, BrowserSidebarMetrics.subSpaceIndent)
-                        .accessibilityLabel(Text("Add a Sub-Space to \(group.primary.name)"))
+                        .accessibilityLabel(Text("Add a Sub-Space to \(group.primary.shownName)"))
                         .accessibilityIdentifier("setup-add-sub-space")
                     }
                 }
@@ -92,7 +89,7 @@ struct BrowserSetupSpacesPage: View {
                     size: isSubSpace ? BrowserSetupSpacesPageMetrics.subSpaceIcon : BrowserSetupSpacesPageMetrics.icon)
                 Text(space.name)
                     .font(.body.weight(isSubSpace ? .medium : .semibold))
-                if incomingSpaceIDs.contains(space.id) {
+                if list.content?.incoming.contains(space.id) == true {
                     Text("New")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -109,40 +106,6 @@ struct BrowserSetupSpacesPage: View {
             CoreMenuAnswerRows(
                 core: setup.core, question: setup.menu(of: space.id), choose: { setup.core.choose($0) })
         }
-    }
-
-    // MARK: - Actions - Reading
-
-    /// The Spaces of the browser setup would leave, then any new Space the
-    /// manual setup makes that the preview does not hold yet, each Space with
-    /// the Sub-Spaces that share its session. A Space the browser has that
-    /// the preview leaves out goes when setup finishes, as a first launch's
-    /// starter Space does when another browser's Spaces come in, so it is not
-    /// listed.
-    private var groups: [SpaceRows] {
-        let previewSpaces = preview?.spaces ?? []
-        let shownIDs = Set(previewSpaces.map(\.id))
-        var listed = previewSpaces.map { space in
-            (
-                identity: BrowserSpaceIdentity(space: space),
-                primaryID: setup.space(space.id)?.primaryID ?? space.membership?.primaryID
-            )
-        }
-        listed += setup.spaces.filter { $0.isNew && !shownIDs.contains($0.spaceID) }.map { draft in
-            (identity: BrowserSpaceIdentity(draft: draft), primaryID: draft.primaryID)
-        }
-        let listedIDs = Set(listed.map(\.identity.id))
-        var groups: [SpaceRows] = []
-        for space in listed where space.primaryID.map({ !listedIDs.contains($0) }) ?? true {
-            groups.append(SpaceRows(primary: space.identity, members: []))
-        }
-        for space in listed {
-            guard let primaryID = space.primaryID, let index = groups.firstIndex(where: { $0.id == primaryID }) else {
-                continue
-            }
-            groups[index].members.append(space.identity)
-        }
-        return groups
     }
 }
 

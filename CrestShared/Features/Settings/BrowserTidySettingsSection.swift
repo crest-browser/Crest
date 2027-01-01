@@ -12,22 +12,27 @@ struct BrowserTidySettingsSection: View {
             // Bound through Tidy, which stops its work the moment it is
             // turned off.
             Toggle("Offer Tidy for open tabs", isOn: $tidying.isOn)
-                .disabled(!TabTidying.isModelAvailable && !tidying.isOn)
+                .disabled(!tidying.canToggle)
                 .accessibilityIdentifier("offer-tab-tidying-toggle")
         } header: {
             Text("Tidy")
         } footer: {
-            CrestFormFootnote(footnote)
+            Text(tidying.settingsFootnote).crestFormFootnote()
         }
     }
 
-    private var footnote: LocalizedStringKey {
+}
+
+extension TabTidying {
+    var canToggle: Bool { Self.isModelAvailable || isOn }
+
+    var settingsFootnote: LocalizedStringResource {
         guard #available(macOS 26, *) else { return "Requires macOS 26 or later." }
         guard TabTidying.isModelAvailable else { return "Requires Apple Intelligence." }
-        if tidying.isOn, tidying.wordTable.isDownloading {
+        if isOn, wordTable.isDownloading {
             return "Downloading Tidy’s word list…"
         }
-        if tidying.isOn, tidying.wordTable.didFail {
+        if isOn, wordTable.didFail {
             return "Couldn’t download Tidy’s word list. Turn Tidy off and on to try again."
         }
         return "Sorts open tabs into Groups by topic, on this device. Turning it on downloads a 30 MB word list."

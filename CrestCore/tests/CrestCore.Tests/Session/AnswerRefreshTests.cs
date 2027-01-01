@@ -5,6 +5,7 @@ using CrestCore.Contracts;
 using Xunit;
 
 using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
 
 namespace CrestCore.Tests;
 
@@ -40,6 +41,10 @@ public sealed class AnswerRefreshTests {
         var held = Held(device, window, space, profile, tab, page);
         Assert.Equal(typeof(RefreshedByAttribute).Assembly.GetTypes().Where(type => type.IsDefined(typeof(RefreshedByAttribute))).ToHashSet(),
             held.Select(answer => answer.Question).ToHashSet());
+
+        Send(new StartSetup(workspace, SetupEntry.FirstRun), new AddSetupSpace(Guid.NewGuid()),
+            new OfferImportSources([ImportSource.Arc]), new ToggleImportSource(ImportSource.Arc), new ContinueImport(),
+            new ReviewImport(ImportSource.Arc, ReadSpaces(ImportedSpace("Reading", ImportedTab("https://news.example/"))), []));
 
         var origin = new SiteOrigin("https", "news.example", 443);
         Send(new SetSpaceIdentity(workspace, space, "Renamed", settings.Symbol, settings.Accent),
@@ -140,6 +145,8 @@ public sealed class AnswerRefreshTests {
             device.Hold(new ReadShortcutSettings("", ShortcutFilter.Changed, Keys: null, Keeping: null)),
             device.Hold(new SettingsCatalog()),
             device.Hold(new SiteControls(window, page, HasCertificate: false)),
+            device.Hold(new SetupImportList(workspace)),
+            device.Hold(new SetupSpaceList(workspace)),
             device.Hold(new TaskbarDownloads()),
             device.Hold(new WaitingQuestions()),
             device.Hold(new WebsiteDataRemoval(workspace, space, Guid.NewGuid())),

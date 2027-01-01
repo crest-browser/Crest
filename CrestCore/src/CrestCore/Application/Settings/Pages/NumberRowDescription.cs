@@ -55,5 +55,8 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
             readout.Interval, readouts, target);
     }
 
+    protected override SettingsCommit? Sliding(SetSettingsNumber edit) =>
+        edit.Target == target && double.IsFinite(edit.Value) ? new SettingsImmediateCommit(edit) : null;
+
     #endregion
 }

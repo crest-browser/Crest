@@ -21,6 +21,7 @@ internal sealed class SettingsPageContext {
 
     /// The session of that workspace.
     internal SessionState Session { get; }
+    internal NativeSessionAuthority Workspace { get; }
 
     /// What kind of workspace it is: private, practice or persistent.
     internal WorkspaceKind WorkspaceKind { get; }
@@ -102,7 +103,7 @@ internal sealed class SettingsPageContext {
 
     #region Constructors
 
-    private SettingsPageContext(DevicePlatform platform, Guid workspaceId, SessionState session, WorkspaceKind workspaceKind,
+    private SettingsPageContext(DevicePlatform platform, Guid workspaceId, SessionState session, NativeSessionAuthority workspace,
         AppPreferences preferences, Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
         DeviceLayout layout, bool wearsStartingLayout,
         IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
@@ -113,7 +114,8 @@ internal sealed class SettingsPageContext {
         HasNativeLoginDevelopment = hasNativeLoginDevelopment;
         WorkspaceId = workspaceId;
         Session = session;
-        WorkspaceKind = workspaceKind;
+        Workspace = workspace;
+        WorkspaceKind = workspace.Kind;
         Preferences = preferences;
         PreferencesWorkspaceId = preferencesWorkspaceId;
         Links = links;
@@ -159,7 +161,7 @@ internal sealed class SettingsPageContext {
             || device.PresetOffers.Presets.Any(offer => offer.IsCurrent && offer.Preset == LayoutPreset.Sidebar);
         var window = windowId is { } requestingWindow ? device.OpenWindow(requestingWindow) : null;
         var shown = window?.WorkspaceId == workspaceId ? window.ShownSpaceId : (Guid?)null;
-        return new(device.Platform, workspaceId, session, workspace.Kind, workspace.Preferences(session), owner, device.Links,
+        return new(device.Platform, workspaceId, session, workspace, workspace.Preferences(session), owner, device.Links,
             device.Appearance, device.Layout, wearsStartingLayout, engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages,
             defaultEngine, device.Downloads, space, permissions, shown, app.HasNativeLoginTestSession && workspace.Kind.KeepsFile);
     }

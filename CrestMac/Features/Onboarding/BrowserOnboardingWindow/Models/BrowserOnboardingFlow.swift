@@ -44,11 +44,6 @@ final class BrowserOnboardingFlow {
     @ObservationIgnored private var completionTask: Task<Void, Never>?
     @ObservationIgnored private var finalizationTask: Task<Result<BrowserPasswordImportResult, any Error>, Never>?
     @ObservationIgnored private var pendingResetRequest: BrowserOnboardingRequest?
-    /// The review's Spaces as the views draw them, for the choices the core
-    /// last published, so a view's body builds them once per change. Showing
-    /// another Space changes no choice, so moving through the review builds
-    /// nothing again.
-    @ObservationIgnored private var reviewCache: (choices: [SetupReviewSpace], spaces: [BrowserImportSpaceReview])?
     /// The session the review would leave, or the rule that refused it, until
     /// its choices change.
     @ObservationIgnored private var previewCache:
@@ -72,15 +67,6 @@ final class BrowserOnboardingFlow {
 
     var isImportSelectionLocked: Bool {
         isReading || isChoosingDataAccess || isCommittingImport || isCompletingSetup
-    }
-
-    /// The review's Spaces as the review views draw them.
-    var reviewSpaces: [BrowserImportSpaceReview] {
-        guard let review else { return [] }
-        if let reviewCache, reviewCache.choices == review.spaces { return reviewCache.spaces }
-        let spaces = review.spaces.map(BrowserImportSpaceReview.init)
-        reviewCache = (review.spaces, spaces)
-        return spaces
     }
 
     // MARK: - Initializers
@@ -350,28 +336,16 @@ final class BrowserOnboardingFlow {
 
     // MARK: - Actions - Reviewing
 
-    /// The reviewed Spaces that come into one group with `review`, in the
-    /// review's order, as the import forms and joins groups. Empty when
-    /// `review` does not come in.
-    func reviewGroup(of review: BrowserImportSpaceReview) -> [BrowserImportSpaceReview] {
-        guard review.isIncluded else { return [] }
-        return reviewSpaces.filter { $0.isIncluded && $0.groupID == review.groupID }
+    func incoming(_ id: UUID) -> SetupReviewSpace? {
+        review?.spaces.first { $0.source.id == id && $0.included && $0.destinationID == nil }
     }
 
-    func setPasswordsIncluded(_ isIncluded: Bool, in sourceSpaceID: UUID) {
-        send(IncludeImportPasswords(sourceSpaceID: sourceSpaceID, included: isIncluded))
+    func setPasswordsIncluded(_ included: Bool) {
+        send(IncludeAllImportPasswords(included: included))
     }
 
-    func setExtensionIncluded(_ extensionID: String, _ isIncluded: Bool, in sourceSpaceID: UUID) {
-        send(IncludeImportExtension(sourceSpaceID: sourceSpaceID, extensionID: extensionID, included: isIncluded))
-    }
-
-    /// Turns every extension the reviewed Space `sourceSpaceID` offers on or off.
-    func setExtensionsIncluded(_ isIncluded: Bool, in sourceSpaceID: UUID) {
-        guard let review = reviewSpaces.first(where: { $0.id == sourceSpaceID }) else { return }
-        for item in review.extensions where review.includedExtensionIDs.contains(item.extensionID) != isIncluded {
-            setExtensionIncluded(item.extensionID, isIncluded, in: sourceSpaceID)
-        }
+    func setExtensionsIncluded(_ included: Bool) {
+        send(IncludeAllImportExtensions(included: included))
     }
 
     /// Gives the reviewed Space `sourceSpaceID` `customization`, which the
@@ -395,10 +369,6 @@ final class BrowserOnboardingFlow {
         }
         previewCache = (review.spaces, outcome)
         return outcome
-    }
-
-    func duplicateDestinationName(for review: BrowserImportSpaceReview) -> String? {
-        review.destinationSpaceID.flatMap { browser.spaceModel($0)?.settings.name }
     }
 
     // MARK: - Actions - Importing

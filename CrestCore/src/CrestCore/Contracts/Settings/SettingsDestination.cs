@@ -334,5 +334,7 @@ public sealed class SettingsDestination {
         return new(new SettingsDestinationTitleText(this), page.Offered(context));
     }
 
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) => page?.Offering(context, edit);
+
     #endregion
 }

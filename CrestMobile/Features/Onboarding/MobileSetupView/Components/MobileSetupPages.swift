@@ -6,7 +6,7 @@ struct MobileSetupPages {
     // MARK: - Variables
 
     let setup: BrowserManualSetupModel
-    let preview: () -> BrowserSessionPreview?
+    let browser: BrowserStore
     let standsAlone: Bool
     @Binding var shownSpaceID: UUID?
     let openSpace: (UUID) -> Void
@@ -51,7 +51,7 @@ extension MobileSetupPages: SetupPlaceDrawing {
     }
 
     private func spaces() -> BrowserSetupSpacesPage {
-        BrowserSetupSpacesPage(preview: preview(), setup: setup, open: openSpace)
+        BrowserSetupSpacesPage(browser: browser, setup: setup, open: openSpace)
     }
 
     private func home() -> some View {

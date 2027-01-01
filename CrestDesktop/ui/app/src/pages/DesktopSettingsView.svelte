@@ -1,9 +1,9 @@
 <script lang="ts">
     import SettingsForm from "../settings/SettingsForm.svelte";
     import ContextMenuLayer from "../shell/ContextMenu/ContextMenuLayer.svelte";
-    import { SearchPage } from "./SearchPage.svelte";
+    import { DesktopSettingsPage } from "./DesktopSettingsPage.svelte";
 
-    const page = new SearchPage();
+    const page = new DesktopSettingsPage();
 </script>
 
 <div class="settings">

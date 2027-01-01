@@ -9,13 +9,25 @@ struct BrowserSetupSourcePage: View {
 
     let flow: BrowserOnboardingFlow
     @Binding var shownSpaceID: UUID?
+    @State private var list: CoreLiveAnswer<SetupImportListAnswer>
+
+    // MARK: - Initializers
+
+    init(flow: BrowserOnboardingFlow, shownSpaceID: Binding<UUID?>) {
+        self.flow = flow
+        _shownSpaceID = shownSpaceID
+        _list = State(
+            initialValue: CoreLiveAnswer(
+                core: flow.browser.core, question: SetupImportList(workspaceID: flow.browser.family.workspaceID)))
+    }
 
     // MARK: - Actions - Drawing
 
     var body: some View {
+        let summary = list.content
         Form {
             Section {
-                ForEach(flow.reviewSpaces.filter(\.isIncluded)) { review in
+                ForEach(summary?.rows ?? []) { review in
                     row(review)
                 }
             } header: {
@@ -23,20 +35,20 @@ struct BrowserSetupSourcePage: View {
             }
             .browserSetupRaisedRows()
             Section {
-                if flow.passwordCount > 0 {
-                    Toggle(isOn: Binding(get: { flow.includesPasswords }, set: flow.setPasswordsIncluded)) {
-                        LabeledContent("Passwords", value: "\(flow.passwordCount)")
+                if let summary, summary.passwordCount > 0 {
+                    Toggle(isOn: Binding(get: { summary.includesPasswords }, set: flow.setPasswordsIncluded)) {
+                        LabeledContent("Passwords", value: "\(summary.passwordCount)")
                     }
                     .accessibilityIdentifier("setup-import-passwords")
                 }
-                if flow.extensionCount > 0 {
-                    Toggle(isOn: Binding(get: { flow.includesExtensions }, set: flow.setExtensionsIncluded)) {
-                        LabeledContent("Extensions", value: "\(flow.extensionCount)")
+                if let summary, summary.extensionCount > 0 {
+                    Toggle(isOn: Binding(get: { summary.includesExtensions }, set: flow.setExtensionsIncluded)) {
+                        LabeledContent("Extensions", value: "\(summary.extensionCount)")
                     }
                     .accessibilityIdentifier("setup-import-extensions")
                 }
             } footer: {
-                if flow.includesPasswords, flow.insecurePasswordCount > 0 {
+                if let summary, summary.includesPasswords, summary.insecurePasswordCount > 0 {
                     Text("Passwords for sites without HTTPS come in, but Crest won’t fill them in.")
                 }
             }
@@ -46,8 +58,8 @@ struct BrowserSetupSourcePage: View {
         .scrollContentBackground(.hidden)
     }
 
-    private func row(_ review: BrowserImportSpaceReview) -> some View {
-        let shownID = flow.previewSpaceID(of: review)
+    private func row(_ review: SetupImportRow) -> some View {
+        let shownID = review.destinationID ?? review.id
         return Button {
             shownSpaceID = shownID
         } label: {
@@ -56,7 +68,7 @@ struct BrowserSetupSourcePage: View {
                     BrowserSpaceSymbolArtwork(space: space, size: 26, lockSize: 7)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(review.customization.name.isEmpty ? review.record.shownName : review.customization.name)
+                    Text(review.name)
                         .font(.body.weight(.semibold))
                     Text(detail(review))
                         .font(.caption)
@@ -75,15 +87,11 @@ struct BrowserSetupSourcePage: View {
         .accessibilityAddTraits(shownSpaceID == shownID ? .isSelected : [])
     }
 
-    /// Where the Space comes in, and how many of its tabs.
-    private func detail(_ review: BrowserImportSpaceReview) -> String {
-        let tabs = review.includedTabIDs.count
-        if let name = flow.duplicateDestinationName(for: review) {
-            return String(localized: "Joins your \(name) · \(tabs) tabs")
-        }
-        if let lead = flow.reviewGroup(of: review).first, lead.id != review.id {
-            return String(localized: "Sub-Space of \(lead.customization.name) · \(tabs) tabs")
-        }
-        return String(localized: "New Space · \(tabs) tabs")
+    private func detail(_ review: SetupImportRow) -> String {
+        let tabs = review.tabCount
+        guard let name = review.relatedSpace else { return String(localized: "New Space · \(tabs) tabs") }
+        return review.detail == .importJoinsSpace
+            ? String(localized: "Joins your \(name) · \(tabs) tabs")
+            : String(localized: "Sub-Space of \(name) · \(tabs) tabs")
     }
 }

@@ -47,11 +47,11 @@ export class HomePageConnection extends PageConnection implements HomeChoices {
     // #region Actions - Default browser
 
     public async refresh(): Promise<void> {
-        await this.messages.check.postMessage("");
+        await this.post(this.messages.check);
     }
 
     public requestDefault(): void {
-        void this.messages.request.postMessage("");
+        void this.post(this.messages.request);
     }
 
     // #endregion

@@ -18,7 +18,15 @@ import type { CrestCore } from "@crest/core-client";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { HeldAnswer } from "../../core/HeldAnswer.svelte";
 import type { PreparedAnswer } from "../../core/PreparedAnswer";
-import type { Session } from "../../Session";
+import type { QueryConnection } from "../../Session";
+
+// #region Types
+
+export interface LookSource extends QueryConnection {
+    readonly presentedCatalogs: { readonly looks: Pick<HeldAnswer<LookTiles>, "current"> };
+}
+
+// #endregion
 
 /**
  * A look the appearance editor edits, as the Mac's BrowserCrestForge holds
@@ -33,9 +41,9 @@ import type { Session } from "../../Session";
 export abstract class LookEditor {
     // #region Variables
 
-    protected readonly core: CrestCore;
+    protected readonly core: Pick<CrestCore, "query">;
     private readonly choicesAnswer: CoreAnswer<LookChoices>;
-    private readonly tilesAnswer: HeldAnswer<LookTiles>;
+    private readonly tilesAnswer: Pick<HeldAnswer<LookTiles>, "current">;
 
     /** What the look wears and offers, or null before the core has answered for a first look. */
     public get choices(): LookChoicesAnswer | null {
@@ -57,7 +65,7 @@ export abstract class LookEditor {
     // #region Constructors
 
     /** A look edited through `session`'s core, starting from its choices asked before it showed (`prepared`), if any. */
-    protected constructor(session: Session, prepared: PreparedAnswer<LookChoices> | null = null) {
+    protected constructor(session: LookSource, prepared: PreparedAnswer<LookChoices> | null = null) {
         this.core = session.core;
         this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look, step: null }), prepared);
         this.tilesAnswer = session.presentedCatalogs.looks;

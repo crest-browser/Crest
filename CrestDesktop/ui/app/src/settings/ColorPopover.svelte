@@ -8,7 +8,7 @@
     import { Timed } from "../animation/Timed";
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
-    import type { CoreConnection } from "../Session";
+    import type { QueryConnection } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import AngleKnob from "./AngleKnob.svelte";
     import { BrightnessSliderValue } from "./BrightnessSliderValue.svelte";
@@ -33,7 +33,7 @@
         well,
         flush,
     }: {
-        session: CoreConnection;
+        session: QueryConnection;
         well: EditedFill;
         flush: { current: (() => void) | null };
     } = $props();

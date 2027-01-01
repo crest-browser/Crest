@@ -59,6 +59,12 @@ struct BrowserSettingsCorePage: View {
         }
     }
 
+    private var sectionSurfaces: BrowserSettingsSurfaceViews {
+        var views = surfaces
+        views.linkRoutesView?.routing = presenter.content?.routing
+        return views
+    }
+
     private var sectionViews: some View {
         ForEach(presenter.content?.sections ?? [], id: \.section) { section in
             sectionView(section)
@@ -69,7 +75,7 @@ struct BrowserSettingsCorePage: View {
     @ViewBuilder
     private func sectionView(_ section: SettingsPageSection) -> some View {
         if let surface = BrowserSettingsSurfaceViews.wholeSections[section.section] {
-            surface.drawn(by: surfaces)
+            surface.drawn(by: sectionSurfaces)
         } else {
             Section {
                 ForEach(section.rows, id: \.item) { row in

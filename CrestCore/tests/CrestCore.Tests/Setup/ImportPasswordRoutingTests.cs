@@ -64,7 +64,18 @@ public sealed class ImportPasswordRoutingTests {
         device.Send(new OfferImportSources([ImportSource.Chrome]));
         device.Send(new ToggleImportSource(ImportSource.Chrome));
         device.Send(new ContinueImport());
-        device.Send(new ReviewImport(ImportSource.Chrome, spaces, passwords));
+        device.Send(new ReviewImport(ImportSource.Chrome, spaces, passwords,
+            [.. spaces.Select(space => new ImportSpaceExtensions(space.Id, [new("shared", "Shared")]))]));
+        var list = new SetupImportList(device.Workspace);
+        Assert.Equal(1, device.Query(list).ExtensionCount);
+        device.Send(new IncludeAllImportExtensions(false));
+        device.Send(new IncludeAllImportPasswords(false));
+        var excluded = device.Query(list);
+        Assert.False(excluded.IncludesPasswords);
+        Assert.False(excluded.IncludesExtensions);
+        device.Send(new IncludeAllImportExtensions(true));
+        var restored = Flowing(device.Send(new IncludeAllImportPasswords(true))).Review!;
+        Assert.Equal(2, Assert.Single(restored.ExtensionInstalls).SpaceIds.Count);
         var open = device.Authority.Current.Spaces[1];
         device.Send(new ChooseImportDestination(spaces[0].Id, open.Id));
 

@@ -32,15 +32,10 @@ struct MobileSetupSteps: View {
     let openCrest: () -> Void
     let close: () -> Void
 
-    @State private var draftPreview = BrowserSetupDraftPreview()
     /// The Space Preview shows, while it does.
     @State private var previewedSpace: BrowserSetupPreviewedSpace?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
-
-    private var preview: BrowserSessionPreview? {
-        draftPreview.preview(of: setup, in: browser)
-    }
 
     private var isLanding: Bool { state.place == .setupWelcomePlace(SetupWelcomePlace()) }
 
@@ -203,7 +198,7 @@ struct MobileSetupSteps: View {
     /// buttons and of `bottomInset`, the screen's own room at the bottom.
     private func stepsLayers(bottomInset: CGFloat) -> some View {
         let pages = MobileSetupPages(
-            setup: setup, preview: { preview }, standsAlone: standsAlone, shownSpaceID: $shownSpaceID,
+            setup: setup, browser: browser, standsAlone: standsAlone, shownSpaceID: $shownSpaceID,
             openSpace: openSpacePage, previewSpace: previewSpace, prepareCrest: prepareCrest)
         return ZStack {
             BrowserSetupPageStack(place: state.place, cameBack: state.cameBack) { place in

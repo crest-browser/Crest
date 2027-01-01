@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { untrack } from "svelte";
-
+    import type { SettingsLinkRoutes } from "@crest/contracts";
     import { LinkRouteLabel, SpaceWell } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Picker, Row, Toggle } from "./controls";
-    import type { LinkRoutes } from "./LinkRoutes";
     import { LinkRoutingModel } from "./LinkRoutingModel.svelte";
+    import type { SettingsSender } from "./SettingsIntent";
 
-    let { routes }: { routes: LinkRoutes } = $props();
+    let { routes, sender, routeID }: { routes: SettingsLinkRoutes; sender: SettingsSender; routeID: () => string } =
+        $props();
 
-    const routing = new LinkRoutingModel(untrack(() => routes));
+    const routing = $derived(new LinkRoutingModel(routes, sender, routeID));
     const uid = $props.id();
 </script>
 

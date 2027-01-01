@@ -3,30 +3,56 @@ import { CoreRejection } from "@crest/core-client";
 
 // #region Types
 
+export enum DocumentPage {
+    settings = "settings",
+    home = "home",
+    bring = "bring",
+    review = "review",
+    space = "space",
+    spaces = "spaces",
+}
+
 interface PageMessage {
-    postMessage(payload: string): Promise<string>;
+    postMessage(payload: [number, string | number]): Promise<string>;
 }
 
 interface PageHost {
     readonly webkit: {
         readonly messageHandlers: {
             readonly edit: PageMessage;
+            readonly query: PageMessage;
+            readonly open: PageMessage;
+            readonly menu: PageMessage;
+            readonly add: PageMessage;
+            readonly scan: PageMessage;
+            readonly retry: PageMessage;
+            readonly choose: PageMessage;
+            readonly leave: PageMessage;
+            readonly icon: PageMessage;
+            readonly tidy: PageMessage;
+            readonly more: PageMessage;
             readonly preview: PageMessage;
-            readonly position: { postMessage(top: number): void };
+            readonly position: PageMessage;
             readonly check: PageMessage;
             readonly request: PageMessage;
         };
     };
-    renderPage?: (payload: string, top: number, id: string) => void;
 }
 
 // #endregion
 
 /** One local document. Its owner supplies snapshots and authorizes each edit. */
 export class PageConnection {
+    // #region Static Variables
+
+    public static render: (payload: string, top: number, id: string, generation: number) => void;
+
+    // #endregion
+
     // #region Variables
 
     private readonly host = window as unknown as PageHost;
+    private generation = 0;
     protected readonly messages = this.host.webkit.messageHandlers;
 
     public get core(): this {
@@ -38,17 +64,22 @@ export class PageConnection {
     // #region Actions - Connection
 
     protected receive(update: (reader: WireReader, top: number, id: string) => void): void {
-        this.host.renderPage = (payload, top, id) => {
+        PageConnection.render = (payload, top, id, generation) => {
+            this.generation = generation;
             const reader = this.reader(payload);
             update(reader, top, id);
             reader.ensureEnd();
         };
     }
 
+    protected post(message: PageMessage, payload: string | number = ""): Promise<string> {
+        return message.postMessage([this.generation, payload]);
+    }
+
     public async send(intent: Intent): Promise<void> {
         const writer = new WireWriter();
         writeIntent(writer, intent);
-        const refusal = await this.messages.edit.postMessage(this.encode(writer));
+        const refusal = await this.post(this.messages.edit, this.encode(writer));
         if (refusal) throw new CoreRejection(readRejection(this.reader(refusal)));
     }
 

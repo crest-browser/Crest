@@ -82,8 +82,9 @@ internal sealed class SetupWalkContext {
 
     #region Actions - Places
 
-    /// Whether the manual setup holds a Space identified by `spaceId`.
-    internal bool Holds(Guid spaceId) => draft?.Spaces.Any(space => space.SpaceId == spaceId) == true;
+    /// The editor can change a draft Space or one the review brings in new.
+    internal bool Holds(Guid spaceId) =>
+        draft?.Spaces.Any(space => space.SpaceId == spaceId) == true || review?.Brings(spaceId) == true;
 
     /// Whether setup currently reviews included Spaces from `source`.
     internal bool Reviews(ImportSource source) => review is { HasIncludedSpaces: true } held && held.Source == source;

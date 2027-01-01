@@ -36,16 +36,32 @@ struct BrowserInternalPage: NSViewRepresentable {
     // MARK: - Types
 
     enum Message: String {
-        case edit, preview, position, check, request
+        case edit, preview, position, check, request, more, icon, tidy
+        case query, open, menu, add, scan, retry, choose, leave
     }
 
-    enum Document: String {
-        case search, home
+    enum Document: Equatable {
+        case settings(SettingsDestination)
+        case home, bring, spaces
+        case review(ImportSource)
+        case space(UUID, first: Bool)
+
+        var name: String {
+            switch self {
+            case .settings: "settings"
+            case .home: "home"
+            case .bring: "bring"
+            case .review: "review"
+            case .space: "space"
+            case .spaces: "spaces"
+            }
+        }
 
         var messages: [Message] {
             switch self {
-            case .search: [.edit, .preview, .position]
-            case .home: [.edit, .check, .request]
+            case .settings: [.edit, .preview, .position, .more, .icon, .tidy]
+            default:
+                [.edit, .check, .request, .query, .open, .menu, .add, .scan, .retry, .choose, .leave]
             }
         }
     }
@@ -93,7 +109,7 @@ struct BrowserInternalPage: NSViewRepresentable {
             let css = try String(contentsOf: assets.style, encoding: .utf8)
             controller.addUserScript(
                 WKUserScript(
-                    source: script + "\nCrestPages.mount('\(page.document.rawValue)')", injectionTime: .atDocumentEnd,
+                    source: script + "\nCrestPages.mount()", injectionTime: .atDocumentEnd,
                     forMainFrameOnly: true,
                     in: .defaultClient))
             view.loadHTMLString(
@@ -108,7 +124,9 @@ struct BrowserInternalPage: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: WKWebView, context: Context) {}
+    func updateNSView(_ view: WKWebView, context: Context) {
+        context.coordinator.show(self)
+    }
 
     static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
         view.navigationDelegate = nil
@@ -121,7 +139,9 @@ struct BrowserInternalPage: NSViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
         // MARK: - Variables
 
-        private let host: BrowserInternalPage
+        private var host: BrowserInternalPage
+        private var generation = 1
+        private var subscription = NSObject()
         fileprivate weak var view: WKWebView?
         private var last: Data?
 
@@ -142,8 +162,7 @@ struct BrowserInternalPage: NSViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             view = webView
-            host.page.follow(owner: self) { [weak self] in self?.refresh() }
-            refresh()
+            subscribe()
         }
 
         func webView(
@@ -158,6 +177,23 @@ struct BrowserInternalPage: NSViewRepresentable {
             host.failed = true
         }
 
+        /// Reuse the renderer, retiring the previous subscription and any messages still in flight.
+        func show(_ next: BrowserInternalPage) {
+            guard host.page.document != next.page.document else { return }
+            host = next
+            last = nil
+            generation += 1
+            subscription = NSObject()
+            if view != nil { subscribe() }
+        }
+
+        private func subscribe() {
+            host.page.follow(owner: subscription) { [weak self, weak subscription] in
+                if subscription != nil { self?.refresh() }
+            }
+            refresh()
+        }
+
         private func refresh() {
             guard let view else { return }
             do {
@@ -165,14 +201,15 @@ struct BrowserInternalPage: NSViewRepresentable {
                 guard last != data else { return }
                 last = data
                 view.callAsyncJavaScript(
-                    "window.renderPage(payload, top, id)",
+                    "CrestPages.render(page, generation, payload, top, id)",
                     arguments: [
+                        "page": host.page.document.name, "generation": generation,
                         "payload": data.base64EncodedString(), "top": host.scroll?.offset ?? 0,
                         "id": UUID().uuidString.lowercased(),
                     ],
                     in: nil, in: .defaultClient
-                ) { [weak self] result in
-                    if case .failure = result { self?.host.failed = true }
+                ) { [weak self, weak subscription] result in
+                    if subscription != nil, case .failure = result { self?.host.failed = true }
                 }
             } catch {
                 host.failed = true
@@ -186,19 +223,20 @@ struct BrowserInternalPage: NSViewRepresentable {
             replyHandler: @escaping @MainActor (Any?, String?) -> Void
         ) {
             guard let view, message.webView === view, message.frameInfo.isMainFrame,
+                let body = message.body as? [Any], body.count == 2, body[0] as? Int == generation,
                 let action = Message(rawValue: message.name)
             else {
                 replyHandler(nil, "Inactive page")
                 return
             }
-            if action == .position, let offset = message.body as? Double, offset.isFinite {
+            if action == .position, let offset = body[1] as? Double, offset.isFinite {
                 host.scroll?.offset = max(0, offset)
                 replyHandler(nil, nil)
                 return
             }
             guard view.window != nil,
                 !view.isHiddenOrHasHiddenAncestor,
-                let text = message.body as? String, text.utf8.count <= 131_072,
+                let text = body[1] as? String, text.utf8.count <= 131_072,
                 let data = Data(base64Encoded: text)
             else {
                 replyHandler(nil, "Unavailable page")

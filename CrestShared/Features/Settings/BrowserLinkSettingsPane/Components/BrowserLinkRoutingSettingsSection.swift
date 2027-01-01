@@ -3,22 +3,24 @@ import SwiftUI
 struct BrowserLinkRoutingSettingsSection: View {
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
-    let links: BrowserLinkPreferenceStore
+    var routing: SettingsLinkRoutes?
 
     var body: some View {
-        if lockedRouteDestinationSpaces.isEmpty {
+        let locked = browser.lockedRouteDestinationSpaces
+        if locked.isEmpty, let routing {
+            let links = browser.linkPreferences
             BrowserLinkRoutingSection(
-                routes: links.preferences.routes,
-                spaces: availableSpaces,
-                selectedSpaceID: resolvedSelectedSpaceID,
-                updateRoute: updateRoute,
+                routes: routing.routes,
+                spaces: routing.spaces.compactMap { browser.spaceModel($0.id) },
+                selectedSpaceID: routing.selectedSpaceID,
+                updateRoute: links.updateRoute,
                 remove: links.removeRoute,
                 move: links.moveRoute,
                 add: links.addRoute
             )
-        } else {
+        } else if !locked.isEmpty {
             Section {
-                ForEach(lockedRouteDestinationSpaces) { space in
+                ForEach(locked) { space in
                     BrowserSettingsPrivateSpaceAccessRow(
                         space: space,
                         accessController: spaceAccess
@@ -32,40 +34,12 @@ struct BrowserLinkRoutingSettingsSection: View {
             .accessibilityIdentifier("settings-private-link-routes")
         }
     }
+}
 
-    private var availableSpaces: [SpaceModel] {
-        browser.spaceModels.filter { !browser.isDeleting($0.id) }
-    }
-
-    private var resolvedSelectedSpaceID: UUID {
-        resolvedSpaceID(preferring: browser.selectedSpaceID)
-    }
-
-    /// The Space links open in: the preferred one while it is available, then
-    /// the selected one, then the first available Space.
-    private func resolvedSpaceID(preferring preferredSpaceID: UUID?) -> UUID {
-        let spaces = availableSpaces
-        let selectedSpaceID = browser.selectedSpaceID
-        if let preferredSpaceID, spaces.contains(where: { $0.id == preferredSpaceID }) {
-            return preferredSpaceID
-        }
-        if spaces.contains(where: { $0.id == selectedSpaceID }) {
-            return selectedSpaceID
-        }
-        return spaces.first?.id ?? selectedSpaceID
-    }
-
-    /// The locked Spaces some route opens links in: while one is locked, the
-    /// routes stay hidden, since their patterns name the sites it is used for.
-    private var lockedRouteDestinationSpaces: [SpaceModel] {
-        let destinationIDs = Set(links.preferences.routes.map(\.destinationSpaceID))
-        return browser.spaceModels.filter { destinationIDs.contains($0.id) && spaceAccess.isLocked($0) }
-    }
-
-    private func updateRoute(
-        _ routeID: UUID,
-        _ field: BrowserLinkRouteFieldUpdate
-    ) {
-        links.updateRoute(routeID, field: field)
+extension BrowserStore {
+    /// A route pattern names a site used in its destination Space.
+    var lockedRouteDestinationSpaces: [SpaceModel] {
+        let ids = Set(linkPreferences.preferences.routes.map(\.destinationSpaceID))
+        return spaceModels.filter { ids.contains($0.id) && $0.isLocked }
     }
 }

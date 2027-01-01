@@ -6,6 +6,8 @@ import {
     type ImportLeftOut,
     ImportReviewedSpaces,
     type ImportSource,
+    type IncludeAllImportExtensions,
+    type IncludeAllImportPasswords,
     type InstalledImportProfile,
     InstalledImportProfiles,
     InstalledImportSources,
@@ -15,9 +17,11 @@ import {
     ReviewImport,
     SetupFailureReason,
     type SetupFlowState,
+    SetupImportList,
+    type SetupImportListAnswer,
+    type SetupImportRow,
     SetupLabel,
     SetupPhase,
-    type SetupReviewSpace,
     SetupSourcePlace,
     ShowImportSpace,
     ShowSetupPlace,
@@ -25,11 +29,42 @@ import {
     ToggleImportSource,
 } from "@crest/contracts";
 
+import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import type { Session } from "../Session";
 import { SetupRefusal } from "./SetupRefusal";
 
+// #region Types
+
+export type BringSources = Pick<
+    SetupImportModel,
+    | "sources"
+    | "noBrowsers"
+    | "isChosen"
+    | "status"
+    | "working"
+    | "choose"
+    | "leaveOut"
+    | "looked"
+    | "searching"
+    | "look"
+    | "reading"
+    | "failure"
+    | "canRetry"
+    | "retry"
+>;
+
+export interface ImportRows {
+    readonly title: string;
+    readonly list: SetupImportListAnswer | null;
+    isShowing(row: SetupImportRow): boolean;
+    show(row: SetupImportRow): Promise<void>;
+    send(intent: IncludeAllImportPasswords | IncludeAllImportExtensions): Promise<void>;
+}
+
+// #endregion
+
 /** The installed-source and profile steps of the Mac's BrowserOnboardingFlow. */
-export class SetupImportModel {
+export class SetupImportModel implements ImportRows {
     // #region Variables
 
     private readonly session: Session;
@@ -50,7 +85,8 @@ export class SetupImportModel {
     public readonly noBrowsers = $derived(this.looked && this.sources.length === 0);
     public readonly review = $derived(this.flow?.review ?? null);
     public readonly spaces = $derived(this.review?.spaces.filter((space) => space.included) ?? []);
-    public readonly incoming = $derived(this.spaces.filter((space) => space.destinationId === null));
+    public readonly title = $derived(this.review?.title ?? "");
+    public readonly list: SetupImportListAnswer | null;
     public readonly reading = $derived(this.flow?.phase === SetupPhase.reading);
     public readonly applying = $derived(this.flow?.phase === SetupPhase.committing);
     public readonly failure = $derived(this.flow?.failure?.detail ?? this.error);
@@ -71,6 +107,10 @@ export class SetupImportModel {
 
     public constructor(session: Session) {
         this.session = session;
+        const answer = new CoreAnswer(session, () =>
+            this.flow && "source" in this.flow.place ? SetupImportList({ workspaceId: session.workspaceId }) : null,
+        );
+        this.list = $derived(answer.current);
     }
 
     // #endregion
@@ -209,40 +249,27 @@ export class SetupImportModel {
         return this.counts(SetupLabel.importReady, this.spaces.length, this.review.includedTabCount);
     }
 
-    public detail(space: SetupReviewSpace): string {
+    public static detail(row: SetupImportRow): string {
         const format = TextFormat.shared;
-        const count = space.includedTabIds.length;
-        const tabs = format.plural({ one: SetupLabel.importOneTab.text, other: SetupLabel.importTabs.text }, count, [
-            count,
-        ]);
-        const destination = space.destinationId
-            ? this.session.core.state.space(this.session.workspaceId, space.destinationId)
-            : undefined;
-        if (destination) return format.format(SetupLabel.importJoinsSpace.text, [destination.settings.name, tabs]);
-        const lead = this.spaces.find((candidate) => candidate.source.id === space.source.membership?.primaryId);
-        if (lead) return format.format(SetupLabel.importSubSpace.text, [lead.shownName, tabs]);
-        return format.format(SetupLabel.importNewSpace.text, [tabs]);
+        const tabs = format.plural(
+            { one: SetupLabel.importOneTab.text, other: SetupLabel.importTabs.text },
+            row.tabCount,
+            [row.tabCount],
+        );
+        return format.format(row.detail.text, row.relatedSpace === null ? [tabs] : [row.relatedSpace, tabs]);
     }
 
-    public isShowing(space: SetupReviewSpace): boolean {
-        return this.review?.shownSpaceId === space.source.id;
+    public isShowing(row: SetupImportRow): boolean {
+        return this.review?.shownSpaceId === row.id;
     }
 
-    public async show(space: SetupReviewSpace): Promise<void> {
+    public show(row: SetupImportRow): Promise<void> {
+        return this.send(ShowImportSpace({ sourceSpaceId: row.id }));
+    }
+
+    public async send(intent: IncludeAllImportPasswords | IncludeAllImportExtensions | ShowImportSpace): Promise<void> {
         try {
-            await this.session.core.send(ShowImportSpace({ sourceSpaceId: space.source.id }));
-        } catch (failure) {
-            this.error = SetupRefusal.of(failure).message;
-        }
-    }
-
-    /** Shows an incoming Space from the Spaces step. */
-    public async openSpace(space: SetupReviewSpace): Promise<void> {
-        const source = this.review?.source;
-        if (!source) return;
-        try {
-            await this.session.core.send(ShowImportSpace({ sourceSpaceId: space.source.id }));
-            await this.openReview(source);
+            await this.session.core.send(intent);
         } catch (failure) {
             this.error = SetupRefusal.of(failure).message;
         }

@@ -1,28 +1,27 @@
-import { mount } from "svelte";
+import { mount, unmount } from "svelte";
 
 import { DesignStylesheet } from "@crest/design";
 
-import HomePageView from "./HomePageView.svelte";
-import SearchPageView from "./SearchPageView.svelte";
+import DesktopSettingsView from "./DesktopSettingsView.svelte";
+import { DocumentPage, PageConnection } from "./PageConnection";
+import SetupPageView from "./SetupPageView.svelte";
 import "../styles.css";
 import "../capsule-buttons.css";
 import "../settings/settings.css";
 import "../accessibility.css";
 
-// #region Types
-
-enum DocumentPage {
-    search = "search",
-    home = "home",
-}
-
-// #endregion
-
 /** Entry point for the isolated page host. */
 export default class CrestPages {
+    // #region Static Variables
+
+    private static generation = 0;
+    private static view?: ReturnType<typeof mount>;
+
+    // #endregion
+
     // #region Actions - Presenting
 
-    public static mount(page: DocumentPage): void {
+    public static mount(): void {
         DesignStylesheet.shared.install();
         const scheme = matchMedia("(prefers-color-scheme: dark)");
         const apply = (): void => {
@@ -30,7 +29,22 @@ export default class CrestPages {
         };
         apply();
         scheme.addEventListener("change", apply);
-        mount(page === DocumentPage.home ? HomePageView : SearchPageView, { target: document.body });
+    }
+
+    // #endregion
+
+    // #region Actions - Rendering
+
+    public static render(page: DocumentPage, generation: number, payload: string, top: number, id: string): void {
+        if (generation !== this.generation) {
+            this.generation = generation;
+            if (this.view) void unmount(this.view);
+            this.view =
+                page === DocumentPage.settings
+                    ? mount(DesktopSettingsView, { target: document.body })
+                    : mount(SetupPageView, { target: document.body, props: { page } });
+        }
+        PageConnection.render(payload, top, id, generation);
     }
 
     // #endregion

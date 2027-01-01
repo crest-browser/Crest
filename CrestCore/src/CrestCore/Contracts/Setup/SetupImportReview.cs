@@ -47,4 +47,20 @@ public sealed partial record SetupImportReview(ImportSource Source, IReadOnlyLis
             [.. group.Select(brought => brought.Into).Distinct()]))];
 
     #endregion
+
+    #region Actions - Presentation
+
+    internal bool Brings(Guid id) => Spaces.Any(space => space.Source.Id == id && space.MakesNewSpace);
+
+    /// Both setup lists follow the first included member of a new group, or the existing group it joins.
+    internal IEnumerable<(SetupReviewSpace Space, Guid? Primary)> IncludedSpaces() {
+        Dictionary<Guid, Guid> leaders = [];
+        foreach (var space in Spaces.Where(space => space.Included)) {
+            var primary = space.JoinsGroupOf;
+            if (primary is null && !leaders.TryAdd(space.SourceGroupId, space.Source.Id)) primary = leaders[space.SourceGroupId];
+            yield return (space, primary);
+        }
+    }
+
+    #endregion
 }

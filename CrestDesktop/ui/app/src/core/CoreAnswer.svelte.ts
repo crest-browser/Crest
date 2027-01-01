@@ -12,7 +12,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { CoreConnection } from "../Session";
+import type { QueryConnection } from "../Session";
 import { AnswerRefreshCheck } from "./AnswerRefreshCheck";
 import type { PreparedAnswer } from "./PreparedAnswer";
 
@@ -28,7 +28,7 @@ import type { PreparedAnswer } from "./PreparedAnswer";
 export class CoreAnswer<Q extends Query> {
     // #region Variables
 
-    private readonly session: CoreConnection;
+    private readonly session: QueryConnection;
     private readonly buildQuestion: () => Q | null;
     /** A scope answers false for an unrelated change, null for a retired
      * question and otherwise follows the core's refresh declaration. */
@@ -75,7 +75,7 @@ export class CoreAnswer<Q extends Query> {
     // #region Constructors
 
     public constructor(
-        session: CoreConnection,
+        session: QueryConnection,
         buildQuestion: () => Q | null,
         prepared: PreparedAnswer<Q> | null = null,
         refreshScope: ChangeResponder<Q, boolean | null> | null = null,
@@ -123,9 +123,9 @@ export class CoreAnswer<Q extends Query> {
     }
 
     private observe(): () => void {
-        const unsubscribe = this.session.core.state.subscribe((changes) => this.onBatch(changes));
+        const unsubscribe = this.session.core.state?.subscribe?.((changes) => this.onBatch(changes));
         return () => {
-            unsubscribe();
+            unsubscribe?.();
             this.generation += 1;
             this.refreshCheck.invalidate();
         };

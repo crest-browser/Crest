@@ -1,7 +1,7 @@
 import type { AnswerOfQuery, Query, Rejection } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { CoreConnection } from "../Session";
+import type { QueryConnection } from "../Session";
 
 /**
  * The core's answer to a question that changes as fast as the pointer moves
@@ -21,7 +21,7 @@ export class FrameAnswer<Q extends Query> {
 
     // #region Variables
 
-    private readonly session: CoreConnection;
+    private readonly session: QueryConnection;
     private readonly buildQuestion: () => Q | null;
     private readonly holds?: (answer: AnswerOfQuery<Q>, asked: Q, next: Q) => boolean;
     private asked: Q | null = null;
@@ -55,7 +55,7 @@ export class FrameAnswer<Q extends Query> {
 
     /** Asks what `buildQuestion` builds each time a question goes, and nothing while that is null. */
     public constructor(
-        session: CoreConnection,
+        session: QueryConnection,
         buildQuestion: () => Q | null,
         holds?: (answer: AnswerOfQuery<Q>, asked: Q, next: Q) => boolean,
     ) {

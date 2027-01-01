@@ -21,6 +21,7 @@ namespace CrestCore.Contracts;
     typeof(SearchCatalogChanged),
     typeof(ShortcutsChanged),
     typeof(SiteContentBlockingChanged),
+    typeof(SpaceLockChanged),
     typeof(SpaceSettingsChanged),
     typeof(SpacesChanged),
     typeof(WindowChanged),
@@ -34,7 +35,9 @@ public sealed record SettingsPageContent(SettingsDestination Destination, Guid W
 
     internal override SettingsPageContentAnswer Answer(CrestApp app) {
         ArgumentNullException.ThrowIfNull(Destination);
-        return Destination.Content(SettingsPageContext.Create(app, WorkspaceId, SystemFeatures, windowId: WindowId));
+        var context = SettingsPageContext.Create(app, WorkspaceId, SystemFeatures, windowId: WindowId);
+        var page = Destination.Content(context);
+        return Destination == SettingsDestination.Links ? page with { Routing = LinksSettingsPage.Routing(context) } : page;
     }
 
     #endregion

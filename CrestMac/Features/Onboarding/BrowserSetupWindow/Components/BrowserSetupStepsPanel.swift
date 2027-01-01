@@ -18,6 +18,8 @@ struct BrowserSetupStepsPanel: View {
     let openCrest: () -> Void
     let setUpWithoutCloud: () -> Void
 
+    @State private var failed = false
+
     private var isLanding: Bool { state.place == .setupWelcomePlace(SetupWelcomePlace()) }
 
     /// Whether the welcome waits on iCloud and offers no way past it yet.
@@ -76,8 +78,14 @@ struct BrowserSetupStepsPanel: View {
         let pages = BrowserSetupPages(flow: flow, shownSpaceID: $shownSpaceID, openSpace: openSpace)
         return VStack(spacing: 0) {
             header
-            BrowserSetupPageStack(place: state.place, cameBack: state.cameBack) { place in
-                place?.drawn(by: pages)
+            Group {
+                if !failed, let assets = BrowserInternalPage.assets, let session = pages.session(for: state) {
+                    BrowserInternalPage(assets: assets, page: session, failed: $failed)
+                } else {
+                    BrowserSetupPageStack(place: state.place, cameBack: state.cameBack) { place in
+                        place?.drawn(by: pages)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             footer

@@ -1,25 +1,12 @@
 import SwiftUI
 
-struct BrowserDesktopHomePage: View {
-    let core: CrestCore
-    @State private var failed = false
-
-    var body: some View {
-        if !failed, let assets = BrowserInternalPage.assets {
-            BrowserInternalPage(assets: assets, page: HomeSession(core: core), failed: $failed)
-        } else {
-            BrowserSetupHomePage(core: core)
-        }
-    }
-}
-
 @MainActor
-private final class HomeSession: BrowserPageSession {
+final class BrowserSetupHomeSession: BrowserPageSession {
     // MARK: - Variables
 
     let core: CrestCore
     let document = BrowserInternalPage.Document.home
-    private let system = BrowserDefaultBrowserController()
+    private lazy var system = BrowserDefaultBrowserController()
 
     // MARK: - Initializers
 

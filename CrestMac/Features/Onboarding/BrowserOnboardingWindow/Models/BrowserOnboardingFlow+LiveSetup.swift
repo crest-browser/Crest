@@ -17,15 +17,10 @@ extension BrowserOnboardingFlow {
         review?.hasIncludedSpaces == true
     }
 
-    /// The Spaces the chosen browser brings in new, which the preview marks.
-    var incomingSpaceIDs: Set<UUID> {
-        Set(reviewSpaces.filter { $0.isIncluded && $0.destinationSpaceID == nil }.map(\.id))
-    }
-
     /// The Space the preview opens on once the chosen browser's Spaces are
     /// read: the first one it brings.
     var firstIncomingPreviewSpaceID: UUID? {
-        reviewSpaces.first(where: \.isIncluded).map(previewSpaceID)
+        review?.spaces.first(where: \.included).map { $0.destinationID ?? $0.source.id }
     }
 
     /// The browser setup would leave: the import of the chosen browser when
@@ -49,41 +44,6 @@ extension BrowserOnboardingFlow {
         return BrowserSetupSession(seed: preview.seed(wearing: nil), images: preview.images)
     }
 
-    /// Whether the chosen browser's passwords come in.
-    var includesPasswords: Bool {
-        reviewSpaces.contains { $0.record.bringsPasswords }
-    }
-
-    /// How many saved passwords the chosen browser keeps.
-    var passwordCount: Int {
-        reviewSpaces.reduce(0) { $0 + $1.record.passwordCount }
-    }
-
-    /// How many of the passwords that come in are for sites without HTTPS,
-    /// which are never filled in automatically.
-    var insecurePasswordCount: Int {
-        reviewSpaces.filter { $0.record.bringsPasswords }
-            .reduce(0) { $0 + $1.record.insecurePasswordCount }
-    }
-
-    /// Whether the chosen browser's extensions come in.
-    var includesExtensions: Bool {
-        reviewSpaces.contains { !$0.includedExtensionIDs.isEmpty }
-    }
-
-    /// How many extensions the chosen browser offers.
-    var extensionCount: Int {
-        Set(reviewSpaces.flatMap { $0.extensions.map(\.extensionID) }).count
-    }
-
-    // MARK: - Functions
-
-    /// The Space of the preview that `review` shows as: the Space it joins,
-    /// or its own.
-    func previewSpaceID(of review: BrowserImportSpaceReview) -> UUID {
-        review.destinationSpaceID ?? review.id
-    }
-
     // MARK: - Actions - Live setup
 
     /// Chooses `source` as the one browser to bring tabs from, reading it at
@@ -105,22 +65,6 @@ extension BrowserOnboardingFlow {
         guard let source = chosenSource else { return }
         chooseSource(source)
         chooseSource(source)
-    }
-
-    /// Brings the chosen browser's passwords in, or leaves them out, for every
-    /// Space it brings.
-    func setPasswordsIncluded(_ isIncluded: Bool) {
-        for review in reviewSpaces where review.record.passwordCount > 0 {
-            setPasswordsIncluded(isIncluded, in: review.id)
-        }
-    }
-
-    /// Brings the chosen browser's extensions in, or leaves them out, for every
-    /// Space it brings.
-    func setExtensionsIncluded(_ isIncluded: Bool) {
-        for review in reviewSpaces {
-            setExtensionsIncluded(isIncluded, in: review.id)
-        }
     }
 
     /// Starts browsing: applies the chosen browser's import when there is one,

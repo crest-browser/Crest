@@ -15,31 +15,54 @@ struct BrowserSettingsDestinationPage: View {
     /// Shows another destination, for a page that leads to one.
     let select: (BrowserSettingsDestination) -> Void
 
+    @Environment(\.browserSettingsTabState) private var tab
+    @Environment(\.browserSettingsUsesLiveSidebar) private var liveSidebar
+    @State private var failed = false
     @State private var passwordSearchText = ""
 
     var body: some View {
         BrowserSettingsPage(destination: destination, back: back) {
-            BrowserSettingsDestinationRouter(
-                destination: destination,
-                browser: browser,
-                spaceAccess: spaceAccess,
-                dataDeleter: dataDeleter,
-                cloudSync: cloudSync,
-                permissionCenter: pages.permissionCenter,
-                contentBlockingErrorDescription:
-                    pages.contentBlockingErrorDescription,
-                setupActions: setupActions,
-                passwordLayout: .macOSPage,
-                passwordSearchText: $passwordSearchText,
-                importFromAnotherBrowser: { presentSetup(.importBrowser) },
-                shortcuts: shortcuts,
-                requestedSpaceID: requestedSpaceID,
-                requestRevision: acceptsExternalRoute ? spaceSettingsPresentation.revision : 0,
-                featureFlagsSpace: featureFlagsSpace,
-                openFeatureFlags: openFeatureFlags,
-                testPeek: testPeek
-            )
+            if !failed, let tab, let assets = BrowserInternalPage.assets, destination.usesDesktopForm,
+                canRender
+            {
+                BrowserDesktopSettingsPage(
+                    browser: browser, destination: destination, assets: assets,
+                    scroll: tab.scroll(for: destination), select: select, peek: testPeek, failed: $failed)
+            } else {
+                nativePage.id(destination)
+            }
         }
+    }
+
+    private var canRender: Bool {
+        if destination == .lookAndFeel { return liveSidebar }
+        if destination == .links {
+            return browser.lockedRouteDestinationSpaces.isEmpty
+        }
+        return true
+    }
+
+    private var nativePage: some View {
+        BrowserSettingsDestinationRouter(
+            destination: destination,
+            browser: browser,
+            spaceAccess: spaceAccess,
+            dataDeleter: dataDeleter,
+            cloudSync: cloudSync,
+            permissionCenter: pages.permissionCenter,
+            contentBlockingErrorDescription:
+                pages.contentBlockingErrorDescription,
+            setupActions: setupActions,
+            passwordLayout: .macOSPage,
+            passwordSearchText: $passwordSearchText,
+            importFromAnotherBrowser: { presentSetup(.importBrowser) },
+            shortcuts: shortcuts,
+            requestedSpaceID: requestedSpaceID,
+            requestRevision: acceptsExternalRoute ? spaceSettingsPresentation.revision : 0,
+            featureFlagsSpace: featureFlagsSpace,
+            openFeatureFlags: openFeatureFlags,
+            testPeek: testPeek
+        )
     }
 
     /// The page a sub-page returns to.
@@ -119,5 +142,11 @@ struct BrowserSettingsDestinationPage: View {
 
     private func presentSetup(_ request: BrowserOnboardingRequest) {
         windows?.openOnboardingWindow(request)
+    }
+}
+
+extension SettingsDestination {
+    var usesDesktopForm: Bool {
+        [.lookAndFeel, .moreCustomization, .tabs, .links, .search].contains(self)
     }
 }

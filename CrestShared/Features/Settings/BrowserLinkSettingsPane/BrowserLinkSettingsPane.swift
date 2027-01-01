@@ -13,7 +13,7 @@ struct BrowserLinkSettingsPane: View {
             surfaces: BrowserSettingsSurfaceViews(
                 testPeek: testPeek,
                 linkRoutesView: BrowserLinkRoutingSettingsSection(
-                    browser: browser, spaceAccess: spaceAccess, links: browser.linkPreferences
+                    browser: browser, spaceAccess: spaceAccess
                 )
             )
         )

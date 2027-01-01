@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 
 @testable import Crest
@@ -18,10 +19,33 @@ final class BrowserOnboardingFlowTests: XCTestCase {
         XCTAssertEqual(flow.offeredSources.map(\.application), [.chrome, .arc])
         XCTAssertTrue(discovery.readApplications.isEmpty)
 
-        flow.toggleImportSelection(.chrome)
-        flow.continueImportQueue()
+        flow.show(.setupStepPlace(SetupStepPlace(step: .bring)))
+        var shown: UUID?
+        let pages = BrowserSetupPages(
+            flow: flow, shownSpaceID: Binding(get: { shown }, set: { shown = $0 }), openSpace: { _ in })
+        let page = try XCTUnwrap(pages.session(for: XCTUnwrap(flow.state)))
+        _ = try page.snapshot()
+        func choose(_ source: ImportSource) throws {
+            var writer = WireWriter()
+            writer.writeInt(0)
+            source.encode(into: &writer)
+            _ = try page.respond(to: .choose, data: Data(writer.bytes))
+        }
+        XCTAssertThrowsError(try choose(.arc))
+        XCTAssertTrue(discovery.readApplications.isEmpty)
+        try choose(.chrome)
         try await waitUntil { flow.state?.phase == .reviewing }
         XCTAssertEqual(discovery.readApplications, [.chrome])
+        try choose(.chrome)
+        let review = try XCTUnwrap(pages.session(for: XCTUnwrap(flow.state)))
+        let data = try review.snapshot()
+        XCTAssertNil(data.range(of: Data("https://example.com".utf8)))
+        XCTAssertThrowsError(try choose(.chrome))
+        var writer = WireWriter()
+        let id = try XCTUnwrap(flow.review?.spaces.first?.source.id)
+        writer.writeUUID(id)
+        _ = try review.respond(to: .open, data: Data(writer.bytes))
+        XCTAssertEqual(shown, id)
     }
 
     /// Looking at setup's copy, which opens a Start Page in each Space it

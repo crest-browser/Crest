@@ -35,6 +35,21 @@ public sealed class SettingsPageTests {
 
     #region Actions - Commits
 
+    [Fact]
+    public void RenderedPageEditsFollowTheActiveRowsAndKeepTheirConfirmations() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        SettingsCommit? On(SettingsDestination page, Intent edit) =>
+            device.Query(new SettingsPageEdit(page, device.Workspace, Guid.Empty, edit)).Change;
+
+        var accent = new SetAppearanceAccent(null);
+        Assert.IsType<SettingsImmediateCommit>(On(SettingsDestination.LookAndFeel, accent));
+        Assert.Null(On(SettingsDestination.Tabs, accent));
+        Assert.IsType<SettingsConfirmedCommit>(On(SettingsDestination.LookAndFeel, new ResetDeviceAppearance()));
+        Assert.Null(On(SettingsDestination.Search, new ResetDeviceAppearance()));
+        Assert.Null(On(SettingsDestination.Links, new AddLinkRoute(Guid.NewGuid(), Guid.NewGuid())));
+        Assert.Null(On(SettingsDestination.Search, new RestorePaletteSectionOrder(device.Workspace)));
+    }
+
     [Theory]
     [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryCommitOnTheGeneralAndTabsPagesChangesItsOwnRowAndNoOther(string platformName) {

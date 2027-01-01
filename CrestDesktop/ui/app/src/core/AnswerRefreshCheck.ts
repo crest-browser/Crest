@@ -9,7 +9,7 @@ import { CoreRejection, type CrestCore } from "@crest/core-client";
 export class AnswerRefreshCheck {
     // #region Variables
 
-    private readonly core: CrestCore;
+    private readonly core: Pick<CrestCore, "query">;
     private readonly checks: boolean;
     private generation = 0;
 
@@ -18,7 +18,7 @@ export class AnswerRefreshCheck {
     // #region Constructors
 
     /** Checks answers `core` gives, in a development session (`development`), and nowhere else. */
-    public constructor(core: CrestCore, development: boolean) {
+    public constructor(core: Pick<CrestCore, "query">, development: boolean) {
         this.core = core;
         this.checks = import.meta.env.DEV && development;
     }

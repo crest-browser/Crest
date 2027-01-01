@@ -273,6 +273,17 @@
       "category": "improved",
       "message": "Drag command palette sections into order in Search settings.",
       "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-desktop-appearance-tabs-links-setup",
+      "category": "internal",
+      "message": "Share Appearance, Tabs, Links and setup forms across desktop browsers.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "setup-space-groups-in-core",
+      "category": "internal",
+      "message": "Build the setup list from Space identities and groups without copying tabs or history."
     }
   ]
 }

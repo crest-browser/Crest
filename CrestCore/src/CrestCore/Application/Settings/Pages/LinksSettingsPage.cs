@@ -63,4 +63,18 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
     ];
 
     #endregion
+
+    #region Actions - Routing
+
+    internal static bool CanShowRoutes(SettingsPageContext context) =>
+        !context.Links.Routes.Any(route => context.Session.Space(route.DestinationSpaceId) is { } space && context.Workspace.IsLocked(space));
+
+    internal static SettingsLinkRoutes? Routing(SettingsPageContext context) {
+        var spaces = context.Spaces;
+        if (spaces.Count == 0 || !CanShowRoutes(context)) return null;
+        var selected = spaces.FirstOrDefault(space => space.Id == context.SelectedSpaceId) ?? spaces[0];
+        return new(context.Links.Routes, [.. spaces.Select(space => new SettingsRouteSpace(space.Id, space.Settings.Name))], selected.Id);
+    }
+
+    #endregion
 }

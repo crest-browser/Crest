@@ -123,10 +123,16 @@ struct BrowserSettingsView: View {
             // The page stays built while its Space is off screen, as a webpage
             // does, so switching to this Space doesn't rebuild the form.
             page
-                .id(tabState.navigation.selection)
+                .id(pageIdentity)
                 .frame(minWidth: BrowserSettingsLayout.minimumPageWidth, maxWidth: .infinity, maxHeight: .infinity)
                 .background(BrowserSettingsFocusReveal())
         }
+    }
+
+    private var pageIdentity: BrowserSettingsSidebarItem? {
+        let selection = tabState.navigation.selection
+        if case .destination(let destination) = selection, destination.usesDesktopForm { return nil }
+        return selection
     }
 
     @ViewBuilder

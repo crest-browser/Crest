@@ -2,10 +2,10 @@
     import { SetupButton, SetupLabel, SetupWalkStep } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { SetupImportModel } from "../SetupImportModel.svelte";
+    import type { BringSources, SetupImportModel } from "../SetupImportModel.svelte";
 
     /** The installed browsers and profiles, as the Mac's BrowserSetupBringPage presents sources. */
-    let { model }: { model: SetupImportModel } = $props();
+    let { model, profiles }: { model: BringSources; profiles?: SetupImportModel } = $props();
 </script>
 
 <div class="setup-page-content">
@@ -16,7 +16,7 @@
     {#if model.sources.length}
         <section class="settings-group">
             <div class="settings-card setup-list">
-                {#each model.sources as source (source.name)}
+                {#each model.sources as source (source)}
                     {@const chosen = model.isChosen(source)}
                     {@const status = model.status(source)}
                     <div class="setup-list-item source-row">
@@ -55,23 +55,23 @@
                 type="button"
                 class="setup-button secondary"
                 data-testid="setup-scan"
-                disabled={model.searching}
+                disabled={model.searching || model.working}
                 onclick={() => void model.look()}
             >
                 <SymbolIcon name="magnifyingglass" size={13} />{SetupLabel.findBrowsers.text}
             </button>
         </section>
     {/if}
-    {#if model.showProfiles}
+    {#if profiles?.showProfiles}
         <section class="settings-group" aria-label={SetupLabel.chooseImportProfile.text}>
             <div class="settings-group-header"><h3>{SetupLabel.chooseImportProfile.text}</h3></div>
             <div class="settings-card setup-list">
-                {#each model.profiles as profile (profile.id)}
+                {#each profiles.profiles as profile (profile.id)}
                     <button
                         type="button"
                         class="setup-row setup-space-row"
                         disabled={model.working}
-                        onclick={() => void model.read(profile)}
+                        onclick={() => void profiles.read(profile)}
                     >
                         <span class="setup-space-name">{profile.name}</span>
                         <SymbolIcon name="chevron.forward" size={11} class="setup-disclosure" />
