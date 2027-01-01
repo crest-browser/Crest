@@ -20,6 +20,8 @@ const searchLogos = fileURLToPath(
 const guideLogos = fileURLToPath(
     new URL("../../../CrestShared/Resources/GettingStartedLogos.xcassets", import.meta.url),
 );
+/** The marks of the sites About's links open, shared with the Mac. */
+const aboutLogos = fileURLToPath(new URL("../../../CrestShared/Resources/AboutBrandIcons.xcassets", import.meta.url));
 /** Who drew the heraldic artwork the crest studio offers, which a Space page credits. */
 const artworkCredits = fileURLToPath(
     new URL("../../../CrestShared/Resources/HeraldicArtworkCredits.txt", import.meta.url),
@@ -62,6 +64,7 @@ export default defineConfig(({ mode }) => ({
                 heraldry,
                 searchLogos,
                 guideLogos,
+                aboutLogos,
                 artworkCredits,
             ],
         },

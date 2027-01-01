@@ -401,6 +401,17 @@
     background: rgb(var(--settings-primary) / 0.04);
 }
 
+.settings-link-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.settings-link-mark {
+    background: currentcolor;
+    mask: center / contain no-repeat;
+}
+
 .settings-link-row .settings-row-title {
     flex: 1;
 }
