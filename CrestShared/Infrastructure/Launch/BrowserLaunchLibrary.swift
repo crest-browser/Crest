@@ -8,6 +8,9 @@ struct BrowserLaunchLibrary: Sendable {
     // MARK: - Variables
 
     let launchEnvironment: BrowserLaunchEnvironment
+    /// Whether the device shows more than one window, which the main thread
+    /// alone can ask.
+    var opensSeveralWindows = true
 
     // MARK: - Actions - Opening
 
@@ -21,7 +24,10 @@ struct BrowserLaunchLibrary: Sendable {
         do { directory = try self.directory() } catch {
             throw BrowserSessionStartupFailure(storageDirectory: nil, underlying: error)
         }
-        do { return try CrestCore.open(AppConfiguration(storageDirectory: directory?.path)) } catch {
+        do {
+            return try CrestCore.open(
+                AppConfiguration(storageDirectory: directory?.path, opensSeveralWindows: opensSeveralWindows))
+        } catch {
             throw BrowserSessionStartupFailure(storageDirectory: directory, underlying: error)
         }
     }

@@ -65,9 +65,16 @@ internal sealed class Page {
     /// Whether `url` is the address `StartPageAddress` names, however the engine spells it.
     internal bool IsStartPageAddress(string url) => StartPageAddress is { } picked && Canonical(picked).IsSamePage(Canonical(url));
 
+    /// Whether the document on screen is the page `url` names, so loading it is a reload.
+    internal bool Shows(string url) => DocumentAddress is { } document && new WebAddress(document).IsSamePage(new WebAddress(url));
+
     /// The address of the link the person last picked from the page's own menu to open in a new tab, while the page has
     /// not opened it.
     internal string? MenuLink { get; set; }
+
+    /// The tab the person last opened from a link in the page's own menu, while no page shows it. Its page opens as one
+    /// this page opened, so it runs on this page's engine.
+    internal Guid? MenuLinkTab { get; set; }
 
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
@@ -137,9 +144,18 @@ internal sealed class Page {
     private string? onScreen;
 
     /// The address the person or Crest asked the page for, or the one it was
-    /// opened for, and whether the engine began that navigation. Null once it
-    /// ends, or once a navigation the page started itself takes its place.
-    private (string Url, bool Began)? requested;
+    /// opened for, whether the engine began that navigation, and whether it
+    /// loaded since it was asked. Null once the navigation ends, or once one
+    /// the page started itself takes its place.
+    private (string Url, bool Began, bool Loaded)? requested;
+
+    /// The address of a load that ended before the engine began it. The page
+    /// doesn't head there, whatever its engine names, until it is asked again.
+    private string? abandoned;
+
+    /// Whether the page kept its document as a load ended before it began,
+    /// until its tab has taken note.
+    private bool keepsDocument;
 
     /// The address of the document on screen, or what the engine reports for
     /// a page that shows none yet.
@@ -249,6 +265,14 @@ internal sealed class Page {
     /// Whether the record the page began last is of a move within the document
     /// it showed, rather than of a document it loaded.
     public bool RecordsMove { get; private set; }
+
+    /// The address the page brings back as Crest starts, until a document
+    /// finishes in it or it loads again after a failure.
+    private string? returned;
+
+    /// Whether the record the page began last is a visit, rather than what its
+    /// tab showed when Crest ended.
+    public bool RecordsVisit { get; private set; } = true;
 
     /// The document's record, while its title follows the page's: the title
     /// it last gave the tab and history, empty when the page had none, when
@@ -377,7 +401,8 @@ internal sealed class Page {
         rehostedEntry = entry;
         shown = PageSnapshot.Blank with { PendingUrl = address };
         onScreen = null;
-        requested = address is null ? null : (address, Began: false);
+        requested = address is null ? null : (address, Began: false, Loaded: false);
+        abandoned = null;
         failure = null;
         DocumentAddress = null;
         SiteControlShowsError = false;
@@ -433,6 +458,9 @@ internal sealed class Page {
     /// commits: a download, an empty answer or a stopped load never does.
     public void Begin(string url) {
         isLeaving = true;
+        abandoned = null;
+        // What the launch asked for failed, so this load is a new one.
+        if (failure is not null) returned = null;
         if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
     }
 
@@ -482,6 +510,8 @@ internal sealed class Page {
         DocumentAddress = url;
         isRecorded = true;
         record = (title, now, 0);
+        RecordsVisit = returned is not { } address || !Canonical(address).IsSamePage(Canonical(url));
+        returned = null;
         return true;
     }
 
@@ -541,12 +571,14 @@ internal sealed class Page {
     /// for starts crash recovery over.
     public void Load(string url, bool byPage = false) {
         if (StartPageAddress is not null && !IsStartPageAddress(url)) StartPageAddress = null;
+        if (failure is not null) returned = null;
         failure = null;
         httpFallback = null;
         crashes = 0;
         stoppedUnseen = null;
         loadedAt = Interlocked.Increment(ref loads);
-        requested = byPage ? null : (url, Began: false);
+        requested = byPage ? null : (url, Began: false, Loaded: false);
+        abandoned = null;
         shown = shown with { PendingUrl = url };
     }
 
@@ -586,6 +618,29 @@ internal sealed class Page {
         shown = shown with { PendingUrl = null, IsLoading = false };
     }
 
+    /// The person stays on the document when it asks before it goes, so the
+    /// page heads nowhere, unless its engine already began the load.
+    public void Stay() {
+        if (requested is not { Began: false }) return;
+        Abandon();
+        shown = shown with { PendingUrl = null };
+    }
+
+    /// The load the page was asked for ended before its engine began it.
+    private void Abandon() {
+        abandoned = shown.PendingUrl ?? requested?.Url;
+        requested = null;
+        keepsDocument = true;
+    }
+
+    /// The recorded document the page kept as the load it was asked for ended
+    /// before it began, taken once; null when none did.
+    public (string Url, string Title)? TakeKeptDocument() {
+        if (!keepsDocument) return null;
+        keepsDocument = false;
+        return isRecorded && record is var (title, _, _) && documentUrl is { } url ? (url, title) : null;
+    }
+
     /// The person left the page's failure for the document behind it.
     public void LeaveFailure() => failure = null;
 
@@ -596,21 +651,25 @@ internal sealed class Page {
     /// The page restores what an earlier page of its tab showed at `url`, and
     /// shows it heading there at once, so its owner does not load it anew.
     public void Restoring(string url) {
-        requested = (url, Began: false);
+        requested = (url, Began: false, Loaded: false);
+        abandoned = null;
         shown = shown with { PendingUrl = url };
     }
+
+    /// The page brings back the tab that showed `url` when Crest ended.
+    public void Returning(string url) => returned = url;
 
     /// Another page opened this one for `url`, which it names until it shows
     /// a document. One opened for no address of a site shows an empty document
     /// at once, so it names nothing it heads to later.
     public void Opened(string url) {
-        if (new WebAddress(url).Origin is not null) requested = (url, Began: false);
+        if (new WebAddress(url).Origin is not null) requested = (url, Began: false, Loaded: false);
     }
 
     /// The page is asked to go to the entry `entryId` names in its history,
     /// and shows its address once the engine heads there.
     public void Request(Guid entryId) {
-        if (History.Entry(entryId) is { } entry) requested = (entry.Url, Began: false);
+        if (History.Entry(entryId) is { } entry) requested = (entry.Url, Began: false, Loaded: false);
     }
 
     /// The page takes on the history its tab's last page held, restoring
@@ -630,9 +689,19 @@ internal sealed class Page {
         return returned;
     }
 
-    /// The engine reported what the page shows now.
+    /// The engine reported what the page shows now. A load the page was asked
+    /// for that ends before it began leaves the page on its document.
     public void Show(PageSnapshot snapshot) {
         shown = snapshot;
+        if (requested is { Began: false } asked) {
+            if (snapshot.IsLoading) requested = asked with { Loaded = true };
+            else if (asked.Loaded) Abandon();
+        }
+        if (abandoned is not null && snapshot.PendingUrl == abandoned) {
+            shown = snapshot with { PendingUrl = null };
+            awaitsSiteControlSnapshot = false;
+            return;
+        }
         if (snapshot.PendingUrl is null) {
             onScreen = snapshot.Url;
             // A navigation that began and heads nowhere now became a download

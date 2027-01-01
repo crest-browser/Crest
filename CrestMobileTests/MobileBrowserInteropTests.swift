@@ -36,12 +36,12 @@ final class MobileBrowserInteropTests: XCTestCase {
             origin: sourceOrigin,
             in: privateSpace.id
         )
+        try browser.showFirstTab()
         pages.select()
         let page = try XCTUnwrap(pages.activePage)
         defer {
             server.stop()
             try? FileManager.default.removeItem(at: destination)
-            pages.downloadRiskConfirmation.cancelAll()
             pages.closePrivateBrowsingSession(browser.spaceModels.map(BrowserSpaceRuntimeAssignment.init(space:)))
         }
 
@@ -52,20 +52,20 @@ final class MobileBrowserInteropTests: XCTestCase {
         }
 
         try await waitUntil(timeout: .seconds(5)) {
-            pages.downloadRiskConfirmation.request != nil
+            (try? browser.core.query(WaitingQuestions()))?.questions.isEmpty == false
         }
-        let request = try XCTUnwrap(pages.downloadRiskConfirmation.request)
-        XCTAssertEqual(request.assessment.sanitizedFilename, filename)
-        XCTAssertTrue(request.assessment.reasons.contains(.dangerousTypeMismatch))
-        XCTAssertEqual(request.spaceName, "Private")
-        XCTAssertEqual(request.sourceLabel, "localhost")
+        let question = try XCTUnwrap(browser.core.query(WaitingQuestions()).questions.first)
+        XCTAssertEqual(question.windowID, browser.windowID)
+        guard case .buttonPrompt(let prompt) = question.surface else { return XCTFail("The download must ask.") }
+        XCTAssertTrue(prompt.display.title.contains(filename))
+        XCTAssertTrue(prompt.display.paragraphs.contains { $0.contains("localhost") && $0.contains("Private") })
         XCTAssertEqual(pages.downloadCenter.items.first?.phase, .awaitingApproval)
         XCTAssertEqual(
             pages.downloadCenter.items.first?.profileID,
             privateSpace.profileID
         )
 
-        pages.downloadRiskConfirmation.cancel()
+        _ = try browser.core.send(AnswerDownloadApproval(promptID: question.promptID, approved: false))
 
         try await waitUntil(timeout: .seconds(5)) {
             pages.downloadCenter.items.contains {
@@ -133,13 +133,17 @@ final class MobileBrowserInteropTests: XCTestCase {
         }
         // While this navigation becomes a download, the web view's URL is
         // already the file's; the page's site still owns the choice.
-        page.webView.load(URLRequest(url: fileURL))
-
-        // In the Simulator WebKit takes four to five seconds to hand a
-        // navigation to another site over as a download.
+        // In the Simulator WebKit at times ends the navigation and never hands
+        // the download over, in a plain web view too, so the test asks again.
         let center = downloads.center
-        try await waitUntil(timeout: .seconds(15)) {
-            center.items.contains { $0.phase != .preparing }
+        let clock = ContinuousClock()
+        var nextLoad = clock.now
+        try await waitUntil(timeout: .seconds(45)) {
+            if center.items.isEmpty, clock.now >= nextLoad {
+                page.webView.load(URLRequest(url: fileURL))
+                nextLoad = clock.now.advanced(by: .seconds(10))
+            }
+            return center.items.contains { $0.phase != .preparing }
         }
         XCTAssertEqual(center.items.first?.phase, .blockedAutomaticDownload)
         await Self.removeDataStore(profileID)

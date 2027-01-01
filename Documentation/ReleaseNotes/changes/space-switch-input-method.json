@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "space-switch-input-method",
+      "category": "fixed",
+      "message": "Crest no longer freezes when you switch Spaces while typing in the Start Page or Settings with a Chinese, Japanese, or Korean keyboard.",
+      "platforms": ["mac"]
+    }
+  ]
+}

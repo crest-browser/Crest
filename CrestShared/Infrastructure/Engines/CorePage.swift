@@ -217,13 +217,16 @@ final class CorePage {
         return try? core?.query(PreparedPagePrompt(pageID: id, promptID: promptID))
     }
 
-    func scriptDialogDisplay(for promptID: UUID) -> PromptDisplay? {
-        guard let surface = promptSurface(for: promptID) else { return nil }
-        switch surface {
-        case .buttonPrompt(let prompt): return prompt.display
-        case .scriptTextPrompt(let prompt): return prompt.display
-        case .signInPrompt, .anchoredPermissionPrompt, .fileDestinationPrompt, .extensionConsentPrompt: return nil
-        }
+    /// Shows the questions the core asks, or nil once the core is gone.
+    var questions: BrowserQuestionLine? { core?.questions }
+
+    /// What the page asks before it opens `destination` in another app.
+    func externalApplicationQuestion(
+        _ destination: URL, from origin: SiteOrigin, in spaceName: String
+    ) -> ExternalApplicationPrompt? {
+        try? core?.query(
+            ExternalApplicationQuestion(
+                origin: origin, destination: destination.absoluteString, spaceName: spaceName))
     }
 
     /// Sends the person's answer to a question the core asked about the page.
@@ -251,14 +254,6 @@ final class CorePage {
         let interval = Self.historySignposter.beginInterval("Step History")
         defer { Self.historySignposter.endInterval("Step History", interval) }
         _ = try? core.send(StepHistory(pageID: id, offset: offset))
-    }
-
-    /// Moves the page to the history entry `entryID` names, as a menu offered it.
-    func showHistoryEntry(_ entryID: UUID) {
-        guard !isReleased, let core else { return }
-        let interval = Self.historySignposter.beginInterval("Show History Entry")
-        defer { Self.historySignposter.endInterval("Show History Entry", interval) }
-        _ = try? core.send(ShowHistoryEntry(pageID: id, entryID: entryID))
     }
 
     // MARK: - Actions - Engines

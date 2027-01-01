@@ -260,17 +260,10 @@ final class BrowserPage: NSObject {
     /// external-scheme navigation takes.
     @ObservationIgnored private(set) lazy var externalSchemeCoordinator = BrowserExternalSchemeCoordinator(
         spaceID: spaceID,
-        spaceName: spaceName,
         permissionCenter: permissionCenter,
         canAsk: { [corePage] in corePage.canAskQuestions },
-        prompt: { [weak self, dialogPresenter] origin, destinationURL, requestedSpaceName, dismissal in
-            await dialogPresenter.presentExternalApplicationPermission(
-                origin: origin,
-                destinationURL: destinationURL,
-                spaceName: requestedSpaceName,
-                on: self?.nativeView.window,
-                dismissal: dismissal
-            )
+        prompt: { [weak self] origin, destination, dismissal in
+            await self?.askToOpen(destination, from: origin, dismissal: dismissal) ?? .cancel
         },
         opensExternalURL: opensExternalURL
     )
@@ -291,8 +284,6 @@ final class BrowserPage: NSObject {
     /// cleared as WebKit builds that menu.
     @ObservationIgnored var linkContextCapture = BrowserLinkContextCapture()
     @ObservationIgnored var downloadSourceStore = BrowserDownloadSourceStore()
-    @ObservationIgnored var splitLinkHost: BrowserSplitLinkHost
-    @ObservationIgnored var linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored var mediaSessionCoordinator: BrowserMediaSessionPageCoordinator?
     @ObservationIgnored private(set) var userActivityHandler: (() -> Void)?
     /// Whether a window brought the page on screen and the person has not
@@ -307,8 +298,16 @@ final class BrowserPage: NSObject {
     // Session-only presentation state belongs to the live page, including in splits.
     private var developerToolbarVisibilityOverride: Bool?
     var developerViewport: BrowserDeveloperViewport? {
-        didSet { enginePage.zoom(to: renderedPageZoom) }
+        didSet {
+            enginePage.zoom(to: renderedPageZoom)
+            choosesCustomViewport = developerViewport?.isCustom == true
+        }
     }
+    /// Whether Custom is the chosen viewport, which shows no size of its own
+    /// until the person applies one.
+    private(set) var choosesCustomViewport = false
+    /// Whether the fields of a custom viewport's size are open.
+    var isCustomViewportEditorPresented = false
 
     var renderedPageZoom: CGFloat { developerViewport == nil ? pageZoom : 1 }
 
@@ -394,8 +393,6 @@ final class BrowserPage: NSObject {
         openModifiedLink: @escaping (URLRequest, UUID, Bool) -> Void = { _, _, _ in },
         openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
         handleLinkDrag: @escaping (BrowserPeekInteractionEvent) -> Void = { _ in },
-        splitLinkHost: BrowserSplitLinkHost = .unavailable,
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         opensExternalURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
         let pageInterval = Self.lifecycleSignposter.beginInterval("Initialize Browser Page")
@@ -429,8 +426,6 @@ final class BrowserPage: NSObject {
         self.openModifiedLink = openModifiedLink
         self.openPeek = openPeek
         self.handleLinkDrag = handleLinkDrag
-        self.splitLinkHost = splitLinkHost
-        self.linkDestinationHost = linkDestinationHost
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
             allowsCredentialSaving: allowsCredentialAccess
                 && isCredentialAccessEnabled,
@@ -714,6 +709,17 @@ final class BrowserPage: NSObject {
         if !visible { developerViewport = nil }
     }
 
+    /// Previews the page at the size `preset` names, at its own for one that
+    /// names none, or opens the fields of one the person sizes.
+    func showViewport(_ preset: DeveloperViewportPreset) {
+        if preset.editsSize {
+            choosesCustomViewport = true
+            isCustomViewportEditorPresented = true
+        } else {
+            developerViewport = BrowserDeveloperViewport(preset)
+        }
+    }
+
     func presentFind() {
         findSession.present(hasLoadedPage: live.url != nil)
     }
@@ -804,11 +810,13 @@ final class BrowserPage: NSObject {
         }
     }
 
-    func savePortraitCapture() {
+    /// Pictures the page `width` points wide in a frame of its own and asks
+    /// where to save it.
+    func savePortraitCapture(width: Double) {
         Task { [weak self] in
             guard let self, let window = nativeView.window else { return }
             do {
-                let snapshot = try await fullPageSnapshot(snapshotWidth: 720)
+                let snapshot = try await fullPageSnapshot(snapshotWidth: width)
                 let portrait = Self.portraitImage(from: snapshot)
                 guard let data = Self.pngData(from: portrait) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
@@ -1409,7 +1417,8 @@ final class BrowserPage: NSObject {
     // MARK: - Actions - Title and favicon
 
     func refreshFavicon() {
-        guard navigationContext?.iconMode.followsPage == true, pageEngine.currentURL != nil else { return }
+        // A page without a tab, such as a Peek's, always wears its site's icon.
+        guard navigationContext?.iconMode.followsPage != false, pageEngine.currentURL != nil else { return }
         if let faviconSession {
             faviconSession.refresh()
         } else {

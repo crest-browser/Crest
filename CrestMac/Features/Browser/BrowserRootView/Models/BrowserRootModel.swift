@@ -64,6 +64,8 @@ final class BrowserRootModel {
     var isPrepared = false
     var isBrowserPrepared: Bool { isPrepared }
     @ObservationIgnored private var isPreparingBrowser = false
+    /// What the core last said of the window's commands, which its views draw.
+    @ObservationIgnored private let commandReadings = BrowserCommandReadingsCache()
     /// The window's chrome keeps it, so a command that presents a sidebar list
     /// knows whether the sidebar is already on screen.
     var isFloatingSidebarPresented: Bool {
@@ -146,13 +148,15 @@ final class BrowserRootModel {
         self.windowState = windowState
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
         self.startupBehavior = startupBehavior
-        // A sidebar narrower than the least its columns hold widens to it.
-        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(
-            persistedWidth: max(persistedSidebarWidth, Self.leastSidebarWidth)
-        )
+        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(persistedWidth: persistedSidebarWidth)
         _ = addressBinding
         _ = isAddressEditingBinding
         _ = isWindowFocusedBinding
+        // A sidebar narrower than its layout lets a person drag it, as one
+        // kept before the layout changed, widens to that.
+        if let floor = sidebarFloor, floor > persistedSidebarWidth {
+            sidebarWidthTransactionStorage.restore(persistedWidth: floor)
+        }
         registerForNotices()
         browser.followClears(owner: self) { [weak self] offer in self?.offerUndo(offer) }
         layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
@@ -177,6 +181,10 @@ extension BrowserRootModel {
         BrowserNoticeCenter.shared.windowDidShow()
         isPreparingBrowser = true
         defer { isPreparingBrowser = false }
+        browser.willLeaveSpace = { [weak self] in
+            guard let self, !browser.showsSpaceManager else { return }
+            AddressFocusAction.endEditingOnSpacePage(in: pages.presentationWindow)
+        }
 
         // Apply the launch choice before yielding to rule-list startup.
         // Once the window accepts input, the user's current selection takes precedence.
@@ -198,6 +206,7 @@ extension BrowserRootModel {
         // Pages opened while the rules compiled were built without them.
         await pages.reconcileContentBlocking()
         synchronizeSelection()
+        browser.reopenTabs()
     }
 
     func reconcilePages() {
@@ -299,7 +308,13 @@ extension BrowserRootModel {
     func synchronizeAfterSpaceChange() {
         guard isPrepared else { return }
         isAddressEditing = false
-        if !browser.showsSpaceManager { AddressFocusAction.resign(in: pages.presentationWindow) }
+        // The Start Page the window arrived at may already hold the keys, as
+        // its field takes them when it shows.
+        if !browser.showsSpaceManager,
+            !BrowserPlatformCommandPaletteField.Field.holdsKeyboard(in: pages.presentationWindow)
+        {
+            AddressFocusAction.resign(in: pages.presentationWindow)
+        }
         if selectedSpaceIsLocked || !pages.isPresentingSelection() {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()
@@ -524,11 +539,16 @@ extension BrowserRootModel {
         )
     }
 
-    /// Which side of the field-to-palette morph holds the shared identity:
-    /// the address field, while the layout shows it, in the sidebar while
-    /// the sidebar shows, docked or floating.
+    /// A new tab may stand at the same field, but still owns its own input.
+    var editsTopAddress: Bool {
+        chrome.isEditingLocation && chrome.holdsPalette(along: .top) && browser.shownTab?.surface != .startPage
+            && !browser.showsSpaceManager && isCommandPaletteShown
+    }
+
+    /// The in-place editor keeps the field visible throughout.
     func commandPaletteHandoff(reduceMotion: Bool) -> BrowserCommandPaletteHandoff {
-        .resolve(
+        if editsTopAddress { return .neither }
+        return .resolve(
             isPaletteShown: isCommandPaletteShown,
             isFieldOnScreen: windowPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
@@ -551,9 +571,10 @@ extension BrowserRootModel {
 
     /// The commands this window runs, by the same routes as the menu bar.
     func commandActions(windows: BrowserMacWindows?, layoutDirection: LayoutDirection) -> BrowserCommandActions {
-        BrowserCommandActions(
-            browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
-            targetWindowID: windowID, layoutDirection: layoutDirection)
+        commandReadings.reading(
+            for: BrowserCommandActions(
+                browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
+                targetWindowID: windowID, layoutDirection: layoutDirection))
     }
 
     /// Opens Settings at `destination`, which `settings` presents.

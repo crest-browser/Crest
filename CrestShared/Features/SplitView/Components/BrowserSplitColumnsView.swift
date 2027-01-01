@@ -92,6 +92,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
     @Environment(\.browserSplitUsesBorderlessFrame) private var borderless
     @Environment(\.browserBorderlessPageCornerRadius) private var borderlessCornerRadius
+    @Environment(\.browserPagePassesUnderFrame) private var passesUnderFrame
     @Environment(\.browserSplitInterCardGap) private var interCardGap
     @Environment(\.browserSplitStacksCards) private var stacksCards
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -235,8 +236,11 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                         BrowserSplitCardFocusIndicator(
                             isFocused: member.id == focusedTabID,
                             accent: accent,
-                            cornerRadius: borderless ? borderlessCornerRadius : appearance.framedPageCornerRadius
+                            cornerRadius: borderless
+                                ? borderlessCornerRadius
+                                : max(0, appearance.framedPageCornerRadius - ringInset)
                         )
+                        .padding(ringInset)
                     }
                 }
                 .accessibilityAction(named: "Focus This Split View Card") {
@@ -254,6 +258,11 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
             surface
         }
     }
+
+    /// How far inside its card the focus ring lies: on the card's own edge at
+    /// rest, and on the page's while the card slides beneath a still frame,
+    /// which would cut the ring anywhere further out.
+    private var ringInset: CGFloat { passesUnderFrame && !borderless ? appearance.seamWidth : 0 }
 
     /// The page surface every column wears, member or not. A drop placeholder
     /// that borrowed a border of its own would read as a different kind of thing
@@ -412,13 +421,9 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     /// card produces, spread across the same container. Nothing about the row
     /// changes on release except which view occupies the column.
     private func slotWidths(containerWidth: CGFloat) -> [CGFloat] {
-        let widths = BrowserSplitColumnLayout.widths(
-            containerWidth: memberContainerWidth(containerWidth: containerWidth),
-            fractions: slotFractions,
-            gap: interCardGap
-        )
-        guard panel != nil else { return widths }
-        return widths + [resolvedPanelWidth(containerWidth: containerWidth)]
+        BrowserSplitColumnLayout.slotWidths(
+            containerWidth: containerWidth, fractions: slotFractions, panelWidth: requestedPanelWidth,
+            gap: interCardGap)
     }
 
     private func memberContainerWidth(containerWidth: CGFloat) -> CGFloat {
@@ -430,10 +435,15 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         )
     }
 
+    /// The width the panel asks for, a drag of its divider's while there is
+    /// one, or nil without a panel.
+    private var requestedPanelWidth: CGFloat? {
+        panel.map { panelWidthTransaction.width ?? $0.requestedWidth }
+    }
+
     private func resolvedPanelWidth(containerWidth: CGFloat) -> CGFloat {
         BrowserSplitPanelLayout.resolvedWidth(
-            requestedWidth: panelWidthTransaction.width ?? panel?.requestedWidth
-                ?? BrowserSplitPanelLayoutMetrics.defaultWidth,
+            requestedWidth: requestedPanelWidth ?? BrowserSplitPanelLayoutMetrics.defaultWidth,
             containerWidth: containerWidth,
             memberCount: members.count + (resolvedPlaceholderIndex == nil ? 0 : 1),
             gap: interCardGap
@@ -498,6 +508,9 @@ extension BrowserSplitColumnsView where Panel == EmptyView {
 // Default preserves the mobile and embedded split presentation.
 extension EnvironmentValues {
     @Entry var browserSplitUsesBorderlessFrame = false
+    /// Whether the page slides beneath a frame that stands still over it, as
+    /// Spaces change, rather than wearing its own.
+    @Entry var browserPagePassesUnderFrame = false
     /// The space between cards: wider where a display's fold runs between
     /// them, so neither page reaches into the crease.
     @Entry var browserSplitInterCardGap = BrowserSplitLayoutMetrics.interCardGap

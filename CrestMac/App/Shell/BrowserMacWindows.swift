@@ -25,11 +25,14 @@ extension EnvironmentValues {
 final class BrowserMacWindows {
     // MARK: - Static Variables
 
-    /// How long a launch's reopened pages take to settle: a launch that ends
-    /// sooner asks whether to reopen them next time.
-    private static let reopenedPagesSettle: Duration = .seconds(60)
+    private static let launchFramesKey = "crest.window.launchFrames"
 
     // MARK: - Types
+
+    private struct LaunchFrame: Codable {
+        let frame: CGRect
+        let screen: CGRect
+    }
 
     /// A Quick Window's content, which answers for the window it shows in.
     private struct QuickWindow {
@@ -37,6 +40,8 @@ final class BrowserMacWindows {
         let request: QuickRequest
         /// The window's own notices, such as a copied link's.
         let chrome: BrowserChromeState
+        /// Does what the core asks of the window.
+        let performer: BrowserMacActionPerformer
         /// The app the window opened over, whose link it shows, which has
         /// the focus again once the person closes it.
         var source: BrowserQuickWindowSourceApp?
@@ -82,9 +87,18 @@ final class BrowserMacWindows {
     /// The windows open for windows extensions asked for, each of which
     /// closes with the extension's window, and closes it.
     private var extensionWindowIDs: Set<UUID> = []
+    /// Does what the core asks of the private window, once it opened.
+    private var privatePerformer: BrowserMacActionPerformer?
+    /// Does what the core asks of the application where no browser window or
+    /// Quick Window has the keyboard.
+    private lazy var applicationPerformer = BrowserMacApplicationActionPerformer(
+        browser: application.browser, pages: application.pages, chrome: application.chrome, windows: self,
+        spaceAccess: application.spaceAccess)
     /// The windows this launch opens, held back while first-run setup stands
     /// in front of them.
     private var heldLaunch: LaunchWindowPlan?
+    /// Where the windows of the last quit were, until this launch opens them.
+    private var launchFrames: [UUID: LaunchFrame] = [:]
 
     /// The window of the person's Spaces they are using: the key one, or the
     /// main one, or any.
@@ -105,23 +119,19 @@ final class BrowserMacWindows {
         context(showing: NSApp.keyWindow)
     }
 
-    /// The menu bar's commands as they run in the key browser window.
-    var activeActions: BrowserCommandActions? {
-        actions(showing: NSApp.keyWindow)
-    }
-
-    /// The page commands as they run in the key Quick Window, on the page it
-    /// shows; nil while no Quick Window with a page is key.
-    var activeQuickWindowActions: BrowserCommandActions? {
-        quickWindowActions(showing: NSApp.keyWindow)
-    }
-
-    /// The page commands as they run in the shell window the key window hangs
-    /// from, as an extension's popup hangs from the window it opened in: the
-    /// popup's own keys reach Crest from inside it.
-    var keyChildParentPageActions: BrowserCommandActions? {
-        guard let parent = NSApp.keyWindow?.parent else { return nil }
-        return quickWindowActions(showing: parent) ?? actions(showing: parent)
+    /// The commands as they run where the person is: in the key browser window
+    /// or Quick Window, or, while another window or none is key, where only
+    /// the commands that need no window run. Over an extension's popup they run
+    /// in the window it hangs from, as the popup's own keys reach Crest from
+    /// inside it.
+    var keyActions: BrowserCommandActions {
+        let key = NSApp.keyWindow
+        if let actions = actions(showing: key) { return actions }
+        if var actions = actions(showing: key?.parent) {
+            actions.windowsInFront.append(.extensionPopup)
+            return actions
+        }
+        return applicationActions(inFront: controller(showing: key) == nil ? [] : [.appWindow])
     }
 
     /// Whether the key window is a Quick Window.
@@ -129,15 +139,12 @@ final class BrowserMacWindows {
         controller(showing: NSApp.keyWindow)?.kind == .quick
     }
 
-    /// Whether the key window is one the shell opened, which the menu bar's
-    /// close commands close even when it shows no browser.
-    var isShellWindowKey: Bool {
-        controller(showing: NSApp.keyWindow) != nil
-    }
-
-    /// The window a Dock click brings forward: the browser window the person
-    /// used, or else the private window, a Quick Window or setup.
+    /// Respect the visible window order on a Dock click. When none is visible,
+    /// keep the usual choice of window to unhide or restore from the Dock.
     var windowToBringForward: BrowserMacWindowController? {
+        for window in NSApp.orderedWindows where window.isVisible && !window.isMiniaturized {
+            if let controller = controller(showing: window) { return controller }
+        }
         if let window = activeBrowserWindow, let controller = controller(showing: window) { return controller }
         return [BrowserMacWindowKind.private, .quick, .setup].lazy.compactMap { kind in
             self.controllers.first { $0.kind == kind }
@@ -149,6 +156,19 @@ final class BrowserMacWindows {
     init(application: BrowserMacApplication, engineHost: any BrowserMacEngineHost) {
         self.application = application
         self.engineHost = engineHost
+        // A window hears what the core asks of it. The rest is asked of a Quick
+        // Window, which the core knows by its page, or of the application.
+        application.browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
+            guard let self, requested.windowID == nil else { return }
+            requested.action.perform(on: performer(showing: requested.pageID))
+        }
+    }
+
+    // MARK: - Actions - Updates
+
+    /// Checks for updates, as the application's menu asks.
+    func checkForUpdates() {
+        application.softwareUpdates.checkForUpdates()
     }
 
     // MARK: - Actions - Lookup
@@ -201,10 +221,27 @@ final class BrowserMacWindows {
         return coordinator.existingModel(for: request.id).map(Self.context(of:))
     }
 
-    /// The menu bar's commands as they run in that window, brought forward
-    /// or opened the same way.
-    func actionsBringingBrowserWindowForward() -> BrowserCommandActions? {
-        contextBringingBrowserWindowForward().map(actions(in:))
+    /// What does the core's requests in that window, brought forward or opened
+    /// the same way.
+    func performerBringingBrowserWindowForward() -> BrowserMacActionPerformer? {
+        guard let context = contextBringingBrowserWindowForward() else { return nil }
+        if context.windowID == application.privatePages.windowID { return privatePerformer }
+        return application.windowCoordinator.existingModel(for: context.windowID)?.performer
+    }
+
+    /// What does a request no browser window hears: about the page `pageID`,
+    /// the Quick Window that shows it, or the application for a tab's page an
+    /// agent works in with no window open; and otherwise the key Quick Window,
+    /// or the application.
+    private func performer(showing pageID: UUID?) -> BrowserMacActionPerformer {
+        let key = NSApp.keyWindow
+        let asked =
+            if let pageID {
+                quickWindows.values.first { $0.model.page?.corePage.id == pageID }
+            } else {
+                quickWindow(showing: key) ?? quickWindow(showing: key?.parent)
+            }
+        return asked?.performer ?? applicationPerformer
     }
 
     private static func context(of model: BrowserMacWindowModel) -> BrowserMacWindowContext {
@@ -234,9 +271,25 @@ final class BrowserMacWindows {
         return windowModel(showing: window).map(Self.context(of:))
     }
 
-    /// The menu bar's commands as they run in `window`, a browser window.
+    /// The commands as they run in the browser window `windowID`, or, when it
+    /// is nil or closed, with no window in front.
+    func actions(in windowID: UUID?) -> BrowserCommandActions {
+        guard let model = windowID.flatMap({ application.windowCoordinator.existingModel(for: $0) }) else {
+            return applicationActions(inFront: [])
+        }
+        return actions(in: Self.context(of: model))
+    }
+
+    /// The commands as they run in `window`, a browser window or a Quick
+    /// Window, whether or not it shows a page yet.
     private func actions(showing window: NSWindow?) -> BrowserCommandActions? {
-        context(showing: window).map(actions(in:))
+        if let context = context(showing: window) { return actions(in: context) }
+        guard let quickWindow = quickWindow(showing: window) else { return nil }
+        return BrowserCommandActions(
+            browser: quickWindow.model.browser, pages: quickWindow.performer.pages, chrome: quickWindow.chrome,
+            windows: self, spaceAccess: application.spaceAccess, isInBrowserWindow: false,
+            targetWindowID: quickWindow.request.value.targetWindowID, quickWindowPage: quickWindow.model.page,
+            windowsInFront: [.quickWindow])
     }
 
     private func actions(in context: BrowserMacWindowContext) -> BrowserCommandActions {
@@ -245,17 +298,17 @@ final class BrowserMacWindows {
             spaceAccess: application.spaceAccess, targetWindowID: context.windowID)
     }
 
-    /// The page commands as they run in `window`, a Quick Window, on the page
-    /// it shows.
-    private func quickWindowActions(showing window: NSWindow?) -> BrowserCommandActions? {
-        guard let controller = controller(showing: window), controller.kind == .quick,
-            let quickWindow = quickWindows[controller.windowID], let pages = quickWindow.model.pages,
-            let page = quickWindow.model.page
-        else { return nil }
-        return BrowserCommandActions(
-            browser: quickWindow.model.browser, pages: pages, chrome: quickWindow.chrome, windows: self,
-            spaceAccess: application.spaceAccess, targetWindowID: quickWindow.request.value.targetWindowID,
-            quickWindowPage: page)
+    /// The commands as they run while no browser window or Quick Window has the
+    /// keyboard, behind what `fronts` says has it.
+    private func applicationActions(inFront fronts: [CommandFront]) -> BrowserCommandActions {
+        BrowserCommandActions(
+            browser: application.browser, pages: application.pages, chrome: application.chrome, windows: self,
+            spaceAccess: application.spaceAccess, isInBrowserWindow: false, windowsInFront: fronts)
+    }
+
+    private func quickWindow(showing window: NSWindow?) -> QuickWindow? {
+        guard let controller = controller(showing: window), controller.kind == .quick else { return nil }
+        return quickWindows[controller.windowID]
     }
 
     private func controller(_ kind: BrowserMacWindowKind, id: UUID? = nil) -> BrowserMacWindowController? {
@@ -277,10 +330,34 @@ final class BrowserMacWindows {
 
     // MARK: - Actions - Launch
 
+    /// AppKit can report a successful frame restore on the wrong display.
+    /// Keep the actual frames alongside the window identities saved at quit.
+    func rememberFramesForLaunch() {
+        var frames: [UUID: LaunchFrame] = [:]
+        for controller in controllers where controller.kind.savesFrame {
+            let window = controller.window
+            guard !window.styleMask.contains(.fullScreen), let screen = window.screen else { continue }
+            frames[controller.windowID] = LaunchFrame(frame: window.frame, screen: screen.frame)
+        }
+        BrowserLaunchEnvironment.current.deviceDefaults.set(
+            try? JSONEncoder().encode(frames), forKey: Self.launchFramesKey)
+    }
+
+    /// Use the snapshot only on the next launch, whatever that launch opens.
+    /// If a display moved or went away, let AppKit adapt the autosaved frame
+    /// to the new arrangement.
+    private func takeLaunchFrames() {
+        let defaults = BrowserLaunchEnvironment.current.deviceDefaults
+        guard let data = defaults.data(forKey: Self.launchFramesKey) else { return }
+        defaults.removeObject(forKey: Self.launchFramesKey)
+        launchFrames = (try? JSONDecoder().decode([UUID: LaunchFrame].self, from: data)) ?? [:]
+    }
+
     /// Opens what the core says this launch opens: the windows the person
     /// left open, or first-run setup in front of them, which holds them back
     /// until it finishes. Private and Quick Windows are never restored.
     func openLaunchWindows(activation: BrowserMacWindowActivation = .key) {
+        takeLaunchFrames()
         guard
             let plan = try? application.browser.core.query(LaunchWindows(environment: application.launchEnvironment))
         else {
@@ -308,13 +385,25 @@ final class BrowserMacWindows {
         // A launch setup held back opens on the tabs setup left, such as the
         // guide, rather than the startup choice.
         application.startupWindowID = onStartupChoice ? plan.startupWindowID : nil
-        if plan.quitWhileReopening, !Self.reopensPagesAfterQuit() {
-            application.startPageWindowIDs = Set(plan.windowIDs)
-        }
-        beginReopeningPages()
+        let reopens = !plan.quitWhileReopening || Self.reopensPagesAfterQuit()
+        if !reopens { application.startPageWindowIDs = Set(plan.windowIDs) }
+        // The core keeps that the pages are opening until they settle or the
+        // person quits, so the next launch knows when this one ended while
+        // they opened, and loads no tab again unless the person reopens them.
+        _ = try? application.browser.core.send(BeginReopeningPages(reopens: reopens))
+        let frames = launchFrames
+        launchFrames = [:]
         for id in plan.windowIDs {
             let isStartup = id == plan.startupWindowID
-            open(.reopening(id), activation: isStartup ? activation : .background, placing: isStartup ? place : nil)
+            var placement = isStartup ? place : nil
+            if placement == nil, let saved = frames[id],
+                let screen = NSScreen.screens.first(where: { $0.frame == saved.screen })
+            {
+                placement = { window in
+                    window.setFrame(window.constrainFrameRect(saved.frame, to: screen), display: false)
+                }
+            }
+            open(.reopening(id), activation: isStartup ? activation : .background, placing: placement)
         }
         application.startPageWindowIDs = []
     }
@@ -329,18 +418,6 @@ final class BrowserMacWindows {
         alert.addButton(withTitle: String(localized: "Don’t Reopen"))
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
-    }
-
-    /// The launch starts showing its windows' pages. The core keeps that until
-    /// they settle or the person quits, so the next launch knows when this one
-    /// ended while they opened.
-    private func beginReopeningPages() {
-        let core = application.browser.core
-        _ = try? core.send(BeginReopeningPages())
-        Task { @MainActor in
-            try? await Task.sleep(for: Self.reopenedPagesSettle)
-            _ = try? core.send(FinishReopeningPages())
-        }
     }
 
     // MARK: - Actions - Browser windows
@@ -359,6 +436,7 @@ final class BrowserMacWindows {
             return
         }
         guard let model = application.windowCoordinator.model(for: request) else { return }
+        model.takeRequests(in: self, spaceAccess: application.spaceAccess)
         show(
             kind, id: request.id, closeGate: model.closeGate,
             cascadingFrom: NSApp.keyWindow.flatMap { browserWindowID(of: $0) == nil ? nil : $0 }, placing: place,
@@ -396,6 +474,13 @@ final class BrowserMacWindows {
         // popup, finds its page and workspace through the registry.
         application.pagePoolRegistry.register(
             privatePages, browser: application.privateBrowser, for: privatePages.windowID)
+        if privatePerformer == nil {
+            let performer = BrowserMacActionPerformer(
+                browser: application.privateBrowser, pages: privatePages, chrome: application.privateChrome,
+                windows: self, spaceAccess: application.spaceAccess)
+            performer.follow()
+            privatePerformer = performer
+        }
         show(
             .private, id: privatePages.windowID, closeGate: application.privateWindowCloseGate,
             content: { _ in application.privateWindowContent },
@@ -477,8 +562,13 @@ final class BrowserMacWindows {
                     current.value = revised
                     return true
                 }))
+        let chrome = BrowserChromeState(sidebarIsPresented: false)
         let quickWindow = QuickWindow(
-            model: model, request: current, chrome: BrowserChromeState(sidebarIsPresented: false), source: source)
+            model: model, request: current, chrome: chrome,
+            performer: BrowserMacQuickWindowActionPerformer(
+                id: request.id, model: model, pages: context.pages, chrome: chrome, windows: self,
+                spaceAccess: application.spaceAccess),
+            source: source)
         quickWindows[request.id] = quickWindow
         // Notices from the page's services reach the Quick Window while it is
         // key, as they reach a browser window.
@@ -576,37 +666,6 @@ final class BrowserMacWindows {
         open(.normal(sourceWindowID: sourceWindowID), activation: .key)
     }
 
-    /// Opens an empty Quick Window beside the key one, in its Space, which
-    /// opens its pages in the same browser window. The person asked for it,
-    /// so a Quick Window never needs a browser window in front to open another.
-    func openQuickWindowBesideKeyQuickWindow() {
-        guard let key = controller(showing: NSApp.keyWindow), key.kind == .quick,
-            let quickWindow = quickWindows[key.windowID]
-        else { return }
-        let request = quickWindow.request.value
-        openQuickWindow(.empty(spaceAssignment: request.assignment, targetWindowID: request.targetWindowID))
-    }
-
-    /// Opens the key Quick Window's palette from its address field, which a
-    /// Quick Window without a page has no page commands to ask for, or puts
-    /// it away when it is already showing.
-    func openLocationInKeyQuickWindow() {
-        guard let key = controller(showing: NSApp.keyWindow), key.kind == .quick,
-            let quickWindow = quickWindows[key.windowID]
-        else { return }
-        quickWindow.chrome.toggleLocation(quickWindow.model.address)
-    }
-
-    /// Puts away the palette open in the key Quick Window, and answers whether
-    /// there was one.
-    func dismissKeyQuickWindowPalette() -> Bool {
-        guard let key = controller(showing: NSApp.keyWindow), key.kind == .quick,
-            let chrome = quickWindows[key.windowID]?.chrome, chrome.isCommandPalettePresented
-        else { return false }
-        chrome.dismissCommandPalette()
-        return true
-    }
-
     /// The Quick Window named `id`, while it is open.
     func quickWindow(_ id: UUID) -> NSWindow? {
         controller(.quick, id: id)?.window
@@ -642,9 +701,9 @@ final class BrowserMacWindows {
 
     /// Keeps the shell's windows behind the window the person is in in
     /// `source`, before a Quick Window for that app's link is made: bringing
-    /// Crest forward for the link brought every Crest window over that app,
-    /// and only the Quick Window shows there. Waiting for the Quick Window
-    /// left them showing over the app while it was made.
+    /// Crest forward for the link can bring a Crest window over that app, and
+    /// only the Quick Window shows there. Waiting for the Quick Window left it
+    /// showing over the app while it was made.
     func keepWindowsBehind(_ source: BrowserQuickWindowSourceApp) {
         source.keepBehind(shellWindows(apartFrom: nil))
     }

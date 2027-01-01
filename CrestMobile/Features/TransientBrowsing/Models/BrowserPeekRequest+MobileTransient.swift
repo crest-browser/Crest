@@ -20,12 +20,28 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
         coordinator.isPresentingPeek(self)
     }
 
+    func makeIconFollower(for overlay: MobileBrowserTransientOverlayModel) -> BrowserPeekIconFollower? {
+        BrowserPeekIconFollower(
+            request: self, browser: overlay.browser, coordinator: overlay.coordinator,
+            page: { [weak overlay] in overlay?.page?.corePage })
+    }
+
+    func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator) {
+        coordinator.turnBackIcon(of: self)
+    }
+
     func dismiss(from coordinator: BrowserTransientBrowsingCoordinator) {
         coordinator.dismissPeek(self)
     }
 
     func close(on overlay: MobileBrowserTransientOverlayModel) {
         overlay.coordinator.dismissPeek(self)
+    }
+
+    func close(
+        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+    ) async {
+        await overlay.coordinator.closePeek(self, intoLanding: landingPoint)
     }
 
     func selectLockedSpace(

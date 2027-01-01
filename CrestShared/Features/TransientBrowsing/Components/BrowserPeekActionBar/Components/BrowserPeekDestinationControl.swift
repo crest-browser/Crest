@@ -9,13 +9,15 @@ struct BrowserPeekDestinationControl: View {
 
     // MARK: - Variables
 
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpaceID: UUID
     var style = BrowserPeekControlStyle.actionBar
     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
+    var openInSpaceInBackground: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil
+    var heldKeysOpenInBackground: (() -> Bool)? = nil
 
     private var selectedSpace: BrowserSpaceIdentity? {
-        spaces.first { $0.id == selectedSpaceID }
+        browser.spaceModel(selectedSpaceID)?.identity
     }
 
     private var spaceTint: Color {
@@ -28,7 +30,14 @@ struct BrowserPeekDestinationControl: View {
             BrowserPeekDestinationPrimaryButton(
                 selectedSpace: selectedSpace,
                 style: style,
-                openInSelectedSpace: openInSelectedSpace
+                openInSelectedSpace: openInSelectedSpace,
+                openInSelectedSpaceInBackground: openInSpaceInBackground.map { openInBackground in
+                    {
+                        guard let selectedSpace else { return }
+                        openInBackground(selectedSpace.assignment)
+                    }
+                },
+                heldKeysOpenInBackground: heldKeysOpenInBackground
             )
 
             Rectangle()
@@ -40,7 +49,7 @@ struct BrowserPeekDestinationControl: View {
                 .accessibilityHidden(true)
 
             BrowserPeekDestinationMenu(
-                spaces: spaces,
+                browser: browser,
                 selectedSpace: selectedSpace,
                 style: style,
                 openInSpace: openInSpace
