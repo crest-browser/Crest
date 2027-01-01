@@ -57,6 +57,10 @@
                 <h3 class="forge-heading">{SetupLabel.spaceTemplates.text}</h3>
                 <div class="settings-card forge-icon"><TemplatePicker {editor} /></div>
                 <p class="settings-footer">{SetupLabel.spaceTemplatesExplained.text}</p>
+            </section>
+
+            <section class="space-appearance-section">
+                <h3 class="forge-heading">{SetupLabel.spaceColors.text}</h3>
                 <PalettePicker className="settings-card" {editor} />
             </section>
 
