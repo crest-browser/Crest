@@ -7,8 +7,8 @@ final class BrowserPeekModel {
     // MARK: - Variables
 
     let request: BrowserPeekRequest
-    private(set) var pageLease: BrowserTransientPageLease?
-    private(set) var wasPromoted = false
+    /// What the core opened for the Peek, which holds its page.
+    let window: BrowserTransientWindow
     /// What the card shows while it closes into its background tab, the live
     /// page having already moved there.
     private(set) var departingSnapshot: NSImage?
@@ -28,9 +28,7 @@ final class BrowserPeekModel {
         browser.spaceModel(matching: request.assignment)
     }
 
-    var page: BrowserPage? {
-        pageLease?.page
-    }
+    var page: BrowserPage? { window.page }
 
     var motionState: BrowserPeekMotionState? {
         coordinator.motionState(for: request)
@@ -41,7 +39,7 @@ final class BrowserPeekModel {
     }
 
     var isClosingIntoBackgroundTab: Bool {
-        wasPromoted && motionState?.returnsToSource == true
+        window.isKept && motionState?.returnsToSource == true
     }
 
     var isSelected: Bool { request.isSelected(in: browser) }
@@ -50,38 +48,23 @@ final class BrowserPeekModel {
         coordinator.isPresentingPeek(request)
     }
 
-    private var sourceDisposition: BrowserTransientLeaseDisposition {
-        disposition(ofSpaceMatching: request.assignment)
-    }
-
     // MARK: - Initializers
 
     init(
         request: BrowserPeekRequest,
+        window: BrowserTransientWindow,
         browser: BrowserStore,
         pages: BrowserPagePool,
         spaceAccess: BrowserSpaceAccessController,
         coordinator: BrowserTransientBrowsingCoordinator
     ) {
         self.request = request
+        self.window = window
         self.browser = browser
         self.pages = pages
         self.spaceAccess = spaceAccess
         self.coordinator = coordinator
-        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
-    }
-
-    init(
-        previewing request: BrowserPeekRequest,
-        browser: BrowserStore,
-        spaceAccess: BrowserSpaceAccessController,
-        coordinator: BrowserTransientBrowsingCoordinator
-    ) {
-        self.request = request
-        self.browser = browser
-        pages = nil
-        self.spaceAccess = spaceAccess
-        self.coordinator = coordinator
+        browser.core.follow(TransientWindowClosed.self, owner: self) { [weak self] in self?.windowClosed($0) }
     }
 
     // MARK: - Actions - Pull and Close
@@ -91,7 +74,6 @@ final class BrowserPeekModel {
     /// tab already holds the page.
     func finishReturningPull() {
         guard motionState?.returnsToSource == true else { return }
-        if !wasPromoted { releaseLease() }
         coordinator.dismissPeek(request)
     }
 
@@ -105,74 +87,24 @@ final class BrowserPeekModel {
 
     // MARK: - Actions - Page
 
-    @discardableResult
-    func preparePage(isActive: Bool) -> Bool {
-        guard let space = sourceDisposition.settle(on: self) else { return false }
-        if let pageLease, pageLease.isReusable(for: request.assignment) {
-            pageLease.setActive(isActive && isSelected)
-            return true
+    func preparePage(isActive: Bool) {
+        guard let pages else { return }
+        let isShown = window.show(isActive: isActive && isSelected) { [request, weak coordinator] _, space in
+            pages.makePeekPageLease(
+                request: request, in: space, onDownloadOnlyNavigation: { coordinator?.dismissPeek(request) })
         }
-        pageLease?.release()
-        guard let pages else { return true }
-        pageLease = pages.makePeekPageLease(
-            request: request,
-            in: space,
-            onDownloadOnlyNavigation: { [weak coordinator, request = self.request] in
-                coordinator?.dismissPeek(request)
-            }
-        )
-        guard let pageLease else {
-            dismissUnavailableRequest()
-            return false
-        }
-        pageLease.setActive(isActive && isSelected)
-        return true
-    }
-
-    func restorePage() {
-        guard isCurrentRequest else {
-            releaseLease()
-            return
-        }
-        guard let pageLease, disposition(ofSpaceMatching: pageLease.assignment).settle(on: self) != nil else {
-            return
-        }
-        pageLease.restore()
+        // The core refused the page of a Space it may show.
+        if !isShown, spaceModel?.isLocked == false { dismiss() }
     }
 
     func setActive(_ isActive: Bool) {
-        guard sourceDisposition.space != nil else {
-            // Release inaccessible content without changing the window's presentation.
-            releaseLease()
-            return
-        }
-        pageLease?.setActive(isActive && isSelected)
+        window.setActive(isActive && isSelected)
     }
 
-    func setSourceLocked(_ isLocked: Bool) {
-        guard isLocked else { return }
-        releaseLease()
-    }
-
-    func setSourceAvailable(_ isAvailable: Bool) {
-        guard !isAvailable else { return }
-        dismissUnavailableRequest()
-    }
-
-    func releaseForDisappearance() {
-        guard !wasPromoted else { return }
-        if isCurrentRequest {
-            pageLease?.setActive(false)
-        } else {
-            releaseLease()
-        }
-    }
-
-    /// The core closed the Peek's page: it closed itself, as a page another
-    /// page opened may, or its engine closed it. The Peek goes with it.
-    private func pageClosed(_ closed: TransientPageClosed) {
-        guard pageLease?.pageID == closed.pageID else { return }
-        dismissUnavailableRequest()
+    /// The Peek's page closed itself, as a page another page opened may, or
+    /// its engine closed it, which leaves the keyboard to the tab under it.
+    private func windowClosed(_ closed: TransientWindowClosed) {
+        if closed.id == window.id, closed.reason == .pageClosed { returnFocus() }
     }
 
     // MARK: - Actions - Keeping the Page
@@ -221,7 +153,7 @@ final class BrowserPeekModel {
             closeOnceBothAreIn()
         }
         departingPage = page
-        guard let promoted = keepPage(in: destinationAssignment, shows: false) else {
+        guard let kept = keepPage(in: destinationAssignment, shows: false) else {
             departingPage = nil
             return
         }
@@ -229,61 +161,35 @@ final class BrowserPeekModel {
         browser.interactionObserver?.browserDidOpenBackgroundTab()
         // Another Space loads the page anew and this one is released, which
         // leaves the card nothing to show while it waits for its picture.
-        guard promoted.outcome == .adoptedLivePage else {
+        guard kept.movedLivePage else {
             departingPage = nil
             coordinator.dismissPeek(request)
             return
         }
         isKept = true
-        keptTabID = promoted.tabID
+        keptTabID = kept.tabID
         closeOnceBothAreIn()
     }
 
     /// By the core's rule for the same click on a link.
     func opensInBackground(_ click: LinkGesture) -> Bool {
-        pageLease?.page?.corePage.selectsOpenedWindow(gesture: click) == false
+        page?.corePage.selectsOpenedWindow(gesture: click) == false
     }
 
     private func keepPage(
-        in destinationAssignment: BrowserSpaceRuntimeAssignment, shows: Bool
-    ) -> BrowserTransientPagePromotion.PromotedPage? {
-        guard let pages,
-            isCurrentRequest,
-            !wasPromoted,
-            let pageLease,
-            let page = pageLease.page,
-            let promoted = BrowserTransientPagePromotion(
-                page: page.corePage,
-                url: page.live.documentURL ?? request.url,
-                destinationAssignment: destinationAssignment,
-                shows: shows
-            ).perform(
-                in: browser,
-                isLocked: spaceAccess.isLocked,
-                adoptPage: { tabID, destination in
-                    pages.adoptTransientPage(pageLease, as: tabID, in: destination)
-                }
-            )
+        in destination: BrowserSpaceRuntimeAssignment, shows: Bool
+    ) -> BrowserTransientWindow.KeptPage? {
+        guard let pages, page != nil, isCurrentRequest,
+            let kept = window.keep(in: destination, of: browser, shows: shows, adoptPage: pages.adoptTransientPage)
         else { return nil }
-
-        wasPromoted = true
-        if promoted.outcome == .openedNewPage {
-            pageLease.release()
-        }
         pages.select()
-        return promoted
+        return kept
     }
 
     // MARK: - Actions - Presentation
 
     func dismiss() {
         returnFocus()
-        coordinator.dismissPeek(request)
-    }
-
-    func dismissUnavailableRequest() {
-        returnFocus()
-        releaseLease()
         coordinator.dismissPeek(request)
     }
 
@@ -301,25 +207,4 @@ final class BrowserPeekModel {
         guard let page else { return }
         pages?.returnFocus(fromPeek: page)
     }
-
-    // MARK: - Actions - Lease
-
-    /// Whether the page may be kept in the Space `assignment` names, and the
-    /// Space of the read model its page opens in.
-    private func disposition(
-        ofSpaceMatching assignment: BrowserSpaceRuntimeAssignment
-    ) -> BrowserTransientLeaseDisposition {
-        BrowserTransientLeaseDisposition(
-            isPresentingRequest: isCurrentRequest,
-            space: request.hasSource(in: browser) ? browser.spaceModel(matching: assignment) : nil,
-            isLocked: spaceAccess.isLocked
-        )
-    }
-
-    func releaseLease() {
-        pageLease?.release()
-        pageLease = nil
-    }
 }
-
-extension BrowserPeekModel: BrowserTransientLeaseHolder {}

@@ -14,7 +14,7 @@ struct BrowserQuickWindowPageSurface: View {
             frameInsets: frameInsets,
             usesTransparentInnerSurface:
                 model.page == nil
-                && model.pageLease?.wasReleasedForMemoryPressure != true,
+                && model.window.lease?.wasReleasedForMemoryPressure != true,
             showsBoundary: !appearance.borderless
         ) {
             BrowserQuickWindowPageContent(model: model)

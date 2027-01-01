@@ -37,7 +37,6 @@ final class BrowserMacWindows {
     /// A Quick Window's content, which answers for the window it shows in.
     private struct QuickWindow {
         let model: BrowserQuickWindowModel
-        let request: QuickRequest
         /// The window's own notices, such as a copied link's.
         let chrome: BrowserChromeState
         /// Does what the core asks of the window.
@@ -47,23 +46,13 @@ final class BrowserMacWindows {
         var source: BrowserQuickWindowSourceApp?
     }
 
-    /// The request a Quick Window shows now, which its content can revise.
-    private final class QuickRequest {
-        var value: BrowserQuickWindowRequest
-
-        init(_ value: BrowserQuickWindowRequest) {
-            self.value = value
-        }
-    }
-
     /// Keeps a Quick Window's title on what its page shows.
     private struct QuickWindowTitle: ViewModifier {
         let model: BrowserQuickWindowModel
-        let request: QuickRequest
         weak var window: NSWindow?
 
         func body(content: Content) -> some View {
-            content.onChange(of: model.windowTitle(for: request.value), initial: true) { _, title in
+            content.onChange(of: model.title, initial: true) { _, title in
                 window?.title = title
             }
         }
@@ -167,9 +156,10 @@ final class BrowserMacWindows {
         self.application = application
         self.engineHost = engineHost
         // A window hears what the core asks of it. The rest is asked of a Quick
-        // Window, which the core knows by its page, or of the application.
+        // Window, which the core knows by its page or by the shared workspace
+        // it browses in, or of the application.
         application.browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
-            guard let self, requested.windowID == nil else { return }
+            guard let self, isUnheard(requested.windowID) else { return }
             requested.action.perform(on: performer(showing: requested.pageID))
         }
     }
@@ -239,17 +229,30 @@ final class BrowserMacWindows {
         return application.windowCoordinator.existingModel(for: context.windowID)?.performer
     }
 
+    /// Whether no browser window hears what the core asks of `windowID`: it
+    /// names none, or the shared workspace, which a Quick Window that belongs
+    /// to no open browser window browses in and which has no window itself.
+    private func isUnheard(_ windowID: UUID?) -> Bool {
+        guard let windowID else { return true }
+        return windowID == application.browser.windowID && !isBrowserWindowOpen(windowID)
+            && quickWindow(inUse: NSApp.keyWindow) != nil
+    }
+
+    /// The Quick Window `key` is, or lies over.
+    private func quickWindow(inUse key: NSWindow?) -> QuickWindow? {
+        quickWindow(showing: key) ?? quickWindow(showing: key?.parent)
+    }
+
     /// What does a request no browser window hears: about the page `pageID`,
     /// the Quick Window that shows it, or the application for a tab's page an
     /// agent works in with no window open; and otherwise the key Quick Window,
     /// or the application.
     private func performer(showing pageID: UUID?) -> BrowserMacActionPerformer {
-        let key = NSApp.keyWindow
         let asked =
             if let pageID {
                 quickWindows.values.first { $0.model.page?.corePage.id == pageID }
             } else {
-                quickWindow(showing: key) ?? quickWindow(showing: key?.parent)
+                quickWindow(inUse: NSApp.keyWindow)
             }
         return asked?.performer ?? applicationPerformer
     }
@@ -298,7 +301,7 @@ final class BrowserMacWindows {
         return BrowserCommandActions(
             browser: quickWindow.model.browser, pages: quickWindow.performer.pages, chrome: quickWindow.chrome,
             windows: self, spaceAccess: application.spaceAccess, isInBrowserWindow: false,
-            targetWindowID: quickWindow.request.value.targetWindowID, quickWindowPage: quickWindow.model.page,
+            targetWindowID: quickWindow.model.request.targetWindowID, quickWindowPage: quickWindow.model.page,
             windowsInFront: [.quickWindow])
     }
 
@@ -537,7 +540,7 @@ final class BrowserMacWindows {
     func openQuickWindow(_ request: BrowserQuickWindowRequest, over source: BrowserQuickWindowSourceApp? = nil)
         -> UUID?
     {
-        if let existing = quickWindows.first(where: { $0.value.request.value == request }),
+        if let existing = quickWindows.first(where: { $0.value.model.shows(request) }),
             let controller = controller(.quick, id: existing.key)
         {
             // A link another app hands Crest again opens where the person is
@@ -552,29 +555,25 @@ final class BrowserMacWindows {
             let context = BrowserQuickWindowBrowsingContext(
                 for: request, browser: application.browser, pages: application.pages,
                 pagePoolRegistry: application.pagePoolRegistry),
-            let space = context.browser.spaceModel(matching: request.assignment),
-            !application.spaceAccess.isLocked(space)
+            // The core refuses one in a locked Space.
+            let opened = BrowserTransientWindow(
+                id: request.id, showing: request.initialURL, in: request.assignment, presentation: .quickWindow,
+                browser: context.browser, windowID: request.targetWindowID, openedPageID: request.openedPageID)
         else {
             if let pageID = request.openedPageID {
                 DiagnosticLog.popups.notice("No window hosts the Quick Window for popup page \(pageID.uuidString)")
             }
             return nil
         }
-        let current = QuickRequest(request)
+        // The core closes the window when nobody uses it, or once its page, or
+        // its Space, went.
+        opened.didClose = { [weak self] in self?.closeQuickWindowWithoutAsking(request.id) }
         let model = BrowserQuickWindowModel(
-            request: request, browser: context.browser, pages: context.pages, spaceAccess: application.spaceAccess,
-            supportsLivePagePromotion: context.supportsLivePagePromotion,
-            preferences: .production(core: context.browser.core),
-            requestLifecycle: BrowserQuickWindowRequestLifecycle(
-                isCurrent: { [weak current] in current?.value.hasSamePresentationIdentity(as: $0) == true },
-                replace: { [weak current] expected, revised in
-                    guard let current, current.value.hasSamePresentationIdentity(as: expected) else { return false }
-                    current.value = revised
-                    return true
-                }))
+            request: request, window: opened, pages: context.pages,
+            supportsLivePagePromotion: context.supportsLivePagePromotion)
         let chrome = BrowserChromeState(sidebarIsPresented: false)
         let quickWindow = QuickWindow(
-            model: model, request: current, chrome: chrome,
+            model: model, chrome: chrome,
             performer: BrowserMacQuickWindowActionPerformer(
                 id: request.id, model: model, pages: context.pages, chrome: chrome, windows: self,
                 spaceAccess: application.spaceAccess),
@@ -614,7 +613,7 @@ final class BrowserMacWindows {
                 // Open Location in a key Quick Window asks its own chrome,
                 // which the window answers by focusing its address field.
                 .environment(quickWindow.chrome)
-                .modifier(QuickWindowTitle(model: model, request: current, window: window))
+                .modifier(QuickWindowTitle(model: model, window: window))
             },
             closed: { [weak self] controller in self?.quickWindowClosed(controller) })
         if let source, let window = controller(.quick, id: request.id)?.window {
@@ -658,7 +657,7 @@ final class BrowserMacWindows {
         if placement.opensWindow {
             open(request, activation: .key, showsItsTab: true)
         } else {
-            showBrowserWindow(for: destination?.browser ?? source, copying: quick.request.value.targetWindowID)
+            showBrowserWindow(for: destination?.browser ?? source, copying: quick.model.request.targetWindowID)
         }
         closeQuickWindowWithoutAsking(id)
         return true
@@ -700,12 +699,13 @@ final class BrowserMacWindows {
     private func quickWindowClosed(_ controller: BrowserMacWindowController) {
         forget(controller)
         let quickWindow = quickWindows.removeValue(forKey: controller.windowID)
-        if let quickWindow, let source = quickWindow.source, !quickWindow.model.wasPromoted, NSApp.isActive,
+        if let quickWindow, let source = quickWindow.source, !quickWindow.model.window.isKept, NSApp.isActive,
             controller.window.isKeyWindow
         {
             source.takeFocusBack()
         }
-        quickWindow?.model.releaseForDismissal()
+        quickWindow?.model.window.close()
+        quickWindow?.model.window.disappeared()
         engineHost.windowClosed(controller.windowID, releasingProfiles: [])
     }
 

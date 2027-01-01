@@ -48,7 +48,7 @@ struct BrowserPeekUnlockedContent: View {
         BrowserTransientPageStatus(
             hasPage: (shownPage != nil && model.pages != nil) || model.departingSnapshot != nil,
             wasReleasedForMemoryPressure:
-                model.pageLease?.wasReleasedForMemoryPressure == true,
+                model.window.lease?.wasReleasedForMemoryPressure == true,
             webContentOwnsReveal: true
         )
     }
@@ -59,7 +59,7 @@ struct BrowserPeekUnlockedContent: View {
             promote: promote,
             promoteInBackground: promoteInBackground,
             heldKeysOpenInBackground: { [model] in model.opensInBackground(.clickWithHeldKeys) },
-            restore: model.restorePage
+            restore: model.window.restorePage
         )
     }
 
@@ -169,7 +169,7 @@ struct BrowserPeekUnlockedContent: View {
     private func presentCard() async {
         await BrowserNextFrameCommit.wait()
         guard !Task.isCancelled else { return }
-        _ = model.preparePage(isActive: scenePhase == .active)
+        model.preparePage(isActive: scenePhase == .active)
     }
 
     /// Closes the card back into the link it grew out of, as its opening ran

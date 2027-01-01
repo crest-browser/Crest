@@ -135,7 +135,8 @@ public sealed class DevicePlatform {
             opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
-            supportsFailureCapture: true),
+            supportsFailureCapture: true,
+            quickWindowCoversBrowser: false),
         honorsShortcutRepeat: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
@@ -265,7 +266,8 @@ public sealed class DevicePlatform {
             opensMenuLinksInTabs: true,
             opensInspectorNetworkPanel: false,
             supportsFullPageCapture: false,
-            supportsFailureCapture: false));
+            supportsFailureCapture: false,
+            quickWindowCoversBrowser: true));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -393,7 +395,8 @@ public sealed class DevicePlatform {
             opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
-            supportsFailureCapture: true),
+            supportsFailureCapture: true,
+            quickWindowCoversBrowser: false),
         verifiesSpaceProtection: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];

@@ -32,12 +32,14 @@ import Foundation
             )
         }
 
-        static func makeModel() -> BrowserQuickWindowModel {
-            BrowserQuickWindowModel(
-                previewing: request,
-                browser: makeBrowser(),
-                spaceAccess: makeAccessController()
-            )
+        /// A Quick Window's model, or nil when the core refuses the window.
+        static func makeModel() -> BrowserQuickWindowModel? {
+            BrowserTransientWindow(
+                id: request.id, showing: request.initialURL, in: request.assignment, presentation: .quickWindow,
+                browser: makeBrowser(), windowID: nil
+            ).map { window in
+                BrowserQuickWindowModel(request: request, window: window, pages: nil, supportsLivePagePromotion: false)
+            }
         }
 
         static func makeAccessController() -> BrowserSpaceAccessController {

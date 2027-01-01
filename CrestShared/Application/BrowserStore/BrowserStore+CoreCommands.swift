@@ -16,20 +16,6 @@ extension BrowserStore {
         _ = try family.commit(TidyTabs(workspaceID: family.workspaceID, spaceID: spaceID, topics: topics), from: self)
     }
 
-    /// Keeps a Quick Window's or Peek's page as a new tab of `spaceID` at the
-    /// address the page shows, which this window then shows when `shows`, and
-    /// answers the core's promotion: the tab's identity and whether the tab
-    /// may take the live page. Nil when a rule refused it, such as a locked
-    /// Space or a page already kept.
-    func promoteTransientPage(_ page: CorePage, into spaceID: UUID, shows: Bool) -> TransientPagePromoted? {
-        let promotion = PromoteTransientPage(
-            workspaceID: family.workspaceID, windowID: windowID, pageID: page.id, spaceID: spaceID,
-            placement: .current, shows: shows)
-        return family.perform(promotion, from: self)?.changes.compactMap(\.transientPagePromoted).first {
-            $0.pageID == page.id
-        }
-    }
-
     /// Opens a tab showing `content` in `placement`'s section and answers its
     /// identity, or nil when the core refused it. `opening` says why it opens,
     /// by which the core places it: after `origin` and outside its split, or

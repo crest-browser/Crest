@@ -13,19 +13,14 @@ struct BrowserPeekOverlay: View {
     let shownSidebarRowFrame: (UUID, BrowserSpaceRuntimeAssignment) -> CGRect?
     @State private var model: BrowserPeekModel
 
-    private var sourceIsLocked: Bool {
-        guard let space = model.spaceModel else { return false }
-        return spaceAccess.isLocked(space)
-    }
-
-    private var sourceIsAvailable: Bool {
-        model.request.hasSource(in: model.browser) && model.spaceModel != nil
-    }
+    /// Whether the Peek's Space is locked, which takes its page back.
+    private var isLocked: Bool { model.spaceModel?.isLocked == true }
 
     // MARK: - Initializers
 
     init(
         request: BrowserPeekRequest,
+        window: BrowserTransientWindow,
         browser: BrowserStore,
         pages: BrowserPagePool,
         coordinator: BrowserTransientBrowsingCoordinator,
@@ -45,6 +40,7 @@ struct BrowserPeekOverlay: View {
         _model = State(
             initialValue: BrowserPeekModel(
                 request: request,
+                window: window,
                 browser: browser,
                 pages: pages,
                 spaceAccess: spaceAccess,
@@ -53,35 +49,14 @@ struct BrowserPeekOverlay: View {
         )
     }
 
-    init(
-        model: BrowserPeekModel,
-        reservedLeadingWidth: CGFloat,
-        layoutDirection: LayoutDirection,
-        spaceAccess: BrowserSpaceAccessController,
-        frameInsets: EdgeInsets,
-        reservedTopHeight: CGFloat = 0,
-        shownSidebarRowFrame: @escaping (UUID, BrowserSpaceRuntimeAssignment) -> CGRect?
-    ) {
-        self.reservedLeadingWidth = reservedLeadingWidth
-        self.layoutDirection = layoutDirection
-        self.spaceAccess = spaceAccess
-        self.frameInsets = frameInsets
-        self.reservedTopHeight = reservedTopHeight
-        self.shownSidebarRowFrame = shownSidebarRowFrame
-        _model = State(initialValue: model)
-    }
-
     // MARK: - Actions - Drawing
 
     var body: some View {
         BrowserTransientOverlayContent(
-            requestID: model.request.id,
             space: model.spaceModel,
             browser: model.browser,
             spaceAccess: spaceAccess,
-            unavailableSpacePresentation: BrowserPeekVocabulary.unavailableSpace,
-            selectSpace: model.selectLockedSpace,
-            dismissUnavailable: model.dismissUnavailableRequest
+            selectSpace: model.selectLockedSpace
         ) {
             BrowserPeekUnlockedContent(
                 model: model,
@@ -92,11 +67,8 @@ struct BrowserPeekOverlay: View {
                 shownSidebarRowFrame: shownSidebarRowFrame
             )
         }
-        .onChange(of: sourceIsLocked, initial: true) { _, isLocked in
-            model.setSourceLocked(isLocked)
-        }
-        .onChange(of: sourceIsAvailable, initial: true) { _, isAvailable in
-            model.setSourceAvailable(isAvailable)
+        .onChange(of: isLocked, initial: true) { _, isLocked in
+            if isLocked { model.window.unload() }
         }
     }
 }
