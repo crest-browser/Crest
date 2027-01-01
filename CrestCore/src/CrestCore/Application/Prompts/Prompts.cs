@@ -167,6 +167,12 @@ internal sealed class Prompts(Device device, Pages pages) {
             .Select(entry => (entry.Value.Arrival,
                 window.Route(entry.Key, entry.Value.Owner!, entry.Value.Address, entry.Value.Describe)));
 
+    /// Every prompt waiting, wherever its page is, each with its place among
+    /// every prompt asked.
+    internal IEnumerable<(long Arrival, WaitingQuestion Question)> Asked() =>
+        waiting.Select(entry => (entry.Value.Arrival, new WaitingQuestion(entry.Key, entry.Value.PageId, entry.Value.Owner?.WindowId,
+            entry.Value.Describe(PromptContext.Of(device, entry.Key, entry.Value.Owner, entry.Value.Address)), entry.Value.AsksToLeavePage)));
+
     internal bool HasBeforeUnload(Guid pageId) => waiting.Values.Any(prompt => prompt.PageId == pageId && prompt.AsksToLeavePage);
 
     #endregion

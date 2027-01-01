@@ -54,14 +54,13 @@ export class QuickWindowPalette implements PaletteHost {
 
     // #region Actions - Opening
 
-    /** Opens the palette on the page's address, or puts away the one that shows, as Open Location does. */
-    public toggle(): void {
+    /** Opens the palette on the page's address, or selects everything in the one that shows, as Open Location does. */
+    public editLocation(): void {
         if (this.model) {
-            this.dismiss();
+            this.model.selectForEditing();
             return;
         }
         if (this.window.isLocked || this.window.questions.current) return;
-        this.window.recordActivity();
         this.model = new PaletteInteraction(
             this,
             {
@@ -125,7 +124,6 @@ export class QuickWindowPalette implements PaletteHost {
     public async openNatively(move: PaletteNativeOpenMove): Promise<boolean> {
         const pageId = this.window.pageId;
         if (!pageId) return false;
-        this.window.recordActivity();
         return this.session.core.sendQuietly(Navigate({ pageId, input: move.address })).catch(() => false);
     }
 

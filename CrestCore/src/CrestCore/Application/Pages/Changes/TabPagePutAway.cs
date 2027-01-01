@@ -10,7 +10,7 @@ public sealed record TabPagePutAway(Guid WorkspaceId, Guid WindowId, Guid SpaceI
     #region Actions - Queueing
 
     /// Lets go of the pages the tab put away.
-    internal override void Queued(CrestApp app) => app.ReleasePages(this);
+    internal override void Queued(CrestApp app) => app.PutAway(this);
 
     #endregion
 }

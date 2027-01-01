@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-link-without-browser-window",
+      "category": "fixed",
+      "message": "Open Link in New Quick Window works from a Quick Window while no browser window is open.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "quick-window-closes-with-its-space",
+      "category": "fixed",
+      "message": "A Quick Window closes when you delete its Space, rather than staying open with nothing in it.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "quick-window-keeps-its-page",
+      "category": "fixed",
+      "message": "A Quick Window keeps its page, and what you typed in it, when the window behind it changes size.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

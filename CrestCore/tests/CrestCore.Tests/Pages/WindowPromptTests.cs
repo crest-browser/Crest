@@ -233,10 +233,10 @@ public sealed class WindowPromptTests {
         desk.App.Drain();
 
         // A tab's own close asks in the window that shows it.
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        var tab = Guid.NewGuid();
         desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://example.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        desk.App.Send(new OpenPage(page, desk.Workspace, desk.First, tab, desk.Window));
+        var page = HostedPage(desk.App, desk.Workspace, desk.First, tab, desk.Window);
         desk.App.Report(desk.Engine, new PageCreated(page));
         desk.App.Drain();
         Assert.Empty(Forward(desk.App.Send(new CloseTab(desk.Workspace, desk.Window, desk.First, tab))));
@@ -280,6 +280,38 @@ public sealed class WindowPromptTests {
         desk.App.Report(desk.Engine, new PromptWithdrawn(prompt));
 
         Assert.Equal(new UnknownPrompt(prompt), Assert.Throws<Rejected>(() => desk.App.Query(question)).Rejection);
+    }
+
+    /// The Mac, iPhone and iPad show every question wherever its page is, so
+    /// one of a hidden page or a closed window is listed too, in the order it
+    /// was asked, and answered without naming a window.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    public void AnAppleAppListsEveryWaitingQuestionOldestFirstAndAnswersItAnywhere(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var (hidden, quick, signIn, camera) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(hidden, desk.Hidden, Dialog(JavaScriptDialogKind.BeforeUnload)));
+        desk.App.Report(desk.Engine, new PermissionRequested(camera, desk.Shown, CameraQuestion()));
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(ProfileOf(desk.App, desk.Workspace, desk.First), desk.Shown),
+            "setup.pkg", userInitiated: false) with {
+            Facts = new DownloadRiskFacts("setup.pkg", "setup.pkg", null, ExtensionRunsCode: true, MimeTypeRunsCode: false, TypesRelated: null)
+        });
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(quick, desk.Quick, Dialog(JavaScriptDialogKind.Prompt)));
+        desk.App.Report(desk.Engine, new AuthenticationChallenged(signIn, desk.Shown, SignInQuestion()));
+        desk.App.Send(new CloseWindow(desk.Other));
+
+        var questions = desk.App.Query(new WaitingQuestions()).Questions;
+        var download = questions[1].PromptId;
+        Assert.Equal([(hidden, desk.Hidden, true), (download, null, false), (quick, desk.Quick, false), (signIn, (Guid?)desk.Shown, false)],
+            questions.Select(question => (question.PromptId, question.PageId, question.ComesForward)));
+        Assert.Equal(desk.Window, questions[1].WindowId);
+
+        foreach (var question in questions) {
+            var declining = Assert.Single(DisplayOf(question.Surface).Actions, action => action.AnswersEscape);
+            Assert.Contains(new PromptSettled(question.PromptId), desk.App.Send(Assert.IsType<PromptCommitMove>(declining.Move).Intent));
+        }
+        Assert.Empty(desk.App.Query(new WaitingQuestions()).Questions);
     }
 
     [Theory]
@@ -338,7 +370,10 @@ public sealed class WindowPromptTests {
                 return;
             }
             Assert.DoesNotContain(changes, change => change is PromptSettled);
-            Assert.Equal(commandsBefore, desk.Binding.Commands.Count);
+            // Windows on iPad keep pages of their own, so the one the page left
+            // opens another for the tab it still shows; the page that asked hears nothing.
+            foreach (var command in desk.Binding.Commands.Skip(commandsBefore))
+                Assert.NotEqual(desk.Shown, command is CreatePage create ? create.PageId : Assert.IsType<LoadPage>(command).PageId);
             desk.App.Send(new ShowSpace(desk.Other, desk.First));
             Assert.Equal(0, Settles(prompt));
             Assert.Contains(new PromptSettled(prompt), desk.App.Send(new AnswerScriptDialog(prompt, Accepted: true, Text: null)));
@@ -1115,9 +1150,8 @@ public sealed class WindowPromptTests {
         Assert.Equal([prompt], desk.Waiting(frame));
         Assert.Empty(desk.Waiting(desk.Window));
 
-        var tab = Guid.NewGuid();
-        desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://popup.example/", View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        var tab = Assert.Single(desk.App.Send(new PromoteTransientPage(desk.Workspace, desk.Window, popup, desk.First, TabPlacement.Current, Shows: true))
+            .OfType<TransientPagePromoted>()).TabId;
         desk.App.Send(new MovePage(popup, desk.Workspace, desk.First, tab, desk.Window));
         Assert.Equal([prompt], desk.Waiting(desk.Window));
         Assert.Equal(new WindowNotOpen(frame), Assert.Throws<Rejected>(() => desk.Queue(frame)).Rejection);

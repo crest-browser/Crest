@@ -36,15 +36,18 @@ public sealed partial class CrestApp {
     /// A drain waits for a call that holds the lock, so it never takes part of
     /// what one report or cloud merge published. A Space a merge locked, or
     /// took away, takes its media sessions in the same drain, even while the
-    /// merge still saves, and the files that kept its tabs' histories go too.
+    /// merge still saves, and the files that kept its tabs' histories go too. A
+    /// card a merge brought on screen has its page from then on.
     /// Engine commands a call from off the host's thread caused, such as a
     /// cloud merge closing a borrowed workspace's pages, are delivered on the
     /// thread that drains, before this returns.
     public IReadOnlyList<Change> Drain() {
         IReadOnlyList<Change> drained;
         lock (gate) {
+            OpenShownPages();
             mediaSessions.Publish(Announce);
             pages.Histories?.Prune();
+            transientWindows.Prune(Announce);
             drained = TakePending();
         }
         Deliver();
@@ -113,10 +116,25 @@ public sealed partial class CrestApp {
         else Wake();
     }
 
+    /// Opens the pages of the cards a cloud merge brought on screen, and
+    /// announces them.
+    private void OpenShownPages() {
+        var changes = new ChangeFeed();
+        pages.OpenShown(new CoreTurn(this, changes));
+        foreach (var opened in changes.Published) Announce(opened);
+    }
+
+    /// Closes the Peeks over the tab `putAway` names in the window that asked,
+    /// then lets go of its pages where the core does.
+    internal void PutAway(TabPagePutAway putAway) {
+        transientWindows.PutAway(putAway, Announce);
+        ReleasePages(putAway);
+    }
+
     /// Lets go of the pages `putAway` names, on a device whose core releases
     /// its tabs' pages itself, and announces what that changed. Elsewhere the
     /// platform's own pages follow the change.
-    internal void ReleasePages(TabPagePutAway putAway) {
+    private void ReleasePages(TabPagePutAway putAway) {
         if (!device.Platform.Tabs.ManagesTabPageResidency) return;
         var changes = new ChangeFeed();
         pages.PutAway(putAway, new CoreTurn(this, changes));
@@ -138,6 +156,7 @@ public sealed partial class CrestApp {
             var changes = new ChangeFeed();
             var turn = new CoreTurn(this, changes);
             commit(turn);
+            pages.OpenShown(turn);
             pages.Histories?.Follow(turn);
             mediaSessions.Publish(changes.Publish);
             foreach (var change in changes.Published) Announce(change);

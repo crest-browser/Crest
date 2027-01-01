@@ -81,6 +81,8 @@ final class CrestCore {
     let state = CoreState()
     /// The engines this core hosts pages on, which the composition registers.
     @ObservationIgnored private(set) lazy var engines = Engines(core: self)
+    /// Shows the person the questions the core asks, one at a time in each window.
+    @ObservationIgnored private(set) lazy var questions = BrowserQuestionLine(core: self)
     /// Where the core keeps its library; nil when it keeps everything in
     /// memory.
     let storageDirectory: URL?
@@ -389,6 +391,11 @@ final class CrestCore {
         }
     }
 
+    /// Starts showing the questions the core asks the person in its windows.
+    func showQuestions() {
+        _ = questions
+    }
+
     /// Shows `host` each question the core asks the person and closes each
     /// one that no longer waits, in order, once its batch is applied. The
     /// registration lasts as long as `host`.
@@ -460,6 +467,7 @@ final class CrestCore {
         tell(batch.take(OfferedWindowAdopted.self))
         tell(batch.take(TransientPageIconFound.self))
         tell(batch.take(TransientPageClosed.self))
+        tell(batch.take(TransientWindowClosed.self))
         tell(batch.take(PlatformActionRequested.self))
         if let appearance = batch.deviceAppearance { tell([appearance]) }
         if !changes.isEmpty { tell([changes]) }

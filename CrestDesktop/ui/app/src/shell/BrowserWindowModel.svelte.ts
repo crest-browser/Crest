@@ -197,26 +197,6 @@ export class BrowserWindowModel implements CardHost {
         return this.source.session;
     }
 
-    /** Tabs whose pages their cards have asked to open. */
-    public get opening(): CardHost["opening"] {
-        return this.projection.opening;
-    }
-
-    /** Whether a newly entered Space is opening its Start Page. */
-    public get entering(): CardHost["entering"] {
-        return this.projection.enteringSpace;
-    }
-
-    /** Whether a tab is taking a Peek’s page. */
-    public get adopting(): CardHost["adopting"] {
-        return this.windowPeek.adopting;
-    }
-
-    /** The number of completed Space entries. */
-    public get entries(): number {
-        return this.contents.entryCount;
-    }
-
     /** Shortcut labels available to the palette and cards. */
     public get bindings(): readonly ShortcutBinding[] {
         return this.currentBindings ?? BrowserWindowModel.noBindings;

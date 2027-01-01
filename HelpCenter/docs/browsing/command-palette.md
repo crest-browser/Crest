@@ -11,7 +11,7 @@ import HelpVideo from '@site/src/components/HelpVideo';
 
 <HelpVideo id="JpABmoLVZCo" title="Walkthrough: Use the command palette" />
 
-Click the address display or press **Command-L**. On a page, the palette opens with the page's address selected, so what you type replaces it. The same palette can resolve a web address, search query, open tab, saved page, history entry, Space, settings page, or Crest command.
+Click the address display or press **Command-L**. On a page, the palette opens with the page's address selected, so what you type replaces it. Press **Command-L** again to select everything in the field, or **Escape** to close it. The same palette can resolve a web address, search query, open tab, saved page, history entry, Space, settings page, or Crest command.
 
 On Mac, if your [layout](../spaces/customize-layout.md) has the address field in a bar along the top or bottom of the window, the palette opens right at the field: its results drop below a field at the top, and rise above one at the bottom. New Tab opens the palette in the middle of the window. To have it open at the field too, choose **View → Layout → Customize Layout…**, click the address field, and set **New Tab Palette** to **At the Field**.
 

@@ -312,6 +312,17 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         return true;
     }
 
+    /// The question about downloads in progress, while a quit waits for it: a
+    /// warning whose default, Keep Browsing, also answers Escape.
+    internal IEnumerable<WaitingQuestion> Asked() {
+        if (QuitPromptId is not { } promptId) yield break;
+        PromptAction Button(PromptLabel title, bool quits) => new(title.Plain(), AccessibilityTitle: null, IsDestructive: false,
+            IsDefault: !quits, AnswersEscape: !quits, new PromptCommitMove(new AnswerQuitWithDownloads(promptId, quits)));
+        yield return new(promptId, PageId: null, WindowId: null, new ButtonPrompt(new(
+            PromptLabel.QuitWithDownloadsQuestion.WithCount(downloads.LiveCount), Paragraphs: [],
+            [Button(PromptLabel.KeepBrowsing, quits: false), Button(PromptLabel.Quit, quits: true)], Warns: true)), ComesForward: true);
+    }
+
     /// The person chose to quit and stop the downloads in progress. Each is
     /// stopped on its engine, and the quit goes once none is live, as the
     /// engines report them stopped: an engine handed the quit while one of

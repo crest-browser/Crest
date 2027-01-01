@@ -91,7 +91,7 @@ export class WindowEdges {
                 return isNeeded();
             },
             get showsMenu() {
-                return menuLayer.isOpen || appMenu.isOpen || PointerHold.widgetCard.isHeld;
+                return menuLayer.isOpen || appMenu.isOpen || PointerHold.pieceFlyout.isHeld;
             },
         });
     }

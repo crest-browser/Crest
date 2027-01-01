@@ -61,6 +61,8 @@ import {
     type TransientPageClosed,
     type TransientPageIconFound,
     type TransientPagePromoted,
+    type TransientWindowChanged,
+    type TransientWindowClosed,
     type WebsiteDataRead,
     type WindowChanged,
     type WindowClosed,
@@ -343,6 +345,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.pages.delete(change.pageId);
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
+        this.state.closedTransientWindows.delete(change.pageId);
         this.state.pageIcons.delete(change.pageId);
         this.state.promotedTransientPages.delete(change.pageId);
     }
@@ -364,6 +367,16 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Records a transient page closed by its page or engine. */
     public transientPageClosed(change: TransientPageClosed): void {
         this.state.closedTransientPages.add(change.pageId);
+    }
+
+    /** A Quick Window or Peek opened, which whatever shows it already knows. */
+    public transientWindowChanged(change: TransientWindowChanged): void {
+        this.state.closedTransientWindows.delete(change.window.id);
+    }
+
+    /** Records that the core closed a Quick Window or Peek, and why. */
+    public transientWindowClosed(change: TransientWindowClosed): void {
+        this.state.closedTransientWindows.set(change.id, change.reason);
     }
 
     /** Records a popup adoption or updates it with the frame that took the page. */

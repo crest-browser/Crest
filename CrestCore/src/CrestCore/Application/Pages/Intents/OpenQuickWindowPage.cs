@@ -14,6 +14,7 @@ public sealed record OpenQuickWindowPage(Guid ShellWindowId, Guid WorkspaceId, G
         new OpenPage(ShellWindowId, WorkspaceId, SpaceId, TabId: null,
             WindowId ?? ShellWindowId, TransientPresentation.QuickWindow)
             .Create(pages, turn, ShellWindowId, standalone: WindowId is null);
+        turn.App.TransientWindows.Present(pages.Known(ShellWindowId), ShellWindowId, turn);
     }
 
     #endregion

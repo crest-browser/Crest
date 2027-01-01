@@ -61,7 +61,7 @@ struct MobileBrowserTransientUnlockedContent: View {
         BrowserTransientPageStatus(
             hasPage: model.page != nil || model.departingSnapshot != nil,
             wasReleasedForMemoryPressure:
-                model.pageLease?.wasReleasedForMemoryPressure == true,
+                model.window.lease?.wasReleasedForMemoryPressure == true,
             initialLoadingCoverLabel: showsInitialLoadingSurface
                 ? model.request.overlayVocabulary.loadingTitle : nil
         )
@@ -78,8 +78,8 @@ struct MobileBrowserTransientUnlockedContent: View {
             promote: promote,
             // A Quick Window, which has no link menu either, has no hold.
             promoteInBackground: model.request.isQuickWindow ? nil : { promoteInBackground($0) },
-            restore: model.restorePage,
-            linkMenu: model.linkMenu(openInBackground: { promoteInBackground(model.request.spaceAssignment) })
+            restore: model.window.restorePage,
+            linkMenu: model.linkMenu(openInBackground: { promoteInBackground(model.window.assignment) })
         )
     }
 
@@ -104,7 +104,7 @@ struct MobileBrowserTransientUnlockedContent: View {
             state: presentationState,
             pageStatus: pageStatus,
             browser: model.browser,
-            selectedSpaceID: model.request.spaceID,
+            selectedSpaceID: model.window.assignment.spaceID,
             vocabulary: model.request.overlayVocabulary,
             actions: actions
         ) {
@@ -134,9 +134,6 @@ struct MobileBrowserTransientUnlockedContent: View {
             guard !Task.isCancelled else { return }
             model.finishClosingIntoBackgroundTab()
         }
-        .task(id: model.archiveTimer) {
-            await model.autoArchiveAfterInactivity()
-        }
         .onChange(of: scenePhase) { _, phase in
             model.setActive(phase == .active)
         }
@@ -148,8 +145,8 @@ struct MobileBrowserTransientUnlockedContent: View {
             dismiss()
             return .handled
         }
-        .allowsHitTesting(presentationPhase == .committed && !isCollapsing && !model.wasPromoted)
-        .accessibilityHidden(presentationPhase == .staged || model.wasPromoted)
+        .allowsHitTesting(presentationPhase == .committed && !isCollapsing && !model.window.isKept)
+        .accessibilityHidden(presentationPhase == .staged || model.window.isKept)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(model.request.accessibilityLabel)
         .accessibilityValue(accessibilityValue)

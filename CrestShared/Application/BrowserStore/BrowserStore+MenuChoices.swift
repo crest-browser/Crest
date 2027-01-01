@@ -59,6 +59,7 @@ extension BrowserStore {
         }
         let shown = window
         let origin = selectedSpaceID
+        if command.spaceDirection != nil || command.selects == .space { willLeaveSpace?() }
         let actions = run(PerformCommand(command: command, context: context), in: shownSpace)
         if window != shown { showsAnew() }
         if selectedSpaceID != origin { followSpaceMove(from: origin, direction: command.spaceDirection) }

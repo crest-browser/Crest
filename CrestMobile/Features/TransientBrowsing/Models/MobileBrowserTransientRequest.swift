@@ -1,18 +1,8 @@
 import Foundation
 import SwiftUI
 
-// MARK: - Types
-
-struct MobileBrowserTransientRenderIdentity: Hashable {
-    let requestID: UUID
-    let url: URL
-    let assignment: BrowserSpaceRuntimeAssignment
-    let isQuickWindow: Bool
-}
-
 /// A Peek or a Quick Window the mobile overlay presents. Each request says
-/// how it is shown, and what dismissing it, selecting another Space and
-/// letting its page go do, so the overlay asks the request instead of asking
+/// how it is shown, and what dismissing it and selecting another Space do, so the overlay asks the request instead of asking
 /// which one it is.
 @MainActor
 protocol MobileBrowserTransientRequest: Equatable, Sendable {
@@ -36,8 +26,6 @@ protocol MobileBrowserTransientRequest: Equatable, Sendable {
 
     func motionState(in coordinator: BrowserTransientBrowsingCoordinator) -> BrowserPeekMotionState?
     func isSelected(in browser: BrowserStore) -> Bool
-    func hasSource(in browser: BrowserStore) -> Bool
-    func isPresented(by coordinator: BrowserTransientBrowsingCoordinator) -> Bool
 
     /// What finds the icon of the site the request shows, for the tab it
     /// opened from; nil when it has none.
@@ -46,54 +34,27 @@ protocol MobileBrowserTransientRequest: Equatable, Sendable {
     /// Turns the icon that tab shows back as the card starts to leave.
     func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator)
 
-    /// Takes the request off screen, keeping nothing of its page.
+    /// Takes the request off screen, which closes it in the core.
     func dismiss(from coordinator: BrowserTransientBrowsingCoordinator)
-
-    /// Takes the request off screen when the person closes it or keeps its page.
-    func close(on overlay: MobileBrowserTransientOverlayModel)
 
     /// Closes the card into its background tab once `landingPoint` finds that
     /// tab on screen, normalized against the overlay's surface, or closes it
     /// where the request has no such motion.
     func close(
-        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+        intoLanding landingPoint: @MainActor () -> CGPoint?, in coordinator: BrowserTransientBrowsingCoordinator
     ) async
 
-    /// A lease on a new page for this request in `space`.
+    /// A lease on a new page at `url` in `space` for `window`, which
+    /// `coordinator` shows.
     func makePageLease(
-        for overlay: MobileBrowserTransientOverlayModel,
-        from pages: MobileBrowserPageStore,
-        in space: SpaceModel
+        at url: URL, in space: SpaceModel, from pages: MobileBrowserPageStore, for window: BrowserTransientWindow,
+        shownBy coordinator: BrowserTransientBrowsingCoordinator
     ) -> MobileBrowserTransientPageLease?
 
-    /// Notes that the person kept `page` as a tab in `destinationAssignment`.
-    func rememberKeeping(
-        _ page: MobileBrowserPage,
-        in destinationAssignment: BrowserSpaceRuntimeAssignment,
-        preferences: BrowserTransientBrowsingPreferences
-    )
-
     func selectLockedSpace(_ assignment: BrowserSpaceRuntimeAssignment, on overlay: MobileBrowserTransientOverlayModel)
-
-    /// Lets `lease`'s page go.
-    func release(_ lease: MobileBrowserTransientPageLease, on overlay: MobileBrowserTransientOverlayModel)
-
-    /// Lets the page go when the overlay leaves the screen.
-    func disappear(from overlay: MobileBrowserTransientOverlayModel)
 }
 
 extension MobileBrowserTransientRequest {
-    // MARK: - Variables
-
-    var renderIdentity: MobileBrowserTransientRenderIdentity {
-        MobileBrowserTransientRenderIdentity(
-            requestID: id,
-            url: url,
-            assignment: spaceAssignment,
-            isQuickWindow: isQuickWindow
-        )
-    }
-
     // MARK: - Actions - Identity
 
     /// Whether `other` is this same request.

@@ -107,6 +107,15 @@ extension ApplePlatformActionPerformer {
         if value.copy() { show(.urlCopied) }
     }
 
+    /// Opens a link of a tab's page in Peek over it.
+    func openLinkInPeek(_ value: OpenLinkInPeek) {
+        guard let page = page(value.pageID), let context = page.linkNavigationContext, let url = URL(string: value.url)
+        else { return }
+        page.openPeek(
+            BrowserPeekRequest(
+                url: url, sourceTabID: context.tabID, sourceTitle: context.title, spaceAssignment: context.assignment))
+    }
+
     func copyLinkMarkdown(_ value: CopyLinkMarkdown) {
         if BrowserPageLinkClipboard.copyMarkdown(value.copiedLink) { show(.urlCopied) }
     }
@@ -202,7 +211,6 @@ extension ApplePlatformActionPerformer {
     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }
     func openGettingStarted(_ value: OpenGettingStarted) { neverAsked(value) }
-    func openLinkInPeek(_ value: OpenLinkInPeek) { neverAsked(value) }
     func openWebLink(_ value: OpenWebLink) { neverAsked(value) }
     func performStandardMenuAction(_ value: PerformStandardMenuAction) { neverAsked(value) }
     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }

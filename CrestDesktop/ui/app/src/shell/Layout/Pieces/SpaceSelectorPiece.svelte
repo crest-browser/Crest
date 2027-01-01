@@ -24,20 +24,20 @@
             return pieces;
         },
     });
+    const { flyout } = model;
     const shown = $derived(pieces.space.settings);
     const { title } = LayoutPieceKind.spaceSelector;
 </script>
 
 <button
-    bind:this={model.button}
     bind:clientWidth={model.width}
     type="button"
-    class={["space-selector", model.showsName && "named layout-material", model.anchor && "open"]}
+    class={["space-selector", model.showsName && "named layout-material", flyout.anchor && "open"]}
     aria-label={title}
     {...{ "aria-description": shown.name }}
     aria-haspopup="dialog"
-    aria-expanded={model.anchor !== null}
-    onclick={() => model.toggle()}
+    aria-expanded={flyout.anchor !== null}
+    onclick={(event) => flyout.toggle(event.currentTarget)}
     oncontextmenu={(event) => pieces.openSpaceMenu(pieces.space.id, event)}
     {@attach CommandTooltip.of(() => ({ title }))}
 >
@@ -54,13 +54,21 @@
         <SymbolIcon name="chevron.up.chevron.down" size={11} />
     {/if}
 </button>
-{#if model.anchor}
-    <Popover anchor={model.anchor} label={title} edge="bottom" ignore={model.button} onClose={() => model.close()}>
+{#if flyout.anchor}
+    <Popover
+        anchor={flyout.anchor}
+        label={title}
+        edge="bottom"
+        ignore={flyout.button}
+        initialFocus={SpaceSelectorModel.shownRow}
+        onClose={() => flyout.close()}
+    >
         <div
             class="space-selector-list"
             role="listbox"
             aria-label={title}
-            style:min-width="{Math.max(200, model.anchor.width)}px"
+            style:min-width="{Math.max(200, flyout.anchor.width)}px"
+            {@attach flyout.contents()}
             {@attach RovingFocus.options.attach()}
         >
             {#each pieces.projection.spaces as space (space.id)}
@@ -72,7 +80,7 @@
                     tabindex="-1"
                     aria-selected={space.id === pieces.space.id}
                     onclick={() => model.pick(space)}
-                    {@attach space.id === pieces.space.id && ((row) => row.scrollIntoView({ block: "nearest" }))}
+                    {@attach space.id === pieces.space.id && model.reveal()}
                 >
                     <SpaceSymbolArtwork {symbol} branding={look} {paint} {locked} size={18} lockSize={5} />
                     <span class="space-selector-name">{name}</span>

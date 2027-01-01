@@ -39,7 +39,7 @@ struct BrowserQuickWindowToolbar: View {
             // the address field gives up its minimum.
             BrowserPeekDestinationControl(
                 browser: model.browser,
-                selectedSpaceID: model.selectedAssignment.spaceID,
+                selectedSpaceID: model.assignment.spaceID,
                 style: .toolbar,
                 openInSpace: promote
             )
@@ -51,7 +51,7 @@ struct BrowserQuickWindowToolbar: View {
             page: { [model] in model.page },
             commands: { [model, chrome, windows] in model.commands(chrome: chrome, windows: windows) },
             browser: model.browser, windowID: nil,
-            recordActivity: { [model] in model.recordUserActivity() },
+            recordActivity: { [model] in model.window.useWhileActive() },
             showHistory: showHistory
         )
     }

@@ -62,8 +62,6 @@
     class:borderless={model.borderless}
     style:--chrome-accent={model.accent}
     style:--quick-page-inset={model.pageInset}
-    onpointerdown={() => model.recordActivity()}
-    onkeydown={() => model.recordActivity()}
 >
     <SpaceBanner spaces={model.backdropSpaces} spaceId={space?.id ?? ""} paints={session.paints} />
     <header class="quick-bar">
@@ -87,7 +85,7 @@
                 loading={model.loading}
                 progress={model.progress}
                 accent="var(--chrome-accent)"
-                activate={() => model.palette.toggle()}
+                activate={() => model.palette.editLocation()}
             />
         </div>
         <div

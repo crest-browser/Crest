@@ -15,7 +15,7 @@ struct BrowserQuickWindowContent: View {
                     space: space,
                     accessController: spaceAccess,
                     otherSpaces: BrowserTransientSpaceMenuRows(
-                        browser: model.browser, select: { model.selectSpace($0) })
+                        browser: model.browser, select: { model.window.move(to: $0) })
                 )
             } else if model.spaceModel != nil {
                 BrowserQuickWindowUnlockedContent(
@@ -24,16 +24,6 @@ struct BrowserQuickWindowContent: View {
                     dismiss: dismiss,
                     openBrowserWindow: openBrowserWindow
                 )
-            } else {
-                ContentUnavailableView {
-                    Label {
-                        Text("Space Unavailable").font(CrestTypography.displayPage)
-                    } icon: {
-                        Image(systemName: "square.grid.2x2")
-                    }
-                } description: {
-                    Text("This Quick Window cannot reconnect to its original browsing profile.")
-                }
             }
         }
     }

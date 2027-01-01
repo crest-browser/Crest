@@ -34,6 +34,8 @@ struct BrowserCommandPalette: View {
     let fieldFrame: CGRect?
 
     private let makeModel: () -> BrowserCommandPaletteModel
+    /// Hears of the palette's model once the palette is in its window.
+    private let didAppear: (BrowserCommandPaletteModel) -> Void
     @State private var holder = ModelHolder()
 
     init(
@@ -44,6 +46,7 @@ struct BrowserCommandPalette: View {
         commands: BrowserCommandPaletteCommandRegistry? = nil,
         surface: PaletteSurface = .location,
         pageID: UUID? = nil,
+        didAppear: @escaping (BrowserCommandPaletteModel) -> Void = { _ in },
         didCommit: @escaping () -> Void = {},
         animateNavigation: @escaping (() -> Bool) -> Bool = { $0() },
         isSourceAvailable: @escaping (BrowserTabRuntimeAssignment) -> Bool,
@@ -62,6 +65,7 @@ struct BrowserCommandPalette: View {
         self.overlayContentLeadingInset = overlayContentLeadingInset
         self.overlayContentInsets = overlayContentInsets
         self.fieldFrame = fieldFrame
+        self.didAppear = didAppear
         self.makeModel = {
             BrowserCommandPaletteModel(
                 browser: browser,
@@ -95,7 +99,10 @@ struct BrowserCommandPalette: View {
             // The rows with nothing typed list the Space's tabs, which another
             // window or device can close, open or rename while the palette is up.
             .onChange(of: model.space.map(Self.restingTabs)) { _, _ in model.refreshRestingRows() }
-            .onAppear { model.appear() }
+            .onAppear {
+                model.appear()
+                didAppear(model)
+            }
             .onDisappear {
                 if !model.isCompletionSourceAvailable { model.sourceBecameUnavailable() }
                 model.close()

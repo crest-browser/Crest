@@ -131,9 +131,11 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
-            supportsFailureCapture: true),
+            supportsFailureCapture: true,
+            quickWindowCoversBrowser: false),
         honorsShortcutRepeat: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
@@ -203,7 +205,7 @@ public sealed class DevicePlatform {
             handlesExternalApplications: false),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
-            marking: null,
+            marking: PromptLabel.TrustedSource,
             requiresDestinationFilename: false,
             asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
@@ -259,9 +261,11 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: true,
             opensInspectorNetworkPanel: false,
             supportsFullPageCapture: false,
-            supportsFailureCapture: false));
+            supportsFailureCapture: false,
+            quickWindowCoversBrowser: true));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -385,9 +389,11 @@ public sealed class DevicePlatform {
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
             requiresMainFrameForElementPicker: true,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
-            supportsFailureCapture: true),
+            supportsFailureCapture: true,
+            quickWindowCoversBrowser: false),
         verifiesSpaceProtection: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
@@ -746,9 +752,8 @@ public sealed class DevicePlatform {
     /// sign-in it is.
     internal PromptLabel SignInScope(bool secure) => signInScope(secure);
 
-    /// Whose sign-in it is where Crest keeps sign-ins, as the Mac's
-    /// `BrowserDialogPresenter.authenticationMessage` says it: Crest saves one
-    /// only from a secure connection.
+    /// Whose sign-in it is where Crest keeps sign-ins: Crest saves one only
+    /// from a secure connection.
     private static PromptLabel KeptSignInScope(bool secure) => secure ? PromptLabel.SignInKept : PromptLabel.SignInNotKept;
 
     #endregion

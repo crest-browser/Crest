@@ -9,7 +9,7 @@ extension MobileBrowserRootContent {
     var address: String { model.address }
 
     var presentation: MobileBrowserPresentation {
-        MobileBrowserPresentation.fitting(settledRootSize, isPhone: Self.isPhone)
+        settledRootSize.presentation(isPhone: Self.isPhone)
     }
 
     var presentsSplitView: Bool {
@@ -242,15 +242,6 @@ extension MobileBrowserRootContent {
         if surface == .downloads {
             _ = pages.downloadCenter.acknowledgeItems(for: assignment.profileID)
         }
-    }
-
-    /// Asks about a risky download from the page, or from the window.
-    func downloadRiskConfirmation(overPage: Bool) -> MobileDownloadRiskConfirmationModifier {
-        MobileDownloadRiskConfirmationModifier(
-            confirmation: pages.downloadRiskConfirmation,
-            profileIDs: Set(browser.spaceModels.map(\.profileID)),
-            asks: pageCoversWindow == overPage
-        )
     }
 
     var compactTransition: MobileCompactChromeTransition {

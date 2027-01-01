@@ -22,4 +22,18 @@ enum AddressFocusAction {
         }
         window.makeFirstResponder(nil)
     }
+
+    /// Ends editing in a field on a Space's page, such as the Start Page's or
+    /// the Settings search, before the window shows another Space.
+    ///
+    /// A field that ends editing waits for its input method, as a Chinese,
+    /// Japanese or Korean one, and AppKit runs the run loop meanwhile. Left
+    /// until SwiftUI takes the page away, that starts an update inside the
+    /// one already running, which never ends.
+    static func endEditingOnSpacePage(in window: NSWindow?) {
+        guard let window, let editor = window.firstResponder as? NSText, editor.isFieldEditor,
+            sequence(first: editor as NSView, next: \.superview).contains(where: { $0 is any SpacePageView })
+        else { return }
+        window.makeFirstResponder(nil)
+    }
 }

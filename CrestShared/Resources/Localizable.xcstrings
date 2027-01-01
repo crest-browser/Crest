@@ -9963,6 +9963,9 @@
     "Open the update's release notes" : {
 
     },
+    "Open this file only if you trust its source." : {
+
+    },
     "Open this “%@” link in another app?" : {
 
     },
@@ -10544,9 +10547,6 @@
       }
     },
     "Peek size" : {
-
-    },
-    "Peek Unavailable" : {
 
     },
     "Pending uploads" : {
@@ -14164,9 +14164,6 @@
     "Space to search providers" : {
 
     },
-    "Space Unavailable" : {
-
-    },
     "Space: %@" : {
 
     },
@@ -15430,9 +15427,6 @@
     "The Space is no longer available." : {
 
     },
-    "The Space that opened this Peek is no longer available." : {
-
-    },
     "The Space’s open tabs, folders and Split Views." : {
 
     },
@@ -15914,9 +15908,6 @@
 
     },
     "This program isn’t signed by a developer." : {
-
-    },
-    "This Quick Window cannot reconnect to its original browsing profile." : {
 
     },
     "This release is available from the Crest website." : {

@@ -2,17 +2,19 @@ import { tick, untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
 import {
+    CloseTransientWindow,
     DiscardStagedLink,
+    KeepTransientWindow,
     LoadAddress,
     MovePage,
     NativeView,
     OpenPage,
+    OpenTransientWindow,
     type PeekRequested,
-    PromoteTransientPage,
     ReleasePage,
     StageLink,
-    TabPlacement,
     TransientPresentation,
+    TransientWindowClosing,
 } from "@crest/contracts";
 import type { ShellLinkBounds, ShellLinkPull } from "@crest/core-client";
 
@@ -86,8 +88,8 @@ export class WindowPeek implements PeekExit {
         return tabId && spaceId ? (this.peeks.get(this.sourceKey(spaceId, tabId)) ?? null) : null;
     }
 
-    /** Whether a Peek's page is being kept as a tab, so the new tab opens no page of its own until it has. */
-    public readonly adopting = { current: false };
+    /** Whether a Peek's page is being kept as a tab. */
+    private adopting = false;
 
     /** The selected tab's Peek, or the outgoing Peek while it hands off to its tab. */
     public get peek(): Peek | null {
@@ -307,13 +309,13 @@ export class WindowPeek implements PeekExit {
                 return;
             }
         }
-        if (!this.endOpening(key, pageId) || pull?.cancelled || !this.sourceAvailable(spaceId, sourceTabId)) {
+        if (!this.endOpening(key, pageId) || pull?.cancelled) {
             this.release(pageId);
             return;
         }
         const previous = this.peeks.get(key);
         if (previous) this.remove(previous);
-        this.peeks.set(key, {
+        const peek: Peek = {
             pageId,
             sourcePageId,
             sourceTabId,
@@ -322,7 +324,24 @@ export class WindowPeek implements PeekExit {
             source,
             pull,
             icon: new PeekSiteIcon(pageId, sourceTabId, url),
-        });
+        };
+        this.peeks.set(key, peek);
+        const window = {
+            id: pageId,
+            workspaceId,
+            spaceId,
+            presentation: TransientPresentation.peek,
+            windowId,
+            sourceTabId,
+            address: url,
+            pageId,
+        };
+        try {
+            await core.send(OpenTransientWindow({ window }));
+        } catch {
+            this.remove(peek);
+            return;
+        }
         void core.send(LoadAddress({ pageId, url })).catch(() => undefined);
     }
 
@@ -390,18 +409,18 @@ export class WindowPeek implements PeekExit {
         if (releases) this.release(peek.pageId);
     }
 
-    /** A Peek whose page was released or whose source tab left goes at once, even offscreen. */
+    /** A Peek the core closed, or whose Space is locked, goes at once, even offscreen. */
     private closeWhenGone(): void {
         const state = this.session.state;
         const promoting = this.promoting;
         for (const peek of this.peeks.values()) {
             if (peek === promoting) continue;
-            const closed = state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId);
-            const orphaned = !this.sourceAvailable(peek.spaceId, peek.sourceTabId);
-            if (!closed && !orphaned) continue;
+            const reason = state.closedTransientWindows.get(peek.pageId);
+            const isPageGone = reason === TransientWindowClosing.pageClosed || !state.pages.has(peek.pageId);
+            if (!reason && !isPageGone && !this.isLocked(peek.spaceId)) continue;
             untrack(() => {
-                this.remove(peek, !closed);
-                if (closed) this.forgetReadiness(peek.pageId);
+                this.remove(peek, !isPageGone);
+                if (isPageGone) this.forgetReadiness(peek.pageId);
             });
         }
     }
@@ -416,11 +435,11 @@ export class WindowPeek implements PeekExit {
      */
     public async promote(spaceId: string): Promise<void> {
         const current = this.shown;
-        if (!current || this.adopting.current) return;
+        if (!current || this.adopting) return;
         const layer = this.layers.get(current.pageId);
         const interruption = new AbortController();
         this.interruption = interruption;
-        this.adopting.current = true;
+        this.adopting = true;
         this.promoting = current;
         const { core, workspaceId, windowId } = this.session;
         let kept = false;
@@ -428,16 +447,7 @@ export class WindowPeek implements PeekExit {
             await layer?.preparePromotion(interruption.signal);
             if (interruption.signal.aborted || this.shown !== current) return;
             this.interruption = null;
-            await core.send(
-                PromoteTransientPage({
-                    workspaceId,
-                    windowId,
-                    pageId: current.pageId,
-                    spaceId,
-                    placement: TabPlacement.current,
-                    shows: true,
-                }),
-            );
+            await core.send(KeepTransientWindow({ id: current.pageId, windowId, spaceId, shows: true }));
             const outcome = core.state.promotedTransientPages.get(current.pageId);
             if (!outcome) return;
             kept = true;
@@ -462,21 +472,19 @@ export class WindowPeek implements PeekExit {
                         return false;
                     },
                 );
-            this.adopting.current = false;
-            this.contents.entered();
+            this.adopting = false;
             await layer?.completePromotion(outcome.tabId, current.pageId, adopted, flight);
         } catch {
             // A refused promotion leaves the Peek as it was.
         } finally {
             this.interruption = null;
             this.promoting = null;
-            this.adopting.current = false;
+            this.adopting = false;
             if (kept) {
                 this.forgetReadiness(current.pageId);
                 requestAnimationFrame(() => ShownPage.focus());
             } else {
                 layer?.resetPromotion();
-                this.contents.entered();
             }
         }
     }
@@ -487,7 +495,9 @@ export class WindowPeek implements PeekExit {
 
     private release(pageId: string): void {
         this.forgetReadiness(pageId);
-        void this.session.core.send(ReleasePage({ pageId, keepsState: false })).catch(() => undefined);
+        const { core } = this.session;
+        void core.send(CloseTransientWindow({ id: pageId })).catch(() => undefined);
+        void core.send(ReleasePage({ pageId, keepsState: false })).catch(() => undefined);
     }
 
     private forgetReadiness(pageId: string): void {
@@ -500,13 +510,9 @@ export class WindowPeek implements PeekExit {
         void this.session.core.send(DiscardStagedLink({ sourcePageId, stagedLinkId })).catch(() => undefined);
     }
 
-    private sourceAvailable(spaceId: string, tabId: string): boolean {
+    private isLocked(spaceId: string): boolean {
         const space = this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
-        return (
-            !!space &&
-            !SpaceAccess.shared.isLocked(this.session.core, space) &&
-            space.tabs.some((tab) => tab.id === tabId)
-        );
+        return !!space && SpaceAccess.shared.isLocked(this.session.core, space);
     }
 
     private sourceKey(spaceId: string, tabId: string): string {

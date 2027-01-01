@@ -34,6 +34,11 @@ internal sealed class PageRules {
     /// Whether an element picker opened from a context menu can reach only the main frame.
     internal bool RequiresMainFrameForElementPicker { get; }
 
+    /// Whether a page's link menu opens the link in a tab of the Space the
+    /// person picks, as a touch device without Quick Windows does, rather than
+    /// in Peek, a split or another Space's Quick Window.
+    internal bool OpensMenuLinksInTabs { get; }
+
     /// Whether the inspector can open directly on its Network panel.
     internal bool OpensInspectorNetworkPanel { get; }
 
@@ -42,6 +47,11 @@ internal sealed class PageRules {
 
     /// Whether the platform can capture the navigation failure view it draws over the page.
     internal bool SupportsFailureCapture { get; }
+
+    /// Whether a Quick Window covers the browser window it opened from, so it
+    /// and that window's Peeks take each other's place, rather than opening as
+    /// a window of its own.
+    internal bool QuickWindowCoversBrowser { get; }
 
     #endregion
 
@@ -57,9 +67,11 @@ internal sealed class PageRules {
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
         bool requiresMainFrameForElementPicker,
+        bool opensMenuLinksInTabs,
         bool opensInspectorNetworkPanel,
         bool supportsFullPageCapture,
-        bool supportsFailureCapture) {
+        bool supportsFailureCapture,
+        bool quickWindowCoversBrowser) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
@@ -68,9 +80,11 @@ internal sealed class PageRules {
         RequiresReaderFacts = requiresReaderFacts;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
+        OpensMenuLinksInTabs = opensMenuLinksInTabs;
         OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
         SupportsFullPageCapture = supportsFullPageCapture;
         SupportsFailureCapture = supportsFailureCapture;
+        QuickWindowCoversBrowser = quickWindowCoversBrowser;
     }
 
     #endregion

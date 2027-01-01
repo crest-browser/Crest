@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Queries
@@ -33,7 +35,14 @@ public sealed record SiteZoomPreference(string? Host, double? Factor);
 /// tab that owns the page, when it has one, shows the address and the page's
 /// title, and the Space's history holds a visit when the address is one
 /// history keeps. A Quick Window or Peek page has no tab.
-public sealed record NavigationRecorded(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, string Url) : Change;
+public sealed record NavigationRecorded(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, string Url) : Change {
+    #region Actions - Queueing
+
+    /// Keeps a Quick Window in use from archiving itself.
+    internal override void Queued(CrestApp app) => app.TransientWindows.PageMoved(PageId, app.Clock.Now);
+
+    #endregion
+}
 
 /// The core adopted a page its engine opened by itself as the page `PageId`
 /// names, owned by the tab `TabId` it opened in `SpaceId` of the workspace

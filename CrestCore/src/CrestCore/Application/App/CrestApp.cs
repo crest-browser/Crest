@@ -34,6 +34,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     private readonly MediaSessions mediaSessions;
     /// The questions the pages and engines ask the person.
     private readonly Prompts prompts;
+    /// The Quick Windows and Peeks this device shows.
+    private readonly TransientWindows transientWindows;
     /// The extensions of the person's Spaces, and the installs under way.
     private readonly Extensions extensions;
     /// The downloads engines run, in the download ledger.
@@ -70,6 +72,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal Pages Pages => pages;
     internal MediaSessions MediaSessions => mediaSessions;
     internal Prompts Prompts => prompts;
+    internal TransientWindows TransientWindows => transientWindows;
     internal Extensions Extensions => extensions;
     internal EngineDownloads EngineDownloads => engineDownloads;
     internal ClosePreparations ClosePreparations => closePreparations;
@@ -125,6 +128,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         pages = new(device, engines, clock, ids, tabHistories);
         mediaSessions = new(device, pages);
         prompts = new(device, pages);
+        transientWindows = new(device, pages);
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages);
         closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions);
@@ -189,6 +193,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             pages.PruneQuickWindowHandoffs(turn);
             // The tabs a launch loads again, a few at a time.
             pages.Reopening.Continue(turn);
+            // Every card a window shows now has its page.
+            pages.OpenShown(turn);
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(turn);
@@ -204,6 +210,11 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             engineDownloads.Reattach();
             closePreparations.Prune(turn);
             extensions.Prune(turn);
+            // Quick Windows and Peeks follow the archive choice, and go with
+            // the window they cover, their Space or their tab.
+            transientWindows.Follow(turn);
+            transientWindows.FollowWindows(turn);
+            transientWindows.Prune(changes.Publish);
             // Agents let go of the tabs they may no longer use.
             device.PruneAgents(changes);
             // A Space that locked takes its media sessions with it.

@@ -68,6 +68,9 @@ export class SidebarSlotModel {
     /** How far the floating card is inset from the window's edge. */
     public static readonly cardInset = 7;
 
+    /** How long the card waits for a field in it to take the keyboard, in seconds. */
+    private static readonly fieldHold = 0.5;
+
     /** How far the pointer can move beside the card before it retreats. */
     public static readonly retreatMargin = 30;
 
@@ -112,7 +115,8 @@ export class SidebarSlotModel {
 
     private running: SidebarMorph | null = null;
 
-    private spaceHold = $state<ReturnType<typeof setTimeout> | undefined>(undefined);
+    /** Keeps the card out for a while, as after a Space shortcut. */
+    private timedHold = $state<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     private previousRevealWidth: number;
 
@@ -151,9 +155,9 @@ export class SidebarSlotModel {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
-    /** Whether an extension's popup or a widget's card, which opened from the card, keeps it out. */
+    /** Whether a popup or popover that opened from the card keeps it out. */
     private get popupHoldsSidebar(): boolean {
-        return PointerHold.extensionPopup.isHeld || PointerHold.widgetCard.isHeld;
+        return PointerHold.extensionPopup.isHeld || PointerHold.pieceFlyout.isHeld;
     }
 
     /** Whether a gesture or something that opened from the card keeps it out. */
@@ -170,7 +174,7 @@ export class SidebarSlotModel {
         return (
             this.isFloating &&
             !this.morphing &&
-            this.spaceHold === undefined &&
+            this.timedHold === undefined &&
             !this.gestureHoldsSidebar &&
             !((this.popupHoldsSidebar || this.isFieldFocused) && this.isPastCard) &&
             !this.props.menuLayer.isOpen
@@ -220,7 +224,7 @@ export class SidebarSlotModel {
             }
             this.stop();
             clearTimeout(this.reveal);
-            clearTimeout(this.spaceHold);
+            clearTimeout(this.timedHold);
             if (this.props.layout.sidebar.isFloating && this.props.layout.sidebarReserved)
                 this.props.layout.reserveSidebar(false);
         });
@@ -285,11 +289,17 @@ export class SidebarSlotModel {
                 const pressedPage = (): void => {
                     if (this.props.menuLayer.isOpen) this.pointer = null;
                 };
+                // A press that closes a popover of the card's says so by giving the page the keyboard.
+                const pressedPast = (event: FocusEvent): void => {
+                    if (event.target instanceof HTMLEmbedElement && PointerHold.pieceFlyout.isHeld) this.pointer = null;
+                };
                 window.addEventListener("blur", pressedPage, true);
+                document.addEventListener("focusin", pressedPast, true);
                 const stopFrame = transport?.subscribeFrame(lostFocus);
                 if (!transport) window.addEventListener("blur", lostFocus);
                 return () => {
                     window.removeEventListener("blur", pressedPage, true);
+                    document.removeEventListener("focusin", pressedPast, true);
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
                     document.removeEventListener("pointerup", released, true);
@@ -393,7 +403,7 @@ export class SidebarSlotModel {
 
     /** Lets the card retreat unless the pointer or a menu holds it out. */
     public retreat(): void {
-        if (this.morphing || this.spaceHold !== undefined || !this.props.layout.sidebar.isFloating || this.keepsCard())
+        if (this.morphing || this.timedHold !== undefined || !this.props.layout.sidebar.isFloating || this.keepsCard())
             return;
         this.begin(SidebarMorphStep.retreat);
     }
@@ -461,6 +471,22 @@ export class SidebarSlotModel {
         clearTimeout(this.reveal);
         this.reveal = undefined;
         this.begin(SidebarMorphStep.reveal);
+    }
+
+    /** Brings the card out for a field about to take the keyboard, and keeps it there until the field has it. */
+    public revealForField(): void {
+        if (this.docks) return;
+        this.holdOut(SidebarSlotModel.fieldHold);
+        this.revealNow();
+    }
+
+    /** Keeps the card out for `seconds`, then lets it retreat unless something else holds it. */
+    private holdOut(seconds: number): void {
+        clearTimeout(this.timedHold);
+        this.timedHold = setTimeout(() => {
+            this.timedHold = undefined;
+            this.retreat();
+        }, seconds * 1000);
     }
 
     // #endregion
@@ -569,9 +595,9 @@ export class SidebarSlotModel {
     /** Keeps a card under the pointer or returns the sidebar to the dock. */
     public toggle(): void {
         clearTimeout(this.reveal);
-        clearTimeout(this.spaceHold);
+        clearTimeout(this.timedHold);
         this.reveal = undefined;
-        this.spaceHold = undefined;
+        this.timedHold = undefined;
         if (this.docks) this.hide();
         else this.dock();
     }
@@ -579,14 +605,10 @@ export class SidebarSlotModel {
     /** Lets the card show the new Space, renewing the Mac's hold on another shortcut. */
     public revealForSpaceShortcut(): void {
         if (!this.props.appearance.current.revealsSidebarOnSpaceShortcut || this.running?.step.docks) return;
-        if (!this.props.layout.sidebar.isCollapsed && this.spaceHold === undefined) return;
+        if (!this.props.layout.sidebar.isCollapsed && this.timedHold === undefined) return;
         clearTimeout(this.reveal);
         this.reveal = undefined;
-        clearTimeout(this.spaceHold);
-        this.spaceHold = setTimeout(() => {
-            this.spaceHold = undefined;
-            this.retreat();
-        }, tokens.spaceShortcutSidebarHold * 1000);
+        this.holdOut(tokens.spaceShortcutSidebarHold);
         if (this.props.layout.sidebar.isCollapsed) this.begin(SidebarMorphStep.reveal);
     }
 

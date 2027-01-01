@@ -60,6 +60,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         model.selectAddress = { [weak coordinator = coordinator] in
             coordinator?.selectAddress()
         }
+        model.selectForEditing = { [weak coordinator = coordinator] in
+            coordinator?.selectForEditing()
+        }
         return field
     }
 
@@ -311,6 +314,17 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             editor.selectAll(nil)
             editor.scrollRangeToVisible(NSRange(location: 0, length: 0))
             refreshSuffix()
+        }
+
+        /// A field that already edits keeps its session, and text an input
+        /// method is still composing stays as it is.
+        func selectForEditing() {
+            guard let field, field.isEditable, let window = field.window else { return }
+            if field.currentEditor() == nil || window.firstResponder !== field.currentEditor() {
+                guard window.makeFirstResponder(field) else { return }
+            }
+            guard (field.currentEditor() as? NSTextView)?.hasMarkedText() == false else { return }
+            selectAddress()
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
