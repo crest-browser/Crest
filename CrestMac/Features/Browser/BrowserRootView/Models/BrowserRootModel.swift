@@ -181,6 +181,10 @@ extension BrowserRootModel {
         BrowserNoticeCenter.shared.windowDidShow()
         isPreparingBrowser = true
         defer { isPreparingBrowser = false }
+        browser.willLeaveSpace = { [weak self] in
+            guard let self, !browser.showsSpaceManager else { return }
+            AddressFocusAction.endEditingOnSpacePage(in: pages.presentationWindow)
+        }
 
         // Apply the launch choice before yielding to rule-list startup.
         // Once the window accepts input, the user's current selection takes precedence.

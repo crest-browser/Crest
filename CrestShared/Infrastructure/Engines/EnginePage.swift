@@ -21,6 +21,11 @@ final class EnginePage: BrowserFindExecuting {
     private let historyVersion: @MainActor () -> String?
     /// The panels the engine's inspector starts on when asked to.
     private let inspectorPanels: Set<InspectorPanel>
+    /// Whether the engine shows the page's inspector in a window of its own
+    /// now, rather than docked beside the page.
+    private let inspectorStandsApart: @MainActor () -> Bool
+    /// Whether a window of the platform's is that window of the inspector's.
+    private let inspectorOccupies: @MainActor (AnyObject) -> Bool
     /// What waits for the engine: the latest find's count, and each capture
     /// and export by its identity.
     private let findExecutor: (any BrowserFindExecuting)?
@@ -39,10 +44,13 @@ final class EnginePage: BrowserFindExecuting {
 
     /// The direct path to page `id` over `pages`, whose saved history belongs
     /// to `historyFamily` at the version `historyVersion` names, and whose
-    /// inspector starts on `inspectorPanels`.
+    /// inspector starts on `inspectorPanels`, is in a window of its own while
+    /// `inspectorStandsApart` says so, and in the one `inspectorOccupies` knows.
     init(
         id: UUID, pages: any EnginePages, historyFamily: BrowserEngineImplementation.Family,
         historyVersion: @escaping @MainActor () -> String?, inspectorPanels: Set<InspectorPanel>,
+        inspectorStandsApart: @escaping @MainActor () -> Bool = { false },
+        inspectorOccupies: @escaping @MainActor (AnyObject) -> Bool = { _ in false },
         findExecutor: (any BrowserFindExecuting)? = nil
     ) {
         self.id = id
@@ -50,6 +58,8 @@ final class EnginePage: BrowserFindExecuting {
         self.historyFamily = historyFamily
         self.historyVersion = historyVersion
         self.inspectorPanels = inspectorPanels
+        self.inspectorStandsApart = inspectorStandsApart
+        self.inspectorOccupies = inspectorOccupies
         self.findExecutor = findExecutor
         pages.attach(self)
     }
@@ -220,6 +230,18 @@ final class EnginePage: BrowserFindExecuting {
     var isInspected: Bool {
         guard pages.isReady, !closed else { return false }
         return pages.request(PageInspected(pageID: id))
+    }
+
+    /// Whether the page's inspector is open in a window of its own, which
+    /// opening it again brings forward.
+    var isInspectedApart: Bool {
+        isInspected && inspectorStandsApart()
+    }
+
+    /// Whether `window`, one of the platform's, is the window of its own the
+    /// page's inspector is open in.
+    func isInspected(in window: AnyObject) -> Bool {
+        isInspectedApart && inspectorOccupies(window)
     }
 
     /// Whether an inspector opened on `panel` starts there, rather than

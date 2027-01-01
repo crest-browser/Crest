@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import type { Downloads } from "../../Downloads.svelte";
 
 // #region Types
@@ -40,9 +42,8 @@ export class DownloadFilesOnDisk {
         this.source = source;
         $effect(() => this.look());
         $effect(() => {
-            const again = (): void => {
-                this.looks++;
-            };
+            // The focus can come from an effect, as a question's does, which must not follow the count it changes.
+            const again = (): void => untrack(() => void this.looks++);
             addEventListener("focus", again);
             return () => removeEventListener("focus", again);
         });

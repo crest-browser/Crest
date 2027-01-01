@@ -719,7 +719,9 @@ final class BrowserPage: NSObject {
 
     @discardableResult
     func showWebInspector() -> Bool {
-        guard enginePage.isInspected else { return enginePage.openInspector() }
+        // An inspector in a window of its own is behind the window that asked
+        // for it, so asking again brings it forward. Its own window closes it.
+        guard enginePage.isInspected, !enginePage.isInspectedApart else { return enginePage.openInspector() }
         // An inspector the engine refuses to close keeps its panel selected.
         guard enginePage.closeInspector() else { return false }
         developerPanel = nil

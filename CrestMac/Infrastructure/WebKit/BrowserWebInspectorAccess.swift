@@ -61,6 +61,16 @@ enum BrowserWebInspectorAccess {
         inspector(for: inspectorOwner).map { booleanValue(isVisibleSelector, from: $0) } ?? false
     }
 
+    /// The window of its own the web view's inspector is showing in, or nil
+    /// for none or one docked in the web view's window.
+    static func detachedWindow(inspectorOwner: WKWebView) -> NSWindow? {
+        guard let inspector = inspector(for: inspectorOwner), booleanValue(isVisibleSelector, from: inspector),
+            inspector.responds(to: inspectorWebViewSelector),
+            let window = (inspector.perform(inspectorWebViewSelector)?.takeUnretainedValue() as? NSView)?.window
+        else { return nil }
+        return window === inspectorOwner.window ? nil : window
+    }
+
     /// Closes the web view's inspector; false when it has none to close.
     static func close(inspectorOwner: NSObject) -> Bool {
         guard let inspector = inspector(for: inspectorOwner), inspector.responds(to: closeSelector) else {
