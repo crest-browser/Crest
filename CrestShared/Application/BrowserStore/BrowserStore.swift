@@ -30,6 +30,9 @@ final class BrowserStore {
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
+    /// What the window does just before it shows another Space, while nothing
+    /// of the Space it leaves has changed yet.
+    @ObservationIgnored var willLeaveSpace: (@MainActor () -> Void)?
     /// Whether a performer does what the core asks of this window, as every
     /// window a person browses in has one. A preview's store has none, so its
     /// menus do what they can themselves.
@@ -152,6 +155,7 @@ final class BrowserStore {
     /// Space's fallback.
     func selectPresentedSpace(_ id: UUID) {
         guard !isDeleting(id), spaceModel(id) != nil else { return }
+        if id != selectedSpaceID { willLeaveSpace?() }
         guard sendWindowIntent(ShowSpace(windowID: windowID, spaceID: id)) else { return }
         tabMultiSelection.clear()
     }
@@ -161,6 +165,7 @@ final class BrowserStore {
     @discardableResult
     func selectAdjacentSpace(_ direction: AdjacentDirection) -> UUID? {
         let shown = selectedSpaceID
+        willLeaveSpace?()
         guard
             sendWindowIntent(
                 ShowAdjacentSpace(windowID: windowID, direction: direction),
@@ -195,6 +200,7 @@ final class BrowserStore {
     func showRecentTab(_ item: RecentTabItem) -> Bool {
         let shown = shownTab?.id
         let space = selectedSpaceID
+        if item.spaceID != space { willLeaveSpace?() }
         guard
             sendWindowIntent(
                 RevealTab(windowID: windowID, spaceID: item.spaceID, tabID: item.focusedTabID),
@@ -212,6 +218,7 @@ final class BrowserStore {
     @discardableResult
     func activateSessionTab(_ id: UUID, in spaceID: UUID) -> Bool {
         guard !isDeleting(spaceID), spaceModel(spaceID)?.shownTab(id) != nil else { return false }
+        if spaceID != selectedSpaceID { willLeaveSpace?() }
         return sendWindowIntent(ShowTab(windowID: windowID, spaceID: spaceID, tabID: id))
     }
 

@@ -1,0 +1,37 @@
+{
+  "release": {
+    "summary": "This release makes Crest lighter after a restart and quicker with extensions. Crest no longer loads all your tabs again when it opens, which could take a lot of memory. Your tabs stay where they are and load when you select them.",
+    "changed": [
+      "Crest no longer loads all your tabs again when it opens, so it uses much less memory after a restart. To load them all again, turn on Reopen tabs from last time in Settings, General."
+    ],
+    "fixed": [
+      {
+        "text": "Shortcuts such as Command-T no longer lag when you use several extensions, and Crest does less work while pages load.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On macOS 15, the first click on the page while you edit the address now reaches it. A middle click there works too, on every Mac.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On iPad, a bar that a page keeps at its top no longer scrolls out of sight after you resize Crest’s window.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPad, Crest keeps its wide layout as you come back to it, instead of taking a narrow window’s layout for a moment.",
+        "platforms": [
+          "ios"
+        ]
+      }
+    ],
+    "upgrading": [
+      "Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later."
+    ]
+  }
+}
