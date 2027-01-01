@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "chromium-view-page-source",
+    "development": "duplicated-tab-keeps-history",
     "nightly": "detached-inspector-closes-with-command-w"
   }
 }
