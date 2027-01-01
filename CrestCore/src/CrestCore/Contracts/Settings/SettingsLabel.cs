@@ -414,6 +414,10 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel ClearBrowsingDataMessage = new(name: "clearBrowsingDataMessage",
         text: "%@: %@. Other Spaces aren’t affected.");
 
+    /// The group shares the history and profile the person is about to clear.
+    public static readonly SettingsLabel ClearGroupBrowsingDataMessage = new(name: "clearGroupBrowsingDataMessage",
+        text: "%@: %@. This affects every Space in this group.");
+
     /// The button that confirms clearing.
     public static readonly SettingsLabel Clear = new(name: "clear", text: "Clear");
 
@@ -618,7 +622,8 @@ public sealed class SettingsLabel {
         SeparateShortcutsWithCommas, ProviderKind, ProviderName, SearchUrl, SuggestionsUrl, Optional, ProviderColor,
         SearchWordsPlaceholder, RemoveProvider, UnlockSpacesToExport,
         ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked,
-        Auto, Centered, AtTheField, Left, UsableCommandKeys, UsableCommandNumbers, Layout, OpenSpaceManager, CustomizeWindow
+        Auto, Centered, AtTheField, Left, UsableCommandKeys, UsableCommandNumbers, Layout, OpenSpaceManager, CustomizeWindow,
+        ClearGroupBrowsingDataMessage
     ];
 
     #endregion

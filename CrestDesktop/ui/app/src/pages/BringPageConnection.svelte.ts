@@ -1,4 +1,4 @@
-import { type ImportSource, readImportSource, WireWriter, writeImportSource } from "@crest/contracts";
+import { type ImportSource, readImportPageSnapshot, WireWriter, writeImportPageSelection } from "@crest/contracts";
 
 import type { BringSources } from "../setup/SetupImportModel.svelte";
 import { PageConnection } from "./PageConnection";
@@ -7,7 +7,7 @@ import { PageConnection } from "./PageConnection";
 
 interface Source extends ImportSource {
     readonly selected: boolean;
-    readonly detail: string;
+    readonly detail: string | null;
 }
 
 // #endregion
@@ -32,16 +32,17 @@ export class BringPageConnection extends PageConnection implements BringSources 
     public constructor() {
         super();
         this.receive((reader) => {
-            this.working = reader.readBool();
-            this.looked = reader.readBool();
-            this.reading = reader.readBool();
-            this.failure = reader.readString() || null;
-            this.canRetry = reader.readBool();
-            this.sources = reader.readList(() => ({
-                ...readImportSource(reader),
-                title: reader.readString(),
-                selected: reader.readBool(),
-                detail: reader.readString(),
+            const snapshot = readImportPageSnapshot(reader);
+            this.working = snapshot.working;
+            this.looked = snapshot.looked;
+            this.reading = snapshot.reading;
+            this.failure = snapshot.failure;
+            this.canRetry = snapshot.canRetry;
+            this.sources = snapshot.sources.map(({ application, title, selected, detail }) => ({
+                ...application,
+                title,
+                selected,
+                detail,
             }));
         });
     }
@@ -76,8 +77,7 @@ export class BringPageConnection extends PageConnection implements BringSources 
 
     private identity(source: Source): string {
         const writer = new WireWriter();
-        writer.writeInt32(this.sources.indexOf(source));
-        writeImportSource(writer, source);
+        writeImportPageSelection(writer, { index: this.sources.indexOf(source), application: source });
         return this.encode(writer);
     }
 

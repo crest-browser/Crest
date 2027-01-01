@@ -18,6 +18,11 @@ struct WireWriter {
 
     // MARK: - Actions - Structure
 
+    /// Appends an already encoded answer without decoding it in the host.
+    mutating func append(_ answer: [UInt8]) {
+        bytes.append(contentsOf: answer)
+    }
+
     mutating func writeTag(_ tag: Int) {
         writeVarint(UInt64(tag))
     }

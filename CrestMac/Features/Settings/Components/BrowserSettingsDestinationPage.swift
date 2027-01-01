@@ -8,7 +8,6 @@ struct BrowserSettingsDestinationPage: View {
     let cloudSync: BrowserCloudSyncController
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
-    let shortcuts: BrowserShortcutStore
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     /// Shows another destination, for a page that leads to one.
     let select: (BrowserSettingsDestination) -> Void
@@ -49,7 +48,6 @@ struct BrowserSettingsDestinationPage: View {
             passwordLayout: .macOSPage,
             passwordSearchText: $passwordSearchText,
             importFromAnotherBrowser: { _ = try? browser.core.send(OpenSetup(entry: .importBrowser)) },
-            shortcuts: shortcuts,
             requestedSpaceID: requestedSpaceID,
             requestRevision: acceptsExternalRoute ? spaceSettingsPresentation.revision : 0,
             featureFlagsSpace: featureFlagsSpace

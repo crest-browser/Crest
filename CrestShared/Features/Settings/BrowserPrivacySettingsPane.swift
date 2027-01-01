@@ -6,32 +6,19 @@ struct BrowserPrivacySettingsPane: View {
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
     let permissionCenter: BrowserSitePermissionCenter
-    /// The one Space whose privacy the pane shows, with its lock, or nil to
-    /// pick one.
-    var fixedSpaceID: UUID? = nil
 
-    @State private var pickedSpaceID: UUID?
-    private var selectedSpaceID: UUID? { fixedSpaceID ?? pickedSpaceID }
-    private var selectedSpaceBinding: Binding<UUID?> {
-        Binding(get: { selectedSpaceID }, set: { if fixedSpaceID == nil { pickedSpaceID = $0 } })
-    }
+    @State private var selectedSpaceID: UUID?
     @State private var confirmsReset = false
-    /// The sites that keep data in the shown Space, listed once it shows.
-    @State private var websiteData: BrowserWebsiteDataList?
+    @State private var browsingData: BrowserSpaceBrowsingData?
 
     var body: some View {
         BrowserSettingsPane(.privacy) {
-            if fixedSpaceID == nil {
-                BrowserPrivacySpaceSection(
-                    selectedSpaceID: selectedSpaceBinding,
-                    spaces: browser.spaceModels
-                )
-            }
+            BrowserPrivacySpaceSection(selectedSpaceID: $selectedSpaceID, spaces: browser.spaceModels)
 
-            if canRevealSelectedSpaceData, let selectedSpace {
-                spacePage(selectedSpace)
-                    .id(selectedSpace.id)
-            } else if let selectedSpace {
+            if let selectedSpace, let browsingData, browsingData.assignment == selection {
+                spacePage(selectedSpace, data: browsingData)
+                    .id(browsingData.assignment)
+            } else if let selectedSpace, spaceAccess.isLocked(selectedSpace) {
                 BrowserSettingsPrivateSpaceAccessSection(
                     space: selectedSpace,
                     accessController: spaceAccess,
@@ -39,21 +26,10 @@ struct BrowserPrivacySettingsPane: View {
                 )
             }
         }
-        .crestRepairsSpaceSelection(selectedSpaceBinding, in: browser)
-        .task(id: canRevealSelectedSpaceData ? selectedSpace?.profileID : nil) {
-            guard canRevealSelectedSpaceData, let selectedSpace else {
-                websiteData = nil
-                return
-            }
-            let list = BrowserWebsiteDataList(
-                core: browser.core, profileID: selectedSpace.profileID, ephemeral: browser.isPrivateBrowsing)
-            websiteData = list
-            await list.read()
-        }
-        .onChange(of: canRevealSelectedSpaceData) { _, canReveal in
-            if !canReveal {
-                confirmsReset = false
-            }
+        .crestRepairsSpaceSelection($selectedSpaceID, in: browser)
+        .onChange(of: selection, initial: true) {
+            confirmsReset = false
+            browsingData = selection.map { BrowserSpaceBrowsingData(browser: browser, assignment: $0) }
         }
         .confirmationDialog(
             "Reset All",
@@ -71,7 +47,7 @@ struct BrowserPrivacySettingsPane: View {
         }
     }
 
-    private func spacePage(_ space: SpaceModel) -> some View {
+    private func spacePage(_ space: SpaceModel, data: BrowserSpaceBrowsingData) -> some View {
         BrowserSettingsCorePage(
             destination: .privacy, core: browser.core,
             question: SettingsSpaceTabContent(
@@ -84,22 +60,16 @@ struct BrowserPrivacySettingsPane: View {
                 savedSitePermissionsView: BrowserSavedSitePermissionSection(
                     records: records, permissionCenter: permissionCenter, resetAll: { confirmsReset = true }
                 ),
-                websiteDataView: BrowserWebsiteDataSection(
-                    list: websiteData?.profileID == space.profileID ? websiteData : nil,
-                    spaceName: space.settings.name,
-                    isSharedByGroup: space.groupMembers.count > 1
-                ),
-                clearBrowsingDataView: BrowserClearBrowsingDataSection(browser: browser, space: space) {
-                    Task { await websiteData?.read() }
-                }
+                websiteDataView: BrowserWebsiteDataSection(list: data),
+                clearBrowsingDataView: BrowserClearBrowsingDataSection(data: data)
             ),
             wrapsForm: false
         )
     }
 
     private var records: [SitePermissionRecordState] {
-        guard let selectedSpaceID, canRevealSelectedSpaceData else { return [] }
-        return permissionCenter.records(in: selectedSpaceID)
+        guard let selection else { return [] }
+        return permissionCenter.records(in: selection.spaceID)
     }
 
     private var selectedSpace: SpaceModel? {
@@ -107,13 +77,15 @@ struct BrowserPrivacySettingsPane: View {
         return browser.spaceModel(selectedSpaceID)
     }
 
-    private var canRevealSelectedSpaceData: Bool {
-        guard let selectedSpace else { return false }
-        return !spaceAccess.isLocked(selectedSpace)
+    private var selection: BrowserSpaceRuntimeAssignment? {
+        guard let selectedSpace, !spaceAccess.isLocked(selectedSpace), !browser.isDeleting(selectedSpace.id) else {
+            return nil
+        }
+        return BrowserSpaceRuntimeAssignment(space: selectedSpace)
     }
 
     private func resetAll() {
-        guard let selectedSpaceID, canRevealSelectedSpaceData else { return }
-        permissionCenter.reset(spaceID: selectedSpaceID)
+        guard let selection else { return }
+        permissionCenter.reset(spaceID: selection.spaceID)
     }
 }

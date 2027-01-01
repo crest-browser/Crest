@@ -1,4 +1,11 @@
-import { Catalog, SettingsSurface, TextFormat, type WireReader } from "@crest/contracts";
+import {
+    type AboutPageSnapshot,
+    Catalog,
+    readAboutPageSnapshot,
+    SettingsSurface,
+    TextFormat,
+    type WireReader,
+} from "@crest/contracts";
 
 import AppIdentitySurface from "../settings/AppIdentitySurface.svelte";
 import ReleaseNotesSurface from "../settings/ReleaseNotesSurface.svelte";
@@ -8,20 +15,14 @@ import { SettingsControlView } from "../settings/SettingsControlView";
 export class AboutPage {
     // #region Variables
 
-    private readonly version: string;
-    private readonly build: string;
-    private readonly identifier: string;
-    private readonly icon: string;
+    private readonly info: AboutPageSnapshot;
 
     // #endregion
 
     // #region Constructors
 
     public constructor(reader: WireReader) {
-        this.version = reader.readString();
-        this.build = reader.readString();
-        this.identifier = reader.readString();
-        this.icon = reader.readString();
+        this.info = readAboutPageSnapshot(reader);
     }
 
     // #endregion
@@ -32,18 +33,21 @@ export class AboutPage {
         if (surface === SettingsSurface.appIdentity) {
             const format = TextFormat.shared;
             return SettingsControlView.row(AppIdentitySurface, {
-                version: format.format(Catalog.text("Version %@ (%@)"), [this.version, this.build]),
+                version: format.format(Catalog.text("Version %@ (%@)"), [this.info.version, this.info.build]),
                 details: format.format(Catalog.text("%@, build %@, bundle identifier: %@"), [
-                    this.version,
-                    this.build,
-                    this.identifier,
+                    this.info.version,
+                    this.info.build,
+                    this.info.identifier,
                 ]),
-                identifier: this.identifier,
-                icon: this.icon,
+                identifier: this.info.identifier,
+                icon: this.info.icon,
             });
         }
         if (surface === SettingsSurface.releaseNotes) {
-            return SettingsControlView.row(ReleaseNotesSurface, { version: this.version, openCurrent: releaseNotes });
+            return SettingsControlView.row(ReleaseNotesSurface, {
+                version: this.info.version,
+                openCurrent: releaseNotes,
+            });
         }
         return undefined;
     }

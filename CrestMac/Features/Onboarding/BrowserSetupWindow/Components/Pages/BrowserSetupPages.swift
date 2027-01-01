@@ -23,7 +23,7 @@ struct BrowserSetupPages {
 
         func bring() -> Result { page(.bring) }
         func spaces() -> Result { page(.spaces) }
-        func home() -> Result { BrowserSetupHomeSession(core: pages.flow.manualSetup.core) }
+        func home() -> Result { page(.home) }
 
         func yourSpace() -> Result {
             guard let id = state.walk.editedSpaceID else { return nil }

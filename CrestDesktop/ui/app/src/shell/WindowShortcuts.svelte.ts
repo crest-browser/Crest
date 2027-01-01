@@ -13,6 +13,7 @@ import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { InterfaceShortcut } from "./InterfaceShortcut";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
+import { SurfaceFocus } from "./SurfaceFocus";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
@@ -31,19 +32,6 @@ export class WindowShortcuts {
 
     /** The notice that says how to run a command whose keys a page kept. */
     private static readonly pressAgainKey = "press-again";
-
-    /** The input types that take no typing. */
-    private static readonly untypedInputs: ReadonlySet<string> = new Set([
-        "button",
-        "checkbox",
-        "color",
-        "file",
-        "image",
-        "radio",
-        "range",
-        "reset",
-        "submit",
-    ]);
 
     // #endregion
 
@@ -248,7 +236,7 @@ export class WindowShortcuts {
                 shortcut.alt === event.altKey &&
                 !event.metaKey,
         );
-        if (!bound || (bound.yieldsToText && WindowShortcuts.editsText(document.activeElement))) return;
+        if (!bound || (bound.yieldsToText && SurfaceFocus.editsText(document.activeElement))) return;
         event.preventDefault();
         this.ran(bound.command);
     }
@@ -270,12 +258,6 @@ export class WindowShortcuts {
     private keysOf(command: BrowserCommand): ShortcutKeys | null {
         const keys = this.bindings.find((binding) => binding.command === command)?.keys;
         return keys ? new ShortcutKeys(keys) : null;
-    }
-
-    /** Whether `element` takes typing: a text field, a text area or editable content. */
-    public static editsText(element: Element | null): boolean {
-        if (element instanceof HTMLInputElement) return !WindowShortcuts.untypedInputs.has(element.type);
-        return element instanceof HTMLTextAreaElement || (element instanceof HTMLElement && element.isContentEditable);
     }
 
     // #endregion

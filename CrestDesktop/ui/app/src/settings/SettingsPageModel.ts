@@ -1,9 +1,4 @@
-import type {
-    SettingsCommit,
-    SettingsDestination,
-    SettingsPageContentAnswer,
-    SettingsSpaceTab,
-} from "@crest/contracts";
+import type { SettingsDestination, SettingsPageContentAnswer, SettingsSpaceTab } from "@crest/contracts";
 
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
@@ -18,8 +13,7 @@ export interface SettingsPageModel {
     readonly controls: SettingsControlViews;
     readonly surfaces: Pick<SettingsSurfaceViews, "of">;
     readonly menus: MenuLayer;
-    readonly commits: Pick<SettingsCommits, "setNumber">;
-    commit(change: SettingsCommit): void;
+    readonly commits: SettingsCommits;
     open?(destination: SettingsDestination): void;
     openSpace?(spaceId: string, tab: SettingsSpaceTab): void;
 }

@@ -3,11 +3,10 @@
 
     import type { SpaceState } from "@crest/contracts";
 
-    import type { PreparedAnswer } from "../core/PreparedAnswer";
     import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SettingsForm from "./SettingsForm.svelte";
-    import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
+    import type { SettingsNavigation } from "./SettingsNavigation.svelte";
     import { type SettingsPageQuestion, WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
     /**
@@ -22,18 +21,16 @@
         navigation,
         space,
         question,
-        prepared,
     }: {
         session: Session;
         /** The window's menus, which a row's menu of options opens on. */
         menus: CoreMenuPresenter;
         /** The Settings tab's navigation, which a navigation row opens another page on. */
-        navigation: SettingsPageNavigator;
+        navigation: SettingsNavigation;
         /** The Space the page's surfaces draw for: the Space whose tab it is, else the one the Settings tab belongs to. */
         space: SpaceState;
         /** What the core is asked for the page. */
         question: SettingsPageQuestion;
-        prepared: PreparedAnswer<SettingsPageQuestion> | null;
     } = $props();
 
     const page = new WindowSettingsPage(
@@ -42,7 +39,6 @@
         untrack(() => menus),
         untrack(() => navigation),
         () => space,
-        untrack(() => prepared),
     );
 </script>
 

@@ -2,10 +2,7 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// Removing the data the site `Site` keeps in the profile `ProfileId`,
-/// chosen from its row in a Space's privacy settings, as the Mac's
-/// `BrowserWebsiteDataList.remove` removes it: every kind of data that clears
-/// by site.
+/// Removes every category that clears by site for the selected site and profile.
 public sealed record WebsiteDataChoice(Guid ProfileId, bool Ephemeral, string Site) : MenuChoice {
     #region Actions - Choosing
 

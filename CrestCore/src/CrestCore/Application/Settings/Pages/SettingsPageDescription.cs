@@ -9,13 +9,15 @@ internal abstract class SettingsPageDescription {
     #region Variables
 
     private readonly IReadOnlyList<SettingsSectionDescription> sections;
+    internal IReadOnlyList<Type> Refreshes { get; }
 
     #endregion
 
     #region Constructors
 
-    protected SettingsPageDescription(IReadOnlyList<SettingsSectionDescription> sections) {
+    protected SettingsPageDescription(IReadOnlyList<SettingsSectionDescription> sections, params Type[] refreshes) {
         this.sections = sections;
+        Refreshes = refreshes;
     }
 
     #endregion

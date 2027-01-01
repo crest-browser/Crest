@@ -165,14 +165,12 @@ struct BrowserMacWindowKind: Hashable {
         return window
     }
 
-    /// Hosts `content` in `window` and opens it at this kind's size. A hosting
-    /// controller sizes its window to content SwiftUI has not laid out yet,
-    /// which would leave a new window at its minimum size.
+    /// Hosts `content` in `window`. The window controller places it before
+    /// the first layout at the size the window will actually show.
     func host(_ content: some View, in window: NSWindow) {
         let controller = NSHostingController(rootView: content)
         if let sizingOptions { controller.sizingOptions = sizingOptions }
         window.contentViewController = controller
-        window.setContentSize(contentSize)
     }
 }
 

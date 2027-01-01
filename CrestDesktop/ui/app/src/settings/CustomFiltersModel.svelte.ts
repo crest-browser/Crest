@@ -1,4 +1,4 @@
-import { SetCustomFilters, SettingsLabel, ShortcutModifiers } from "@crest/contracts";
+import { SetCustomFilters, SetCustomFiltersStatics, SettingsLabel, ShortcutModifiers } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -83,6 +83,11 @@ export class CustomFiltersModel {
     public async save(): Promise<void> {
         if (this.draft === null) return;
         const text = this.draft;
+        const limit = SetCustomFiltersStatics.maximumTextBytes;
+        if (text.length > limit || (text.length * 3 > limit && new TextEncoder().encode(text).length > limit)) {
+            this.saveError = SettingsLabel.customFiltersTooLarge.text;
+            return;
+        }
         try {
             await this.session.core.send(SetCustomFilters({ text }));
             // Typing while the save was on its way stays a draft of its own.

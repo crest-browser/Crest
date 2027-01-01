@@ -16,12 +16,6 @@ final class BrowserShortcutStore {
 
     private let core: CrestCore
 
-    /// Whether the person changed any shortcut, including one this device does
-    /// not offer.
-    var hasCustomizations: Bool {
-        core.state.shortcutsAreCustomized
-    }
-
     /// Every command this device offers, with its keys and how they behave.
     var bindings: [ShortcutBinding] { core.state.shortcutBindings }
 
@@ -122,40 +116,5 @@ final class BrowserShortcutStore {
     func commands(assignedTo shortcut: BrowserShortcut) -> [BrowserCommand] {
         let keys = shortcut.keys
         return core.state.shortcutBindings.filter { $0.keys == keys }.map(\.command)
-    }
-
-    // MARK: - Actions - Settings
-
-    func settings(_ query: ReadShortcutSettings) -> ShortcutSettingsList? {
-        try? core.query(query)
-    }
-
-    func menuRows(for command: BrowserCommand) -> [MenuRow] {
-        (try? core.query(ShortcutRowMenu(command: command)).rows) ?? []
-    }
-
-    /// Only the menu that made this choice reads its reply.
-    func choose(_ choice: MenuChoice) -> ShortcutRowAnswered? {
-        let context = CommandContext(windowID: nil, layoutDirection: .leftToRight, fromKeys: false)
-        for change in send(ChooseMenuEntry(choice: choice, context: context, surface: nil)) {
-            if let answer = change.menuReplied, answer.windowID == nil,
-                case .shortcutRowAnswered(let row) = answer.reply
-            {
-                return row
-            }
-        }
-        return nil
-    }
-
-    @discardableResult
-    func send(_ intent: some Intent) -> [Change] {
-        do {
-            return try core.send(intent)
-        } catch {
-            Self.log.error(
-                "The core refused \(String(describing: type(of: intent))): \(DiagnosticLog.describe(error))"
-            )
-            return []
-        }
     }
 }

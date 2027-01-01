@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Each group resets only the rows it offers here.
-internal sealed class MoreCustomizationSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class MoreCustomizationSettingsPage() : SettingsPageDescription(Sections,
+    typeof(DeviceAppearanceChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

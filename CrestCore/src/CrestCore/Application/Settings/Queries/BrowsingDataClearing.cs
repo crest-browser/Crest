@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 /// which the platform names so it can say how the clearing went. Refused with
 /// `UnknownWorkspace`, `UnknownSpace`, or `NoBrowsingDataCategory` when no
 /// category is chosen.
-[RefreshedBy(typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceClosed))]
+[RefreshedBy(typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceChanged), typeof(WorkspaceClosed))]
 public sealed record BrowsingDataClearing(Guid WorkspaceId, Guid SpaceId, Guid RequestId, BrowsingDataRange Range,
     IReadOnlyList<BrowsingDataCategory> Categories) : Query<SettingsConfirmedCommit> {
     #region Actions - Answering
@@ -19,13 +19,14 @@ public sealed record BrowsingDataClearing(Guid WorkspaceId, Guid SpaceId, Guid R
         ArgumentNullException.ThrowIfNull(Range);
         var chosen = BrowsingDataCategory.All.Where(Categories.Contains).ToArray();
         if (chosen.Length == 0) throw new Rejected(new NoBrowsingDataCategory());
-        var space = SettingsPageContext.Create(app, WorkspaceId, [], SpaceId).Space;
+        var context = SettingsPageContext.Create(app, WorkspaceId, [], SpaceId);
+        var clearing = ClearSpaceBrowsingData.For(context, RequestId, Range, chosen);
+        var message = clearing.SharesProfile ? SettingsLabel.ClearGroupBrowsingDataMessage : SettingsLabel.ClearBrowsingDataMessage;
         return new SettingsConfirmedCommit(
-            new SettingsLabelNamedText(SettingsLabel.ClearBrowsingDataQuestion, new SettingsLiteralText(space.Settings.Name)),
-            new SettingsLabelTextPairText(SettingsLabel.ClearBrowsingDataMessage, new SettingsBrowsingDataRangeText(Range),
+            new SettingsLabelNamedText(SettingsLabel.ClearBrowsingDataQuestion, new SettingsLiteralText(context.Space.Settings.Name)),
+            new SettingsLabelTextPairText(message, new SettingsBrowsingDataRangeText(Range),
                 new SettingsJoinedText(TextJoinStyle.Conjunction, [.. chosen.Select(category => new SettingsBrowsingDataCategoryText(category))])),
-            new SettingsLabelText(SettingsLabel.Clear), IsDestructive: true,
-            new ClearSpaceBrowsingData(WorkspaceId, SpaceId, RequestId, Range, chosen));
+            new SettingsLabelText(SettingsLabel.Clear), IsDestructive: true, clearing);
     }
 
     #endregion

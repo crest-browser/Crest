@@ -12,7 +12,6 @@ import { FilterListUpdater } from "../FilterListUpdater";
 import type { Session } from "../Session";
 import AppIcon from "../shell/AppIcon.svelte";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ReleasePages } from "../updates/ReleasePages";
 import { AppearanceAccent } from "./AppearanceAccent";
 import AppearanceAccentSurface from "./AppearanceAccentSurface.svelte";
@@ -31,12 +30,10 @@ import { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
 import LookAndFeelPreviewSurface from "./LookAndFeelPreviewSurface.svelte";
 import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
 import ReleaseNotesSurface from "./ReleaseNotesSurface.svelte";
-import { RestoreSearchProvidersQuestion } from "./RestoreSearchProvidersQuestion";
 import { SavedSitePermissions } from "./SavedSitePermissions.svelte";
 import SavedSitePermissionsSurface from "./SavedSitePermissionsSurface.svelte";
 import { SearchProviderList } from "./SearchProviderList.svelte";
 import SearchProvidersSurface from "./SearchProvidersSurface.svelte";
-import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
 import type { SettingsPageModel } from "./SettingsPageModel";
 import ShortcutsSurface from "./Shortcuts/ShortcutsSurface.svelte";
@@ -47,6 +44,7 @@ import { SpaceIconDisplayCards } from "./SpaceIconDisplayCards";
 import SpaceIconDisplaySurface from "./SpaceIconDisplaySurface.svelte";
 import SpaceLockSurface from "./SpaceLockSurface.svelte";
 import { SpaceLockSwitch } from "./SpaceLockSwitch.svelte";
+import { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 import WebsiteDataSurface from "./WebsiteDataSurface.svelte";
 import WindowLayoutSurface from "./WindowLayoutSurface.svelte";
 
@@ -57,7 +55,6 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly page: SettingsPageModel;
     private readonly session: Session;
     private readonly menus: CoreMenuPresenter;
-    private readonly commits: SettingsCommits;
     private readonly spaceOf: () => SpaceState;
     private defaultBrowserCheck?: DefaultBrowserCheck;
     private filterLists?: FilterListsModel;
@@ -69,6 +66,12 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private searchProviderList?: SearchProviderList;
     private lookAndFeel?: LookAndFeelPreview;
     private releasePages?: ReleasePages;
+
+    private get space(): SpaceSettingsCommits {
+        const commits = this.page.commits;
+        if (!(commits instanceof SpaceSettingsCommits)) throw new Error("A Space control needs its Space tab.");
+        return commits;
+    }
 
     private get filters(): FilterListsModel {
         return (this.filterLists ??= new FilterListsModel({
@@ -86,17 +89,10 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     // #region Constructors
 
     /** The surfaces of `page`, whose rows drawn by hand keep its frame and commit through it. */
-    public constructor(
-        page: SettingsPageModel,
-        session: Session,
-        menus: CoreMenuPresenter,
-        commits: SettingsCommits,
-        spaceOf: () => SpaceState,
-    ) {
+    public constructor(page: SettingsPageModel, session: Session, menus: CoreMenuPresenter, spaceOf: () => SpaceState) {
         this.page = page;
         this.session = session;
         this.menus = menus;
-        this.commits = commits;
         this.spaceOf = spaceOf;
     }
 
@@ -174,8 +170,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
                 providerID: () => crypto.randomUUID(),
                 core: this.session.core,
                 searchCatalog: this.session.searchCatalog,
-                askToRestore: (providers) =>
-                    WindowQuestions.of(this.session)?.ask(new RestoreSearchProvidersQuestion(providers)),
+                commits: this.page.commits,
             })),
         });
     }
@@ -212,7 +207,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         return SettingsControlView.unframed(ShortcutsSurface, {
             session: this.session,
             menus: this.menus,
-            commits: this.commits,
+            commits: this.page.commits,
         });
     }
 
@@ -259,13 +254,13 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public downloadLocation(): SettingsControlView {
         return SettingsControlView.row(DownloadLocationSurface, {
-            location: (this.downloadFolder ??= new SpaceDownloadFolder(this.session, this.spaceOf)),
+            location: (this.downloadFolder ??= SpaceDownloadFolder.inWindow(this.space)),
         });
     }
 
     public spaceLock(): SettingsControlView {
         return SettingsControlView.row(SpaceLockSurface, {
-            lock: (this.lock ??= new SpaceLockSwitch(this.session, this.menus, this.spaceOf)),
+            lock: (this.lock ??= new SpaceLockSwitch(this.space, this.menus)),
         });
     }
 
@@ -279,28 +274,26 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     /** The live registry for the Space whose Extensions tab was prepared. */
     public spaceExtensions(): SettingsControlView {
-        return SettingsControlView.unframed(ExtensionsTab, { session: this.session, space: this.spaceOf() });
+        return SettingsControlView.unframed(ExtensionsTab, { owner: this.space, space: this.spaceOf() });
     }
 
     public savedSitePermissions(): SettingsControlView {
         return SettingsControlView.row(SavedSitePermissionsSurface, {
-            permissions: (this.permissions ??= new SavedSitePermissions(this.session, this.menus, this.spaceOf)),
+            permissions: (this.permissions ??= SavedSitePermissions.inWindow(this.space, this.menus)),
         });
     }
 
     public websiteData(): SettingsControlView {
         return SettingsControlView.row(WebsiteDataSurface, {
-            session: this.session,
+            space: this.space,
             menus: this.menus,
-            spaceOf: this.spaceOf,
         });
     }
 
     public clearBrowsingData(): SettingsControlView {
         return SettingsControlView.row(ClearBrowsingDataSurface, {
-            session: this.session,
+            space: this.space,
             layer: this.menus.layer,
-            spaceOf: this.spaceOf,
         });
     }
 

@@ -300,6 +300,45 @@
       "id": "leaner-browser-startup-and-forms",
       "category": "internal",
       "message": "Reduce temporary allocations when preparing content filters and switching Settings pages."
+    },
+    {
+      "id": "shared-desktop-shortcuts-and-space-settings",
+      "category": "improved",
+      "message": "Shortcuts and the Browsing and Privacy tabs for each Space now use the same controls across desktop platforms.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "space-settings-confirmation-ownership",
+      "category": "fixed",
+      "message": "Crest now explains when clearing browsing data affects a group of Spaces and cancels outdated confirmations."
+    },
+    {
+      "id": "custom-filters-full-size-on-mac",
+      "category": "fixed",
+      "message": "Save custom ad blocking rules up to the full 512 KB limit.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "leaner-session-restore-and-page-refresh",
+      "category": "internal",
+      "message": "Avoid repeated work when restoring tabs, reading sync changes and refreshing Settings."
+    },
+    {
+      "id": "refresh-permissions-after-regrouping",
+      "category": "fixed",
+      "message": "Saved site permissions now stay up to date when a Space joins or leaves a group."
+    },
+    {
+      "id": "link-settings-for-the-current-window",
+      "category": "fixed",
+      "message": "Links settings now use the Space shown in the current window.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "localized-settings-confirmations",
+      "category": "fixed",
+      "message": "Space privacy settings now open correctly in Arabic, including confirmations for shorter history retention.",
+      "platforms": ["mac", "windows", "linux"]
     }
   ]
 }

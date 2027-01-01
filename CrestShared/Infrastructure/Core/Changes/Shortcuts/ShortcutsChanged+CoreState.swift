@@ -12,6 +12,6 @@ extension ShortcutsChanged {
 }
 
 extension ShortcutQuestionAsked {
-    /// Only the BrowserShortcutSettingsModel that sent the edit presents it.
+    /// Only the Settings row that sent the edit presents it.
     @MainActor func apply(to state: CoreState) {}
 }

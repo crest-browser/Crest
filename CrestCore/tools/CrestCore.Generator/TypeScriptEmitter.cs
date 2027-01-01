@@ -107,6 +107,7 @@ internal static class TypeScriptEmitter {
         if (usesTextFormat) {
             code.Append("\nconst textFormat = TextFormat.shared;\n");
         }
+        EmitTextFormats(code, schema);
         EmitPluralTables(code, pluralAccessors, resolvedCatalog);
         foreach (var root in schema.Roots) {
             if (root.ResolvesToText) EmitTextRootCodec(code, schema, root);
@@ -343,6 +344,15 @@ internal static class TypeScriptEmitter {
         code.Append("});\n");
         code.Append("/** Whether `change` can alter the answer to `query`; false for standalone queries and true for undeclared app queries. */\n");
         code.Append("export function isQueryRefreshedBy(query: Query, change: Change): boolean {\n");
+        foreach (var query in queries) {
+            if (schema.RefreshScope(query) is not { } scope) continue;
+            code.Append($"    if (query.$kind === \"{query.Name}\") {{\n        switch (change.$kind) {{\n");
+            foreach (var (change, names) in scope.Cases) {
+                var matches = names.Select(name => $"query.{Member(scope.Field)} === {scope.Scope.Name}.{Member(name)}");
+                code.Append($"            case \"{change}\": return {string.Join(" || ", matches)};\n");
+            }
+            code.Append("        }\n    }\n");
+        }
         code.Append("    const changes = Object.hasOwn(queryRefreshedBy, query.$kind) ? queryRefreshedBy[query.$kind] : null;\n");
         code.Append("    return changes === null || Object.hasOwn(changes, change.$kind);\n}\n");
     }
@@ -483,6 +493,22 @@ internal static class TypeScriptEmitter {
 
     #region Actions - Codec
 
+    /// Check the source signature like Swift. A translation may reorder arguments with positional placeholders.
+    private static void EmitTextFormats(StringBuilder code, ContractSchema schema) {
+        foreach (var (set, property) in schema.LocalizedAccessors()
+            .Where(accessor => accessor.Format is LocalizedFormat.Plain or LocalizedFormat.Text or LocalizedFormat.TextPair)
+            .Select(accessor => (accessor.Set, accessor.Property)).Distinct()) {
+            int index = set.Properties.ToList().FindIndex(field => field.Name == property);
+            code.Append($"\nconst {FormatTable(set, property)}: Readonly<Record<number, string>> = {{\n");
+            foreach (var member in set.Members)
+                if (member.Values[index] is LocalizedText { Format: not LocalizedFormat.Plain } text)
+                    code.Append($"    {member.Tag}: \"{text.Format}\",\n");
+            code.Append("};\n");
+        }
+    }
+
+    private static string FormatTable(ContractSet set, string property) => $"{Member(set.Name)}{property}Formats";
+
     /// Emits localized plural forms with the English fallback for
     /// every counted fixed-set source used by this schema's text unions.
     private static void EmitPluralTables(StringBuilder code, IReadOnlyList<LocalizedAccessor> accessors, StringCatalog catalog) {
@@ -560,19 +586,13 @@ internal static class TypeScriptEmitter {
                     break;
                 case PlainSetTextCase { ChecksMember: true } plain: {
                         string prop = Member(plain.Property);
-                        bool nullable = IsPropertyNullable(plain.Set, plain.Property);
+                        string nullGuard = IsPropertyNullable(plain.Set, plain.Property) ? "text === null || " : "";
                         code.Append($"        case {plain.Member.Tag}: {{\n");
                         code.Append($"            const value = read{plain.Set.Name}(reader);\n");
-                        if (nullable) {
-                            code.Append($"            const text = value.{prop};\n");
-                            code.Append($"            if (text === null || text.includes(\"{ContractSchema.CountPlaceholder}\") || text.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
-                            code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
-                            code.Append("            return text;\n        }\n");
-                        } else {
-                            code.Append($"            if (value.{prop}.includes(\"{ContractSchema.CountPlaceholder}\") || value.{prop}.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
-                            code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
-                            code.Append($"            return value.{prop};\n        }}\n");
-                        }
+                        code.Append($"            const text = value.{prop};\n");
+                        code.Append($"            if ({nullGuard}{FormatTable(plain.Set, plain.Property)}[value.tag] !== undefined)\n");
+                        code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
+                        code.Append("            return text;\n        }\n");
                         break;
                     }
                 case PlainSetTextCase { Fallback: { } fallback } plain:
@@ -601,7 +621,7 @@ internal static class TypeScriptEmitter {
                         code.Append($"            const value = read{one.Set.Name}(reader);\n");
                         code.Append($"            const argument = {ReadTypeScriptTextArgument(one.Argument, root)};\n");
                         code.Append($"            const template = value.{prop};\n");
-                        code.Append($"            if ({nullGuard}template.split(\"{ContractSchema.TextPlaceholder}\").length - 1 !== 1 || template.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
+                        code.Append($"            if ({nullGuard}{FormatTable(one.Set, one.Property)}[value.tag] !== \"{LocalizedFormat.Text}\")\n");
                         code.Append($"                throw new Error(`{one.Set.Name} ${{value.name}} does not take a text argument.`);\n");
                         code.Append("            return textFormat.format(template, [argument]);\n        }\n");
                         break;
@@ -614,7 +634,7 @@ internal static class TypeScriptEmitter {
                         code.Append($"            const first = {ReadTypeScriptTextArgument(two.First, root)};\n");
                         code.Append($"            const second = {ReadTypeScriptTextArgument(two.Second, root)};\n");
                         code.Append($"            const template = value.{prop};\n");
-                        code.Append($"            if ({nullGuard}template.split(\"{ContractSchema.TextPlaceholder}\").length - 1 !== 2 || template.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
+                        code.Append($"            if ({nullGuard}{FormatTable(two.Set, two.Property)}[value.tag] !== \"{LocalizedFormat.TextPair}\")\n");
                         code.Append($"                throw new Error(`{two.Set.Name} ${{value.name}} does not take two text arguments.`);\n");
                         code.Append("            return textFormat.format(template, [first, second]);\n        }\n");
                         break;

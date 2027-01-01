@@ -24,11 +24,11 @@ final class BrowserOnboardingFlowTests: XCTestCase {
         let pages = BrowserSetupPages(
             flow: flow, shownSpaceID: Binding(get: { shown }, set: { shown = $0 }), openSpace: { _ in })
         let page = try XCTUnwrap(pages.session(for: XCTUnwrap(flow.state)))
+        page.follow(owner: self) {}
         _ = try page.snapshot()
         func choose(_ source: ImportSource) throws {
             var writer = WireWriter()
-            writer.writeInt(0)
-            source.encode(into: &writer)
+            ImportPageSelection(index: 0, application: source).encode(into: &writer)
             _ = try page.respond(to: .choose, data: Data(writer.bytes))
         }
         XCTAssertThrowsError(try choose(.arc))
@@ -38,6 +38,7 @@ final class BrowserOnboardingFlowTests: XCTestCase {
         XCTAssertEqual(discovery.readApplications, [.chrome])
         try choose(.chrome)
         let review = try XCTUnwrap(pages.session(for: XCTUnwrap(flow.state)))
+        review.follow(owner: self) {}
         let data = try review.snapshot()
         XCTAssertNil(data.range(of: Data("https://example.com".utf8)))
         XCTAssertThrowsError(try choose(.chrome))

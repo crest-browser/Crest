@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Tab behavior, focus, switching and sidebar widgets.
-internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections,
+    typeof(AppPreferencesChanged), typeof(LinkPreferencesChanged), typeof(WorkspaceOpened)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

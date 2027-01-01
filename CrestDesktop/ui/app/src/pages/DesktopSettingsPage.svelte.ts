@@ -2,24 +2,22 @@ import { tick } from "svelte";
 
 import {
     type BrandColor,
-    type Intent,
-    type PaintedLook,
+    type GeneralPageSnapshot,
     type PalettePreferences,
-    readBrandColor,
-    readPaintedLook,
-    readPalettePreferences,
-    readSearchCatalogChanged,
+    readAccentPageSnapshot,
+    readGeneralPageSnapshot,
+    readSearchPageSnapshot,
     readSearchProvider,
     readSettingsDestination,
     readSettingsPageContentAnswer,
-    ResetSearchProviders,
+    readTidyPageSnapshot,
     type SearchCatalogChanged,
     type SearchProvider,
     type SearchProviderPreview,
-    type SettingsCommit,
     SettingsDestination,
     type SettingsPageContentAnswer,
     SettingsSurface,
+    type TidyPageSnapshot,
     WireWriter,
     writeSearchProviderPreview,
     writeSettingsDestination,
@@ -43,6 +41,8 @@ import { AboutPage } from "./AboutPage";
 import { AdBlockingPage } from "./AdBlockingPage.svelte";
 import { DefaultBrowserConnection } from "./DefaultBrowserConnection.svelte";
 import PictureInPicturePreview from "./PictureInPicturePreview.svelte";
+import { ShortcutsPage } from "./ShortcutsPage.svelte";
+import { SpaceSettingsPage } from "./SpaceSettingsPage.svelte";
 import SystemSettingsRow from "./SystemSettingsRow.svelte";
 
 export class DesktopSettingsPage extends DefaultBrowserConnection implements SettingsPageModel {
@@ -50,22 +50,23 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
 
     private about?: AboutPage;
     private blocking?: AdBlockingPage;
-    private pictureRequest = 0;
-    public picture = $state.raw<{ border: number; radius: number; space?: PaintedLook }>();
+    private space?: SpaceSettingsPage;
+    private shortcuts?: ShortcutsPage;
+    public picture = $state.raw<GeneralPageSnapshot>();
     private providers?: SearchProviderList;
     private catalog = $state.raw<SearchCatalogChanged | null>(null);
     private palette = $state.raw<PalettePreferences>();
     private nextID = "";
     private spaceAccent = $state.raw<BrandColor>();
     private accent?: AppearanceAccent;
-    private tidy = $state.raw<{ checked: boolean; enabled: boolean; text: string }>();
+    private tidy = $state.raw<TidyPageSnapshot>();
     public customAccent = $state.raw<BrandColor | null>(null);
     public readonly appearance = this;
     public workspaceId = "";
     public content = $state.raw<SettingsPageContentAnswer | null>(null);
     public readonly menus = new MenuLayer();
     public readonly controls: SettingsControlViews = new SettingsControlViews(this);
-    public readonly commits = new SettingsCommits(this, (change) => this.commitConfirmed(change.intent));
+    public readonly commits = new SettingsCommits(this);
     public readonly surfaces = this;
 
     // #endregion
@@ -79,37 +80,36 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
             const destination = readSettingsDestination(reader);
             if (destination === SettingsDestination.about) this.about = new AboutPage(reader);
             if (destination === SettingsDestination.adBlocking) {
-                this.blocking ??= new AdBlockingPage(
-                    this,
-                    async (writer) => this.reader(await this.post(this.messages.query, this.encode(writer))),
-                    async (writer) => this.reader(await this.post(this.messages.preview, this.encode(writer))),
-                );
+                this.blocking ??= new AdBlockingPage(this);
                 this.blocking.read(reader, id);
+            }
+            if (destination === SettingsDestination.spaces) {
+                this.space ??= new SpaceSettingsPage(this);
+                this.space.read(reader);
+            }
+            if (destination === SettingsDestination.shortcuts) {
+                this.shortcuts ??= new ShortcutsPage(this, top);
+                this.shortcuts.read(reader);
             }
             let revealPicture = false;
             if (destination === SettingsDestination.general) {
-                this.readDefaultBrowser(reader);
-                this.picture = {
-                    border: reader.readDouble(),
-                    radius: reader.readDouble(),
-                    space: reader.readPresence() ? readPaintedLook(reader) : undefined,
-                };
-                const request = reader.readInt32();
-                revealPicture = request > this.pictureRequest;
-                if (revealPicture) this.pictureRequest = request;
+                const picture = readGeneralPageSnapshot(reader);
+                revealPicture = picture.revision > (this.picture?.revision ?? 0);
+                this.status = picture.status;
+                this.picture = picture;
             }
             if (destination === SettingsDestination.search) {
-                this.workspaceId = reader.readGuid();
-                this.palette = readPalettePreferences(reader);
-                this.catalog = readSearchCatalogChanged(reader);
+                const search = readSearchPageSnapshot(reader);
+                this.workspaceId = search.workspaceId;
+                this.palette = search.palette;
+                this.catalog = search.catalog;
             }
             if (destination === SettingsDestination.lookAndFeel) {
-                this.spaceAccent = readBrandColor(reader);
-                this.customAccent = reader.readPresence() ? readBrandColor(reader) : null;
+                const accent = readAccentPageSnapshot(reader);
+                this.spaceAccent = accent.space;
+                this.customAccent = accent.custom;
             }
-            if (destination === SettingsDestination.tabs) {
-                this.tidy = { checked: reader.readBool(), enabled: reader.readBool(), text: reader.readString() };
-            }
+            if (destination === SettingsDestination.tabs) this.tidy = readTidyPageSnapshot(reader);
             const first = !this.content;
             this.content = readSettingsPageContentAnswer(reader);
             if (revealPicture) {
@@ -117,7 +117,7 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
                     document.querySelector("[data-picture-preview]")?.closest("section")?.scrollIntoView(),
                 );
             }
-            if (first && !revealPicture) {
+            if (first && !revealPicture && !this.shortcuts) {
                 void tick().then(() => window.scrollTo(0, top));
             }
         });
@@ -141,6 +141,8 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
 
     public of(surface: SettingsSurface): SettingsControlView {
         const activate = (): void => this.present(surface);
+        if (this.space) return this.space.view(surface);
+        if (this.shortcuts && surface === SettingsSurface.shortcuts) return this.shortcuts.view(this.commits);
         if (this.blocking) return this.blocking.controls.view(surface);
         const about = this.about?.view(surface, activate);
         if (about) return about;
@@ -182,12 +184,20 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
     }
 
     public openSpace(spaceId: string): void {
-        const writer = new WireWriter();
-        writer.writeGuid(spaceId);
-        void this.post(this.messages.open, this.encode(writer));
+        void this.sendID(this.messages.open, spaceId);
     }
 
-    private present(surface: SettingsSurface): void {
+    public menu(writer: WireWriter): void {
+        void this.post(this.messages.menu, this.encode(writer));
+    }
+
+    public requestLock(checked: boolean): void {
+        const writer = new WireWriter();
+        writer.writeBool(checked);
+        void this.post(this.messages.request, this.encode(writer));
+    }
+
+    public present(surface: SettingsSurface): void {
         const writer = new WireWriter();
         writeSettingsSurface(writer, surface);
         void this.post(this.messages.surface, this.encode(writer));
@@ -197,27 +207,10 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
 
     // #region Actions - Edits
 
-    public commit(change: SettingsCommit): void {
-        this.commits.commit(change);
-    }
-
-    public askToRestore(): void {
-        this.commitConfirmed(ResetSearchProviders());
-    }
-
-    private commitConfirmed(intent: Intent): void {
-        // The Mac host presents the confirmation before it sends the edit.
-        void this.send(intent).catch(() => undefined);
-    }
-
     public async query(question: SearchProviderPreview): Promise<SearchProvider> {
         const writer = new WireWriter();
         writeSearchProviderPreview(writer, question);
-        const reply = await this.post(this.messages.preview, this.encode(writer));
-        const reader = this.reader(reply);
-        const preview = readSearchProvider(reader);
-        reader.ensureEnd();
-        return preview;
+        return this.exchange(this.messages.preview, writer, readSearchProvider);
     }
 
     // #endregion

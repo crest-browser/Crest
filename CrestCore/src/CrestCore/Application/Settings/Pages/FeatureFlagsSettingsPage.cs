@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// The default engine supplies the flag editor and determines which performance controls apply.
-internal sealed class FeatureFlagsSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class FeatureFlagsSettingsPage() : SettingsPageDescription(Sections,
+    typeof(PagePreferencesChanged)) {
     #region Static Variables
 
     /// Whether the platform and its default engine expose WebKit's performance settings.

@@ -125,7 +125,9 @@ public sealed class SettingsSurface {
     /// Where a Space's downloads land, the platform's folder panel that
     /// chooses another, the way back to the platform's own folder, and why
     /// the last choice failed.
-    public static readonly SettingsSurface DownloadLocation = new(name: "downloadLocation");
+    public static readonly SettingsSurface DownloadLocation = new(name: "downloadLocation", permits: (context, edit) =>
+        edit is SetSpaceDownloadFolder choice && choice.SpaceId == context.Space.Id
+        && (choice.Folder is null ? context.SpaceDownloads.Folder is not null : context.Platform.Downloads.AcceptsFolderFromSettings));
 
     /// Whether the device owner must authenticate before a Space shows, as
     /// the switch this device names for its own way of asking, and that the
@@ -198,6 +200,7 @@ public sealed class SettingsSurface {
         edit is SetFilterList choice && choice.List.Group == group && context.FilterLists.Lists.Any(state => state.List == choice.List));
 
     internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {
+        if (this == Shortcuts && edit is ResetShortcuts) return ReadShortcutSettings.ResetAll(context.HasCustomShortcuts);
         if (this == SearchProviders && edit is ResetSearchProviders)
             return new SettingsConfirmedCommit(new SettingsLabelText(SettingsLabel.RestoreProvidersQuestion),
                 new SettingsLabelText(SettingsLabel.RestoreProvidersMessage), new SettingsLabelText(SettingsLabel.RestoreDefaults),

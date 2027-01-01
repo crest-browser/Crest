@@ -21,23 +21,19 @@ final class BrowserAdBlockingPage {
     // MARK: - Actions - Reading
 
     func encode(into writer: inout WireWriter) throws {
-        core.state.filterLists.encode(into: &writer)
-        try core.query(sites).encode(into: &writer)
-        writer.writeBool(updating)
+        try FiltersPageSnapshot(
+            lists: core.state.filterLists, sites: core.query(sites), updating: updating
+        ).encode(into: &writer)
     }
 
     func search(_ data: Data) throws -> Data {
-        var reader = WireReader(Array(data))
-        let query = try BlockingSiteSettings(from: &reader)
-        try reader.finish()
+        let query = try WireReader.payload(data, BlockingSiteSettings.init(from:))
         sites = query
         return Data(try core.encodedAnswer(query))
     }
 
     func check(_ data: Data) throws -> Data {
-        var reader = WireReader(Array(data))
-        let query = try CheckCustomFilterList(from: &reader)
-        try reader.finish()
+        let query = try WireReader.payload(data, CheckCustomFilterList.init(from:))
         return Data(try core.encodedAnswer(query))
     }
 

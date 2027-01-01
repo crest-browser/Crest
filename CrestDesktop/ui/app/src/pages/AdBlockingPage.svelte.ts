@@ -4,9 +4,10 @@ import {
     type CheckCustomFilterList,
     type CustomFilterListCheck,
     type FilterLists,
+    PageMessageName,
     readBlockingSiteList,
     readCustomFilterListCheck,
-    readFilterLists,
+    readFiltersPageSnapshot,
     type WireReader,
     WireWriter,
     writeBlockingSiteSettings,
@@ -14,15 +15,13 @@ import {
 } from "@crest/contracts";
 
 import { FilterListsModel, type FilterSettingsSource } from "../settings/FilterListsModel";
-import type { SettingsSender } from "../settings/SettingsIntent";
+import type { PageConnection } from "./PageConnection";
 
 /** The Mac sends the current core answer whenever a list, a site or this document's search changes. */
 export class AdBlockingPage implements FilterSettingsSource {
     // #region Variables
 
-    public readonly core: SettingsSender;
-    private readonly check: (writer: WireWriter) => Promise<WireReader>;
-    private readonly search: (writer: WireWriter) => Promise<WireReader>;
+    public readonly core: PageConnection;
     private lists = $state.raw<FilterLists | null>(null);
     public current = $state.raw<BlockingSiteList | null>(null);
     private nextID = "";
@@ -34,14 +33,8 @@ export class AdBlockingPage implements FilterSettingsSource {
 
     // #region Constructors
 
-    public constructor(
-        core: SettingsSender,
-        check: (writer: WireWriter) => Promise<WireReader>,
-        search: (writer: WireWriter) => Promise<WireReader>,
-    ) {
-        this.core = core;
-        this.check = check;
-        this.search = search;
+    public constructor(page: PageConnection) {
+        this.core = page;
     }
 
     // #endregion
@@ -51,9 +44,10 @@ export class AdBlockingPage implements FilterSettingsSource {
     public read(reader: WireReader, id: string): void {
         this.nextID = id;
         this.searchRevision++;
-        this.lists = readFilterLists(reader);
-        this.current = readBlockingSiteList(reader);
-        this.updating = reader.readBool();
+        const snapshot = readFiltersPageSnapshot(reader);
+        this.lists = snapshot.lists;
+        this.current = snapshot.sites;
+        this.updating = snapshot.updating;
     }
 
     public filterLists(): FilterLists | null {
@@ -67,10 +61,7 @@ export class AdBlockingPage implements FilterSettingsSource {
     public async checkList(question: CheckCustomFilterList): Promise<CustomFilterListCheck> {
         const writer = new WireWriter();
         writeCheckCustomFilterList(writer, question);
-        const reader = await this.check(writer);
-        const answer = readCustomFilterListCheck(reader);
-        reader.ensureEnd();
-        return answer;
+        return this.core.exchange(PageMessageName.query, writer, readCustomFilterListCheck);
     }
 
     public sites(question: () => BlockingSiteSettings): this {
@@ -86,9 +77,7 @@ export class AdBlockingPage implements FilterSettingsSource {
         const revision = ++this.searchRevision;
         const writer = new WireWriter();
         writeBlockingSiteSettings(writer, question);
-        const reader = await this.search(writer);
-        const answer = readBlockingSiteList(reader);
-        reader.ensureEnd();
+        const answer = await this.core.exchange(PageMessageName.preview, writer, readBlockingSiteList);
         if (revision === this.searchRevision) this.current = answer;
     }
 

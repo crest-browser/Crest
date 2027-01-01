@@ -9,11 +9,8 @@
     import type { ShortcutsModel } from "./ShortcutsModel.svelte";
 
     /**
-     * Looks for a shortcut by words or by pressing its keys, one field in the
-     * other's place, and puts every one back, as the Mac's
-     * BrowserShortcutSettingsControls. The buttons leave the keyboard where it
-     * is, since a field that waits for keys stops as it goes, and Find by Keys
-     * takes it from what goes.
+     * Search by words or by pressing keys. The buttons leave focus on the
+     * waiting field so that the press itself can end the search.
      */
     let { model }: { model: ShortcutsModel } = $props();
 
@@ -27,23 +24,22 @@
 
 <div class="controls">
     {#if model.findsByKeys}
-        <div class={["settings-search-field", !model.keysFound && "waiting"]}>
+        <div class={["settings-search-field", model.waitingForKeys && "waiting"]}>
             <SymbolIcon name="keyboard" size={14} />
-            <span class="found">
+            <button
+                type="button"
+                class="found"
+                aria-label={SettingsLabel.findByKeys.text}
+                onclick={() => model.resumeKeySearch()}
+                {@attach model.waitingForKeys && ((button) => model.searchKeys.wait(button))}
+                {@attach returnsFocus}
+            >
                 {#if model.keysFound}
                     <KeyCaps caps={model.keysFound} />
                 {:else}
-                    <span
-                        class="prompt"
-                        role="status"
-                        tabindex="-1"
-                        {@attach (prompt) => model.searchKeys.wait(prompt)}
-                        {@attach returnsFocus}
-                    >
-                        {SettingsLabel.pressKeysToFind.text}
-                    </span>
+                    <span role="status">{SettingsLabel.pressKeysToFind.text}</span>
                 {/if}
-            </span>
+            </button>
             <button
                 type="button"
                 class="clear"
@@ -117,6 +113,16 @@
         min-width: 0;
     }
 
+    @container (max-width: 400px) {
+        .controls {
+            flex-wrap: wrap;
+        }
+
+        .controls .settings-search-field {
+            flex-basis: 100%;
+        }
+    }
+
     .waiting {
         outline: 2px solid var(--settings-accent);
     }
@@ -125,13 +131,21 @@
         display: flex;
         flex: 1;
         min-width: 0;
+        padding: 0;
+        overflow: hidden;
+        border: 0;
+        background: transparent;
         color: var(--settings-ink);
+        font: inherit;
     }
 
-    .prompt {
-        overflow: hidden;
+    .waiting .found {
         /* The field's own ring says it waits. */
         outline: none !important;
+    }
+
+    .found > span {
+        overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
         color: var(--settings-secondary);

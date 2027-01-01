@@ -56,6 +56,45 @@ public sealed class SitePermissionStoreTests {
     private static SitePermissionDecision Decided(CrestApp app, Guid space, SitePermission permission, SiteOrigin? origin = null,
         string? detail = null) => app.Query(new SiteDecision(space, origin ?? Conference, permission, detail)).Decision;
 
+    /// Privacy lists the records that answer for each current member, even
+    /// when changing groups left the records themselves untouched.
+    [Fact]
+    public void ChangingGroupsRefreshesTheSavedSitesOfBothGroups() {
+        using var device = new TestDevice(TwoSpaceSession());
+        var (first, second) = (device.Authority.Current.Spaces[0].Id, device.Authority.Current.Spaces[1].Id);
+        var child = Guid.NewGuid();
+        var window = device.Open(first);
+        Dictionary<Guid, SitePermissionsChanged> Apply(Intent intent) =>
+            device.Send(intent).OfType<SitePermissionsChanged>().ToDictionary(change => change.SpaceId);
+
+        var initial = Apply(new DecideSitePermission(first, Conference, SitePermission.Camera, null, SitePermissionDecision.DenyPersistently));
+        var camera = Assert.Single(initial[first].Records);
+        var made = Apply(new AddSubSpace(device.Workspace, window, child, first));
+        Assert.Equal(camera, Assert.Single(made[child].Records));
+        Assert.Empty(made[child].Touched);
+        Assert.DoesNotContain(second, made.Keys);
+        Assert.Empty(Apply(new ReorderSpaces(device.Workspace, [second, first, child])));
+        Assert.Empty(Apply(new SeparateSpace(device.Workspace, child))[child].Records);
+
+        var own = Apply(new DecideSitePermission(child, Conference, SitePermission.Microphone, null, SitePermissionDecision.DenyPersistently));
+        var microphone = Assert.Single(own[child].Records);
+        var joined = Apply(new JoinSpace(device.Workspace, child, first));
+        Assert.Equivalent(new[] { camera, microphone }, joined[first].Records);
+        Assert.Equal(joined[first].Records, joined[child].Records);
+        Assert.Empty(joined[child].Touched);
+
+        var moved = Apply(new JoinSpace(device.Workspace, child, second));
+        Assert.Equal(camera, Assert.Single(moved[first].Records));
+        Assert.Equal(microphone, Assert.Single(moved[second].Records));
+        Assert.Equal(microphone, Assert.Single(moved[child].Records));
+
+        Apply(new DecideSitePermission(child, Conference, SitePermission.Camera, null, SitePermissionDecision.GrantPersistently));
+        Apply(new SeparateSpace(device.Workspace, child));
+        var conflict = Apply(new JoinSpace(device.Workspace, second, first));
+        Assert.Equal(camera, Assert.Single(conflict[first].Records));
+        Assert.True(Assert.Single(conflict[second].Touched).RevokesAuthorization);
+    }
+
     /// An engine is told exactly what the Space chose for each capability it
     /// enforces, and to ask where the Space chose nothing.
     [Fact]

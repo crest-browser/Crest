@@ -1,9 +1,4 @@
-import {
-    type DefaultBrowserDisplay,
-    DefaultBrowserReading,
-    readDefaultBrowserDisplay,
-    type WireReader,
-} from "@crest/contracts";
+import { DefaultBrowserReading, type DefaultBrowserStatusPage } from "@crest/contracts";
 
 import type { DefaultBrowserStatus } from "../settings/DefaultBrowserCheck.svelte";
 import { PageConnection } from "./PageConnection";
@@ -12,23 +7,17 @@ import { PageConnection } from "./PageConnection";
 export class DefaultBrowserConnection extends PageConnection implements DefaultBrowserStatus {
     // #region Variables
 
-    private display = $state.raw<DefaultBrowserDisplay>();
-    public readonly reading = $derived(this.display?.reading ?? DefaultBrowserReading.unchecked);
+    protected status = $state.raw<DefaultBrowserStatusPage>();
+    public readonly reading = $derived(this.status?.display.reading ?? DefaultBrowserReading.unchecked);
     public readonly tone = $derived(this.reading.tone?.name ?? "quiet");
-    public readonly request = $derived(this.display?.request ?? null);
-    public detail = $state<string | null>(null);
-    public isChecking = $state(true);
+    public readonly request = $derived(this.status?.display.request ?? null);
+    public readonly detail = $derived(this.status?.detail ?? null);
+    public readonly isChecking = $derived(this.status?.isChecking ?? true);
     public readonly canRequest = $derived(!this.isChecking);
 
     // #endregion
 
     // #region Actions - Default browser
-
-    protected readDefaultBrowser(reader: WireReader): void {
-        this.display = readDefaultBrowserDisplay(reader);
-        this.detail = reader.readString() || null;
-        this.isChecking = reader.readBool();
-    }
 
     public async refresh(): Promise<void> {
         await this.post(this.messages.check);

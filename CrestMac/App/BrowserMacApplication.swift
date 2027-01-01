@@ -328,12 +328,19 @@ final class BrowserMacApplication {
         BrowserSettingsTabContent { [self] runtime in
             BrowserSettingsView(
                 browser: browser.profileSettingsBrowser, window: browser, pages: pages, cloudSync: cloudSync,
-                spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry, shortcuts: shortcuts,
+                spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry,
                 spaceSettingsPresentation: presentation,
                 usesLiveSidebar: !browser.isTemporaryWorkspace,
                 tabState: runtime.model(BrowserSettingsTabState.self) {
                     let state = BrowserSettingsTabState()
-                    state.preparation.start()
+                    let profile = browser.profileSettingsBrowser
+                    if let catalog = profile.core.state.settingsCatalog {
+                        state.takeRequest(
+                            presentation, in: profile, tabAssignment: runtime.assignment, catalog: catalog)
+                    }
+                    if case .destination(let page) = state.navigation.selection, page.usesDesktopFormOnMac {
+                        state.preparation.start()
+                    }
                     return state
                 },
                 tabAssignment: runtime.assignment

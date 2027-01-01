@@ -13,5 +13,10 @@
 </script>
 
 <SettingsRowFrame {row} {page} htmlFor={id}>
-    <Switch {id} checked={control.isOn} disabled={!row.isEnabled} onChange={() => page.commit(control.toggle)} />
+    <Switch
+        {id}
+        checked={control.isOn}
+        disabled={!row.isEnabled}
+        onChange={() => page.commits.commit(control.toggle)}
+    />
 </SettingsRowFrame>

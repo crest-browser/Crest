@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 /// translations. A destination whose page the core describes carries that
 /// page, which `SettingsPageContent` answers. A destination travels as its
 /// index in `All`, so `All` is append-only.
-public sealed class SettingsDestination {
+public sealed class SettingsDestination : IRefreshScope<SettingsDestination> {
     #region Static Variables
 
     public static readonly SettingsDestination General = new(
@@ -85,7 +85,7 @@ public sealed class SettingsDestination {
         color: DesignBrandPalette.Butter,
         placement: SettingsSidebarPlacement.Leading,
         supportedOn: platform => platform.SupportsShortcutCustomization,
-        page: new ShortcutsSettingsPage(), nativeMacEditor: true);
+        page: new ShortcutsSettingsPage());
 
     public static readonly SettingsDestination Spaces = new(
         name: "spaces",
@@ -263,6 +263,8 @@ public sealed class SettingsDestination {
     /// The page the core describes for the destination, or null where the
     /// platform still draws the page itself.
     private readonly SettingsPageDescription? page;
+
+    IReadOnlyList<Type> IRefreshScope<SettingsDestination>.Refreshes => page?.Refreshes ?? [];
 
     /// Whether to prepare a core page before presenting this selection.
     public bool DescribesPage => page is not null;

@@ -81,6 +81,7 @@ public sealed class DevicePlatform {
             asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: true,
+            acceptsFolderFromSettings: false,
             announcesInWindowsOnItsSpace: false),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
@@ -215,6 +216,7 @@ public sealed class DevicePlatform {
             asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: false,
+            acceptsFolderFromSettings: false,
             announcesInWindowsOnItsSpace: false),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: false,
@@ -344,6 +346,7 @@ public sealed class DevicePlatform {
             asksAcrossSpaces: true,
             requiresOwningWindowToCancelWhenPrompted: true,
             asksWhereToSave: true,
+            acceptsFolderFromSettings: true,
             announcesInWindowsOnItsSpace: true),
         extensionReviews: new ExtensionReviewRules(
             keepsEnded: true,

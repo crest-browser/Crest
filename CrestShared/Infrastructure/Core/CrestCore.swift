@@ -190,10 +190,29 @@ final class CrestCore {
     /// `state`. An intent that does not apply to the current state returns none.
     @discardableResult
     func send(_ intent: some Intent) throws(Rejection) -> [Change] {
+        try dispatch(intent, reply: nil)
+    }
+
+    /// A bundled page may read one concrete reply with its generated decoder.
+    /// All changes still reach the host's observers, including that reply.
+    func encodedReply(to intent: some Intent, matching: @escaping (Change) -> Bool) throws(Rejection) -> Data {
+        var answer = Data()
+        _ = try dispatch(intent) { change, bytes in
+            guard matching(change) else { return }
+            var reader = WireReader(Array(bytes))
+            _ = try? reader.readTag()
+            answer = Data(reader.bytes.suffix(reader.remaining))
+        }
+        return answer
+    }
+
+    private func dispatch(_ intent: some Intent, reply: ((Change, ArraySlice<UInt8>) -> Void)?) throws(Rejection)
+        -> [Change]
+    {
         var writer = WireWriter()
         intent.encodeIntent(into: &writer)
         var reader = try call(crest_app_dispatch, writer, "send \(type(of: intent))")
-        let changes = Self.decodeChanges(from: &reader, "\(type(of: intent))")
+        let changes = Self.decodeChanges(from: &reader, "\(type(of: intent))", reply: reply)
         apply(changes)
         return changes
     }
@@ -497,14 +516,20 @@ final class CrestCore {
         guard status == CREST_OK else { Self.buildBug(status, "end the main queue's turn") }
     }
 
-    nonisolated private static func decodeChanges(from reader: inout WireReader, _ source: @autoclosure () -> String)
-        -> [Change]
-    {
+    nonisolated private static func decodeChanges(
+        from reader: inout WireReader, _ source: @autoclosure () -> String,
+        reply: ((Change, ArraySlice<UInt8>) -> Void)? = nil
+    ) -> [Change] {
         do {
             let count = try reader.readCount()
             var decoded: [Change] = []
             decoded.reserveCapacity(count)
-            for _ in 0..<count { decoded.append(try Change(from: &reader)) }
+            for _ in 0..<count {
+                let start = reader.remaining
+                let change = try Change(from: &reader)
+                decoded.append(change)
+                reply?(change, reader.bytes.suffix(start).dropLast(reader.remaining))
+            }
             try reader.finish()
             return decoded
         } catch {

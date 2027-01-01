@@ -1,9 +1,4 @@
-import {
-    readSetupSpaceListAnswer,
-    type SetupDraftSpace,
-    type SetupSpaceListAnswer,
-    WireWriter,
-} from "@crest/contracts";
+import { readSetupSpaceListAnswer, type SetupDraftSpace, type SetupSpaceListAnswer } from "@crest/contracts";
 
 import type { SetupSpaceRows } from "../setup/pages/SetupSpacesPageModel.svelte";
 import { PageConnection } from "./PageConnection";
@@ -31,22 +26,17 @@ export class SpacesPageConnection extends PageConnection implements SetupSpaceRo
     // #region Actions - Spaces
 
     public open(space: SetupDraftSpace): void {
-        void this.post(this.messages.open, this.identity(space.spaceId));
+        void this.sendID(this.messages.open, space.spaceId);
     }
 
     public openMenu(event: MouseEvent, space: SetupDraftSpace): void {
         event.preventDefault();
-        void this.post(this.messages.menu, this.identity(space.spaceId));
+        void this.sendID(this.messages.menu, space.spaceId);
     }
 
     public add(fromSpaceId: string | null): void {
-        void this.post(this.messages.add, fromSpaceId ? this.identity(fromSpaceId) : "");
-    }
-
-    private identity(id: string): string {
-        const writer = new WireWriter();
-        writer.writeGuid(id);
-        return this.encode(writer);
+        if (fromSpaceId) void this.sendID(this.messages.add, fromSpaceId);
+        else void this.post(this.messages.add);
     }
 
     // #endregion

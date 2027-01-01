@@ -14,7 +14,11 @@
 </script>
 
 <div class="settings-row" class:ends={control.standsAtEnd} data-testid={row.item.accessibilityIdentifier ?? undefined}>
-    <Button onClick={() => page.commit(control.action)} destructive={control.isDestructive} disabled={!row.isEnabled}>
+    <Button
+        onClick={() => page.commits.commit(control.action)}
+        destructive={control.isDestructive}
+        disabled={!row.isEnabled}
+    >
         {#if control.symbol}<SymbolIcon name={control.symbol} size={13} />{/if}
         {control.title}
     </Button>

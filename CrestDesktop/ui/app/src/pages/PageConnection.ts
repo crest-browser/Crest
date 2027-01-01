@@ -1,38 +1,14 @@
-import { type Intent, readRejection, WireReader, WireWriter, writeIntent } from "@crest/contracts";
+import { type Intent, PageMessageName, readRejection, WireReader, WireWriter, writeIntent } from "@crest/contracts";
 import { CoreRejection, WireBase64 } from "@crest/core-client";
 
 // #region Types
 
-export enum DocumentPage {
-    settings = "settings",
-    home = "home",
-    bring = "bring",
-    review = "review",
-    space = "space",
-    spaces = "spaces",
-}
-
-interface PageMessage {
-    postMessage(payload: [number, string | number]): Promise<string>;
-}
-
 interface PageHost {
     readonly webkit: {
         readonly messageHandlers: {
-            readonly edit: PageMessage;
-            readonly query: PageMessage;
-            readonly open: PageMessage;
-            readonly menu: PageMessage;
-            readonly add: PageMessage;
-            readonly scan: PageMessage;
-            readonly retry: PageMessage;
-            readonly choose: PageMessage;
-            readonly leave: PageMessage;
-            readonly surface: PageMessage;
-            readonly preview: PageMessage;
-            readonly position: PageMessage;
-            readonly check: PageMessage;
-            readonly request: PageMessage;
+            readonly crest: {
+                postMessage(payload: [number, number, string | number]): Promise<string>;
+            };
         };
     };
 }
@@ -43,10 +19,10 @@ interface PageHost {
 export class PageConnection {
     // #region Variables
 
-    private readonly host = window as unknown as PageHost;
+    private readonly channel = (window as unknown as PageHost).webkit.messageHandlers.crest;
     private generation = 0;
     public render!: (payload: string, top: number, id: string, generation: number) => void;
-    protected readonly messages = this.host.webkit.messageHandlers;
+    protected readonly messages = PageMessageName;
 
     public get core(): this {
         return this;
@@ -59,25 +35,40 @@ export class PageConnection {
     protected receive(update: (reader: WireReader, top: number, id: string) => void): void {
         this.render = (payload, top, id, generation) => {
             this.generation = generation;
-            const reader = this.reader(payload);
-            update(reader, top, id);
-            reader.ensureEnd();
+            this.decode(payload, (reader) => update(reader, top, id));
         };
     }
 
-    protected post(message: PageMessage, payload: string | number = ""): Promise<string> {
-        return message.postMessage([this.generation, payload]);
+    protected post(message: PageMessageName, payload: string | number = ""): Promise<string> {
+        return this.channel.postMessage([this.generation, message.tag, payload]);
+    }
+
+    public async exchange<T>(
+        message: PageMessageName,
+        request: WireWriter | Uint8Array,
+        read: (reader: WireReader) => T,
+    ): Promise<T> {
+        return this.decode(await this.post(message, this.encode(request)), read);
+    }
+
+    protected sendID(message: PageMessageName, id: string): Promise<string> {
+        const writer = new WireWriter();
+        writer.writeGuid(id);
+        return this.post(message, this.encode(writer));
     }
 
     public async send(intent: Intent): Promise<void> {
         const writer = new WireWriter();
         writeIntent(writer, intent);
         const refusal = await this.post(this.messages.edit, this.encode(writer));
-        if (refusal) throw new CoreRejection(readRejection(this.reader(refusal)));
+        if (refusal) throw new CoreRejection(this.decode(refusal, readRejection));
     }
 
-    protected reader(payload: string): WireReader {
-        return new WireReader(WireBase64.decode(payload));
+    private decode<T>(payload: string, read: (reader: WireReader) => T): T {
+        const reader = new WireReader(WireBase64.decode(payload));
+        const value = read(reader);
+        reader.ensureEnd();
+        return value;
     }
 
     protected encode(source: WireWriter | Uint8Array): string {

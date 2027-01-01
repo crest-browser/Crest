@@ -15,12 +15,12 @@ import {
 
 import type { Session } from "../../Session";
 import { WindowSettings } from "../../settings/WindowSettings";
+import { WindowSettingsCommits } from "../../settings/WindowSettingsCommits";
 import { WindowClipboard } from "../../WindowClipboard";
 import { WindowNotices } from "../../WindowNotices";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteDataAnswers } from "../SiteDataAnswers";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
-import { SiteControlCommit } from "./SiteControlCommit";
 import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
 
 /** Performs the panel's typed controls while keeping native effects on their accepted document. */
@@ -71,7 +71,7 @@ export class SiteControlPanelActions {
     public async block(reading: SiteBlockingReading, target: SiteControlTarget): Promise<void> {
         const action = new AcceptedSiteAction(this.session.core, target);
         if (!action.isCurrent) return;
-        if (await new SiteControlCommit(this.session).send(reading.switch.toggle)) {
+        if (await new WindowSettingsCommits(this.session).commit(reading.switch.toggle)) {
             await action.request(ReloadPage({ pageId: target.pageId, bypassesCache: false }));
         }
     }

@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Shorter retention deletes older records immediately and requires confirmation. A group shares its Spaces' privacy settings.
-internal sealed class SpacePrivacySettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class SpacePrivacySettingsPage() : SettingsPageDescription(Sections,
+    typeof(EnginesChanged), typeof(SitePermissionsChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
@@ -22,7 +23,7 @@ internal sealed class SpacePrivacySettingsPage() : SettingsPageDescription(Secti
                         ? SettingsLabel.ResetPermissionsMessage
                         : SettingsLabel.ResetGroupPermissionsMessage),
                     new SettingsLabelText(SettingsLabel.ResetAll), IsDestructive: true, new ResetSpacePermissions(context.Space.Id)),
-                isDestructive: true, offered: context => context.SpacePermissions.Count > 0, standsAtEnd: true)
+                isDestructive: true, offered: context => context.HasSpacePermissions, standsAtEnd: true)
         ], offered: context => context.Offers(EngineCapability.Permissions)),
         new(SettingsSection.WebsiteData, [new SurfaceRowDescription(SettingsItem.WebsiteData, SettingsSurface.WebsiteData)]),
         new(SettingsSection.ClearBrowsingData, [new SurfaceRowDescription(SettingsItem.ClearBrowsingData, SettingsSurface.ClearBrowsingData)]),

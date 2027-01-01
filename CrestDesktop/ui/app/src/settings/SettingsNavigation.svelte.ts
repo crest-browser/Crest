@@ -1,6 +1,11 @@
 import { untrack } from "svelte";
 
-import { LookChoices, type SettingsDestination as SettingsPageDestination, SettingsSpaceTab } from "@crest/contracts";
+import {
+    LookChoices,
+    type SettingsDestination as SettingsPageDestination,
+    SettingsSpaceTab,
+    type SpaceState,
+} from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { PreparedAnswer } from "../core/PreparedAnswer";
@@ -10,16 +15,6 @@ import { type SettingsDestination as SettingsSelection, SettingsRequests } from 
 import { type SettingsPageQuestion, WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
 // #region Types
-
-/**
- * Opens another page of Settings inside the tab, as a navigation row
- * (`SettingsDestinationControl`) does, or a tab of a Space's page, as a row
- * of a Space (`SettingsSpaceLinksControl`) does.
- */
-export interface SettingsPageNavigator {
-    showPage(destination: SettingsPageDestination): void;
-    showSpace(spaceId: string, tab: SettingsSpaceTab): void;
-}
 
 /** What a Settings tab keeps of where it is while it stays open: its page, its Space page's tab, its last request. */
 export interface SettingsTabPlace {
@@ -41,7 +36,7 @@ export interface SettingsTabPlace {
  * asked first in the same way, so it too is whole from its first frame. Settings itself shows once its first page is in. The tab takes
  * the requests the window makes of it (`SettingsRequests`).
  */
-export class SettingsNavigation implements SettingsPageNavigator {
+export class SettingsNavigation {
     // #region Variables
 
     private readonly session: Session;
@@ -49,7 +44,8 @@ export class SettingsNavigation implements SettingsPageNavigator {
     private readonly tabId: string;
     private readonly links: LinkPreferencesAdoption;
     private shown: SettingsSelection;
-    private prepared = $state.raw<PreparedAnswer<SettingsPageQuestion> | null>(null);
+    private prepared: PreparedAnswer<SettingsPageQuestion> | null = null;
+    private preparedFor: SpaceState | undefined;
     private preparedChoices = $state.raw<PreparedAnswer<LookChoices> | null>(null);
     private shownTab: SettingsSpaceTab;
     private ready = $state(false);
@@ -59,14 +55,6 @@ export class SettingsNavigation implements SettingsPageNavigator {
     /** What the tab shows. */
     public get selection(): SettingsSelection {
         return this.shown;
-    }
-
-    /**
-     * The answer the core gave for the page shown, or for the tab a Space's
-     * page shows, where the core describes it, which the page starts from.
-     */
-    public get preparedPage(): PreparedAnswer<SettingsPageQuestion> | null {
-        return this.prepared;
     }
 
     /** The core's answer for the look of the Space page shown, asked before its Appearance tab showed, or null. */
@@ -115,6 +103,23 @@ export class SettingsNavigation implements SettingsPageNavigator {
     // #endregion
 
     // #region Actions - Showing
+
+    /** Hand the answer to the first mount only. A relock or reassignment replaces the Space snapshot. */
+    public takePage(question: SettingsPageQuestion): PreparedAnswer<SettingsPageQuestion> | null {
+        const prepared = this.prepared;
+        const owner = this.preparedFor;
+        this.prepared = null;
+        this.preparedFor = undefined;
+        if (!prepared || prepared.isStale || prepared.question.workspaceId !== question.workspaceId) return null;
+        const requested = prepared.question;
+        if ("destination" in question)
+            return "destination" in requested && requested.destination === question.destination ? prepared : null;
+        if (!("tab" in requested) || requested.tab !== question.tab || requested.spaceId !== question.spaceId)
+            return null;
+        return owner && owner === this.session.core.state.space(question.workspaceId, question.spaceId)
+            ? prepared
+            : null;
+    }
 
     /** Shows `selection` on `tab`, once the core has answered for it where it describes what shows. */
     public show(selection: SettingsSelection, tab: SettingsSpaceTab = this.shownTab): void {
@@ -170,10 +175,15 @@ export class SettingsNavigation implements SettingsPageNavigator {
         const question = this.question(selection, tab);
         let prepared: PreparedAnswer<SettingsPageQuestion> | null = null;
         let choices: PreparedAnswer<LookChoices> | null = null;
+        let owner: SpaceState | undefined;
         if (question) {
             await this.links.adopted();
             if (ticket !== this.asked) return;
-            prepared = await WindowSettingsPage.prepare(this.session, question).catch(SettingsNavigation.refusedAsNone);
+            if ("tab" in question) owner = this.session.core.state.space(question.workspaceId, question.spaceId);
+            if ("destination" in question || (owner && !owner.isLocked && !owner.isDeleting))
+                prepared = await WindowSettingsPage.prepare(this.session, question).catch(
+                    SettingsNavigation.refusedAsNone,
+                );
         }
         if ("spaceId" in selection && tab === SettingsSpaceTab.appearance) {
             const space = this.session.core.state.space(this.session.workspaceId, selection.spaceId);
@@ -193,6 +203,7 @@ export class SettingsNavigation implements SettingsPageNavigator {
         this.shown = selection;
         this.shownTab = tab;
         this.prepared = prepared;
+        this.preparedFor = prepared ? owner : undefined;
         this.preparedChoices = choices;
         this.ready = true;
     }

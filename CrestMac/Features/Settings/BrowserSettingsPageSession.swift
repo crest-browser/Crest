@@ -14,6 +14,7 @@ final class BrowserSettingsPageSession: BrowserPageSession {
     private let openWebsite: BrowserOpenWebsiteAction?
     private lazy var system = BrowserDefaultBrowserController()
     private let filters: BrowserAdBlockingPage?
+    private let shortcuts: BrowserShortcutsPage?
     private let peek: (() -> Void)?
 
     var core: CrestCore { browser.core }
@@ -34,6 +35,7 @@ final class BrowserSettingsPageSession: BrowserPageSession {
             systemFeatures: BrowserPageTranslation.canTranslateAutomatically ? [.automaticTranslation] : [],
             windowID: browser.windowID)
         filters = destination == .adBlocking ? BrowserAdBlockingPage(core: browser.core, updater: updater) : nil
+        shortcuts = destination == .shortcuts ? BrowserShortcutsPage(core: browser.core, tab: tab) : nil
         self.tab = tab
         self.select = select
         self.present = present
@@ -50,6 +52,7 @@ final class BrowserSettingsPageSession: BrowserPageSession {
         if question.destination == .general { system.refreshStatus() }
         if question.destination == .tabs || question.destination == .general { observeSystem(refresh) }
         filters?.refresh = refresh
+        if let shortcuts { return shortcuts.follow(owner: owner, refresh: refresh) }
         core.follow(question, owner: owner, refresh: refresh)
     }
 
@@ -84,19 +87,17 @@ final class BrowserSettingsPageSession: BrowserPageSession {
         var writer = WireWriter()
         question.destination.encode(into: &writer)
         try filters?.encode(into: &writer)
+        try shortcuts?.encode(into: &writer)
         switch question.destination {
         case .about:
             BrowserAboutBuildInformation.current.encode(into: &writer)
         case .general:
-            system.encode(into: &writer)
             let frame = BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance
-            writer.writeDouble(frame.borderWidth)
-            writer.writeDouble(frame.cornerRadius)
-            let look = previewSpace?.shown
-            writer.writePresence(look != nil)
-            look?.encode(into: &writer)
             let revision = tab?.requestedSection == .pictureInPicture ? tab?.consumedRouteRevision ?? 0 : 0
-            writer.writeInt(revision)
+            GeneralPageSnapshot(
+                status: system.pageStatus, border: frame.borderWidth, radius: frame.cornerRadius,
+                space: previewSpace?.shown, revision: revision
+            ).encode(into: &writer)
             if revision != 0 {
                 Task { @MainActor [weak tab] in
                     if tab?.consumedRouteRevision == revision { tab?.requestedSection = nil }
@@ -105,36 +106,49 @@ final class BrowserSettingsPageSession: BrowserPageSession {
         case .lookAndFeel:
             let appearance = BrowserDeviceAppearanceStore.shared
             let custom = appearance.tabs.color ?? appearance.address.color
-            (browser.shownSpace?.identity.look.paint.primary ?? SpaceBranding.fallbackColor).encode(into: &writer)
-            writer.writePresence(custom != nil)
-            custom?.encode(into: &writer)
+            AccentPageSnapshot(
+                space: browser.shownSpace?.identity.look.paint.primary ?? SpaceBranding.fallbackColor, custom: custom
+            ).encode(into: &writer)
         case .tabs:
             let tidy = TabTidying.shared
-            writer.writeBool(tidy.isOn)
-            writer.writeBool(tidy.canToggle)
-            writer.writeString(String(localized: tidy.settingsFootnote))
+            TidyPageSnapshot(
+                checked: tidy.isOn, enabled: tidy.canToggle, text: String(localized: tidy.settingsFootnote)
+            ).encode(into: &writer)
         case .search:
             guard let catalog = core.state.searchCatalog else { throw WireError.truncated }
             let preferences = BrowserAppPreferenceStore.shared
-            writer.writeUUID(preferences.workspaceID ?? question.workspaceID)
-            preferences.palette.encode(into: &writer)
-            catalog.encode(into: &writer)
+            SearchPageSnapshot(
+                workspaceID: preferences.workspaceID ?? question.workspaceID, palette: preferences.palette,
+                catalog: catalog
+            ).encode(into: &writer)
         default: break
         }
-        var data = Data(writer.bytes)
-        data.append(contentsOf: try core.encodedAnswer(question))
-        return data
+        return try writer.payload(appending: core.encodedAnswer(question))
     }
 
     // MARK: - Actions - Editing
 
+    func retire() { shortcuts?.retire() }
+
+    func respond(
+        to message: BrowserInternalPage.Message, data: Data, in view: NSView,
+        reply: @escaping @MainActor (Data) -> Void
+    ) throws {
+        if let shortcuts, message == .menu || message == .record || message == .nextKey {
+            try shortcuts.respond(to: message, data: data, in: view, reply: reply)
+        } else {
+            reply(try respond(to: message, data: data))
+        }
+    }
+
     func respond(to message: BrowserInternalPage.Message, data: Data) throws -> Data {
         switch message {
         case .preview where question.destination == .search:
-            var reader = WireReader(Array(data))
-            let preview = try SearchProviderPreview(from: &reader)
-            try reader.finish()
+            let preview = try WireReader.payload(data, SearchProviderPreview.init(from:))
             return Data(try core.encodedAnswer(preview))
+        case .query where shortcuts != nil, .choose:
+            guard let shortcuts else { throw WireError.malformed("Unavailable shortcuts") }
+            return try message == .query ? shortcuts.query(data) : shortcuts.choose(data)
         case .query, .preview:
             guard let filters else { throw WireError.malformed("Unavailable filter query") }
             return try message == .query ? filters.check(data) : filters.search(data)
@@ -147,22 +161,10 @@ final class BrowserSettingsPageSession: BrowserPageSession {
             let link = try core.query(question).spaceLink(in: data)
             openSpace?(link.spaceID, tab: link.tab)
         case .open:
-            var reader = WireReader(Array(data))
-            let destination = try SettingsDestination(from: &reader)
-            try reader.finish()
-            try require { control in
-                if case .settingsDestinationControl(let row) = control { return row.destination == destination }
-                return false
-            }
+            let destination = try core.query(question).destination(in: data)
             select?(destination)
         case .surface:
-            var reader = WireReader(Array(data))
-            let surface = try SettingsSurface(from: &reader)
-            try reader.finish()
-            try require { control in
-                if case .settingsSurfaceControl(let row) = control { return row.surface == surface }
-                return false
-            }
+            let surface = try core.query(question).surface(in: data)
             switch surface {
             case .tabTidying where TabTidying.shared.canToggle: TabTidying.shared.isOn.toggle()
             case .releaseNotes: openWebsite?.openReleaseNotes()
@@ -172,7 +174,8 @@ final class BrowserSettingsPageSession: BrowserPageSession {
         case .edit:
             let edit = SettingsPageEdit(
                 destination: question.destination, workspaceID: question.workspaceID,
-                windowID: browser.windowID, edit: try decode(data), systemFeatures: question.systemFeatures)
+                windowID: browser.windowID, edit: try WireReader.payload(data, CoreCodec.decodeIntent(from:)),
+                systemFeatures: question.systemFeatures)
             switch try core.query(edit).change {
             case .settingsImmediateCommit(let change):
                 if let link = change.intent as? OpenSupportLink {
@@ -193,12 +196,5 @@ final class BrowserSettingsPageSession: BrowserPageSession {
         default: throw WireError.malformed("Unavailable settings action")
         }
         return Data()
-    }
-
-    /// An older snapshot may still be visible when the engine or system stops offering a row.
-    private func require(_ matches: (SettingsControl) -> Bool) throws {
-        let answer = try core.query(question)
-        guard answer.sections.contains(where: { $0.rows.contains { $0.isEnabled && matches($0.control) } })
-        else { throw WireError.malformed("Unavailable settings row") }
     }
 }

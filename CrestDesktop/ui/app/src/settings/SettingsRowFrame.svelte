@@ -29,7 +29,7 @@
     subtitle={row.subtitle ?? undefined}
     {htmlFor}
     testId={row.item.accessibilityIdentifier}
-    onReset={reset ? () => page.commit(reset) : null}
+    onReset={reset ? () => page.commits.commit(reset) : null}
     resetName={reset ? frame.resetName(row) : undefined}
     resetDisabled={!row.isEnabled}
     onContextMenu={(event) => frame.openMenu(row, event)}

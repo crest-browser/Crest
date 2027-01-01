@@ -17,7 +17,7 @@
     class="settings-row settings-link-row"
     data-testid={row.item.accessibilityIdentifier ?? undefined}
     disabled={!row.isEnabled}
-    onclick={() => page.commit(control.open)}
+    onclick={() => page.commits.commit(control.open)}
 >
     <span class="settings-row-text">
         <span class="settings-row-title">{row.title}</span>

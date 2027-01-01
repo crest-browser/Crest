@@ -13,7 +13,7 @@ public sealed record SitePermissionRecordMenu(Guid SpaceId, Guid RecordId) : Que
     internal override MenuAnswer Answer(CrestApp app) {
         var groups = app.Device.PermissionGroups();
         SitePermissionRecordState? record;
-        lock (app.Device.Gate) record = app.Device.PermissionRecords(SpaceId, groups).FirstOrDefault(kept => kept.Id == RecordId);
+        lock (app.Device.Gate) record = app.Device.PermissionRecords(groups(SpaceId)).FirstOrDefault(kept => kept.Id == RecordId);
         if (record is null) return new([]);
         var subject = new SitePermissionMenuSubject(record.SpaceId, record.Origin, record.Permission, record.Detail);
         return new MenuBuilder()

@@ -134,7 +134,7 @@ final class BrowserSidebarReorderState {
             shape == .pinnedTile || lift.section.usesGridOrdering
             ? targetSpace.flatMap(pinnedGeometry(in:)) : nil
         var previewGrid = pinned?.layout
-        if shape == .pinnedTile, previewGrid?.insertionIndex == nil { previewGrid?.insertionIndex = 0 }
+        if shape == .pinnedTile { previewGrid?.openPreviewGap() }
         let pinnedSize =
             pinned.flatMap { previewGrid?.frame(for: .gap, in: $0.frame)?.size }
             ?? BrowserTabDragPreviewLayout.pinnedSize
@@ -260,12 +260,10 @@ final class BrowserSidebarReorderState {
     func pinnedLayout(ids: [BrowserSidebarReorderItemID], in space: BrowserSpaceRuntimeAssignment)
         -> BrowserPinnedTabReorderLayout
     {
-        var result = BrowserPinnedTabReorderLayout(ids: ids)
-        guard let slots = picture.pinSlots[space.spaceID] else { return result }
-        result.liftedIDs = Set(slots.liftedIDs.map(BrowserSidebarReorderItemID.init))
-        if let id = lift?.item.id, result.liftedIDs.contains(id) { result.liftedID = id }
-        result.insertionIndex = slots.insertionIndex
-        return result
+        guard let slots = picture.pinSlots[space.spaceID] else { return BrowserPinnedTabReorderLayout(ids: ids) }
+        return BrowserPinnedTabReorderLayout(
+            ids: ids, liftedIDs: Set(slots.liftedIDs.map(BrowserSidebarReorderItemID.init)),
+            insertionIndex: slots.insertionIndex)
     }
 
     /// `space`'s pinned grid as the lift lays it out, and where it stands,

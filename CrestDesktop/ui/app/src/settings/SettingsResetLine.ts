@@ -33,7 +33,7 @@ export class SettingsResetLine extends MenuLine {
     // #region Actions - Choosing
 
     public perform(): void {
-        this.page.commit(this.reset);
+        this.page.commits.commit(this.reset);
     }
 
     // #endregion

@@ -2,11 +2,11 @@ import Foundation
 
 /// A request to erase what the engines keep for a profile, which the core
 /// answers with a `DataDeleted` naming `requestID`.
-protocol DataDeletionRequest: DataDeletionIntent {
+protocol DataDeletionRequest: TurnIntent {
     var requestID: UUID { get }
 }
 
+extension ClearSpaceBrowsingData: DataDeletionRequest {}
 extension DeleteProfileData: DataDeletionRequest {}
-
 extension DeleteSiteData: DataDeletionRequest {}
 extension DeleteBrowsingData: DataDeletionRequest {}

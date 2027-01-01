@@ -178,7 +178,6 @@
                                 navigation={model.navigation}
                                 space={source.shownSpace}
                                 question={model.question}
-                                prepared={model.navigation.preparedPage}
                             />
                         </div>
                     </div>

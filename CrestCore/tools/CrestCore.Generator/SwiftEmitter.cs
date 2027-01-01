@@ -382,8 +382,17 @@ internal static class SwiftEmitter {
             if (changes.Count == 0) {
                 code.Append("        false\n");
             } else {
-                var cases = changes.Select(change => $".{Naming.SwiftMember(change.Name)}");
-                code.Append($"        switch change {{\n        case {string.Join(", ", cases)}: true\n        default: false\n        }}\n");
+                var scope = schema.RefreshScope(query);
+                code.Append("        switch change {\n");
+                if (scope is not null) {
+                    foreach (var (change, names) in scope.Cases) {
+                        var matches = names.Select(name => $"{Naming.SwiftMember(scope.Field)} == .{Naming.SwiftMember(name)}");
+                        code.Append($"        case .{Naming.SwiftMember(change)}: {string.Join(" || ", matches)}\n");
+                    }
+                }
+                var common = changes.Where(change => scope?.Cases.ContainsKey(change.Name) != true).Select(change => $".{Naming.SwiftMember(change.Name)}").ToList();
+                if (common.Count > 0) code.Append($"        case {string.Join(", ", common)}: true\n");
+                code.Append("        default: false\n        }\n");
             }
             code.Append("    }\n}\n");
         }

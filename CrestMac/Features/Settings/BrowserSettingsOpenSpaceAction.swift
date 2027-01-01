@@ -1,26 +1,5 @@
 import SwiftUI
 
-extension SettingsPageContentAnswer {
-    // MARK: - Actions - Space Links
-
-    /// A document may choose a Space, but only the current core answer can supply the destination tab.
-    func spaceLink(in data: Data) throws -> SettingsSpaceLink {
-        var reader = WireReader(Array(data))
-        let id = try reader.readUUID()
-        try reader.finish()
-        for section in sections {
-            for row in section.rows where row.isEnabled {
-                if case .settingsSpaceLinksControl(let choices) = row.control,
-                    let link = choices.links.first(where: { $0.spaceID == id })
-                {
-                    return link
-                }
-            }
-        }
-        throw WireError.malformed("Unavailable Space link")
-    }
-}
-
 /// Opens one page of a Space's settings from anywhere inside Settings.
 struct BrowserSettingsOpenSpaceAction {
     let open: @MainActor (UUID, BrowserSpaceSettingsTab?, BrowserSettingsSpaceIntent) -> Void

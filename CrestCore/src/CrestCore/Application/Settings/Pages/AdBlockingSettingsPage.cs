@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Resetting a customized level reapplies its built-in list choices.
-internal sealed class AdBlockingSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class AdBlockingSettingsPage() : SettingsPageDescription(Sections,
+    typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceOpened), typeof(WorkspaceChanged)) {
     #region Static Variables
 
     /// Whether blocking is on at all; every row below the level waits while off.

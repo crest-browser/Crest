@@ -1,6 +1,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { InternalPageKind } from "@crest/contracts";
+
     import BringPage from "../setup/pages/BringPage.svelte";
     import HomePage from "../setup/pages/HomePage.svelte";
     import ImportReviewPage from "../setup/pages/ImportReviewPage.svelte";
@@ -9,21 +11,20 @@
     import SpacesPage from "../setup/pages/SpacesPage.svelte";
     import { BringPageConnection } from "./BringPageConnection.svelte";
     import { HomePageConnection } from "./HomePageConnection.svelte";
-    import { DocumentPage } from "./PageConnection";
     import { ReviewPageConnection } from "./ReviewPageConnection.svelte";
     import { SpacePageConnection } from "./SpacePageConnection.svelte";
     import { SpacesPageConnection } from "./SpacesPageConnection.svelte";
     import "../setup/setup.css";
 
-    let { page }: { page: Exclude<DocumentPage, DocumentPage.settings> } = $props();
+    let { page }: { page: InternalPageKind } = $props();
     const sources = {
-        [DocumentPage.bring]: BringPageConnection,
-        [DocumentPage.review]: ReviewPageConnection,
-        [DocumentPage.spaces]: SpacesPageConnection,
-        [DocumentPage.space]: SpacePageConnection,
-        [DocumentPage.home]: HomePageConnection,
+        [InternalPageKind.bring.tag]: BringPageConnection,
+        [InternalPageKind.review.tag]: ReviewPageConnection,
+        [InternalPageKind.spaces.tag]: SpacesPageConnection,
+        [InternalPageKind.space.tag]: SpacePageConnection,
+        [InternalPageKind.home.tag]: HomePageConnection,
     };
-    export const source = untrack(() => new sources[page]());
+    export const source = untrack(() => new sources[page.tag]());
 </script>
 
 <div class="setup-window">

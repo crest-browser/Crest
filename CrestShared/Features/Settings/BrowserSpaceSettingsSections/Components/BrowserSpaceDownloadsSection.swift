@@ -24,7 +24,7 @@ struct BrowserSpaceDownloadsSection: View {
     }
 
     @ViewBuilder
-    var locationRows: some View {
+    private var locationRows: some View {
         LabeledContent("Download location") {
             Text(settings.directoryName)
                 .foregroundStyle(.secondary)

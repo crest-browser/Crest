@@ -19,8 +19,6 @@ struct BrowserSettingsDestinationRouter: View {
     /// Opens the import from another browser on this device, where the shell
     /// offers one.
     var importFromAnotherBrowser: (() -> Void)? = nil
-    /// Absent where the shell has no rebindable command table.
-    var shortcuts: BrowserShortcutStore? = nil
     var requestedSpaceID: UUID? = nil
     var requestRevision = 0
     /// The Space whose engine pages the feature flags pane shows, or nil
@@ -56,18 +54,6 @@ struct BrowserSettingsDestinationRouter: View {
         case .engines:
             #if os(macOS)
                 BrowserEngineSettingsPane(core: browser.core)
-            #endif
-        case .shortcuts:
-            #if os(macOS)
-                shortcuts.map { shortcuts in
-                    BrowserSettingsCoreDestination(
-                        destination: .shortcuts, browser: browser,
-                        surfaces: BrowserSettingsSurfaceViews(
-                            shortcutsView: BrowserShortcutSettingsView(shortcuts: shortcuts)
-                        ),
-                        wrapsForm: false
-                    )
-                }
             #endif
         case .spaces:
             BrowserPlatformSpaceSettingsPane(

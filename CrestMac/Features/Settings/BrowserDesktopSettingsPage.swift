@@ -53,23 +53,17 @@ struct BrowserDesktopSettingsPage: View {
             }
     }
 
-    @ViewBuilder
     private var content: some View {
-        if !liveSidebar && (destination == .lookAndFeel || destination == .moreCustomization) {
-            let space = browser.shownSpace.map(BrowserSpaceAppearance.init(space:))
-            BrowserLookAndFeelPreviewLayout(space: space) { inline in
-                VStack(spacing: 0) {
-                    if inline {
-                        BrowserLookAndFeelPreview(space: space, fillsHeight: true)
-                            .frame(maxHeight: BrowserLookAndFeelPreviewMetrics.inlineCropHeight)
-                            .padding(BrowserSettingsLayout.formMinimumInset)
-                    }
-                    page
-                }
-            }
-        } else {
-            let locked = destination == .links ? browser.lockedRouteDestinationSpaces : []
+        let preview = !liveSidebar && (destination == .lookAndFeel || destination == .moreCustomization)
+        let space = preview ? browser.shownSpace.map(BrowserSpaceAppearance.init(space:)) : nil
+        let locked = destination == .links ? browser.lockedRouteDestinationSpaces : []
+        return BrowserLookAndFeelPreviewLayout(space: space, showsPreview: preview) { inline in
             VStack(spacing: 0) {
+                if inline {
+                    BrowserLookAndFeelPreview(space: space, fillsHeight: true)
+                        .frame(maxHeight: BrowserLookAndFeelPreviewMetrics.inlineCropHeight)
+                        .padding(BrowserSettingsLayout.formMinimumInset)
+                }
                 // Discard the document containing route patterns as soon as a destination locks.
                 page.id(locked.isEmpty)
                 if !locked.isEmpty {

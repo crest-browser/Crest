@@ -3,7 +3,7 @@ import {
     type LookTilesAnswer,
     type Query,
     readLookTilesAnswer,
-    readSpaceCustomization,
+    readSpacePageDraft,
     SetupWalkStep,
     type SpaceCustomization,
     WireWriter,
@@ -31,10 +31,9 @@ export class SpacePageConnection extends PageConnection implements DraftSession 
     public constructor() {
         super();
         this.receive((reader) => {
-            const spaceId = reader.readGuid();
-            this.title = reader.readBool() ? SetupWalkStep.yourSpace.title : null;
-            const customization = readSpaceCustomization(reader);
-            if (reader.readPresence()) this.presentedCatalogs = { looks: { current: readLookTilesAnswer(reader) } };
+            const { spaceId, first, customization, includesTiles } = readSpacePageDraft(reader);
+            this.title = first ? SetupWalkStep.yourSpace.title : null;
+            if (includesTiles) this.presentedCatalogs = { looks: { current: readLookTilesAnswer(reader) } };
             this.setupDraft = { spaces: [{ spaceId, customization }] };
             this.coreVersion++;
             this.spaceId = spaceId;
@@ -57,12 +56,7 @@ export class SpacePageConnection extends PageConnection implements DraftSession 
         const bytes = writer.toBytes();
         return {
             bytes,
-            ask: async () => {
-                const reader = this.reader(await this.post(this.messages.query, this.encode(bytes)));
-                const answer = decode(reader);
-                reader.ensureEnd();
-                return answer;
-            },
+            ask: () => this.exchange(this.messages.query, bytes, decode),
         };
     }
 

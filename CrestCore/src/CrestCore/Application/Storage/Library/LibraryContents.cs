@@ -25,7 +25,7 @@ internal sealed record LibraryContents(LibraryLedger Ledger, int SyncedFieldsVer
         var rows = entries.ToLookup(entry => entry.Kind);
         var receipts = rows[LibraryEntryKind.Receipt].ToDictionary(entry => entry.Key, entry => entry.Data!, StringComparer.Ordinal);
         var copy = rows[LibraryEntryKind.OlderCopy].FirstOrDefault() is { } stamp ? OlderVersionStamp.Decode(stamp.Decode()) : null;
-        var journal = NativeSyncJournal.Read(entries);
+        var journal = NativeSyncJournal.Read(rows);
         if (rows[LibraryEntryKind.Session].FirstOrDefault() is not { } row) {
             // A library with a Space but no session lost a row it cannot do without.
             if (rows[LibraryListKind.Spaces.Kind].Any()) throw new BrowserRuleException(BrowserRule.InvalidSavedState);

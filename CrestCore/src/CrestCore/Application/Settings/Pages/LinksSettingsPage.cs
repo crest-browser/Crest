@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// How external links, Quick Windows, Peek and Space routes open.
-internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections,
+    typeof(DeviceAppearanceChanged), typeof(LinkPreferencesChanged), typeof(SpaceLockChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WindowChanged), typeof(WindowClosed), typeof(WorkspaceChanged)) {
     #region Static Variables
 
     /// The Space a link from another app opens in, as the Space row shows it:

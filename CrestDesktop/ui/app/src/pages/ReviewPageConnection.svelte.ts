@@ -1,8 +1,8 @@
 import {
+    readImportPagePreview,
     readSetupImportListAnswer,
     type SetupImportListAnswer,
     type SetupImportRow,
-    WireWriter,
 } from "@crest/contracts";
 
 import type { ImportRows } from "../setup/SetupImportModel.svelte";
@@ -22,8 +22,9 @@ export class ReviewPageConnection extends PageConnection implements ImportRows {
     public constructor() {
         super();
         this.receive((reader) => {
-            this.title = reader.readString();
-            this.shown = reader.readPresence() ? reader.readGuid() : null;
+            const preview = readImportPagePreview(reader);
+            this.title = preview.title;
+            this.shown = preview.shown;
             this.list = readSetupImportListAnswer(reader);
         });
     }
@@ -37,9 +38,7 @@ export class ReviewPageConnection extends PageConnection implements ImportRows {
     }
 
     public async show(row: SetupImportRow): Promise<void> {
-        const writer = new WireWriter();
-        writer.writeGuid(row.id);
-        await this.post(this.messages.open, this.encode(writer));
+        await this.sendID(this.messages.open, row.id);
     }
 
     // #endregion

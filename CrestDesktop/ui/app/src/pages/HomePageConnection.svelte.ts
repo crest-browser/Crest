@@ -1,4 +1,4 @@
-import { readContentBlockingLevel, readSearchProvider } from "@crest/contracts";
+import { readHomePageSnapshot } from "@crest/contracts";
 
 import type { HomeChoices } from "../setup/pages/SetupHomePageModel.svelte";
 import { DefaultBrowserConnection } from "./DefaultBrowserConnection.svelte";
@@ -17,12 +17,10 @@ export class HomePageConnection extends DefaultBrowserConnection implements Home
     public constructor() {
         super();
         this.receive((reader) => {
-            this.readDefaultBrowser(reader);
-            this.catalog = {
-                default: readSearchProvider(reader),
-                defaultChoices: reader.readList(() => readSearchProvider(reader)),
-            };
-            this.lists = { level: readContentBlockingLevel(reader), isCustomized: reader.readBool() };
+            const snapshot = readHomePageSnapshot(reader);
+            this.status = snapshot.status;
+            this.catalog = snapshot;
+            this.lists = snapshot;
         });
     }
 

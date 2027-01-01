@@ -66,6 +66,8 @@ export default defineConfig(({ mode }) => ({
             ],
         },
     },
+    // Escaping localized literals lets WebKit carry the injected script as a one-byte string.
+    esbuild: mode === "pages" ? { charset: "ascii" } : {},
     build:
         mode === "pages"
             ? {

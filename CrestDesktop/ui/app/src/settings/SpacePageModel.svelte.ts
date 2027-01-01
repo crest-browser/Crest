@@ -187,7 +187,7 @@ export class SpacePageModel {
     );
 
     /** Identifies the currently drawn scrolling page. */
-    public readonly scrollKey = $derived(`${this.space.id}:${this.tab.name}`);
+    public readonly scrollKey = $derived(`${this.space.id}:${this.space.profileId}:${this.tab.name}`);
 
     /** Associates the current scrolling page with its remembered position. */
     public readonly scroll: ReturnType<typeof SettingsScrollPosition.binding> = $derived.by(() =>

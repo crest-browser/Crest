@@ -3,11 +3,23 @@ import type { Attachment } from "svelte/attachments";
 import { SpecialKey } from "../core/SpecialKey";
 import { PagePress } from "./PagePress";
 import { ShownPage } from "./ShownPage";
-import { WindowShortcuts } from "./WindowShortcuts.svelte";
 
 /** Focus entry and return for floating surfaces, with Tab containment for modal surfaces. */
 export class SurfaceFocus {
     // #region Static Variables
+
+    /** The input types that take no typing. */
+    private static readonly untypedInputs: ReadonlySet<string> = new Set([
+        "button",
+        "checkbox",
+        "color",
+        "file",
+        "image",
+        "radio",
+        "range",
+        "reset",
+        "submit",
+    ]);
 
     private static readonly candidates =
         "a[href], button, input, select, textarea, iframe, embed, [tabindex], [contenteditable]";
@@ -24,6 +36,12 @@ export class SurfaceFocus {
     // #endregion
 
     // #region Actions - Focus
+
+    /** Whether `element` takes typing: a text field, a text area or editable content. */
+    public static editsText(element: Element | null): boolean {
+        if (element instanceof HTMLInputElement) return !SurfaceFocus.untypedInputs.has(element.type);
+        return element instanceof HTMLTextAreaElement || (element instanceof HTMLElement && element.isContentEditable);
+    }
 
     /** Whether this surface has the keyboard's keys: none floats above it, and no menu or question has them instead. */
     public static isFront(element: HTMLElement): boolean {
@@ -60,7 +78,7 @@ export class SurfaceFocus {
             const host = element.ownerDocument;
             let previous = invoker ?? host.activeElement;
             const leavesFocus =
-                opensItself && (previous instanceof HTMLEmbedElement || WindowShortcuts.editsText(previous));
+                opensItself && (previous instanceof HTMLEmbedElement || SurfaceFocus.editsText(previous));
             SurfaceFocus.open.push(element);
             // Some surfaces render their controls in a separate overlay.
             const contains = (target: Node | null): boolean =>

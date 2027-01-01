@@ -20,7 +20,7 @@
 </div>
 <div class="settings-row">
     <div class="settings-row-control">
-        <Button disabled={!row.isEnabled || !location.canChoose} onClick={() => void location.choose()}>
+        <Button disabled={!row.isEnabled || !location.choose} onClick={() => location.choose?.()}>
             {location.chooseTitle}
         </Button>
         <Button disabled={!row.isEnabled || !location.usesOwnFolder} onClick={() => location.useDownloads()}>

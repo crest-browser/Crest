@@ -1,10 +1,9 @@
 import Foundation
 
 extension BrowserDefaultBrowserController {
-    func encode(into writer: inout WireWriter) {
-        DefaultBrowserDisplay(reading: reading, request: request).encode(into: &writer)
-        writer.writeString(message ?? "")
-        writer.writeBool(isWorking)
+    var pageStatus: DefaultBrowserStatusPage {
+        DefaultBrowserStatusPage(
+            display: DefaultBrowserDisplay(reading: reading, request: request), detail: message, isChecking: isWorking)
     }
 
     func respond(to message: BrowserInternalPage.Message, data: Data) throws {

@@ -8,15 +8,22 @@ protocol BrowserPageSession {
 
     func follow(owner: AnyObject, refresh: @escaping @MainActor () -> Void)
     func snapshot() throws -> Data
+    func retire()
+    func respond(
+        to message: BrowserInternalPage.Message, data: Data, in view: NSView,
+        reply: @escaping @MainActor (Data) -> Void
+    ) throws
     func respond(to message: BrowserInternalPage.Message, data: Data) throws -> Data
 }
 
 extension BrowserPageSession {
-    func decode(_ data: Data) throws -> any Intent {
-        var reader = WireReader(Array(data))
-        let intent = try CoreCodec.decodeIntent(from: &reader)
-        try reader.finish()
-        return intent
+    func retire() {}
+
+    func respond(
+        to message: BrowserInternalPage.Message, data: Data, in view: NSView,
+        reply: @escaping @MainActor (Data) -> Void
+    ) throws {
+        reply(try respond(to: message, data: data))
     }
 
     func send(_ intent: any Intent) -> Data {
@@ -31,37 +38,46 @@ extension BrowserPageSession {
     }
 }
 
+extension WireReader {
+    /// A page message must contain exactly one value of the expected kind.
+    static func payload<Value>(_ data: Data, _ read: (inout WireReader) throws -> Value) throws -> Value {
+        var reader = WireReader(Array(data))
+        let value = try read(&reader)
+        try reader.finish()
+        return value
+    }
+}
+
+extension WireWriter {
+    func payload(appending answer: [UInt8]) -> Data {
+        var result = Data(capacity: bytes.count + answer.count)
+        result.append(contentsOf: bytes)
+        result.append(contentsOf: answer)
+        return result
+    }
+}
+
 /// Bundled UI has a private world and no browser profile, external navigation or site scripts.
 struct BrowserInternalPage: View {
     // MARK: - Types
 
-    enum Message: String {
-        case edit, preview, position, check, request, surface
-        case query, open, menu, add, scan, retry, choose, leave
-    }
+    typealias Message = PageMessageName
 
     enum Document: Equatable {
         case settings(SettingsDestination)
+        case spaceSettings(UUID, SettingsSpaceTab)
         case home, bring, spaces
         case review(ImportSource)
         case space(UUID, first: Bool)
 
-        var name: String {
+        var kind: InternalPageKind {
             switch self {
-            case .settings: "settings"
-            case .home: "home"
-            case .bring: "bring"
-            case .review: "review"
-            case .space: "space"
-            case .spaces: "spaces"
-            }
-        }
-
-        var messages: [Message] {
-            switch self {
-            case .settings: [.edit, .preview, .query, .position, .surface, .open, .check, .request]
-            default:
-                [.edit, .check, .request, .query, .open, .menu, .add, .scan, .retry, .choose, .leave]
+            case .settings, .spaceSettings: .settings
+            case .home: .home
+            case .bring: .bring
+            case .review: .review
+            case .space: .space
+            case .spaces: .spaces
             }
         }
     }
@@ -131,10 +147,7 @@ struct BrowserInternalPage: View {
         func makeNSView(context: Context) -> WKWebView {
             let shell = context.coordinator
             let controller = shell.view.configuration.userContentController
-            for message in host.page.document.messages {
-                controller.addScriptMessageHandler(
-                    shell.bridge, contentWorld: .defaultClient, name: message.rawValue)
-            }
+            controller.addScriptMessageHandler(shell.bridge, contentWorld: .defaultClient, name: "crest")
             return shell.view
         }
 
@@ -151,6 +164,7 @@ struct BrowserInternalPage: View {
             view.configuration.userContentController.removeAllScriptMessageHandlers()
             view.stopLoading()
             coordinator.bridge.view = nil
+            coordinator.bridge.retire()
         }
     }
 
@@ -173,7 +187,7 @@ struct BrowserInternalPage: View {
                 let css = try Self.asset("css", in: bundle)
                 controller.addUserScript(
                     WKUserScript(
-                        source: script + "\nCrestPages.mount()", injectionTime: .atDocumentEnd,
+                        source: script, injectionTime: .atDocumentEnd,
                         forMainFrameOnly: true, in: .defaultClient))
                 view.loadHTMLString(
                     """
@@ -204,6 +218,7 @@ struct BrowserInternalPage: View {
         private var subscription = NSObject()
         fileprivate weak var view: WKWebView?
         private var last: Data?
+        private var scheduled = false
 
         // MARK: - Actions - Loading
 
@@ -244,14 +259,31 @@ struct BrowserInternalPage: View {
                 Task { @MainActor in next.failed = true }
                 return
             }
+            retire()
             host = next
-            last = nil
             generation += 1
-            subscription = NSObject()
             next.page.follow(owner: subscription) { [weak self, weak subscription] in
-                if subscription != nil { self?.refresh() }
+                if subscription != nil { self?.scheduleRefresh() }
             }
             refresh()
+        }
+
+        func retire() {
+            subscription = NSObject()
+            host?.page.retire()
+            host = nil
+            last = nil
+            scheduled = false
+        }
+
+        private func scheduleRefresh() {
+            guard !scheduled, view != nil else { return }
+            scheduled = true
+            Task { @MainActor [weak self, weak subscription] in
+                guard let self, subscription != nil else { return }
+                scheduled = false
+                refresh()
+            }
         }
 
         private func refresh() {
@@ -263,7 +295,7 @@ struct BrowserInternalPage: View {
                 view.callAsyncJavaScript(
                     "CrestPages.render(page, generation, payload, top, id)",
                     arguments: [
-                        "page": host.page.document.name, "generation": generation,
+                        "page": host.page.document.kind.tag, "generation": generation,
                         "payload": data.base64EncodedString(), "top": host.scroll?.offset ?? 0,
                         "id": UUID().uuidString.lowercased(),
                     ],
@@ -283,28 +315,36 @@ struct BrowserInternalPage: View {
             replyHandler: @escaping @MainActor (Any?, String?) -> Void
         ) {
             guard let view, let host, message.webView === view, message.frameInfo.isMainFrame,
-                let body = message.body as? [Any], body.count == 2, body[0] as? Int == generation,
-                let action = Message(rawValue: message.name)
+                let body = message.body as? [Any], body.count == 3, body[0] as? Int == generation,
+                let tag = body[1] as? Int, Message.all.indices.contains(tag),
+                host.page.document.kind.messages.contains(Message.all[tag])
             else {
                 replyHandler(nil, "Inactive page")
                 return
             }
-            if action == .position, let offset = body[1] as? Double, offset.isFinite {
+            let action = Message.all[tag]
+            if action == .position, let offset = body[2] as? Double, offset.isFinite {
                 host.scroll?.offset = max(0, offset)
                 replyHandler(nil, nil)
                 return
             }
+            // Allow the editor's full UTF-8 limit plus the intent tag and length prefix.
+            let limit =
+                action == .edit && host.page.document == .settings(.adBlocking)
+                ? (SetCustomFilters.maximumTextBytes + 12) / 3 * 4 : 131_072
             guard view.window != nil,
                 !view.isHiddenOrHasHiddenAncestor,
-                let text = body[1] as? String, text.utf8.count <= 131_072,
+                let text = body[2] as? String, text.utf8.count <= limit,
                 let data = Data(base64Encoded: text)
             else {
                 replyHandler(nil, "Unavailable page")
                 return
             }
             do {
-                let reply = try host.page.respond(to: action, data: data)
-                replyHandler(reply.base64EncodedString(), nil)
+                try host.page.respond(to: action, data: data, in: view) { [weak subscription] reply in
+                    guard subscription != nil else { return replyHandler(nil, "Inactive page") }
+                    replyHandler(reply.base64EncodedString(), nil)
+                }
             } catch {
                 replyHandler(nil, "Invalid request")
             }

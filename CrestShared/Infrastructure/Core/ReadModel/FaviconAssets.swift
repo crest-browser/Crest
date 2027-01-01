@@ -25,18 +25,17 @@ final class FaviconAssets {
 
     /// An image a tab wears, with the fingerprint of its bytes, taken once
     /// when the image is set so a view compares images without reading them.
-    struct Image: Equatable {
+    struct Image: Hashable {
         let data: Data
         let identity: BrowserFaviconPayloadIdentity
 
         init(_ data: Data) {
-            self.init(data: data, identity: BrowserFaviconPayloadIdentity(hashing: data))
+            self.data = data
+            identity = BrowserFaviconPayloadIdentity(hashing: data)
         }
 
-        /// An image whose fingerprint was already taken.
-        init(data: Data, identity: BrowserFaviconPayloadIdentity) {
-            self.data = data
-            self.identity = identity
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(identity)
         }
 
         static func == (lhs: Image, rhs: Image) -> Bool {
@@ -56,8 +55,8 @@ final class FaviconAssets {
 
         var data: Data? { image?.data }
 
-        init(data: Data?) {
-            imageStorage = data.map(Image.init)
+        init(image: Image?) {
+            imageStorage = image
         }
     }
 
@@ -120,42 +119,28 @@ final class FaviconAssets {
 
     // MARK: - Actions - Keeping
 
-    /// Keeps the images of `workspace`'s open tabs in `store` from now on,
-    /// following each batch that changes its session. The images of every
-    /// tab it does not hold open go from the store at once. When
-    /// `alreadyKeptFromStore` is true, tabs whose images were just hydrated
-    /// from `store` are seeded as already persisted so launch avoids re-reading
-    /// every `.favicon` file a second time.
-    func keep(_ workspace: WorkspaceModel, in store: any BrowserFaviconStoring, alreadyKeptFromStore: Bool = false) {
+    /// Follow the workspace just loaded from `store`. Only tabs repaired
+    /// under new identities need their images written back on this pass.
+    func keep(_ workspace: WorkspaceModel, in store: any BrowserFaviconStoring) {
         keeper = (workspace.id, store)
-        if alreadyKeptFromStore {
-            var seeded: [UUID: BrowserFaviconPayloadIdentity?] = [:]
-            for space in workspace.spaces.models {
-                for tab in space.tabs.models where !unkeptImages.contains(tab.id) {
-                    seeded.updateValue(slots[tab.id]?.image?.identity, forKey: tab.id)
-                }
-            }
-            kept = seeded
-        } else {
-            kept = [:]
-        }
-        needsKeepSync = true
-        keepImages(of: workspace, pruning: true)
+        kept = [:]
+        keepImages(of: workspace, opening: true)
     }
 
     /// Brings the kept images in line with `workspace`, when it is the kept
     /// one: an open tab whose image changed since the store last took it is
     /// written, one that wore an image and now wears none loses it from the
-    /// store too, and the images of tabs it no longer holds open go, or with
-    /// `pruning` the images of every tab it no longer holds open.
-    func keepImages(of workspace: WorkspaceModel, pruning: Bool = false) {
+    /// store too, and the images of tabs it no longer holds open go, or on
+    /// opening the images of every tab it no longer holds open.
+    func keepImages(of workspace: WorkspaceModel, opening: Bool = false) {
         guard let keeper, keeper.workspaceID == workspace.id else { return }
-        guard pruning || needsKeepSync || !savedChanges.isEmpty else { return }
+        guard opening || needsKeepSync || !savedChanges.isEmpty else { return }
         var open: [UUID: BrowserFaviconPayloadIdentity?] = [:]
         for space in workspace.spaces.models {
             for tab in space.tabs.models {
                 let icon = slots[tab.id]?.image
                 open.updateValue(icon?.identity, forKey: tab.id)
+                if opening && !unkeptImages.contains(tab.id) { continue }
                 let previous = kept[tab.id]
                 if let previous, previous == icon?.identity { continue }
                 if icon == nil, let previous, previous != nil {
@@ -170,7 +155,7 @@ final class FaviconAssets {
         }
         savedChanges.removeAll()
         unkeptImages.removeAll()
-        if pruning || kept.keys.contains(where: { open.index(forKey: $0) == nil }) {
+        if opening || kept.keys.contains(where: { open.index(forKey: $0) == nil }) {
             keeper.store.pruneFavicons(keeping: Set(open.keys))
         }
         kept = open
@@ -208,8 +193,11 @@ final class FaviconAssets {
     /// such as the ones a launch reads from disk: each tab `holds` names that
     /// wears none takes its own.
     func adopt(_ images: [UUID: Data], holding holds: (UUID) -> Bool) {
+        // Tabs of the same site often load identical files. Share their
+        // immutable bytes within this batch, keeping a separate slot per tab.
+        var loaded: Set<Image> = []
         for (tabID, data) in images where slots[tabID]?.data == nil && holds(tabID) {
-            setImage(data, of: tabID)
+            install(loaded.insert(Image(data)).memberAfterInsert, on: tabID)
         }
     }
 
@@ -223,7 +211,11 @@ final class FaviconAssets {
     ) {
         unkeptImages.formUnion(unkept)
         for (tabID, image) in images where savedImages[tabID] == nil && holds(tabID) {
-            savedImages[tabID] = image
+            if let current = slots[tabID]?.data, current == image.data {
+                savedImages[tabID] = BrowserSavedFavicon(address: image.address, data: current)
+            } else {
+                savedImages[tabID] = image
+            }
             if unkept.contains(tabID) { savedChanges.insert(tabID) }
         }
     }
@@ -295,13 +287,17 @@ final class FaviconAssets {
     }
 
     private func setImage(_ data: Data?, of tabID: UUID) {
+        if let slot = slots[tabID], slot.data == data { return }
+        install(data.map(Image.init), on: tabID)
+    }
+
+    private func install(_ image: Image?, on tabID: UUID) {
         if let slot = slots[tabID] {
-            guard slot.data != data else { return }
-            slot.image = data.map(Image.init)
+            slot.image = image
             needsKeepSync = true
         } else {
-            slots[tabID] = Slot(data: data)
-            if data != nil {
+            slots[tabID] = Slot(image: image)
+            if image != nil {
                 additions &+= 1
                 needsKeepSync = true
             }

@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Appearance and More Customization share row definitions so each setting resets the same way in either form.
-internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sections,
+    typeof(DeviceAppearanceChanged), typeof(DeviceLayoutChanged), typeof(LinkPreferencesChanged), typeof(PagePreferencesChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WindowChanged), typeof(WindowClosed)) {
     #region Static Variables
 
     /// Whether Space icons show as icons, which the sizing rows wait on.

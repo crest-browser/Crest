@@ -10,25 +10,7 @@ namespace CrestCore.Contracts;
 /// for a workspace this device does not hold. Search's rows read the
 /// device's search catalog, and Links names the Space the window `WindowId`
 /// shows while none is chosen, so their changes refresh the page too.
-[RefreshedBy(
-    typeof(AppPreferencesChanged),
-    typeof(DeviceAppearanceChanged),
-    typeof(DeviceLayoutChanged),
-    typeof(EnginesChanged),
-    typeof(FilterListsChanged),
-    typeof(LinkPreferencesChanged),
-    typeof(PagePreferencesChanged),
-    typeof(SearchCatalogChanged),
-    typeof(ShortcutsChanged),
-    typeof(SiteContentBlockingChanged),
-    typeof(SpaceLockChanged),
-    typeof(SpaceSettingsChanged),
-    typeof(SpacesChanged),
-    typeof(WindowChanged),
-    typeof(WindowClosed),
-    typeof(WorkspaceChanged),
-    typeof(WorkspaceClosed),
-    typeof(WorkspaceOpened))]
+[RefreshedBy<SettingsDestination>(typeof(EnginesChanged), typeof(WorkspaceClosed))]
 public sealed record SettingsPageContent(SettingsDestination Destination, Guid WorkspaceId,
     IReadOnlyList<OperatingSystemFeature> SystemFeatures, Guid? WindowId = null) : Query<SettingsPageContentAnswer> {
     #region Actions - Answering

@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// A platform with separate Space pages links to each one. Other platforms embed the selected Space's privacy controls.
-internal sealed class PrivacySettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class PrivacySettingsPage() : SettingsPageDescription(Sections,
+    typeof(SpacesChanged), typeof(SpaceSettingsChanged), typeof(WorkspaceChanged)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

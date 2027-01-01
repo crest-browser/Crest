@@ -76,6 +76,22 @@
         color: var(--settings-warning);
     }
 
+    @container (max-width: 460px) {
+        .asked {
+            flex-wrap: wrap;
+            padding-block: var(--crest-space-small);
+        }
+
+        .text {
+            flex-basis: 100%;
+        }
+
+        .message {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+    }
+
     .settings-button {
         flex: none;
     }

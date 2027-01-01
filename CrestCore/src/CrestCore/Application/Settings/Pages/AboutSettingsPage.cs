@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Build information, updates and support links available on this platform.
-internal sealed class AboutSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class AboutSettingsPage() : SettingsPageDescription(Sections,
+    typeof(AppPreferencesChanged), typeof(WorkspaceOpened)) {
     #region Static Variables
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

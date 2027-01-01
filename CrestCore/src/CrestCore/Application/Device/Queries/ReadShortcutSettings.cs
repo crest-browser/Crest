@@ -26,12 +26,13 @@ public sealed record ReadShortcutSettings(string Text, ShortcutFilter Filter, Ke
             var shown = app.Device.Shortcuts(offered);
             var matches = Keeping ?? Find(app.Device, offered);
             var caps = Keys is null ? null : KeyCap.Of(Keys, app.Device.Platform);
-            var reset = shown.IsCustomized ? new SettingsConfirmedCommit(
-                new SettingsLabelText(SettingsLabel.ResetAllShortcutsQuestion), new SettingsLabelText(SettingsLabel.ResetAllShortcutsMessage),
-                new SettingsLabelText(SettingsLabel.ResetCrestShortcuts), IsDestructive: true, new ResetShortcuts()) : null;
-            return new(matches, Groups(shown, matches), caps, reset);
+            return new(matches, Groups(shown, matches), caps, ResetAll(shown.IsCustomized));
         }
     }
+
+    internal static SettingsConfirmedCommit? ResetAll(bool isCustomized) => isCustomized ? new SettingsConfirmedCommit(
+        new SettingsLabelText(SettingsLabel.ResetAllShortcutsQuestion), new SettingsLabelText(SettingsLabel.ResetAllShortcutsMessage),
+        new SettingsLabelText(SettingsLabel.ResetCrestShortcuts), IsDestructive: true, new ResetShortcuts()) : null;
 
     private ShortcutMatches Find(Device device, IReadOnlyList<BrowserCommand> offered) {
         if (Keys is null) return device.FindShortcuts(Text, Filter, offered);

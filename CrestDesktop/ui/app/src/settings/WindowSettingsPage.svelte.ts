@@ -1,6 +1,5 @@
 import {
     type OperatingSystemFeature,
-    type SettingsCommit,
     type SettingsDestination,
     SettingsPageContent,
     type SettingsPageContentAnswer,
@@ -15,11 +14,13 @@ import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { ExtensionRegistry } from "./ExtensionRegistry";
-import { SettingsCommits } from "./SettingsCommits";
+import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlViews } from "./SettingsControlViews";
-import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
+import type { SettingsNavigation } from "./SettingsNavigation.svelte";
 import type { SettingsPageModel } from "./SettingsPageModel";
 import { SettingsSurfaceViews } from "./SettingsSurfaceViews";
+import { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
+import { WindowSettingsCommits } from "./WindowSettingsCommits";
 
 // #region Types
 
@@ -48,8 +49,9 @@ export class WindowSettingsPage implements SettingsPageModel {
 
     // #region Variables
 
+    private readonly available: boolean;
     private readonly answer: CoreAnswer<SettingsPageQuestion>;
-    private readonly navigation: SettingsPageNavigator;
+    private readonly navigation: SettingsNavigation;
 
     /** What changing a row commits, and the question a confirmed commit asks. */
     public readonly commits: SettingsCommits;
@@ -65,7 +67,7 @@ export class WindowSettingsPage implements SettingsPageModel {
 
     /** The page as the core answered it last, or null before its first answer. */
     public get content(): SettingsPageContentAnswer | null {
-        return this.answer.current;
+        return this.available ? this.answer.current : null;
     }
 
     // #endregion
@@ -73,24 +75,30 @@ export class WindowSettingsPage implements SettingsPageModel {
     // #region Constructors
 
     /**
-     * The page `question` asks for, starting from `prepared`, the answer
-     * Settings asked for before showing it, whose menus open on the window's
-     * `menus` and whose surfaces draw for the Space `spaceOf` answers.
+     * Takes the prepared answer for this page once. Each new Space assignment
+     * owns its own edits and releases them when its form goes away.
      */
     public constructor(
         session: Session,
         question: SettingsPageQuestion,
         menus: CoreMenuPresenter,
-        navigation: SettingsPageNavigator,
+        navigation: SettingsNavigation,
         spaceOf: () => SpaceState,
-        prepared: PreparedAnswer<SettingsPageQuestion> | null,
     ) {
         this.navigation = navigation;
-        this.commits = SettingsCommits.inWindow(session);
+        const space = "tab" in question ? new SpaceSettingsCommits(session, question, spaceOf) : null;
+        this.commits = space ?? new WindowSettingsCommits(session);
+        this.available = $derived(!space || space.isCurrent);
+        if (space) $effect(() => () => space.retire());
         this.menus = menus.layer;
-        this.surfaces = new SettingsSurfaceViews(this, session, menus, this.commits, spaceOf);
+        this.surfaces = new SettingsSurfaceViews(this, session, menus, spaceOf);
         this.controls = new SettingsControlViews(this);
-        this.answer = new CoreAnswer(session, () => (session.links() !== null ? question : null), prepared);
+        const prepared = navigation.takePage(question);
+        this.answer = new CoreAnswer(
+            session,
+            () => (this.available && session.links() !== null ? question : null),
+            prepared,
+        );
     }
 
     // #endregion
@@ -115,19 +123,15 @@ export class WindowSettingsPage implements SettingsPageModel {
 
     /** What the core is asked for `destination`'s page in this window's workspace. */
     public static destinationQuestion(session: Session, destination: SettingsDestination): SettingsPageContent {
+        const { workspaceId, windowId } = session;
         const systemFeatures = WindowSettingsPage.systemFeatures;
-        return SettingsPageContent({ destination, workspaceId: session.workspaceId, systemFeatures, windowId: null });
+        return SettingsPageContent({ destination, workspaceId, windowId, systemFeatures });
     }
 
     /** What the core is asked for `tab` of the page of the Space `spaceId` in this window's workspace. */
     public static spaceTabQuestion(session: Session, tab: SettingsSpaceTab, spaceId: string): SettingsSpaceTabContent {
         const systemFeatures = WindowSettingsPage.systemFeatures;
         return SettingsSpaceTabContent({ tab, workspaceId: session.workspaceId, spaceId, systemFeatures });
-    }
-
-    /** Does what changing a row commits. */
-    public commit(change: SettingsCommit): void {
-        this.commits.commit(change);
     }
 
     /** Opens another page of Settings, as a navigation row leads to one. */

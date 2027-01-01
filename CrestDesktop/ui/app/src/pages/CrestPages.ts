@@ -1,10 +1,9 @@
 import { mount, unmount } from "svelte";
 
-import { Catalog } from "@crest/contracts";
+import { Catalog, InternalPageKind } from "@crest/contracts";
 import { DesignStylesheet } from "@crest/design";
 
 import DesktopSettingsView from "./DesktopSettingsView.svelte";
-import { DocumentPage } from "./PageConnection";
 import SetupPageView from "./SetupPageView.svelte";
 import "../styles.css";
 import "../capsule-buttons.css";
@@ -20,9 +19,9 @@ export default class CrestPages {
 
     // #endregion
 
-    // #region Actions - Presenting
+    // #region Constructors
 
-    public static mount(): void {
+    static {
         Catalog.apply(document.documentElement);
         DesignStylesheet.shared.install();
         const scheme = matchMedia("(prefers-color-scheme: dark)");
@@ -37,12 +36,14 @@ export default class CrestPages {
 
     // #region Actions - Rendering
 
-    public static render(page: DocumentPage, generation: number, payload: string, top: number, id: string): void {
+    public static render(tag: number, generation: number, payload: string, top: number, id: string): void {
         if (generation !== this.generation) {
+            const page = InternalPageKind.all[tag];
+            if (!page) throw new Error("Unavailable page.");
             this.generation = generation;
             if (this.view) void unmount(this.view);
             this.view =
-                page === DocumentPage.settings
+                page === InternalPageKind.settings
                     ? mount(DesktopSettingsView, { target: document.body })
                     : mount(SetupPageView, { target: document.body, props: { page } });
         }

@@ -54,6 +54,12 @@
         opacity: 1;
     }
 
+    @container (max-width: 520px) {
+        .was {
+            display: none;
+        }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .was,
         .settings-row-reset {

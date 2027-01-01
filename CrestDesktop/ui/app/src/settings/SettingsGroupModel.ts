@@ -106,7 +106,7 @@ export class SettingsGroupModel {
 
     /** Puts back every row of the group that moved, as its Reset commits. */
     public reset(): void {
-        if (this.section.reset) this.page.commit(this.section.reset);
+        if (this.section.reset) this.page.commits.commit(this.section.reset);
     }
 
     // #endregion

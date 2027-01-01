@@ -132,6 +132,25 @@ public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
         Assert.Empty(SettingsPage(mobile, SettingsDestination.Shortcuts).Sections);
     }
 
+    [Fact]
+    public void ResettingShortcutsRequiresAChangeAndConfirmation() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        SettingsCommit? Edit(Intent edit) =>
+            device.Query(new SettingsPageEdit(SettingsDestination.Shortcuts, device.Workspace, Guid.Empty, edit)).Change;
+
+        var reset = new ResetShortcuts();
+        Assert.Null(Edit(reset));
+        var remove = new UnassignShortcut(BrowserCommand.NewTab);
+        Assert.Null(Edit(remove));
+        device.Send(remove);
+        var list = device.Query(new ReadShortcutSettings("", ShortcutFilter.Everything, Keys: null, Keeping: null));
+        var confirmation = Assert.IsType<SettingsConfirmedCommit>(Edit(reset));
+        Assert.Equal(list.ResetAll, confirmation);
+        Assert.True(confirmation.IsDestructive);
+        device.Send(confirmation.Intent);
+        Assert.Null(Edit(reset));
+    }
+
     /// A number selected in the menu records on its own, but a recording
     /// started on the row only takes digits and assigns the entire range.
     [Fact]

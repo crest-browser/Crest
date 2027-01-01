@@ -8,6 +8,7 @@ import { ExtensionPages } from "../ExtensionPages";
 import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
 import { ExtensionRegistry } from "./ExtensionRegistry";
+import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
 
 /** The installed extensions and add actions of the Mac's BrowserExtensionsView. */
 export class ExtensionTabModel {
@@ -23,6 +24,7 @@ export class ExtensionTabModel {
 
     /** The window the Space's Settings tab is in. */
     public readonly session: Session;
+    public readonly owner: SpaceSettingsCommits;
 
     /** The Space that owns the listed profile. */
     public readonly space: SpaceState;
@@ -59,7 +61,9 @@ export class ExtensionTabModel {
     // #region Constructors
 
     /** Draws the prepared registry, then follows the live reports for its profile. */
-    public constructor(session: Session, space: SpaceState) {
+    public constructor(owner: SpaceSettingsCommits, space: SpaceState) {
+        this.owner = owner;
+        const { session } = owner;
         this.session = session;
         this.space = space;
         this.registry = ExtensionRegistry.of(session);
@@ -127,7 +131,7 @@ export class ExtensionTabModel {
 
     /** Opens the requested extension page in this Space. */
     public open(address: string): void {
-        ExtensionStore.shared.openPage(this.session, this.space, address);
+        if (this.owner.isCurrent) ExtensionStore.shared.openPage(this.session, this.space, address);
     }
 
     /** Starts choosing other Spaces for this extension. */
@@ -142,7 +146,7 @@ export class ExtensionTabModel {
 
     /** Asks before removing the extension from the Space. */
     public remove(extensionId: string): void {
-        ExtensionStore.shared.askRemoval(this.session, this.space.id, extensionId);
+        ExtensionStore.shared.askRemoval(this.session, this.space.id, extensionId, { owner: this.owner });
     }
 
     // #endregion

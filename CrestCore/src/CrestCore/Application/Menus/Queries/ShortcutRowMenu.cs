@@ -2,10 +2,9 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The menu of the row that holds `Command` in the shortcut settings, as the
-/// Mac's `BrowserShortcutRowMenu` lays it out. A numbered command's row stands
-/// for every number of its target, so the menu changes the keys of one of
-/// them first. A command this device does not offer answers no rows.
+/// The menu of the row that holds `Command` in the shortcut settings.
+/// A numbered command's row stands for every number of its target,
+/// so the menu changes the keys of one of them first. A command this device does not offer answers no rows.
 public sealed record ShortcutRowMenu(BrowserCommand Command) : Query<MenuAnswer> {
     #region Actions - Answering
 

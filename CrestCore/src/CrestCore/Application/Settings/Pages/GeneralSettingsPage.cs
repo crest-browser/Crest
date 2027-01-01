@@ -3,7 +3,8 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Device, startup and browsing preferences supported by the platform and its engines.
-internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) {
+internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections,
+    typeof(AppPreferencesChanged), typeof(DeviceAppearanceChanged), typeof(SpaceLockChanged), typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WindowChanged), typeof(WindowClosed), typeof(WorkspaceChanged), typeof(WorkspaceOpened)) {
     #region Static Variables
 
     /// Pages translate through the system's own translation, and only on an

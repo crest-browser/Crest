@@ -20,13 +20,7 @@ final class BrowserSettingsTabState {
     var requestedSection: BrowserSettingsDestinationRequest.Section?
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
     @ObservationIgnored private var scrollStates: [String: BrowserNativeScrollState] = [:]
-    @ObservationIgnored private var shortcuts: BrowserShortcutSettingsModel?
-
-    func retainShortcuts(_ initial: BrowserShortcutSettingsModel) -> BrowserShortcutSettingsModel {
-        if let shortcuts { return shortcuts }
-        shortcuts = initial
-        return initial
-    }
+    @ObservationIgnored var shortcutSearch: ReadShortcutSettings?
 
     func scroll(for destination: BrowserSettingsDestination) -> BrowserNativeScrollState {
         scroll(forKey: destination.name)
@@ -45,6 +39,26 @@ final class BrowserSettingsTabState {
         navigation.selection = .space(id)
         spaceTab = tab
         if intent != .none { renameSpaceID = id }
+    }
+
+    func takeRequest(
+        _ presentation: BrowserSpaceSettingsPresentationState, in browser: BrowserStore,
+        tabAssignment: BrowserTabRuntimeAssignment?, catalog: SettingsCatalogAnswer
+    ) {
+        if let tabAssignment,
+            presentation.requestedAssignment
+                != BrowserSpaceRuntimeAssignment(
+                    spaceID: tabAssignment.spaceID, profileID: tabAssignment.profileID)
+        {
+            return
+        }
+        applyExternalRoute(
+            presentation.request,
+            spaceID: presentation.requestedSpaceID(in: browser),
+            searchText: presentation.searchText,
+            revision: presentation.revision,
+            catalog: catalog
+        )
     }
 
     func applyExternalRoute(

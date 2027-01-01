@@ -261,6 +261,8 @@ internal sealed partial class Device {
         var changes = new List<Change>(owner?.Changes(previous, next) ?? SessionChanges.Publish(workspaceId, previous, next));
         changes.AddRange(events.Changes(workspaceId));
         lock (gate) {
+            if (changes.Find(change => change is SpaceGroupsChanged) is SpaceGroupsChanged groups)
+                RefreshPermissionGroups(previous, groups, changes);
             ForgetUnavailableLibraries(changes);
             var drawn = Drawn(next);
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {

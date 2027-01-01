@@ -12,15 +12,12 @@ struct BrowserSettingsSurfaceViews {
     var linkLabel: ((SettingsItem, String) -> BrowserAboutSettingsPane.SupportLinkRow?)?
     var appIdentityView: BrowserAboutSettingsPane.AppIdentity?
     var releaseNotesView: BrowserAboutSettingsPane.ReleaseNotes?
-    var downloadSettings: BrowserSpaceDownloadSettings?
     var spaceLockView: BrowserSpaceAccessPolicySection?
     var savedSitePermissionsView: BrowserSavedSitePermissionSection?
     var websiteDataView: BrowserWebsiteDataSection?
     var clearBrowsingDataView: BrowserClearBrowsingDataSection?
 
-    #if os(macOS)
-        var shortcutsView: BrowserShortcutSettingsView?
-    #else
+    #if os(iOS)
         var searchProvidersView: BrowserSearchProvidersSettingsSection?
         var spaceAccess: BrowserSpaceAccessController?
         var appearanceAccentView: BrowserAppearanceAccentRow?
@@ -41,7 +38,7 @@ extension SettingsPageSection {
         guard case .settingsSurfaceControl(let control) = rows.first?.control else { return nil }
         switch control.surface.member {
         case .defaultBrowser, .translationLanguages, .tabTidying, .searchProviders, .dataPortability,
-            .chosenSpacePrivacy, .appIdentity, .shortcuts, .spaceLock, .savedSitePermissions, .websiteData,
+            .chosenSpacePrivacy, .appIdentity, .spaceLock, .savedSitePermissions, .websiteData,
             .clearBrowsingData, .adsAndTrackersFilterLists, .regionalFilterLists, .annoyancesFilterLists,
             .filterListUpdates, .customFilterLists, .customFilters, .blockingSites, .linkRoutes:
             return control.surface
@@ -56,16 +53,15 @@ extension SettingsSurface {
     ) -> some View {
         switch member {
         case .systemPermissions, .softwareUpdates, .pictureInPicturePreview, .engineFeatureFlags, .lookAndFeelPreview,
-            .addressBarPlacement, .spaceIconDisplay, .appIcon, .windowLayout, .chosenSpacePrivacy, .spaceExtensions:
+            .addressBarPlacement, .spaceIconDisplay, .appIcon, .windowLayout, .chosenSpacePrivacy, .spaceExtensions,
+            .shortcuts, .downloadLocation:
             EmptyView()
         case .translationLanguages: BrowserTranslationLanguagesSettingsSection()
         #if os(macOS)
-            case .shortcuts: drawer.shortcutsView
             case .defaultBrowser, .dataPortability, .tabTidying, .linkRoutes, .paletteSections, .searchProviders,
                 .appearanceAccent:
                 EmptyView()
         #else
-            case .shortcuts: EmptyView()
             case .defaultBrowser: BrowserDefaultBrowserSection()
             case .dataPortability:
                 if let browser = drawer.browser, let spaceAccess = drawer.spaceAccess {
@@ -91,10 +87,6 @@ extension SettingsSurface {
         case .customFilterLists: drawer.filterEditor { BrowserCustomFilterListsSettingsSection(core: $0) }
         case .customFilters: drawer.filterEditor { BrowserCustomFiltersSettingsSection(core: $0) }
         case .blockingSites: drawer.filterEditor { BrowserBlockingSitesSettingsSection(core: $0) }
-        case .downloadLocation:
-            if let settings = drawer.downloadSettings {
-                BrowserSpaceDownloadsSection(settings: settings).locationRows
-            }
         case .spaceLock: drawer.spaceLockView
         case .savedSitePermissions: drawer.savedSitePermissionsView
         case .websiteData: drawer.websiteDataView

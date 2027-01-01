@@ -12,7 +12,6 @@ struct BrowserSettingsView: View {
     let cloudSync: BrowserCloudSyncController
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
-    let shortcuts: BrowserShortcutStore
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     let usesLiveSidebar: Bool
 
@@ -26,7 +25,6 @@ struct BrowserSettingsView: View {
         cloudSync: BrowserCloudSyncController,
         spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
         dataDeleter: (any BrowserSpaceDataDeleting)? = nil,
-        shortcuts: BrowserShortcutStore,
         spaceSettingsPresentation: BrowserSpaceSettingsPresentationState =
             BrowserSpaceSettingsPresentationState(),
         usesLiveSidebar: Bool = true,
@@ -41,7 +39,6 @@ struct BrowserSettingsView: View {
         self.cloudSync = cloudSync
         self.spaceAccess = spaceAccess
         self.dataDeleter = dataDeleter ?? pages
-        self.shortcuts = shortcuts
         self.spaceSettingsPresentation = spaceSettingsPresentation
         self.usesLiveSidebar = usesLiveSidebar
     }
@@ -96,20 +93,7 @@ struct BrowserSettingsView: View {
     }
 
     private func takeRequest(_ catalog: SettingsCatalogAnswer) {
-        if let tabAssignment,
-            spaceSettingsPresentation.requestedAssignment
-                != BrowserSpaceRuntimeAssignment(
-                    spaceID: tabAssignment.spaceID, profileID: tabAssignment.profileID)
-        {
-            return
-        }
-        tabState.applyExternalRoute(
-            spaceSettingsPresentation.request,
-            spaceID: spaceSettingsPresentation.requestedSpaceID(in: browser),
-            searchText: spaceSettingsPresentation.searchText,
-            revision: spaceSettingsPresentation.revision,
-            catalog: catalog
-        )
+        tabState.takeRequest(spaceSettingsPresentation, in: browser, tabAssignment: tabAssignment, catalog: catalog)
     }
 
     /// The list of pages beside the one picked.
@@ -147,7 +131,6 @@ struct BrowserSettingsView: View {
                 cloudSync: cloudSync,
                 spaceAccess: spaceAccess,
                 dataDeleter: dataDeleter,
-                shortcuts: shortcuts,
                 spaceSettingsPresentation: spaceSettingsPresentation,
                 select: { tabState.navigation.selection = .destination($0) }
             )
@@ -264,7 +247,6 @@ struct BrowserSettingsView: View {
         browser: browser,
         window: browser,
         pages: BrowserPagePool(browser: browser),
-        cloudSync: BrowserCloudSyncController(core: browser.core, configuration: nil),
-        shortcuts: BrowserShortcutStore()
+        cloudSync: BrowserCloudSyncController(core: browser.core, configuration: nil)
     )
 }

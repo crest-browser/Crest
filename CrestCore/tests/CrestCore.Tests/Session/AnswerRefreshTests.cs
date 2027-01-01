@@ -50,7 +50,7 @@ public sealed class AnswerRefreshTests {
         Send(new SetSpaceIdentity(workspace, space, "Renamed", settings.Symbol, settings.Accent),
             new SetSpaceBranding(workspace, space, SpaceHouse.Dragon.Look),
             new SetSpaceRecordRetention(workspace, space, DataRetentionCategory.Archive, DataRetention.OneYear),
-            new SetSpaceDownloads(new SpaceDownloadPreferences(space, AsksWhereToSave: true, Folder: null)),
+            new SetSpaceAsksWhereToSave(space, true),
             new DecideSitePermission(space, origin, SitePermission.Camera, null, SitePermissionDecision.DenyPersistently),
             new SetAppearanceNumber(AppearanceNumber.DarkSpaceDimming, 0.6),
             new SetAppearanceSwitch(AppearanceSwitch.AllowsFloatingSidebar, false),
