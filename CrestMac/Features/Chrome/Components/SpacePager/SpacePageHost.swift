@@ -39,8 +39,12 @@ struct SpacePageRoot<Content: View>: View {
     }
 }
 
+/// A page of one Space, whatever it shows.
 @MainActor
-final class SpacePageHost<Content: View>: NSView {
+protocol SpacePageView: NSView {}
+
+@MainActor
+final class SpacePageHost<Content: View>: NSView, SpacePageView {
     // MARK: - Variables
 
     let hostingView: NSHostingView<SpacePageRoot<Content>>
