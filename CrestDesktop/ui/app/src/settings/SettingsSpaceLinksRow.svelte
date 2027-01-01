@@ -3,7 +3,7 @@
 
     import MenuIconView from "../shell/ContextMenu/MenuIconView.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
     /**
      * One row for each of the window's Spaces (`SettingsSpaceLinksControl`), each
@@ -20,7 +20,7 @@
         class="settings-row settings-link-row"
         data-testid={link.accessibilityIdentifier}
         disabled={!row.isEnabled}
-        onclick={() => page.openSpace(link.spaceId, link.tab)}
+        onclick={() => page.openSpace?.(link.spaceId, link.tab)}
     >
         <MenuIconView icon={link.crest} />
         <span class="settings-row-text">

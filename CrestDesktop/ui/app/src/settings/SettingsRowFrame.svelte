@@ -6,7 +6,7 @@
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Row } from "./controls";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import { SettingsRowFrameModel } from "./SettingsRowFrameModel";
 
     /**

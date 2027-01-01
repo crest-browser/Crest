@@ -3,7 +3,7 @@
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button } from "./controls";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
     /**
      * A row that is a button (`SettingsActionControl`), as the Mac's bordered buttons in a settings form: at

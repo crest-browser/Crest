@@ -20,6 +20,7 @@ import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import BringPage from "./pages/BringPage.svelte";
 import HomePage from "./pages/HomePage.svelte";
 import ImportReviewPage from "./pages/ImportReviewPage.svelte";
+import { SetupHomePageModel } from "./pages/SetupHomePageModel.svelte";
 import SpacePage from "./pages/SpacePage.svelte";
 import SpacesPage from "./pages/SpacesPage.svelte";
 import type { SetupWindowModel } from "./SetupWindowModel.svelte";
@@ -147,7 +148,9 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
     /** Pairs the final choices with their chip's paper. */
     public home(): SetupPageStep {
         return {
-            page: this.page(SetupWalkStep.home.name, HomePage, { session: this.session }),
+            page: this.page(SetupWalkStep.home.name, HomePage, {
+                makePage: () => SetupHomePageModel.inWindow(this.session),
+            }),
             paper: DesignBrandPalette.butter,
         };
     }

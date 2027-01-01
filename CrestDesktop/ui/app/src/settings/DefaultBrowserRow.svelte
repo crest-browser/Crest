@@ -4,14 +4,14 @@
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Row } from "./controls";
-    import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
+    import { DefaultBrowserCheck, type DefaultBrowserStatus } from "./DefaultBrowserCheck.svelte";
 
     /**
      * BrowserDefaultBrowserSection's row, as Windows offers it:
      * DefaultBrowserCheck's status, the way to make Crest the default the core
      * offers while it would help, and Check Again.
      */
-    let { check, title }: { check: DefaultBrowserCheck; title: string } = $props();
+    let { check, title }: { check: DefaultBrowserStatus; title: string } = $props();
 </script>
 
 <Row {title}>

@@ -4,6 +4,29 @@ import XCTest
 
 @MainActor
 final class BrowserSettingsPrivacyPolicyTests: XCTestCase {
+    func testSearchPageRestrictsEditsAndRequiresNativeConfirmation() throws {
+        let browser = BrowserStore(seed: .preview)
+        var confirmation: SettingsConfirmedCommit?
+        let page = BrowserSearchPageSession(browser: browser) { confirmation = $0 }
+        func edit(_ intent: any Intent) throws -> Data {
+            var writer = WireWriter()
+            intent.encodeIntent(into: &writer)
+            return try page.respond(to: .edit, data: Data(writer.bytes))
+        }
+
+        XCTAssertThrowsError(
+            try edit(SetAppPreferenceSwitch(workspaceID: UUID(), choice: .showsPaletteReasons, isOn: false)))
+        XCTAssertThrowsError(
+            try edit(
+                SetAppPreferenceSwitch(workspaceID: browser.family.workspaceID, choice: .offersTranslation, isOn: false)
+            ))
+        XCTAssertThrowsError(try edit(ResetDeviceAppearance()))
+        XCTAssertThrowsError(try page.respond(to: .request, data: Data()))
+        XCTAssertNil(confirmation)
+        XCTAssertTrue(try edit(ResetSearchProviders()).isEmpty)
+        XCTAssertTrue(confirmation?.intent is ResetSearchProviders)
+    }
+
     func testCredentialMetadataLoadsOnlyWhilePrivateSpaceIsUnlocked() async throws {
         var session = SessionState.Seed.preview
         session.spaces[0].settings.accessPolicy = .deviceOwnerAuthentication

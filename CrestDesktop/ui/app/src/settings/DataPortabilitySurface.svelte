@@ -1,12 +1,16 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import type { SettingsRow } from "@crest/contracts";
 
+    import type { Session } from "../Session";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button } from "./controls";
-    import type { DataPortabilityModel } from "./DataPortabilityModel.svelte";
+    import { DataPortabilityModel } from "./DataPortabilityModel.svelte";
 
-    let { row, files }: { row: SettingsRow; files: DataPortabilityModel } = $props();
+    let { row, session }: { row: SettingsRow; session: Session } = $props();
+    const files = new DataPortabilityModel(untrack(() => session));
 </script>
 
 <div class="portability-actions" style:--export-slot-rows={files.reservedRows}>

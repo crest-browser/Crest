@@ -261,6 +261,18 @@
       "category": "internal",
       "message": "Let the core choose how Quick Windows handle tab, archive and Space results.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "shared-desktop-search-and-setup-home",
+      "category": "internal",
+      "message": "Share Search settings and the final setup page across desktop browsers.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "drag-search-palette-sections",
+      "category": "improved",
+      "message": "Drag command palette sections into order in Search settings.",
+      "platforms": ["windows", "linux"]
     }
   ]
 }

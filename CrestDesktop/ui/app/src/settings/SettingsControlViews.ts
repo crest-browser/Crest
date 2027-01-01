@@ -19,10 +19,9 @@ import SettingsDestinationRow from "./SettingsDestinationRow.svelte";
 import SettingsLinkRow from "./SettingsLinkRow.svelte";
 import SettingsMenuRow from "./SettingsMenuRow.svelte";
 import SettingsNumberRow from "./SettingsNumberRow.svelte";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 import SettingsSegmentedRow from "./SettingsSegmentedRow.svelte";
 import SettingsSpaceLinksRow from "./SettingsSpaceLinksRow.svelte";
-import SettingsSurfaceRow from "./SettingsSurfaceRow.svelte";
 import SettingsSwitchRow from "./SettingsSwitchRow.svelte";
 
 /**
@@ -73,10 +72,7 @@ export class SettingsControlViews implements SettingsControlVisitor<SettingsCont
     }
 
     public settingsSurfaceControl(control: SettingsSurfaceControl): SettingsControlView {
-        const surface = this.page.surfaces.of(control.surface);
-        return surface.isFramed
-            ? SettingsControlView.row(SettingsSurfaceRow, { control, page: this.page }, surface.footnote)
-            : SettingsControlView.unframed(SettingsSurfaceRow, { control, page: this.page }, surface.footnote);
+        return this.page.surfaces.of(control.surface);
     }
 
     public settingsDestinationControl(control: SettingsDestinationControl): SettingsControlView {

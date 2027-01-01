@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => ({
     ],
     define: {
         __CREST_VERSION__: JSON.stringify(version),
-        __CREST_PRODUCT__: JSON.stringify(mode === "production"),
+        __CREST_PRODUCT__: JSON.stringify(mode === "production" || mode === "pages"),
     },
     server: {
         port: 5173,
@@ -66,5 +66,18 @@ export default defineConfig(({ mode }) => ({
             ],
         },
     },
-    build: { target: "chrome130", sourcemap: true, license: { fileName: "licenses/dependencies.md" } },
+    build:
+        mode === "pages"
+            ? {
+                  target: "safari18",
+                  lib: {
+                      entry: "src/pages/CrestPages.ts",
+                      name: "CrestPages",
+                      formats: ["iife"],
+                      fileName: () => "CrestPages.js",
+                      cssFileName: "CrestPages",
+                  },
+                  license: { fileName: "licenses/dependencies.md" },
+              }
+            : { target: "chrome130", sourcemap: true, license: { fileName: "licenses/dependencies.md" } },
 }));

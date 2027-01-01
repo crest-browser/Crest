@@ -3,7 +3,7 @@
 
     import type { SettingsNumberControl, SettingsRow } from "@crest/contracts";
 
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import SettingsRowFrame from "./SettingsRowFrame.svelte";
     import { SettingsSlider } from "./SettingsSlider.svelte";
 

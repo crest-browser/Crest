@@ -22,8 +22,8 @@ import { SpaceAccess } from "../spaces/SpaceAccess";
 import type { Choice } from "./controls";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
 import type { SettingsNavigation } from "./SettingsNavigation.svelte";
-import { SettingsPageModel } from "./SettingsPageModel.svelte";
 import { WindowSettings } from "./WindowSettings";
+import { WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
 // #region Types
 
@@ -201,7 +201,7 @@ export class SpacePageModel {
     public readonly column = $derived(this.showsAppearance ? "settings-column wide" : "settings-column");
 
     /** The core question for the selected tab when it has a described page. */
-    public readonly question = $derived(SettingsPageModel.spaceTabQuestion(this.session, this.tab, this.space.id));
+    public readonly question = $derived(WindowSettingsPage.spaceTabQuestion(this.session, this.tab, this.space.id));
 
     // #endregion
 

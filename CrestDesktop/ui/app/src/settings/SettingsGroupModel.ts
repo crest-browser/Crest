@@ -3,7 +3,7 @@ import { motion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import type { SettingsControlView } from "./SettingsControlView";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 
 // #region Types
 

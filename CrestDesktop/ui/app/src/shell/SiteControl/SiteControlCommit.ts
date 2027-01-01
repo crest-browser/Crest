@@ -25,7 +25,7 @@ export class SiteControlCommit implements SettingsCommitPerformer {
     /** Takes the window whose core and question sheet handle the commit. */
     public constructor(session: Session) {
         this.session = session;
-        this.settings = new SettingsCommits(session);
+        this.settings = SettingsCommits.inWindow(session);
         this.accepted = Promise.resolve(false);
     }
 

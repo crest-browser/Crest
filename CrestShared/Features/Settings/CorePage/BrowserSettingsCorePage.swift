@@ -68,7 +68,7 @@ struct BrowserSettingsCorePage: View {
 
     @ViewBuilder
     private func sectionView(_ section: SettingsPageSection) -> some View {
-        if let surface = BrowserSettingsSurfaceViews.wholeSection(section.section) {
+        if let surface = BrowserSettingsSurfaceViews.wholeSections[section.section] {
             surface.drawn(by: surfaces)
         } else {
             Section {

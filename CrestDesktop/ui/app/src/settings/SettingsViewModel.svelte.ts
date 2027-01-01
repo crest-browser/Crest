@@ -10,9 +10,9 @@ import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
 import { SettingsEngineCredit } from "./SettingsEngineCredit.svelte";
 import { SettingsGlyphTint } from "./SettingsGlyphTint";
 import { SettingsNavigation } from "./SettingsNavigation.svelte";
-import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
 import { SettingsSearch } from "./SettingsSearch";
 import { SettingsTabMemory, type SettingsTabState } from "./SettingsTabMemory";
+import { type SettingsPageQuestion, WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
 // #region Types
 
@@ -100,7 +100,7 @@ export class SettingsViewModel {
     /** The query for the catalog page currently shown. */
     public readonly question: SettingsPageQuestion | null = $derived.by(() =>
         this.destination?.describesPage
-            ? SettingsPageModel.destinationQuestion(this.source.session, this.destination)
+            ? WindowSettingsPage.destinationQuestion(this.source.session, this.destination)
             : null,
     );
 

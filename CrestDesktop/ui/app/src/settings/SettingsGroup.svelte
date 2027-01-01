@@ -3,7 +3,7 @@
 
     import { Group } from "./controls";
     import { SettingsGroupModel } from "./SettingsGroupModel";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
     /** One group of a page the core describes: its heading with its Reset, its rows on one card, and the note under it. */
     let { section, page }: { section: SettingsPageSection; page: SettingsPageModel } = $props();

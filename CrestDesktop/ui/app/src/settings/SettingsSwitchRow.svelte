@@ -2,7 +2,7 @@
     import type { SettingsRow, SettingsSwitchControl } from "@crest/contracts";
 
     import { Switch } from "./controls";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import SettingsRowFrame from "./SettingsRowFrame.svelte";
 
     /** A row whose value is on or off (`SettingsSwitchControl`), which Settings always draws as a switch. */

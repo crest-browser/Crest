@@ -8,6 +8,7 @@ import {
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ReleasePages } from "../updates/ReleasePages";
 import { AppearanceAccent } from "./AppearanceAccent";
 import AppearanceAccentSurface from "./AppearanceAccentSurface.svelte";
@@ -16,7 +17,6 @@ import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
 import ClearBrowsingDataSurface from "./ClearBrowsingDataSurface.svelte";
 import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
 import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
-import { DataPortabilityModel } from "./DataPortabilityModel.svelte";
 import DataPortabilitySurface from "./DataPortabilitySurface.svelte";
 import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
@@ -31,16 +31,16 @@ import { LinkRoutes } from "./LinkRoutes";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
 import { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
 import LookAndFeelPreviewSurface from "./LookAndFeelPreviewSurface.svelte";
-import { PaletteSections } from "./PaletteSections";
 import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
 import ReleaseNotesSurface from "./ReleaseNotesSurface.svelte";
+import { RestoreSearchProvidersQuestion } from "./RestoreSearchProvidersQuestion";
 import { SavedSitePermissions } from "./SavedSitePermissions.svelte";
 import SavedSitePermissionsSurface from "./SavedSitePermissionsSurface.svelte";
 import { SearchProviderList } from "./SearchProviderList.svelte";
 import SearchProvidersSurface from "./SearchProvidersSurface.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 import ShortcutsSurface from "./Shortcuts/ShortcutsSurface.svelte";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
@@ -52,16 +52,7 @@ import { SpaceLockSwitch } from "./SpaceLockSwitch.svelte";
 import WebsiteDataSurface from "./WebsiteDataSurface.svelte";
 import WindowLayoutSurface from "./WindowLayoutSurface.svelte";
 
-/**
- * Chooses the component that draws each row the core leaves to the platform
- * (`SettingsSurface`) through the core's `SettingsSurfaceVisitor`: what
- * Windows draws for it, or, for a surface the core never offers Windows, a
- * clear failure, since arriving means a rule changed underneath the page. It
- * keeps what a surface reads while its page shows, such as the default
- * browser check, the link routes, the palette's sections, built-in filter
- * lists, Appearance's cards and accent, and a Space's lock, saved site
- * choices and download folder.
- */
+/** Creates each custom control only when its page offers it. Edits survive fresh answers for the same page. */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
 
@@ -70,19 +61,17 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly menus: CoreMenuPresenter;
     private readonly commits: SettingsCommits;
     private readonly spaceOf: () => SpaceState;
-    private readonly defaultBrowserCheck: DefaultBrowserCheck;
-    private readonly routes: LinkRoutes;
-    private readonly paletteSectionList: PaletteSections;
-    private readonly filterLists: FilterListsModel;
-    private readonly spaceIconCards: SpaceIconDisplayCards;
-    private readonly accent: AppearanceAccent;
-    private readonly lock: SpaceLockSwitch;
-    private readonly permissions: SavedSitePermissions;
-    private readonly downloadFolder: SpaceDownloadFolder;
-    private readonly searchProviderList: SearchProviderList;
-    private readonly lookAndFeel: LookAndFeelPreview;
-    private readonly files: DataPortabilityModel;
-    private readonly releasePages: ReleasePages;
+    private defaultBrowserCheck?: DefaultBrowserCheck;
+    private routes?: LinkRoutes;
+    private filterLists?: FilterListsModel;
+    private spaceIconCards?: SpaceIconDisplayCards;
+    private accent?: AppearanceAccent;
+    private lock?: SpaceLockSwitch;
+    private permissions?: SavedSitePermissions;
+    private downloadFolder?: SpaceDownloadFolder;
+    private searchProviderList?: SearchProviderList;
+    private lookAndFeel?: LookAndFeelPreview;
+    private releasePages?: ReleasePages;
 
     // #endregion
 
@@ -101,19 +90,6 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.menus = menus;
         this.commits = commits;
         this.spaceOf = spaceOf;
-        this.defaultBrowserCheck = DefaultBrowserCheck.of(session);
-        this.routes = new LinkRoutes(session);
-        this.paletteSectionList = new PaletteSections(session);
-        this.filterLists = new FilterListsModel(session);
-        this.spaceIconCards = new SpaceIconDisplayCards(session);
-        this.accent = new AppearanceAccent(session, spaceOf);
-        this.lock = new SpaceLockSwitch(session, menus, spaceOf);
-        this.permissions = new SavedSitePermissions(session, menus, spaceOf);
-        this.downloadFolder = new SpaceDownloadFolder(session, spaceOf);
-        this.searchProviderList = new SearchProviderList(session);
-        this.lookAndFeel = new LookAndFeelPreview(session, spaceOf);
-        this.files = new DataPortabilityModel(session);
-        this.releasePages = new ReleasePages(session);
     }
 
     // #endregion
@@ -126,7 +102,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public defaultBrowser(): SettingsControlView {
-        const check = this.defaultBrowserCheck;
+        const check = (this.defaultBrowserCheck ??= DefaultBrowserCheck.of(this.session));
         return SettingsControlView.row(DefaultBrowserSurface, { check }, new DefaultBrowserFootnote(check));
     }
 
@@ -143,7 +119,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public linkRoutes(): SettingsControlView {
-        return SettingsControlView.row(LinkRoutesSurface, { routes: this.routes });
+        return SettingsControlView.row(LinkRoutesSurface, { routes: (this.routes ??= new LinkRoutes(this.session)) });
     }
 
     public appIdentity(): SettingsControlView {
@@ -153,44 +129,57 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     public softwareUpdates(): SettingsControlView {
         return SettingsControlView.row(
             SoftwareUpdatesSurface,
-            { releasePages: this.releasePages },
+            { releasePages: (this.releasePages ??= new ReleasePages(this.session)) },
             new SoftwareUpdatesFootnote(),
         );
     }
 
     public releaseNotes(): SettingsControlView {
-        return SettingsControlView.row(ReleaseNotesSurface, { releasePages: this.releasePages });
+        return SettingsControlView.row(ReleaseNotesSurface, {
+            releasePages: (this.releasePages ??= new ReleasePages(this.session)),
+        });
     }
 
     public dataPortability(): SettingsControlView {
-        return SettingsControlView.row(DataPortabilitySurface, { files: this.files });
+        return SettingsControlView.row(DataPortabilitySurface, { session: this.session });
     }
 
     public paletteSections(): SettingsControlView {
-        return SettingsControlView.row(PaletteSectionsSurface, { sections: this.paletteSectionList });
+        return SettingsControlView.row(PaletteSectionsSurface, {
+            session: this.session,
+            preferences: () => this.session.state.workspaces.get(this.session.workspaceId)?.appPreferences?.palette,
+        });
     }
 
     public searchProviders(): SettingsControlView {
-        return SettingsControlView.unframed(SearchProvidersSurface, { providers: this.searchProviderList });
+        return SettingsControlView.unframed(SearchProvidersSurface, {
+            providers: (this.searchProviderList ??= new SearchProviderList({
+                providerID: () => crypto.randomUUID(),
+                core: this.session.core,
+                searchCatalog: this.session.searchCatalog,
+                askToRestore: (providers) =>
+                    WindowQuestions.of(this.session)?.ask(new RestoreSearchProvidersQuestion(providers)),
+            })),
+        });
     }
 
     public adsAndTrackersFilterLists(): SettingsControlView {
         return SettingsControlView.row(FilterListGroupSurface, {
-            lists: this.filterLists,
+            lists: (this.filterLists ??= new FilterListsModel(this.session)),
             group: FilterListGroup.ads,
         });
     }
 
     public regionalFilterLists(): SettingsControlView {
         return SettingsControlView.row(FilterListGroupSurface, {
-            lists: this.filterLists,
+            lists: (this.filterLists ??= new FilterListsModel(this.session)),
             group: FilterListGroup.regional,
         });
     }
 
     public annoyancesFilterLists(): SettingsControlView {
         return SettingsControlView.row(FilterListGroupSurface, {
-            lists: this.filterLists,
+            lists: (this.filterLists ??= new FilterListsModel(this.session)),
             group: FilterListGroup.annoyances,
         });
     }
@@ -227,7 +216,9 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public lookAndFeelPreview(): SettingsControlView {
-        return SettingsControlView.unframed(LookAndFeelPreviewSurface, { preview: this.lookAndFeel });
+        return SettingsControlView.unframed(LookAndFeelPreviewSurface, {
+            preview: (this.lookAndFeel ??= new LookAndFeelPreview(this.session, this.spaceOf)),
+        });
     }
 
     public addressBarPlacement(): SettingsControlView {
@@ -235,15 +226,23 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public spaceIconDisplay(): SettingsControlView {
-        return SettingsControlView.row(SpaceIconDisplaySurface, { cards: this.spaceIconCards });
+        return SettingsControlView.row(SpaceIconDisplaySurface, {
+            cards: (this.spaceIconCards ??= new SpaceIconDisplayCards(this.session)),
+        });
     }
 
     public windowLayout(): SettingsControlView {
-        return SettingsControlView.row(WindowLayoutSurface, { session: this.session, preview: this.lookAndFeel });
+        return SettingsControlView.row(WindowLayoutSurface, {
+            session: this.session,
+            preview: (this.lookAndFeel ??= new LookAndFeelPreview(this.session, this.spaceOf)),
+        });
     }
 
     public appearanceAccent(): SettingsControlView {
-        return SettingsControlView.row(AppearanceAccentSurface, { page: this.page, accent: this.accent });
+        return SettingsControlView.row(AppearanceAccentSurface, {
+            page: this.page,
+            accent: (this.accent ??= new AppearanceAccent(this.session, this.spaceOf)),
+        });
     }
 
     public appIcon(): SettingsControlView {
@@ -251,11 +250,15 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public downloadLocation(): SettingsControlView {
-        return SettingsControlView.row(DownloadLocationSurface, { location: this.downloadFolder });
+        return SettingsControlView.row(DownloadLocationSurface, {
+            location: (this.downloadFolder ??= new SpaceDownloadFolder(this.session, this.spaceOf)),
+        });
     }
 
     public spaceLock(): SettingsControlView {
-        return SettingsControlView.row(SpaceLockSurface, { lock: this.lock });
+        return SettingsControlView.row(SpaceLockSurface, {
+            lock: (this.lock ??= new SpaceLockSwitch(this.session, this.menus, this.spaceOf)),
+        });
     }
 
     public systemPermissions(): SettingsControlView {
@@ -272,7 +275,9 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public savedSitePermissions(): SettingsControlView {
-        return SettingsControlView.row(SavedSitePermissionsSurface, { permissions: this.permissions });
+        return SettingsControlView.row(SavedSitePermissionsSurface, {
+            permissions: (this.permissions ??= new SavedSitePermissions(this.session, this.menus, this.spaceOf)),
+        });
     }
 
     public websiteData(): SettingsControlView {

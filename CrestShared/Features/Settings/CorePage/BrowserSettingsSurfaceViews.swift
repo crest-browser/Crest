@@ -2,7 +2,34 @@ import SwiftUI
 
 /// The native views drawn at Settings surface markers.
 @MainActor
-struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
+struct BrowserSettingsSurfaceViews {
+    // MARK: - Static Variables
+
+    static let wholeSections: [SettingsSection: SettingsSurface] = [
+        .defaultBrowser: .defaultBrowser,
+        .translationLanguages: .translationLanguages,
+        .tidy: .tabTidying,
+        .searchProviders: .searchProviders,
+        .systemPermissions: .systemPermissions,
+        .importAndExport: .dataPortability,
+        .chosenSpacePrivacy: .chosenSpacePrivacy,
+        .appIdentity: .appIdentity,
+        .softwareUpdates: .softwareUpdates,
+        .shortcuts: .shortcuts,
+        .spaceLock: .spaceLock,
+        .sitePermissions: .savedSitePermissions,
+        .websiteData: .websiteData,
+        .clearBrowsingData: .clearBrowsingData,
+        .adsAndTrackers: .adsAndTrackersFilterLists,
+        .regionalFilterLists: .regionalFilterLists,
+        .annoyancesFilterLists: .annoyancesFilterLists,
+        .filterListUpdates: .filterListUpdates,
+        .customFilterLists: .customFilterLists,
+        .customFilters: .customFilters,
+        .blockingSites: .blockingSites,
+        .routing: .linkRoutes,
+    ]
+
     // MARK: - Variables
 
     var previewSpace: SpaceModel?
@@ -29,36 +56,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
         var shortcutsView: BrowserShortcutSettingsView?
         var systemPermissionsView: BrowserSystemPermissionSettingsSection?
     #endif
-
-    // MARK: - Actions - Sections
-
-    static func wholeSection(_ section: SettingsSection) -> SettingsSurface? {
-        let surfaces: [SettingsSection: SettingsSurface] = [
-            .defaultBrowser: .defaultBrowser,
-            .translationLanguages: .translationLanguages,
-            .tidy: .tabTidying,
-            .searchProviders: .searchProviders,
-            .systemPermissions: .systemPermissions,
-            .importAndExport: .dataPortability,
-            .chosenSpacePrivacy: .chosenSpacePrivacy,
-            .appIdentity: .appIdentity,
-            .softwareUpdates: .softwareUpdates,
-            .shortcuts: .shortcuts,
-            .spaceLock: .spaceLock,
-            .sitePermissions: .savedSitePermissions,
-            .websiteData: .websiteData,
-            .clearBrowsingData: .clearBrowsingData,
-            .adsAndTrackers: .adsAndTrackersFilterLists,
-            .regionalFilterLists: .regionalFilterLists,
-            .annoyancesFilterLists: .annoyancesFilterLists,
-            .filterListUpdates: .filterListUpdates,
-            .customFilterLists: .customFilterLists,
-            .customFilters: .customFilters,
-            .blockingSites: .blockingSites,
-            .routing: .linkRoutes,
-        ]
-        return surfaces[section]
-    }
 
     // MARK: - Actions - Surfaces
 
@@ -192,81 +189,8 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
     }
 }
 
-@MainActor
-protocol SettingsSurfaceDrawing {
-    associatedtype DefaultBrowserView: View
-    associatedtype TranslationLanguagesView: View
-    associatedtype PictureInPicturePreviewView: View
-    associatedtype TabTidyingView: View
-    associatedtype LinkRoutesView: View
-    associatedtype AppIdentityView: View
-    associatedtype SoftwareUpdatesView: View
-    associatedtype ReleaseNotesView: View
-    associatedtype DataPortabilityView: View
-    associatedtype PaletteSectionsView: View
-    associatedtype SearchProvidersView: View
-    associatedtype AdsAndTrackersFilterListsView: View
-    associatedtype RegionalFilterListsView: View
-    associatedtype AnnoyancesFilterListsView: View
-    associatedtype FilterListUpdatesView: View
-    associatedtype CustomFilterListsView: View
-    associatedtype CustomFiltersView: View
-    associatedtype BlockingSitesView: View
-    associatedtype ShortcutsView: View
-    associatedtype EngineFeatureFlagsView: View
-    associatedtype LookAndFeelPreviewView: View
-    associatedtype AddressBarPlacementView: View
-    associatedtype SpaceIconDisplayView: View
-    associatedtype AppearanceAccentView: View
-    associatedtype AppIconView: View
-    associatedtype DownloadLocationView: View
-    associatedtype SpaceLockView: View
-    associatedtype SystemPermissionsView: View
-    associatedtype ChosenSpacePrivacyView: View
-    associatedtype SpaceExtensionsView: View
-    associatedtype SavedSitePermissionsView: View
-    associatedtype WebsiteDataView: View
-    associatedtype ClearBrowsingDataView: View
-    associatedtype WindowLayoutView: View
-
-    func defaultBrowser() -> DefaultBrowserView
-    func translationLanguages() -> TranslationLanguagesView
-    func pictureInPicturePreview() -> PictureInPicturePreviewView
-    func tabTidying() -> TabTidyingView
-    func linkRoutes() -> LinkRoutesView
-    func appIdentity() -> AppIdentityView
-    func softwareUpdates() -> SoftwareUpdatesView
-    func releaseNotes() -> ReleaseNotesView
-    func dataPortability() -> DataPortabilityView
-    func paletteSections() -> PaletteSectionsView
-    func searchProviders() -> SearchProvidersView
-    func adsAndTrackersFilterLists() -> AdsAndTrackersFilterListsView
-    func regionalFilterLists() -> RegionalFilterListsView
-    func annoyancesFilterLists() -> AnnoyancesFilterListsView
-    func filterListUpdates() -> FilterListUpdatesView
-    func customFilterLists() -> CustomFilterListsView
-    func customFilters() -> CustomFiltersView
-    func blockingSites() -> BlockingSitesView
-    func shortcuts() -> ShortcutsView
-    func engineFeatureFlags() -> EngineFeatureFlagsView
-    func lookAndFeelPreview() -> LookAndFeelPreviewView
-    func addressBarPlacement() -> AddressBarPlacementView
-    func spaceIconDisplay() -> SpaceIconDisplayView
-    func appearanceAccent() -> AppearanceAccentView
-    func appIcon() -> AppIconView
-    func downloadLocation() -> DownloadLocationView
-    func spaceLock() -> SpaceLockView
-    func systemPermissions() -> SystemPermissionsView
-    func chosenSpacePrivacy() -> ChosenSpacePrivacyView
-    func spaceExtensions() -> SpaceExtensionsView
-    func savedSitePermissions() -> SavedSitePermissionsView
-    func websiteData() -> WebsiteDataView
-    func clearBrowsingData() -> ClearBrowsingDataView
-    func windowLayout() -> WindowLayoutView
-}
-
 extension SettingsSurface {
-    @MainActor @ViewBuilder func drawn<Drawer: SettingsSurfaceDrawing>(by drawer: Drawer) -> some View {
+    @MainActor @ViewBuilder func drawn(by drawer: BrowserSettingsSurfaceViews) -> some View {
         switch visit(with: SettingsSurfaceDrawingMemberVisitor()) {
         case .defaultBrowser: drawer.defaultBrowser()
         case .translationLanguages: drawer.translationLanguages()

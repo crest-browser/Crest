@@ -330,10 +330,15 @@ final class CrestCore {
 
     // MARK: - Actions - Queries
 
-    nonisolated func query<Question: Query>(_ query: Question) throws(Rejection) -> Question.Answer {
+    /// For a bundled page that consumes the same generated contract as this host.
+    nonisolated func encodedAnswer<Question: Query>(_ query: Question) throws(Rejection) -> [UInt8] {
         var writer = WireWriter()
         query.encodeQuery(into: &writer)
-        var reader = try call(crest_app_query, writer, "answer \(Question.self)")
+        return try call(crest_app_query, writer, "answer \(Question.self)").bytes
+    }
+
+    nonisolated func query<Question: Query>(_ query: Question) throws(Rejection) -> Question.Answer {
+        var reader = WireReader(try encodedAnswer(query))
         do {
             let answer = try Question.decodeAnswer(from: &reader)
             try reader.finish()

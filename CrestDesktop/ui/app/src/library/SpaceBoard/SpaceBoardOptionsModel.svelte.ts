@@ -53,7 +53,7 @@ export class SpaceBoardOptionsModel {
     public constructor(session: Session, state: SpaceBoardState) {
         this.session = session;
         this.state = state;
-        this.commits = new SettingsCommits(session);
+        this.commits = SettingsCommits.inWindow(session);
     }
 
     // #endregion

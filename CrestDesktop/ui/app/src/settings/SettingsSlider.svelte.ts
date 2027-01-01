@@ -1,6 +1,6 @@
 import type { SettingsNumberControl, SettingsNumberTarget, SettingsPageContentAnswer } from "@crest/contracts";
 
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 
 // #region Types
 

@@ -5,20 +5,30 @@ import {
     type BuiltInSearchProvider,
     RemoveSearchProvider,
     ResetSearchProviders,
+    type SearchCatalogChanged,
     type SearchProvider,
     SearchProviderKind,
     SearchProviderOption,
+    type SearchProviderPreview,
     SetSearchOption,
     SetSearchProviderEnabled,
     SettingsLabel,
 } from "@crest/contracts";
 
-import type { Session } from "../Session";
-import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import type { Choice } from "./controls";
-import { RestoreSearchProvidersQuestion } from "./RestoreSearchProvidersQuestion";
 import { SearchProviderDraft } from "./SearchProviderDraft.svelte";
-import { SettingsIntent } from "./SettingsIntent";
+import { SettingsIntent, type SettingsSender } from "./SettingsIntent";
+
+// #region Types
+
+export interface SearchSettingsSource {
+    providerID(): string;
+    readonly core: SettingsSender & { query(preview: SearchProviderPreview): Promise<SearchProvider> };
+    searchCatalog(): SearchCatalogChanged | null;
+    askToRestore(providers: SearchProviderList): void;
+}
+
+// #endregion
 
 /**
  * Every search provider the device offers (`SettingsSurface.searchProviders`),
@@ -42,7 +52,7 @@ export class SearchProviderList {
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly session: SearchSettingsSource;
     private readonly intents: SettingsIntent;
 
     /** The providers the person opened, by name; every one starts closed. */
@@ -72,7 +82,7 @@ export class SearchProviderList {
 
     // #region Constructors
 
-    public constructor(session: Session) {
+    public constructor(session: SearchSettingsSource) {
         this.session = session;
         this.intents = new SettingsIntent(session);
     }
@@ -227,7 +237,7 @@ export class SearchProviderList {
 
     /** Asks before the built-in providers go back to how they ship. */
     public askToRestore(): void {
-        WindowQuestions.of(this.session)?.ask(new RestoreSearchProvidersQuestion(this));
+        this.session.askToRestore(this);
     }
 
     /** Puts the built-in providers back as they ship; providers the person added stay. */

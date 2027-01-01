@@ -2,7 +2,7 @@
     import type { SettingsLinkControl, SettingsRow } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
 
     /**
      * A row that leaves Settings for a page on the web (`SettingsLinkControl`),

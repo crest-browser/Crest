@@ -15,10 +15,10 @@ import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { ExtensionRegistry } from "./ExtensionRegistry";
-import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
 import { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlViews } from "./SettingsControlViews";
 import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 import { SettingsSurfaceViews } from "./SettingsSurfaceViews";
 
 // #region Types
@@ -38,7 +38,7 @@ export type SettingsPageQuestion = SettingsPageContent | SettingsSpaceTabContent
  * page is whole from its first frame. It never decides which row shows or
  * what it says; the core does.
  */
-export class SettingsPageModel {
+export class WindowSettingsPage implements SettingsPageModel {
     // #region Static Variables
 
     /** The features an operating system offers only from a version of its own that Windows has: none of them. */
@@ -49,7 +49,6 @@ export class SettingsPageModel {
     // #region Variables
 
     private readonly answer: CoreAnswer<SettingsPageQuestion>;
-    private readonly links: LinkPreferencesAdoption;
     private readonly navigation: SettingsPageNavigator;
 
     /** What changing a row commits, and the question a confirmed commit asks. */
@@ -86,13 +85,12 @@ export class SettingsPageModel {
         spaceOf: () => SpaceState,
         prepared: PreparedAnswer<SettingsPageQuestion> | null,
     ) {
-        this.links = new LinkPreferencesAdoption(session);
         this.navigation = navigation;
-        this.commits = new SettingsCommits(session);
+        this.commits = SettingsCommits.inWindow(session);
         this.menus = menus.layer;
         this.surfaces = new SettingsSurfaceViews(this, session, menus, this.commits, spaceOf);
         this.controls = new SettingsControlViews(this);
-        this.answer = new CoreAnswer(session, () => (this.links.isAdopted ? question : null), prepared);
+        this.answer = new CoreAnswer(session, () => (session.links() !== null ? question : null), prepared);
     }
 
     // #endregion
@@ -117,13 +115,13 @@ export class SettingsPageModel {
 
     /** What the core is asked for `destination`'s page in this window's workspace. */
     public static destinationQuestion(session: Session, destination: SettingsDestination): SettingsPageContent {
-        const systemFeatures = SettingsPageModel.systemFeatures;
+        const systemFeatures = WindowSettingsPage.systemFeatures;
         return SettingsPageContent({ destination, workspaceId: session.workspaceId, systemFeatures, windowId: null });
     }
 
     /** What the core is asked for `tab` of the page of the Space `spaceId` in this window's workspace. */
     public static spaceTabQuestion(session: Session, tab: SettingsSpaceTab, spaceId: string): SettingsSpaceTabContent {
-        const systemFeatures = SettingsPageModel.systemFeatures;
+        const systemFeatures = WindowSettingsPage.systemFeatures;
         return SettingsSpaceTabContent({ tab, workspaceId: session.workspaceId, spaceId, systemFeatures });
     }
 

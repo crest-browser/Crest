@@ -1,7 +1,7 @@
 import type { SettingsOption, SettingsSegmentedControl } from "@crest/contracts";
 
 import type { Choice } from "./controls";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 
 /**
  * A row's few options shown side by side as the core answers them

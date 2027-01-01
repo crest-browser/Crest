@@ -2,7 +2,7 @@ import { SettingsLabel, type SettingsRow, TextFormat } from "@crest/contracts";
 import { motion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 import { SettingsResetLine } from "./SettingsResetLine";
 
 /**

@@ -5,7 +5,7 @@
     import { Timed } from "../animation/Timed";
     import type { AppearanceAccent } from "./AppearanceAccent";
     import { Switch } from "./controls";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import SettingsRowFrame from "./SettingsRowFrame.svelte";
 
     /**

@@ -6,9 +6,9 @@
     import type { PreparedAnswer } from "../core/PreparedAnswer";
     import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-    import SettingsGroup from "./SettingsGroup.svelte";
+    import SettingsForm from "./SettingsForm.svelte";
     import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
-    import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
+    import { type SettingsPageQuestion, WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
     /**
      * A page of Settings the core describes, or a tab of a Space's page it
@@ -36,7 +36,7 @@
         prepared: PreparedAnswer<SettingsPageQuestion> | null;
     } = $props();
 
-    const page = new SettingsPageModel(
+    const page = new WindowSettingsPage(
         untrack(() => session),
         untrack(() => question),
         untrack(() => menus),
@@ -46,6 +46,4 @@
     );
 </script>
 
-{#each page.content?.sections ?? [] as section (section.section.tag)}
-    <SettingsGroup {section} {page} />
-{/each}
+<SettingsForm {page} />

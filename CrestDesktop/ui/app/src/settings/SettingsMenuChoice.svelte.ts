@@ -3,7 +3,7 @@ import type { SettingsMenuControl, SettingsOption } from "@crest/contracts";
 import { SpecialKey } from "../core/SpecialKey";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { SettingsOptionLine } from "./SettingsOptionLine";
-import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+import type { SettingsPageModel } from "./SettingsPageModel";
 
 /**
  * A row's menu of options as the core answers it (`SettingsMenuControl`),

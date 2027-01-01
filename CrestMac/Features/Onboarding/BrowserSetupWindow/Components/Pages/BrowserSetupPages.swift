@@ -49,8 +49,8 @@ extension BrowserSetupPages: SetupPlaceDrawing {
             open: openSpace)
     }
 
-    private func home() -> BrowserSetupHomePage {
-        BrowserSetupHomePage(core: flow.manualSetup.core)
+    private func home() -> BrowserDesktopHomePage {
+        BrowserDesktopHomePage(core: flow.manualSetup.core)
     }
 
     private func spacePage(_ spaceID: UUID, title: LocalizedStringResource? = nil) -> BrowserSetupSpacePage {

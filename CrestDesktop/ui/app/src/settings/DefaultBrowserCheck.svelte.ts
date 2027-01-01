@@ -18,6 +18,11 @@ import type { Session } from "../Session";
 /** What the check reads from the shell: Windows' answer, and the way to its Settings. */
 export type DefaultBrowserSystem = Pick<ShellTransport, "defaultBrowser" | "openDefaultApps">;
 
+export type DefaultBrowserStatus = Pick<
+    DefaultBrowserCheck,
+    "reading" | "tone" | "request" | "detail" | "canRequest" | "isChecking" | "requestDefault" | "refresh"
+>;
+
 // #endregion
 
 /**

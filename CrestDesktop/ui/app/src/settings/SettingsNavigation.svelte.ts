@@ -6,8 +6,8 @@ import { CoreRejection } from "@crest/core-client";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
 import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
-import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
 import { type SettingsDestination as SettingsSelection, SettingsRequests } from "./SettingsRequests.svelte";
+import { type SettingsPageQuestion, WindowSettingsPage } from "./WindowSettingsPage.svelte";
 
 // #region Types
 
@@ -173,7 +173,7 @@ export class SettingsNavigation implements SettingsPageNavigator {
         if (question) {
             await this.links.adopted();
             if (ticket !== this.asked) return;
-            prepared = await SettingsPageModel.prepare(this.session, question).catch(SettingsNavigation.refusedAsNone);
+            prepared = await WindowSettingsPage.prepare(this.session, question).catch(SettingsNavigation.refusedAsNone);
         }
         if ("spaceId" in selection && tab === SettingsSpaceTab.appearance) {
             const space = this.session.core.state.space(this.session.workspaceId, selection.spaceId);
@@ -207,11 +207,11 @@ export class SettingsNavigation implements SettingsPageNavigator {
     private question(selection: SettingsSelection, tab: SettingsSpaceTab): SettingsPageQuestion | null {
         const destination = "destination" in selection ? selection.destination : null;
         if (destination) {
-            return destination.describesPage ? SettingsPageModel.destinationQuestion(this.session, destination) : null;
+            return destination.describesPage ? WindowSettingsPage.destinationQuestion(this.session, destination) : null;
         }
         const spaceId = "spaceId" in selection ? selection.spaceId : null;
         if (!spaceId || !tab.describesPage) return null;
-        return SettingsPageModel.spaceTabQuestion(this.session, tab, spaceId);
+        return WindowSettingsPage.spaceTabQuestion(this.session, tab, spaceId);
     }
 
     /** Takes a request the window made of this tab, once, as the Mac's tab takes a newer request only. */

@@ -13,6 +13,7 @@ import {
 import type { Session } from "../Session";
 import { IntentQuestion } from "../shell/questions/IntentQuestion";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
+import type { SettingsSender } from "./SettingsIntent";
 
 /**
  * What changing a row of a Settings page the core describes does
@@ -26,19 +27,27 @@ import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 export class SettingsCommits implements SettingsCommitPerformer {
     // #region Variables
 
-    private readonly session: Session;
+    private readonly core: SettingsSender;
+    private readonly confirm: (change: SettingsConfirmedCommit) => void;
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session) {
-        this.session = session;
+    public constructor(session: { readonly core: SettingsSender }, confirm: (change: SettingsConfirmedCommit) => void) {
+        this.core = session.core;
+        this.confirm = confirm;
     }
 
     // #endregion
 
     // #region Actions - Committing
+
+    public static inWindow(session: Session): SettingsCommits {
+        return new SettingsCommits(session, (change) =>
+            WindowQuestions.of(session)?.ask(new IntentQuestion(session, change, change.intent)),
+        );
+    }
 
     /** Does what changing a row commits. */
     public commit(change: SettingsCommit): void {
@@ -50,7 +59,7 @@ export class SettingsCommits implements SettingsCommitPerformer {
     }
 
     public settingsConfirmedCommit(change: SettingsConfirmedCommit): void {
-        WindowQuestions.of(this.session)?.ask(new IntentQuestion(this.session, change, change.intent));
+        this.confirm(change);
     }
 
     public settingsSequenceCommit(change: SettingsSequenceCommit): void {
@@ -64,7 +73,7 @@ export class SettingsCommits implements SettingsCommitPerformer {
      */
     public async setNumber(target: SettingsNumberTarget, value: number): Promise<boolean> {
         try {
-            await this.session.core.send(SetSettingsNumber({ target, value }));
+            await this.core.send(SetSettingsNumber({ target, value }));
             return true;
         } catch {
             return false;
@@ -72,7 +81,7 @@ export class SettingsCommits implements SettingsCommitPerformer {
     }
 
     private send(intent: Intent): void {
-        void this.session.core.send(intent).catch(() => undefined);
+        void this.core.send(intent).catch(() => undefined);
     }
 
     // #endregion

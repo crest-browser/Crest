@@ -43,7 +43,11 @@ struct BrowserSettingsDestinationRouter: View {
         case .tabs:
             BrowserSettingsCoreDestination(destination: .tabs, browser: browser)
         case .search:
-            BrowserSearchSettingsPane(browser: browser)
+            #if os(macOS)
+                BrowserSearchPage(browser: browser)
+            #else
+                BrowserSearchSettingsPane(browser: browser)
+            #endif
         case .engines:
             #if os(macOS)
                 BrowserEngineSettingsPane(core: browser.core)

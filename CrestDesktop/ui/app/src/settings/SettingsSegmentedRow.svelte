@@ -4,7 +4,7 @@
     import type { SettingsRow, SettingsSegmentedControl } from "@crest/contracts";
 
     import { Segmented } from "./controls";
-    import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import type { SettingsPageModel } from "./SettingsPageModel";
     import SettingsRowFrame from "./SettingsRowFrame.svelte";
     import { SettingsSegmentedChoice } from "./SettingsSegmentedChoice";
 

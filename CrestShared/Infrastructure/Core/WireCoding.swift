@@ -96,7 +96,7 @@ struct WireWriter {
 struct WireReader {
     // MARK: - Variables
 
-    private let bytes: [UInt8]
+    let bytes: [UInt8]
     private var position = 0
 
     var remaining: Int { bytes.count - position }

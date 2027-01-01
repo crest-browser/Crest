@@ -23,6 +23,8 @@ final class BrowserAppPreferenceStore {
     /// commit.
     private var detached: AppPreferences
 
+    var workspaceID: UUID? { browser?.family.workspaceID }
+
     var preferences: AppPreferences {
         browser?.workspaceModel?.appPreferences ?? detached
     }

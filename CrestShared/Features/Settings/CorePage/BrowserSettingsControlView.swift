@@ -22,7 +22,7 @@ struct BrowserSettingsControlView: View {
     }
 }
 
-extension BrowserSettingsControlView: SettingsControlDrawing {
+extension BrowserSettingsControlView {
     @ViewBuilder
     func settingsSwitchControl(_ value: SettingsSwitchControl) -> some View {
         let binding = Binding(get: { value.isOn }, set: { _ in presenter.commit(value.toggle) })
@@ -228,31 +228,8 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
     }
 }
 
-@MainActor
-protocol SettingsControlDrawing {
-    associatedtype SettingsActionControlView: View
-    associatedtype SettingsDestinationControlView: View
-    associatedtype SettingsLinkControlView: View
-    associatedtype SettingsMenuControlView: View
-    associatedtype SettingsNumberControlView: View
-    associatedtype SettingsSegmentedControlView: View
-    associatedtype SettingsSpaceLinksControlView: View
-    associatedtype SettingsSurfaceControlView: View
-    associatedtype SettingsSwitchControlView: View
-
-    func settingsActionControl(_ value: SettingsActionControl) -> SettingsActionControlView
-    func settingsDestinationControl(_ value: SettingsDestinationControl) -> SettingsDestinationControlView
-    func settingsLinkControl(_ value: SettingsLinkControl) -> SettingsLinkControlView
-    func settingsMenuControl(_ value: SettingsMenuControl) -> SettingsMenuControlView
-    func settingsNumberControl(_ value: SettingsNumberControl) -> SettingsNumberControlView
-    func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> SettingsSegmentedControlView
-    func settingsSpaceLinksControl(_ value: SettingsSpaceLinksControl) -> SettingsSpaceLinksControlView
-    func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> SettingsSurfaceControlView
-    func settingsSwitchControl(_ value: SettingsSwitchControl) -> SettingsSwitchControlView
-}
-
 extension SettingsControl {
-    @MainActor @ViewBuilder func drawn<Drawer: SettingsControlDrawing>(by drawer: Drawer) -> some View {
+    @MainActor @ViewBuilder func drawn(by drawer: BrowserSettingsControlView) -> some View {
         switch self {
         case .settingsActionControl(let value): drawer.settingsActionControl(value)
         case .settingsDestinationControl(let value): drawer.settingsDestinationControl(value)
