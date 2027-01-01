@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "faster-address-return",
+    "development": "agents-running-after-update",
     "nightly": "detached-inspector-closes-with-command-w"
   }
 }
