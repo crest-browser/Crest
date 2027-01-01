@@ -6,28 +6,30 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.14.140</title>
-            <pubDate>Fri, 01 Jan 2027 02:36:15 +0000</pubDate>
+            <title>0.14.144</title>
+            <pubDate>Fri, 01 Jan 2027 17:06:24 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>2203</sparkle:version>
-            <sparkle:shortVersionString>0.14.140</sparkle:shortVersionString>
+            <sparkle:version>2207</sparkle:version>
+            <sparkle:shortVersionString>0.14.144</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
 ### Fixed
 
-- Crest no longer freezes when you switch Spaces while typing in the Start Page or Settings with a Chinese, Japanese, or Korean keyboard.
+- Random with Symbols always includes a symbol in the password it offers, even on a site that allows only a few. Thanks to Govardhan Damam (@Govardhandamam).
+- Option-Command-I brings Web Inspector or Chromium DevTools forward when it is open in a window of its own behind the page, instead of closing it. Pressed in the inspector's own window, it closes it. Thanks to Dmitriy Markovskiy (@Markovskiy).
+- Command-W closes a Web Inspector or Chromium DevTools window of its own when that window has the keyboard. Thanks to Dmitriy Markovskiy (@Markovskiy).
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.14.140/) · [View all changes](https://github.com/crest-browser/Crest/compare/a29c0f09f0267ce0c3365c7bf461c86556d07ac7...87e25150e41a6dacee47de5ce8d7e3ca75fb6037) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.140-2027-01-01-2203-r1203.1/Installer-Crest-0.14.140-development-2027-01-01-87e2515.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.14.144/) · [View all changes](https://github.com/crest-browser/Crest/compare/87e25150e41a6dacee47de5ce8d7e3ca75fb6037...890311dcc67bd6bd3e914854163e2d66078599d0) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.144-2027-01-01-2207-r1207.1/Installer-Crest-0.14.144-development-2027-01-01-890311d.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.140-2027-01-01-2203-r1203.1/Installer-Crest-0.14.140-development-2027-01-01-87e2515.dmg" length="446223350" type="application/octet-stream" sparkle:edSignature="7w2llN4r2EzmfwO/2a/n8I9Uez5/cZ8atKAI8ZEKQhU9wEk/+TudXjadn2mUd3lGFheVG+Ws/3LLPoA63jaaCA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.144-2027-01-01-2207-r1207.1/Installer-Crest-0.14.144-development-2027-01-01-890311d.dmg" length="446311926" type="application/octet-stream" sparkle:edSignature="tRmE6XCIu8UB6wVH/3YPZ33/dAWJpj3VXottPondCoLteYIwPN5IM8aku7Kg6KISaSoKgc/YwaUrPk0XgYOtAQ=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +91,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: F82T1gKN9l3kjGF18IZjz+YbYDzyMaky5KgGUJU0GVJkY2A+S2D0UjVjKX0cU5t4xvnuJHJTZQQGpjCuyhMBAw==
-length: 6871
+edSignature: CNGhqt5y8wXSSUz95ePl/CrtG7QSjiOX0wxymSEVxQtVbGGUTQcCrcmULFaUkvuIJ5OZJNfapIJ/A4NVzD6pBw==
+length: 7289
 -->
