@@ -29,16 +29,6 @@ extension BrowserPlatformPage {
         corePage.stepHistory(by: 1)
     }
 
-    /// The entries the page's back and forward menus list, nearest first, as
-    /// the core keeps its history.
-    var backHistory: [BrowserNavigationHistoryItem] { BrowserNavigationHistoryItem.listed(corePage.history.back) }
-    var forwardHistory: [BrowserNavigationHistoryItem] { BrowserNavigationHistoryItem.listed(corePage.history.forward) }
-
-    /// Returns to the entry a history menu offered.
-    func goToHistory(_ item: BrowserNavigationHistoryItem) {
-        corePage.showHistoryEntry(item.id)
-    }
-
     /// Intercepted, same-document navigations have no didFinish callback.
     /// Retire their pending destination once the engine publishes that URL, and
     /// publish history from the same observation path as the address bar.
@@ -67,11 +57,19 @@ extension BrowserPlatformPage {
         return cleared
     }
 
+    // Reload and Stop leave a question about where the page goes open: WebKit
+    // drops the navigation that waits for it on either, and the answer would
+    // then do nothing.
+
     func performReload(_ mode: BrowserPageReloadMode) {
+        guard !isAskingToNavigate else { return }
         mode.perform(on: enginePage, isLoading: live.isLoading)
     }
 
-    func stopLoading() { enginePage.stop() }
+    func stopLoading() {
+        guard !isAskingToNavigate else { return }
+        enginePage.stop()
+    }
 
     func retryAfterNavigationFailure() {
         guard let url = live.displayURL else { return }

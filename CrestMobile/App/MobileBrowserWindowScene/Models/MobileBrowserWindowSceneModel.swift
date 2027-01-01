@@ -85,13 +85,15 @@ final class MobileBrowserWindowSceneModel {
         downloads: MobileBrowserDownloads? = nil,
         privateDownloads: MobileBrowserDownloads? = nil
     ) {
-        // A scene restores the Space it showed and starts without a tab.
-        let browser = rootBrowser.makeWindowStore(BrowserWindowOpening(id: id, saved: true, restoresTabs: false))
+        // A scene restores the Space it showed, and the tab it was on when the
+        // launch returns to it.
+        let browser = rootBrowser.makeWindowStore(
+            BrowserWindowOpening(id: id, saved: true, restoresTabs: startupBehavior.activatesRestoredTab))
         let windowState = BrowserWindowStateStore(id: id, browser: browser, layouts: windowLayouts)
         let sidebarIsPresented = windowState.sidebarIsPresented ?? true
         let navigation = MobileBrowserNavigationState(
             regularSidebarIsPresented: sidebarIsPresented,
-            initiallyShowsCompactPage: !sidebarIsPresented,
+            initiallyShowsCompactPage: !sidebarIsPresented || browser.shownTab != nil,
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
@@ -100,7 +102,7 @@ final class MobileBrowserWindowSceneModel {
             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter,
             mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
-            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing,
+            tabPictureArchive: tabPictureArchive, transientBrowsing: transientBrowsing,
             windowAnchor: windowAnchor)
         browser.tabCopying = pages
         self.browser = browser
@@ -110,7 +112,7 @@ final class MobileBrowserWindowSceneModel {
         self.windowAnchor = windowAnchor
         openingKeyboard = MobileOpeningKeyboard(anchor: windowAnchor)
         privateRuntime = Self.openPrivateBrowsing(
-            core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented, spaceAccess: spaceAccess,
+            core: rootBrowser.core, sidebarIsPresented: sidebarIsPresented,
             downloads: privateDownloads, windowAnchor: windowAnchor)
         self.privateDownloads = privateDownloads
         self.windowState = windowState
@@ -153,6 +155,8 @@ final class MobileBrowserWindowSceneModel {
     }
 
     func prepareForInactiveScene() {
+        // The system may end the app from here on, which is no fault of a page.
+        _ = try? browser.core.send(FinishReopeningPages())
         spaceAccess.lockAllForInactiveScene()
         flushPendingPersistence()
     }
@@ -180,7 +184,6 @@ final class MobileBrowserWindowSceneModel {
 
     func togglePrivateBrowsing(from mode: WorkspaceKind) -> WorkspaceKind {
         if mode.isPrivate {
-            cancelPrivateDownloadConfirmations()
             synchronizeSidebarPresentation(navigation)
             return .persistent
         }
@@ -204,7 +207,6 @@ final class MobileBrowserWindowSceneModel {
 
     func closePrivateBrowsing() -> WorkspaceKind {
         let closingSpaces = privateBrowser.spaceModels.map(BrowserSpaceRuntimeAssignment.init(space:))
-        cancelPrivateDownloadConfirmations()
         privatePages.closePrivateBrowsingSession(closingSpaces)
         privateBrowser.resetPrivateBrowsingSession()
         privateNavigation.showTabViewer()
@@ -253,8 +255,7 @@ final class MobileBrowserWindowSceneModel {
 
     /// A new private workspace in `core` and what shows it in this window.
     private static func openPrivateBrowsing(
-        core: CrestCore, sidebarIsPresented: Bool, spaceAccess: BrowserSpaceAccessController,
-        downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
+        core: CrestCore, sidebarIsPresented: Bool, downloads: MobileBrowserDownloads?, windowAnchor: MobileWindowAnchor
     ) -> PrivateBrowsingRuntime {
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
         let privateNavigation = MobileBrowserNavigationState(
@@ -267,7 +268,6 @@ final class MobileBrowserWindowSceneModel {
             workspaceKind: .private,
             permissionCenter: downloads?.center.permissionCenter ?? BrowserSitePermissionCenter(),
             downloads: downloads,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess),
             openModifiedLink: { url, spaceID, selecting in
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
@@ -284,7 +284,6 @@ final class MobileBrowserWindowSceneModel {
     /// Closes this window's private workspace, once: its pages, downloads and
     /// their records go with it.
     private func closePrivateWorkspace() {
-        cancelPrivateDownloadConfirmations()
         for space in privateBrowser.spaceModels {
             privatePages.downloadCenter.deleteRecords(profileID: space.profileID, spaceID: space.id)
         }
@@ -298,15 +297,8 @@ final class MobileBrowserWindowSceneModel {
         guard isClosed else { return }
         isClosed = false
         privateRuntime = Self.openPrivateBrowsing(
-            core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true, spaceAccess: spaceAccess,
+            core: browser.core, sidebarIsPresented: windowState.sidebarIsPresented ?? true,
             downloads: privateDownloads, windowAnchor: windowAnchor)
-    }
-
-    /// Private downloads share one confirmation across windows; this window
-    /// cancels only its own private profile's requests.
-    private func cancelPrivateDownloadConfirmations() {
-        privatePages.downloadRiskConfirmation.cancelAll(
-            profileIDs: Set(privateBrowser.spaceModels.map(\.profileID)))
     }
 
     /// Saves and stages this window's pending edits, and with

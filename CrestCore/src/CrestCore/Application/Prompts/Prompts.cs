@@ -116,9 +116,11 @@ internal sealed class Prompts(Device device, Pages pages) {
 
     /// Whether `prompt`, which `owner` holds, can no longer be answered where
     /// it was asked: its page moved, the window it belongs to closed, or its
-    /// engine's binding retired.
+    /// engine's binding retired. A Quick Window's own frame shows its page
+    /// with no browser window open.
     private bool Stranded(Waiting prompt, PromptOwner owner, Page page) =>
-        !owner.StillHolds(page) || device.OpenWindow(owner.WindowId) is null || prompt.Engine.IsRetired;
+        !owner.StillHolds(page) || prompt.Engine.IsRetired
+            || page.QuickWindowFrameId is null && device.OpenWindow(owner.WindowId) is null;
 
     #endregion
 
@@ -146,6 +148,14 @@ internal sealed class Prompts(Device device, Pages pages) {
         turn.Issue(prompt.Engine, settlement);
     }
 
+    /// The person stays on the page that asked `prompt`, so the load it was
+    /// asked for never begins.
+    internal void Stay(Waiting prompt, ChangeFeed changes) {
+        if (Asking(prompt.PageId) is not { } page) return;
+        pages.Update(page, changes, page.Stay);
+        pages.KeepTab(page, changes);
+    }
+
     #endregion
 
     #region Actions - Routing
@@ -157,6 +167,12 @@ internal sealed class Prompts(Device device, Pages pages) {
             .Select(entry => (entry.Value.Arrival,
                 window.Route(entry.Key, entry.Value.Owner!, entry.Value.Address, entry.Value.Describe)));
 
+    /// Every prompt waiting, wherever its page is, each with its place among
+    /// every prompt asked.
+    internal IEnumerable<(long Arrival, WaitingQuestion Question)> Asked() =>
+        waiting.Select(entry => (entry.Value.Arrival, new WaitingQuestion(entry.Key, entry.Value.PageId, entry.Value.Owner?.WindowId,
+            entry.Value.Describe(PromptContext.Of(device, entry.Key, entry.Value.Owner, entry.Value.Address)), entry.Value.AsksToLeavePage)));
+
     internal bool HasBeforeUnload(Guid pageId) => waiting.Values.Any(prompt => prompt.PageId == pageId && prompt.AsksToLeavePage);
 
     #endregion
@@ -167,13 +183,9 @@ internal sealed class Prompts(Device device, Pages pages) {
         if (waiting.Remove(promptId)) changes.Publish(new PromptSettled(promptId));
     }
 
-    /// What Space `spaceId`'s choices say about `permission`. A capture request
-    /// respects a block on either device it asks for, and a combined grant
-    /// answers for each device.
+    /// What Space `spaceId`'s choices say about `permission`.
     internal SitePermissionDecision Decision(Guid spaceId, PermissionQuestion permission) =>
-        (permission.Permission.IsMedia
-            ? device.Answer(new CaptureDecision(spaceId, permission.Origin, permission.Permission))
-            : device.Answer(new SiteDecision(spaceId, permission.Origin, permission.Permission, Detail: null))).Decision;
+        device.Decision(spaceId, permission.Origin, permission.Permission);
 
     /// The page `pageId` names while the core hosts it and its engine still
     /// holds it, so it may ask; null for none.

@@ -28,6 +28,10 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
         coordinator.isPresentingQuickWindow(self)
     }
 
+    func makeIconFollower(for overlay: MobileBrowserTransientOverlayModel) -> BrowserPeekIconFollower? { nil }
+
+    func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator) {}
+
     func dismiss(from coordinator: BrowserTransientBrowsingCoordinator) {
         coordinator.dismissQuickWindow(self)
     }
@@ -35,6 +39,12 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
     func close(on overlay: MobileBrowserTransientOverlayModel) {
         overlay.archiveCurrentSnapshot()
         overlay.coordinator.dismissQuickWindow(self)
+    }
+
+    func close(
+        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+    ) async {
+        close(on: overlay)
     }
 
     func selectLockedSpace(
