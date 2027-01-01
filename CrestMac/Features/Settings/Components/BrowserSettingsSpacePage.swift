@@ -141,21 +141,26 @@ struct BrowserSettingsSpacePage: View {
         case .appearance:
             BrowserSpaceEditorView(browser: browser, space: space)
         case .browsing, .privacy:
-            if !browser.isDeleting(space.id) {
-                BrowserDesktopSpaceSettingsPage(
-                    browser: browser, space: space, access: spaceAccess, permissions: pages.permissionCenter,
-                    tab: tabState
-                )
-                .id(BrowserSpaceRuntimeAssignment(space: space))
-            }
-            if tab == .browsing {
-                Form {
-                    BrowserSpaceDeletionSection(browser: browser, spaceID: space.id, dataDeleter: dataDeleter)
+            // One view, so the room is the page's and deletion stays under it at its own height.
+            VStack(spacing: 0) {
+                if browser.isDeleting(space.id) {
+                    Spacer(minLength: 0)
+                } else {
+                    BrowserDesktopSpaceSettingsPage(
+                        browser: browser, space: space, access: spaceAccess, permissions: pages.permissionCenter,
+                        tab: tabState
+                    )
+                    .id(BrowserSpaceRuntimeAssignment(space: space))
                 }
-                .formStyle(.columns)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: BrowserSettingsLayout.formColumnWidth)
-                .padding(BrowserSettingsLayout.formMinimumInset)
+                if tab == .browsing {
+                    Form {
+                        BrowserSpaceDeletionSection(browser: browser, spaceID: space.id, dataDeleter: dataDeleter)
+                    }
+                    .formStyle(.columns)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: BrowserSettingsLayout.formColumnWidth - 40, alignment: .leading)
+                    .padding(BrowserSettingsLayout.formMinimumInset)
+                }
             }
         case .extensions:
             BrowserEngineExtensionSettingsPane(browser: browser, spaceAccess: spaceAccess, spaceID: space.id)
