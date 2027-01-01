@@ -88,19 +88,16 @@ internal sealed partial class Device {
             shortcuts.Fixed(catalog), shortcuts.IsCustomized, sidebarShortcuts ??= SidebarShortcut.For(platform, layoutDirection));
     }
 
-    /// Who answers to `keys` over `offered`. Takes the device lock.
-    internal ShortcutHolders ShortcutHolders(KeyCombination keys, IReadOnlyList<BrowserCommand> offered) {
-        var caps = KeyCap.Of(keys, platform);
-        if (ShortcutChord.Usable(keys, platform) is not { } chord) return new(caps, [], Fixed: null);
-        IReadOnlyList<ShortcutBinding> bindings;
-        lock (gate) bindings = Shortcuts(offered).Bindings;
-        IReadOnlyList<BrowserCommand> Answering(Func<ShortcutBinding, bool> answers) =>
-            [.. bindings.Where(answers).Select(binding => binding.Command)];
+    /// Match primary chords before alternates, then include any system shortcut still in effect.
+    internal ShortcutMatches FindShortcuts(KeyCombination keys, ShortcutsChanged shown) {
+        if (ShortcutChord.Usable(keys, platform) is not { } chord) return new([], []);
+        List<CommandMatch> Answering(Func<ShortcutBinding, bool> answers) =>
+            [.. shown.Bindings.Where(answers).Select(binding => new CommandMatch(binding.Command, null))];
         bool IsChord(KeyCombination? held) => held is not null && ShortcutChord.Of(held) == chord;
         var holders = Answering(binding => IsChord(binding.Keys));
         if (holders.Count == 0) holders = Answering(binding => binding.Alternates.Any(alternate => IsChord(alternate.Keys)));
         var kept = FixedShortcut.Holding(chord, platform);
-        return new(caps, holders, kept is { GivesWay: true } && holders.Count > 0 ? null : kept);
+        return new(holders, kept is null || kept.GivesWay && holders.Count > 0 ? [] : [kept]);
     }
 
     /// The chord `keys` spell, `InvalidShortcut` for keys that can never be

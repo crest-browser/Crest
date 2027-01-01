@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -22,8 +21,6 @@ internal static partial class ChromiumExtensions {
     /// The largest settings or message file an import reads.
     private const long MaximumBytes = 50L * 1024 * 1024;
     private const long MaximumMessageBytes = 1024 * 1024;
-    /// The largest icon an offer wears, in pixels: enough for a toolbar tile.
-    private const int MaximumIconSize = 128;
     /// Chrome's `ManifestLocation::kInternal`, where it puts what the person
     /// installed from the Web Store.
     private const long InternalLocation = 1;
@@ -102,7 +99,7 @@ internal static partial class ChromiumExtensions {
         using var stored = folder is { } installed ? Read(installed, "manifest.json", MaximumMessageBytes) : null;
         var file = stored?.RootElement;
         if (!UpdatesFromWebStore(manifest, file)) return null;
-        return new(id, Name(folder, id, manifest, file), folder is { } kept ? Icon(kept, manifest, file) : null);
+        return new(id, Name(folder, id, manifest, file));
     }
 
     /// Whether the manifest names the Web Store's update service, or none: a
@@ -145,19 +142,6 @@ internal static partial class ChromiumExtensions {
         return null;
     }
 
-    /// The largest icon up to `MaximumIconSize` pixels the manifest lists that
-    /// is a file inside `folder`, or null when it lists none.
-    private static string? Icon(ImportFolder folder, JsonElement? manifest, JsonElement? stored) {
-        var icons = ImportJson.Object(ImportJson.Member(manifest, "icons")) ?? ImportJson.Object(ImportJson.Member(stored, "icons"));
-        return ImportJson.Members(icons)
-            .Select(entry => (Size: int.TryParse(entry.Name, NumberStyles.None, CultureInfo.InvariantCulture, out int size) ? size : 0,
-                Path: ImportJson.Text(entry.Value)))
-            .Where(icon => icon.Size is > 0 and <= MaximumIconSize && icon.Path is { Length: > 0 })
-            .OrderByDescending(icon => icon.Size)
-            .Select(icon => Within(folder, icon.Path!))
-            .FirstOrDefault(path => path is not null);
-    }
-
     #endregion
 
     #region Actions - Files
@@ -176,16 +160,6 @@ internal static partial class ChromiumExtensions {
     /// Whether `name` could leave the folder it is looked up in.
     private static bool IsUnsafe(string name) =>
         name.Contains('/') || name.Contains('\\') || name.Contains("..", StringComparison.Ordinal);
-
-    /// The file `relative` names inside `folder`, where it is one there.
-    private static string? Within(ImportFolder folder, string relative) {
-        string[] parts = relative.Split('/', '\\', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0 || parts.Any(part => part == "..")) return null;
-        string root = Path.GetFullPath(folder.Path);
-        string path = Path.GetFullPath(Path.Combine([root, .. parts]));
-        return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) && folder.Allows(path) && File.Exists(path)
-            ? path : null;
-    }
 
     private static JsonDocument? Document(ImportFolder profile, string name) => Read(profile, name, MaximumBytes);
 

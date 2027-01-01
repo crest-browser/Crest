@@ -1,8 +1,8 @@
 import { AppearanceNumber, SettingsAppearanceNumberTarget } from "@crest/contracts";
 
 import type { Session } from "../../Session";
+import { SettingsCommits } from "../../settings/SettingsCommits";
 import { SettingsSlider } from "../../settings/SettingsSlider.svelte";
-import { WindowSettingsCommits } from "../../settings/WindowSettingsCommits";
 import type { SpaceBoardState } from "./SpaceBoardState.svelte";
 
 /** The Space manager shares Settings' slider for the device's open animation length. */
@@ -42,7 +42,7 @@ export class SpaceBoardOptionsModel {
     public constructor(session: Session, state: SpaceBoardState) {
         this.session = session;
         this.state = state;
-        this.slider = new SettingsSlider({ commits: new WindowSettingsCommits(session) });
+        this.slider = new SettingsSlider({ commits: new SettingsCommits(session) });
     }
 
     // #endregion

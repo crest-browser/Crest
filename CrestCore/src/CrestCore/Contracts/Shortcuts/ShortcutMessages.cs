@@ -2,11 +2,6 @@ namespace CrestCore.Contracts;
 
 #region Queries
 
-/// Who answers to a chord, which the platform shows as `Caps`: every command
-/// that holds it, or the one it is a second chord of, and what the platform
-/// keeps it for. Nobody does when `Commands` is empty and `Fixed` is null.
-public sealed record ShortcutHolders(IReadOnlyList<KeyCap> Caps, IReadOnlyList<BrowserCommand> Commands, FixedShortcut? Fixed);
-
 /// What a search of the shortcut settings found: commands, and keys the
 /// platform keeps for itself.
 public sealed record ShortcutMatches(IReadOnlyList<CommandMatch> Matches, IReadOnlyList<FixedShortcut> Fixed);

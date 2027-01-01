@@ -1,6 +1,9 @@
 import {
+    HideMediaSession,
     MediaSessionAction,
+    type MediaSessionState,
     type NowPlayingWidgetCard,
+    PerformMediaAction,
     ShowTab,
     type SidebarWidgetAction,
     type SidebarWidgetActionVisitor,
@@ -50,12 +53,22 @@ export class SidebarWidgetCommands implements SidebarWidgetActionVisitor<void> {
         if (!page?.tabId || page.workspaceId !== session.workspaceId) return;
         const space = session.state.workspaces.get(page.workspaceId)?.spaces.get(page.spaceId);
         if (!space || !(await SpaceAccess.shared.unlockSpace(session, space))) return;
-        if (this.sessions.session(page.id)?.document !== media.document || session.closing.current) return;
+        if (!SidebarWidgetCommands.current(session, media) || session.closing.current) return;
         await session.core.sendQuietly(ShowTab({ windowId: session.windowId, spaceId: space.id, tabId: page.tabId }));
     }
 
     public hideNowPlaying(): void {
-        if (this.media) this.sessions.dismiss(this.media.pageId, this.media.document);
+        if (!this.media) return;
+        const { pageId, document } = this.media;
+        void this.session.core.sendQuietly(HideMediaSession({ pageId, document }));
+    }
+
+    public static current(session: Session, media: NowPlayingWidgetCard): MediaSessionState | undefined {
+        const { state, workspaceId } = session;
+        const page = state.pages.get(media.pageId);
+        if (page?.workspaceId !== workspaceId || page.mediaDocument !== media.document) return;
+        const entry = state.mediaSessions.get(media.pageId);
+        return entry?.document === media.document && !entry.isHidden ? entry : undefined;
     }
 
     public mute(): void {
@@ -68,8 +81,8 @@ export class SidebarWidgetCommands implements SidebarWidgetActionVisitor<void> {
 
     private setMuted(muted: boolean): void {
         const { media } = this;
-        if (media && this.sessions.session(media.pageId)?.document === media.document)
-            this.sessions.setMuted(this.session.core, media.pageId, muted);
+        if (media && SidebarWidgetCommands.current(this.session, media))
+            this.sessions.setMuted(this.session.core, media.pageId, muted, media.document);
     }
 
     public play(): void {
@@ -89,7 +102,10 @@ export class SidebarWidgetCommands implements SidebarWidgetActionVisitor<void> {
     }
 
     private transport(action: MediaSessionAction): void {
-        if (this.media) this.sessions.perform(this.session.core, this.media.pageId, this.media.document, action);
+        const { media, session } = this;
+        if (!media || !SidebarWidgetCommands.current(session, media)?.actions.includes(action)) return;
+        const { pageId, document } = media;
+        void session.core.request(PerformMediaAction({ pageId, document, action })).catch(() => false);
     }
 
     public hideUpdate(): void {

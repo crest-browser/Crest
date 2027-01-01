@@ -16,7 +16,7 @@ struct BrowserDesktopSpaceSettingsPage: View {
     let access: BrowserSpaceAccessController
     let permissions: BrowserSitePermissionCenter
     let tab: BrowserSettingsTabState
-    @State private var confirmation: BrowserSpaceSettingsSession.Confirmation?
+    @State private var confirmation: BrowserSettingsConfirmation?
     @State private var sheet: DataSheet?
 
     // MARK: - Actions - Presentation
@@ -34,36 +34,19 @@ struct BrowserDesktopSpaceSettingsPage: View {
             scroll: tab.scroll(forKey: "space-\(space.id)-\(tab.spaceTab.name)"), preparation: tab.preparation
         )
         .accessibilityIdentifier("settings-form-\(SettingsDestination.spaces.name)")
-        .confirmationDialog(
-            confirmation?.change.title ?? "",
-            isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),
-            presenting: confirmation
-        ) { request in
-            Button(request.change.confirmTitle, role: request.change.isDestructive ? .destructive : nil) {
-                request.accept()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { request in
-            Text(request.change.message)
+        .onChange(of: tab.spaceTab) {
+            confirmation = nil
+            sheet = nil
         }
-        .sheet(item: $sheet) { presented in
-            VStack {
-                Form {
-                    if let current = browser.spaceModel(matching: presented.data.assignment), !access.isLocked(current)
-                    {
-                        switch presented.id {
-                        case .websiteData: BrowserWebsiteDataSection(list: presented.data)
-                        case .clearBrowsingData: BrowserClearBrowsingDataSection(data: presented.data)
-                        default: EmptyView()
-                        }
-                    }
+        .browserSettingsConfirmation($confirmation)
+        .browserSettingsSheet($sheet) { presented in
+            if let current = browser.spaceModel(matching: presented.data.assignment), !access.isLocked(current) {
+                switch presented.id {
+                case .websiteData: BrowserWebsiteDataSection(list: presented.data)
+                case .clearBrowsingData: BrowserClearBrowsingDataSection(data: presented.data)
+                default: EmptyView()
                 }
-                .formStyle(.grouped)
-                Button("Done") { sheet = nil }
-                    .keyboardShortcut(.defaultAction)
-                    .padding(.bottom, CrestSpacing.large)
             }
-            .frame(width: BrowserSettingsLayout.formColumnWidth, height: 500)
         }
     }
 }

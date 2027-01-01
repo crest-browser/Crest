@@ -16,10 +16,10 @@ final class BrowserSetupPageSession: BrowserPageSession {
     private var refresh: (() -> Void)?
     private var offered: [URL] = []
     private lazy var system = BrowserDefaultBrowserController()
-    private var menu: NSMenu?
+    private let menu = BrowserPageMenu()
 
     private var isCurrent: Bool {
-        refresh != nil && flow.state?.place == place && !flow.isCompletingSetup && !flow.isCommittingImport
+        refresh != nil && flow.state?.place == place && !flow.holdsWalk
     }
 
     // MARK: - Initializers
@@ -43,7 +43,7 @@ final class BrowserSetupPageSession: BrowserPageSession {
 
     func retire() {
         refresh = nil
-        menu?.cancelTracking()
+        menu.retire()
     }
 
     private func observe() {
@@ -79,7 +79,7 @@ final class BrowserSetupPageSession: BrowserPageSession {
         case .review:
             guard let review = flow.review else { throw WireError.truncated }
             ImportPagePreview(
-                title: flow.chosenSource?.title ?? review.title, shown: pages.shownSpaceID
+                title: review.title, shown: pages.shownSpaceID
             ).encode(into: &writer)
             let list = SetupImportList(workspaceID: flow.browser.family.workspaceID)
             return try writer.payload(appending: core.encodedAnswer(list))
@@ -105,23 +105,13 @@ final class BrowserSetupPageSession: BrowserPageSession {
     private func sources(into writer: inout WireWriter) {
         let sources = flow.offeredSources
         offered = sources.map(\.id)
-        let choices = sources.map { source in
-            let chosen = flow.isSelected(source)
-            let detail: String?
-            if chosen, let review = flow.review, review.hasIncludedSpaces {
-                detail = String(
-                    localized:
-                        "^[\(review.spaces.filter(\.included).count) Space](inflect: true) · ^[\(review.includedTabCount) tab](inflect: true)"
-                )
-            } else {
-                detail = nil
-            }
-            return ImportPageSource(
-                application: source.application, title: source.title, selected: chosen, detail: detail)
-        }
         ImportPageSnapshot(
             working: flow.isImportSelectionLocked, looked: flow.hasScanned, reading: flow.isReading,
-            failure: flow.failure?.message, canRetry: flow.failure != nil && flow.chosenSource != nil, sources: choices
+            failure: flow.failure?.message, spaceCount: flow.review?.includedSpaceCount ?? 0,
+            tabCount: flow.review?.includedTabCount ?? 0,
+            sources: sources.map {
+                ImportPageSource(application: $0.application, title: $0.title, selected: flow.isSelected($0))
+            }
         ).encode(into: &writer)
     }
 
@@ -160,17 +150,15 @@ final class BrowserSetupPageSession: BrowserPageSession {
                 pages.openSpace(id)
             } else if let question = setup.menu(of: id) {
                 let rows = try core.query(question).rows
-                var selection: MenuChoice?
-                menu = CoreAppKitMenu(rows: rows) { selection = $0 }.make()
-                menu?.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-                menu = nil
+                let selection = menu.choose(rows, at: NSEvent.mouseLocation)
                 if let selection, isCurrent, setup.menu(of: id) == question, try core.query(question).rows == rows {
                     core.choose(selection)
                 }
             }
         case (.bring, .scan) where data.isEmpty && !flow.hasScanned: flow.scanForMore()
         case (.bring, .retry) where data.isEmpty && flow.failure != nil && !flow.isImportSelectionLocked:
-            flow.readChosenSourceAgain()
+            guard let source = flow.chosenSource else { throw unavailable }
+            flow.chooseSource(source)
         case (.bring, .choose), (.bring, .leave):
             let selection = try WireReader.payload(data, ImportPageSelection.init(from:))
             let index = selection.index
@@ -182,7 +170,7 @@ final class BrowserSetupPageSession: BrowserPageSession {
             else { throw unavailable }
             if message == .leave {
                 guard flow.isSelected(source) else { throw unavailable }
-                flow.chooseSource(source)
+                flow.chooseSource(nil)
             } else if flow.isSelected(source), flow.hasIncomingSpaces {
                 flow.show(.setupSourcePlace(SetupSourcePlace(source: application)))
             } else {

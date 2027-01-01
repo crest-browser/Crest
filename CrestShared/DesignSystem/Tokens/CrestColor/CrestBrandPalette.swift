@@ -9,9 +9,7 @@ import SwiftUI
 enum CrestBrandPalette {
     static let inkComponents = DesignBrandPalette.ink.color
     static let slateComponents = DesignBrandPalette.slate.color
-    static let charcoalComponents = DesignBrandPalette.charcoal.color
     static let paperComponents = DesignBrandPalette.paper.color
-    static let parchmentComponents = DesignBrandPalette.parchment.color
     static let butterComponents = DesignBrandPalette.butter.color
     static let coralComponents = DesignBrandPalette.coral.color
     static let skyComponents = DesignBrandPalette.sky.color

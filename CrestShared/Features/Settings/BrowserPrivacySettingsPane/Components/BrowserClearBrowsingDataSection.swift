@@ -6,7 +6,7 @@ struct BrowserClearBrowsingDataSection: View {
 
     @State private var range = BrowsingDataRange.lastHour
     @State private var categories = Set(BrowsingDataCategory.all)
-    @State private var confirmation: SettingsConfirmedCommit?
+    @State private var confirmation: BrowserSettingsConfirmation?
     @State private var outcome: SettingsClearingOutcome?
 
     var body: some View {
@@ -32,16 +32,17 @@ struct BrowserClearBrowsingDataSection: View {
                     .accessibilityHidden(outcome == nil)
                 Spacer()
                 Button("Clear…", role: .destructive) {
-                    confirmation = data.clearing(range: range, categories: categories)
+                    let change = data.clearing(range: range, categories: categories)
+                    confirmation = BrowserSettingsConfirmation(change) { request in
+                        guard let cleared = await data.clear(request) else { return }
+                        outcome = SettingsClearingOutcome.all.first { $0.isComplete == cleared }
+                    }
                 }
                 .disabled(categories.isEmpty || data.isRemoving)
             }
             .crestFormRowButtons()
         }
-        .browserBrowsingDataConfirmation($confirmation) { request in
-            guard let cleared = await data.clear(request) else { return }
-            outcome = SettingsClearingOutcome.all.first { $0.isComplete == cleared }
-        }
+        .browserSettingsConfirmation($confirmation, titleVisibility: .visible)
         .onChange(of: range) { outcome = nil }
         .onChange(of: categories) { outcome = nil }
     }

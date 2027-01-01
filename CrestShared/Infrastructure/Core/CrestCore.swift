@@ -472,6 +472,7 @@ final class CrestCore {
         if batch.notificationAccessChanged { tell([NotificationAccessChanged()]) }
         if !batch.pageRecords.isEmpty { tell([batch.pageRecords]) }
         tell(batch.take(SitePermissionsChanged.self))
+        tell(batch.take(PagePreferencesChanged.self))
         tell(batch.take(SiteZoomChanged.self))
         tell(batch.take(AppPreferencesChanged.self))
         tell(batch.take((any CorePromptChange).self))

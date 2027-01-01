@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DefaultBrowserLabel, SettingsDestination, SetupLabel, SetupWalkStep } from "@crest/contracts";
+    import { SettingsDestination, SetupLabel, SetupWalkStep } from "@crest/contracts";
 
     import { ProviderIcon } from "../../palette/CommandPalette";
     import { LevelSection } from "../../settings/AdBlockingPane";
@@ -19,7 +19,7 @@
 <div class="setup-page-content">
     <h2 class="setup-page-heading">{SetupWalkStep.home.title}</h2>
     <Group footer={page.check.detail ?? undefined}>
-        <DefaultBrowserRow check={page.check} title={DefaultBrowserLabel.defaultBrowser.text} />
+        <DefaultBrowserRow check={page.check} />
     </Group>
     {#if page.catalog}
         <Group title={SettingsDestination.search.title}>

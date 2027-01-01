@@ -18,8 +18,7 @@ public sealed record SettingsPageContent(SettingsDestination Destination, Guid W
     internal override SettingsPageContentAnswer Answer(CrestApp app) {
         ArgumentNullException.ThrowIfNull(Destination);
         var context = SettingsPageContext.Create(app, WorkspaceId, SystemFeatures, windowId: WindowId);
-        var page = Destination.Content(context);
-        return Destination == SettingsDestination.Links ? page with { Routing = LinksSettingsPage.Routing(context) } : page;
+        return Destination.Content(context);
     }
 
     #endregion

@@ -6,7 +6,7 @@ import type { SettingsCommits } from "./SettingsCommits";
 
 /** A form waits for its next answer. A direct device control observes the committed value immediately. */
 interface SliderSource {
-    readonly commits: SettingsCommits;
+    readonly commits: Pick<SettingsCommits, "setNumber">;
     readonly content?: SettingsPageContentAnswer | null;
 }
 

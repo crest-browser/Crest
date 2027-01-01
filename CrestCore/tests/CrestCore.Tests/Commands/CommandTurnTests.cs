@@ -114,9 +114,7 @@ public sealed class CommandTurnTests {
 
     [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
-        var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
-        double? Target(PageZoomStep step, double current) =>
-            new DescribePageZoomStep(step, current, DefaultZoom: 1.25).AnswerWithoutApp(context).Factor;
+        static double? Target(PageZoomStep step, double current) => step.Target(current, defaultZoom: 1.25);
 
         Assert.Equal(1.25, Target(PageZoomStep.In, 1.1005));
         Assert.Equal(1.0, Target(PageZoomStep.Out, 1.1005));
@@ -242,8 +240,7 @@ public sealed class CommandTurnTests {
     }
 
     /// Moving a split card left/right honors reading direction: left steps
-    /// toward the head in LTR and toward the tail in RTL (from
-    /// `BrowserSplitCardMoveDirection.memberOffset(layoutDirection:)`).
+    /// toward the head in LTR and toward the tail in RTL.
     [Fact]
     public void MoveSplitCardLeftAndRightFollowReadingDirectionInLtrAndRtlLayouts() {
         var session = SavedSession().Document["session"]!;

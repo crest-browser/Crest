@@ -7,7 +7,6 @@ struct BrowserSettingsDestinationPage: View {
     let pages: BrowserPagePool
     let cloudSync: BrowserCloudSyncController
     let spaceAccess: BrowserSpaceAccessController
-    let dataDeleter: any BrowserSpaceDataDeleting
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     /// Shows another destination, for a page that leads to one.
     let select: (BrowserSettingsDestination) -> Void
@@ -40,11 +39,7 @@ struct BrowserSettingsDestinationPage: View {
             destination: destination,
             browser: browser,
             spaceAccess: spaceAccess,
-            dataDeleter: dataDeleter,
             cloudSync: cloudSync,
-            permissionCenter: pages.permissionCenter,
-            contentBlockingErrorDescription:
-                pages.contentBlockingErrorDescription,
             passwordLayout: .macOSPage,
             passwordSearchText: $passwordSearchText,
             importFromAnotherBrowser: { _ = try? browser.core.send(OpenSetup(entry: .importBrowser)) },

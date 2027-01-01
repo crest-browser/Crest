@@ -3,7 +3,6 @@ import type { SettingsDestination, SettingsPageContentAnswer, SettingsSpaceTab }
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
 import type { SettingsControlViews } from "./SettingsControlViews";
-import type { SettingsSurfaceViews } from "./SettingsSurfaceViews";
 
 // #region Types
 
@@ -11,11 +10,10 @@ import type { SettingsSurfaceViews } from "./SettingsSurfaceViews";
 export interface SettingsPageModel {
     readonly content: SettingsPageContentAnswer | null;
     readonly controls: SettingsControlViews;
-    readonly surfaces: Pick<SettingsSurfaceViews, "of">;
     readonly menus: MenuLayer;
     readonly commits: SettingsCommits;
-    open?(destination: SettingsDestination): void;
-    openSpace?(spaceId: string, tab: SettingsSpaceTab): void;
+    open(destination: SettingsDestination): void;
+    openSpace(spaceId: string, tab: SettingsSpaceTab): void;
 }
 
 // #endregion

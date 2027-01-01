@@ -345,6 +345,29 @@
       "category": "fixed",
       "message": "Changed Only in WebKit Feature Flags now matches the count and excludes the separate frame-rate setting.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "apply-default-zoom-to-open-pages",
+      "category": "fixed",
+      "message": "Open pages now follow changes to the default zoom while keeping any zoom you chose for a site.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "sidebar-reveal-width-feedback",
+      "category": "fixed",
+      "message": "Adjusting the sidebar reveal width shows a preview along the edge of the window again.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "shared-desktop-media-sessions",
+      "category": "improved",
+      "message": "Hiding a Now Playing card now keeps it hidden across windows until playback starts again.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "shared-settings-and-import-actions",
+      "category": "internal",
+      "message": "Use shared actions for Settings, shortcuts and browser import, and remove superseded platform forms."
     }
   ]
 }

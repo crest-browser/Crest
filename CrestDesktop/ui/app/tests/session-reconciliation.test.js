@@ -146,3 +146,41 @@ test("a Space's records follow each change's own placement, and an order when th
         order: ["1", "4", "2"],
     });
 });
+
+test("a same-address reload rejects the previous document's audio and artwork", async () => {
+    const { PageMediaSessions } = await server.ssrLoadModule("/src/shell/TabStatus/PageMediaSessions.svelte.ts");
+    const media = new PageMediaSessions();
+    const sent = [];
+    const core = { state, request: async () => true, sendQuietly: async (intent) => sent.push(intent) };
+    const location = "https://player.test/";
+    const commit = (mediaDocument) => {
+        const page = { id: "page", workspaceId, live: { url: location }, mediaDocument };
+        state.pages.set(page.id, page);
+        media.follow(core, workspaceId, [page]);
+    };
+    const artwork = new Uint8Array([1]);
+    const report = {
+        pageId: "page",
+        document: "old",
+        location,
+        sequence: 1n,
+        active: true,
+        playback: contracts.MediaPlayback.Playing,
+        audible: true,
+        muted: false,
+        actions: [],
+        artwork,
+    };
+    commit("old");
+    media.mediaSessionChanged(report, core);
+    assert.equal(media.artwork("page", "old"), artwork);
+    commit("new");
+    media.mediaSessionChanged({ ...report, sequence: 2n }, core);
+    assert.equal(media.audio("page"), null);
+    assert.equal(media.artwork("page", "old"), null);
+    media.mediaSessionChanged({ ...report, document: "new" }, core);
+    assert.deepEqual(
+        sent.map((intent) => intent.document),
+        ["old", "new"],
+    );
+});

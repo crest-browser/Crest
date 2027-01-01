@@ -406,15 +406,6 @@ extension BrowserPageOwner {
     var canGoBack: Bool { activePage?.live.canGoBack == true }
     var canGoForward: Bool { activePage?.live.canGoForward == true }
 
-    var pageZoomLabel: String {
-        (activePage?.pageZoom ?? 1).pageZoomPercentage
-    }
-
-    /// Gives every page the host keeps the new default zoom.
-    func defaultPageZoomDidChange(to zoom: CGFloat) {
-        host.defaultPageZoomDidChange(to: zoom)
-    }
-
     // MARK: - Media sessions
 
     /// The media session the tab's page publishes. A private window reports

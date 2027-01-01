@@ -8,7 +8,7 @@ final class BrowserSettingsPagePresenter {
     private let core: CrestCore
     private let answer: CoreLiveAnswer<SettingsPageContentAnswer>
     var content: SettingsPageContentAnswer? { answer.content }
-    var confirmation: SettingsConfirmedCommit?
+    var confirmation: BrowserSettingsConfirmation?
 
     // MARK: - Initializers
 
@@ -26,16 +26,11 @@ final class BrowserSettingsPagePresenter {
     func send(_ intent: any Intent) {
         _ = try? core.send(intent)
     }
-
-    func confirm(_ confirmed: SettingsConfirmedCommit) {
-        confirmation = nil
-        send(confirmed.intent)
-    }
 }
 
 extension BrowserSettingsPagePresenter: SettingsCommitPerformer {
     func settingsConfirmedCommit(_ value: SettingsConfirmedCommit) {
-        confirmation = value
+        confirmation = BrowserSettingsConfirmation(change: value) { [weak self] in self?.send(value.intent) }
     }
 
     func settingsImmediateCommit(_ value: SettingsImmediateCommit) {

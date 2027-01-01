@@ -4,13 +4,6 @@ import AppKit
 /// profile change or retired document invalidates its pending requests too.
 @MainActor
 final class BrowserSpaceSettingsSession: BrowserPageSession {
-    // MARK: - Types
-
-    struct Confirmation {
-        let change: SettingsConfirmedCommit
-        let accept: () -> Void
-    }
-
     // MARK: - Variables
 
     private let browser: BrowserStore
@@ -20,10 +13,10 @@ final class BrowserSpaceSettingsSession: BrowserPageSession {
     private let assignment: BrowserSpaceRuntimeAssignment
     private let select: (SettingsDestination) -> Void
     private let present: (SettingsSurface) -> Void
-    private let confirm: (Confirmation) -> Void
+    private let confirm: (BrowserSettingsConfirmation) -> Void
     private lazy var downloads = BrowserSpaceDownloadSettingsModel()
     private var refresh: (@MainActor () -> Void)?
-    private var menu: NSMenu?
+    private let menu = BrowserPageMenu()
     private var updating = false
 
     var core: CrestCore { browser.core }
@@ -42,7 +35,7 @@ final class BrowserSpaceSettingsSession: BrowserPageSession {
         browser: BrowserStore, space: SpaceModel, tab: SettingsSpaceTab,
         access: BrowserSpaceAccessController, permissions: BrowserSitePermissionCenter,
         select: @escaping (SettingsDestination) -> Void, present: @escaping (SettingsSurface) -> Void,
-        confirm: @escaping (Confirmation) -> Void
+        confirm: @escaping (BrowserSettingsConfirmation) -> Void
     ) {
         self.browser = browser
         self.access = access
@@ -65,7 +58,7 @@ final class BrowserSpaceSettingsSession: BrowserPageSession {
 
     func retire() {
         refresh = nil
-        menu?.cancelTracking()
+        menu.retire()
     }
 
     func snapshot() throws -> Data {
@@ -108,7 +101,11 @@ final class BrowserSpaceSettingsSession: BrowserPageSession {
         guard let space = current else { throw WireError.malformed("Unavailable Space") }
         switch message {
         case .edit:
-            return try edit(try WireReader.payload(data, CoreCodec.decodeIntent(from:)), in: space)
+            let request = SettingsSpaceTabEdit(
+                tab: question.tab, workspaceID: question.workspaceID, spaceID: space.id,
+                profileID: assignment.profileID,
+                edit: try WireReader.payload(data, CoreCodec.decodeIntent(from:)))
+            return try resolve(request, confirm: confirm) { try $0.apply($1) }
         case .open:
             select(try core.query(question).destination(in: data))
         case .request:
@@ -134,31 +131,12 @@ final class BrowserSpaceSettingsSession: BrowserPageSession {
 
     // MARK: - Actions - Editing
 
-    private func edit(_ intent: any Intent, in space: SpaceModel) throws -> Data {
-        let request = SettingsSpaceTabEdit(
-            tab: question.tab, workspaceID: question.workspaceID, spaceID: space.id,
-            profileID: assignment.profileID, edit: intent)
-        switch try core.query(request).change {
-        case .settingsImmediateCommit(let change):
-            if change.intent is SetSpaceDownloadFolder {
-                downloads.resetDirectory(for: space.id)
-                refresh?()
-                return Data()
-            }
-            return send(change.intent)
-        case .settingsConfirmedCommit(let asked):
-            confirm(
-                Confirmation(change: asked) { [weak self] in
-                    guard let self, current != nil,
-                        case .settingsConfirmedCommit(let change) = try? core.query(request).change,
-                        asked.title == change.title, asked.message == change.message,
-                        asked.confirmTitle == change.confirmTitle, asked.isDestructive == change.isDestructive
-                    else { return }
-                    _ = send(change.intent)
-                })
-            return Data()
-        default: throw WireError.malformed("Unavailable Space edit")
-        }
+    private func apply(_ intent: any Intent) throws -> Data {
+        guard let space = current else { throw WireError.malformed("Unavailable Space") }
+        guard intent is SetSpaceDownloadFolder else { return send(intent) }
+        downloads.resetDirectory(for: space.id)
+        refresh?()
+        return Data()
     }
 
     private func chooseFolder() async {
@@ -180,19 +158,13 @@ final class BrowserSpaceSettingsSession: BrowserPageSession {
 
     private func openMenu(_ data: Data, in view: NSView) throws {
         let request = try WireReader.payload(data, SpacePermissionMenuRequest.init(from:))
-        let point = NSPoint(x: request.x, y: view.isFlipped ? request.y : view.bounds.height - request.y)
-        guard let space = current, view.bounds.contains(point), view.window?.isKeyWindow == true,
+        guard let space = current,
             let record = permissions.records(in: space.id).first(where: { $0.id == request.recordID })
         else { return }
         try core.query(question).require(.savedSitePermissions)
         let rows = try core.query(SitePermissionRecordMenu(spaceID: space.id, recordID: record.id)).rows
-        guard !rows.isEmpty else { return }
-        var selected: MenuChoice?
-        menu = CoreAppKitMenu(rows: rows) { selected = $0 }.make()
-        menu?.popUp(positioning: nil, at: point, in: view)
-        menu = nil
-        guard let selected, current != nil, view.window?.isKeyWindow == true,
-            permissions.records(in: space.id).contains(record)
+        guard let selected = menu.choose(rows, at: NSPoint(x: request.x, y: request.y), in: view),
+            current != nil, permissions.records(in: space.id).contains(record)
         else { return }
         try core.query(question).require(.savedSitePermissions)
         core.choose(selected)

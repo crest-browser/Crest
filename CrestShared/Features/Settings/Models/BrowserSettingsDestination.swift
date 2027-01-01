@@ -10,11 +10,6 @@ extension SettingsDestination: Identifiable {
     // MARK: - Actions - Availability
 
     @MainActor
-    func isProvided(in state: CoreState) -> Bool {
-        state.settingsCatalog?.offered.contains(self) == true
-    }
-
-    @MainActor
     static func visible(matching searchText: String, locale: Locale, in state: CoreState) -> [SettingsDestination] {
         groups(matching: searchText, locale: locale, in: state).flatMap { $0 }
     }

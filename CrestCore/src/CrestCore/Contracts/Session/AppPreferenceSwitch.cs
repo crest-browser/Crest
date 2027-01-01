@@ -140,13 +140,18 @@ public sealed class AppPreferenceSwitch {
         isOn: preferences => preferences.OpensReleaseNotesAfterUpdate,
         setting: (preferences, on) => preferences with { OpensReleaseNotesAfterUpdate = on });
 
+    /// Whether the sidebar offers Tidy for open tabs.
+    public static readonly AppPreferenceSwitch OffersTabTidying = new(name: "offersTabTidying",
+        isOn: preferences => preferences.OffersTabTidying,
+        setting: (preferences, on) => preferences with { OffersTabTidying = on });
+
     public static IReadOnlyList<AppPreferenceSwitch> All { get; } = [
         OffersTranslation, AutomaticallyTranslates, ChecksSpelling, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch,
         FloatsVideoOnDesktopSwitch, FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit,
         NewTabsJoinFolder, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl, SplitFocusFollowsMouse, ShowsRecentTabs,
         SearchesSitesWithTab, ShowsPaletteTopHit, PrefersOpenTabs, ShowsPaletteReasons, PrefersSitesOverSearch, CompletesInline,
         LearnsPaletteChoices, ShowsNowPlaying, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
-        OpensReleaseNotesAfterUpdate
+        OpensReleaseNotesAfterUpdate, OffersTabTidying
     ];
 
     #endregion

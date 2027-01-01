@@ -4,17 +4,21 @@ import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
-test("a Space tab rechecks consent and discards folder choices after its assignment ends", async (context) => {
+test("Settings rechecks consent and discards decisions after the page or profile changes", async (context) => {
     const server = await createServer({
         root: fileURLToPath(new URL("../", import.meta.url)),
         server: { middlewareMode: true, watch: null, ws: false },
     });
     context.after(() => server.close());
+    const { WindowSettingsCommits } = await server.ssrLoadModule("/src/settings/WindowSettingsCommits.svelte.ts");
     const { SpaceSettingsCommits } = await server.ssrLoadModule("/src/settings/SpaceSettingsCommits.svelte.ts");
     const { SpaceDownloadFolder } = await server.ssrLoadModule("/src/settings/SpaceDownloadFolder.ts");
     const { WindowQuestions } = await server.ssrLoadModule("/src/shell/questions/WindowQuestions.svelte.ts");
     const {
+        ClearPaletteChoices,
         ResetSpacePermissions,
+        SettingsDestination,
+        SettingsPageContent,
         SettingsConfirmedCommit,
         SettingsImmediateCommit,
         SettingsSpaceTab,
@@ -38,6 +42,7 @@ test("a Space tab rechecks consent and discards folder choices after its assignm
     let offered = reset;
     let picker;
     const session = {
+        windowId: "window",
         workspaceId,
         state,
         closing: { current: false },
@@ -46,6 +51,10 @@ test("a Space tab rechecks consent and discards folder choices after its assignm
         core: {
             state,
             query: async (request) => {
+                if (request.destination === SettingsDestination.search) {
+                    assert.equal(request.windowId, session.windowId);
+                    return { change: offered };
+                }
                 assert.equal(request.profileId, space.profileId);
                 assert.equal(request.spaceId, spaceId);
                 return {
@@ -83,6 +92,32 @@ test("a Space tab rechecks consent and discards folder choices after its assignm
     await ask();
     privacy.retire();
     assert.equal(questions.current, null);
+
+    const search = WindowSettingsCommits.forPage(
+        session,
+        SettingsPageContent({
+            destination: SettingsDestination.search,
+            workspaceId,
+            windowId: session.windowId,
+            systemFeatures: [],
+        }),
+    );
+    const clear = SettingsConfirmedCommit({ ...reset, intent: ClearPaletteChoices() });
+    offered = clear;
+    await search.commit(clear);
+    assert.ok(questions.current);
+    offered = null;
+    questions.confirm(questions.current);
+    await setImmediate();
+    assert.equal(sent.length, 0);
+
+    offered = clear;
+    await search.commit(clear);
+    assert.ok(questions.current);
+    questions.confirm(questions.current);
+    search.retire();
+    await setImmediate();
+    assert.equal(sent.length, 0);
 
     for (const update of [{ isLocked: true }, { isDeleting: true }, { profileId: "other" }, null]) {
         const browsing = open(SettingsSpaceTab.browsing);

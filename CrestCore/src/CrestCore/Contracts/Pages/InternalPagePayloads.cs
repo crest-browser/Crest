@@ -26,10 +26,10 @@ public sealed record SearchPageSnapshot(Guid WorkspaceId, PalettePreferences Pal
 public sealed record FiltersPageSnapshot(FilterLists Lists, BlockingSiteList Sites, bool Updating);
 
 [PagePayload]
-public sealed record ImportPageSnapshot(bool Working, bool Looked, bool Reading, string? Failure, bool CanRetry,
-    IReadOnlyList<ImportPageSource> Sources);
+public sealed record ImportPageSnapshot(bool Working, bool Looked, bool Reading, string? Failure,
+    int SpaceCount, int TabCount, IReadOnlyList<ImportPageSource> Sources);
 
-public sealed record ImportPageSource(ImportSource Application, string Title, bool Selected, string? Detail);
+public sealed record ImportPageSource(ImportSource Application, string Title, bool Selected);
 
 [PagePayload]
 public sealed record ImportPageSelection(int Index, ImportSource Application);

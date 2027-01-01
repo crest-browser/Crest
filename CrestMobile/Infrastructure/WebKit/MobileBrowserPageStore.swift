@@ -5,10 +5,7 @@ import WebKit
 
 @Observable
 @MainActor
-final class MobileBrowserPageStore:
-    BrowserPageOwner,
-    BrowserDefaultPageZoomObserving
-{
+final class MobileBrowserPageStore: BrowserPageOwner {
     // MARK: - Variables
 
     /// The focused card: the one page the toolbar, find bar, navigation
@@ -64,7 +61,6 @@ final class MobileBrowserPageStore:
     @ObservationIgnored private let windowAnchor: MobileWindowAnchor?
     @ObservationIgnored private let workspaceKind: WorkspaceKind
     @ObservationIgnored let usesEphemeralWebsiteDataStores: Bool
-    @ObservationIgnored private let pageZoomPreferences: BrowserDefaultPageZoomStore
     @ObservationIgnored private let loadHTTPAuthenticationCredential: HTTPAuthenticationCredentialLoader
     @ObservationIgnored private let saveHTTPAuthenticationCredential: HTTPAuthenticationCredentialSaver
     @ObservationIgnored let contentBlocking: BrowserContentBlockingController
@@ -79,7 +75,6 @@ final class MobileBrowserPageStore:
         workspaceKind: WorkspaceKind = .persistent,
         usesEphemeralWebsiteDataStores: Bool =
             BrowserLaunchEnvironment.current.requiresIsolation,
-        pageZoomPreferences: BrowserDefaultPageZoomStore = .shared,
         permissionCenter: BrowserSitePermissionCenter = BrowserSitePermissionCenter(),
         mediaSessionStore: BrowserMediaSessionStore? = nil,
         downloads: MobileBrowserDownloads? = nil,
@@ -97,7 +92,6 @@ final class MobileBrowserPageStore:
         self.workspaceKind = workspaceKind
         self.usesEphemeralWebsiteDataStores =
             usesEphemeralWebsiteDataStores || workspaceKind.isPrivate
-        self.pageZoomPreferences = pageZoomPreferences
         // A private store's tabs leave no state on disk, even if an archive is
         // handed in.
         host = BrowserPageHost(archive: self.usesEphemeralWebsiteDataStores ? nil : tabStateArchive)
@@ -123,7 +117,6 @@ final class MobileBrowserPageStore:
         downloadCenter = downloads.center
         downloadPrompts = downloads.prompts
         contentBlocking = BrowserContentBlockingController(rules: browser.core.engines.webKit?.contentRules)
-        pageZoomPreferences.register(self)
         host.dropPresentation = { [weak self] in self?.dropPresentation(of: $0) }
         browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in
             self?.restyleVisitedLinks(after: $0)
@@ -425,7 +418,6 @@ final class MobileBrowserPageStore:
             mediaSessionStore: mediaSessions,
             allowsCredentialAccess: !workspaceKind.isPrivate,
             isCredentialAccessEnabled: space.settings.credentialPreferences.isEnabled,
-            defaultPageZoom: pageZoomPreferences.defaultZoom,
             loadHTTPAuthenticationCredential: { [loadHTTPAuthenticationCredential] protectionSpace in
                 try await loadHTTPAuthenticationCredential(protectionSpace, space.id)
             },

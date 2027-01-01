@@ -4,6 +4,7 @@ import {
     BrowserCommand,
     type CommandContext,
     type PagePhase,
+    PagePreferencesStatics,
     PerformCommand,
     SavedSiteZoom,
     ZoomPage,
@@ -181,9 +182,14 @@ export class PageZoom {
         if (this.preferences.get(pageId) !== preference) return;
         if (live !== null) this.report(pageId, live);
         if (!ownsPage) return;
-        const transient = saved?.host ? undefined : this.transient.get(pageId);
-        const factor = previewsViewport ? 1 : (saved?.factor ?? transient ?? defaultFactor);
-        if (transient === defaultFactor) this.transient.delete(pageId);
+        const transient = this.transient.get(pageId);
+        if (
+            saved?.host ||
+            (transient !== undefined && Math.abs(transient - defaultFactor) <= PagePreferencesStatics.zoomTolerance)
+        ) {
+            this.transient.delete(pageId);
+        }
+        const factor = previewsViewport ? 1 : (saved?.factor ?? this.transient.get(pageId) ?? defaultFactor);
         if (live === null || Math.abs(live - factor) > Number.EPSILON * factor) {
             await core.request(ZoomPage({ pageId, factor }));
         }

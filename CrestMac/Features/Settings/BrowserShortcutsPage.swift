@@ -12,8 +12,7 @@ final class BrowserShortcutsPage {
     private var revision = 0
     private var pending: ShortcutEdit?
     private var catcher: BrowserShortcutKeyCatcherView?
-    private weak var menu: NSMenu?
-    private var retired = false
+    private let menu = BrowserPageMenu()
 
     // MARK: - Initializers
 
@@ -93,22 +92,14 @@ final class BrowserShortcutsPage {
     }
 
     func retire() {
-        retired = true
         catcher?.stop()
-        menu?.cancelTracking()
+        menu.retire()
     }
 
     private func openMenu(_ data: Data, in view: NSView) throws -> Data {
         let request = try WireReader.payload(data, ShortcutMenuRequest.init(from:))
-        let point = NSPoint(x: request.x, y: view.isFlipped ? request.y : view.bounds.height - request.y)
-        guard view.bounds.contains(point), view.window?.isKeyWindow == true else { return Data() }
         let rows = try core.query(request.menu).rows
-        guard !rows.isEmpty else { return Data() }
-        var selected: MenuChoice?
-        let menu = CoreAppKitMenu(rows: rows) { selected = $0 }.make()
-        self.menu = menu
-        menu.popUp(positioning: nil, at: point, in: view)
-        guard let selected, !retired, view.window?.isKeyWindow == true else { return Data() }
+        guard let selected = menu.choose(rows, at: NSPoint(x: request.x, y: request.y), in: view) else { return Data() }
         let context = CommandContext(windowID: nil, layoutDirection: .leftToRight, fromKeys: false)
         let action = ChooseMenuEntry(choice: selected, context: context, surface: nil)
         return try core.encodedReply(to: action) { change in

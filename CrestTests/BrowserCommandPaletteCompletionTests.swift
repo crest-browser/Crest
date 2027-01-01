@@ -71,21 +71,13 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         let space = makeSpace([tab])
         let browser = BrowserStore(
             seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tab.id])
-        let preferenceStore = BrowserAppPreferenceStore.shared
-        let previousPalette = preferenceStore.palette
-        defer { preferenceStore.palette = previousPalette }
-        let palette = PalettePreferences.default.offering(.pasteAndGo, true)
-        preferenceStore.palette = palette
-        var preferences = AppPreferences.default
-        preferences.palette = palette
-        XCTAssertTrue(
-            browser.sendAppPreferences(
-                SetAppPreferences(workspaceID: browser.family.workspaceID, preferences: preferences)))
+        let preferences = pasteAndGoPreferences(in: browser)
 
         func openPalette(clipboard: String) -> BrowserCommandPaletteModel {
             BrowserCommandPaletteModel(
                 browser: browser, space: browser.spaceModel(space.id), selectedTabID: tab.id, initialQuery: "",
-                commands: nil, isSourceAvailable: { _ in true }, dismiss: {}, readPasteboard: { clipboard })
+                commands: nil, isSourceAvailable: { _ in true }, dismiss: {},
+                preferenceStore: preferences, readPasteboard: { clipboard })
         }
 
         let copiedAddress = "https://clipboard.example/"
@@ -189,20 +181,11 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         let space = makeSpace([tab])
         let browser = BrowserStore(
             seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tab.id])
-        let store = BrowserAppPreferenceStore.shared
-        let previous = store.palette
-        defer { store.palette = previous }
-        var preferences = AppPreferences.default
-        preferences.palette = preferences.palette.offering(.pasteAndGo, true)
-        store.palette = preferences.palette
-        XCTAssertTrue(
-            browser.sendAppPreferences(
-                SetAppPreferences(workspaceID: browser.family.workspaceID, preferences: preferences)))
         var committed = false
         let model = BrowserCommandPaletteModel(
             browser: browser, space: browser.spaceModel(space.id), selectedTabID: tab.id, initialQuery: "",
             commands: nil, didCommit: { committed = true }, isSourceAvailable: { _ in true }, dismiss: {},
-            readPasteboard: { "https://clipboard.example/" })
+            preferenceStore: pasteAndGoPreferences(in: browser), readPasteboard: { "https://clipboard.example/" })
         await model.waitForPendingResults()
         guard let offer = model.items.first(where: { $0.row.kind == .pasteAndGo }) else {
             return XCTFail("Expected a clipboard offer")
@@ -212,6 +195,13 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         await model.waitForPendingResults()
         XCTAssertFalse(committed)
         XCTAssertEqual(browser.shownTab?.url, "https://example.com/")
+    }
+
+    private func pasteAndGoPreferences(in browser: BrowserStore) -> BrowserAppPreferenceStore {
+        let preferences = BrowserAppPreferenceStore()
+        preferences.bind(to: browser, legacy: LegacyAppPreferences())
+        preferences.send { SetPaletteSourceOffered(workspaceID: $0, source: .pasteAndGo, isOffered: true) }
+        return preferences
     }
 
     private func makeSpace(_ tabs: [TabState.Seed]) -> SpaceState.Seed {

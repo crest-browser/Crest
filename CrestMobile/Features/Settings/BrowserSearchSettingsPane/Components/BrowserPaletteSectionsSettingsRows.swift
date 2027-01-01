@@ -1,30 +1,40 @@
 import SwiftUI
 
-/// What the command palette offers and in what order: its layout, whether one
-/// best match leads and each row says why it is there, the kinds that show as
-/// sections with how many rows each shows and in what order, and the kinds
-/// that join them.
+/// The sections a person can reorder and the number of results each shows.
 struct BrowserPaletteSectionsSettingsRows: View {
-    @Bindable var preferences: BrowserAppPreferenceStore
+    let preferences: BrowserAppPreferenceStore
 
     /// Whether the rows are too narrow for a name beside its number.
     @State private var isNarrow = false
 
     var body: some View {
-        ForEach(preferences.palette.sections, id: \.source) { choice in
-            sectionRow(for: choice)
+        let sections = preferences.palette.sources.filter { $0.source.isArranged }
+        ForEach(sections.enumerated(), id: \.element.source) { index, choice in
+            sectionRow(for: choice, index: index, count: sections.count)
         }
         .onMove { offsets, destination in
-            preferences.palette = preferences.palette.movingSections(from: offsets, to: destination)
+            guard offsets.count == 1, let from = offsets.first, sections.indices.contains(from) else { return }
+            // SwiftUI counts the insertion point before removing the dragged row.
+            move(sections[from].source, to: from < destination ? destination - 1 : destination)
         }
     }
 
     // MARK: - Sections
 
-    /// A section's handle and name, how many results it shows, and whether it
-    /// shows. A narrow row puts the number under the name, which then has room
-    /// for whole words.
-    private func sectionRow(for choice: PaletteSourceChoice) -> some View {
+    private func sectionRow(for choice: PaletteSourceChoice, index: Int, count: Int) -> some View {
+        let source = choice.source
+        let offered = Binding(
+            get: { choice.isEnabled },
+            set: { isOn in
+                preferences.send { SetPaletteSourceOffered(workspaceID: $0, source: source, isOffered: isOn) }
+            }
+        )
+        let limit = Binding(
+            get: { choice.limit ?? source.defaultLimit },
+            set: { value in
+                preferences.send { LimitPaletteSource(workspaceID: $0, source: source, limit: value) }
+            }
+        )
         let named =
             isNarrow
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: CrestSpacing.extraSmall))
@@ -34,21 +44,21 @@ struct BrowserPaletteSectionsSettingsRows: View {
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
             named {
-                Text(choice.source.title)
+                Text(source.title)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Picker("Results shown", selection: limit(of: choice.source)) {
-                    ForEach(PalettePreferences.limits, id: \.self) { limit in
+                Picker("Results shown", selection: limit) {
+                    ForEach(PalettePreferences.offeredLimits, id: \.self) { limit in
                         Text("Up to \(limit)").tag(limit)
                     }
                 }
                 .labelsHidden()
                 .fixedSize()
                 .disabled(!choice.isEnabled)
-                .accessibilityIdentifier("palette-limit-\(choice.source.name)")
+                .accessibilityIdentifier("palette-limit-\(source.name)")
             }
-            Toggle(choice.source.title, isOn: offers(choice.source))
+            Toggle(source.title, isOn: offered)
                 .labelsHidden()
-                .accessibilityIdentifier("palette-source-\(choice.source.name)")
+                .accessibilityIdentifier("palette-source-\(source.name)")
         }
         .onGeometryChange(for: Bool.self) {
             $0.size.width < BrowserPaletteSectionsMetrics.narrowRowWidth
@@ -57,40 +67,22 @@ struct BrowserPaletteSectionsSettingsRows: View {
         }
         .contentShape(.rect)
         .accessibilityActions {
-            Button("Move Up") { move(choice, by: -1) }
-            Button("Move Down") { move(choice, by: 1) }
+            Button("Move Up") { move(source, to: index - 1) }
+            Button("Move Down") { move(source, to: index + 1) }
         }
         .contextMenu {
             Group {
-                Button("Move Up", systemImage: "arrow.up") { move(choice, by: -1) }
-                    .disabled(choice.source == preferences.palette.sections.first?.source)
-                Button("Move Down", systemImage: "arrow.down") { move(choice, by: 1) }
-                    .disabled(choice.source == preferences.palette.sections.last?.source)
+                Button("Move Up", systemImage: "arrow.up") { move(source, to: index - 1) }
+                    .disabled(index == 0)
+                Button("Move Down", systemImage: "arrow.down") { move(source, to: index + 1) }
+                    .disabled(index == count - 1)
             }
             .crestMenuActionLabelStyle()
         }
     }
 
-    private func offers(_ source: PaletteSource) -> Binding<Bool> {
-        Binding {
-            preferences.palette.offers(source)
-        } set: { isOn in
-            preferences.palette = preferences.palette.offering(source, isOn)
-        }
-    }
-
-    private func limit(of source: PaletteSource) -> Binding<Int> {
-        Binding {
-            preferences.palette.limit(of: source)
-        } set: { limit in
-            preferences.palette = preferences.palette.limiting(source, to: limit)
-        }
-    }
-
-    private func move(_ choice: PaletteSourceChoice, by offset: Int) {
-        guard let index = preferences.palette.sections.firstIndex(where: { $0.source == choice.source }) else { return }
-        let destination = offset < 0 ? max(0, index - 1) : min(preferences.palette.sections.count, index + 2)
-        preferences.palette = preferences.palette.movingSections(from: IndexSet(integer: index), to: destination)
+    private func move(_ source: PaletteSource, to index: Int) {
+        preferences.send { MovePaletteSection(workspaceID: $0, source: source, index: index) }
     }
 }
 

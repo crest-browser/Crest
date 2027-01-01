@@ -46,7 +46,7 @@ struct BrowserSetupHomePage: View {
                 CrestSettingsSectionHeading(title: "Search")
             }
             .browserSetupRaisedRows()
-            BrowserAdBlockingLevelSection(core: core, errorDescription: nil, title: "Ad Blocking")
+            BrowserAdBlockingLevelSection(core: core)
                 .browserSetupRaisedRows()
         }
         .formStyle(.grouped)

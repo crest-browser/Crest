@@ -212,8 +212,6 @@ final class BrowserPage: NSObject {
     /// loading it here is what breaks `window.opener` and `document.write`.
     @ObservationIgnored var isAwaitingPopupNavigation = false
 
-    var allowsPageZoomChange: Bool { developerViewport == nil }
-
     @ObservationIgnored let dialogPresenter: BrowserDialogPresenter
     /// The app's passkey access, refreshed when a secure page commits.
     @ObservationIgnored let passkeyAccess: BrowserPasskeyAccessController?
@@ -385,7 +383,6 @@ final class BrowserPage: NSObject {
         spaceName: String,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
-        defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
         loadHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
@@ -422,7 +419,7 @@ final class BrowserPage: NSObject {
         sitePermissionSession = BrowserPageSitePermissionSession(
             page: engineAdapter.enginePage, permissionCenter: permissionCenter, spaceID: spaceID)
         zoomSession = BrowserPageZoomSession(
-            page: corePage, profileID: profileID, defaultZoom: defaultPageZoom, url: corePage.live.documentURL)
+            page: corePage, profileID: profileID, url: corePage.live.documentURL)
         self.openModifiedLink = openModifiedLink
         self.openPeek = openPeek
         self.handleLinkDrag = handleLinkDrag

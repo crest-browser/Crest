@@ -44,7 +44,17 @@ struct BrowserSetupStepsPanel: View {
                     .transition(.opacity)
             }
         }
-        .disabled(flow.isCompletingSetup || flow.isCommittingImport)
+        .disabled(flow.holdsWalk)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let message = flow.completionFailure {
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(CrestColor.danger)
+                    .multilineTextAlignment(.center)
+                    .frame(width: stepsWidth)
+                    .padding(.bottom, CrestSpacing.medium)
+            }
+        }
     }
 
     /// The welcome: the steps ahead, a greeting, and the way in.
@@ -99,7 +109,7 @@ struct BrowserSetupStepsPanel: View {
                 BrowserSetupWalkButton(offered: leading) { press(leading) }
                     .buttonStyle(.crestSecondary)
             }
-            if flow.isCommittingImport || flow.isCompletingSetup {
+            if flow.holdsWalk {
                 ProgressView().controlSize(.small)
             }
             Spacer()
@@ -118,7 +128,7 @@ struct BrowserSetupStepsPanel: View {
             press(offered)
             showEditedSpace()
         }
-        .disabled(isCheckingCloud || (offered.button == .startBrowsing && flow.isReading))
+        .disabled(isCheckingCloud)
     }
 
     // MARK: - Actions - Walking

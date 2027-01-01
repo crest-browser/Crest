@@ -16,6 +16,7 @@ import {
     type InstalledExtension,
     type LayoutHistory,
     type LinkPreferences,
+    type MediaSessionState,
     type OfferedWindowAdopted,
     type PagePreferences,
     PagePreferencesStatics,
@@ -81,6 +82,8 @@ export class CoreState {
     public workspaces = new Map<string, WorkspaceModel>();
     public windows = new Map<string, WindowState>();
     public pages = new Map<string, PageState>();
+    /** Visible sessions in publication order. Artwork stays in the window. */
+    public mediaSessions: ReadonlyMap<string, MediaSessionState> = new Map();
     /** The device's page preferences, as last published by the core. */
     public pagePreferences: PagePreferences = PagePreferencesStatics.default;
     /** Advances when the core changes a site's saved zoom. */

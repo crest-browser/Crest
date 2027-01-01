@@ -43,7 +43,7 @@ public sealed class AnswerRefreshTests {
             held.Select(answer => answer.Question).ToHashSet());
 
         Send(new StartSetup(workspace, SetupEntry.FirstRun), new AddSetupSpace(Guid.NewGuid()),
-            new OfferImportSources([ImportSource.Arc]), new ToggleImportSource(ImportSource.Arc), new ContinueImport(),
+            new OfferImportSources([ImportSource.Arc]), new SelectImportSource(ImportSource.Arc),
             new ReviewImport(ImportSource.Arc, ReadSpaces(ImportedSpace("Reading", ImportedTab("https://news.example/"))), []));
 
         var origin = new SiteOrigin("https", "news.example", 443);
@@ -137,7 +137,6 @@ public sealed class AnswerRefreshTests {
             device.Hold(new CommandReadings(ContextFor(window) with { PageFacts = new CommandPageFacts(HasDocument: true) })),
             device.Hold(new DimmedSpaces(workspace)),
             device.Hold(new DownloadBadge(profile)),
-            device.Hold(new FindShortcuts("unassigned", ShortcutFilter.Everything)),
             device.Hold(new BlockingSiteSettings("")),
             device.Hold(new NextFilterCheck()),
             device.Hold(new PreparedCopiedLink("https://news.example/?utm_source=mail&id=7", "News")),

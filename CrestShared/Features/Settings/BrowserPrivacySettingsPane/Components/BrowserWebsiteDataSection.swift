@@ -5,7 +5,7 @@ struct BrowserWebsiteDataSection: View {
     let list: BrowserSpaceBrowsingData
 
     @State private var query = ""
-    @State private var confirmation: SettingsConfirmedCommit?
+    @State private var confirmation: BrowserSettingsConfirmation?
 
     var body: some View {
         Section("Website data") {
@@ -31,8 +31,10 @@ struct BrowserWebsiteDataSection: View {
                                 .foregroundStyle(CrestColor.textSecondary)
                         }
                         Spacer()
-                        Button("Remove All…", role: .destructive) { confirmation = list.removal() }
-                            .disabled(list.isRemoving)
+                        Button("Remove All…", role: .destructive) {
+                            confirmation = BrowserSettingsConfirmation(list.removal(), clearing: list.removeAll)
+                        }
+                        .disabled(list.isRemoving)
                     }
                     .crestFormRowButtons()
                 }
@@ -48,8 +50,6 @@ struct BrowserWebsiteDataSection: View {
             }
         }
         .task { await list.read() }
-        .browserBrowsingDataConfirmation($confirmation) { request in
-            await list.removeAll(request)
-        }
+        .browserSettingsConfirmation($confirmation, titleVisibility: .visible)
     }
 }

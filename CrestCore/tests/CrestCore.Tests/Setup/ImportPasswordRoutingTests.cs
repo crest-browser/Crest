@@ -27,8 +27,7 @@ public sealed class ImportPasswordRoutingTests {
             new("Elsewhere", "BANK.example"), new("Elsewhere", "unknown.example")];
         device.Send(new StartSetup(device.Workspace, SetupEntry.ImportBrowser));
         device.Send(new OfferImportSources([ImportSource.Chrome]));
-        device.Send(new ToggleImportSource(ImportSource.Chrome));
-        device.Send(new ContinueImport());
+        device.Send(new SelectImportSource(ImportSource.Chrome));
 
         // Chrome's Spaces are its profiles: a password goes to its own
         // profile's Space and to no other, even one holding its site.
@@ -62,8 +61,7 @@ public sealed class ImportPasswordRoutingTests {
         ImportPasswordSource[] passwords = [new("Home", "bank.example"), new("Work", "mail.example")];
         device.Send(new StartSetup(device.Workspace, SetupEntry.ImportBrowser));
         device.Send(new OfferImportSources([ImportSource.Chrome]));
-        device.Send(new ToggleImportSource(ImportSource.Chrome));
-        device.Send(new ContinueImport());
+        device.Send(new SelectImportSource(ImportSource.Chrome));
         device.Send(new ReviewImport(ImportSource.Chrome, spaces, passwords,
             [.. spaces.Select(space => new ImportSpaceExtensions(space.Id, [new("shared", "Shared")]))]));
         var list = new SetupImportList(device.Workspace);

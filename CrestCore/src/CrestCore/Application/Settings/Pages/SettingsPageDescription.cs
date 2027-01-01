@@ -24,10 +24,10 @@ internal abstract class SettingsPageDescription {
 
     #region Actions - Answering
 
-    /// The page's groups as `context` shows them, leaving out those it does
-    /// not offer.
-    internal IReadOnlyList<SettingsPageSection> Offered(SettingsPageContext context) =>
-        [.. sections.Select(section => section.Section(context)).OfType<SettingsPageSection>()];
+    internal SettingsPageContentAnswer Content(SettingsText title, SettingsPageContext context) =>
+        new(title, [.. sections.Select(section => section.Section(context)).OfType<SettingsPageSection>()], Routing(context));
+
+    protected virtual SettingsLinkRoutes? Routing(SettingsPageContext context) => null;
 
     /// Resolve against the live descriptions without constructing a second form on every edit.
     internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {

@@ -538,8 +538,7 @@ public sealed class SiteControlsTests {
     [InlineData("https://chromewebstore.google.com:443/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("https://chromewebstore.google.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")]
     public void StoreListingsReadTheListingId(string address, string? extensionId) {
-        using var app = new CrestApp();
-        Assert.Equal(extensionId, app.Query(new StoreListingExtension(Address: address)).ExtensionId);
+        Assert.Equal(extensionId, StoreListingExtension.Recognize(address));
     }
 
     /// Confirms that the observed change is one that will refresh the held answer.

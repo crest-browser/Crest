@@ -8,6 +8,8 @@ public sealed record PagePreferences(double DefaultZoom, BackgroundPageActivity 
 
     /// The zoom a page starts at until the person chooses another.
     public const double StandardZoom = 1;
+    /// How close two factors may be and still count as the same level.
+    public const double ZoomTolerance = 0.001;
     /// The least zoom a page starts at.
     public const double MinimumZoom = 0.25;
     /// The most zoom a page starts at.
@@ -19,6 +21,8 @@ public sealed record PagePreferences(double DefaultZoom, BackgroundPageActivity 
     #endregion
 
     #region Actions - Rules
+
+    internal static bool SameZoom(double left, double right) => Math.Abs(left - right) <= ZoomTolerance;
 
     /// `zoom` within the range a page may start at, or the standard zoom for
     /// a value that is not a number.

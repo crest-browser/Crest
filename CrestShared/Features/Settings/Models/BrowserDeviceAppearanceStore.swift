@@ -39,6 +39,8 @@ final class BrowserDeviceAppearanceStore {
     private let appearance = DeviceAppearanceModel(.default)
     @ObservationIgnored private weak var core: CrestCore?
 
+    var defaultPageZoom: CGFloat { CGFloat(core?.state.pagePreferences.defaultZoom ?? PagePreferences.standardZoom) }
+
     /// Whether the windows dim Space colors now, as a dark scheme with some
     /// dimming does.
     var dimsSpaceColors: Bool { shownColorScheme == .dark && appearance.dimsSpaceColorsInDark }

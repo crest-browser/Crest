@@ -63,7 +63,12 @@ public sealed class SettingsSurface {
     /// and edited, and the ways to add one and to restore the built-ins.
     public static readonly SettingsSurface SearchProviders = new(name: "searchProviders", permits: (_, edit) =>
         edit is RemoveSearchProvider or SaveSearchProvider or SetSearchOption or SetSearchProviderEnabled or SetSearchShortcuts
-            or ChooseDefaultSearch or ChoosePrivateSearch);
+            or ChooseDefaultSearch or ChoosePrivateSearch,
+        confirming: (_, edit) => edit is ResetSearchProviders
+            ? new SettingsConfirmedCommit(new SettingsLabelText(SettingsLabel.RestoreProvidersQuestion),
+                new SettingsLabelText(SettingsLabel.RestoreProvidersMessage), new SettingsLabelText(SettingsLabel.RestoreDefaults),
+                IsDestructive: true, edit)
+            : null);
 
     /// Built-in Ads and Trackers filter lists, each with its own switch and failure note.
     public static readonly SettingsSurface AdsAndTrackersFilterLists = Lists("adsAndTrackersFilterLists", FilterListGroup.Ads);
@@ -91,7 +96,8 @@ public sealed class SettingsSurface {
         edit is SetSiteContentBlocking { Blocks: true } enable && context.Offers(enable));
 
     /// The keyboard shortcuts editor: search, Reset All, and grouped key recorders.
-    public static readonly SettingsSurface Shortcuts = new(name: "shortcuts");
+    public static readonly SettingsSurface Shortcuts = new(name: "shortcuts", confirming: (context, edit) =>
+        edit is ResetShortcuts ? ReadShortcutSettings.ResetAll(context.HasCustomShortcuts) : null);
 
     /// The default engine's feature flag surface (WebKit's flag list on the Mac, Chromium's embedded flags page).
     public static readonly SettingsSurface EngineFeatureFlags = new(name: "engineFeatureFlags");
@@ -171,7 +177,7 @@ public sealed class SettingsSurface {
 
     #region Variables
 
-    private readonly Func<SettingsPageContext, Intent, bool>? permits;
+    private readonly Func<SettingsPageContext, Intent, SettingsCommit?>? offer;
     public string Name { get; }
 
     /// The Mac opens the system controls in a sheet from the shared form.
@@ -185,8 +191,9 @@ public sealed class SettingsSurface {
     #region Constructors
 
     private SettingsSurface(string name, Func<SettingsPageContext, Intent, bool>? permits = null, bool opensMacSheet = false,
-        FilterListGroup? listGroup = null) {
-        this.permits = permits;
+        FilterListGroup? listGroup = null, Func<SettingsPageContext, Intent, SettingsConfirmedCommit?>? confirming = null) {
+        offer = permits is null ? confirming : (context, edit) =>
+            permits(context, edit) ? new SettingsImmediateCommit(edit) : confirming?.Invoke(context, edit);
         Name = name;
         OpensMacSheet = opensMacSheet;
         ListGroup = listGroup;
@@ -199,14 +206,7 @@ public sealed class SettingsSurface {
     private static SettingsSurface Lists(string name, FilterListGroup group) => new(name, listGroup: group, permits: (context, edit) =>
         edit is SetFilterList choice && choice.List.Group == group && context.FilterLists.Lists.Any(state => state.List == choice.List));
 
-    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {
-        if (this == Shortcuts && edit is ResetShortcuts) return ReadShortcutSettings.ResetAll(context.HasCustomShortcuts);
-        if (this == SearchProviders && edit is ResetSearchProviders)
-            return new SettingsConfirmedCommit(new SettingsLabelText(SettingsLabel.RestoreProvidersQuestion),
-                new SettingsLabelText(SettingsLabel.RestoreProvidersMessage), new SettingsLabelText(SettingsLabel.RestoreDefaults),
-                IsDestructive: true, edit);
-        return permits?.Invoke(context, edit) == true ? new SettingsImmediateCommit(edit) : null;
-    }
+    internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) => offer?.Invoke(context, edit);
 
     public static SettingsSurface? Named(string? name) => All.FirstOrDefault(surface => surface.Name == name);
 

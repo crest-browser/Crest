@@ -117,14 +117,14 @@ private struct BrowserWebKitPerformanceSettings: View {
                     ForEach(performance.rows, id: \.item) { row in
                         if let subtitle = row.subtitle {
                             VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
-                                control(row)
+                                BrowserSettingsControlView(row: row, presenter: presenter)
                                 Text(subtitle)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         } else {
-                            control(row)
+                            BrowserSettingsControlView(row: row, presenter: presenter)
                         }
                     }
                 }
@@ -137,13 +137,5 @@ private struct BrowserWebKitPerformanceSettings: View {
             .onChange(of: store.backgroundActivity) { store.performancePreferencesChanged() }
             .onChange(of: store.allows120FPS) { store.performancePreferencesChanged() }
         }
-    }
-
-    private func control(_ row: SettingsRow) -> some View {
-        BrowserSettingsControlView(
-            row: row, presenter: presenter,
-            surfaces: BrowserSettingsSurfaceViews(),
-            openDestination: { _ in }, openSpace: nil
-        )
     }
 }

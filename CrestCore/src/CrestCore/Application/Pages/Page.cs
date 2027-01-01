@@ -216,7 +216,7 @@ internal sealed class Page {
 
     /// The current listing ID both the offer and the platform's pre-dispatch check read.
     internal string? SiteControlListingExtensionId => SiteControlAddress is { } address
-        ? PublishesSiteControlDocument ? siteControlListingExtensionId : new StoreListingExtension(Address: address).Recognize()
+        ? PublishesSiteControlDocument ? siteControlListingExtensionId : StoreListingExtension.Recognize(address)
         : null;
 
     /// The origin of the document the panel can act on.
@@ -241,7 +241,7 @@ internal sealed class Page {
             documentUrl = value;
             if (PublishesSiteControlDocument) {
                 documentOrigin = value is null ? null : new WebAddress(value).Origin;
-                siteControlListingExtensionId = value is null ? null : new StoreListingExtension(Address: value).Recognize();
+                siteControlListingExtensionId = value is null ? null : StoreListingExtension.Recognize(value);
             }
         }
     }

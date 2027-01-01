@@ -39,9 +39,6 @@ export type DefaultBrowserStatus = Pick<
 export class DefaultBrowserCheck implements DefaultBrowserRequestVisitor<void> {
     // #region Static Variables
 
-    /** Check Again's handle for tests, as the Mac's button ships with it (BrowserDefaultBrowserSection.swift:92). */
-    public static readonly checkAgainIdentifier = "check-default-browser-status";
-
     /** The status's style where its reading has no tone. */
     private static readonly quietTone = "quiet";
 

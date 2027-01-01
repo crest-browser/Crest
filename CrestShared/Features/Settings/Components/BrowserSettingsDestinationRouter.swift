@@ -5,10 +5,16 @@ struct BrowserSettingsDestinationRouter: View {
     let destination: BrowserSettingsDestination
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
-    let dataDeleter: any BrowserSpaceDataDeleting
+    #if os(macOS)
+        @Environment(\.browserSettingsOpenSpace) private var openSpace
+    #else
+        let dataDeleter: any BrowserSpaceDataDeleting
+    #endif
     let cloudSync: BrowserCloudSyncController
-    let permissionCenter: BrowserSitePermissionCenter
-    let contentBlockingErrorDescription: String?
+    #if os(iOS)
+        let permissionCenter: BrowserSitePermissionCenter
+        let contentBlockingErrorDescription: String?
+    #endif
     /// How much of the passwords pane this shell puts on the page.
     let passwordLayout: BrowserPasswordSettingsLayout
     /// The Settings window's own search field, for a shell that has one.
@@ -56,13 +62,14 @@ struct BrowserSettingsDestinationRouter: View {
                 BrowserEngineSettingsPane(core: browser.core)
             #endif
         case .spaces:
-            BrowserPlatformSpaceSettingsPane(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                dataDeleter: dataDeleter,
-                requestedSpaceID: requestedSpaceID,
-                requestRevision: requestRevision
-            )
+            #if os(macOS)
+                Color.clear.onAppear {
+                    guard let id = requestedSpaceID ?? browser.shownSpace?.id else { return }
+                    openSpace?(id)
+                }
+            #else
+                MobileSpaceSettingsView(browser: browser, spaceAccess: spaceAccess, dataDeleter: dataDeleter)
+            #endif
         case .sync:
             BrowserSyncSettingsView(browser: browser, cloudSync: cloudSync)
         case .extensions:

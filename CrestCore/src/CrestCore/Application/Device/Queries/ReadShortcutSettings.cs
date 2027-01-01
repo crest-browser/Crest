@@ -24,7 +24,9 @@ public sealed record ReadShortcutSettings(string Text, ShortcutFilter Filter, Ke
         var offered = Engines.OfferedCommands(app.RegisteredEngines(), app.Device);
         lock (app.Device.Gate) {
             var shown = app.Device.Shortcuts(offered);
-            var matches = Keeping ?? Find(app.Device, offered);
+            var matches = Keeping ?? (Keys is null
+                ? app.Device.FindShortcuts(Text, Filter, shown)
+                : app.Device.FindShortcuts(Keys, shown));
             var caps = Keys is null ? null : KeyCap.Of(Keys, app.Device.Platform);
             return new(matches, Groups(shown, matches), caps, ResetAll(shown.IsCustomized));
         }
@@ -33,12 +35,6 @@ public sealed record ReadShortcutSettings(string Text, ShortcutFilter Filter, Ke
     internal static SettingsConfirmedCommit? ResetAll(bool isCustomized) => isCustomized ? new SettingsConfirmedCommit(
         new SettingsLabelText(SettingsLabel.ResetAllShortcutsQuestion), new SettingsLabelText(SettingsLabel.ResetAllShortcutsMessage),
         new SettingsLabelText(SettingsLabel.ResetCrestShortcuts), IsDestructive: true, new ResetShortcuts()) : null;
-
-    private ShortcutMatches Find(Device device, IReadOnlyList<BrowserCommand> offered) {
-        if (Keys is null) return device.FindShortcuts(Text, Filter, offered);
-        var holders = device.ShortcutHolders(Keys, offered);
-        return new([.. holders.Commands.Select(command => new CommandMatch(command, null))], holders.Fixed is { } kept ? [kept] : []);
-    }
 
     /// Section order is the catalog's. The first hit for a number stands
     /// for the entire row, with its symbol and the word that found it.

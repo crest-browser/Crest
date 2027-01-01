@@ -6,10 +6,7 @@ import os
 
 @Observable
 @MainActor
-final class BrowserPagePool:
-    BrowserPageOwner,
-    BrowserDefaultPageZoomObserving
-{
+final class BrowserPagePool: BrowserPageOwner {
     // MARK: - Static Variables
 
     /// How long a window a page asked for waits for its Quick Window to take
@@ -88,7 +85,6 @@ final class BrowserPagePool:
     @ObservationIgnored private let passkeyAccess: BrowserPasskeyAccessController?
     @ObservationIgnored private let workspaceKind: WorkspaceKind
     @ObservationIgnored let usesEphemeralWebsiteDataStores: Bool
-    @ObservationIgnored private let pageZoomPreferences: BrowserDefaultPageZoomStore
     @ObservationIgnored private let dialogPresenter: BrowserDialogPresenter
     /// Opens a Quick Window over this pool's window for a window a page asked for.
     /// The window's presentation installs it. Without one, such a page has
@@ -120,7 +116,6 @@ final class BrowserPagePool:
         workspaceKind: WorkspaceKind = .persistent,
         usesEphemeralWebsiteDataStores: Bool =
             BrowserLaunchEnvironment.current.usesEphemeralProfileStorage,
-        pageZoomPreferences: BrowserDefaultPageZoomStore = .shared,
         permissionCenter: BrowserSitePermissionCenter = BrowserSitePermissionCenter(),
         hostedNotificationCenter:
             (any BrowserHostedWebNotificationCentering)? = nil,
@@ -143,7 +138,6 @@ final class BrowserPagePool:
         self.workspaceKind = workspaceKind
         self.usesEphemeralWebsiteDataStores =
             usesEphemeralWebsiteDataStores || workspaceKind.isPrivate
-        self.pageZoomPreferences = pageZoomPreferences
         let owner =
             runtimeStore
             ?? BrowserPageRuntimeStore(
@@ -165,7 +159,6 @@ final class BrowserPagePool:
         self.downloadCenter =
             downloadCenter
             ?? BrowserDownloadCenter(core: core, permissionCenter: permissionCenter)
-        pageZoomPreferences.register(self)
         self.runtimeStore.register(self)
         core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.restyleVisitedLinks(after: $0) }
         core.follow(PageUnloaded.self, owner: self) { [weak self] in self?.host.pageUnloaded($0) }
@@ -311,7 +304,6 @@ final class BrowserPagePool:
             browser: browser, runtimeStore: owner, serverTrustOverrides: serverTrustOverrides,
             workspaceKind: workspaceKind,
             usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
-            pageZoomPreferences: pageZoomPreferences,
 
             permissionCenter: permissionCenter,
             hostedNotificationCenter: hostedNotificationCenter, mediaSessionStore: mediaSessionStore,
@@ -930,7 +922,6 @@ final class BrowserPagePool:
             allowsCredentialAccess: !workspaceKind.isPrivate,
             isCredentialAccessEnabled:
                 space.settings.credentialPreferences.isEnabled,
-            defaultPageZoom: pageZoomPreferences.defaultZoom,
             loadHTTPAuthenticationCredential: { [weak routing] protectionSpace in
                 try await routing?.pool?.loadHTTPAuthenticationCredential(protectionSpace, space.id)
             },

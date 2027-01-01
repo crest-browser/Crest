@@ -2,9 +2,7 @@ namespace CrestCore.Contracts;
 
 /// The horizontal reading direction of the window that issued a command or
 /// asked for a menu, used to resolve physical screen directions such as moving
-/// a split card left or right (matching the Mac's
-/// `BrowserSplitCardMoveDirection.memberOffset(layoutDirection:)`). `All` is
-/// append-only, since a direction travels as its index.
+/// a split card left or right. `All` is append-only, since a direction travels as its index.
 public sealed class InterfaceLayoutDirection {
     #region Static Variables
 

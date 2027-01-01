@@ -20,11 +20,8 @@ import {
     writeShortcutMenuRequest,
 } from "@crest/contracts";
 
-import type { SettingsCommits } from "../settings/SettingsCommits";
-import { SettingsControlView } from "../settings/SettingsControlView";
 import type { RecordedKeys } from "../settings/Shortcuts/KeyRecorder";
 import type { ShortcutMenus, ShortcutSession } from "../settings/Shortcuts/ShortcutsModel.svelte";
-import ShortcutsSurface from "../settings/Shortcuts/ShortcutsSurface.svelte";
 import type { MenuChoiceScope } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuPoint } from "../shell/ContextMenu/MenuLayer.svelte";
 import type { PageConnection } from "./PageConnection";
@@ -61,10 +58,6 @@ export class ShortcutsPage implements ShortcutSession, ShortcutMenus {
         const snapshot = readShortcutsPageSnapshot(reader);
         this.first = snapshot.revision === 0 ? readShortcutSettingsList(reader) : undefined;
         this.snapshot = snapshot;
-    }
-
-    public view(commits: SettingsCommits): SettingsControlView {
-        return SettingsControlView.unframed(ShortcutsSurface, { session: this, menus: this, commits });
     }
 
     public shortcuts(): ShortcutsPageSnapshot | null {

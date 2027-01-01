@@ -15,7 +15,6 @@ import {
 
 import type { Session } from "../../Session";
 import { WindowSettings } from "../../settings/WindowSettings";
-import { WindowSettingsCommits } from "../../settings/WindowSettingsCommits";
 import { WindowClipboard } from "../../WindowClipboard";
 import { WindowNotices } from "../../WindowNotices";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
@@ -70,8 +69,9 @@ export class SiteControlPanelActions {
     /** Changes the ledger, then reloads the exact document the switch was drawn for. */
     public async block(reading: SiteBlockingReading, target: SiteControlTarget): Promise<void> {
         const action = new AcceptedSiteAction(this.session.core, target);
-        if (!action.isCurrent) return;
-        if (await new WindowSettingsCommits(this.session).commit(reading.switch.toggle)) {
+        const change = reading.switch.toggle;
+        if (!action.isCurrent || !("intent" in change) || "confirmTitle" in change) return;
+        if (await this.session.core.sendQuietly(change.intent)) {
             await action.request(ReloadPage({ pageId: target.pageId, bypassesCache: false }));
         }
     }

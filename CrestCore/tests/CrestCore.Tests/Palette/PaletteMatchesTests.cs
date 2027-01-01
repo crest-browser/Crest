@@ -173,11 +173,11 @@ public sealed class PaletteMatchesTests {
         var destination = Assert.Single(Found("commandes de recherche"), row => row.Row.SettingsPage == SettingsDestination.Search.Name);
         Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
 
-        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new ReadShortcutSettings(text, ShortcutFilter.Everything, Keys: null, Keeping: null)).Matches.Matches;
         Assert.Contains(new CommandMatch(BrowserCommand.ClearOtherTabs, "Nettoyage"), Shortcuts("nettoyage"));
         Assert.Equal([BrowserCommand.SelectTab3], Shortcuts("select tab 3").Select(match => match.Command));
         Assert.Equal([BrowserCommand.ShowHistory], Shortcuts("commande y").Select(match => match.Command));
-        Assert.Equal([FixedShortcut.Quit], device.Query(new FindShortcuts("quitter", ShortcutFilter.SetBySystem)).Fixed);
+        Assert.Equal([FixedShortcut.Quit], device.Query(new ReadShortcutSettings("quitter", ShortcutFilter.SetBySystem, Keys: null, Keeping: null)).Matches.Fixed);
     }
 
     /// A section's name lists the whole section among the shortcuts, without
@@ -185,7 +185,7 @@ public sealed class PaletteMatchesTests {
     [Fact]
     public void AShortcutIsFoundByItsSectionAndByAKeysShortForm() {
         using var app = new CrestApp();
-        IReadOnlyList<CommandMatch> Listed(string text) => app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        IReadOnlyList<CommandMatch> Listed(string text) => app.Query(new ReadShortcutSettings(text, ShortcutFilter.Everything, Keys: null, Keeping: null)).Matches.Matches;
         var offered = Listed("").Select(match => match.Command).ToList();
         foreach (var section in new[] { CommandSection.Library, CommandSection.CopyAndShare, CommandSection.Privacy }) {
             var found = Listed(section.Title.ToLowerInvariant()).Where(match => match.Command.Section == section).ToList();
@@ -204,7 +204,7 @@ public sealed class PaletteMatchesTests {
         IEnumerable<BrowserCommand> Offered(string text) =>
             app.Query(new OfferLayoutActions(layout, text)).Sections.SelectMany(section => section.Actions).Select(offer => offer.Command);
         IEnumerable<BrowserCommand> Listed(string text) =>
-            app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches.Select(match => match.Command);
+            app.Query(new ReadShortcutSettings(text, ShortcutFilter.Everything, Keys: null, Keeping: null)).Matches.Matches.Select(match => match.Command);
         foreach (var found in new[] { Offered("histor"), Listed("histor") }) Assert.Equal([BrowserCommand.ShowHistory], found);
         foreach (var found in new[] { Offered("htlbr"), Listed("htlbr") }) Assert.Contains(BrowserCommand.ToggleTranslationToolbar, found);
         // The best found leads, whatever its section's place.

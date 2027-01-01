@@ -1,13 +1,13 @@
 import type { SettingsConfirmedCommit } from "@crest/contracts";
 
 import { WindowQuestion } from "../shell/questions/WindowQuestion";
-import type { SpaceSettingsCommits } from "./SpaceSettingsCommits.svelte";
+import type { WindowSettingsCommits } from "./WindowSettingsCommits.svelte";
 
-/** A Space's question belongs to the tab and profile which asked it. */
+/** A confirmation belongs to its original Settings page. */
 export class SettingsRequestQuestion extends WindowQuestion {
     // #region Variables
 
-    private readonly owner: SpaceSettingsCommits;
+    private readonly owner: WindowSettingsCommits;
     private readonly accept: (shown: SettingsRequestQuestion) => void;
 
     public override get isMoot(): boolean {
@@ -20,7 +20,7 @@ export class SettingsRequestQuestion extends WindowQuestion {
 
     public constructor(
         commit: SettingsConfirmedCommit,
-        owner: SpaceSettingsCommits,
+        owner: WindowSettingsCommits,
         accept: (shown: SettingsRequestQuestion) => void,
     ) {
         super(commit);

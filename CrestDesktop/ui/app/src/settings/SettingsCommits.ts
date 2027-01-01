@@ -3,8 +3,6 @@ import {
     performSettingsCommit,
     SetSettingsNumber,
     type SettingsCommit,
-    type SettingsConfirmedCommit,
-    type SettingsDestination,
     type SettingsNumberTarget,
 } from "@crest/contracts";
 
@@ -15,12 +13,8 @@ export class SettingsCommits extends SettingsIntent {
     // #region Actions - Presenting
 
     /** Resolve a custom control's edit against the live page. */
-    public request(_destination: SettingsDestination, edit: Intent): void {
-        this.send(edit);
-    }
-
-    protected confirm(change: SettingsConfirmedCommit): void {
-        this.send(change.intent);
+    public request(edit: Intent): Promise<boolean> {
+        return this.accepted(edit);
     }
 
     // #endregion
@@ -34,7 +28,9 @@ export class SettingsCommits extends SettingsIntent {
             settingsImmediateCommit: ({ intent }) => {
                 sent = this.accepted(intent);
             },
-            settingsConfirmedCommit: (commit) => this.confirm(commit),
+            settingsConfirmedCommit: ({ intent }) => {
+                sent = this.request(intent).then(() => false);
+            },
             settingsSequenceCommit: ({ commits }) => {
                 for (const each of commits) void this.commit(each);
             },

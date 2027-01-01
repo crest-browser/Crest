@@ -337,7 +337,7 @@ public sealed class SettingsDestination : IRefreshScope<SettingsDestination> {
     internal SettingsPageContentAnswer Content(SettingsPageContext context) {
         ArgumentNullException.ThrowIfNull(context);
         if (page is null) throw new InvalidOperationException($"The core does not describe the {Name} Settings page.");
-        return new(new SettingsDestinationTitleText(this), page.Offered(context));
+        return page.Content(new SettingsDestinationTitleText(this), context);
     }
 
     internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) => page?.Offering(context, edit);

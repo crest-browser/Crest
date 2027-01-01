@@ -8,7 +8,7 @@ final class BrowserSettingsPrivacyPolicyTests: XCTestCase {
         let browser = BrowserStore(seed: .preview)
         var confirmation: SettingsConfirmedCommit?
         let page = BrowserSettingsPageSession(
-            browser: browser, destination: .search, confirm: { confirmation = $0 })
+            browser: browser, destination: .search, confirm: { confirmation = $0.change })
         func edit(_ intent: any Intent) throws -> Data {
             var writer = WireWriter()
             intent.encodeIntent(into: &writer)

@@ -27,7 +27,6 @@ extension BrowserPage {
         spaceName: String,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
-        defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
         loadHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
@@ -56,7 +55,6 @@ extension BrowserPage {
             spaceName: spaceName,
             allowsCredentialAccess: allowsCredentialAccess,
             isCredentialAccessEnabled: isCredentialAccessEnabled,
-            defaultPageZoom: defaultPageZoom,
             loadHTTPAuthenticationCredential: loadHTTPAuthenticationCredential,
             saveHTTPAuthenticationCredential: saveHTTPAuthenticationCredential,
             openModifiedLink: openModifiedLink,

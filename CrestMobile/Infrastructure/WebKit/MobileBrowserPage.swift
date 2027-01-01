@@ -193,7 +193,6 @@ final class MobileBrowserPage: NSObject {
     /// every popup does. Installing the same script message handler twice on it
     /// throws, and removing one would strip it from the opener.
     @ObservationIgnored private let ownsUserContentController: Bool
-    var allowsPageZoomChange: Bool { true }
 
     // MARK: - Initializers
 
@@ -212,7 +211,6 @@ final class MobileBrowserPage: NSObject {
         mediaSessionStore: BrowserMediaSessionStore? = nil,
         allowsCredentialAccess: Bool = true,
         isCredentialAccessEnabled: Bool = true,
-        defaultPageZoom: CGFloat = BrowserDefaultPageZoomStore.defaultLevel,
         loadHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
@@ -245,7 +243,7 @@ final class MobileBrowserPage: NSObject {
         )
         navigationDecider = BrowserNavigationDecider()
         zoomSession = BrowserPageZoomSession(
-            page: corePage, profileID: space.profileID, defaultZoom: defaultPageZoom, url: tab.url)
+            page: corePage, profileID: space.profileID, url: tab.url)
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
             allowsCredentialSaving: allowsCredentialAccess
                 && isCredentialAccessEnabled,
@@ -274,7 +272,7 @@ final class MobileBrowserPage: NSObject {
 
         super.init()
         zoomSession.apply = { [weak self] zoom in self?.enginePage.zoom(to: zoom) }
-        if pageZoom != BrowserDefaultPageZoomStore.defaultLevel {
+        if pageZoom != CGFloat(PagePreferences.standardZoom) {
             webView.pageScale = pageZoom
         }
         #if DEBUG

@@ -28,6 +28,7 @@ import {
     type InstalledExtensionsChanged,
     type LibraryDraftChanged,
     type LinkPreferencesChanged,
+    type MediaSessionsChanged,
     type MenuReplied,
     type OfferedWindowAdopted,
     type PageChanged,
@@ -661,8 +662,9 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
 
     public elementsUnblocked(): void {}
     public enginePreferencesChanged(): void {}
-    /** The window still keeps its pages' media sessions itself. */
-    public mediaSessionsChanged(): void {}
+    public mediaSessionsChanged(change: MediaSessionsChanged): void {
+        this.state.mediaSessions = new Map(change.sessions.map((session) => [session.pageId, session]));
+    }
     public navigationRecorded(): void {}
     /** The Mac says once that an extension handles passwords; the desktop interface does not say it. */
     public noticeDue(): void {}

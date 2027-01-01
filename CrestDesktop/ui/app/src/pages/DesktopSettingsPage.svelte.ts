@@ -1,73 +1,67 @@
 import { tick } from "svelte";
 
 import {
+    type AboutPageSnapshot,
     type BrandColor,
     type GeneralPageSnapshot,
     type PalettePreferences,
+    readAboutPageSnapshot,
     readAccentPageSnapshot,
     readGeneralPageSnapshot,
     readSearchPageSnapshot,
     readSearchProvider,
     readSettingsDestination,
     readSettingsPageContentAnswer,
+    readSettingsSpaceTab,
+    readSpaceBrowsingSnapshot,
+    readSpacePrivacySnapshot,
     readTidyPageSnapshot,
     type SearchCatalogChanged,
     type SearchProvider,
     type SearchProviderPreview,
     SettingsDestination,
     type SettingsPageContentAnswer,
-    SettingsSurface,
+    SettingsSpaceTab,
+    type SettingsSurface,
+    type SpaceBrowsingSnapshot,
+    type SpacePrivacySnapshot,
     type TidyPageSnapshot,
+    type WireReader,
     WireWriter,
     writeSearchProviderPreview,
     writeSettingsDestination,
     writeSettingsSurface,
 } from "@crest/contracts";
 
-import { AppearanceAccent } from "../settings/AppearanceAccent";
-import AppearanceAccentSurface from "../settings/AppearanceAccentSurface.svelte";
-import { DefaultBrowserFootnote } from "../settings/DefaultBrowserFootnote";
-import DefaultBrowserSurface from "../settings/DefaultBrowserSurface.svelte";
-import LinkRoutesSurface from "../settings/LinkRoutesSurface.svelte";
-import PaletteSectionsSurface from "../settings/PaletteSectionsSurface.svelte";
-import { SearchProviderList } from "../settings/SearchProviderList.svelte";
-import SearchProvidersSurface from "../settings/SearchProvidersSurface.svelte";
 import { SettingsCommits } from "../settings/SettingsCommits";
-import { SettingsControlView } from "../settings/SettingsControlView";
-import { SettingsControlViews } from "../settings/SettingsControlViews";
 import type { SettingsPageModel } from "../settings/SettingsPageModel";
 import { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
-import { AboutPage } from "./AboutPage";
 import { AdBlockingPage } from "./AdBlockingPage.svelte";
 import { DefaultBrowserConnection } from "./DefaultBrowserConnection.svelte";
-import PictureInPicturePreview from "./PictureInPicturePreview.svelte";
+import { DesktopSettingsControls } from "./DesktopSettingsControls";
 import { ShortcutsPage } from "./ShortcutsPage.svelte";
-import { SpaceSettingsPage } from "./SpaceSettingsPage.svelte";
-import SystemSettingsRow from "./SystemSettingsRow.svelte";
 
 export class DesktopSettingsPage extends DefaultBrowserConnection implements SettingsPageModel {
     // #region Variables
 
-    private about?: AboutPage;
-    private blocking?: AdBlockingPage;
-    private space?: SpaceSettingsPage;
-    private shortcuts?: ShortcutsPage;
+    public about?: AboutPageSnapshot;
+    public blocking?: AdBlockingPage;
+    public browsing = $state.raw<SpaceBrowsingSnapshot>();
+    public privacy = $state.raw<SpacePrivacySnapshot>();
+    public shortcuts?: ShortcutsPage;
     public picture = $state.raw<GeneralPageSnapshot>();
-    private providers?: SearchProviderList;
     private catalog = $state.raw<SearchCatalogChanged | null>(null);
-    private palette = $state.raw<PalettePreferences>();
-    private nextID = "";
-    private spaceAccent = $state.raw<BrandColor>();
-    private accent?: AppearanceAccent;
-    private tidy = $state.raw<TidyPageSnapshot>();
+    public palette = $state.raw<PalettePreferences>();
+    public nextID = "";
+    public spaceAccent = $state.raw<BrandColor>();
+    public tidy = $state.raw<TidyPageSnapshot>();
     public customAccent = $state.raw<BrandColor | null>(null);
     public readonly appearance = this;
     public workspaceId = "";
     public content = $state.raw<SettingsPageContentAnswer | null>(null);
     public readonly menus = new MenuLayer();
-    public readonly controls: SettingsControlViews = new SettingsControlViews(this);
+    public readonly controls: DesktopSettingsControls = new DesktopSettingsControls(this);
     public readonly commits = new SettingsCommits(this);
-    public readonly surfaces = this;
 
     // #endregion
 
@@ -78,15 +72,12 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
         this.receive((reader, top, id) => {
             this.nextID = id;
             const destination = readSettingsDestination(reader);
-            if (destination === SettingsDestination.about) this.about = new AboutPage(reader);
+            if (destination === SettingsDestination.about) this.about = readAboutPageSnapshot(reader);
             if (destination === SettingsDestination.adBlocking) {
                 this.blocking ??= new AdBlockingPage(this);
                 this.blocking.read(reader, id);
             }
-            if (destination === SettingsDestination.spaces) {
-                this.space ??= new SpaceSettingsPage(this);
-                this.space.read(reader);
-            }
+            if (destination === SettingsDestination.spaces) this.readSpace(reader);
             if (destination === SettingsDestination.shortcuts) {
                 this.shortcuts ??= new ShortcutsPage(this, top);
                 this.shortcuts.read(reader);
@@ -127,8 +118,16 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
 
     // #region Actions - Content
 
-    public providerID(): string {
-        return this.nextID;
+    private readSpace(reader: WireReader): void {
+        const tab = readSettingsSpaceTab(reader);
+        if (tab === SettingsSpaceTab.browsing) {
+            this.privacy = undefined;
+            this.browsing = readSpaceBrowsingSnapshot(reader);
+            return;
+        }
+        if (tab !== SettingsSpaceTab.privacy) throw new Error("Unavailable Space settings tab.");
+        this.browsing = undefined;
+        this.privacy = readSpacePrivacySnapshot(reader);
     }
 
     public searchCatalog(): SearchCatalogChanged | null {
@@ -137,44 +136,6 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
 
     public remember(): void {
         void this.post(this.messages.position, window.scrollY);
-    }
-
-    public of(surface: SettingsSurface): SettingsControlView {
-        const activate = (): void => this.present(surface);
-        if (this.space) return this.space.view(surface);
-        if (this.shortcuts && surface === SettingsSurface.shortcuts) return this.shortcuts.view(this.commits);
-        if (this.blocking) return this.blocking.controls.view(surface);
-        const about = this.about?.view(surface, activate);
-        if (about) return about;
-        if (surface === SettingsSurface.defaultBrowser) {
-            return SettingsControlView.row(DefaultBrowserSurface, { check: this }, new DefaultBrowserFootnote(this));
-        }
-        if (surface === SettingsSurface.pictureInPicturePreview) {
-            return SettingsControlView.row(PictureInPicturePreview, { page: this });
-        }
-        if (surface === SettingsSurface.searchProviders) {
-            return SettingsControlView.unframed(SearchProvidersSurface, {
-                providers: (this.providers ??= new SearchProviderList(this)),
-            });
-        }
-        if (surface === SettingsSurface.paletteSections) {
-            return SettingsControlView.row(PaletteSectionsSurface, { session: this, preferences: () => this.palette });
-        }
-        if (surface === SettingsSurface.appearanceAccent && this.spaceAccent) {
-            const initial = this.spaceAccent;
-            this.accent ??= new AppearanceAccent(this, () => this.spaceAccent ?? initial);
-            return SettingsControlView.row(AppearanceAccentSurface, { accent: this.accent, page: this });
-        }
-        if (surface.opensMacSheet) {
-            return SettingsControlView.row(SystemSettingsRow, { activate });
-        }
-        if (surface === SettingsSurface.tabTidying && this.tidy) {
-            return SettingsControlView.row(SystemSettingsRow, { toggle: this.tidy, activate }, this.tidy);
-        }
-        if (surface === SettingsSurface.linkRoutes) {
-            return SettingsControlView.row(LinkRoutesSurface, { page: this, sender: this, routeID: () => this.nextID });
-        }
-        throw new Error("Unavailable settings control.");
     }
 
     public open(destination: SettingsDestination): void {

@@ -211,14 +211,6 @@ final class BrowserPageHost {
         }
     }
 
-    /// Gives every page the host keeps the new default zoom.
-    func defaultPageZoomDidChange(to zoom: CGFloat) {
-        var visited: Set<ObjectIdentifier> = []
-        for page in livePages where visited.insert(ObjectIdentifier(page)).inserted {
-            page.applyDefaultPageZoom(zoom)
-        }
-    }
-
     // MARK: - Actions - Tab state
 
     /// Writes out the engine state of the resident pages `includes` names.

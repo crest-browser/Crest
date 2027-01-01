@@ -28,9 +28,6 @@ public sealed record RecentTabList(IReadOnlyList<RecentTabItem> Items);
 /// side, and `FocusedTabId` is the one to show, the one of a split used last.
 public sealed record RecentTabItem(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid FocusedTabId);
 
-/// The tab "Split With Next Tab" would add, or null when it would add none.
-public sealed record SplitJoinCandidateTab(Guid? TabId);
-
 /// The tabs a swipe reaches back and on from the tab a window shows, each null
 /// past that end.
 public sealed record SwipeNeighborTabs(Guid? PreviousTabId, Guid? NextTabId);

@@ -6,7 +6,7 @@ final class BrowserSettingsPageSession: BrowserPageSession {
 
     private let browser: BrowserStore
     private let question: SettingsPageContent
-    private let confirm: (SettingsConfirmedCommit) -> Void
+    private var confirm: ((BrowserSettingsConfirmation) -> Void)?
     private let tab: BrowserSettingsTabState?
     private let select: ((SettingsDestination) -> Void)?
     private let present: ((SettingsSurface) -> Void)?
@@ -27,7 +27,7 @@ final class BrowserSettingsPageSession: BrowserPageSession {
         select: ((SettingsDestination) -> Void)? = nil, present: ((SettingsSurface) -> Void)? = nil,
         openSpace: BrowserSettingsOpenSpaceAction? = nil, openWebsite: BrowserOpenWebsiteAction? = nil,
         updater: BrowserFilterListUpdater? = nil, peek: (() -> Void)? = nil,
-        confirm: @escaping (SettingsConfirmedCommit) -> Void
+        confirm: @escaping (BrowserSettingsConfirmation) -> Void
     ) {
         self.browser = browser
         question = SettingsPageContent(
@@ -128,7 +128,10 @@ final class BrowserSettingsPageSession: BrowserPageSession {
 
     // MARK: - Actions - Editing
 
-    func retire() { shortcuts?.retire() }
+    func retire() {
+        confirm = nil
+        shortcuts?.retire()
+    }
 
     func respond(
         to message: BrowserInternalPage.Message, data: Data, in view: NSView,
@@ -176,25 +179,32 @@ final class BrowserSettingsPageSession: BrowserPageSession {
                 destination: question.destination, workspaceID: question.workspaceID,
                 windowID: browser.windowID, edit: try WireReader.payload(data, CoreCodec.decodeIntent(from:)),
                 systemFeatures: question.systemFeatures)
-            switch try core.query(edit).change {
-            case .settingsImmediateCommit(let change):
-                if let link = change.intent as? OpenSupportLink {
-                    try link.open(using: openWebsite)
-                } else if change.intent is ShowSamplePeek {
-                    peek?()
-                } else {
-                    let preferences = BrowserAppPreferenceStore.shared
-                    let spelling = preferences.checksSpelling
-                    let result = send(change.intent)
-                    if result.isEmpty, change.intent is RefreshFilterLists { filters?.update() }
-                    if preferences.checksSpelling != spelling { preferences.recordWebKitSpellChecking() }
-                    return result
-                }
-            case .settingsConfirmedCommit(let change): confirm(change)
-            default: throw WireError.malformed("Unavailable settings edit")
-            }
+            guard let confirm else { throw WireError.malformed("Inactive settings page") }
+            return try resolve(edit, confirm: confirm) { try $0.apply($1) }
         default: throw WireError.malformed("Unavailable settings action")
         }
         return Data()
+    }
+
+    private func apply(_ intent: any Intent) throws -> Data {
+        guard confirm != nil, browser.family.workspaceID == question.workspaceID else {
+            throw WireError.malformed("Inactive settings page")
+        }
+        if let link = intent as? OpenSupportLink {
+            try link.open(using: openWebsite)
+            return Data()
+        }
+        if intent is ShowSamplePeek {
+            peek?()
+            return Data()
+        }
+        let result = send(intent)
+        guard result.isEmpty else { return result }
+        if intent is RefreshFilterLists { filters?.update() }
+        if intent is ResetDeviceAppearance {
+            BrowserMacDockTile.shared.resetIcon()
+            BrowserMacDockTile.shared.keep(.system)
+        }
+        return result
     }
 }

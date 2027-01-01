@@ -1,11 +1,90 @@
 <script lang="ts">
-    import type { SettingsRow } from "@crest/contracts";
+    import { SettingsItem, type SettingsRow, UpdateCommand, UpdateLabel } from "@crest/contracts";
 
     import type { ReleasePages } from "../updates/ReleasePages";
-    import SoftwareUpdateGroup from "./SoftwareUpdateGroup.svelte";
+    import { SoftwareUpdates } from "../updates/SoftwareUpdates.svelte";
+    import { UpdateCommands } from "../updates/UpdateCommands";
+    import { UpdatePhase } from "../updates/UpdatePhase";
+    import { Button, Picker, Row, Toggle } from "./controls";
 
-    /** About's software updates rows, which the core leaves to the platform (`SettingsSurface.softwareUpdates`). */
-    let { row: _row, releasePages }: { row: SettingsRow; releasePages: ReleasePages } = $props();
+    let { releasePages }: { row: SettingsRow; releasePages: ReleasePages } = $props();
+
+    const updates = SoftwareUpdates.shared;
+    const commands = new UpdateCommands(updates);
+    const phase = $derived(updates.phase);
 </script>
 
-<SoftwareUpdateGroup {releasePages} />
+<Toggle
+    title={UpdateLabel.checksAutomatically.text}
+    checked={updates.checksAutomatically}
+    disabled={!updates.isEnabled}
+    onChange={(checks) => updates.setChecksAutomatically(checks)}
+/>
+{#if updates.offersChoice}
+    <Picker
+        title={UpdateLabel.channel.text}
+        value={updates.channel}
+        disabled={!updates.isEnabled}
+        choices={updates.channelChoices}
+        onChange={(channel) => void updates.setChannel(channel)}
+    />
+{/if}
+{#if !phase.step.showsStatus}
+    <div class="settings-row settings-update-actions">
+        <Button disabled={!updates.isEnabled} onClick={() => commands.perform(UpdateCommand.check)}>
+            {UpdateCommand.check.title}
+        </Button>
+    </div>
+{:else}
+    <Row title={phase.step.title} subtitle={phase.detail ?? undefined}>
+        {#if releasePages.hasOfferedRelease}
+            <button
+                type="button"
+                class="settings-link-button"
+                aria-label={UpdateLabel.openUpdateReleaseNotes.text}
+                onclick={() => void releasePages.openOffered()}
+            >
+                {SettingsItem.releaseNotes.title}
+            </button>
+        {/if}
+        {#if phase.showsActivity}
+            <span class="settings-progress" role="progressbar" aria-label={UpdateLabel.progress.text}></span>
+        {/if}
+        {#if phase.progress !== null}
+            <progress
+                class="settings-update-progress"
+                aria-label={UpdateLabel.progress.text}
+                max={UpdatePhase.progressMaximum}
+                value={phase.progress}
+            ></progress>
+        {/if}
+        {#each phase.step.offers as command (command.tag)}
+            <Button onClick={() => commands.perform(command)}>{command.title}</Button>
+        {/each}
+    </Row>
+{/if}
+
+<style>
+    .settings-update-progress {
+        inline-size: 120px;
+    }
+
+    /* Chromium's own fill disappears in dark at this height. */
+    @media (forced-colors: none) {
+        .settings-update-progress {
+            block-size: 4px;
+            appearance: none;
+        }
+
+        .settings-update-progress::-webkit-progress-bar {
+            border-radius: 100vmax;
+            overflow: hidden;
+            background: var(--settings-hairline);
+        }
+
+        .settings-update-progress::-webkit-progress-value {
+            border-radius: inherit;
+            background: var(--settings-accent);
+        }
+    }
+</style>

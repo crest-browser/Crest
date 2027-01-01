@@ -132,7 +132,7 @@ public sealed class SettingsSpaceTab : IRefreshScope<SettingsSpaceTab> {
     internal SettingsPageContentAnswer Content(SettingsPageContext context) {
         ArgumentNullException.ThrowIfNull(context);
         if (page is null) throw new InvalidOperationException($"The core does not describe the {Name} tab of a Space's page.");
-        return new(new SettingsSpaceTabTitleText(this), page.Offered(context));
+        return page.Content(new SettingsSpaceTabTitleText(this), context);
     }
 
     #endregion

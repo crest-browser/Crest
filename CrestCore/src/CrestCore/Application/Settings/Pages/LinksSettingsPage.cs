@@ -65,7 +65,7 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections,
 
     #region Actions - Routing
 
-    internal static SettingsLinkRoutes? Routing(SettingsPageContext context) {
+    protected override SettingsLinkRoutes? Routing(SettingsPageContext context) {
         var spaces = context.Spaces;
         if (spaces.Count == 0 || !context.CanShowRoutes) return null;
         var selected = spaces.FirstOrDefault(space => space.Id == context.SelectedSpaceId) ?? spaces[0];

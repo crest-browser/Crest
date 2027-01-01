@@ -12,7 +12,6 @@ import {
     type SearchProviderPreview,
     SetSearchOption,
     SetSearchProviderEnabled,
-    SettingsDestination,
     SettingsLabel,
     TextFormat,
 } from "@crest/contracts";
@@ -250,7 +249,7 @@ export class SearchProviderList {
 
     /** Asks before the built-in providers go back to how they ship. */
     public askToRestore(): void {
-        void this.session.commits.request(SettingsDestination.search, ResetSearchProviders());
+        void this.session.commits.request(ResetSearchProviders());
     }
 
     // #endregion

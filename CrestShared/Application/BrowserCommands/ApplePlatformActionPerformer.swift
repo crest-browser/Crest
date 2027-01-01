@@ -121,7 +121,7 @@ extension ApplePlatformActionPerformer {
         let zoom = CGFloat(value.factor)
         if page.zoomSession.isDefault(zoom) { _ = page.enginePage.resetPageScale() }
         page.zoomSession.showChosen(zoom)
-        show(.pageZoom(zoom.pageZoomPercentage))
+        show(.pageZoom("\(value.percent)%"))
     }
 
     func toggleReaderMode(_ value: ToggleReaderMode) {

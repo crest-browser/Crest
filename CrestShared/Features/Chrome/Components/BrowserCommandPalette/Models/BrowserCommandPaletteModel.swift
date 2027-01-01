@@ -152,7 +152,8 @@ final class BrowserCommandPaletteModel {
     }
 
     /// How the person set the palette to rank and arrange its rows.
-    var preferences: PalettePreferences { BrowserAppPreferenceStore.shared.preferences.palette }
+    var preferences: PalettePreferences { preferenceStore.palette }
+    private let preferenceStore: BrowserAppPreferenceStore
 
     var searchOffer: PaletteNarrowMove? {
         guard case .paletteNarrowMove(let offer) = tabMove else { return nil }
@@ -269,9 +270,11 @@ final class BrowserCommandPaletteModel {
         openQuickWindow: @escaping (BrowserTabRuntimeAssignment, URL, String?) -> Bool = { _, _, _ in false },
         dismiss: @escaping () -> Void,
         destination: (any BrowserPaletteDestination)? = nil,
+        preferenceStore: BrowserAppPreferenceStore = .shared,
         readPasteboard: () -> String? = { nil }
     ) {
         self.browser = browser
+        self.preferenceStore = preferenceStore
         self.space = space
         self.selectedTabID = selectedTabID
         self.commands = commands
@@ -290,7 +293,7 @@ final class BrowserCommandPaletteModel {
         self.destination = destination
         openedWith = initialQuery
         let limit = PaletteMatches.maximumPasteboardAddressLength
-        if BrowserAppPreferenceStore.shared.preferences.palette.offers(.pasteAndGo),
+        if preferenceStore.palette.offers(.pasteAndGo),
             let text = readPasteboard(),
             text.utf16.prefix(limit + 1).count <= limit
         {

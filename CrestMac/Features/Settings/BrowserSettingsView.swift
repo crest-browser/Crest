@@ -130,7 +130,6 @@ struct BrowserSettingsView: View {
                 pages: pages,
                 cloudSync: cloudSync,
                 spaceAccess: spaceAccess,
-                dataDeleter: dataDeleter,
                 spaceSettingsPresentation: spaceSettingsPresentation,
                 select: { tabState.navigation.selection = .destination($0) }
             )

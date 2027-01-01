@@ -111,8 +111,7 @@ struct BrowserSettingsAppearanceGroups: View {
             ForEach(section.rows, id: \.item) { row in
                 BrowserSettingsControlView(
                     row: row, presenter: presenter,
-                    surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent),
-                    openDestination: { _ in }, openSpace: nil
+                    surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent)
                 )
             }
         }

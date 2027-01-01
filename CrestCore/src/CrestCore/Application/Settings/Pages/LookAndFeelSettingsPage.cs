@@ -220,20 +220,17 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         };
     }
 
-    /// The zoom every page starts at, from the levels the zoom commands step
-    /// through with a level saved before them among them, as the Mac's
-    /// `BrowserDefaultPageZoomSettingsSection`, resetting to the standard zoom.
+    /// Include any custom value saved before Settings offered the command levels.
     private static SettingsRowDescription DefaultPageZoom() {
-        static bool Matches(double level, double zoom) => Math.Abs(level - zoom) <= PageZoomStep.Tolerance;
         double standard = PagePreferences.Default.DefaultZoom;
         return new MenuChoiceRowDescription<double>(SettingsItem.DefaultPageZoom,
-            options: context => PageZoomStep.Levels.Any(level => Matches(level, context.Pages.DefaultZoom))
+            options: context => PageZoomStep.Levels.Any(level => PagePreferences.SameZoom(level, context.Pages.DefaultZoom))
                 ? PageZoomStep.Levels
                 : [.. PageZoomStep.Levels.Append(context.Pages.DefaultZoom).Order()],
-            isSelected: (context, level) => Matches(level, context.Pages.DefaultZoom),
+            isSelected: (context, level) => PagePreferences.SameZoom(level, context.Pages.DefaultZoom),
             title: level => new SettingsNumberText(level, NumberTextStyle.WholePercent),
             choosing: (_, level) => new SetDefaultPageZoom(level)) {
-            Reset = new SettingsRowReset(isDefault: context => Matches(standard, context.Pages.DefaultZoom),
+            Reset = new SettingsRowReset(isDefault: context => PagePreferences.SameZoom(standard, context.Pages.DefaultZoom),
                 restoring: _ => new SetDefaultPageZoom(standard))
         };
     }

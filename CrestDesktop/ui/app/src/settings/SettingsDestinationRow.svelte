@@ -17,7 +17,7 @@
     class="settings-row settings-link-row"
     data-testid={row.item.accessibilityIdentifier ?? undefined}
     disabled={!row.isEnabled}
-    onclick={() => page.open?.(control.destination)}
+    onclick={() => page.open(control.destination)}
 >
     {#if control.symbol}<SymbolIcon name={control.symbol} size={14} />{/if}
     <span class="settings-row-text">

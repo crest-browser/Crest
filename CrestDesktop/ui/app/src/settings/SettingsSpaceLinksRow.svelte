@@ -20,7 +20,7 @@
         class="settings-row settings-link-row"
         data-testid={link.accessibilityIdentifier}
         disabled={!row.isEnabled}
-        onclick={() => page.openSpace?.(link.spaceId, link.tab)}
+        onclick={() => page.openSpace(link.spaceId, link.tab)}
     >
         <MenuIconView icon={link.crest} />
         <span class="settings-row-text">

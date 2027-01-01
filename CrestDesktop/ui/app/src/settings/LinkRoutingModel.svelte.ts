@@ -11,7 +11,7 @@ import {
 
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Choice } from "./controls";
-import { SettingsIntent, type SettingsSender } from "./SettingsIntent";
+import type { SettingsIntent } from "./SettingsIntent";
 
 // #region Types
 
@@ -50,10 +50,10 @@ export class LinkRoutingModel {
     // #region Constructors
 
     /** Shows the window's ordered routes, applying each change through their session. */
-    public constructor(routes: SettingsLinkRoutes, sender: SettingsSender, routeID: () => string) {
+    public constructor(routes: SettingsLinkRoutes, intents: SettingsIntent, routeID: () => string) {
         this.routes = routes;
         this.routeID = routeID;
-        this.intents = new SettingsIntent({ core: sender });
+        this.intents = intents;
         this.destinations = $derived(
             routes.spaces.map((space) => ({
                 value: space.id,
