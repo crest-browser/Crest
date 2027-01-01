@@ -110,7 +110,7 @@ export class WindowShortcuts {
     private bind(): void {
         const bindings = this.bindings;
         const unavailable = this.unavailable;
-        const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
+        const holdsKeys = this.recentTabs.isHolding || KeyCapture.shared.isActive;
         const holdsEscape = this.peekHasEscape;
         const revealsTopEdge = Boolean(this.commands.topEdge?.hides) && !this.isCovered;
         untrack(() => {
@@ -275,11 +275,10 @@ export class WindowShortcuts {
      * switcher's release needs. A field recording keys and an open menu hear
      * every key themselves.
      */
-    private listenForRecentTabs(): (() => void) | undefined {
-        if (!this.session.shell) return undefined;
+    private listenForRecentTabs(): () => void {
         const onKeyDown = (event: KeyboardEvent): void => this.recentTabKey(event);
         const onKeyUp = (event: KeyboardEvent): void => this.recentTabs.keyUp(event);
-        globalThis.addEventListener("keydown", onKeyDown, true);
+        if (this.session.shell) globalThis.addEventListener("keydown", onKeyDown, true);
         globalThis.addEventListener("keyup", onKeyUp, true);
         return (): void => {
             globalThis.removeEventListener("keydown", onKeyDown, true);

@@ -7,8 +7,6 @@ import {
     DesignSpacing,
     type RecentTabItem,
     RecentTabLabel,
-    RecentTabs,
-    RevealTab,
     type SpaceState,
     type TabState,
     TextFormat,
@@ -17,34 +15,29 @@ import { motion } from "@crest/design";
 
 import type { PresenceOptions } from "../animation/MotionTypes";
 import { Timed } from "../animation/Timed";
-import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
 import { RecentTabHighlight } from "./RecentTabHighlight";
-import { RecentTabHold, type SwitcherControls, type SwitcherStart } from "./RecentTabHold.svelte";
-import { RecentTabKey } from "./RecentTabKey";
+import type { RecentTabHold } from "./RecentTabHold.svelte";
 import type { TabPictures } from "./TabPictures";
 
 // #region Types
 
-/** The window's read model and ownership of the held shortcut. */
+/** The window's read model and the list it holds. */
 export interface RecentTabPanelProps {
     readonly session: Session;
     readonly spaces: readonly SpaceState[];
     readonly pagesByTab: ReadonlyMap<string, string>;
     readonly pictures: TabPictures;
-    readonly start: SwitcherStart;
-    register(controls: SwitcherControls | null): void;
-    onEnd(): void;
+    readonly hold: RecentTabHold;
 }
 
 // #endregion
 
-/** The held recent-tab switcher and its panel, as on the Mac's RecentTabSwitcherModel. */
-export class RecentTabPanel implements SwitcherControls {
+/** How the recent tabs the window holds look, as the Mac's RecentTabSwitcherModel says. */
+export class RecentTabPanel {
     // #region Static Variables
 
     private static readonly text = TextFormat.shared;
-    private static readonly digit = /^[1-5]$/;
 
     // #endregion
 
@@ -53,14 +46,8 @@ export class RecentTabPanel implements SwitcherControls {
     private readonly window: RecentTabPanelProps;
     private readonly highlightMotion = new RecentTabHighlight();
     public ring = $state<HTMLElement>();
-    private items: readonly RecentTabItem[] | null;
-    private index: number;
-    private shown: boolean;
-    public ended = $state(false);
-    private commitsWhenListed: boolean;
-    private earlySteps: number;
+    private readonly index: number;
     private pointer: { x: number; y: number; moved: boolean } | null;
-    private readonly shownTabId: string | undefined;
     private readonly tabsById: ReadonlyMap<string, TabState>;
     private readonly spacesById: ReadonlyMap<string, SpaceState>;
     /** The core's items, in the order the panel reads and draws them. */
@@ -102,21 +89,16 @@ export class RecentTabPanel implements SwitcherControls {
 
     // #region Constructors
 
-    /** Takes ownership of the interface's held shortcut while this panel is mounted. */
+    /** Draws the list the window holds while this panel is mounted. */
     public constructor(window: RecentTabPanelProps) {
         this.window = window;
-        this.commitsWhenListed = false;
-        this.earlySteps = 0;
         this.pointer = null;
-        this.items = $state.raw<readonly RecentTabItem[] | null>(null);
-        this.index = $state(0);
-        this.shown = $state(false);
-        this.shownTabId = $derived(this.items?.[0]?.focusedTabId);
+        this.index = $derived(this.window.hold.tabs?.highlighted ?? 0);
         this.tabsById = $derived(
             new Map(this.window.spaces.flatMap((space) => space.tabs.map((tab) => [tab.id, tab] as const))),
         );
         this.spacesById = $derived(new Map(this.window.spaces.map((space) => [space.id, space])));
-        this.list = $derived(this.items ?? []);
+        this.list = $derived(this.window.hold.tabs?.items ?? []);
         this.mixesSpaces = $derived(new Set(this.list.map((item) => item.spaceId)).size > 1);
         this.spokenTitles = $derived(this.list.map((item, index) => this.label(item, index)));
         this.widths = $derived(this.list.map((item) => this.cardWidth(item.tabIds.length)));
@@ -132,7 +114,7 @@ export class RecentTabPanel implements SwitcherControls {
                     Math.max(this.naturalWidth, 1),
             ),
         );
-        this.isOpen = $derived(this.shown && this.items !== null);
+        this.isOpen = $derived(this.window.hold.isShown);
         this.hasCards = $derived(this.widths.length > 0);
         this.width = $derived(this.naturalWidth * this.scale);
         this.height = $derived(
@@ -143,114 +125,29 @@ export class RecentTabPanel implements SwitcherControls {
                 this.scale,
         );
         this.scaleTransform = $derived(this.scale < 1 ? `scale(${this.scale})` : undefined);
-        this.announcement = $derived(this.isOpen && !this.ended ? this.spoken(this.index) : "");
+        this.announcement = $derived(this.isOpen ? this.spoken(this.index) : "");
         $effect(() => {
             const width = this.widths[this.index] ?? this.cardWidth(1);
             this.highlightMotion.move(this.ring, this.offset(this.index), width / this.cardWidth(1));
         });
         $effect(() => {
-            const register = this.window.register;
-            untrack(() => register(this));
-            return () => {
-                if (!this.ended) register(null);
-            };
+            if (this.isOpen) untrack(() => this.pictureShownTabs());
         });
-        $effect(() => this.poll());
-        $effect(() => {
-            const timer = setTimeout(() => (this.shown = true), 100);
-            return () => clearTimeout(timer);
-        });
-        $effect(() => {
-            const showing = this.shown;
-            void this.shownTabId;
-            untrack(() => this.pictureShownTabs(showing));
-        });
-    }
-
-    // #endregion
-
-    // #region Actions - Holding
-
-    /** Selects the card and finishes the held shortcut. */
-    public commitAt(index: number): void {
-        this.index = index;
-        this.finish(true);
-    }
-
-    /** Ends the hold and optionally shows the highlighted tab. */
-    public finish(commits: boolean): void {
-        if (this.ended) return;
-        if (commits && !this.items) {
-            this.commitsWhenListed = true;
-            return;
-        }
-        this.ended = true;
-        const item = commits && this.items && this.index > 0 ? this.items[this.index] : undefined;
-        const { core, windowId } = this.window.session;
-        if (item)
-            void core.send(RevealTab({ windowId, spaceId: item.spaceId, tabId: item.focusedTabId })).catch(() => {});
-        this.window.onEnd();
-    }
-
-    /** Moves one card in the direction the held shortcut pressed, wrapping around. */
-    public step(by: 1 | -1): void {
-        this.shown = true;
-        if (!this.items) this.earlySteps += by;
-        else this.highlight(this.index + by);
-    }
-
-    /** Handles the keys the window gives the switcher while it holds the shortcut. */
-    public keyDown(event: KeyboardEvent): void {
-        if (KeyboardKey.control.matches(event) || KeyboardKey.shift.matches(event) || KeyboardKey.alt.matches(event))
-            return;
-        const command = RecentTabKey.pressedBy(event);
-        if (this.releasedUnheard(event)) {
-            this.finish(command?.commitsOnRelease ?? true);
-            return;
-        }
-        this.shown = true;
-        if (command) {
-            command.apply(this, event);
-            return;
-        }
-        if (RecentTabPanel.digit.test(event.key) && Number(event.key) <= (this.items?.length ?? 0))
-            this.highlight(Number(event.key) - 1);
-    }
-
-    /** Commits when a modifier that holds the panel is released. */
-    public keyUp(event: KeyboardEvent): void {
-        if (RecentTabHold.releases(event, this.window.start.hold)) this.finish(true);
-    }
-
-    /** Dismisses the switcher when the keyboard goes elsewhere. */
-    public lostKeys(): void {
-        this.finish(false);
-    }
-
-    private releasedUnheard(event: { ctrlKey: boolean; altKey: boolean }): boolean {
-        const { control, alt } = this.window.start.hold;
-        return (control && !event.ctrlKey) || (alt && !event.altKey);
-    }
-
-    private highlight(next: number): void {
-        const count = this.items?.length ?? 0;
-        if (count === 0) return;
-        this.index = ((next % count) + count) % count;
     }
 
     // #endregion
 
     // #region Actions - Pointer
 
-    /** Commits if the pointer says the held keys were released outside the panel. */
-    public pointerMoved(event: PointerEvent): void {
-        if (this.releasedUnheard(event)) this.finish(true);
+    /** Switches to the card pressed. */
+    public choose(index: number): void {
+        this.window.hold.highlight(index, true);
     }
 
     /** An outside press dismisses the panel and goes no further. */
     public dismissFromPointer(event: PointerEvent): void {
         event.preventDefault();
-        this.finish(false);
+        this.window.hold.lostKeys();
     }
 
     /** Tracks the card under the pointer once the pointer moves from its resting point. */
@@ -261,65 +158,17 @@ export class RecentTabPanel implements SwitcherControls {
             return;
         }
         if (!resting.moved) resting.moved = Math.hypot(event.clientX - resting.x, event.clientY - resting.y) > 1;
-        if (resting.moved && index !== this.index) this.highlight(index);
+        if (resting.moved && index !== this.index) this.window.hold.highlight(index, false);
     }
 
     // #endregion
 
     // #region Actions - Items
 
-    private poll(): () => void {
-        const { core, windowId } = this.window.session;
-        let current = true;
-        const ask = async (): Promise<void> => {
-            try {
-                const { items } = await core.query(RecentTabs({ windowId }));
-                if (current && !this.ended) this.receive(items);
-            } catch {
-                // The next poll retries a failed query.
-            }
-        };
-        void ask();
-        const timer = setInterval(() => void ask(), 250);
-        return () => {
-            current = false;
-            clearInterval(timer);
-        };
-    }
-
-    private receive(items: readonly RecentTabItem[]): void {
-        if (items.length === 0) {
-            this.finish(false);
-            return;
-        }
-        const start = this.window.start;
-        const first = this.items === null;
-        const index = first ? this.openingIndex(start, items.length) : this.retainedIndex(items);
-        this.items = items;
-        this.index = index;
-        if (!first) return;
-        if (start.lost) {
-            this.finish(false);
-            return;
-        }
-        if (start.released || this.commitsWhenListed) this.finish(true);
-    }
-
-    private openingIndex(start: SwitcherStart, count: number): number {
-        const opening = start.direction > 0 ? Math.min(1, count - 1) : count - 1;
-        const steps = start.steps + this.earlySteps;
-        return (((opening + steps) % count) + count) % count;
-    }
-
-    private retainedIndex(items: readonly RecentTabItem[]): number {
-        const highlighted = this.items?.[this.index];
-        const kept = highlighted ? items.findIndex((item) => item.tabIds.includes(highlighted.focusedTabId)) : -1;
-        return kept >= 0 ? kept : Math.min(this.index, items.length - 1);
-    }
-
-    private pictureShownTabs(showing: boolean): void {
-        const item = this.items?.[0];
-        if (!showing || !item) return;
+    /** Takes a fresh picture of what the window shows, which the first card draws. */
+    private pictureShownTabs(): void {
+        const item = this.list.at(0);
+        if (!item) return;
         const { session, pictures } = this.window;
         for (const tabId of item.tabIds) {
             const pageId = this.window.pagesByTab.get(tabId);

@@ -131,11 +131,16 @@ export class WindowCommands {
     private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
         if (keys && !window.dispatchEvent(new SidebarCommand(keys.keys))) return false;
         const wasHolding = this.recentTabs.isHolding;
-        if (this.recentTabs.press(command, keys)) {
+        if (this.recentTabs.press(command, keys, () => void this.carryOut(command, keys, fromPalette))) {
             this.palette.giveWay();
             if (!wasHolding) this.recentTabs.takeKeys();
             return false;
         }
+        return this.carryOut(command, keys, fromPalette);
+    }
+
+    /** Runs `command` in the core, once no sidebar pick or held list took it. */
+    private async carryOut(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
         // The sidebar's picks may stand in front of the tab, so what closes them first waits to know them.
         if (command.closesFront && !(await this.context.settled())) return false;
         const palette = fromPalette ? null : this.palette.model;

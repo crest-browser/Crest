@@ -19,6 +19,10 @@ internal sealed class TabRules {
     /// switch between.
     internal bool SupportsRecentTabSwitcher { get; }
 
+    /// How long the shortcut is held before the recent tabs show, so a quick
+    /// press switches without them.
+    internal TimeSpan RecentTabSwitcherDelay { get; }
+
     /// Whether the core releases explicitly unloaded and archived tab pages
     /// and keeps the state the engine returns for them.
     internal bool ManagesTabPageResidency { get; }
@@ -56,6 +60,7 @@ internal sealed class TabRules {
         bool showsReturnedTab,
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
+        TimeSpan recentTabSwitcherDelay,
         bool managesTabPageResidency,
         bool opensSpacesWithoutLoading,
         bool closesWindowWithLastTab,
@@ -66,6 +71,7 @@ internal sealed class TabRules {
         ShowsReturnedTab = showsReturnedTab;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
+        RecentTabSwitcherDelay = recentTabSwitcherDelay;
         ManagesTabPageResidency = managesTabPageResidency;
         OpensSpacesWithoutLoading = opensSpacesWithoutLoading;
         ClosesWindowWithLastTab = closesWindowWithLastTab;

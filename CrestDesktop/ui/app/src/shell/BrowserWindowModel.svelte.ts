@@ -211,7 +211,7 @@ export class BrowserWindowModel implements CardHost {
         return Boolean(
             this.palette.isOpen ||
             this.layoutEditor.isPresented ||
-            this.recentTabs.held ||
+            this.recentTabs.isHolding ||
             this.windowSidebar.dialog ||
             this.menus.showsMenu ||
             this.windowQuestions.current,

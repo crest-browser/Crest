@@ -1,7 +1,3 @@
-<script lang="ts" module>
-    export type { SwitcherControls, SwitcherHold, SwitcherStart } from "./RecentTabHold.svelte";
-</script>
-
 <script lang="ts">
     import { untrack } from "svelte";
 
@@ -54,7 +50,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="recent-tabs-layer" inert={panel.ended} onpointermove={(event) => panel.pointerMoved(event)}>
+<div class="recent-tabs-layer" inert={!props.hold.isHolding} onpointermove={(event) => props.hold.pointerMoved(event)}>
     {#if panel.isOpen}
         <!-- A click outside the panel leaves things as they were, and goes no further. -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -79,7 +75,7 @@
                         aria-label={panel.spoken(at)}
                         aria-current={panel.isHighlighted(at)}
                         onpointermove={(event) => panel.pointed(event, at)}
-                        onclick={() => panel.commitAt(at)}
+                        onclick={() => panel.choose(at)}
                     >
                         {#each item.tabIds as tabId, page (tabId)}
                             {@const tab = panel.tab(tabId)}

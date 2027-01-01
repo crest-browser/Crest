@@ -244,12 +244,6 @@ struct BrowserCommandActions {
         shownPage?.corePage.move(to: engine)
     }
 
-    /// Shows the tab or split a held Most Recent Tab shortcut chose.
-    func selectRecentTab(_ item: RecentTabItem) {
-        guard browser.showRecentTab(item) else { return }
-        pages.select()
-    }
-
     /// Shows the Space `spaceID`, which a menu names.
     func selectSpace(_ spaceID: UUID) {
         guard !chrome.spacePagerPresentation.choose(spaceID) else { return }

@@ -353,6 +353,9 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.windows.delete(change.windowId);
     }
 
+    /** Kept by the window that holds the tabs, which follows the change itself. */
+    public heldRecentTabsChanged(): void {}
+
     /** Records a newly opened page. */
     public pageOpened(change: PageOpened): void {
         this.state.pages.set(change.page.id, change.page);

@@ -188,32 +188,6 @@ final class BrowserStore {
         tabMultiSelection.clear()
     }
 
-    /// This window's tabs and splits from the one it shows to the one used
-    /// longest ago, as the core orders them; empty when it shows no tab.
-    func recentTabItems() -> [RecentTabItem] {
-        (try? core.query(RecentTabs(windowID: windowID)))?.items ?? []
-    }
-
-    /// Shows the tab or split `item` stands for, focusing the tab the core
-    /// named, in its own Space, which may be another Space of the shown
-    /// Space's Sub-Space group. False when the core showed nothing new.
-    @discardableResult
-    func showRecentTab(_ item: RecentTabItem) -> Bool {
-        let shown = shownTab?.id
-        let space = selectedSpaceID
-        if item.spaceID != space { willLeaveSpace?() }
-        guard
-            sendWindowIntent(
-                RevealTab(windowID: windowID, spaceID: item.spaceID, tabID: item.focusedTabID),
-                requiresChange: { shownTab?.id != shown }
-            )
-        else { return false }
-        // A selection belongs to the Space it was made in, as a Space switch
-        // drops it.
-        if item.spaceID != space { tabMultiSelection.clear() }
-        return true
-    }
-
     /// Shows a tab in this window and records when it was last used, which
     /// current-tab cleanup reads. Answers false when the core would not show it.
     @discardableResult

@@ -42,6 +42,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     private readonly EngineDownloads engineDownloads;
     /// Close and quit preparations, which ask each page whether it may go.
     private readonly ClosePreparations closePreparations;
+    /// The recent tabs windows hold while a Most Recent Tab shortcut is held.
+    private readonly RecentTabHolds recentTabHolds;
     /// Erasing what every engine keeps for a profile.
     private readonly DataDeletions dataDeletions;
     private readonly Dictionary<Guid, Guid> privateWindowWorkspaces = [];
@@ -76,6 +78,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal Extensions Extensions => extensions;
     internal EngineDownloads EngineDownloads => engineDownloads;
     internal ClosePreparations ClosePreparations => closePreparations;
+    internal RecentTabHolds RecentTabHolds => recentTabHolds;
     internal DataDeletions DataDeletions => dataDeletions;
     internal SiteDataReads SiteDataReads => siteDataReads;
     internal SpaceAccess Access => access;
@@ -130,6 +133,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages);
         closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions);
+        recentTabHolds = new(this);
         access = new(device, grants);
         cloudTransport = new(storage, device, clock, Handle);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
@@ -189,6 +193,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             var turn = new CoreTurn(this, changes);
             apply(turn);
             pages.PruneQuickWindowHandoffs(turn);
+            // The recent tabs a window holds leave out the tabs that went.
+            recentTabHolds.Follow(turn);
             // The tabs a launch loads again, a few at a time.
             pages.Reopening.Continue(turn);
             // Every card a window shows now has its page.

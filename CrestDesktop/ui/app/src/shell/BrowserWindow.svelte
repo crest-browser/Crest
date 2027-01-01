@@ -286,16 +286,14 @@
             shows={layers.showsDownloadFlights}
             {utilities}
         />
-        {#if recentTabs.held}
-            {#key recentTabs.held.key}
+        {#if recentTabs.isHolding}
+            {#key recentTabs.count}
                 <RecentTabSwitcher
                     {session}
                     spaces={projection.spaces}
                     pagesByTab={projection.pagesByTab}
                     {pictures}
-                    start={recentTabs.held.start}
-                    register={(controls) => recentTabs.register(controls)}
-                    onEnd={() => recentTabs.end()}
+                    hold={recentTabs}
                 />
             {/key}
         {/if}
