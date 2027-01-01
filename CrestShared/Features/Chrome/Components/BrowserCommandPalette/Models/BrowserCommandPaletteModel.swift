@@ -81,6 +81,8 @@ final class BrowserCommandPaletteModel {
     private var frame: PaletteFrame?
     private var completionProposal: AddressContinuation?
     private var search: PaletteNarrowMove?
+    /// The Tab move the field showed when the latest question was asked.
+    private var heldTabMove: PaletteMove?
     private var sequence = 0
     private var shownSequence = 0
     private var isClosed = false
@@ -156,12 +158,13 @@ final class BrowserCommandPaletteModel {
     private let preferenceStore: BrowserAppPreferenceStore
 
     var searchOffer: PaletteNarrowMove? {
-        guard case .paletteNarrowMove(let offer) = tabMove else { return nil }
+        guard case .paletteNarrowMove(let offer) = shownTabMove else { return nil }
         return offer
     }
 
+    /// Like the rows, these stay while a newer edit is ranked, to prevent flicker.
     var providerChips: [PaletteProviderChip] {
-        guard isCurrent else { return [] }
+        guard isUnscoped else { return [] }
         return frame?.providerChips ?? []
     }
 
@@ -169,6 +172,13 @@ final class BrowserCommandPaletteModel {
         guard isCurrent, let tab = frame?.tab else { return nil }
         guard completionEditing.isAtEnd else { return tab.awayFromEnd }
         return urlCompletion == nil ? tab.withoutCompletion : tab.withCompletion
+    }
+
+    /// `tabMove`, or the one shown before a newer edit while that edit is ranked, to prevent flicker.
+    private var shownTabMove: PaletteMove? {
+        if isCurrent { return tabMove }
+        guard !isClosed, isUnscoped, completionEditing.isAtEnd, isCompletionSourceAvailable else { return nil }
+        return heldTabMove
     }
 
     /// A held proposal can continue into a newer edit while its rows are pending.
@@ -310,6 +320,7 @@ final class BrowserCommandPaletteModel {
         text: String, selection: NSRange, isComposing: Bool, suppressesCompletion: Bool = false
     ) {
         let couldPropose = completionEditing.canPropose(for: query)
+        let shownBeforeEdit = shownTabMove
         completionEditing.update(text: text, selection: selection, isComposing: isComposing)
         if suppressesCompletion { completionEditing.reject() }
         guard !isComposing else { return }
@@ -319,6 +330,7 @@ final class BrowserCommandPaletteModel {
             query = text
             selectedResultIndex = 0
             requestAnswer()
+            heldTabMove = shownBeforeEdit
         } else if !installsRankedEntry, couldPropose != completionEditing.canPropose(for: query) {
             // The text is the same, so a key waiting for its answer, such as
             // Return, waits for this one instead.
@@ -685,6 +697,7 @@ final class BrowserCommandPaletteModel {
     func sourceBecameUnavailable() {
         guard !isClosed else { return }
         close()
+        frame = nil
         groups = []
         items = []
         if let surface = origin?.surface, !surface.requiresStartPage, !surface.usesRememberedTabAsStandIn {
@@ -840,6 +853,7 @@ final class BrowserCommandPaletteModel {
     /// A newer edit replaces the question and any fetch it had started. A
     /// fresh answer to the same text keeps the selected row selected.
     private func requestAnswer(keepingSelection: Bool = false) {
+        heldTabMove = shownTabMove
         sequence &+= 1
         dropAnswers()
         // Keep the outgoing draft rows stable until the restored address's
@@ -958,6 +972,7 @@ final class BrowserCommandPaletteModel {
             leaveScope()
         default:
             frame = nil
+            heldTabMove = nil
             groups = []
             items = []
             completionProposal = nil
