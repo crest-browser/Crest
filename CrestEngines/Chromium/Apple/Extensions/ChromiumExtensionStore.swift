@@ -269,15 +269,14 @@ final class ChromiumExtensionStore {
         let live = Dictionary(
             page?.extensions.map { ($0.id, $0) } ?? [],
             uniquingKeysWith: { first, _ in first })
-        return listed
-            .map { action -> BrowserExtensionActionPresentation in
-                if let tab = live[action.id] {
-                    return BrowserExtensionActionPresentation(
-                        id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
-                        isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
-                }
-                return BrowserExtensionActionPresentation(action)
+        return listed.map { action -> BrowserExtensionActionPresentation in
+            if let tab = live[action.id] {
+                return BrowserExtensionActionPresentation(
+                    id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
+                    isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
             }
+            return BrowserExtensionActionPresentation(action)
+        }
     }
     /// How many actions `space` has pinned, the same on every page.
     func pinCount(in space: BrowserSpaceIdentity) -> Int { pinned(in: space).count }
