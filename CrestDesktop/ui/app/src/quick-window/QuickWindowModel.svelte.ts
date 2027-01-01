@@ -44,6 +44,7 @@ import { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+import { WindowPageMenus } from "../shell/ContextMenu/WindowPageMenus.svelte";
 import { DeveloperCaptures } from "../shell/DeveloperTools/DeveloperCaptures";
 import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "../shell/DocumentFocus";
@@ -66,6 +67,7 @@ import { WindowForwarding } from "../shell/WindowForwarding";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowWebNotifications } from "../shell/WindowWebNotifications.svelte";
 import { SpaceAccess } from "../spaces/SpaceAccess";
+import { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
@@ -73,6 +75,7 @@ import type { QuickWindowRequest } from "./QuickWindowRequest";
 import { QuickWindowShortcuts } from "./QuickWindowShortcuts.svelte";
 import { QuickWindowSidePanels } from "./QuickWindowSidePanels";
 import { QuickWindowStill } from "./QuickWindowStill.svelte";
+import { QuickWindowTabs } from "./QuickWindowTabs";
 
 // #region Types
 
@@ -308,6 +311,7 @@ export class QuickWindowModel {
         this.extensionPopups = new WindowExtensionPopups(session, this);
         this.browsing = new Browsing(session);
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
+        new WindowPageMenus(session, this.menus, new WindowClipboard(shell), new QuickWindowTabs(this));
         this.palette = new QuickWindowPalette(this);
         this.reader = new WindowReaderMode(session, this);
         this.zoom = new PageZoom(session, this);
@@ -432,9 +436,13 @@ export class QuickWindowModel {
         requestAnimationFrame(() => this.palette.editLocation());
     }
 
-    /** Opens an empty Quick Window beside this one, in its Space, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
-    public openBeside(spaceId: string | null): void {
-        void this.request.emptied(spaceId ?? this.spaceId).open(this.shell);
+    /**
+     * Opens another Quick Window beside this one, in its Space unless told
+     * another, as the Mac's `openQuickWindowBesideKeyQuickWindow`: one that
+     * shows `input`, such as a link its page's menu opens, or an empty one.
+     */
+    public openBeside(spaceId: string | null, input: string | null): void {
+        void this.request.beside(spaceId ?? this.spaceId, input).open(this.shell);
     }
 
     // #endregion
@@ -458,7 +466,7 @@ export class QuickWindowModel {
 
     /** Shows the locked Space in its browser window, which asks for the owner and keeps the Space's passwords. */
     public async unlock(): Promise<void> {
-        const windowId = await this.browserForPromotion();
+        const windowId = await this.browserForTab();
         if (!windowId || this.closing) return;
         await this.session.core.send(ShowSpace({ windowId, spaceId: this.spaceId })).catch(() => undefined);
         await this.shell.focusWindow(windowId.toUpperCase()).catch(() => undefined);
@@ -543,7 +551,7 @@ export class QuickWindowModel {
         try {
             await this.still.hold(pageId, this.pageHost);
             if (this.closing) return;
-            const windowId = await this.browserForPromotion();
+            const windowId = await this.browserForTab();
             if (!windowId || this.closing) return;
             await core.send(KeepTransientWindow({ id: shellWindowId, windowId, spaceId, shows: true }));
             this.promoted = true;
@@ -570,12 +578,13 @@ export class QuickWindowModel {
         }
     }
 
-    /** Finds or opens the browser window that will show a standalone Quick Window's new tab. */
-    private async browserForPromotion(): Promise<string | null> {
+    /** Finds the browser window that takes a new tab of this Quick Window, or opens one for a standalone Quick Window. */
+    public async browserForTab(): Promise<string | null> {
         const { core } = this.session;
-        const { windowId } = this.request;
+        const { windowId, isPrivate } = this.request;
+        // Only the private window's read model lists it, and nothing else may take a private page.
+        if (isPrivate) return windowId;
         if (windowId && core.state.windows.has(windowId)) return windowId;
-        if (this.request.isPrivate) return null;
         const stack = await this.shell.browserWindowStack();
         const target = await core.query(WindowToReopen({ windowIds: stack.map((id) => id.toLowerCase()) }));
         if (!target.opensWindow) return target.windowId;

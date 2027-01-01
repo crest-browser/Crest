@@ -7,6 +7,7 @@ import type { CoreMenuPresenter } from "./CoreMenuPresenter";
 import { EngineMenuRowShape } from "./EngineMenuRowShape";
 import { EnginePageMenuRow } from "./EnginePageMenuRow";
 import type { MenuLine } from "./MenuLine";
+import type { PageMenuTabs } from "./PageMenuTabs";
 
 /**
  * One context menu a page's engine handed the window (`ShellPageMenu`), as
@@ -14,7 +15,9 @@ import type { MenuLine } from "./MenuLine";
  * core answered (`PageContentMenu`) ahead of the engine's, led by the engine's
  * row that opens the link in a new tab, and Crest's rows for the page after
  * them, each group set off by a line. The engine's rows run in the engine,
- * except one that copies an address, which leaves Crest through Super Copy.
+ * except one that copies an address, which leaves Crest through Super Copy,
+ * and one that opens a new tab from a window without tabs, which opens it in
+ * the window beside it.
  * The engine hears the menu's end once: the row of its own the person chose,
  * or none.
  */
@@ -25,6 +28,9 @@ export class EnginePageMenu {
     private readonly shell: ShellTransport;
     private readonly presenter: CoreMenuPresenter;
     private readonly clipboard: WindowClipboard;
+
+    /** Where the page's new tabs open, or null where the engine opens them. */
+    private readonly tabs: PageMenuTabs | null;
 
     /** The menu the engine handed over. */
     public readonly menu: ShellPageMenu;
@@ -41,12 +47,14 @@ export class EnginePageMenu {
         shell: ShellTransport,
         presenter: CoreMenuPresenter,
         clipboard: WindowClipboard,
+        tabs: PageMenuTabs | null,
         menu: ShellPageMenu,
     ) {
         this.session = session;
         this.shell = shell;
         this.presenter = presenter;
         this.clipboard = clipboard;
+        this.tabs = tabs;
         this.menu = menu;
     }
 
@@ -61,10 +69,16 @@ export class EnginePageMenu {
             : undefined;
         const groups = [
             [...(newTab ? this.linesOf([newTab]) : []), ...this.presenter.linesOf(crest.leading)],
-            this.linesOf(this.menu.rows.filter((row) => row !== newTab)),
+            this.linesOf(this.menu.rows.filter((row) => row !== newTab && this.offers(row))),
             this.presenter.linesOf(crest.trailing),
         ].filter((group) => group.length > 0);
         return groups.flatMap((group, index) => (index > 0 ? [EngineMenuRowShape.divider(), ...group] : group));
+    }
+
+    /** Whether the menu holds the engine's `row`: one that opens a new tab only while a tab can load its address. */
+    private offers(row: ShellPageMenuRow): boolean {
+        const address = row.role?.opensTab?.(this.menu.params);
+        return !this.tabs || address === undefined || this.tabs.canOpen(address);
     }
 
     /**
@@ -87,11 +101,18 @@ export class EnginePageMenu {
     /**
      * The person chose `row`, one of the engine's: the engine runs it, or,
      * for a row that copies an address, closes its menu while Crest copies
-     * the address as Super Copy leaves it. The core hears of a link the row
+     * the address as Super Copy leaves it, or while the window without tabs
+     * opens the address beside it. The core hears of a link the row
      * opens in a new tab before the engine opens it, so the tab goes where
      * links open even when the engine doesn't name this page for it.
      */
     public choose(row: EnginePageMenuRow): void {
+        const opened = this.tabs && row.row.role?.opensTab?.(this.menu.params);
+        if (this.tabs && opened) {
+            this.answer(null);
+            this.tabs.open(opened);
+            return;
+        }
         const copies = row.row.role?.copies;
         if (!copies) {
             const url = row.row.role?.opensLink?.(this.menu.params);

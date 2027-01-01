@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-page-menu",
+      "category": "fixed",
+      "message": "Right-clicking a page in a Quick Window opens its menu. A link opens in a new Quick Window or in a new tab of the same Space.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "private-quick-window-open-in",
+      "category": "fixed",
+      "message": "Open In keeps the page of a private Quick Window as a tab of the private window.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

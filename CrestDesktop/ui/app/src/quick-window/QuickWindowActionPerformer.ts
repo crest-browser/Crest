@@ -71,7 +71,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     /** Another Quick Window beside this one, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
     public openQuickWindow(action: Actions.OpenQuickWindow): void {
-        this.window.openBeside(action.spaceId);
+        this.window.openBeside(action.spaceId, action.initialUrl);
     }
 
     /** Open In's Spaces are the Peek's, as the Mac's Quick Window shares its `BrowserPeekDestinationControl`. */
