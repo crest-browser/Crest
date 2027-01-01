@@ -9,6 +9,7 @@
     import { SetupHomePageModel } from "../setup/pages/SetupHomePageModel.svelte";
     import SpacePage from "../setup/pages/SpacePage.svelte";
     import SpacesPage from "../setup/pages/SpacesPage.svelte";
+    import Paper from "../setup/paper/Paper.svelte";
     import { BringPageConnection } from "./BringPageConnection.svelte";
     import { HomePageConnection } from "./HomePageConnection.svelte";
     import { ReviewPageConnection } from "./ReviewPageConnection.svelte";
@@ -28,6 +29,7 @@
 </script>
 
 <div class="setup-window">
+    <Paper />
     <div class="setup-page">
         {#if source instanceof BringPageConnection}
             <BringPage model={source} />

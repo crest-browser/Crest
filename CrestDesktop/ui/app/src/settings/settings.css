@@ -1217,6 +1217,24 @@
     isolation: isolate;
 }
 
+/* A template as it comes: the house's crest standing on a short sidebar in its own colors. */
+.forge-template-art {
+    position: relative;
+    display: block;
+    width: 64px;
+    height: 58px;
+    overflow: hidden;
+    border-radius: var(--crest-radius-compact);
+    isolation: isolate;
+}
+
+.forge-template-crest {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+}
+
 .forge-icon {
     display: flex;
     flex-direction: column;

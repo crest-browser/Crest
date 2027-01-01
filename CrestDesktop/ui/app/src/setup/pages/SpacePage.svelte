@@ -5,13 +5,13 @@
 
     import ColorPopoverContent from "../../settings/ColorPopover.svelte";
     import { Group, Row } from "../../settings/controls";
-    import { ColorWell, IconPicker, PalettePicker } from "../../settings/SpaceAppearance";
+    import { ColorWell, IconPicker, PalettePicker, TemplatePicker } from "../../settings/SpaceAppearance";
     import { Popover } from "../../shell/pickers";
     import { SetupSpacePageModel, type SetupSpacePageProps } from "./SetupSpacePageModel.svelte";
 
     /**
-     * BrowserSetupSpacePage: a draft Space's name, its two colors and the
-     * palettes, and its icon. Your Space edits the first Space; a Space's own
+     * BrowserSetupSpacePage: a draft Space's name, its templates, its two
+     * colors and the palettes, and its icon. Your Space edits the first Space; a Space's own
      * page under Spaces edits that one, titled with its name as it is typed.
      */
     let props: SetupSpacePageProps = $props();
@@ -39,6 +39,11 @@
                 </Row>
             </div>
         </div>
+        <section class="settings-group">
+            <div class="settings-group-header"><h3>{SetupLabel.spaceTemplates.text}</h3></div>
+            <div class="settings-card forge-icon"><TemplatePicker {editor} /></div>
+            <p class="settings-footer">{SetupLabel.spaceTemplatesExplained.text}</p>
+        </section>
         <Group title={SetupLabel.spaceColors.text}>
             <div class="setup-wells" data-testid="space-color-wells">
                 {#each editor.wells as fill (fill)}

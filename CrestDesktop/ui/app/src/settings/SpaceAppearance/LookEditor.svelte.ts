@@ -3,6 +3,7 @@ import {
     IconStyleEdit,
     LookChoices,
     type LookChoicesAnswer,
+    LookStarterCrests,
     type LookTiles,
     type LookTilesAnswer,
     PaletteEdit,
@@ -12,6 +13,7 @@ import {
     type SpaceLookEdit,
     type SpacePaint,
     type SpacePalette,
+    type StarterCrestTile,
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
@@ -43,6 +45,7 @@ export abstract class LookEditor {
 
     protected readonly core: Pick<CrestCore, "query">;
     private readonly choicesAnswer: CoreAnswer<LookChoices>;
+    private readonly crestsAnswer: CoreAnswer<LookStarterCrests>;
     private readonly tilesAnswer: Pick<HeldAnswer<LookTiles>, "current">;
 
     /** What the look wears and offers, or null before the core has answered for a first look. */
@@ -60,6 +63,11 @@ export abstract class LookEditor {
         return this.tilesAnswer.current;
     }
 
+    /** Every house's crest as the look would wear it for its icon, in its own colors, none before the core has answered. */
+    public get starterCrests(): readonly StarterCrestTile[] {
+        return this.crestsAnswer.current?.crests ?? [];
+    }
+
     // #endregion
 
     // #region Constructors
@@ -68,6 +76,7 @@ export abstract class LookEditor {
     protected constructor(session: LookSource, prepared: PreparedAnswer<LookChoices> | null = null) {
         this.core = session.core;
         this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look, step: null }), prepared);
+        this.crestsAnswer = new CoreAnswer(session, () => LookStarterCrests({ look: this.look }));
         this.tilesAnswer = session.presentedCatalogs.looks;
     }
 
@@ -106,7 +115,7 @@ export abstract class LookEditor {
         this.edit(PaletteEdit({ palette }));
     }
 
-    /** Starts the look over from `house`, as its tile does. */
+    /** Starts the look over from `house`, its icon and colors together, as its template does. */
     public applyHouse(house: SpaceHouse): void {
         this.edit(HouseEdit({ house }));
     }

@@ -599,6 +599,11 @@
     gap: 8px;
 }
 
+/* The menu is as wide as its choice, so the search engine's icon stands beside its name. */
+.setup-search-choice select {
+    field-sizing: content;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .setup-chip,
     .setup-button,

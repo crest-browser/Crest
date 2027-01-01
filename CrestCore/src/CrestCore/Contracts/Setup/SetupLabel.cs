@@ -88,6 +88,13 @@ public sealed class SetupLabel {
     public static readonly SetupLabel ImportApplying = new(name: "importApplying", text: "Importing…");
     public static readonly SetupLabel ImportRetry = new(name: "importRetry", text: "Try Again");
     public static readonly SetupLabel ImportNewSpace = new(name: "importNewSpace", text: "New Space · %@");
+
+    /// The heading over a Space's templates.
+    public static readonly SetupLabel SpaceTemplates = new(name: "spaceTemplates", text: "Templates");
+
+    /// What a Space's page says under its templates.
+    public static readonly SetupLabel SpaceTemplatesExplained = new(name: "spaceTemplatesExplained",
+        text: "A template sets the icon and colors together.");
     public static readonly SetupLabel ImportJoinsSpace = new(name: "importJoinsSpace", text: "Joins your %@ · %@");
     public static readonly SetupLabel ImportSubSpace = new(name: "importSubSpace", text: "Sub-Space of %@ · %@");
     public static readonly SetupLabel ImportReady = new(name: "importReady", text: "%@ · %@");
@@ -108,7 +115,8 @@ public sealed class SetupLabel {
         AddSubSpace, AddSubSpaceTo, SubSpaceRow, SubSpacesExplained, NewSpace, SearchWith, Unexplained,
         FindBrowsers, NoBrowsers, ChooseImportProfile, ImportNoProfiles, ImportReading, ImportApplying, ImportRetry, ImportNewSpace,
         ImportJoinsSpace, ImportSubSpace, ImportReady, ImportFinished, ImportOneSpace, ImportSpaces, ImportOneTab, ImportTabs,
-        ImportNoSpaceRoom, ImportPasswords, ImportExtensions, ImportInsecure];
+        ImportNoSpaceRoom, ImportPasswords, ImportExtensions, ImportInsecure, SpaceTemplates,
+        SpaceTemplatesExplained];
 
     #endregion
 

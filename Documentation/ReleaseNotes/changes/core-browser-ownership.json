@@ -368,6 +368,12 @@
       "id": "shared-settings-and-import-actions",
       "category": "internal",
       "message": "Use shared actions for Settings, shortcuts and browser import, and remove superseded platform forms."
+    },
+    {
+      "id": "desktop-space-templates",
+      "category": "improved",
+      "message": "A Space's appearance starts with templates, each a full set of icon and colors, and choosing an icon keeps the Space's colors.",
+      "platforms": ["windows", "linux"]
     }
   ]
 }
