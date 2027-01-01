@@ -60,6 +60,10 @@ final class BrowserChromeState {
         set { publish(newValue, into: \.commandPaletteModeStorage, as: \.commandPaletteMode) }
     }
     @ObservationIgnored private var commandPaletteModeStorage: BrowserCommandPaletteMode?
+    let addressEdit = BrowserAddressEdit()
+    /// The palette the window opened last, which Open Location reaches while
+    /// it edits an address.
+    @ObservationIgnored weak var openPalette: BrowserCommandPaletteModel?
     /// Where the address field stands in a bar of the window.
     let addressFieldPlace = BrowserLayoutFieldPlace()
     /// Whether the palette was opened at the address field in its bar, rather
@@ -74,6 +78,9 @@ final class BrowserChromeState {
     /// The page of Site Controls a command asked to show, such as Show QR
     /// Code, which the Site Controls of the page it names open on.
     private(set) var siteControlsRequest: BrowserSiteControlsRequest?
+    /// The button whose press the core is answering now, which what opens for
+    /// it comes out of; nil for a key, a menu or the palette.
+    @ObservationIgnored private(set) var commandOrigin: BrowserLayoutAnchor?
     private(set) var startPageFocusRequest = 0
     /// Counts the Space changes a shortcut made, so the window can show its
     /// hidden sidebar for a moment after each one.
@@ -139,10 +146,26 @@ final class BrowserChromeState {
         return true
     }
 
+    /// Whether one of the Library's lists shows, with its search field, which
+    /// Find goes to.
+    var showsUtilitySearch: Bool {
+        utilityPresentation.surface != nil && (columnVisibility != .detailOnly || isFloatingSidebarPresented)
+    }
+
     // MARK: - Initializers
 
     init(sidebarIsPresented: Bool = true) {
         columnVisibilityStorage = sidebarIsPresented ? .all : .detailOnly
+    }
+
+    // MARK: - Actions - Commands
+
+    /// Runs `command` for a press of `origin`, which the window's performer
+    /// finds while it does what the core asks.
+    func answering(_ origin: BrowserLayoutAnchor?, _ command: () -> Void) {
+        commandOrigin = origin
+        defer { commandOrigin = nil }
+        command()
     }
 
     // MARK: - Actions - Sidebar
@@ -237,14 +260,16 @@ final class BrowserChromeState {
         open(.editLocation(address))
     }
 
-    /// Edits `address`, or puts the editor away when it is already showing,
-    /// as pressing Open Location's keys again does.
-    func toggleLocation(_ address: String) {
-        if isEditingLocation {
-            dismissCommandPalette()
-        } else {
+    /// Edits `address`. An address already open stays open, and its field
+    /// takes the keyboard with everything in it selected, as Open Location's
+    /// keys do in other browsers.
+    func editLocation(_ address: String) {
+        guard isEditingLocation else {
             openLocation(address)
+            return
         }
+        addressEdit.reopen()
+        openPalette?.selectForEditing?()
     }
 
     func presentCommandPalette() {
@@ -256,7 +281,7 @@ final class BrowserChromeState {
     private func open(_ mode: BrowserCommandPaletteMode) {
         if commandPaletteMode != mode { BrowserCommandPaletteTypeahead.hold(in: NSApp.keyWindow) }
         paletteStandsAtField =
-            mode.opensAtField(forNewTab: BrowserDeviceAppearanceStore.shared.address.opensNewTabAtField)
+            BrowserDeviceAppearanceStore.shared.palettesAtField.contains(mode.surface)
             && addressFieldPlace.isInView(of: windowSize)
         commandPaletteMode = mode
     }
@@ -288,7 +313,7 @@ final class BrowserChromeState {
     }
 
     func dismissCommandPalette() {
-        BrowserCommandPaletteTypeahead.release()
+        BrowserCommandPaletteTypeahead.release(ignoringEdits: addressEdit.isOpening)
         commandPaletteMode = nil
     }
 
@@ -320,14 +345,6 @@ final class BrowserChromeState {
     /// there.
     func showNotice(_ notice: BrowserNotice) {
         notices.show(notice)
-    }
-
-    func showURLCopiedFeedback() {
-        showNotice(.urlCopied)
-    }
-
-    func showPageZoomFeedback(_ label: String) {
-        showNotice(.pageZoom(label))
     }
 }
 

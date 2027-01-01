@@ -34,9 +34,11 @@ import { CoreRejection } from "@crest/core-client";
 
 import { FrameAnswer } from "../../../core/FrameAnswer.svelte";
 import type { Session } from "../../../Session";
+import { ShownPage } from "../../ShownPage";
 import type { WindowChromeLayout } from "../../WindowChromeLayout.svelte";
 import type { LayoutPieces } from "../LayoutPieces.svelte";
 import type { WindowLayout } from "../WindowLayout.svelte";
+import { LayoutComponentSamples } from "./LayoutComponentSamples.svelte";
 import { LayoutDraft } from "./LayoutDraft.svelte";
 import { LayoutEdgeDrag } from "./LayoutEdgeDrag.svelte";
 import { LayoutEditorFacts } from "./LayoutEditorFacts.svelte";
@@ -50,6 +52,7 @@ import { LayoutRefusal } from "./LayoutRefusal";
 import { LayoutSelection } from "./LayoutSelection";
 import { LayoutShareDrag } from "./LayoutShareDrag.svelte";
 import { LayoutShareLine } from "./LayoutShareLine";
+import { LayoutEditorMenus } from "./Menus/LayoutEditorMenus";
 
 /**
  * One window's layout editing while its editor shows, as the Mac's
@@ -77,6 +80,12 @@ export class LayoutEditorSession {
 
     /** The window's chrome, whose sidebar keeps the width a drag leaves it. */
     public readonly chrome: WindowChromeLayout;
+
+    /** How each component looks as a piece of it starts. */
+    public readonly samples: LayoutComponentSamples;
+
+    /** The menus the editor opens. */
+    public readonly menus: LayoutEditorMenus;
 
     /** The layout as what the pointer holds would leave it. */
     public readonly draft: LayoutDraft;
@@ -106,6 +115,9 @@ export class LayoutEditorSession {
     private readonly layout: WindowLayout;
     private readonly answer: FrameAnswer<StandLayout>;
     private asked: StandLayout | null = null;
+
+    /** Whether the page still filled the screen as the editor opened, and has the focus until it is back in its place. */
+    private waitsForPage = false;
     private picked = $state.raw<LayoutSelection | null>(null);
     private pickedButton = $state<string | null>(null);
     private refusal = $state<string | null>(null);
@@ -151,13 +163,17 @@ export class LayoutEditorSession {
         return shown !== null && !shown.isReadOnly && shown.revision < DeviceLayoutStatics.maximumRevision;
     }
 
-    /** Each side and bar the layout opens, as it stands. */
+    /** Each side and bar the layout opens, as it stands, after the title bar where the window's buttons keep one. */
     public readonly regions: readonly LayoutEditorRegion[] = $derived.by(() => {
-        const open = this.rendered?.regions ?? [];
-        return (this.standing?.window.edges ?? []).flatMap((placed) => {
-            const region = open.find((candidate) => candidate.edge === placed.edge && candidate.extent > 0);
-            return region ? [new LayoutEditorRegion(region, placed)] : [];
+        const all = this.rendered?.regions ?? [];
+        const { window } = this.standing ?? {};
+        const band = window?.buttons?.band;
+        const top = band && all.find((region) => region.edge === LayoutEdge.top && region.extent === 0);
+        const open = (window?.edges ?? []).flatMap((placed) => {
+            const region = all.find((candidate) => candidate.edge === placed.edge && candidate.extent > 0);
+            return region ? [LayoutEditorRegion.open(region, placed)] : [];
         });
+        return top ? [LayoutEditorRegion.titleBar(top, band.frame), ...open] : open;
     });
 
     /** What is picked, or null. */
@@ -209,12 +225,21 @@ export class LayoutEditorSession {
         this.chrome = chrome;
         this.contents = new LayoutFaceContents(pieces);
         this.facts = new LayoutEditorFacts(session, pieces.layout, pieces.projection, this.contents);
+        this.samples = new LayoutComponentSamples(session, (pinRows) => {
+            const { window } = this.facts;
+            return window && this.facts.column(window, pinRows, null);
+        });
+        this.menus = new LayoutEditorMenus(this, pieces.menus.layer);
         this.draft = new LayoutDraft(session, this.facts);
         this.answer = new FrameAnswer(session, () => this.asked);
         this.carry = new LayoutPieceCarry(this);
         this.grabber = new LayoutPieceGrabber(this);
         this.sharing = new LayoutShareDrag(this);
         this.edges = new LayoutEdgeDrag(this);
+        $effect(() => {
+            const isUnseen = chrome.fullscreen.active;
+            untrack(() => this.takeKeys(isUnseen));
+        });
         $effect(() => {
             const question = this.question();
             untrack(() => {
@@ -239,9 +264,14 @@ export class LayoutEditorSession {
         return this.standing?.pieces.find((piece) => piece.id === id) ?? null;
     }
 
-    /** Whether the layout opens `edge`. */
-    public isOpen(edge: LayoutEdge): boolean {
-        return (this.rendered?.regions.find((region) => region.edge === edge)?.extent ?? 0) > 0;
+    /** Where the piece `id` stands in the layout's own order, or null where the layout doesn't hold it. */
+    public placeOf(id: string): LayoutPlace | null {
+        return this.shown && LayoutPlace.of(id, this.shown);
+    }
+
+    /** Whether something stands along `edge` to pick: a side or bar the layout opens, or the title bar. */
+    public stands(edge: LayoutEdge): boolean {
+        return this.regions.some((region) => region.edge === edge);
     }
 
     private question(): StandLayout | null {
@@ -251,12 +281,17 @@ export class LayoutEditorSession {
         return StandLayout({
             layout: rendered,
             facts: window,
-            column: facts.column(window, grabber.stretch),
+            column: facts.column(window, LayoutEditorSession.pinRows(rendered), grabber.stretch),
             editor: facts.editor,
             stretch: edges.stretch,
             carried: carry.piece,
             sidebar: carry.sidebar,
         });
+    }
+
+    /** How many rows of pins the piece of `layout` that holds them keeps, or none where it has no such piece. */
+    private static pinRows(layout: DeviceLayout): number {
+        return LayoutPlace.all(layout).find(({ piece }) => piece.kind.role.standsAsPins)?.piece.units ?? 0;
     }
 
     // #endregion
@@ -305,6 +340,16 @@ export class LayoutEditorSession {
 
     // #region Actions - Keyboard
 
+    /**
+     * Takes the keyboard from a page that filled the screen as the editor opened. While it does (`isUnseen`) the editor
+     * can't have it, so the page keeps the focus for the editor to take once the page is back in its place.
+     */
+    private takeKeys(isUnseen: boolean): void {
+        if (isUnseen || this.waitsForPage) ShownPage.focus();
+        if (this.waitsForPage && !isUnseen) this.element?.focus({ preventScroll: true });
+        this.waitsForPage = isUnseen;
+    }
+
     /** Gives the keyboard to the first setting of what is picked. Answers whether there was one. */
     public enterSettings(): boolean {
         const setting = this.picked && this.element?.querySelector<HTMLElement>(LayoutEditorSession.firstSetting);
@@ -347,6 +392,13 @@ export class LayoutEditorSession {
         if (button) this.pick(after && after !== button ? after : selected.piece.id);
         else this.pickNext(false);
         if (!(await this.change(RemoveLayoutPiece({ id: removed })))) this.pick(removed);
+    }
+
+    /** Takes out `piece`, which its badge asks for whatever is picked. */
+    public async remove(piece: LayoutPiece): Promise<void> {
+        if (!this.takesChanges || this.isHolding || piece.kind.isRequired) return;
+        if (this.selected?.piece.id === piece.id) await this.removeWhole();
+        else await this.change(RemoveLayoutPiece({ id: piece.id }));
     }
 
     /** Takes out the whole piece picked, whichever of its buttons is. */

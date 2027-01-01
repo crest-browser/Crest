@@ -35,6 +35,8 @@ final class WebKitEnginePage: EngineHostedPage {
     /// The binding that built the page, which raises its questions with the
     /// core.
     weak var binding: WebKitEngineBinding?
+    /// The question whether to send a form again, while the page asks it.
+    let formResubmission = WebKitFormResubmission()
     /// What an earlier page of the page's tab kept, which the core handed the
     /// binding to bring back once the page's host attaches.
     private var restoring: PageRestoreState?
@@ -131,11 +133,10 @@ final class WebKitEnginePage: EngineHostedPage {
     }
 
     /// Offers the core `popup`, the page WebKit made for this page's
-    /// document to load `request`, and answers the page the core adopted it
-    /// as, which its owner already hosts, or nil when the core refused it or
-    /// kept it in this page. The core decides where it shows; it runs on
-    /// WebKit, as its opener does.
-    func offer(_ popup: WebKitPopup, for request: URLRequest, foreground: Bool) -> WebKitEnginePage? {
+    /// document to load `request`, and answers the web view WebKit loads it in,
+    /// or nil when the core refused it or kept it in this page. The core
+    /// decides where it shows; it runs on WebKit, as its opener does.
+    func offer(_ popup: WebKitPopup, for request: URLRequest, foreground: Bool) -> WKWebView? {
         binding?.offer(popup, from: self, for: request, foreground: foreground)
     }
 
@@ -185,6 +186,16 @@ final class WebKitEnginePage: EngineHostedPage {
         } onCancel: {
             Task { @MainActor in binding.withdraw(promptID) }
         }
+    }
+
+    /// Asks the person whether to send the form that `url` answers again, as
+    /// the core words it. `answer` runs once, and the form stays unsent when
+    /// nobody can give one.
+    func askToSendFormAgain(to url: URL?, answer: @escaping @MainActor (WebKitFormResubmission.Answer) -> Void) {
+        guard let host, let url, let core = binding?.engines?.core,
+            let prompt = try? core.query(FormResubmission(pageID: id, address: url.absoluteString)).prompt
+        else { return answer(.stay) }
+        formResubmission.ask(prompt, on: host, answer: answer)
     }
 
     // MARK: - Actions - Downloads

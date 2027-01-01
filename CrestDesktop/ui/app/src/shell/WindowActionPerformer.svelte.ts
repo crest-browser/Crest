@@ -150,7 +150,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openLocationPalette(action: Actions.OpenLocationPalette): void {
-        this.parts.palette.toggleLocation(action.initialAddress);
+        this.parts.palette.editLocation(action.initialAddress);
     }
 
     public toggleSidebar(_action: Actions.ToggleSidebar): void {
@@ -258,6 +258,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
         WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained);
+    }
+
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
     }
 
     public offerClearUndo(action: Actions.OfferClearUndo): void {
@@ -390,6 +394,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.pages.unload(action.tabIds);
     }
 
+    public loadHostTab(action: Actions.LoadHostTab): void {
+        this.neverOffered(action);
+    }
+
+    public reloadHostTab(action: Actions.ReloadHostTab): void {
+        this.neverOffered(action);
+    }
+
     // #endregion
 
     // #region Actions - Inline Renaming
@@ -404,6 +416,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
         this.renamingSidebar.renameSplitGroup(action.spaceId, action.groupId);
+    }
+
+    public beginSavedAddressEdit(action: Actions.BeginSavedAddressEdit): void {
+        this.neverOffered(action);
     }
 
     /**
@@ -506,9 +522,15 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
     }
 
+    /** The window already shows the tab the core restored, whose page loads as any shown one does. */
+    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
+
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {
         this.parts.sidebar.revealForSpaceShortcut();
     }
+
+    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
         this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);
@@ -568,6 +590,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
         this.parts.extensionPanels.open(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
+        this.parts.extensionPanels.closeFromMenu(action);
     }
 
     // #endregion

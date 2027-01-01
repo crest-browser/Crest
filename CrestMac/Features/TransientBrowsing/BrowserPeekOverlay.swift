@@ -1,12 +1,28 @@
 import SwiftUI
 
 struct BrowserPeekOverlay: View {
+    // MARK: - Variables
+
     let reservedLeadingWidth: CGFloat
     let layoutDirection: LayoutDirection
     let spaceAccess: BrowserSpaceAccessController
     let frameInsets: EdgeInsets
-
+    /// How far down a top bar that hides comes out over the page, which the
+    /// card stands clear of.
+    let reservedTopHeight: CGFloat
+    let shownSidebarRowFrame: (UUID, BrowserSpaceRuntimeAssignment) -> CGRect?
     @State private var model: BrowserPeekModel
+
+    private var sourceIsLocked: Bool {
+        guard let space = model.spaceModel else { return false }
+        return spaceAccess.isLocked(space)
+    }
+
+    private var sourceIsAvailable: Bool {
+        model.request.hasSource(in: model.browser) && model.spaceModel != nil
+    }
+
+    // MARK: - Initializers
 
     init(
         request: BrowserPeekRequest,
@@ -16,12 +32,16 @@ struct BrowserPeekOverlay: View {
         reservedLeadingWidth: CGFloat,
         layoutDirection: LayoutDirection,
         spaceAccess: BrowserSpaceAccessController,
-        frameInsets: EdgeInsets
+        frameInsets: EdgeInsets,
+        reservedTopHeight: CGFloat = 0,
+        shownSidebarRowFrame: @escaping (UUID, BrowserSpaceRuntimeAssignment) -> CGRect?
     ) {
         self.reservedLeadingWidth = reservedLeadingWidth
         self.layoutDirection = layoutDirection
         self.spaceAccess = spaceAccess
         self.frameInsets = frameInsets
+        self.reservedTopHeight = reservedTopHeight
+        self.shownSidebarRowFrame = shownSidebarRowFrame
         _model = State(
             initialValue: BrowserPeekModel(
                 request: request,
@@ -38,20 +58,26 @@ struct BrowserPeekOverlay: View {
         reservedLeadingWidth: CGFloat,
         layoutDirection: LayoutDirection,
         spaceAccess: BrowserSpaceAccessController,
-        frameInsets: EdgeInsets
+        frameInsets: EdgeInsets,
+        reservedTopHeight: CGFloat = 0,
+        shownSidebarRowFrame: @escaping (UUID, BrowserSpaceRuntimeAssignment) -> CGRect?
     ) {
         self.reservedLeadingWidth = reservedLeadingWidth
         self.layoutDirection = layoutDirection
         self.spaceAccess = spaceAccess
         self.frameInsets = frameInsets
+        self.reservedTopHeight = reservedTopHeight
+        self.shownSidebarRowFrame = shownSidebarRowFrame
         _model = State(initialValue: model)
     }
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         BrowserTransientOverlayContent(
             requestID: model.request.id,
             space: model.spaceModel,
-            spaces: model.availableSpaceModels,
+            browser: model.browser,
             spaceAccess: spaceAccess,
             unavailableSpacePresentation: BrowserPeekVocabulary.unavailableSpace,
             selectSpace: model.selectLockedSpace,
@@ -61,7 +87,9 @@ struct BrowserPeekOverlay: View {
                 model: model,
                 reservedLeadingWidth: reservedLeadingWidth,
                 layoutDirection: layoutDirection,
-                frameInsets: frameInsets
+                frameInsets: frameInsets,
+                reservedTopHeight: reservedTopHeight,
+                shownSidebarRowFrame: shownSidebarRowFrame
             )
         }
         .onChange(of: sourceIsLocked, initial: true) { _, isLocked in
@@ -70,14 +98,5 @@ struct BrowserPeekOverlay: View {
         .onChange(of: sourceIsAvailable, initial: true) { _, isAvailable in
             model.setSourceAvailable(isAvailable)
         }
-    }
-
-    private var sourceIsLocked: Bool {
-        guard let space = model.spaceModel else { return false }
-        return spaceAccess.isLocked(space)
-    }
-
-    private var sourceIsAvailable: Bool {
-        model.request.hasSource(in: model.browser) && model.spaceModel != nil
     }
 }

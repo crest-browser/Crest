@@ -126,39 +126,11 @@ extension BrowserStore {
                 placement: nil, shows: true),
             in: assignment.spaceID)?.first?.copyTabID
     }
-
-    @discardableResult
-    func duplicateSelectedTab() -> UUID? {
-        guard let space = shownSpace, let tab = shownTab else { return nil }
-        return duplicateTab(tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
-    }
-
 }
 
 // MARK: - Split Groups
 
 extension BrowserStore {
-    /// Joins a dragged tab to the split group `targetTabID` belongs to.
-    ///
-    /// The destination is the item's own Space: a split never spans Spaces, so
-    /// a drag that started in another Space is refused outright rather than
-    /// quietly relocating the tab first.
-    @discardableResult
-    func addTabToSplit(
-        _ item: BrowserTabDragItem,
-        joining targetTabID: UUID,
-        at memberIndex: Int?
-    ) -> Bool {
-        guard presentsSpace(item.spaceID), let space = spaceModel(matching: item.spaceAssignment) else {
-            return false
-        }
-        return sendCopying(
-            JoinSplit(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: space.id,
-                tabID: item.tabID, targetTabID: targetTabID, index: memberIndex),
-            in: space.id) != nil
-    }
-
     /// Removal relocates the departing tab past its run, so it goes through the
     /// same presented-Space requirement every other placement move has.
     @discardableResult
@@ -217,19 +189,6 @@ extension BrowserStore {
 
     private func stepping(_ tabID: UUID, by offset: Int, in spaceID: UUID) -> StepSplitMember {
         StepSplitMember(workspaceID: family.workspaceID, spaceID: spaceID, tabID: tabID, offset: offset)
-    }
-
-    @discardableResult
-    func dissolveSplit(
-        containing tabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment), let groupID = space.shownTab(tabID)?.splitGroupID else {
-            return false
-        }
-        return family.send(
-            DissolveSplit(workspaceID: family.workspaceID, spaceID: space.id, groupID: groupID),
-            from: self)
     }
 
     @discardableResult
@@ -303,83 +262,12 @@ extension BrowserStore {
             from: self)
     }
 
-    /// The tab "Split With Next Tab" would add to the split of the tab this
-    /// window shows, as the core answers it: the next tab row in the shown
-    /// tab's own sidebar list that is in no split, when the core would join it.
-    var nextSplitJoinCandidate: UUID? {
-        (try? core.query(SplitJoinCandidate(windowID: windowID)))?.tabID
-    }
-
     /// The tabs a swipe reaches back and on from the tab this window shows, as
     /// the core answers it: card by card through a split, then the nearest card
     /// of the next stop of its sidebar, and nothing past either end, so a swipe
     /// never leaves the Space.
     var swipeNeighbors: SwipeNeighborTabs {
         (try? core.query(SwipeNeighbors(windowID: windowID))) ?? SwipeNeighborTabs(previousTabID: nil, nextTabID: nil)
-    }
-
-    /// "Open Link in Split View": the link opens as a new tab beside the tab it
-    /// came from, and the two present as one split.
-    ///
-    /// The core commits the new tab and any durable destination copies together
-    /// after validating the complete join.
-    @discardableResult
-    func openLinkInSplit(
-        url: URL,
-        joining targetTabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> UUID? {
-        guard canOpenLinkInSplit(joining: targetTabID, matching: assignment) else { return nil }
-        let openedID = UUID()
-        guard
-            sendCopying(
-                OpenLinkInSplit(
-                    workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-                    tabID: openedID, targetTabID: targetTabID, address: url.absoluteString),
-                in: assignment.spaceID) != nil
-        else { return nil }
-        return openedID
-    }
-
-    /// Whether "Open Link in Split View" applies to the card presenting
-    /// `tabID`.
-    ///
-    /// The web-content context menu asks this while AppKit holds the main
-    /// thread, so it prepares the core command and releases it without
-    /// starting anything: a Start Page is a draft the sidebar does not even
-    /// list, and a full group takes no more cards. A refusal omits the item
-    /// rather than dimming it — a menu that is rarely relevant reads better
-    /// without a permanently disabled row.
-    func canOpenLinkInSplit(
-        joining tabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment), space.id == selectedSpaceID, space.shownTab(tabID) != nil
-        else { return false }
-        return family.canSend(
-            OpenLinkInSplit(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: space.id, tabID: UUID(),
-                targetTabID: tabID, address: OpenLinkInSplit.probeAddress),
-            from: self)
-    }
-
-    /// Split-level link operations for a page pool. The macOS web-content
-    /// context menu asks `canOpenLink` while it is building itself and calls
-    /// `openLink` when the person picks the item.
-    var splitLinkHost: BrowserSplitLinkHost {
-        BrowserSplitLinkHost(
-            canOpenLink: { [weak self] tabID, assignment in
-                self?.canOpenLinkInSplit(joining: tabID, matching: assignment)
-                    ?? false
-            },
-            openLink: { [weak self] url, tabID, assignment in
-                self?.openLinkInSplit(
-                    url: url,
-                    joining: tabID,
-                    matching: assignment
-                )
-            }
-        )
     }
 }
 

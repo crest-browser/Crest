@@ -58,7 +58,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     /** Open Location edits the window's address, as the Mac's `openLocationInKeyQuickWindow`. */
     public openLocationPalette(_action: Actions.OpenLocationPalette): void {
-        this.window.palette.toggle();
+        this.window.palette.editLocation();
     }
 
     public openNormalWindow(_action: Actions.OpenNormalWindow): void {
@@ -150,6 +150,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         );
     }
 
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
+    }
+
     // #endregion
 
     // #region Actions - Parts a Quick Window Lacks
@@ -159,6 +163,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public addTabToSidebarSelection(_action: Actions.AddTabToSidebarSelection): void {}
 
     public beginFolderRename(_action: Actions.BeginFolderRename): void {}
+
+    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
+
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
     public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}
 
@@ -205,6 +213,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
 
     public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
 
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
@@ -266,6 +276,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
+    public loadHostTab(_action: Actions.LoadHostTab): void {}
+
+    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
+
     public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
 
     // #endregion
@@ -301,6 +315,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
         this.neverOffered(action);
     }
 
