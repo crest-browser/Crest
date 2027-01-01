@@ -100,6 +100,11 @@ public sealed class WindowChromeLabel {
     /// What an engine bar's close button is called.
     public static readonly WindowChromeLabel DismissInfoBar = new(name: "dismissInfoBar", text: "Dismiss");
 
+    /// What a launch shows while its library is still opening, as
+    /// `BrowserLibraryPreparationView` says it.
+    public static readonly WindowChromeLabel PreparingLibrary = new(name: "preparingLibrary",
+        text: "Preparing your library…");
+
     /// What a launch whose core couldn't open the session shows, as
     /// `BrowserSessionRecoveryView` says it, less iCloud, which Windows doesn't
     /// sync with.
@@ -134,7 +139,7 @@ public sealed class WindowChromeLabel {
         FailedBeforeContent, FailedAfterContent, HideInfoBarHint, DismissInfoBar, SessionNotOpened,
         SessionFilesPreserved, SessionFromNewerApp, SessionNeedsSpace, RecoveryCheckpointAvailable, NoRecoveryCheckpoint,
         RestoreCheckpoint, RetrySession, ShowSavedFiles, RestoreCheckpointQuestion, RestoreCheckpointWarning,
-        CheckpointNotRestored, FailingSite, DownloadFinished, OpenFinishedDownload
+        CheckpointNotRestored, FailingSite, DownloadFinished, OpenFinishedDownload, PreparingLibrary
     ];
 
     #endregion

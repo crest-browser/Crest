@@ -9,6 +9,7 @@ import type { CrestCore, ShellCloseReason, ShellTransport } from "@crest/core-cl
 
 import type { Session } from "./Session";
 import { Quitting } from "./shell/Quitting";
+import { WindowCloseGate } from "./shell/WindowCloseGate";
 import { WindowPagePlacement } from "./shell/WindowPagePlacement.svelte";
 
 /**
@@ -21,13 +22,6 @@ import { WindowPagePlacement } from "./shell/WindowPagePlacement.svelte";
  * closes with the others.
  */
 export class WindowClosing {
-    // #region Static Variables
-
-    /** Leave time to tell the core before the frame's native close deadline. */
-    private static readonly pageCleanupBudget = 1_000;
-
-    // #endregion
-
     // #region Variables
 
     private readonly session: Session;
@@ -47,10 +41,11 @@ export class WindowClosing {
     // #region Actions - Browser Windows
 
     /**
-     * A browser window's pages go for good, as a closing Mac window lets its
-     * tabs' pages go, so the engine never closes them by itself, which would
-     * close their tabs. On quit the browser windows are remembered for the
-     * next launch, as quitting the Mac app does.
+     * A browser window hands its tabs' pages to the windows that stay, loaded
+     * as they are, as the Mac's windows share theirs. The rest go for good, so
+     * the engine never closes them by itself, which would close their tabs. On
+     * quit the browser windows are remembered for the next launch, as quitting
+     * the Mac app does.
      */
     public throughCore(): void {
         this.shell.onCloseRequested = (last, stack, pages, reason): void => {
@@ -70,17 +65,12 @@ export class WindowClosing {
 
     private async releaseWindow(remember: boolean, stack: readonly string[], pages: readonly string[]): Promise<void> {
         const windowIds = stack.map((id) => id.toLowerCase());
-        const cleanup = this.releasePages(pages, remember ? [] : windowIds);
-        const deadline = AbortSignal.timeout(WindowClosing.pageCleanupBudget);
-        const elapsed = new Promise<void>((resolve) =>
-            deadline.addEventListener("abort", () => resolve(), { once: true }),
-        );
-        await Promise.race([cleanup, elapsed]);
-        const record = this.session.core.send(
-            remember ? RememberWindowsForLaunch({ windowIds }) : CloseWindow({ windowId: this.session.windowId }),
-        );
-        // An in-flight handoff still has until the native frame's close deadline to finish.
-        await Promise.allSettled([cleanup, record]);
+        // The core keeps which tabs are loaded for the next launch before their pages go.
+        if (remember) await this.session.core.send(RememberWindowsForLaunch({ windowIds })).catch(() => undefined);
+        // The core lets a closed window's pages go on in any other, so it hears of the close first.
+        else await this.session.core.send(CloseWindow({ windowId: this.session.windowId })).catch(() => undefined);
+        // The native frame's close deadline bounds a page that takes long to go.
+        await this.releasePages(pages, remember ? [] : windowIds);
     }
 
     // #endregion
@@ -164,7 +154,8 @@ export class WindowClosing {
     /**
      * The host's stack contains saved browser windows only. For a person's
      * close, ask the core about every full browsing window before quitting.
-     * The closes that follow an allowed quit never ask again.
+     * A page that goes with another window, as a private one's, may ask. The
+     * closes that follow an allowed quit never ask again.
      */
     private async closeRequested(reason: ShellCloseReason, close: () => Promise<unknown>): Promise<void> {
         const { closing, core, windowId } = this.session;
@@ -174,6 +165,7 @@ export class WindowClosing {
                 if (!closing.current) await Quitting.of(this.session).closeLastWindow();
                 return;
             }
+            if (reason.asksPerson && !(await WindowCloseGate.windowMayClose(this.session))) return;
         } catch (error) {
             await this.shell.cancelClose().catch(() => undefined);
             console.error(error);

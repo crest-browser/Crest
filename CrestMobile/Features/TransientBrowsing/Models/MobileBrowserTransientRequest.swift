@@ -39,11 +39,25 @@ protocol MobileBrowserTransientRequest: Equatable, Sendable {
     func hasSource(in browser: BrowserStore) -> Bool
     func isPresented(by coordinator: BrowserTransientBrowsingCoordinator) -> Bool
 
+    /// What finds the icon of the site the request shows, for the tab it
+    /// opened from; nil when it has none.
+    func makeIconFollower(for overlay: MobileBrowserTransientOverlayModel) -> BrowserPeekIconFollower?
+
+    /// Turns the icon that tab shows back as the card starts to leave.
+    func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator)
+
     /// Takes the request off screen, keeping nothing of its page.
     func dismiss(from coordinator: BrowserTransientBrowsingCoordinator)
 
     /// Takes the request off screen when the person closes it or keeps its page.
     func close(on overlay: MobileBrowserTransientOverlayModel)
+
+    /// Closes the card into its background tab once `landingPoint` finds that
+    /// tab on screen, normalized against the overlay's surface, or closes it
+    /// where the request has no such motion.
+    func close(
+        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+    ) async
 
     /// A lease on a new page for this request in `space`.
     func makePageLease(

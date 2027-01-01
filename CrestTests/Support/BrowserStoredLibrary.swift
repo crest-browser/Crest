@@ -142,9 +142,12 @@ struct BrowserStoredLibrary {
 
     // MARK: - Actions - SQLite
 
+    /// Opens `file` to read it. The core closes a file it is not writing, which
+    /// takes its write-ahead log away, and macOS lets only a connection that
+    /// may write bring the log back, so one that may only read finds nothing.
     private func withConnection<T>(to file: File, _ body: (OpaquePointer) throws -> T) throws -> T {
         var connection: OpaquePointer?
-        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READONLY, nil)
+        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READWRITE, nil)
         guard opened == SQLITE_OK, let connection else {
             if let connection { sqlite3_close(connection) }
             throw LibraryError.sqlite(opened)

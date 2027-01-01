@@ -170,6 +170,15 @@
         /// or page opens against when nothing names one.
         static var activeNativeWindow: NSWindow? { shell?.windows?.activeBrowserWindow }
 
+        /// The window whose menus of the core `window` opens: itself, or for a
+        /// Quick Window, which has no tabs a row could open a page among, the
+        /// browser window the person used last.
+        static func menuWindowID(of window: NSWindow?) -> UUID? {
+            guard let windows = shell?.windows else { return nil }
+            return window.flatMap { windows.pageRowWindowID(of: $0) }
+                ?? activeNativeWindow.flatMap { windows.browserWindowID(of: $0) }
+        }
+
         /// Opens an extension's page as a tab of `space` in `window`. Settings
         /// and extension options are core-owned tabs even when no web page is
         /// active, so no opener is made up and no other Space is borrowed.
@@ -246,11 +255,11 @@
         /// Chromium's own translate bubble asks for whole-page translation,
         /// which Crest's translation toolbar answers, as Translate Page does.
         static func translatePage() {
-            guard let shell, BrowserMacApplicationAction.translatePage.isEnabled(in: shell) else {
+            guard let shell, shell.reading(of: .translatePage)?.canChoose == true else {
                 showNativeNotice(String(localized: "This page can’t be translated."), icon: "globe")
                 return
             }
-            BrowserMacApplicationAction.translatePage.perform(in: shell)
+            shell.choose(.translatePage)
         }
 
         static func translateText(_ text: String) {

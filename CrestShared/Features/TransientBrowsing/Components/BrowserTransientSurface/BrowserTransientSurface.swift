@@ -5,7 +5,7 @@ import SwiftUI
 struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: BrowserTransientStage>: View {
     let state: BrowserTransientPresentationState
     let pageStatus: BrowserTransientPageStatus
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpaceID: UUID
     let vocabulary: BrowserTransientOverlayVocabulary
     let actions: BrowserTransientCardActions
@@ -50,7 +50,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: Br
                 BrowserTransientCardStack(
                     state: state,
                     pageStatus: pageStatus,
-                    spaces: spaces,
+                    browser: browser,
                     selectedSpaceID: selectedSpaceID,
                     vocabulary: vocabulary,
                     availableSize: proxy.size,
@@ -72,6 +72,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: Br
                 opacity: state.scrimOpacity,
                 allowsDismissal: state.arrangement.allowsScrimDismissal,
                 insets: state.scrimInsets,
+                cornerRadius: state.scrimCornerRadius,
                 fadesIn: state.arrangement.fadesScrim,
                 reduceMotion: state.reduceMotion,
                 dismiss: actions.dismiss
@@ -84,7 +85,7 @@ extension BrowserTransientSurface where Stage == BrowserTransientSwiftUIStage {
     init(
         state: BrowserTransientPresentationState,
         pageStatus: BrowserTransientPageStatus,
-        spaces: [BrowserSpaceIdentity],
+        browser: BrowserStore,
         selectedSpaceID: UUID,
         vocabulary: BrowserTransientOverlayVocabulary,
         actions: BrowserTransientCardActions,
@@ -92,7 +93,7 @@ extension BrowserTransientSurface where Stage == BrowserTransientSwiftUIStage {
         @ViewBuilder linkMenuAnchor: @escaping (BrowserPeekLinkMenuPresentation) -> LinkMenuAnchor
     ) {
         self.init(
-            state: state, pageStatus: pageStatus, spaces: spaces, selectedSpaceID: selectedSpaceID,
+            state: state, pageStatus: pageStatus, browser: browser, selectedSpaceID: selectedSpaceID,
             vocabulary: vocabulary, actions: actions, stage: BrowserTransientSwiftUIStage(), webContent: webContent,
             linkMenuAnchor: linkMenuAnchor)
     }
@@ -103,7 +104,7 @@ extension BrowserTransientSurface where LinkMenuAnchor == EmptyView {
     init(
         state: BrowserTransientPresentationState,
         pageStatus: BrowserTransientPageStatus,
-        spaces: [BrowserSpaceIdentity],
+        browser: BrowserStore,
         selectedSpaceID: UUID,
         vocabulary: BrowserTransientOverlayVocabulary,
         actions: BrowserTransientCardActions,
@@ -111,7 +112,7 @@ extension BrowserTransientSurface where LinkMenuAnchor == EmptyView {
         @ViewBuilder webContent: @escaping () -> WebContent
     ) {
         self.init(
-            state: state, pageStatus: pageStatus, spaces: spaces, selectedSpaceID: selectedSpaceID,
+            state: state, pageStatus: pageStatus, browser: browser, selectedSpaceID: selectedSpaceID,
             vocabulary: vocabulary, actions: actions, stage: stage, webContent: webContent,
             linkMenuAnchor: { _ in EmptyView() })
     }

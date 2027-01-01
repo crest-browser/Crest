@@ -166,7 +166,6 @@ extension BrowserStore {
             address: url.absoluteString, placesAsNewTab: placesAsNewTab)
         return family.perform(opening, from: self) != nil
     }
-
 }
 
 // MARK: - Metadata
@@ -196,14 +195,6 @@ extension BrowserStore {
         return family.perform(clear, from: self) != nil
     }
 
-    /// Clears the open tabs of the Space this window shows, unless it is
-    /// locked, keeping the shown tab when `keepingShownTab`.
-    @discardableResult
-    func clearShownSpaceTabs(accessController: BrowserSpaceAccessController, keepingShownTab: Bool) -> Bool {
-        guard let space = shownSpace, !accessController.isLocked(space) else { return false }
-        return clearCurrentTabs(matching: BrowserSpaceRuntimeAssignment(space: space), keepingShownTab: keepingShownTab)
-    }
-
     @discardableResult
     func deleteTab(
         _ id: UUID,
@@ -225,6 +216,25 @@ extension BrowserStore {
         return family.send(
             RenameTab(workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: id, title: title),
             from: self)
+    }
+
+    /// Makes `address`, as the person typed it, the saved address of the
+    /// tab, and answers what to tell the person when the core refuses it, as it
+    /// does text that names no address.
+    func setSavedAddress(
+        _ address: String, for id: UUID, matching assignment: BrowserSpaceRuntimeAssignment
+    ) -> String? {
+        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return nil }
+        do {
+            try family.commit(
+                EditSavedAddress(
+                    workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: id, address: address),
+                from: self)
+            return nil
+        } catch {
+            return error.unsupportedAddress == nil
+                ? error.explanation : String(localized: "Enter a website address.")
+        }
     }
 
     /// Gives the tab `emoji` as its icon, which the core refuses when its
@@ -283,15 +293,6 @@ extension BrowserStore {
         let returning = ReturnToSavedAddress(workspaceID: family.workspaceID, spaceID: spaceID, tabID: id)
         guard family.perform(returning, from: self) != nil else { return nil }
         return spaceModel(spaceID)?.shownTab(id)?.address
-    }
-
-    /// Archives the tab this window shows, where the core allows it.
-    @discardableResult
-    func archiveSelectedTab() -> UUID? {
-        guard allows(.archiveTab), let space = shownSpace, let tab = shownTab, closeTab(tab.id, in: space.id) else {
-            return nil
-        }
-        return tab.id
     }
 
     /// Gives the selected tab, while it shows a native view or the Start

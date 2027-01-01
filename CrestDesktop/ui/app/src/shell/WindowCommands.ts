@@ -1,4 +1,4 @@
-import { BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
+import { type BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -130,12 +130,14 @@ export class WindowCommands {
 
     private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
         if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
+        const wasHolding = this.recentTabs.isHolding;
         if (this.recentTabs.press(command, keys)) {
-            this.palette.dismiss();
+            this.palette.giveWay();
+            if (!wasHolding) this.recentTabs.takeKeys();
             return false;
         }
-        // Close takes the picks in front of the tab first, so it waits to know them.
-        if (command === BrowserCommand.closeTabOrWindow && !(await this.context.settled())) return false;
+        // The sidebar's picks may stand in front of the tab, so what closes them first waits to know them.
+        if (command.closesFront && !(await this.context.settled())) return false;
         const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
         const pager = SpacePager.shared;

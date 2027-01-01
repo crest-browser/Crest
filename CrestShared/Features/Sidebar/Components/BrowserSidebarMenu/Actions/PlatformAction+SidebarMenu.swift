@@ -6,9 +6,14 @@ extension PlatformAction {
     /// rather than showing a row that does nothing.
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) {
         switch self {
+        // The window's performer does these, wherever they were asked.
+        case .copyLinkURLs where turn.browser.hasActionPerformer,
+            .returnHostTabToSavedAddress where turn.browser.hasActionPerformer:
+            break
         case .addFolderToSidebarSelection(let action): action.perform(on: turn)
         case .addTabToSidebarSelection(let action): action.perform(on: turn)
         case .beginFolderRename(let action): action.perform(on: turn)
+        case .beginSavedAddressEdit(let action): action.perform(on: turn)
         case .beginSplitGroupRename(let action): action.perform(on: turn)
         case .beginTabRename(let action): action.perform(on: turn)
         case .confirmDeleteFolder(let action): action.perform(on: turn)
