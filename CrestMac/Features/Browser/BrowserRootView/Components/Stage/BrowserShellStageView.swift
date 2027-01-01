@@ -113,6 +113,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     /// way. The stage turns them away itself: SwiftUI's own modifiers around
     /// it would reach into each hosting view and move its native views.
     var isInert: @MainActor () -> Bool = { false }
+    /// The palette covers the page and sides even when its input stays in
+    /// the bar. Keep their event monitors inert while the editor is live.
+    var editsTopAddress: @MainActor () -> Bool = { false }
     /// Whether the bars take every press over the page for now, as they do
     /// while a flyout of theirs stands over it.
     var barsTakePage: @MainActor () -> Bool {
@@ -211,7 +214,9 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     // MARK: - Actions - Hits
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard !isInert() else { return nil }
+        if isInert() {
+            return editsTopAddress() ? pageBarHost.hitTest(convert(point, from: superview)) : nil
+        }
         // A raised side draws over the bars, and takes the presses before
         // them.
         let local = convert(point, from: superview)
@@ -222,7 +227,8 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
     }
 
     override func accessibilityChildren() -> [Any]? {
-        isInert() ? [] : super.accessibilityChildren()
+        if !isInert() { return super.accessibilityChildren() }
+        return editsTopAddress() ? pageBarHost.accessibilityChildren() : []
     }
 
     // MARK: - Actions - Layout
@@ -308,7 +314,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             // A sidebar away past its edge stays all the way out in its new
             // place, so none of it shows before it moves.
             if retreat.target > 0, !retreat.isMoving {
-                retreat = BrowserShellStageSpring(placement.region(drawnAs: drawn))
+                retreat = BrowserShellStageSpring(placement.awayDistance(drawnAs: drawn))
             }
             // A sidebar in view takes its new look along the move, as it
             // docks or lifts; one out of view takes it at once.

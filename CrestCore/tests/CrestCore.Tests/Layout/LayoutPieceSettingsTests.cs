@@ -45,14 +45,34 @@ public sealed class LayoutPieceSettingsTests {
     }
 
     [Fact]
+    public void TopAddressAlignmentDefaultsToCenteredAndUpdatesTheDevicePreference() {
+        using var app = new CrestApp();
+        var bar = Applied(app, LayoutPreset.TopBar);
+        var field = Piece(bar, LayoutPieceKind.AddressField).Id;
+        LayoutPieceOption Option(SettingsLabel label) =>
+            Control<LayoutChoiceControl>(Described(app, bar, field), LayoutPieceSetting.AddressAlignment).Options
+                .Single(option => option.Title == new SettingsLabelText(label));
+
+        bool AlignsLeftAfterChoosing(SettingsLabel label) =>
+            Assert.Single(app.Send(Assert.Single(Option(label).Choose)).OfType<DeviceAppearanceChanged>()).Appearance.Address.AlignsLeft;
+
+        Assert.True(Option(SettingsLabel.Centered).IsSelected);
+        Assert.True(AlignsLeftAfterChoosing(SettingsLabel.Left));
+        Assert.False(AlignsLeftAfterChoosing(SettingsLabel.Centered));
+    }
+
+    [Fact]
     public void AnAddressFieldOffersThePaletteOnlyAlongABar() {
         using var app = new CrestApp();
         var bar = Applied(app, LayoutPreset.TopBar);
-        Assert.True(Offers(Described(app, bar, Piece(bar, LayoutPieceKind.AddressField).Id), LayoutPieceSetting.NewTabPalette));
+        var along = Described(app, bar, Piece(bar, LayoutPieceKind.AddressField).Id);
+        Assert.True(Offers(along, LayoutPieceSetting.NewTabPalette));
+        Assert.True(Offers(along, LayoutPieceSetting.AddressPalette));
         var side = Applied(app, LayoutPreset.Sidebar);
         var described = Described(app, side, Piece(side, LayoutPieceKind.AddressField).Id);
         Assert.True(Offers(described, LayoutPieceSetting.AddressDisplay));
         Assert.False(Offers(described, LayoutPieceSetting.NewTabPalette));
+        Assert.False(Offers(described, LayoutPieceSetting.AddressPalette));
     }
 
     [Fact]

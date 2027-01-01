@@ -70,9 +70,10 @@ internal abstract record PageEdit(Guid PageId, Guid SpaceId, DateTimeOffset At) 
 /// `SameDocument`, moved there within the document it shows. The page's tab,
 /// when it has one, shows the address and title and wears the document's icon
 /// when its icon follows the page; the Space's history holds a visit, which
-/// takes `VisitId` when the address has no entry yet.
+/// takes `VisitId` when the address has no entry yet. Without a `Visit`, an
+/// entry the address has takes the title and stays where it is.
 internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid? TabId, string Url, string Title,
-    PageIcon? Icon, Guid VisitId, bool SameDocument = false) : PageEdit(PageId, SpaceId, At) {
+    PageIcon? Icon, Guid VisitId, bool SameDocument = false, bool Visit = true) : PageEdit(PageId, SpaceId, At) {
     #region Variables
 
     /// A feed moves within its document with every post it shows.
@@ -102,9 +103,9 @@ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffse
         return (space, favicon, saved);
     }
 
-    /// The history holds a visit.
+    /// The history holds the visit, if it is one.
     public override IReadOnlyList<HistoryEntryState>? Recorded(IReadOnlyList<HistoryEntryState> history, DateTimeOffset now) =>
-        HistoryEntryState.Visit(history, Url, Title, now, VisitId);
+        Visit ? HistoryEntryState.Visit(history, Url, Title, now, VisitId) : HistoryEntryState.Retitle(history, Url, Title);
 
     public override IEnumerable<Change> Announced(Guid workspaceId) => [new NavigationRecorded(PageId, workspaceId, SpaceId, TabId, Url)];
 
@@ -173,6 +174,34 @@ internal sealed record TitleRecord(Guid PageId, Guid SpaceId, DateTimeOffset At,
     /// The address's entry takes the title when `Visit`.
     public override IReadOnlyList<HistoryEntryState>? Recorded(IReadOnlyList<HistoryEntryState> history, DateTimeOffset now) =>
         Visit ? HistoryEntryState.Retitle(history, Url, Title) : null;
+
+    public override IEnumerable<Change> Announced(Guid workspaceId) => [];
+
+    #endregion
+}
+
+/// A page stayed on its recorded document at `Url`, titled `Title`, after its
+/// tab was sent elsewhere. The tab shows that page again, with its icon where
+/// it follows the page. Nobody visited it anew.
+internal sealed record StayRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, string Url, string Title, PageIcon? Icon)
+    : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    public override Durability Durability => Durability.WriteBehind;
+
+    #endregion
+
+    #region Actions - Editing
+
+    public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
+        DateTimeOffset now) {
+        var index = IndexOf(space, TabId);
+        if (index < 0) return null;
+        var tab = BrowserTab.Restore(space.Tabs[index]);
+        tab.StayAt(Url, Title);
+        SessionFaviconUpdate? favicon = Icon is { } icon && tab.WearPageIcon(Url, icon.Accent) ? new(TabId, Adopts: true, PageId) : null;
+        return (Replacing(space, index, tab), favicon, null);
+    }
 
     public override IEnumerable<Change> Announced(Guid workspaceId) => [];
 

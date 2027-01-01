@@ -15,6 +15,11 @@ public sealed class SettingsItem {
     /// What a new window shows first.
     public static readonly SettingsItem StartupBehavior = new(name: "startupBehavior", title: "When Crest opens");
 
+    /// Whether a launch loads again the tabs loaded when Crest ended, and
+    /// returns to the one the person was on.
+    public static readonly SettingsItem ReopensLoadedTabs = new(name: "reopensLoadedTabs", title: "Reopen tabs from last time",
+        accessibilityIdentifier: "reopen-loaded-tabs");
+
     /// Whether a launch opens on a new tab rather than the Start Page.
     public static readonly SettingsItem StartsOnNewTab = new(name: "startsOnNewTab", title: "Start on new tab",
         accessibilityIdentifier: "start-on-new-tab");
@@ -112,9 +117,6 @@ public sealed class SettingsItem {
     public static readonly SettingsItem TabTidying = new(name: "tabTidying", title: "Offer Tidy for open tabs",
         accessibilityIdentifier: "offer-tab-tidying-toggle");
 
-    /// The sidebar widgets a person turns on or off.
-    public static readonly SettingsItem SidebarWidgets = new(name: "sidebarWidgets", title: "Sidebar widgets");
-
     // Links
 
     /// Where a link from another app opens when no route takes it.
@@ -163,6 +165,10 @@ public sealed class SettingsItem {
     /// The link to this build's release notes on Crest's site.
     public static readonly SettingsItem ReleaseNotes = new(name: "releaseNotes", title: "What's New",
         accessibilityIdentifier: "about-whats-new-link");
+
+    /// Whether the first window of a launch that follows an update opens the release's notes.
+    public static readonly SettingsItem OpensReleaseNotesAfterUpdate = new(name: "opensReleaseNotesAfterUpdate",
+        title: "Open What's New after an update", accessibilityIdentifier: "open-whats-new-after-update");
 
     /// The link to Crest's Reddit community.
     public static readonly SettingsItem ShareFeedback = new(name: "shareFeedback", title: "Share Feedback on r/CrestBrowser",
@@ -626,7 +632,7 @@ public sealed class SettingsItem {
         UsesSquarePictureInPictureCorners, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
         FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit, FocusesNewTabs, FollowsMovedTabs,
         NewTabPosition, NewTabsJoinFolder, PinnedTabClose, SavedTabClose, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl,
-        SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, SidebarWidgets, ExternalLinkDestination, ExternalLinkSpace,
+        SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, ExternalLinkDestination, ExternalLinkSpace,
         QuickWindowArchivePolicy, RemembersSpaceBySite, OpensPeekAutomatically, PeekModifier, DragsLinksToPeek, DimsPageBehindPeek,
         PeekSize, PeekOpenLength, TestPeek, LinkRoutes, AppIdentity, SoftwareUpdates, ReleaseNotes, ShareFeedback, ReportIssue,
         ViewRoadmap, RerunOnboarding, ReviewAndCustomizeSetup, ImportFromAnotherBrowser, FeatureFlags, DataPortability,
@@ -650,7 +656,8 @@ public sealed class SettingsItem {
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
-        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose,
+        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
+        OpensReleaseNotesAfterUpdate,
         LeftHandedLayout, LeftHandedPageBar, LeftHandedAddressBarButtons,
         LeftHandedTabListButtons, LeftHandedSpacePicker
     ];

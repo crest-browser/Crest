@@ -8,7 +8,6 @@ struct MobileBrowserWindowScene: View {
 
     private let onboardingProgress: BrowserOnboardingProgressStore
     private let automaticallyPresentsOnboarding: Bool
-    private let sidebarWidgets: BrowserSidebarWidgetRuntime
     private let memoryPressure: BrowserMemoryPressureMonitor
     @Bindable private var onboardingCoordinator: BrowserOnboardingCoordinator
 
@@ -35,13 +34,11 @@ struct MobileBrowserWindowScene: View {
         automaticallyPresentsOnboarding: Bool,
         mediaSessions: BrowserMediaSessionStore,
         downloads: MobileBrowserDownloads,
-        privateDownloads: MobileBrowserDownloads,
-        sidebarWidgets: BrowserSidebarWidgetRuntime
+        privateDownloads: MobileBrowserDownloads
     ) {
         self.onboardingProgress = onboardingProgress
         self.onboardingCoordinator = onboardingCoordinator
         self.automaticallyPresentsOnboarding = automaticallyPresentsOnboarding
-        self.sidebarWidgets = sidebarWidgets
         self.memoryPressure = memoryPressure
         makeModel = {
             MobileBrowserWindowSceneModel(
@@ -126,13 +123,10 @@ struct MobileBrowserWindowScene: View {
                 case .active:
                     activateWindow()
                 case .inactive:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForInactiveScene()
                 case .background:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 @unknown default:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 }
             }
@@ -146,14 +140,9 @@ struct MobileBrowserWindowScene: View {
     private func activateWindow() {
         model.activateWindow()
         MobileHardwareKeyboard.shared.watch()
-        sidebarWidgets.activateHost(
-            id: model.windowState.id,
-            capabilities: [.mediaSessions]
-        )
     }
 
     private func closeWindowRuntime() {
-        sidebarWidgets.removeHost(id: model.windowState.id)
         model.closeWindowRuntime()
     }
 

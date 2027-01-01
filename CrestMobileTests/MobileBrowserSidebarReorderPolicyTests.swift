@@ -15,7 +15,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
     /// exactly that: horizontal paging died in every sidebar on screen at once,
     /// in the floating sidebar and the full-screen tab viewer alike, with no
     /// lifted row to explain it.
-    func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async {
+    func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async throws {
         let fixture = ReorderStagingFixture(
             stagedLiftExpiration: .milliseconds(10)
         )
@@ -23,12 +23,13 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
         fixture.state.stage(item: fixture.item, section: fixture.section)
         XCTAssertTrue(fixture.state.hasLiftInFlight)
 
-        await fixture.elapse(.milliseconds(10))
+        // The expiry starts its wait, and ends the stage, in a task of its own.
+        try await waitUntil { fixture.clock.isAwaited }
+        XCTAssertTrue(fixture.state.hasLiftInFlight)
+        fixture.clock.advance(by: .milliseconds(10))
 
-        XCTAssertFalse(
-            fixture.state.hasLiftInFlight,
-            "An unpromoted stage is written off, so the strip pages again."
-        )
+        // An unpromoted stage is written off, so the strip pages again.
+        try await waitUntil { !fixture.state.hasLiftInFlight }
         XCTAssertFalse(
             fixture.state.suppressesActivation,
             "No drag ever happened, so the row stays openable."
@@ -40,7 +41,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
     @MainActor
     private struct ReorderStagingFixture {
         let state: BrowserSidebarReorderState
-        /// The time a stage's expiry waits on, moved only by `elapse`.
+        /// The time a stage's expiry waits on, moved only by the test.
         let clock = ManualClock()
         let section = BrowserSidebarReorderSection.tabs(
             placement: .current,
@@ -50,15 +51,6 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
         let neighbourID: BrowserSidebarReorderItemID
         let draggedFrame = CGRect(x: 8, y: 110, width: 374, height: 44)
         let neighbourFrame = CGRect(x: 8, y: 154, width: 374, height: 44)
-
-        /// Lets every expiry already armed start its wait, moves the clock on
-        /// by `duration`, then lets every expiry it woke run on the main actor
-        /// before the test reads the state.
-        func elapse(_ duration: Duration) async {
-            for _ in 0..<8 { await Task.yield() }
-            clock.advance(by: duration)
-            for _ in 0..<8 { await Task.yield() }
-        }
 
         init(
             stagedLiftExpiration: Duration = BrowserSidebarReorderState.stagedLiftExpiration
@@ -132,6 +124,8 @@ private final class ManualClock: Clock, @unchecked Sendable {
 
     var now: Instant { lock.withLock { current } }
     var minimumResolution: Duration { .zero }
+    /// Whether a wait has started that a later time ends.
+    var isAwaited: Bool { lock.withLock { !sleepers.isEmpty } }
 
     // MARK: - Actions - Time
 

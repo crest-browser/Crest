@@ -46,6 +46,9 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.sidebar.renameFolder(action.spaceId, action.folderId);
     }
 
+    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
+
     public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
         this.sidebar.renameSplitGroup(action.spaceId, action.groupId);
     }
@@ -114,6 +117,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     // #region Actions - Parts the Practice Window Lacks
 
+    public showSiteDataNotice(_action: Actions.ShowSiteDataNotice): void {}
+
     public applyPageZoom(_action: Actions.ApplyPageZoom): void {}
 
     public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
@@ -157,6 +162,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
 
     public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
 
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
@@ -218,7 +225,13 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
 
+    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
+
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
+
+    public loadHostTab(_action: Actions.LoadHostTab): void {}
+
+    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
 
     public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {}
 
@@ -261,6 +274,10 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public openBlankWindow(_action: Actions.OpenBlankWindow): void {}
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
         this.neverOffered(action);
     }
 

@@ -1325,6 +1325,7 @@
     },
     "Address Field" : {},
     "Address Only" : {},
+    "Address Palette" : {},
     "Address Saved" : {},
     "Address and search" : {
       "localizations" : {
@@ -1394,6 +1395,7 @@
     "Agents can open a private window but never reach into one, and see only the name of a locked Space." : {},
     "Agents can’t reach this copy of Crest." : {},
     "Agents can’t use Crest on this device." : {},
+    "Agents can’t use that command." : {},
     "Agents never reach into a private window." : {},
     "Albums" : {},
     "Alignment" : {},
@@ -1834,16 +1836,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رجوع"
-          }
-        }
-      }
-    },
-    "Back (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رجوع (السهم)"
           }
         }
       }
@@ -2579,6 +2571,7 @@
       }
     },
     "Close iPhone to customize it" : {},
+    "Close the extension first." : {},
     "Close, minimize and zoom the window." : {},
     "Closed" : {
       "localizations" : {
@@ -2685,6 +2678,7 @@
     "Colors" : {},
     "Columns" : {},
     "Combine in Split View" : {},
+    "Comes down as the window’s top border grows over the page." : {},
     "Comfortable" : {},
     "Command" : {},
     "Command (⌘)" : {},
@@ -4137,6 +4131,7 @@
       }
     },
     "Edit Top Actions" : {},
+    "Edit URL…" : {},
     "Edit Website Rule" : {},
     "Edit…" : {},
     "Email" : {},
@@ -4199,6 +4194,7 @@
     "Enter a name for this search engine." : {},
     "Enter a shortcut without spaces, slashes or colons." : {},
     "Enter a valid URL template." : {},
+    "Enter a website address." : {},
     "Enter an HTTP or HTTPS website." : {},
     "Enter an https address." : {},
     "Enter or Exit Full Screen" : {},
@@ -4708,16 +4704,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تقدم"
-          }
-        }
-      }
-    },
-    "Forward (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقدم (السهم)"
           }
         }
       }
@@ -5318,6 +5304,16 @@
         }
       }
     },
+    "It uses it from “%@” in the %@ Space." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It uses it from “%1$@” in the %2$@ Space."
+          }
+        }
+      }
+    },
     "Its content is still saved. Update Crest to open it." : {},
     "JBSW Y3DP or otpauth://…" : {},
     "JCB" : {
@@ -5491,6 +5487,16 @@
     "Let “%@” open a Quick Window?" : {},
     "Let “%@” open a private window?" : {},
     "Let “%@” open a window?" : {},
+    "Let “%@” use “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let “%1$@” use “%2$@”?"
+          }
+        }
+      }
+    },
     "Letter style" : {},
     "Library" : {},
     "Library Pages" : {},
@@ -6088,16 +6094,6 @@
         }
       }
     },
-    "Next Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب التالية (القوس)"
-          }
-        }
-      }
-    },
     "Next Track" : {},
     "Next Widget" : {},
     "Next chapter" : {},
@@ -6555,6 +6551,7 @@
     "Open This Page in %@" : {},
     "Open This Page in Another Space" : {},
     "Open Translate…" : {},
+    "Open What's New after an update" : {},
     "Open a New Tab" : {},
     "Open a Space first." : {},
     "Open a page first." : {},
@@ -6602,6 +6599,7 @@
         }
       }
     },
+    "Open in %@ in the background" : {},
     "Open in Background" : {},
     "Open in Current Space" : {},
     "Open in New Tab" : {},
@@ -6633,6 +6631,7 @@
     "Open the Space manager" : {},
     "Open the edge before putting pieces in it." : {},
     "Open the update's release notes" : {},
+    "Open this file only if you trust its source." : {},
     "Open this “%@” link in another app?" : {},
     "Opened a private window" : {},
     "Opened a tab" : {},
@@ -7350,16 +7349,6 @@
         }
       }
     },
-    "Previous Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب السابقة (القوس)"
-          }
-        }
-      }
-    },
     "Previous Track" : {},
     "Previous Widget" : {},
     "Print" : {},
@@ -8004,6 +7993,7 @@
         }
       }
     },
+    "Reopen tabs from last time" : {},
     "Repeat While Held" : {},
     "Repeats" : {},
     "Replace" : {},
@@ -8526,6 +8516,7 @@
         }
       }
     },
+    "Saved URL" : {},
     "Saved and current tabs" : {
       "localizations" : {
         "ar" : {
@@ -8888,7 +8879,9 @@
         }
       }
     },
+    "Send Again" : {},
     "Send notifications?" : {},
+    "Send this form again?" : {},
     "Separate" : {},
     "Separate All Tabs" : {
       "localizations" : {
@@ -9105,12 +9098,10 @@
         }
       }
     },
-    "Show Next Spaces" : {},
     "Show Notes" : {},
     "Show Original" : {},
     "Show Page Only" : {},
     "Show Page Tools" : {},
-    "Show Previous Spaces" : {},
     "Show QR Code" : {},
     "Show Reader" : {
       "localizations" : {
@@ -10185,6 +10176,7 @@
     "The password is saved in this Space, but the form changed before Crest could fill it." : {},
     "The passwords were imported, but notes or codes for %lld of them couldn’t be saved. Add them to those passwords by hand." : {},
     "The pattern’s last band and the gradient’s end" : {},
+    "The person hasn’t agreed to this command." : {},
     "The person hasn’t allowed this agent to use Crest." : {},
     "The person stopped agents from using this tab." : {},
     "The previous credentials were not accepted." : {},
@@ -10445,6 +10437,7 @@
     "This layout has no sidebar." : {},
     "This link’s Space is locked, so it opened here" : {},
     "This media file couldn’t be played." : {},
+    "This page came from a form you sent to %@. Loading it again sends the form again, which can repeat an order or a message." : {},
     "This page cannot be exported." : {},
     "This page can’t be captured." : {},
     "This page could not be presented in Reader Mode." : {
@@ -10589,6 +10582,7 @@
     "This tab needs a newer Crest" : {},
     "This type of file can change your computer. Keep it only if you trust its source." : {},
     "This website doesn’t use an encrypted connection." : {},
+    "This window has no room for page toolbars." : {},
     "Those tabs are no longer in the Archive." : {},
     "Three" : {
       "extractionState" : "stale",
@@ -10890,6 +10884,8 @@
     "Type a space after a word to search it." : {},
     "Type yt or $yt and a space to search YouTube." : {},
     "Typing" : {},
+    "URL" : {},
+    "URL Alignment" : {},
     "URL Copied" : {
       "localizations" : {
         "ar" : {
@@ -11211,6 +11207,7 @@
     "Use your camera?" : {},
     "Use your location?" : {},
     "Use your microphone?" : {},
+    "Used a command" : {},
     "Used by %@" : {
       "comment" : "A tab's mark while an agent uses it."
     },

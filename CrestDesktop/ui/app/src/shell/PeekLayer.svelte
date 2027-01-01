@@ -13,10 +13,12 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
+    import { DrawnEdges } from "./Layout/DrawnEdges";
     import LinkHoverPreview from "./LinkHoverPreview.svelte";
     import PageHistorySwipeIndicator from "./PageHistorySwipeIndicator.svelte";
     import PageLoadingCover from "./PageLoadingCover.svelte";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
+    import PagePermission from "./prompts/PagePermission.svelte";
     import { SurfaceFocus } from "./SurfaceFocus";
     import { WindowCommands } from "./WindowCommands";
 
@@ -58,6 +60,7 @@
     aria-hidden={!interactive || undefined}
 >
     <div
+        {@attach (element) => DrawnEdges.follow(element)}
         class="peek-scrim"
         style:background={model.scrimBackground}
         aria-hidden="true"
@@ -171,6 +174,13 @@
                 <img class="peek-still returning-only" src={model.returnStill} alt="" />
             {/if}
             <LinkHoverPreview hover={model.linkHover} />
+            {#if model.atRest && !model.isPromoting}
+                <PagePermission
+                    session={props.session}
+                    pageId={props.peek.pageId}
+                    isCovered={WindowCommands.of(props.session)?.palette.isOpen ?? false}
+                />
+            {/if}
         </div>
     </div>
 </div>

@@ -569,6 +569,12 @@ public sealed partial class NativeSyncJournal {
     /// was, so the two differ only in which of them wait to upload.
     internal bool HoldsRecordsOf(NativeSyncJournal earlier) => ReferenceEquals(records, earlier.records);
 
+    /// Whether `next`, an update of this journal, no longer holds what a record
+    /// said, because the record was deleted.
+    internal bool Forgets(NativeSyncJournal next) => !next.HoldsRecordsOf(this)
+        && records.Any(held => new SyncJournalRecord(held.Value).Payload is not null
+            && !(next.records.TryGetValue(held.Key, out var later) && (ReferenceEquals(later, held.Value) || new SyncJournalRecord(later).Payload is not null)));
+
     /// How this journal compares with `cloud`, every record the cloud holds;
     /// see `CloudContentComparison`. A journal that `holdsNothing` counts as
     /// empty. A cloud record this build cannot read is left out, as the
@@ -649,11 +655,26 @@ public sealed partial class NativeSyncJournal {
         });
 
     private byte[] Encode() {
-        var buffer = new ArrayBufferWriter<byte>(Math.Max(4096, records.Count * 256));
-        using (var writer = new Utf8JsonWriter(buffer))
-            WriteTo(writer, records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => record.Value));
-        if (buffer.WrittenCount > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
-        return buffer.WrittenSpan.ToArray();
+        long size = Size();
+        if (size > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
+        byte[] bytes = new byte[size];
+        using var stream = new MemoryStream(bytes);
+        WriteTo(stream);
+        return bytes;
+    }
+
+    /// Writes the encoded journal to `stream`, `Size` bytes, a piece at a time.
+    private void WriteTo(Stream stream) {
+        using var writer = new Utf8JsonWriter(stream);
+        WriteTo(writer, records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => record.Value));
+    }
+
+    /// Stores the encoded journal in `file` without ever holding it whole.
+    /// Throws when it outgrew what a client reads, and `StorageException`.
+    internal void Write(SqliteConnection file) {
+        long size = Size();
+        if (size > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
+        file.Write(StoragePart.Journal.Name, size, WriteTo);
     }
 
     /// Writes the journal with `encoded`, its records in the order they are kept.
@@ -666,8 +687,10 @@ public sealed partial class NativeSyncJournal {
         }
         writer.WritePropertyName(Key.Records);
         writer.WriteStartArray();
-        foreach (var record in encoded)
+        foreach (var record in encoded) {
             writer.WriteRawValue(EncodedRecord(record), skipInputValidation: true);
+            if (writer.BytesPending >= SqlitePartStream.PieceBytes) writer.Flush();
+        }
         writer.WriteEndArray();
         writer.WritePropertyName(Key.PendingRecordIds);
         writer.WriteStartArray();

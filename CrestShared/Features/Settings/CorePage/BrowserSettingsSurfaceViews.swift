@@ -6,7 +6,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
     // MARK: - Variables
 
     var previewSpace: SpaceModel?
-    var widgetRuntime: BrowserSidebarWidgetRuntime?
     var browser: BrowserStore?
     var space: SpaceModel?
     var dismissKeyboard: (@MainActor () -> Void)?
@@ -38,14 +37,12 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
             .defaultBrowser: .defaultBrowser,
             .translationLanguages: .translationLanguages,
             .tidy: .tabTidying,
-            .sidebarWidgets: .sidebarWidgets,
             .searchProviders: .searchProviders,
             .systemPermissions: .systemPermissions,
             .importAndExport: .dataPortability,
             .chosenSpacePrivacy: .chosenSpacePrivacy,
             .appIdentity: .appIdentity,
             .softwareUpdates: .softwareUpdates,
-            .releaseNotes: .releaseNotes,
             .shortcuts: .shortcuts,
             .spaceLock: .spaceLock,
             .sitePermissions: .savedSitePermissions,
@@ -78,10 +75,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
     }
 
     func tabTidying() -> some View { BrowserTidySettingsSection() }
-
-    func sidebarWidgets() -> some View {
-        widgetRuntime.map { BrowserSidebarWidgetSettingsSection(runtime: $0) }
-    }
 
     func linkRoutes() -> some View { linkRoutesView }
 
@@ -205,7 +198,6 @@ protocol SettingsSurfaceDrawing {
     associatedtype TranslationLanguagesView: View
     associatedtype PictureInPicturePreviewView: View
     associatedtype TabTidyingView: View
-    associatedtype SidebarWidgetsView: View
     associatedtype LinkRoutesView: View
     associatedtype AppIdentityView: View
     associatedtype SoftwareUpdatesView: View
@@ -241,7 +233,6 @@ protocol SettingsSurfaceDrawing {
     func translationLanguages() -> TranslationLanguagesView
     func pictureInPicturePreview() -> PictureInPicturePreviewView
     func tabTidying() -> TabTidyingView
-    func sidebarWidgets() -> SidebarWidgetsView
     func linkRoutes() -> LinkRoutesView
     func appIdentity() -> AppIdentityView
     func softwareUpdates() -> SoftwareUpdatesView
@@ -281,7 +272,6 @@ extension SettingsSurface {
         case .translationLanguages: drawer.translationLanguages()
         case .pictureInPicturePreview: drawer.pictureInPicturePreview()
         case .tabTidying: drawer.tabTidying()
-        case .sidebarWidgets: drawer.sidebarWidgets()
         case .linkRoutes: drawer.linkRoutes()
         case .appIdentity: drawer.appIdentity()
         case .softwareUpdates: drawer.softwareUpdates()
@@ -322,7 +312,6 @@ private enum SettingsSurfaceDrawingMember {
     case translationLanguages
     case pictureInPicturePreview
     case tabTidying
-    case sidebarWidgets
     case linkRoutes
     case appIdentity
     case softwareUpdates
@@ -360,7 +349,6 @@ private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
     func translationLanguages() -> SettingsSurfaceDrawingMember { .translationLanguages }
     func pictureInPicturePreview() -> SettingsSurfaceDrawingMember { .pictureInPicturePreview }
     func tabTidying() -> SettingsSurfaceDrawingMember { .tabTidying }
-    func sidebarWidgets() -> SettingsSurfaceDrawingMember { .sidebarWidgets }
     func linkRoutes() -> SettingsSurfaceDrawingMember { .linkRoutes }
     func appIdentity() -> SettingsSurfaceDrawingMember { .appIdentity }
     func softwareUpdates() -> SettingsSurfaceDrawingMember { .softwareUpdates }
