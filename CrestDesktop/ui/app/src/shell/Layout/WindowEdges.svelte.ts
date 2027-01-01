@@ -3,6 +3,7 @@ import { LayoutEdge } from "@crest/contracts";
 import type { WindowPalette } from "../../palette/WindowPalette.svelte";
 import type { Session } from "../../Session";
 import type { MenuLayer } from "../ContextMenu/MenuLayer.svelte";
+import { PointerHold } from "../PointerHold";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import type { WindowAppMenu } from "../WindowAppMenu.svelte";
 import type { WindowSpaceState } from "../WindowSpaceState.svelte";
@@ -47,6 +48,14 @@ export class WindowEdges {
         return farSide && (this.sides.get(farSide.edge) ?? null);
     }
 
+    /**
+     * How much of the window's top a hiding strip takes while it is out. Unlike the Mac's, which slides in over
+     * the page on a ground of its own, it grows the window's top border over the pages, and back as it goes.
+     */
+    public get topRoom(): number {
+        return this.top.hides && !this.top.isConcealed ? this.source.layout.titleBarDepth : 0;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -82,7 +91,7 @@ export class WindowEdges {
                 return isNeeded();
             },
             get showsMenu() {
-                return menuLayer.isOpen || appMenu.isOpen;
+                return menuLayer.isOpen || appMenu.isOpen || PointerHold.pieceFlyout.isHeld;
             },
         });
     }
@@ -99,7 +108,7 @@ export class WindowEdges {
         if (!holdsAddress) return false;
         const pageId = projection.page?.id;
         const waits = pageId !== undefined && WindowPrompts.of(session)?.permissionOn(pageId);
-        return palette.isOpen || Boolean(waits);
+        return palette.standsAtField || Boolean(waits);
     }
 
     // #endregion

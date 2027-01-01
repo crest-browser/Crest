@@ -6,7 +6,7 @@ extension MobileBrowserRootContent {
     /// The browser in a wide window: the sidebar beside its page, as `layout`
     /// stands them.
     func regularSurface(
-        _ layout: MobileRegularWindowLayout, _ commandContext: MobileBrowserCommandContext
+        _ layout: MobileRegularWindowLayout, _ commands: MobileCommandActions
     ) -> some View {
         let pieces = layoutPieces
         let sidebarIsDocked = layout.docksSidebar(at: navigation.visibleRegularSidebarPresentation)
@@ -52,7 +52,6 @@ extension MobileBrowserRootContent {
                 compactPageIsFullyPresented: false,
                 listIsOnScreen: navigation.regularSidebarIsPresented && layout.hasSidebar,
                 togglePrivateBrowsing: togglePrivateBrowsing,
-                closePrivateBrowsing: closePrivateBrowsing,
                 toggleSidebar: toggleRegularSidebar,
                 showsSidebarToggle: true,
                 sidebarIsPresented:
@@ -90,7 +89,7 @@ extension MobileBrowserRootContent {
             ) {
                 regularPageSurface(
                     adjoinsSidebar: sidebarStandsBesidePage,
-                    commands: commandContext.paletteRegistry(shortcuts: shownShortcuts)
+                    commands: commands.paletteRegistry(shortcuts: shownShortcuts)
                 )
                 // A Quick Window has the page's place, so the page under
                 // it gives up the keyboard.
@@ -104,6 +103,9 @@ extension MobileBrowserRootContent {
                         browser: browser, pages: pages, coordinator: transientBrowsing,
                         spaceAccess: spaceAccess, didPromote: model.activateSelectedTab
                     )
+                    .environment(\.mobileBackgroundTabLandingFrame) { tabID, assignment in
+                        backgroundTabLandingFrame(ofTab: tabID, in: assignment, layout: layout)
+                    }
                     .clearsWindowButtons()
                 }
                 .clipped()
@@ -219,29 +221,15 @@ extension MobileBrowserRootContent {
             tabPromotionNamespace: tabPromotionNamespace,
             commandPaletteHandoff: commandPaletteHandoff,
             libraryIsOpen: navigation.utilityPresentation.surface != nil || presentedListSheet != nil,
-            toggleLibrary: toggleRegularLibrary,
+            toggleLibrary: { toggleList(.library) },
             openLibraryList: { presentation.presentList($0, in: self) },
             openLocation: openLocation,
             submitAddress: submitAddress,
             openNewTab: beginNewTab,
             selectTab: selectTab,
             reopenClosedTab: reopenClosedTab,
-            selectSpace: { _ = model.selectSpaceFromCommand($0, beforeSynchronization: prepareForSpaceSwitch) },
-            toggleSidebar: toggleRegularSidebar,
-            togglePrivateBrowsing: togglePrivateBrowsing
+            selectSpace: { model.selectSpace($0, beforeSynchronization: prepareForSpaceSwitch) }
         )
-    }
-
-    /// Opens the Library on all it keeps, or puts it away, down the sidebar or
-    /// in the sheet a window without one shows it in.
-    private func toggleRegularLibrary() {
-        if presentedListSheet != nil {
-            presentedListSheet = nil
-        } else if navigation.utilityPresentation.surface != nil {
-            navigation.utilityPresentation.dismiss()
-        } else {
-            presentation.presentList(.library, in: self)
-        }
     }
 
     // MARK: - Actions - Page
@@ -285,5 +273,30 @@ extension MobileBrowserRootContent {
             showSwipedTab: showSwipedTab,
             compactTransitionEnded: finishCompactTransition
         )
+    }
+
+    // MARK: - Actions - Background Tab Landing
+
+    /// The tab's row on screen, in the sidebar or across a bar in a window
+    /// without one; with the sidebar hidden, off the window's edge where that
+    /// row would be, so the card leaves the same way.
+    private func backgroundTabLandingFrame(
+        ofTab tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment, layout: MobileRegularWindowLayout
+    ) -> CGRect? {
+        guard navigation.regularSidebarIsPresented || !layout.hasSidebar else {
+            return hiddenSidebarRowFrame(layout)
+        }
+        guard let space = browser.shownSpace, assignment == BrowserSpaceRuntimeAssignment(space: space)
+        else { return nil }
+        return sidebarInteraction.sidebarReorderState.geometry.frame(ofRow: .tab(tabID), in: assignment)
+    }
+
+    private func hiddenSidebarRowFrame(_ layout: MobileRegularWindowLayout) -> CGRect? {
+        guard availableRootSize.width > 0 else { return nil }
+        let isOnLeft = (layout.sidebarEdge == .leading) == (layoutDirection == .leftToRight)
+        let rowCenterX = layout.sidebarWidth / 2
+        return CGRect(
+            x: isOnLeft ? -rowCenterX : availableRootSize.width + rowCenterX, y: availableRootSize.height / 2,
+            width: 0, height: 0)
     }
 }

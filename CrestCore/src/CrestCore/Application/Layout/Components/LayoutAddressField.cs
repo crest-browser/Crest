@@ -135,6 +135,10 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         yield return new(LayoutPieceSetting.ButtonsAtEnd, HeldAt(leads: false));
         yield return DescribedPiece.Choice(LayoutPieceSetting.AddressDisplay, AddressDisplay.All, piece.Appearance.Address.Display,
             display => new SettingsAddressDisplayText(display), display => new ChooseAddressDisplay(display));
+        if (piece.StandsInTopBar)
+            yield return DescribedPiece.Choice(LayoutPieceSetting.AddressAlignment, [SettingsLabel.Left, SettingsLabel.Centered],
+                piece.Appearance.Address.AlignsLeft ? SettingsLabel.Left : SettingsLabel.Centered,
+                label => new SettingsLabelText(label), label => new SetAppearanceSwitch(AppearanceSwitch.AlignsAddressLeft, IsOn: label == SettingsLabel.Left));
         yield return piece.Number(LayoutPieceSetting.AddressFill, AppearanceNumber.AddressFill);
         yield return piece.Number(LayoutPieceSetting.AddressBorder, AppearanceNumber.AddressBorder);
         yield return piece.Switch(LayoutPieceSetting.UsesAccentWhenEditing, AppearanceSwitch.UsesAccentWhenEditing);
@@ -142,14 +146,19 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         // Only a field along the window's top or bottom has room for the
         // palette beside it.
         if (piece.StandsInBar) {
-            var atField = AppearanceSwitch.OpensNewTabAtField;
-            yield return new(LayoutPieceSetting.NewTabPalette, new LayoutChoiceControl([
-                new(new SettingsLabelText(SettingsLabel.Centered), !atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: false)]),
-                new(new SettingsLabelText(SettingsLabel.AtTheField), atField.IsOn(piece.Appearance), [new SetAppearanceSwitch(atField, IsOn: true)])
-            ]));
+            yield return PalettePlace(LayoutPieceSetting.NewTabPalette, piece, AppearanceSwitch.OpensNewTabAtField, centers: false);
+            yield return PalettePlace(LayoutPieceSetting.AddressPalette, piece, AppearanceSwitch.OpensAddressCentered, centers: true);
         }
         yield return piece.Switch(LayoutPieceSetting.TintsPalette, AppearanceSwitch.TintsPaletteWithSpaceAccent);
     }
+
+    /// Where a palette opens: over the window's middle or at the field,
+    /// `choice` standing for the middle where it `centers`.
+    private static LayoutPieceRow PalettePlace(LayoutPieceSetting setting, DescribedPiece piece, AppearanceSwitch choice, bool centers) =>
+        new(setting, new LayoutChoiceControl([
+            new(new SettingsLabelText(SettingsLabel.Centered), choice.IsOn(piece.Appearance) == centers, [new SetAppearanceSwitch(choice, centers)]),
+            new(new SettingsLabelText(SettingsLabel.AtTheField), choice.IsOn(piece.Appearance) != centers, [new SetAppearanceSwitch(choice, !centers)])
+        ]));
 
     private LayoutFieldButtonsControl HeldAt(bool leads) => new(leads, [.. Held.Where(held => held.Leads == leads)]);
 

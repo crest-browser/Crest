@@ -57,6 +57,10 @@ internal sealed partial class SqliteConnection : IDisposable {
         if (result != Sqlite.Ok) throw Failure(result);
     }
 
+    /// Has a row that goes, or that moves within the file, written over from
+    /// now on, not only given up for reuse.
+    public void OverwriteWhatGoes() => Execute("PRAGMA secure_delete=ON");
+
     /// Runs `body` inside `BEGIN IMMEDIATE … COMMIT`; any failure rolls back.
     public void InTransaction(Action body) => InTransaction(() => {
         body();
@@ -140,6 +144,56 @@ internal sealed partial class SqliteConnection : IDisposable {
         });
     }
 
+    /// Stores a part of `length` bytes, which `write` writes a piece at a time.
+    /// Runs in a transaction of the caller's, since the part holds zeros until
+    /// then. Throws `StorageException`, also when `write` leaves some unwritten.
+    public void Write(string part, long length, Action<Stream> write) {
+        if (length is <= 0 or > MaximumPartBytes)
+            throw new StorageException(StorageFailure.Unavailable, $"The part {part} is empty or too large to store.");
+        Query("INSERT INTO checkpoint(part,data) VALUES(?,zeroblob(?)) ON CONFLICT(part) DO UPDATE SET data=excluded.data", statement => {
+            Bind(statement, part);
+            int bound = Sqlite.sqlite3_bind_int64(statement, 2, length);
+            if (bound != Sqlite.Ok) throw Failure(bound);
+            int result = Sqlite.sqlite3_step(statement);
+            return result == Sqlite.Done ? result : throw Failure(result);
+        });
+        using var stream = OpenPart(part, writes: true) ?? throw new StorageException(StorageFailure.Unavailable, $"The part {part} was not stored.");
+        write(stream);
+        if (stream.Position != length) throw new StorageException(StorageFailure.Unavailable, $"The part {part} is shorter than it was to be.");
+    }
+
+    /// Whether the table holds exactly `data` as `part`.
+    public bool Holds(string part, ReadOnlySpan<byte> data) {
+        using var stream = OpenPart(part, writes: false);
+        if (stream is null || stream.Length != data.Length) return false;
+        byte[] piece = new byte[SqlitePartStream.PieceBytes];
+        while (stream.Read(piece) is > 0 and var count) {
+            if (!data[..count].SequenceEqual(piece.AsSpan(0, count))) return false;
+            data = data[count..];
+        }
+        return true;
+    }
+
+    /// The SHA-256 of a part the table holds, in hexadecimal.
+    public string DigestPart(string part) {
+        using var stream = OpenPart(part, writes: false) ?? throw new StorageException(StorageFailure.Damaged, $"The stored part {part} is missing.");
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] piece = new byte[SqlitePartStream.PieceBytes];
+        while (stream.Read(piece) is > 0 and var count) digest.AppendData(piece, 0, count);
+        return Convert.ToHexString(digest.GetHashAndReset());
+    }
+
+    private SqlitePartStream? OpenPart(string part, bool writes) {
+        long? row = Query("SELECT rowid FROM checkpoint WHERE part=?", statement => {
+            Bind(statement, part);
+            int result = Sqlite.sqlite3_step(statement);
+            return result == Sqlite.Row ? Sqlite.sqlite3_column_int64(statement, 0) : result == Sqlite.Done ? (long?)null : throw Failure(result);
+        });
+        if (row is not { } held) return null;
+        int opened = Sqlite.sqlite3_blob_open(handle, "main", "checkpoint", "data", held, writes ? 1 : 0, out var blob);
+        return opened == Sqlite.Ok ? new(blob, writes) : throw Failure(opened);
+    }
+
     public void Remove(string part) => Query("DELETE FROM checkpoint WHERE part=?", statement => {
         Bind(statement, part);
         int result = Sqlite.sqlite3_step(statement);
@@ -173,7 +227,8 @@ internal sealed partial class SqliteConnection : IDisposable {
             PaletteMemories = ReadPaletteMemories(),
             SearchCatalog = ReadSearchCatalog(),
             Agents = ReadAgents(),
-            ReopeningPages = ReadReopeningPages(),
+            EarlyEnds = ReadEarlyEnds(),
+            LoadedTabs = ReadLoadedTabs(),
             LaunchedRelease = ReadLaunchedRelease(),
             SaidNotices = ReadSaidNotices(),
             ContentBlockingLevel = ReadContentBlockingLevel(),
@@ -538,12 +593,23 @@ internal sealed partial class SqliteConnection : IDisposable {
         return completed;
     }
 
-    /// Whether a launch was reopening its windows' pages: not, until the store
-    /// says so.
-    private bool ReadReopeningPages() {
-        bool reopening = false;
-        Rows("SELECT reopening_pages FROM device_launch", statement => reopening = Sqlite.sqlite3_column_int(statement, 0) != 0);
-        return reopening;
+    /// How many launches in a row ended while they reopened their windows'
+    /// pages: none, until the store says so. An earlier version kept 1 for one
+    /// that did, and reads any count as that.
+    private int ReadEarlyEnds() {
+        int ends = 0;
+        Rows("SELECT reopening_pages FROM device_launch", statement => ends = Sqlite.sqlite3_column_int(statement, 0));
+        return ends;
+    }
+
+    /// The tabs loaded when Crest last ended.
+    private List<LoadedTab> ReadLoadedTabs() {
+        var tabs = new List<LoadedTab>();
+        Rows("SELECT window, space, tab FROM device_loaded_tab ORDER BY tab, window", statement => {
+            if (Identity(statement, 0) is { } window && Identity(statement, 1) is { } space && Identity(statement, 2) is { } tab)
+                tabs.Add(new(window, space, tab));
+        });
+        return tabs;
     }
 
     /// The release this device launched last, or null before one was kept.
@@ -918,10 +984,19 @@ internal sealed partial class SqliteConnection : IDisposable {
         Insert("INSERT INTO device_custom_filters(id, text) VALUES(0,?)", statement => Bind(statement, 1, text));
     }
 
-    internal void WriteReopeningPages(bool reopening) {
+    internal void WriteEarlyEnds(int ends) {
         Execute("DELETE FROM device_launch");
         Insert("INSERT INTO device_launch(id, reopening_pages) VALUES(0,?)",
-            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, reopening ? 1 : 0)));
+            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, ends)));
+    }
+
+    internal void WriteLoadedTabs(IReadOnlyList<LoadedTab> tabs) {
+        Execute("DELETE FROM device_loaded_tab");
+        InsertInOrder("INSERT INTO device_loaded_tab(window, space, tab) VALUES(?,?,?)", tabs, (statement, tab, _) => {
+            Bind(statement, 1, Spelling(tab.WindowId));
+            Bind(statement, 2, Spelling(tab.SpaceId));
+            Bind(statement, 3, Spelling(tab.TabId));
+        });
     }
 
     /// The release launched last, or no row before one was kept.

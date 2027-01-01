@@ -126,6 +126,7 @@ internal static partial class StoredSessionCodec {
         public const string NewTabsJoinFolder = "newTabsJoinFolder";
         public const string OffersTabTidying = "offersTabTidying";
         public const string OffersTranslation = "offersTranslation";
+        public const string OpensReleaseNotesAfterUpdate = "opensReleaseNotesAfterUpdate";
         public const string OperationId = "operationID";
         public const string OrderAnchorTabId = "orderAnchorTabID";
         public const string Ordinary = "ordinary";
@@ -149,6 +150,7 @@ internal static partial class StoredSessionCodec {
         public const string Reason = "reason";
         public const string Red = "red";
         public const string RenderingVersion = "renderingVersion";
+        public const string ReopensLoadedTabs = "reopensLoadedTabs";
         public const string ResourceId = "resourceID";
         public const string SavedTabFaviconReturnsToSavedUrl = "savedTabFaviconReturnsToSavedURL";
         public const string SavedTabsAfterClosing = "savedTabsAfterClosing";
