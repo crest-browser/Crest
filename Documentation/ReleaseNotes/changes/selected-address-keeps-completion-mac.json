@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "selected-address-keeps-completion-mac",
+      "category": "fixed",
+      "message": "Selecting everything in the address field keeps the address Crest completed for you, so Return opens that page instead of searching.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

@@ -196,7 +196,22 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             model.updateHeldModifiers([])
         }
 
-        @objc private func selectionChanged(_ notification: Notification) { editingChanged() }
+        @objc private func selectionChanged(_ notification: Notification) {
+            if !keepsCompletionSelected() { editingChanged() }
+        }
+
+        /// Selecting everything, as Command-A does, takes the completion the
+        /// field shows with it. Accepting it needs the caret back at the end,
+        /// and that change and the ones after it report themselves.
+        private func keepsCompletionSelected() -> Bool {
+            guard model.urlCompletion != nil, let editor = field?.currentEditor() as? NSTextView,
+                !editor.string.isEmpty, selectsAddress
+            else { return false }
+            editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+            model.acceptURLCompletion()
+            selectAddress()
+            return true
+        }
 
         func controlTextDidChange(_ notification: Notification) { editingChanged() }
 
@@ -317,7 +332,8 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         }
 
         /// A field that already edits keeps its session, and text an input
-        /// method is still composing stays as it is.
+        /// method is still composing stays as it is. A completion it shows is
+        /// selected with the text.
         func selectForEditing() {
             guard let field, field.isEditable, let window = field.window else { return }
             if field.currentEditor() == nil || window.firstResponder !== field.currentEditor() {
