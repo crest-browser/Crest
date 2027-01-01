@@ -130,7 +130,8 @@ final class MobileBrowserInteropTests: XCTestCase {
         defer { server.stop() }
 
         page.webView.load(URLRequest(url: pageURL))
-        try await waitUntil(timeout: .seconds(5)) {
+        // The first web process of a fresh Simulator can take more than five seconds on a busy Mac.
+        try await waitUntil(timeout: .seconds(30)) {
             page.webView.backForwardList.currentItem?.url == pageURL && !page.webView.isLoading
         }
         // While this navigation becomes a download, the web view's URL is
