@@ -5,9 +5,11 @@ import {
     ChangeResponder,
     type FolderState,
     type SpaceLockChanged,
+    type SpacesChanged,
     type SpaceSettingsChanged,
     type SpaceState,
     type TabState,
+    type WorkspaceClosed,
 } from "@crest/contracts";
 
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
@@ -41,6 +43,7 @@ export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boole
     // #region Static Variables
 
     private static readonly arrowKey = /^Arrow/u;
+    private static readonly accessRetryDelay = 500;
 
     // #endregion
 
@@ -48,6 +51,7 @@ export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boole
 
     private readonly sidebar: TabPreviewLayerProps;
     private readonly access: CoreAnswer<CanPreviewSpace>;
+    private readonly spaceIsDeleting: boolean;
     private lastTyped: number;
     private readonly coverRight: number;
 
@@ -91,10 +95,12 @@ export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boole
 
     /** Whether the sidebar allows a preview beside its rows. */
     public get enabled(): boolean {
-        return this.sidebar.enabled && this.access.freshFor(this.previewAccess) === true;
+        const question = this.previewAccess;
+        return this.sidebar.enabled && question !== null && this.access.freshFor(question) === true;
     }
 
-    private get previewAccess(): CanPreviewSpace {
+    private get previewAccess(): CanPreviewSpace | null {
+        if (this.spaceIsDeleting) return null;
         return CanPreviewSpace({ workspaceId: this.sidebar.session.workspaceId, spaceId: this.sidebar.space.id });
     }
 
@@ -111,7 +117,18 @@ export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boole
     public constructor(sidebar: TabPreviewLayerProps) {
         super();
         this.sidebar = sidebar;
-        this.access = new CoreAnswer(sidebar.session, () => this.previewAccess, null, this);
+        this.spaceIsDeleting = $derived(
+            sidebar.session.state.workspaces
+                .get(sidebar.session.workspaceId)
+                ?.spaceDeletions.some((deletion) => deletion.spaceId === sidebar.space.id) ?? false,
+        );
+        this.access = new CoreAnswer(
+            sidebar.session,
+            () => this.previewAccess,
+            null,
+            this,
+            TabPreviewLayerModel.accessRetryDelay,
+        );
         this.lastTyped = -Infinity;
         this.outer = PreviewState.shared;
         this.inner = new PreviewState();
@@ -163,7 +180,23 @@ export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boole
     }
 
     public override spaceSettingsChanged(change: SpaceSettingsChanged, question: CanPreviewSpace): boolean {
-        return change.spaceId === question.spaceId;
+        return change.workspaceId === question.workspaceId && change.spaceId === question.spaceId;
+    }
+
+    public override spacesChanged(change: SpacesChanged, question: CanPreviewSpace): boolean {
+        return (
+            change.workspaceId === question.workspaceId &&
+            (change.removed.includes(question.spaceId) || change.added.some((space) => space.id === question.spaceId))
+        );
+    }
+
+    public override workspaceChanged(): boolean {
+        // Pending deletion is already part of whether this Space has an active question.
+        return false;
+    }
+
+    public override workspaceClosed(change: WorkspaceClosed, question: CanPreviewSpace): boolean {
+        return change.workspaceId === question.workspaceId;
     }
 
     // #endregion

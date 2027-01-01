@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "keep-hover-previews-on-unrelated-space-changes",
+      "category": "fixed",
+      "message": "Tab and folder previews stay open when unrelated Spaces or workspaces change.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "retry-hover-preview-access-check",
+      "category": "fixed",
+      "message": "Tab and folder previews recover after a temporary access check failure.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
