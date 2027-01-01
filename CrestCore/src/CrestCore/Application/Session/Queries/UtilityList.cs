@@ -123,25 +123,12 @@ public sealed record UtilityList(
             return EmptyAnswer(trimmed, refreshesAt, chips.Count > 0);
         }
 
-        int count = 0;
-        Dictionary<string, UtilityEntry.ArchivedPage> byAddress = [with(StringComparer.Ordinal)];
-        foreach (var entry in matched) {
-            if (entry.DownloadPhase is not { IsLive: true }) count++;
-            if (Surface.GathersLists && entry is UtilityEntry.ArchivedPage { Address: { } url } page
-                && new WebAddress(url).Normalized is { } address &&
-                (!byAddress.TryGetValue(address, out var existing) || existing.Date < page.Date)) byAddress[address] = page;
+        LibraryClearOffer? review = null;
+        if (Visit is not null && Page is null) {
+            int count = matched.Count(entry => entry.DownloadPhase is not { IsLive: true });
+            if (count > 0) review = new(count, new(Visit));
         }
-        // Filter first. A matching archive cannot hide an unrelated visit or
-        // admit a nonmatching visit into the deletion preview. Every matching
-        // visit to an archived page joins its row, so All lists the page once.
-        if (byAddress.Count > 0) {
-            matched.RemoveAll(entry => {
-                if (entry.History is not { } visit || !byAddress.TryGetValue(visit.Url, out var archived)) return false;
-                archived.IncludeVisit(visit);
-                return true;
-            });
-        }
-        LibraryClearOffer? review = Visit is not null && Page is null && count > 0 ? new(count, new(Visit)) : null;
+        if (Surface.GathersLists) context.JoinVisits(matched, trimmed.Length == 0 && chips.Count == 0);
         var entries = NewestFirst(matched);
         int version = 0;
         if (Visit is not null && (Page is not null || entries.Count > PageSize)) {
@@ -186,10 +173,12 @@ public sealed record UtilityList(
 
     /// A single history is normally in display order already. Merged and
     /// imported lists still need a stable sort when their dates overlap.
-    private static List<UtilityEntry> NewestFirst(List<UtilityEntry> entries) {
+    private List<UtilityEntry> NewestFirst(List<UtilityEntry> entries) {
         for (var i = 1; i < entries.Count; i++)
-            if (entries[i].Date > entries[i - 1].Date)
-                return [.. entries.OrderByDescending(static entry => entry.Date)];
+            if (entries[i].Date > entries[i - 1].Date) {
+                var ordered = entries.OrderByDescending(static entry => entry.Date);
+                return Visit is null ? [.. ordered.Take(PageSize)] : [.. ordered];
+            }
         return entries;
     }
 

@@ -13,6 +13,24 @@ namespace CrestCore.Domain;
 /// rule throws `Rejected`. Nothing here is persisted or synced. Callers
 /// serialize access.
 public sealed class DownloadLedger {
+    #region Types
+
+    private sealed class Profile {
+        internal DownloadTotals Totals;
+        internal HashSet<Guid>? Unseen;
+        internal DownloadState[]? Library;
+        internal DownloadBadgeState? Badge;
+
+        internal bool Acknowledge(Guid id) {
+            if (Unseen?.Remove(id) != true) return false;
+            if (Unseen.Count == 0) Unseen = null;
+            Badge = null;
+            return true;
+        }
+    }
+
+    #endregion
+
     #region Static Variables
 
     public const int MaximumItems = 10_000;
@@ -22,25 +40,29 @@ public sealed class DownloadLedger {
     #region Variables
 
     private readonly List<DownloadState> items = [];
-    private readonly Dictionary<Guid, HashSet<Guid>> unseen = [];
+    private readonly Dictionary<Guid, Profile> profiles = [];
+    private DownloadTotals totals;
 
     public IReadOnlyList<DownloadState> Items => items;
-
-    // Library reads titles, phases and ownership. Live controls and progress
-    // arrive separately and must not invalidate a window's continuation.
-    private readonly Dictionary<Guid, DownloadState[]> libraryItems = [];
+    internal DownloadTotals Totals => totals;
 
     #endregion
 
     #region Actions - Library
 
-    internal IReadOnlyList<DownloadState> LibraryItems(Guid profileId) {
-        if (items.Count == 0) return [];
-        if (libraryItems.TryGetValue(profileId, out var held)) return held;
-        DownloadState[] snapshot = [.. items.Where(item => item.ProfileId == profileId)];
-        if (snapshot.Length > 0) libraryItems[profileId] = snapshot;
-        return snapshot;
+    // Transfer telemetry never changes list membership or the badge's stack.
+    internal IReadOnlyList<DownloadState> LibraryItems(Guid profileId) =>
+        profiles.TryGetValue(profileId, out var profile)
+            ? profile.Library ??= [.. items.Where(item => item.ProfileId == profileId)] : [];
+
+    internal DownloadBadgeState Badge(Guid profileId) {
+        if (!profiles.TryGetValue(profileId, out var profile)) return DownloadBadgeState.Empty;
+        return profile.Badge = profile.Badge?.At(profile.Totals.Progress)
+            ?? DownloadBadgeState.Of(items.Where(item => item.ProfileId == profileId), profile.Unseen, profile.Totals);
     }
+
+    internal (int Transferring, int Unseen) Activity(Guid profileId) => profiles.TryGetValue(profileId, out var profile)
+        ? (profile.Totals.Transferring, profile.Unseen?.Count ?? 0) : default;
 
     #endregion
 
@@ -56,9 +78,12 @@ public sealed class DownloadLedger {
         if (items.Count >= MaximumItems) throw new Rejected(new DownloadLimitReached(MaximumItems));
         var item = new DownloadState(id, profileId, createdAt, filename, null, 0, DownloadTelemetry.Empty,
             DownloadPhase.Preparing, null, null, null);
-        if (!isAcknowledged) MarkNew(item);
+        if (!profiles.TryGetValue(profileId, out var profile)) profiles[profileId] = profile = new();
+        if (!isAcknowledged) (profile.Unseen ??= []).Add(id);
         items.Insert(0, item);
-        libraryItems.Remove(profileId);
+        Account(profile, item, 1);
+        profile.Library = null;
+        profile.Badge = null;
         return item;
     }
 
@@ -166,7 +191,7 @@ public sealed class DownloadLedger {
             CanPause = false,
             CanResume = false
         });
-        if (restarted is not null) MarkNew(restarted);
+        if (restarted is not null) (profiles[restarted.ProfileId].Unseen ??= []).Add(id);
         return restarted;
     }
 
@@ -174,21 +199,18 @@ public sealed class DownloadLedger {
 
     #region Actions - Acknowledgement
 
-    internal IReadOnlySet<Guid>? Unseen(Guid profileId) => unseen.GetValueOrDefault(profileId);
-
-    private void MarkNew(DownloadState item) {
-        if (!unseen.TryGetValue(item.ProfileId, out var files)) unseen[item.ProfileId] = files = [];
-        files.Add(item.Id);
+    internal bool AcknowledgeProfile(Guid profileId) {
+        if (!profiles.TryGetValue(profileId, out var profile) || profile.Unseen is null) return false;
+        profile.Unseen = null;
+        profile.Badge = null;
+        return true;
     }
 
-    internal bool AcknowledgeProfile(Guid profileId) => unseen.Remove(profileId);
-
-    internal Guid? Acknowledge(Guid id) => IndexOf(id) is >= 0 and var index ? Acknowledge(items[index]) : null;
-
-    private Guid? Acknowledge(DownloadState item) {
-        if (!unseen.TryGetValue(item.ProfileId, out var files) || !files.Remove(item.Id)) return null;
-        if (files.Count == 0) unseen.Remove(item.ProfileId);
-        return item.ProfileId;
+    internal Guid? Acknowledge(Guid id) {
+        int index = IndexOf(id);
+        if (index < 0) return null;
+        var profileId = items[index].ProfileId;
+        return profiles[profileId].Acknowledge(id) ? profileId : null;
     }
 
     #endregion
@@ -202,8 +224,7 @@ public sealed class DownloadLedger {
         if (index < 0) return null;
         var removed = items[index];
         items.RemoveAt(index);
-        Acknowledge(removed);
-        libraryItems.Remove(removed.ProfileId);
+        Forget(removed);
         return removed;
     }
 
@@ -234,8 +255,7 @@ public sealed class DownloadLedger {
         List<DownloadState> removed = [];
         items.RemoveAll(item => {
             if (!predicate(item)) return false;
-            libraryItems.Remove(item.ProfileId);
-            Acknowledge(item);
+            Forget(item);
             removed.Add(item);
             return true;
         });
@@ -245,6 +265,22 @@ public sealed class DownloadLedger {
     #endregion
 
     #region Actions - Transitions
+
+    private void Account(Profile profile, DownloadState item, int direction) {
+        totals.Include(item, direction);
+        profile.Totals.Include(item, direction);
+    }
+
+    private void Forget(DownloadState item) {
+        var profile = profiles[item.ProfileId];
+        Account(profile, item, -1);
+        if (profile.Totals.Count == 0) profiles.Remove(item.ProfileId);
+        else {
+            profile.Acknowledge(item.Id);
+            profile.Library = null;
+            profile.Badge = null;
+        }
+    }
 
     private static DownloadState Stopped(DownloadState item, DownloadPhase phase, string? message) =>
         item with {
@@ -264,8 +300,14 @@ public sealed class DownloadLedger {
         if (index < 0 || !accepts(items[index])) return null;
         var previous = items[index];
         var next = items[index] = transition(previous);
+        var profile = profiles[previous.ProfileId];
+        if (previous.Phase != next.Phase || previous.Telemetry != next.Telemetry) {
+            Account(profile, previous, -1);
+            Account(profile, next, 1);
+        }
+        if (previous.Phase != next.Phase) profile.Badge = null;
         if (previous.Phase != next.Phase || previous.Filename != next.Filename || previous.SourceHost != next.SourceHost ||
-            previous.Failure != next.Failure || previous.Message != next.Message) libraryItems.Remove(previous.ProfileId);
+            previous.Failure != next.Failure || previous.Message != next.Message) profile.Library = null;
         return next;
     }
 

@@ -12,7 +12,7 @@ public sealed record SidebarTabActionChoice(Guid WorkspaceId, Guid SpaceId, Guid
         if (turn.WindowId is not { } windowId
             || MenuSpace.Presented(turn.App, WorkspaceId, windowId, SpaceId) is not { } space
             || space.Space.Tabs.FirstOrDefault(tab => tab.Id == TabId) is not { } tab) return;
-        var loaded = turn.App.Pages.LoadedTabs(WorkspaceId, windowId).Contains(TabId)
+        var loaded = turn.App.Pages.IsTabLoaded(WorkspaceId, windowId, TabId)
             || SidebarTabControls.IsNativeResident(tab, IsNativeResident);
         Action.Run(turn, space, windowId, tab, loaded, MiddleClick);
     }

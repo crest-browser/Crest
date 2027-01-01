@@ -89,6 +89,11 @@ export class PaletteOfferViews implements PaletteMovePerformer {
     /** Copying is represented in the rows. */
     public paletteCopyMove(_move: PaletteCopyMove): void {}
 
+    // Only a Quick Window attached to a browser gets these handoffs.
+    public paletteNativeTabMove(): void {}
+    public paletteNativeArchiveMove(): void {}
+    public paletteNativeSpaceMove(): void {}
+
     /** Native openings are represented in the rows. */
     public paletteNativeOpenMove(_move: PaletteNativeOpenMove): void {}
 

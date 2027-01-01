@@ -192,6 +192,10 @@ public sealed class UtilitySurface {
 
     /// Each source adds its text matches directly to one list owned by the query.
     internal void Collect(UtilityListContext context, string text, List<UtilityEntry> entries) {
+        if (GathersLists && text.Length == 0) {
+            int archive = Math.Min(context.Space.ArchivedTabs.Count, context.ArchiveLimit ?? int.MaxValue);
+            entries.EnsureCapacity(archive + context.History.Count + context.Downloads.Count);
+        }
         collect?.Invoke(context, text, entries);
         foreach (var source in Sources) source.Collect(context, text, entries);
     }

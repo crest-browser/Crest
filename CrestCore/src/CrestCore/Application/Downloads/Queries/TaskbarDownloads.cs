@@ -16,8 +16,7 @@ public sealed record TaskbarDownloads() : Query<TaskbarDownloadProgress> {
     #region Actions - Answering
 
     internal override TaskbarDownloadProgress Answer(CrestApp app) {
-        DownloadTotals totals = default;
-        foreach (var item in app.Downloads.Ledger.Items) totals.Include(item);
+        var totals = app.Downloads.Ledger.Totals;
         return new(totals.LiveCount, totals.IsTransferring, totals.Progress);
     }
 

@@ -29,7 +29,12 @@ public sealed class DownloadLedgerTests {
         app.Send(new RecordDownloadTransfer(personal, new(50, 300, null, null, false), 1.0 / 6));
         Assert.Equal(new TaskbarDownloadProgress(2, true, 0.25), app.Query(new TaskbarDownloads()));
 
-        app.Send(new FinishDownload(work, 100));
+        Assert.Equal(0.50, app.Query(new DownloadBadge(Work)).Progress);
+        app.Send(new RecordDownloadTransfer(work, new(long.MaxValue, long.MaxValue, null, null, false), 1));
+        Assert.Equal(1.0, app.Query(new DownloadBadge(Work)).Progress);
+        app.Send(new FinishDownload(work, long.MaxValue));
+        Assert.Equal(new TaskbarDownloadProgress(1, true, 0.17), app.Query(new TaskbarDownloads()));
+        Assert.Null(app.Query(new DownloadBadge(Work)).Progress);
         app.Send(new CancelDownload(personal, "Canceled."));
         Assert.Equal(new TaskbarDownloadProgress(0, false, null), app.Query(new TaskbarDownloads()));
     }

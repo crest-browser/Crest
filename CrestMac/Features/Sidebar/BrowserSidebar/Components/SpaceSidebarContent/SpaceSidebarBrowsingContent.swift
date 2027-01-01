@@ -231,7 +231,7 @@ struct SpaceSidebarBrowsingContent: View {
         BrowserTabSelectionMonitor(
             browser: browser, spaceAccess: spaceAccess,
             assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
-            auxiliaryClick: { BrowserTabMiddleClickAction.perform(on: $0, in: listContext) }, actsAsShown: actsAsShown,
+            auxiliaryClick: listContext.middleClick, actsAsShown: actsAsShown,
             ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
     }
 

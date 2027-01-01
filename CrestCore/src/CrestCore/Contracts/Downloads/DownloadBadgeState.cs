@@ -20,6 +20,8 @@ public sealed record DownloadBadgeState(
     UtilityText UnseenAccessibilityValue) {
     #region Static Variables
 
+    internal static DownloadBadgeState Empty { get; } = Of([], null, default);
+
     private const int MaximumDisplayedCount = 99;
     /// How many new files the Library button stacks, and how many downloads
     /// its list shows.
@@ -35,17 +37,13 @@ public sealed record DownloadBadgeState(
 
     /// Ledger IDs are unique. Arrival order and creation time may differ
     /// when the engine restores earlier downloads.
-    internal static DownloadBadgeState Of(IEnumerable<DownloadState> downloads, IReadOnlySet<Guid>? unseen) {
+    internal static DownloadBadgeState Of(IEnumerable<DownloadState> downloads, IReadOnlySet<Guid>? unseen, in DownloadTotals totals) {
         List<DownloadState> stack = [with(capacity: MaximumStackedCount)];
         List<DownloadState> latest = [with(capacity: MaximumListedCount)];
-        int totalCount = 0, newCount = unseen?.Count ?? 0;
-        DownloadTotals totals = default;
-        bool needsAttention = false;
+        int totalCount = totals.Count, newCount = unseen?.Count ?? 0;
+        bool needsAttention = totals.NeedsAttention;
         Guid? newest = null;
         foreach (var item in downloads) {
-            totalCount++;
-            totals.Include(item);
-            needsAttention |= item.Phase.NeedsAttention;
             Include(latest, item, MaximumListedCount);
             if (unseen is null) continue;
             if (newest is null && unseen.Contains(item.Id)) newest = item.Id;
@@ -82,6 +80,8 @@ public sealed record DownloadBadgeState(
             UnseenAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma, labels));
     }
 
+    internal DownloadBadgeState At(double? progress) => Progress == progress ? this : this with { Progress = progress };
+
     private static void Include(List<DownloadState> newest, DownloadState item, int limit, IReadOnlySet<Guid>? unseen = null) {
         int position = newest.Count;
         while (position > 0 && newest[position - 1].CreatedAt < item.CreatedAt) position--;
@@ -89,37 +89,6 @@ public sealed record DownloadBadgeState(
         if (newest.Count == limit) newest.RemoveAt(limit - 1);
         newest.Insert(position, item);
     }
-
-    #endregion
-}
-
-/// The same weighted progress for one profile and for the whole app.
-internal struct DownloadTotals {
-    #region Variables
-
-    private double received;
-    private double total;
-    private bool unknown;
-
-    internal int LiveCount { get; private set; }
-    internal bool IsTransferring { get; private set; }
-    internal readonly double? Progress => unknown ? null : Fraction(received, total);
-
-    #endregion
-
-    #region Actions - Transfers
-
-    internal void Include(DownloadState item) {
-        if (item.Phase.IsLive) LiveCount++;
-        if (!item.Phase.IsTransferring) return;
-        IsTransferring = true;
-        if (item.Telemetry.TotalBytes is not { } size) unknown = true;
-        else total += size;
-        received += item.Telemetry.BytesReceived;
-    }
-
-    internal static double? Fraction(double received, double total) =>
-        total > 0 ? Math.Round(received / total * 100, MidpointRounding.AwayFromZero) / 100 : null;
 
     #endregion
 }

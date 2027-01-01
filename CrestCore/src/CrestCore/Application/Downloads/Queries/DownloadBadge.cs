@@ -9,10 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record DownloadBadge(Guid ProfileId) : Query<DownloadBadgeState> {
     #region Actions - Answering
 
-    internal override DownloadBadgeState Answer(CrestApp app) {
-        var ledger = app.Downloads.Ledger;
-        return DownloadBadgeState.Of(ledger.Items.Where(item => item.ProfileId == ProfileId), ledger.Unseen(ProfileId));
-    }
+    internal override DownloadBadgeState Answer(CrestApp app) => app.Downloads.Ledger.Badge(ProfileId);
 
     #endregion
 }

@@ -124,7 +124,8 @@ public sealed class DevicePlatform {
             dismissesOnNewTab: place => place.InFront.Contains(CommandFront.Palette),
             supportsPasteAndGo: true,
             offersQuickWindowOpening: true,
-            offersSplitOpening: true),
+            offersSplitOpening: true,
+            handsOffSelections: true),
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: true,

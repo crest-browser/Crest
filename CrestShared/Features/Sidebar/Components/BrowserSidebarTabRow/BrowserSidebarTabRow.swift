@@ -183,9 +183,7 @@ struct BrowserSidebarTabRow: View {
     }
 
     private func dismissFromAuxiliaryClick() {
-        let configuration = self.configuration
-        guard configuration.isCurrentAndUnlocked else { return }
-        BrowserTabMiddleClickAction(for: tab.placement).perform(on: configuration)
+        configuration.middleClick()
     }
 }
 

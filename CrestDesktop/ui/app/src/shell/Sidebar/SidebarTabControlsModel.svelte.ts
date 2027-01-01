@@ -10,13 +10,6 @@ import type { SidebarSource } from "./SidebarModel.svelte";
 
 /** The core's dismissal controls for the visible sidebar, as in BrowserSidebarTabTrailingControl. */
 export class SidebarTabControlsModel {
-    // #region Static Variables
-
-    /** A second click on Unload must never delete the saved tab. */
-    private static readonly deleteHold = 600;
-
-    // #endregion
-
     // #region Variables
 
     private readonly session: Session;
@@ -103,7 +96,7 @@ export class SidebarTabControlsModel {
         clearTimeout(this.deleteTimers.get(tabId));
         this.deleteTimers.set(
             tabId,
-            setTimeout(() => this.deleteTimers.delete(tabId), SidebarTabControlsModel.deleteHold),
+            setTimeout(() => this.deleteTimers.delete(tabId), SidebarTabAction.deleteHoldMilliseconds),
         );
     }
 

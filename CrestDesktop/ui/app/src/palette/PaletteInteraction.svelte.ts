@@ -636,6 +636,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.dismiss();
     }
 
+    // Only a Quick Window attached to a browser gets these handoffs.
+    public paletteNativeTabMove(): void {}
+    public paletteNativeArchiveMove(): void {}
+    public paletteNativeSpaceMove(): void {}
+
     /** Opens the address where the window opens it natively, and remembers the pick once it has. */
     public paletteNativeOpenMove(move: PaletteNativeOpenMove): void {
         void this.openNatively(move);

@@ -240,6 +240,27 @@
       "id": "shared-download-progress",
       "category": "internal",
       "message": "Use the same transfer totals for the Dock, taskbar and Library badges."
+    },
+    {
+      "id": "large-download-list-progress",
+      "category": "improved",
+      "message": "Updating download progress takes less work when you have a long download history."
+    },
+    {
+      "id": "library-combined-archive-matches",
+      "category": "internal",
+      "message": "Reuse archive matches when listing closed tabs alongside browsing history."
+    },
+    {
+      "id": "sidebar-dismissal-choices",
+      "category": "internal",
+      "message": "Use the same rules for tab buttons and middle clicks across the sidebar and tab strips."
+    },
+    {
+      "id": "quick-window-palette-selections",
+      "category": "internal",
+      "message": "Let the core choose how Quick Windows handle tab, archive and Space results.",
+      "platforms": ["mac"]
     }
   ]
 }

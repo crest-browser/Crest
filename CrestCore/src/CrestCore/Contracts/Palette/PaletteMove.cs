@@ -60,4 +60,13 @@ public sealed record PaletteNextMove() : PaletteMove;
 /// `Address`: The external-scheme URL to open.
 public sealed record PaletteOpenExternalMove(PaletteOrigin Origin, string Address) : PaletteMove;
 
+/// Selects a tab through the Quick Window's browser.
+public sealed record PaletteNativeTabMove(PaletteOrigin Origin, Guid TabId, RememberPalettePick? Remember) : PaletteMove;
+
+/// Reopens an archived tab through the Quick Window's browser.
+public sealed record PaletteNativeArchiveMove(PaletteOrigin Origin, Guid TabId, RememberPalettePick? Remember) : PaletteMove;
+
+/// Switches the Quick Window's own Space.
+public sealed record PaletteNativeSpaceMove(PaletteOrigin Origin, Guid SpaceId, RememberPalettePick? Remember) : PaletteMove;
+
 #endregion

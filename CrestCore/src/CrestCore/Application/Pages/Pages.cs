@@ -337,6 +337,10 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     internal Page? PageShowing(Guid workspaceId, Guid windowId, Guid tabId) =>
         TabPage(workspaceId, windowId, tabId, needsEnginePage: true, includesOtherWindows: true);
 
+    /// Checks one tab without collecting every loaded tab in the window.
+    internal bool IsTabLoaded(Guid workspaceId, Guid windowId, Guid tabId) =>
+        TabPage(workspaceId, windowId, tabId, needsEnginePage: true, includesOtherWindows: SharesPages(workspaceId)) is not null;
+
     /// The page this window can present, including a failed view it can
     /// retry. Another window's page belongs here only when the two share.
     internal Page? ResidentPage(Guid workspaceId, Guid windowId, Guid tabId) =>

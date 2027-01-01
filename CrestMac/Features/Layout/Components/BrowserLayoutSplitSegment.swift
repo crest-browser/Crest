@@ -142,6 +142,6 @@ struct BrowserLayoutSplitSegment: View {
     private func dismissFromMiddleClick() {
         guard let context else { return }
         willClose()
-        BrowserTabMiddleClickAction.perform(on: tab.id, in: context)
+        context.middleClick(tab.id)
     }
 }

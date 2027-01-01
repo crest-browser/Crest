@@ -13,6 +13,9 @@ internal sealed class PaletteRules {
     /// as the palette opens.
     internal bool SupportsPasteAndGo { get; }
 
+    /// An attached Quick Window handles tab and Space selections in its host.
+    internal bool HandsOffSelections { get; }
+
     /// Whether the palette can open an address in a Quick Window.
     internal bool OffersQuickWindowOpening { get; }
 
@@ -32,9 +35,11 @@ internal sealed class PaletteRules {
 
     /// Sets the rules for one platform.
     internal PaletteRules(Func<CommandPlace, bool> dismissesOnNewTab, bool supportsPasteAndGo, bool offersQuickWindowOpening,
-        bool offersSplitOpening, bool offersTabOpeningWithoutSource = false, bool offersExpandedAppearanceSettings = false) {
+        bool offersSplitOpening, bool offersTabOpeningWithoutSource = false, bool offersExpandedAppearanceSettings = false,
+        bool handsOffSelections = false) {
         this.dismissesOnNewTab = dismissesOnNewTab;
         SupportsPasteAndGo = supportsPasteAndGo;
+        HandsOffSelections = handsOffSelections;
         OffersQuickWindowOpening = offersQuickWindowOpening;
         OffersSplitOpening = offersSplitOpening;
         OffersTabOpeningWithoutSource = offersTabOpeningWithoutSource;

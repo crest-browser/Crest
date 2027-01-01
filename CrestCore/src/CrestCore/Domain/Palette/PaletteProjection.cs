@@ -76,7 +76,7 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     #region Actions - Moves
 
     /// Binds a core target to the current palette edit.
-    internal CommitPalettePick Commit(PalettePickTarget target, RememberPalettePick? remember) =>
+    private CommitPalettePick Commit(PalettePickTarget target, RememberPalettePick? remember) =>
         new(origin, text, target, PaletteOpening.Here, remember);
 
     /// Gives an address every eligible opening, each with its own concrete move.
@@ -96,10 +96,24 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     internal PaletteSettingsMove Settings(PaletteRow row, RememberPalettePick? remember) =>
         new(SettingsDestination.Named(row.SettingsPage)!, remember);
 
-    /// Offers the platform's Space transition with the commit it will send.
-    internal PaletteSpaceMove Space(PaletteRow row, RememberPalettePick? remember) {
-        var space = row.SubjectId!.Value;
-        return new(space, Commit(new PaletteSpaceTarget(space), remember));
+    private bool HandsOff => origin.Surface.OpensNatively && platform.Palette.HandsOffSelections;
+
+    internal PaletteMove Tab(PaletteRow row, RememberPalettePick? remember) {
+        var id = row.TabId!.Value;
+        return HandsOff ? new PaletteNativeTabMove(origin, id, remember)
+            : new PaletteCommitMove(Commit(new PaletteTabTarget(id), remember));
+    }
+
+    internal PaletteMove Archive(PaletteRow row, RememberPalettePick? remember) {
+        var id = row.SubjectId!.Value;
+        return HandsOff ? new PaletteNativeArchiveMove(origin, id, remember)
+            : new PaletteCommitMove(Commit(new PaletteArchiveTarget(id), remember));
+    }
+
+    internal PaletteMove Space(PaletteRow row, RememberPalettePick? remember) {
+        var id = row.SubjectId!.Value;
+        return HandsOff ? new PaletteNativeSpaceMove(origin, id, remember)
+            : new PaletteSpaceMove(id, Commit(new PaletteSpaceTarget(id), remember));
     }
 
     /// Asks the host to confirm an external application handoff.

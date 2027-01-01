@@ -46,7 +46,7 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
     @ViewBuilder let sidebar: Sidebar
     /// The window's bar along the top of the page, over the page and the
     /// sidebar, given the page's area in its own coordinates.
-    let pageBar: (Anchor<CGRect>?) -> PageBar
+    @ViewBuilder let pageBar: (Anchor<CGRect>?) -> PageBar
     /// The side across the window from the sidebar, as wide as `insets`
     /// says.
     @ViewBuilder let secondary: Secondary

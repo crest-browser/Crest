@@ -33,8 +33,12 @@ struct BrowserSidebarTabRowConfiguration {
 
     var favicons: FaviconAssets { context.favicons }
 
-    /// A tab the session keeps closes; one it outlives only unloads.
-    var canClose: Bool { !tab.placement.isDurable }
+    var trailingAction: SidebarTabAction? {
+        let placement = tab.placement
+        if isLoaded { return placement.loadedButton }
+        if placement.unloadedButton == placement.keptButton { return placement.unloadedButton }
+        return BrowserAppPreferenceStore.shared.unloadedSavedTabsStay ? placement.keptButton : placement.unloadedButton
+    }
 
     var promotionNamespace: Namespace.ID? {
         context.promotionNamespace(for: tab.placement)
@@ -104,6 +108,23 @@ struct BrowserSidebarTabRowConfiguration {
         self.splitShare = splitShare
         self.card = card
         self.spacePresentation = spacePresentation
+    }
+
+    // MARK: - Actions - Dismissal
+
+    func middleClick() {
+        let placement = tab.placement
+        if let action = isLoaded ? placement.loadedMiddleClick : placement.unloadedMiddleClick {
+            perform(action, middleClick: true)
+        }
+    }
+
+    func perform(_ action: SidebarTabAction, middleClick: Bool = false) {
+        guard isCurrentAndUnlocked else { return }
+        let choice = SidebarTabActionChoice(
+            workspaceID: browser.family.workspaceID, spaceID: spaceID, tabID: tab.id, action: action,
+            middleClick: middleClick, isNativeResident: context.isLoaded(tab.id))
+        browser.choose(.sidebarTabActionChoice(choice), matching: assignment)
     }
 }
 

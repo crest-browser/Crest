@@ -313,6 +313,9 @@ public sealed class PaletteMatchesTests {
         var row = Assert.Single(Ranked(device.Query(question)), row => row.Row.SubjectId == to);
         var move = Assert.IsType<PaletteSpaceMove>(row.Primary.Move);
         var before = row.Row.Reason;
+        var quick = origin with { TabId = null, Surface = PaletteSurface.Detached };
+        var handoff = Assert.Single(Ranked(device.Query(Matching(quick, "Destination"))), item => item.Row.SubjectId == to);
+        Assert.Equal(to, Assert.IsType<PaletteNativeSpaceMove>(handoff.Primary.Move).SpaceId);
 
         device.Send(move.Commit);
 
@@ -792,6 +795,13 @@ public sealed class PaletteMatchesTests {
         var archivedRow = Assert.Single(Ranked(device.Query(Matching(origin, "Archived Match"))),
             row => row.Row.Kind == PaletteRowKind.ArchivedTab);
         Assert.Equal("https://archived.example/old", archivedRow.EditableAddress);
+
+        var quick = origin with { TabId = null, Surface = PaletteSurface.Detached };
+        var tab = Assert.Single(Ranked(device.Query(Matching(quick, "Guide"))), row => row.Row.Kind == PaletteRowKind.SavedTab);
+        var archive = Assert.Single(Ranked(device.Query(Matching(quick, "Archived Match"))),
+            row => row.Row.Kind == PaletteRowKind.ArchivedTab);
+        Assert.Equal(savedRow.Row.TabId, Assert.IsType<PaletteNativeTabMove>(tab.Primary.Move).TabId);
+        Assert.Equal(toArchive, Assert.IsType<PaletteNativeArchiveMove>(archive.Primary.Move).TabId);
 
         var searchRows = Ranked(device.Query(Matching(origin, "plain query")));
         Assert.Contains(searchRows, row => row.Row.Kind == PaletteRowKind.Search && row.EditableAddress is null);

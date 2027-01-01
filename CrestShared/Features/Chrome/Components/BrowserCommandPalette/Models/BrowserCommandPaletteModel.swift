@@ -1041,24 +1041,35 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
         }
     }
 
+    func paletteNativeTabMove(_ value: PaletteNativeTabMove) {
+        handOff(value.origin, value.remember, selectDetachedTab(value.tabID))
+    }
+
+    func paletteNativeArchiveMove(_ value: PaletteNativeArchiveMove) {
+        handOff(value.origin, value.remember, commands?.reopenArchivedTab(value.tabID) == true)
+    }
+
+    func paletteNativeSpaceMove(_ value: PaletteNativeSpaceMove) {
+        handOff(value.origin, value.remember, commands?.switchSpace(value.spaceID) == true)
+    }
+
+    private func handOff(_ source: PaletteOrigin, _ remember: RememberPalettePick?, _ accept: @autoclosure () -> Bool) {
+        guard source == origin, isCurrent else { return refuse("stalePick") }
+        guard accept() else { return refuse("detachedPickUnavailable") }
+        finish(remember)
+    }
+
     func paletteSpaceMove(_ value: PaletteSpaceMove) {
-        if origin?.surface.opensNatively == true {
-            guard commands?.switchSpace(value.spaceID) == true else { return refuse("spaceUnavailable") }
-            finish(value.commit.remember)
-        } else {
-            paletteCommitMove(PaletteCommitMove(commit: value.commit))
-        }
+        commitPick(value.commit)
     }
 
     func paletteCommitMove(_ value: PaletteCommitMove) {
-        let commit = value.commit
+        commitPick(value.commit)
+    }
+
+    private func commitPick(_ commit: CommitPalettePick) {
         guard canAct else { return refuseUnavailable() }
         guard commit.origin == origin, isCurrent else { return refuse("stalePick") }
-        if origin?.surface.opensNatively == true {
-            guard takeDetachedPick(commit.target) else { return refuse("detachedPickUnavailable") }
-            finish(commit.remember)
-            return
-        }
         if case .paletteAddressTarget = commit.target {
             _ = animateNavigation { sendPick(commit) }
         } else {
@@ -1076,15 +1087,6 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
         didCommit()
         dismiss()
         return true
-    }
-
-    private func takeDetachedPick(_ target: PalettePickTarget) -> Bool {
-        switch target {
-        case .paletteTabTarget(let tab): selectDetachedTab(tab.tabID)
-        case .paletteArchiveTarget(let archive): commands?.reopenArchivedTab(archive.tabID) == true
-        case .paletteSpaceTarget(let space): commands?.switchSpace(space.spaceID) == true
-        case .paletteAddressTarget: false
-        }
     }
 
     private func finish(_ remember: RememberPalettePick?) {

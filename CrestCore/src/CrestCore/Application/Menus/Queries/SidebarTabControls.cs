@@ -22,9 +22,10 @@ public sealed record SidebarTabControls(Guid WorkspaceId, Guid WindowId, Guid Sp
         var preferences = space.Workspace.Preferences(space.Session);
         List<SidebarTabControl> controls = [];
         foreach (var tab in space.Space.Tabs) {
-            var action = SidebarTabAction.Offered(tab, loaded.Contains(tab.Id) || IsNativeResident(tab, native.Contains(tab.Id)),
-                preferences);
-            if (action is not null) controls.Add(new(tab.Id, action.Button(tab), action.MiddleClick()));
+            var resident = loaded.Contains(tab.Id) || IsNativeResident(tab, native.Contains(tab.Id));
+            var button = tab.Placement.Button(resident, preferences.UnloadedSavedTabsStay);
+            var middle = tab.Placement.MiddleClick(resident);
+            if (button is not null || middle is not null) controls.Add(new(tab.Id, button, middle));
         }
         return controls;
     }
