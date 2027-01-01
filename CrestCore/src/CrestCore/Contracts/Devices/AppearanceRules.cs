@@ -17,6 +17,14 @@ internal sealed class AppearanceRules {
     /// Windows has no icon to change.
     internal bool ChangesAppIcon { get; }
 
+    /// Whether Appearance offers Left-handed layout, which moves the buttons
+    /// a thumb reaches on iPhone and iPad to the left: the page's bar, the
+    /// address bar's buttons, the tab list's bar and Site Controls' Space
+    /// picker (CrestShared's BrowserLeftHandedArea.swift). The Mac and
+    /// Windows are worked with a pointer and have no such bars. The core's
+    /// own rule, which no platform reads.
+    internal bool OffersLeftHandedLayout { get; }
+
     #endregion
 
     #region Constructors
@@ -25,10 +33,12 @@ internal sealed class AppearanceRules {
     internal AppearanceRules(
         bool offersDesktopWindowChoices,
         bool offersCopyUrlButton,
-        bool changesAppIcon) {
+        bool changesAppIcon,
+        bool offersLeftHandedLayout) {
         OffersDesktopWindowChoices = offersDesktopWindowChoices;
         OffersCopyUrlButton = offersCopyUrlButton;
         ChangesAppIcon = changesAppIcon;
+        OffersLeftHandedLayout = offersLeftHandedLayout;
     }
 
     #endregion

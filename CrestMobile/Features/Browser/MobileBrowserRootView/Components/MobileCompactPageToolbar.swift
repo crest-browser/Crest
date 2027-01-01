@@ -43,10 +43,11 @@ struct MobileCompactPageToolbar: View {
     /// toolbar, which leaves the address on its own over the page.
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         HStack(spacing: isShrunk ? 0 : MobileBrowserChromeLayout.compactToolbarSpacing) {
-            run(\.before, toward: .leading)
+            run(swapsForLeftHand ? \.after : \.before, toward: .leading)
 
             MobileSplitBubbleBar(
                 cards: canSwipeTabs ? browser.shownCards : [],
@@ -65,7 +66,7 @@ struct MobileCompactPageToolbar: View {
             }
             .modifier(CrestBoundaryShake(hits: tabSwipe.boundaryHits))
 
-            run(\.after, toward: .trailing)
+            run(swapsForLeftHand ? \.before : \.after, toward: .trailing)
         }
         // An edit parts the buttons live, and shakes a bar it finds full.
         .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: context?.bar.layout)
@@ -104,6 +105,12 @@ struct MobileCompactPageToolbar: View {
 
     /// Whether the bar's editor is open, which has every touch on the bar.
     private var isEdited: Bool { context?.bar.editing.isActive == true }
+
+    /// Whether Left-handed layout swaps the runs on either side of the address.
+    /// While the bar's editor is open, the bar keeps its own order.
+    private var swapsForLeftHand: Bool {
+        !isEdited && BrowserLeftHandedArea.pageBar.isSwapped(in: layoutDirection)
+    }
 
     private var addressBar: some View {
         MobileCompactAddressBar(
