@@ -85,7 +85,7 @@
         /// shows on `page`: a cell each.
         @MainActor static func pinCount(in space: SpaceModel, page: BrowserPage?, browser: BrowserStore) -> Int {
             guard browser.core.state.defaultEngineSupports(.extensions) || page?.chromiumPage != nil else { return 0 }
-            return ChromiumComposition.extensions.pinnedActions(for: space.identity, page: page?.chromiumPage).count
+            return ChromiumComposition.extensions.pinCount(in: space.identity)
         }
     }
 
