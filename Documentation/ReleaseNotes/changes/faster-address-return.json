@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "faster-address-return",
+      "category": "improved",
+      "message": "Pages open sooner after you press Return in the address list.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

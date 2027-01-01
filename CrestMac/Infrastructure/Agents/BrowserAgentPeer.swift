@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import LightweightCodeRequirements
 import Security
 
 /// The program at the other end of an agent connection, as macOS vouches for
@@ -246,12 +247,17 @@ struct BrowserAgentPeer: Sendable {
 
 /// What the program at the other end of the agent socket must be: this
 /// Crest's own bundled helper, by the designated requirement of the copy
-/// inside this app, whatever signed it.
+/// inside this app, whatever signed it, or the released helper of a Crest an
+/// update replaced, which agents keep running.
 struct BrowserAgentHelperRequirement: @unchecked Sendable {
     // MARK: - Variables
 
     let path: String
     private let requirement: SecRequirement
+    /// What macOS must say of a helper whose file an update moved or deleted,
+    /// or nil when no developer signed the copy inside this app, as in a local
+    /// build.
+    private let replaced: ProcessCodeRequirement?
 
     // MARK: - Initializers
 
@@ -267,13 +273,40 @@ struct BrowserAgentHelperRequirement: @unchecked Sendable {
         else { return nil }
         path = helper.path
         self.requirement = requirement
+        replaced = Self.released(code)
+    }
+
+    /// The requirement a running helper meets when a Developer ID certificate
+    /// of the team that signed `code` signed it under the same identifier, or
+    /// nil when no team signed `code`.
+    private static func released(_ code: SecStaticCode) -> ProcessCodeRequirement? {
+        var info: CFDictionary?
+        guard
+            SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+                == errSecSuccess,
+            let signing = info as? [String: Any],
+            let team = signing[kSecCodeInfoTeamIdentifier as String] as? String,
+            let identifier = signing[kSecCodeInfoIdentifier as String] as? String
+        else { return nil }
+        return try? ProcessCodeRequirement.allOf {
+            SigningIdentifier(identifier)
+            TeamIdentifier(team)
+            ValidationCategory(.developerID)
+            ProcessCodeSigningFlags.isSuperset(of: [.isDynamicallyValid, .isHardenedRuntimeEnforced])
+        }
     }
 
     // MARK: - Actions - Verification
 
+    /// Whether the process `token` names runs the helper this requirement
+    /// describes: the one inside this app, or one an update replaced.
+    func isSatisfied(by token: audit_token_t) -> Bool {
+        isInsideApp(token) || isReplaced(token)
+    }
+
     /// Whether the process `token` names runs, unchanged since it started, the
     /// helper this requirement describes, from inside this app.
-    func isSatisfied(by token: audit_token_t) -> Bool {
+    private func isInsideApp(_ token: audit_token_t) -> Bool {
         var token = token
         let data = withUnsafeBytes(of: &token) { Data($0) }
         var code: SecCode?
@@ -287,5 +320,41 @@ struct BrowserAgentHelperRequirement: @unchecked Sendable {
             SecCodeCopyPath(staticCode, [], &location) == errSecSuccess, let url = location as URL?
         else { return false }
         return url.resolvingSymlinksInPath().path == path
+    }
+
+    /// Whether the process `token` names is a helper an update left running:
+    /// a released one that started before this Crest did, wherever its file is
+    /// now. An update moves the old app aside and deletes it while agents keep
+    /// its helper running, so this asks the kernel about the running code and
+    /// reads nothing from disk.
+    private func isReplaced(_ token: audit_token_t) -> Bool {
+        isReleased(token) && startedBeforeCrest(token)
+    }
+
+    /// Whether the process `token` names runs the code `replaced` describes.
+    private func isReleased(_ token: audit_token_t) -> Bool {
+        guard let replaced, let task = SecTaskCreateWithAuditToken(nil, token) else { return false }
+        return (try? SecTaskValidateForRequirement(task: task, requirement: replaced)) ?? false
+    }
+
+    /// Whether the process `token` names started before this Crest, as every
+    /// helper an update left running did. The signature is what keeps other
+    /// programs out; this only turns away released copies started since.
+    private func startedBeforeCrest(_ token: audit_token_t) -> Bool {
+        guard let helper = Self.started(pid_t(bitPattern: token.val.5)), let crest = Self.started(getpid())
+        else { return false }
+        return helper < crest
+    }
+
+    /// When process `processID` started, on the Mac's own clock since it
+    /// booted, which setting the time does not move.
+    private static func started(_ processID: pid_t) -> UInt64? {
+        var usage = rusage_info_v0()
+        let result = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(processID, RUSAGE_INFO_V0, $0)
+            }
+        }
+        return result == 0 ? usage.ri_proc_start_abstime : nil
     }
 }

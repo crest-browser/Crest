@@ -44,6 +44,9 @@ struct BrowserRootCommandPaletteLayer: View {
                     mode: model.isCommandPaletteShown ? model.chrome.commandPaletteMode : nil,
                     dimsWindow: field == nil,
                     comesFromBelow: field?.edge == .bottom,
+                    windowIsUnchanged: { [model, shown = model.selectedTabAssignment] in
+                        model.selectedTabAssignment == shown
+                    },
                     dismiss: model.chrome.dismissCommandPalette,
                     palette: palette(for:dismiss:)
                 )

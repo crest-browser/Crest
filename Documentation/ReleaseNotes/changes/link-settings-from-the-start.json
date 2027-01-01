@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "link-settings-from-the-start",
+      "category": "fixed",
+      "message": "Dragging a link opens it in Peek right after Crest starts, without turning the setting off and on first.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

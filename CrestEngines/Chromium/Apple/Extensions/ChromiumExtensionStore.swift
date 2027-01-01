@@ -93,6 +93,8 @@ final class ChromiumExtensionStore {
     private(set) var installation: ChromiumExtensionInstallation?
     /// Each profile's extension icons, as the engine last answered them.
     @ObservationIgnored private var icons: [UUID: [String: NSImage]] = [:]
+    /// Each profile's pinned actions, as the engine last answered them.
+    @ObservationIgnored private var pins: [UUID: [ExtensionAction]] = [:]
     /// The extensions an import brought that still wait to install.
     @ObservationIgnored private var pendingImports: [ImportExtensionInstall] = []
     @ObservationIgnored private var importsTask: Task<Void, Never>?
@@ -164,6 +166,7 @@ final class ChromiumExtensionStore {
     func refresh() {
         revision &+= 1
         icons = [:]
+        pins = [:]
     }
     /// The engine changed something `profileID`'s Space shows. Refreshes only
     /// that Space, at once when it was last refreshed longer ago than
@@ -190,8 +193,12 @@ final class ChromiumExtensionStore {
         if icons.keys.contains(where: { !profiles.contains($0) }) {
             icons = icons.filter { profiles.contains($0.key) }
         }
+        if pins.keys.contains(where: { !profiles.contains($0) }) {
+            pins = pins.filter { profiles.contains($0.key) }
+        }
         for profileID in due {
             icons[profileID] = nil
+            pins[profileID] = nil
             profileRevision(profileID).value &+= 1
         }
         refreshWindow = Task { [weak self] in
@@ -257,22 +264,35 @@ final class ChromiumExtensionStore {
     func pinnedActions(
         for space: BrowserSpaceIdentity, page: ChromiumNativePage?
     ) -> [BrowserExtensionActionPresentation] {
-        observeChanges(of: space.profileID)
-        guard ChromiumComposition.engineHost != nil, let pages = ChromiumComposition.chromiumEngine?.pages else {
-            return []
-        }
+        let listed = pinned(in: space)
+        guard !listed.isEmpty else { return [] }
         let live = Dictionary(
             page?.extensions.map { ($0.id, $0) } ?? [],
             uniquingKeysWith: { first, _ in first })
-        return pages.request(PinnedExtensions(profileID: space.profileID)).actions
-            .map { action -> BrowserExtensionActionPresentation in
-                if let tab = live[action.id] {
-                    return BrowserExtensionActionPresentation(
-                        id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
-                        isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
-                }
-                return BrowserExtensionActionPresentation(action)
+        return listed.map { action -> BrowserExtensionActionPresentation in
+            if let tab = live[action.id] {
+                return BrowserExtensionActionPresentation(
+                    id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
+                    isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
             }
+            return BrowserExtensionActionPresentation(action)
+        }
+    }
+    /// How many actions `space` has pinned, the same on every page.
+    func pinCount(in space: BrowserSpaceIdentity) -> Int { pinned(in: space).count }
+    /// The actions `space`'s profile has pinned, with their icons, which the
+    /// engine is asked for once until the extensions change.
+    private func pinned(in space: BrowserSpaceIdentity) -> [ExtensionAction] {
+        observeChanges(of: space.profileID)
+        if let kept = pins[space.profileID] { return kept }
+        guard ChromiumComposition.engineHost != nil, let pages = ChromiumComposition.chromiumEngine?.pages else {
+            return []
+        }
+        let actions = pages.request(PinnedExtensions(profileID: space.profileID)).actions
+        // A profile the engine hasn't loaded yet lists nothing, and says so
+        // nowhere once it does.
+        if !actions.isEmpty { pins[space.profileID] = actions }
+        return actions
     }
     /// Moves the pinned action `extensionID` to just before the pinned action
     /// `beforeID`, or to the end with none, in every Space of `space`'s
