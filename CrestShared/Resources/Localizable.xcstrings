@@ -4386,6 +4386,9 @@
     "Crest couldn’t complete that. Try again." : {
 
     },
+    "Crest couldn’t confirm which program this agent is. Ask the person to restart the agent and try again." : {
+
+    },
     "Crest couldn’t copy that password." : {
       "localizations" : {
         "ar" : {
@@ -4551,9 +4554,6 @@
 
     },
     "Crest couldn’t see the page." : {
-
-    },
-    "Crest couldn’t tell which program this agent is." : {
 
     },
     "Crest couldn’t update iCloud synchronization." : {

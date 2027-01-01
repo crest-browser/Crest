@@ -6,7 +6,8 @@ struct BrowserAgentFailure: Error, Sendable {
     // MARK: - Static Variables
 
     static let notAttached = Self("The helper has not introduced the agent yet.")
-    static let unidentified = Self("Crest couldn’t tell which program this agent is.")
+    static let unidentified = Self(
+        "Crest couldn’t confirm which program this agent is. Ask the person to restart the agent and try again.")
     static let declined = Self("The person didn’t allow this agent to use Crest.")
     static let historyKept = Self("The person kept this history.")
     static let windowDeclined = Self("The person didn’t let this agent open a window.")
