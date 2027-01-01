@@ -1,5 +1,5 @@
 import { type Intent, readRejection, WireReader, WireWriter, writeIntent } from "@crest/contracts";
-import { CoreRejection } from "@crest/core-client";
+import { CoreRejection, WireBase64 } from "@crest/core-client";
 
 // #region Types
 
@@ -28,9 +28,7 @@ interface PageHost {
             readonly retry: PageMessage;
             readonly choose: PageMessage;
             readonly leave: PageMessage;
-            readonly icon: PageMessage;
-            readonly tidy: PageMessage;
-            readonly more: PageMessage;
+            readonly surface: PageMessage;
             readonly preview: PageMessage;
             readonly position: PageMessage;
             readonly check: PageMessage;
@@ -43,16 +41,11 @@ interface PageHost {
 
 /** One local document. Its owner supplies snapshots and authorizes each edit. */
 export class PageConnection {
-    // #region Static Variables
-
-    public static render: (payload: string, top: number, id: string, generation: number) => void;
-
-    // #endregion
-
     // #region Variables
 
     private readonly host = window as unknown as PageHost;
     private generation = 0;
+    public render!: (payload: string, top: number, id: string, generation: number) => void;
     protected readonly messages = this.host.webkit.messageHandlers;
 
     public get core(): this {
@@ -64,7 +57,7 @@ export class PageConnection {
     // #region Actions - Connection
 
     protected receive(update: (reader: WireReader, top: number, id: string) => void): void {
-        PageConnection.render = (payload, top, id, generation) => {
+        this.render = (payload, top, id, generation) => {
             this.generation = generation;
             const reader = this.reader(payload);
             update(reader, top, id);
@@ -84,12 +77,11 @@ export class PageConnection {
     }
 
     protected reader(payload: string): WireReader {
-        return new WireReader(Uint8Array.from(atob(payload), (byte) => byte.charCodeAt(0)));
+        return new WireReader(WireBase64.decode(payload));
     }
 
     protected encode(source: WireWriter | Uint8Array): string {
-        const bytes = source instanceof WireWriter ? source.toBytes() : source;
-        return btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ""));
+        return WireBase64.encode(source instanceof WireWriter ? source.toBytes() : source);
     }
 
     // #endregion

@@ -35,9 +35,7 @@ final class BrowserSetupHomeSession: BrowserPageSession {
     func snapshot() throws -> Data {
         guard let catalog = core.state.searchCatalog else { throw WireError.truncated }
         var writer = WireWriter()
-        DefaultBrowserDisplay(reading: system.reading, request: system.request).encode(into: &writer)
-        writer.writeString(system.message ?? "")
-        writer.writeBool(system.isWorking)
+        system.encode(into: &writer)
         catalog.default.encode(into: &writer)
         writer.writeCount(catalog.defaultChoices.count)
         for choice in catalog.defaultChoices { choice.encode(into: &writer) }
@@ -57,10 +55,8 @@ final class BrowserSetupHomeSession: BrowserPageSession {
                 throw WireError.malformed("Unavailable setup edit")
             }
             return send(intent)
-        case .check where data.isEmpty && !system.isWorking:
-            system.refreshStatus()
-        case .request where data.isEmpty && !system.isWorking:
-            system.request?.visit(with: system)
+        case .check, .request:
+            try system.respond(to: message, data: data)
         default:
             throw WireError.malformed("Unavailable setup action")
         }

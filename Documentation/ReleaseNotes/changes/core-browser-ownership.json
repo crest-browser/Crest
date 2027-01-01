@@ -289,6 +289,17 @@
       "id": "localized-shared-desktop-forms",
       "category": "improved",
       "message": "More of Settings and setup is available in Arabic, with right-to-left controls on desktop."
+    },
+    {
+      "id": "shared-desktop-general-privacy-and-updates",
+      "category": "internal",
+      "message": "Share General, Privacy, Ad Blocking, Advanced and About forms across desktop platforms.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "leaner-browser-startup-and-forms",
+      "category": "internal",
+      "message": "Reduce temporary allocations when preparing content filters and switching Settings pages."
     }
   ]
 }

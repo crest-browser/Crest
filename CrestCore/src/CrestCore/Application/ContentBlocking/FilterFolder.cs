@@ -41,10 +41,18 @@ internal sealed class FilterFolder(string? storageDirectory) {
 
     internal string? Text(string name) => Read(ListPath(name));
 
-    /// The text of the list `name` as it was downloaded, with a UTF-8 byte
-    /// order mark if it has one, which `Text` removes.
-    internal string? ExactText(string name) =>
-        root is null ? Text(name) : Encoding.UTF8.GetString(File.ReadAllBytes(ListPath(name)));
+    /// The original UTF-8 bytes, including any byte order mark. Check the
+    /// exact bytes lent to the filter, even when loading a saved engine.
+    internal byte[]? Verified(FilterInput input) {
+        byte[] bytes;
+        if (root is null) {
+            if (Text(input.Name) is not { } text) return null;
+            bytes = Encoding.UTF8.GetBytes(text);
+        } else {
+            bytes = File.ReadAllBytes(ListPath(input.Name));
+        }
+        return FilterCopies.Digest(bytes) == input.Digest ? bytes : null;
+    }
 
     internal bool HoldsText(string name) => File.Exists(ListPath(name));
 
@@ -138,7 +146,7 @@ internal sealed class FilterFolder(string? storageDirectory) {
     /// The filter an earlier compile saved for `key`, with `resources`, or
     /// null. A filter this library cannot read, such as one a previous version
     /// saved, is compiled again.
-    internal ContentFilter? Engine(string key, string? resources, bool isProtected) {
+    internal ContentFilter? Engine(string key, byte[]? resources, bool isProtected) {
         string path = EnginePath(key, isProtected);
         return root is not null && File.Exists(path) ? ContentFilter.Load(File.ReadAllBytes(path), resources) : null;
     }

@@ -86,7 +86,7 @@ internal sealed class FilterCopies {
     /// The pinned resources, when the device holds them. Read under the lock,
     /// as every member below that answers an input is.
     internal FilterInput? PinnedResources =>
-        DigestOf(ResourcesName) is { } digest && IsPinned(digest) ? new(ResourcesName, digest) : null;
+        DigestOf(ResourcesName) is { } digest && digest == resourcesDigest ? new(ResourcesName, digest) : null;
 
     /// Whether a download handed out moments ago is still to report. The
     /// link-tracking list feeds no rules, so a download of it does not count.
@@ -133,9 +133,7 @@ internal sealed class FilterCopies {
 
     internal static string Digest(string text) => Digest(Encoding.UTF8.GetBytes(text));
 
-    private static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-
-    internal bool IsPinned(string digest) => digest == resourcesDigest;
+    internal static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     #endregion
 

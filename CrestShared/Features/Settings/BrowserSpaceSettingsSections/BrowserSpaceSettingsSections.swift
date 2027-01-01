@@ -22,7 +22,6 @@ struct BrowserSpaceSettingsSections: View {
                 spaceID: space.id, systemFeatures: []
             ),
             surfaces: BrowserSettingsSurfaceViews(
-                previewSpace: nil,
                 browser: browser, space: space, dismissKeyboard: dismissKeyboard
             ),
             wrapsForm: false

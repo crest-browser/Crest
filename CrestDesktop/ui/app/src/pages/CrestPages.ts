@@ -4,7 +4,7 @@ import { Catalog } from "@crest/contracts";
 import { DesignStylesheet } from "@crest/design";
 
 import DesktopSettingsView from "./DesktopSettingsView.svelte";
-import { DocumentPage, PageConnection } from "./PageConnection";
+import { DocumentPage } from "./PageConnection";
 import SetupPageView from "./SetupPageView.svelte";
 import "../styles.css";
 import "../capsule-buttons.css";
@@ -16,7 +16,7 @@ export default class CrestPages {
     // #region Static Variables
 
     private static generation = 0;
-    private static view?: ReturnType<typeof mount>;
+    private static view: ReturnType<typeof mount>;
 
     // #endregion
 
@@ -46,7 +46,7 @@ export default class CrestPages {
                     ? mount(DesktopSettingsView, { target: document.body })
                     : mount(SetupPageView, { target: document.body, props: { page } });
         }
-        PageConnection.render(payload, top, id, generation);
+        this.view.source.render(payload, top, id, generation);
     }
 
     // #endregion

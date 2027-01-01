@@ -24,16 +24,7 @@ final class BrowserSettingsPagePresenter {
     }
 
     func send(_ intent: any Intent) {
-        #if os(macOS)
-            let before = BrowserAppPreferenceStore.shared.checksSpelling
-        #endif
         _ = try? core.send(intent)
-        #if os(macOS)
-            let preferences = BrowserAppPreferenceStore.shared
-            if before != preferences.checksSpelling {
-                preferences.recordWebKitSpellChecking()
-            }
-        #endif
     }
 
     func confirm(_ confirmed: SettingsConfirmedCommit) {

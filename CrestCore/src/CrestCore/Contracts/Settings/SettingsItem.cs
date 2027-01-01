@@ -185,7 +185,8 @@ public sealed class SettingsItem {
     // Advanced
 
     /// Starts Crest Setup over from the welcome screen.
-    public static readonly SettingsItem RerunOnboarding = new(name: "rerunOnboarding", title: "Rerun onboarding");
+    public static readonly SettingsItem RerunOnboarding = new(name: "rerunOnboarding", title: "Rerun onboarding",
+        accessibilityIdentifier: "mobile-open-setup");
 
     /// Opens Crest Setup directly on Spaces review and customization.
     public static readonly SettingsItem ReviewAndCustomizeSetup = new(name: "reviewAndCustomizeSetup",

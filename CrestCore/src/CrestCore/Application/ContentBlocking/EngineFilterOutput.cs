@@ -46,17 +46,17 @@ internal sealed class EngineFilterOutput(Lock gate, FilterCopies copies, FilterF
         base.IsWanted(key, chosen) || key == KeyOf(Copies.Subscribed(chosen));
 
     protected override (string Key, ContentFilter? Made) Make(string key, IReadOnlyList<FilterInput> inputs, string customFilters) {
-        string? resources = null;
-        if (inputs.Any(input => input.Name == FilterCopies.ResourcesName)) {
-            resources = Folder.Text(FilterCopies.ResourcesName);
-            inputs = [.. inputs.Where(input => input.Name != FilterCopies.ResourcesName)];
-            // What the folder holds must still be the pinned bytes. Without
-            // them the filter is kept under a key that does not name them, so
-            // it compiles again once they arrive.
-            if (resources is null || !Copies.IsPinned(FilterCopies.Digest(resources))) {
-                resources = null;
-                key = KeyOf(inputs);
+        byte[]? resources = null;
+        if (inputs.Count > 0 && inputs[^1].Name == FilterCopies.ResourcesName) {
+            try {
+                resources = Folder.Verified(inputs[^1]);
+            } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+                // The filter can still block without its resources.
             }
+            inputs = [.. inputs.SkipLast(1)];
+            // Without the pinned bytes the filter gets a key that does not
+            // name them, so it compiles again once they arrive.
+            if (resources is null) key = KeyOf(inputs);
         }
         if (Folder.Engine(key, resources, isProtected: false) is { } saved) return (key, saved);
         // Crest's own baseline and the catalog's lists may run the

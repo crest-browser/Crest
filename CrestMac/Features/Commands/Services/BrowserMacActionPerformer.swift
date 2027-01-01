@@ -61,6 +61,10 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Windows
 
+    func presentSetup(_ value: PresentSetup) {
+        windows?.openOnboardingWindow(BrowserOnboardingRequest(entryPoint: value.entry))
+    }
+
     /// The new window copies the one it opens from, which shows the Space.
     func openNormalWindow(_ value: OpenNormalWindow) {
         windows?.open(.normal(sourceWindowID: sourceWindowID), activation: .key)

@@ -368,20 +368,14 @@
     color: var(--settings-secondary);
 }
 
-/* A row's reset that keeps its slot beside the title whether or not it shows,
-   as CrestSettingRow's does; it adds nothing to the line's height, so showing
-   it never moves the row, and hidden it is inert. */
 .settings-row-reset-slot {
     flex: none;
+    width: 18px;
+    height: 18px;
     margin-block: -9px;
-    opacity: 0;
 }
 
-.settings-row-reset-slot.shown {
-    opacity: 1;
-}
-
-.settings-row-reset-slot.shown:disabled {
+.settings-row-reset:disabled {
     opacity: 0.45;
 }
 

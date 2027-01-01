@@ -9,11 +9,8 @@ struct BrowserSettingsDestinationRouter: View {
     let cloudSync: BrowserCloudSyncController
     let permissionCenter: BrowserSitePermissionCenter
     let contentBlockingErrorDescription: String?
-    /// What this shell can offer a reader who wants to set Crest up again.
-    let setupActions: [BrowserAdvancedSetupAction]
     /// How much of the passwords pane this shell puts on the page.
     let passwordLayout: BrowserPasswordSettingsLayout
-    var showsMacOSImportRequirement = false
     /// The Settings window's own search field, for a shell that has one.
     var passwordSearchText: Binding<String> = .constant("")
     /// What a shell that keeps the password manager elsewhere does when the pane
@@ -29,23 +26,28 @@ struct BrowserSettingsDestinationRouter: View {
     /// The Space whose engine pages the feature flags pane shows, or nil
     /// while it is locked.
     var featureFlagsSpace: SpaceModel? = nil
-    /// Opens Feature Flags from Advanced, for a shell that lists it there.
-    var openFeatureFlags: (() -> Void)? = nil
 
     @ViewBuilder
     var body: some View {
         switch destination {
-        case .general:
-            BrowserGeneralSettingsRoute(browser: browser, spaceAccess: spaceAccess)
         #if os(iOS)
-            case .tabs, .moreCustomization:
+            case .adBlocking:
+                BrowserAdBlockingSettingsPane(
+                    browser: browser,
+                    contentBlockingErrorDescription: contentBlockingErrorDescription)
+            case .about:
+                BrowserAboutSettingsPane(browser: browser)
+            case .privacy:
+                BrowserPrivacySettingsPane(
+                    browser: browser, spaceAccess: spaceAccess, permissionCenter: permissionCenter)
+            case .general, .tabs, .moreCustomization:
                 BrowserSettingsCoreDestination(destination: destination, browser: browser)
             case .search:
                 BrowserSearchSettingsPane(browser: browser)
             case .lookAndFeel:
                 BrowserLookAndFeelSettingsPane(
                     browser: browser, space: browser.shownSpace.map(BrowserSpaceAppearance.init(space:)))
-            case .links:
+            case .links, .advanced:
                 BrowserSettingsCoreDestination(
                     destination: destination, browser: browser,
                     surfaces: BrowserSettingsSurfaceViews(spaceAccess: spaceAccess)
@@ -77,22 +79,6 @@ struct BrowserSettingsDestinationRouter: View {
             )
         case .sync:
             BrowserSyncSettingsView(browser: browser, cloudSync: cloudSync)
-        case .privacy:
-            #if os(macOS)
-                // Each Space's own privacy is a page of that Space.
-                BrowserSystemPrivacySettingsPane(browser: browser, spaceAccess: spaceAccess)
-            #else
-                BrowserPrivacySettingsPane(
-                    browser: browser,
-                    spaceAccess: spaceAccess,
-                    permissionCenter: permissionCenter
-                )
-            #endif
-        case .adBlocking:
-            BrowserAdBlockingSettingsPane(
-                browser: browser,
-                contentBlockingErrorDescription: contentBlockingErrorDescription
-            )
         case .extensions:
             BrowserEngineExtensionSettingsPane(browser: browser, spaceAccess: spaceAccess)
         case .passwords:
@@ -108,16 +94,6 @@ struct BrowserSettingsDestinationRouter: View {
             )
         case .featureFlags:
             BrowserEngineRegistration.featureFlagsPane(space: featureFlagsSpace, browser: browser)
-        case .advanced:
-            BrowserAdvancedSettingsPane(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                setupActions: setupActions,
-                showsMacOSImportRequirement: showsMacOSImportRequirement,
-                openFeatureFlags: openFeatureFlags
-            )
-        case .about:
-            BrowserAboutSettingsPane(browser: browser)
         case .agents:
             #if os(macOS)
                 BrowserAgentsSettingsPane(core: browser.core)

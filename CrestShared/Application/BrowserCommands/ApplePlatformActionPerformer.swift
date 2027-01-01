@@ -226,7 +226,6 @@ extension ApplePlatformActionPerformer {
     func presentExtensions(_ value: PresentExtensions) { neverAsked(value) }
     func presentLayoutEditor(_ value: PresentLayoutEditor) { neverAsked(value) }
     func presentSamplePeek(_ value: PresentSamplePeek) { neverAsked(value) }
-    func presentSetup(_ value: PresentSetup) { neverAsked(value) }
     func promotePeekToSpace(_ value: PromotePeekToSpace) { neverAsked(value) }
     func refreshExtensionActions(_ value: RefreshExtensionActions) { neverAsked(value) }
     func savePortraitCapture(_ value: SavePortraitCapture) { neverAsked(value) }

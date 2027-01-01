@@ -13,7 +13,7 @@ internal sealed class SettingsPageContext {
     #region Variables
 
     /// The device class the page is shown on.
-    internal DevicePlatform Platform { get; }
+    internal DevicePlatform Platform => device.Platform;
     internal bool HasNativeLoginDevelopment { get; }
 
     /// The workspace the page is shown for.
@@ -96,6 +96,7 @@ internal sealed class SettingsPageContext {
     /// The choices the shown Space keeps for sites, its group's.
     internal IReadOnlyList<SitePermissionRecordState> SpacePermissions => spacePermissions;
 
+    private readonly Device device;
     private readonly SpaceState? space;
     private readonly IReadOnlyList<SpaceDownloadPreferences> downloads;
     private readonly IReadOnlyList<SitePermissionRecordState> spacePermissions;
@@ -107,14 +108,14 @@ internal sealed class SettingsPageContext {
 
     #region Constructors
 
-    private SettingsPageContext(DevicePlatform platform, Guid workspaceId, SessionState session, NativeSessionAuthority workspace,
+    private SettingsPageContext(Device device, Guid workspaceId, SessionState session, NativeSessionAuthority workspace,
         AppPreferences preferences, Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
         DeviceLayout layout, bool wearsStartingLayout,
         IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
         SearchCatalog search, FilterLists filterLists, PagePreferences pages, EngineKind? defaultEngine,
         IReadOnlyList<SpaceDownloadPreferences> downloads, SpaceState? space, IReadOnlyList<SitePermissionRecordState> spacePermissions,
         Guid? selectedSpaceId, bool hasNativeLoginDevelopment) {
-        Platform = platform;
+        this.device = device;
         HasNativeLoginDevelopment = hasNativeLoginDevelopment;
         WorkspaceId = workspaceId;
         Session = session;
@@ -165,7 +166,7 @@ internal sealed class SettingsPageContext {
             || device.PresetOffers.Presets.Any(offer => offer.IsCurrent && offer.Preset == LayoutPreset.Sidebar);
         var window = windowId is { } requestingWindow ? device.OpenWindow(requestingWindow) : null;
         var shown = window?.WorkspaceId == workspaceId ? window.ShownSpaceId : (Guid?)null;
-        return new(device.Platform, workspaceId, session, workspace, workspace.Preferences(session), owner, device.Links,
+        return new(device, workspaceId, session, workspace, workspace.Preferences(session), owner, device.Links,
             device.Appearance, device.Layout, wearsStartingLayout, engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages,
             defaultEngine, device.Downloads, space, permissions, shown, app.HasNativeLoginTestSession && workspace.Kind.KeepsFile);
     }
@@ -173,6 +174,10 @@ internal sealed class SettingsPageContext {
     #endregion
 
     #region Actions - Offering
+
+    /// BlockingSiteSettings offers one row per origin, from the first Space that turned blocking off.
+    internal bool Offers(SetSiteContentBlocking edit) =>
+        BlockingSiteSettings.Sites(device).FirstOrDefault(site => site.Origin == edit.Origin)?.SpaceId == edit.SpaceId;
 
     /// Whether this device's engines offer `capability`.
     internal bool Offers(EngineCapability capability) => capabilities.Contains(capability);

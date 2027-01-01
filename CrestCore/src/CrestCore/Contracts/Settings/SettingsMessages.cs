@@ -125,7 +125,10 @@ public sealed record SettingsDestinationControl(SettingsDestination Destination,
 /// A row that leaves Settings for a page on the web: the whole row is pressed,
 /// and an arrow at its end says it leaves, as About's community and support
 /// rows are. `Open` is what pressing it commits.
-public sealed record SettingsLinkControl(SettingsCommit Open) : SettingsControl;
+public sealed record SettingsLinkControl(SettingsCommit Open) : SettingsControl {
+    internal override SettingsCommit? Offering(SettingsPageContext context, Intent edit) =>
+        Open.Offers(edit) ? Open : null;
+}
 
 /// One option of a menu: its title, the icon drawn beside it where it has
 /// one, whether it is the one chosen now, what choosing it commits, and, for

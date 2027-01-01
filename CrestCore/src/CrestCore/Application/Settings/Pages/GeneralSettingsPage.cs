@@ -2,11 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// General settings, as the Mac's `BrowserGeneralSettingsPane` shows them:
-/// whether Crest is the default browser, how a launch starts and the Space it
-/// opens, a phone's floating sidebar, a folding phone's outer display and
-/// what it does half folded, page translation, spelling, picture in picture,
-/// the developer toolbar and quitting.
+/// Device, startup and browsing preferences supported by the platform and its engines.
 internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 

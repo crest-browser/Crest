@@ -160,7 +160,8 @@ internal abstract class FilterOutput<TMade>(Lock gate, FilterCopies copies, Filt
         }
         if (made is not null) Announce(made);
         if (again) Rebuild();
-        else ReclaimCompilationMemory();
+        // Crest's baseline on its own uses no large list buffers.
+        else if (inputs.Count > 0) ReclaimCompilationMemory();
     }
 
     /// Schedules background Gen-2 collection after filter compilation without

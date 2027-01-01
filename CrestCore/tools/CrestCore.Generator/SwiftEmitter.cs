@@ -313,21 +313,27 @@ internal static class SwiftEmitter {
             code.Append($"    static let {Local(constant.Name)}{(constant.Type is PrimitiveField ? $": {TypeName(constant.Type)}" : "")} = "
                 + $"{Literal(constant.Type, constant.Value, MemberIndent)}\n");
         if (set.Constants.Count > 0) code.Append('\n');
-        if (!set.IsOpen) code.Append("    let tag: Int\n");
+        // Views that return a different concrete type per case need the same exhaustiveness as a visitor.
+        if (set.HasVisitor) {
+            code.Append("    enum Member: Int, Sendable {\n");
+            foreach (var member in set.Members)
+                code.Append($"        case {Local(member.Name)} = {member.Tag}\n");
+            code.Append("    }\n\n    let member: Member\n    var tag: Int { member.rawValue }\n");
+        } else if (!set.IsOpen) code.Append("    let tag: Int\n");
         foreach (var property in properties)
             code.Append($"    var {property.Name}: {TypeName(property.Type)} {{ facts.{property.Name} }}\n");
         if (properties.Count > 0) code.Append("    private let facts: Facts\n");
-        string[] tag = set.IsOpen ? [] : ["tag: Int"];
+        string[] tag = set.IsOpen ? [] : [set.HasVisitor ? "member: Member" : "tag: Int"];
         var parameters = properties.Select(property => $"{property.Name}: {TypeName(property.Type)}").ToList();
         code.Append('\n').Append(Wrapped(set.IsOpen ? "    init(" : "    private init(", ")", [.. tag, .. parameters]));
         code.Append(" {\n");
-        if (!set.IsOpen) code.Append("        self.tag = tag\n");
+        if (!set.IsOpen) code.Append(set.HasVisitor ? "        self.member = member\n" : "        self.tag = tag\n");
         if (properties.Count > 0)
             code.Append(Wrapped("        facts = Facts(", ")", [.. properties.Select(property => $"{property.Label}: {property.Name}")]))
                 .Append('\n');
         code.Append("    }\n\n");
         foreach (var member in set.Members) {
-            string[] memberTag = set.IsOpen ? [] : [$"tag: {member.Tag}"];
+            string[] memberTag = set.IsOpen ? [] : [set.HasVisitor ? $"member: .{Local(member.Name)}" : $"tag: {member.Tag}"];
             code.Append(Wrapped($"    static let {Local(member.Name)} = {set.Name}(", ")", [
                 .. memberTag,
                 .. properties.Select((property, index) =>
@@ -503,10 +509,9 @@ internal static class SwiftEmitter {
         code.Append('\n').Append($"extension {set.Name} {{\n");
         code.Append("    /// Forwards this member to the matching method on `visitor`.\n");
         code.Append($"    @MainActor func visit<V: {set.Name}Visitor>(with visitor: V) -> V.Result {{\n");
-        code.Append("        switch tag {\n");
+        code.Append("        switch member {\n");
         foreach (var member in set.Members)
-            code.Append($"        case Self.{Local(member.Name)}.tag: visitor.{Local(member.Name)}()\n");
-        code.Append($"        default: preconditionFailure(\"Unknown {set.Name} tag \\(tag)\")\n");
+            code.Append($"        case .{Local(member.Name)}: visitor.{Local(member.Name)}()\n");
         code.Append("        }\n    }\n}\n");
     }
 

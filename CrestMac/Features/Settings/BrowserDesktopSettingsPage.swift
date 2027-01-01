@@ -11,7 +11,10 @@ struct BrowserDesktopSettingsPage: View {
     let peek: (() -> Void)?
     @Environment(\.browserSettingsUsesLiveSidebar) private var liveSidebar
     @State private var confirmation: SettingsConfirmedCommit?
-    @State private var showsIcon = false
+    @Environment(\.browserOpenWebsite) private var openWebsite
+    @Environment(\.browserSettingsOpenSpace) private var openSpace
+    @Environment(\.filterListUpdater) private var updater
+    @State private var sheet: SettingsSurface?
 
     // MARK: - Actions - Presentation
 
@@ -19,17 +22,19 @@ struct BrowserDesktopSettingsPage: View {
         content
             .onChange(of: destination) {
                 confirmation = nil
-                showsIcon = false
+                sheet = nil
             }
-            .sheet(isPresented: $showsIcon) {
+            .sheet(isPresented: Binding(get: { sheet != nil }, set: { if !$0 { sheet = nil } })) {
                 VStack {
-                    Form { BrowserPlatformAppIconSettingsSection() }
+                    Form { nativeSection }
                         .formStyle(.grouped)
-                    Button("Done") { showsIcon = false }
+                    Button("Done") { sheet = nil }
                         .keyboardShortcut(.defaultAction)
                         .padding(.bottom, CrestSpacing.large)
                 }
-                .frame(width: BrowserSettingsLayout.minimumPageWidth, height: 500)
+                .frame(
+                    width: sheet == .appIcon
+                        ? BrowserSettingsLayout.minimumPageWidth : BrowserSettingsLayout.formColumnWidth, height: 500)
             }
             .confirmationDialog(
                 confirmation?.title ?? "",
@@ -77,11 +82,24 @@ struct BrowserDesktopSettingsPage: View {
         }
     }
 
+    @ViewBuilder
+    private var nativeSection: some View {
+        switch sheet {
+        case .appIcon: BrowserPlatformAppIconSettingsSection()
+        case .translationLanguages: BrowserTranslationLanguagesSettingsSection()
+        case .dataPortability: BrowserDataPortabilitySection(browser: browser, spaceAccess: spaceAccess)
+        case .softwareUpdates: BrowserSoftwareUpdateSettingsSection()
+        case .systemPermissions: BrowserSystemPermissionSettingsSection(browser: browser, spaceAccess: spaceAccess)
+        default: EmptyView()
+        }
+    }
+
     private var page: some View {
         BrowserInternalPage(
             page: BrowserSettingsPageSession(
-                browser: browser, destination: destination, icon: { showsIcon = true },
-                more: { select(.moreCustomization) }, peek: peek, confirm: { confirmation = $0 }),
+                browser: browser, destination: destination, tab: tab, select: select, present: { sheet = $0 },
+                openSpace: openSpace, openWebsite: openWebsite, updater: updater, peek: peek,
+                confirm: { confirmation = $0 }),
             scroll: tab?.scroll(for: destination), preparation: tab?.preparation
         )
         .accessibilityIdentifier(destination.formAccessibilityIdentifier)

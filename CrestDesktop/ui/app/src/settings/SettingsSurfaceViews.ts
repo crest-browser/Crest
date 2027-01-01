@@ -1,22 +1,23 @@
 import {
-    FilterListGroup,
+    Catalog,
     SettingsSurface,
     type SettingsSurfaceVisitor,
     type SpaceState,
+    TextFormat,
     visitSettingsSurface,
 } from "@crest/contracts";
 
+import { CoreAnswer } from "../core/CoreAnswer.svelte";
+import { FilterListUpdater } from "../FilterListUpdater";
 import type { Session } from "../Session";
+import AppIcon from "../shell/AppIcon.svelte";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ReleasePages } from "../updates/ReleasePages";
 import { AppearanceAccent } from "./AppearanceAccent";
 import AppearanceAccentSurface from "./AppearanceAccentSurface.svelte";
 import AppIdentitySurface from "./AppIdentitySurface.svelte";
-import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
 import ClearBrowsingDataSurface from "./ClearBrowsingDataSurface.svelte";
-import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
-import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
 import DataPortabilitySurface from "./DataPortabilitySurface.svelte";
 import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
@@ -24,9 +25,7 @@ import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
 import DownloadLocationSurface from "./DownloadLocationSurface.svelte";
 import EngineFeatureFlagsSurface from "./EngineFeatureFlagsSurface.svelte";
 import ExtensionsTab from "./ExtensionsTab.svelte";
-import FilterListGroupSurface from "./FilterListGroupSurface.svelte";
 import { FilterListsModel } from "./FilterListsModel";
-import FilterListUpdatesSurface from "./FilterListUpdatesSurface.svelte";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
 import { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
 import LookAndFeelPreviewSurface from "./LookAndFeelPreviewSurface.svelte";
@@ -70,6 +69,17 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private searchProviderList?: SearchProviderList;
     private lookAndFeel?: LookAndFeelPreview;
     private releasePages?: ReleasePages;
+
+    private get filters(): FilterListsModel {
+        return (this.filterLists ??= new FilterListsModel({
+            core: this.session.core,
+            filterLists: this.session.filterLists,
+            listID: () => crypto.randomUUID(),
+            checkList: (question) => this.session.core.query(question),
+            sites: (question) => new CoreAnswer(this.session, question),
+            checkUpdates: () => FilterListUpdater.current?.check(),
+        }));
+    }
 
     // #endregion
 
@@ -125,7 +135,10 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public appIdentity(): SettingsControlView {
-        return SettingsControlView.row(AppIdentitySurface, { version: this.session.buildVersion });
+        return SettingsControlView.row(AppIdentitySurface, {
+            version: TextFormat.shared.format(Catalog.text("Version %@"), [this.session.buildVersion]),
+            Icon: AppIcon,
+        });
     }
 
     public softwareUpdates(): SettingsControlView {
@@ -137,8 +150,10 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public releaseNotes(): SettingsControlView {
+        const releases = (this.releasePages ??= new ReleasePages(this.session));
         return SettingsControlView.row(ReleaseNotesSurface, {
-            releasePages: (this.releasePages ??= new ReleasePages(this.session)),
+            version: this.session.buildVersion,
+            openCurrent: () => void releases.openCurrent(),
         });
     }
 
@@ -166,40 +181,31 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public adsAndTrackersFilterLists(): SettingsControlView {
-        return SettingsControlView.row(FilterListGroupSurface, {
-            lists: (this.filterLists ??= new FilterListsModel(this.session)),
-            group: FilterListGroup.ads,
-        });
+        return this.filters.view(SettingsSurface.adsAndTrackersFilterLists);
     }
 
     public regionalFilterLists(): SettingsControlView {
-        return SettingsControlView.row(FilterListGroupSurface, {
-            lists: (this.filterLists ??= new FilterListsModel(this.session)),
-            group: FilterListGroup.regional,
-        });
+        return this.filters.view(SettingsSurface.regionalFilterLists);
     }
 
     public annoyancesFilterLists(): SettingsControlView {
-        return SettingsControlView.row(FilterListGroupSurface, {
-            lists: (this.filterLists ??= new FilterListsModel(this.session)),
-            group: FilterListGroup.annoyances,
-        });
+        return this.filters.view(SettingsSurface.annoyancesFilterLists);
     }
 
     public filterListUpdates(): SettingsControlView {
-        return SettingsControlView.row(FilterListUpdatesSurface, { session: this.session });
+        return this.filters.view(SettingsSurface.filterListUpdates);
     }
 
     public customFilterLists(): SettingsControlView {
-        return SettingsControlView.row(CustomFilterListsSurface, { session: this.session });
+        return this.filters.view(SettingsSurface.customFilterLists);
     }
 
     public customFilters(): SettingsControlView {
-        return SettingsControlView.row(CustomFiltersSurface, { session: this.session });
+        return this.filters.view(SettingsSurface.customFilters);
     }
 
     public blockingSites(): SettingsControlView {
-        return SettingsControlView.row(BlockingSitesSurface, { session: this.session });
+        return this.filters.view(SettingsSurface.blockingSites);
     }
 
     public shortcuts(): SettingsControlView {

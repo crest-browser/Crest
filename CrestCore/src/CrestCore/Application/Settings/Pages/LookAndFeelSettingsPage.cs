@@ -2,15 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Appearance settings, as the desktop form shows
-/// them: the preview where Settings has no live sidebar beside it, where the
-/// address bar sits and how the Space switcher shows Spaces, then the choices
-/// that change how Crest reads and behaves in each group, the app icon, the
-/// way to More Customization, which holds the fine tuning, and Reset All.
-/// Every group puts its rows back with one Reset, as the Mac's
-/// `CrestSettingsGroup` does, and every row with a default resets on its own.
-/// The rows of both pages are made by the helpers here, so a row reads and
-/// resets the same wherever it stands.
+/// Appearance and More Customization share row definitions so each setting resets the same way in either form.
 internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 

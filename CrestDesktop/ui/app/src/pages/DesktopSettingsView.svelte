@@ -3,16 +3,31 @@
     import ContextMenuLayer from "../shell/ContextMenu/ContextMenuLayer.svelte";
     import { DesktopSettingsPage } from "./DesktopSettingsPage.svelte";
 
-    const page = new DesktopSettingsPage();
+    export const source = new DesktopSettingsPage();
 </script>
 
+<svelte:document onscrollend={() => source.remember()} />
+
 <div class="settings">
-    <main class="settings-page">
-        <div class="settings-scroll" bind:this={page.scroll} onscrollend={() => page.remember()}>
-            <div class="settings-column">
-                <SettingsForm {page} />
-            </div>
-        </div>
+    <main class="settings-column">
+        <SettingsForm page={source} />
     </main>
 </div>
-<ContextMenuLayer layer={page.menus} />
+<ContextMenuLayer layer={source.menus} />
+
+<style>
+    /* This document has one form. Use WebKit's viewport instead of a second tiled scrolling layer. */
+    :global(html:has(body > .settings)) {
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+
+    :global(body:has(> .settings)) {
+        overflow: visible;
+    }
+
+    .settings {
+        position: relative;
+        min-height: 100%;
+    }
+</style>

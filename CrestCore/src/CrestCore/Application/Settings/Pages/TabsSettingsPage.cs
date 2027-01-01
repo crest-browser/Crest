@@ -2,9 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Tabs settings, as the Mac's `BrowserTabsSettingsPane` shows them: how new
-/// tabs open, what closing a pinned or saved tab does, Split View focus,
-/// switching between recent tabs, Tidy, and the sidebar's widgets.
+/// Tab behavior, focus, switching and sidebar widgets.
 internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 

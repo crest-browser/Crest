@@ -31,7 +31,7 @@
     aria-label={label}
     onclick={onClick}
     {@attach ChromeButtonPress.filled}
-    {@attach CommandTooltip.of(() => ({ title }))}
+    {@attach title ? CommandTooltip.of(() => ({ title })) : undefined}
 >
     {@render children?.()}
 </button>

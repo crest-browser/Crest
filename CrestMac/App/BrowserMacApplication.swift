@@ -331,7 +331,11 @@ final class BrowserMacApplication {
                 spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry, shortcuts: shortcuts,
                 spaceSettingsPresentation: presentation,
                 usesLiveSidebar: !browser.isTemporaryWorkspace,
-                tabState: runtime.model(BrowserSettingsTabState.self) { BrowserSettingsTabState() },
+                tabState: runtime.model(BrowserSettingsTabState.self) {
+                    let state = BrowserSettingsTabState()
+                    state.preparation.start()
+                    return state
+                },
                 tabAssignment: runtime.assignment
             )
         }

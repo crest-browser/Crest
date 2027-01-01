@@ -3,14 +3,7 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// A Space's Browsing tab, as the Mac's `BrowserSettingsSpacePage` lays it
-/// out: what the Space searches with and whether it suggests searches, each
-/// following the device's default until the Space chooses its own, when it
-/// archives tabs nobody uses and the way to archive them now
-/// (`BrowserSpaceBrowsingSection`); the way into Autofill; whether its
-/// group's Spaces show their own pinned tabs (`BrowserSpaceGroupPinnedTabsSection`);
-/// and where its downloads go (`BrowserSpaceDownloadsSection`). Autofill and
-/// downloads are only on a page of the Space's own.
+/// Search and suggestions inherit device defaults until overridden. Autofill and downloads require a dedicated Space page.
 internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 

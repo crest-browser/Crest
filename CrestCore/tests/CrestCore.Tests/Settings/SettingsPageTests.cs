@@ -29,6 +29,12 @@ public sealed class SettingsPageTests {
         var answer = olderSystem.Query(new SettingsPageContent(SettingsDestination.General, olderSystem.Workspace, SystemFeatures: []));
         Assert.Equal([SettingsItem.OffersTranslation], Section(answer, SettingsSection.Translation).Rows.Select(row => row.Item));
         Assert.DoesNotContain(answer.Sections, section => section.Section == SettingsSection.TranslationLanguages);
+
+        var edit = new SettingsPageEdit(SettingsDestination.General, olderSystem.Workspace, Guid.Empty,
+            new SetAppPreferenceSwitch(olderSystem.Workspace, AppPreferenceSwitch.AutomaticallyTranslates, IsOn: false));
+        Assert.Null(olderSystem.Query(edit).Change);
+        var supported = edit with { SystemFeatures = [OperatingSystemFeature.AutomaticTranslation] };
+        Assert.IsType<SettingsImmediateCommit>(olderSystem.Query(supported).Change);
     }
 
     #endregion
@@ -40,6 +46,14 @@ public sealed class SettingsPageTests {
         using var device = SettingsDevice(DevicePlatform.Desktop);
         SettingsCommit? On(SettingsDestination page, Intent edit) =>
             device.Query(new SettingsPageEdit(page, device.Workspace, Guid.Empty, edit)).Change;
+
+        var feedback = new OpenSupportLink(SupportLink.Feedback);
+        Assert.IsType<SettingsImmediateCommit>(On(SettingsDestination.About, feedback));
+        Assert.Null(On(SettingsDestination.General, feedback));
+        var setup = new OpenSetup(SetupEntry.Rerun);
+        Assert.IsType<SettingsImmediateCommit>(On(SettingsDestination.Advanced, setup));
+        Assert.Null(On(SettingsDestination.General, setup));
+        Assert.Null(On(SettingsDestination.Advanced, new OpenSetup(SetupEntry.FirstRun)));
 
         var accent = new SetAppearanceAccent(null);
         Assert.IsType<SettingsImmediateCommit>(On(SettingsDestination.LookAndFeel, accent));

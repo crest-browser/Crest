@@ -1,20 +1,23 @@
 import SwiftUI
 
-/// What macOS lets Crest reach, and the way into each Space's own privacy.
-struct BrowserSystemPrivacySettingsPane: View {
-    @Environment(\.browserSettingsOpenSpace) private var openSpace
-    let browser: BrowserStore
-    let spaceAccess: BrowserSpaceAccessController
+extension SettingsPageContentAnswer {
+    // MARK: - Actions - Space Links
 
-    var body: some View {
-        BrowserSettingsCoreDestination(
-            destination: .privacy, browser: browser,
-            surfaces: BrowserSettingsSurfaceViews(
-                systemPermissionsView: BrowserSystemPermissionSettingsSection(
-                    browser: browser, spaceAccess: spaceAccess)
-            ),
-            openSpace: openSpace.map { route in { spaceID, tab in route(spaceID, tab: tab) } }
-        )
+    /// A document may choose a Space, but only the current core answer can supply the destination tab.
+    func spaceLink(in data: Data) throws -> SettingsSpaceLink {
+        var reader = WireReader(Array(data))
+        let id = try reader.readUUID()
+        try reader.finish()
+        for section in sections {
+            for row in section.rows where row.isEnabled {
+                if case .settingsSpaceLinksControl(let choices) = row.control,
+                    let link = choices.links.first(where: { $0.spaceID == id })
+                {
+                    return link
+                }
+            }
+        }
+        throw WireError.malformed("Unavailable Space link")
     }
 }
 

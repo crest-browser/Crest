@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace CrestCore.Application;
 
 /// The scriptlets that may run in pages the desktop protects: only the
@@ -20,9 +22,9 @@ internal sealed class ProtectedScriptletOutput(Lock gate, FilterCopies copies, F
             ? [.. catalog, resources] : null;
 
     protected override (string Key, ContentFilter? Made) Make(string key, IReadOnlyList<FilterInput> inputs, string customFilters) {
-        if (Verified(inputs[^1]) is not { } resources) return (key, null);
+        if (Folder.Verified(inputs[^1]) is not { } resources) return (key, null);
         if (Folder.Engine(key, resources, isProtected: true) is { } saved) return (key, saved);
-        List<string> catalog = [.. inputs.SkipLast(1).Select(Verified).OfType<string>().Select(Resolved)];
+        List<string> catalog = [.. inputs.SkipLast(1).Select(Folder.Verified).OfType<byte[]>().Select(Encoding.UTF8.GetString).Select(Resolved)];
         if (catalog.Count == 0) return (key, null);
         var made = ContentFilter.Compile(catalog, [], resources);
         try {
@@ -32,10 +34,6 @@ internal sealed class ProtectedScriptletOutput(Lock gate, FilterCopies copies, F
         }
         return (key, made);
     }
-
-    /// The text of `input`, or null for a file left ahead of its saved state.
-    private string? Verified(FilterInput input) =>
-        Folder.ExactText(input.Name) is { } text && FilterCopies.Digest(text) == input.Digest ? text : null;
 
     #endregion
 

@@ -107,9 +107,7 @@ extension BrowserSettingsControlView {
 
     @ViewBuilder
     func settingsActionControl(_ value: SettingsActionControl) -> some View {
-        if let label = surfaces.actionLabel?(row.item, value.title) {
-            label
-        } else if row.item == .archiveCurrentTabsNow,
+        if row.item == .archiveCurrentTabsNow,
             let browser = surfaces.browser, browser.isTemporaryWorkspace, let space = surfaces.space
         {
             Button(value.title) { browser.cleanupCurrentTabs(in: space.id) }

@@ -84,7 +84,9 @@ struct BrowserSettingsSidebar: View {
                 )
                 .accessibilityIdentifier("settings-\(destination.name)")
                 .onHover { over in
-                    if destination.usesDesktopForm, case .destination(let current) = picked, !current.usesDesktopForm {
+                    if destination.usesDesktopFormOnMac, case .destination(let current) = picked,
+                        !current.usesDesktopFormOnMac
+                    {
                         tabState.preparation.hover(over)
                     }
                 }

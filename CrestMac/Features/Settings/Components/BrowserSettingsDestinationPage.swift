@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct BrowserSettingsDestinationPage: View {
-    @Environment(\.browserMacWindows) private var windows
-
     let destination: BrowserSettingsDestination
     var tabAssignment: BrowserTabRuntimeAssignment? = nil
     let browser: BrowserStore
@@ -19,10 +17,19 @@ struct BrowserSettingsDestinationPage: View {
 
     var body: some View {
         BrowserSettingsPage(destination: destination, back: back) {
-            if destination.usesDesktopForm {
-                BrowserDesktopSettingsPage(
-                    browser: browser, destination: destination, spaceAccess: spaceAccess,
-                    select: select, peek: testPeek)
+            if destination.usesDesktopFormOnMac {
+                VStack(spacing: 0) {
+                    if destination == .adBlocking, browser.core.state.filterLists.level.blocksContent,
+                        let error = pages.contentBlockingErrorDescription
+                    {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(CrestColor.warning)
+                    }
+                    BrowserDesktopSettingsPage(
+                        browser: browser, destination: destination, spaceAccess: spaceAccess,
+                        select: select, peek: testPeek)
+                }
             } else {
                 nativePage
             }
@@ -39,15 +46,13 @@ struct BrowserSettingsDestinationPage: View {
             permissionCenter: pages.permissionCenter,
             contentBlockingErrorDescription:
                 pages.contentBlockingErrorDescription,
-            setupActions: setupActions,
             passwordLayout: .macOSPage,
             passwordSearchText: $passwordSearchText,
-            importFromAnotherBrowser: { presentSetup(.importBrowser) },
+            importFromAnotherBrowser: { _ = try? browser.core.send(OpenSetup(entry: .importBrowser)) },
             shortcuts: shortcuts,
             requestedSpaceID: requestedSpaceID,
             requestRevision: acceptsExternalRoute ? spaceSettingsPresentation.revision : 0,
-            featureFlagsSpace: featureFlagsSpace,
-            openFeatureFlags: openFeatureFlags
+            featureFlagsSpace: featureFlagsSpace
         )
     }
 
@@ -56,12 +61,6 @@ struct BrowserSettingsDestinationPage: View {
         destination.parent.map { parent in
             BrowserSettingsPageBack(title: parent.title) { select(parent) }
         }
-    }
-
-    private var openFeatureFlags: (() -> Void)? {
-        guard destination == .advanced, BrowserSettingsDestination.featureFlags.isProvided(in: browser.core.state)
-        else { return nil }
-        return { select(.featureFlags) }
     }
 
     /// Opens a sample Peek over this Settings tab, so a person can try the
@@ -95,44 +94,5 @@ struct BrowserSettingsDestinationPage: View {
             !spaceAccess.isLocked(space)
         else { return nil }
         return space
-    }
-
-    private var setupActions: [BrowserAdvancedSetupAction] {
-        [
-            .init(
-                id: "rerun-onboarding",
-                title: "Rerun onboarding",
-                symbol: "arrow.counterclockwise",
-                help: "Restart setup from the welcome screen"
-            ) {
-                presentSetup(.rerun)
-            },
-            .init(
-                id: "manual-setup",
-                title: "Review & Customize Setup…",
-                symbol: "sparkles",
-                help: "Customize current Spaces or add new Spaces"
-            ) {
-                presentSetup(.manualSetup)
-            },
-            .init(
-                id: "import-browser",
-                title: "Import from Another Browser…",
-                symbol: "arrow.down.app",
-                help: "Review another browser and merge selected tabs into your current Spaces"
-            ) {
-                presentSetup(.importBrowser)
-            },
-        ]
-    }
-
-    private func presentSetup(_ request: BrowserOnboardingRequest) {
-        windows?.openOnboardingWindow(request)
-    }
-}
-
-extension SettingsDestination {
-    var usesDesktopForm: Bool {
-        [.lookAndFeel, .moreCustomization, .tabs, .links, .search].contains(self)
     }
 }

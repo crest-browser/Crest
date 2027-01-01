@@ -85,7 +85,7 @@ public sealed class SettingsDestination {
         color: DesignBrandPalette.Butter,
         placement: SettingsSidebarPlacement.Leading,
         supportedOn: platform => platform.SupportsShortcutCustomization,
-        page: new ShortcutsSettingsPage());
+        page: new ShortcutsSettingsPage(), nativeMacEditor: true);
 
     public static readonly SettingsDestination Spaces = new(
         name: "spaces",
@@ -180,7 +180,7 @@ public sealed class SettingsDestination {
         parent: Advanced,
         requiredCapability: EngineCapability.FeatureFlags,
         supportedOn: platform => platform.SupportsFeatureFlags,
-        page: new FeatureFlagsSettingsPage());
+        page: new FeatureFlagsSettingsPage(), nativeMacEditor: true);
 
     public static readonly SettingsDestination About = new(
         name: "about",
@@ -267,6 +267,9 @@ public sealed class SettingsDestination {
     /// Whether to prepare a core page before presenting this selection.
     public bool DescribesPage => page is not null;
 
+    /// The Mac presents a described page in the shared desktop form unless a native editor owns the page.
+    public bool UsesDesktopFormOnMac { get; }
+
     #endregion
 
     #region Constructors
@@ -275,7 +278,7 @@ public sealed class SettingsDestination {
         DesignBrandPalette color, SettingsSidebarPlacement placement, string? navigationTitle = null,
         SettingsDestination? parent = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null,
-        bool supportsNativeLoginDevelopment = false) {
+        bool supportsNativeLoginDevelopment = false, bool nativeMacEditor = false) {
         Name = name;
         Title = title;
         NavigationTitle = navigationTitle ?? title;
@@ -289,6 +292,7 @@ public sealed class SettingsDestination {
         this.supportedOn = supportedOn ?? (_ => true);
         this.supportsNativeLoginDevelopment = supportsNativeLoginDevelopment;
         this.page = page;
+        UsesDesktopFormOnMac = page is not null && !nativeMacEditor;
     }
 
     #endregion

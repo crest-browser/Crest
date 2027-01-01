@@ -2,9 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Links settings, as the Mac's `BrowserLinkSettingsPane` shows them: where a
-/// link from another app opens, how long a Quick Window lives, how Peek opens
-/// and looks, and the routes that send links to a Space.
+/// How external links, Quick Windows, Peek and Space routes open.
 internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 

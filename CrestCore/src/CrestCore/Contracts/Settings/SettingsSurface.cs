@@ -22,7 +22,7 @@ public sealed class SettingsSurface {
     /// The languages the system has downloaded, each with the language it
     /// translates into without being asked, and the system's way to download
     /// more.
-    public static readonly SettingsSurface TranslationLanguages = new(name: "translationLanguages");
+    public static readonly SettingsSurface TranslationLanguages = new(name: "translationLanguages", opensMacSheet: true);
 
     /// A picture-in-picture window as this device's appearance draws one.
     public static readonly SettingsSurface PictureInPicturePreview = new(name: "pictureInPicturePreview");
@@ -43,7 +43,7 @@ public sealed class SettingsSurface {
 
     /// Software update checks, channel and status on About, where the platform
     /// updates itself.
-    public static readonly SettingsSurface SoftwareUpdates = new(name: "softwareUpdates");
+    public static readonly SettingsSurface SoftwareUpdates = new(name: "softwareUpdates", opensMacSheet: true);
 
     /// The link to this build's release notes on Crest's site, carrying the
     /// running version and release channel.
@@ -51,7 +51,7 @@ public sealed class SettingsSurface {
 
     /// Importing and exporting browser data and bookmarks on Advanced, with
     /// the platform's file panels and locked-Space gates.
-    public static readonly SettingsSurface DataPortability = new(name: "dataPortability");
+    public static readonly SettingsSurface DataPortability = new(name: "dataPortability", opensMacSheet: true);
 
     /// The kinds of result the palette shows as sections, in the person's
     /// order, each moved, shown or not, and given how many rows it shows.
@@ -66,25 +66,29 @@ public sealed class SettingsSurface {
             or ChooseDefaultSearch or ChoosePrivateSearch);
 
     /// Built-in Ads and Trackers filter lists, each with its own switch and failure note.
-    public static readonly SettingsSurface AdsAndTrackersFilterLists = new(name: "adsAndTrackersFilterLists");
+    public static readonly SettingsSurface AdsAndTrackersFilterLists = Lists("adsAndTrackersFilterLists", FilterListGroup.Ads);
 
     /// Built-in Regional filter lists, each with its own switch and failure note.
-    public static readonly SettingsSurface RegionalFilterLists = new(name: "regionalFilterLists");
+    public static readonly SettingsSurface RegionalFilterLists = Lists("regionalFilterLists", FilterListGroup.Regional);
 
     /// Built-in Annoyances filter lists, each with its own switch and failure note.
-    public static readonly SettingsSurface AnnoyancesFilterLists = new(name: "annoyancesFilterLists");
+    public static readonly SettingsSurface AnnoyancesFilterLists = Lists("annoyancesFilterLists", FilterListGroup.Annoyances);
 
     /// When the filter lists were last updated, with the Update Now button.
-    public static readonly SettingsSurface FilterListUpdates = new(name: "filterListUpdates");
+    public static readonly SettingsSurface FilterListUpdates = new(name: "filterListUpdates", permits: (_, edit) => edit is RefreshFilterLists);
 
     /// The filter lists the person subscribes to by address, with the field that adds another.
-    public static readonly SettingsSurface CustomFilterLists = new(name: "customFilterLists");
+    public static readonly SettingsSurface CustomFilterLists = new(name: "customFilterLists", permits: (context, edit) =>
+        edit is AddCustomFilterList add && add.Id != Guid.Empty && !context.FilterLists.CustomLists.Any(state => state.List.Id == add.Id)
+        || edit is SetCustomFilterList toggle && context.FilterLists.CustomLists.Any(state => state.List.Id == toggle.Id)
+        || edit is RemoveCustomFilterList remove && context.FilterLists.CustomLists.Any(state => state.List.Id == remove.Id));
 
     /// The person's own filter rules editor, with Revert and Save.
-    public static readonly SettingsSurface CustomFilters = new(name: "customFilters");
+    public static readonly SettingsSurface CustomFilters = new(name: "customFilters", permits: (_, edit) => edit is SetCustomFilters);
 
     /// The sites where Crest blocks nothing, with search over long lists and a button to turn blocking back on.
-    public static readonly SettingsSurface BlockingSites = new(name: "blockingSites");
+    public static readonly SettingsSurface BlockingSites = new(name: "blockingSites", permits: (context, edit) =>
+        edit is SetSiteContentBlocking { Blocks: true } enable && context.Offers(enable));
 
     /// The keyboard shortcuts editor: search, Reset All, and grouped key recorders.
     public static readonly SettingsSurface Shortcuts = new(name: "shortcuts");
@@ -116,7 +120,7 @@ public sealed class SettingsSurface {
 
     /// The app's icons to choose from, Crest's and the houses', as the system
     /// draws them.
-    public static readonly SettingsSurface AppIcon = new(name: "appIcon");
+    public static readonly SettingsSurface AppIcon = new(name: "appIcon", opensMacSheet: true);
 
     /// Where a Space's downloads land, the platform's folder panel that
     /// chooses another, the way back to the platform's own folder, and why
@@ -130,7 +134,7 @@ public sealed class SettingsSurface {
 
     /// What the operating system lets Crest reach, each with the way to ask
     /// for it or open the system's settings.
-    public static readonly SettingsSurface SystemPermissions = new(name: "systemPermissions");
+    public static readonly SettingsSurface SystemPermissions = new(name: "systemPermissions", opensMacSheet: true);
 
     /// A Space picked on the page and its privacy, where Spaces have no pages
     /// of their own in Settings.
@@ -168,18 +172,30 @@ public sealed class SettingsSurface {
     private readonly Func<SettingsPageContext, Intent, bool>? permits;
     public string Name { get; }
 
+    /// The Mac opens the system controls in a sheet from the shared form.
+    public bool OpensMacSheet { get; }
+
+    /// The built-in lists this surface shows and lets the person change.
+    public FilterListGroup? ListGroup { get; }
+
     #endregion
 
     #region Constructors
 
-    private SettingsSurface(string name, Func<SettingsPageContext, Intent, bool>? permits = null) {
+    private SettingsSurface(string name, Func<SettingsPageContext, Intent, bool>? permits = null, bool opensMacSheet = false,
+        FilterListGroup? listGroup = null) {
         this.permits = permits;
         Name = name;
+        OpensMacSheet = opensMacSheet;
+        ListGroup = listGroup;
     }
 
     #endregion
 
     #region Actions - Lookup
+
+    private static SettingsSurface Lists(string name, FilterListGroup group) => new(name, listGroup: group, permits: (context, edit) =>
+        edit is SetFilterList choice && choice.List.Group == group && context.FilterLists.Lists.Any(state => state.List == choice.List));
 
     internal SettingsCommit? Offering(SettingsPageContext context, Intent edit) {
         if (this == SearchProviders && edit is ResetSearchProviders)

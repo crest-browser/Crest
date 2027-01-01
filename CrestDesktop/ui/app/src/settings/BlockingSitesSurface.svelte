@@ -4,13 +4,13 @@
     import type { SettingsRow } from "@crest/contracts";
 
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
-    import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { BlockingSitesModel } from "./BlockingSitesModel.svelte";
     import { Row } from "./controls";
+    import type { FilterSettingsSource } from "./FilterListsModel";
 
     /** Sites where Crest blocks nothing (`SettingsSurface.blockingSites`), as the Mac's BrowserBlockingSitesSettingsSection. */
-    let { row, session }: { row: SettingsRow; session: Session } = $props();
+    let { row, session }: { row: SettingsRow; session: FilterSettingsSource } = $props();
 
     const sites = new BlockingSitesModel(untrack(() => session));
 </script>

@@ -1,14 +1,13 @@
 import { type BlockingSiteRow, BlockingSiteSettings, SettingsLabel, TextFormat } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import { CoreAnswer } from "../core/CoreAnswer.svelte";
-import type { Session } from "../Session";
+import type { FilterSettingsSource } from "./FilterListsModel";
 
 export class BlockingSitesModel {
     // #region Variables
 
-    private readonly session: Session;
-    private readonly sites: CoreAnswer<BlockingSiteSettings>;
+    private readonly session: FilterSettingsSource;
+    private readonly sites: ReturnType<FilterSettingsSource["sites"]>;
     public readonly searchPlaceholder = SettingsLabel.searchSites.text;
     public query = $state("");
 
@@ -30,9 +29,9 @@ export class BlockingSitesModel {
 
     // #region Constructors
 
-    public constructor(session: Session) {
+    public constructor(session: FilterSettingsSource) {
         this.session = session;
-        this.sites = new CoreAnswer(session, () => BlockingSiteSettings({ search: this.query }));
+        this.sites = session.sites(() => BlockingSiteSettings({ search: this.query }));
     }
 
     // #endregion

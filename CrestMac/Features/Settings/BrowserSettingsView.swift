@@ -131,7 +131,7 @@ struct BrowserSettingsView: View {
 
     private var pageIdentity: BrowserSettingsSidebarItem? {
         let selection = tabState.navigation.selection
-        if case .destination(let destination) = selection, destination.usesDesktopForm { return nil }
+        if case .destination(let destination) = selection, destination.usesDesktopFormOnMac { return nil }
         return selection
     }
 

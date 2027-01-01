@@ -20,28 +20,14 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
 
     var body: some View {
         Section {
-            // The Mac keeps the status and its action on one line; a phone's
-            // row is too narrow, so the action takes a row of its own there.
-            #if os(macOS)
-                LabeledContent {
-                    HStack(spacing: CrestSpacing.small) {
-                        status
-                        actions
-                        checkAgainButton
-                    }
-                } label: {
-                    Text(DefaultBrowserLabel.defaultBrowser.text)
-                }
-            #else
-                HStack(spacing: CrestSpacing.small) {
-                    Text(DefaultBrowserLabel.defaultBrowser.text)
-                    Spacer(minLength: CrestSpacing.small)
-                    status
-                    checkAgainButton
-                }
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                actions
-            #endif
+            HStack(spacing: CrestSpacing.small) {
+                Text(DefaultBrowserLabel.defaultBrowser.text)
+                Spacer(minLength: CrestSpacing.small)
+                status
+                checkAgainButton
+            }
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            actions
         } header: {
             header
         } footer: {

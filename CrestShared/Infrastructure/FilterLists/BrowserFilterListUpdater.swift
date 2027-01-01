@@ -157,7 +157,17 @@ final class BrowserFilterListUpdater {
     // MARK: - Variables
 
     private let core: CrestCore
-    private let session: URLSession
+    /// A launch with current copies needs no network session.
+    private lazy var session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = Self.requestTimeout
+        return URLSession(configuration: configuration)
+    }()
     private var schedule: Task<Void, Never>?
     private var isChecking = false
     /// Whether a check came in while one ran.
@@ -167,14 +177,6 @@ final class BrowserFilterListUpdater {
 
     init(core: CrestCore) {
         self.core = core
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieAcceptPolicy = .never
-        configuration.httpShouldSetCookies = false
-        configuration.urlCredentialStorage = nil
-        configuration.urlCache = nil
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = Self.requestTimeout
-        session = URLSession(configuration: configuration)
     }
 
     // MARK: - Actions - Scheduling

@@ -123,7 +123,7 @@ struct SpaceSidebarBrowsingContent: View {
     private func part(_ piece: LayoutPiece, _ listContext: BrowserSidebarListContext, hasPinnedTabs: Bool)
         -> some View
     {
-        switch BrowserLayoutRole(piece.kind.role) {
+        switch piece.kind.role.member {
         case .pinnedTiles:
             // The pins stand in the sidebar's rows, as many as the piece's
             // rows hold, or every pin while it grows; the layout editor

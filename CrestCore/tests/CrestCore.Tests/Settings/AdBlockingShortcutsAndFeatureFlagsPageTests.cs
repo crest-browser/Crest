@@ -17,6 +17,38 @@ public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
     #region Actions - Ad Blocking
 
     [Fact]
+    public void RenderedBlockingEditsNeedTheLiveRowAndCanOnlyRestoreAnOfferedSite() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        SettingsCommit? Edit(Intent edit) =>
+            device.Query(new SettingsPageEdit(SettingsDestination.AdBlocking, device.Workspace, Guid.Empty, edit)).Change;
+
+        var spaces = device.Session(device.Workspace).Current.Spaces;
+        var off = new SetSiteContentBlocking(spaces[0].Id, new SiteOrigin("https", "example.com", 443), Blocks: false);
+        Assert.Null(Edit(off));
+        device.Send(off);
+        var enable = Assert.Single(device.Query(new BlockingSiteSettings("")).Matches).TurnOn;
+        Assert.Null(Edit(enable with { SpaceId = spaces[1].Id }));
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Edit(enable)).Intent);
+        Assert.Null(Edit(enable));
+
+        var subscription = new AddCustomFilterList(Guid.NewGuid(), "https://example.com/list.txt");
+        var remove = new RemoveCustomFilterList(subscription.Id);
+        Assert.Null(Edit(remove));
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Edit(subscription)).Intent);
+        Assert.Null(Edit(subscription));
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Edit(remove)).Intent);
+        Assert.Null(Edit(remove));
+
+        var list = new SetFilterList(FilterList.EasyList, IsOn: false);
+        Assert.IsType<SettingsImmediateCommit>(Edit(list));
+        device.Send(new SetContentBlockingLevel(ContentBlockingLevel.Off));
+        Assert.Null(Edit(list));
+        Assert.Null(Edit(new SetCustomFilters("example.com##.banner")));
+        Assert.Null(Edit(new RefreshFilterLists()));
+    }
+
+
+    [Fact]
     public void AdBlockingLevelCommitsChangeLevelAndDisableRowsBelowWhenOff() {
         using var device = SettingsDevice(DevicePlatform.Windows);
 

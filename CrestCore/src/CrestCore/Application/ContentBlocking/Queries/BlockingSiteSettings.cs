@@ -20,8 +20,11 @@ public sealed record BlockingSiteSettings(string Search) : Query<BlockingSiteLis
 
     #region Actions - Answering
 
+    internal static IEnumerable<SiteContentBlocking> Sites(Device device) =>
+        device.BlockingSites.DistinctBy(site => site.Origin);
+
     internal override BlockingSiteList Answer(CrestApp app) {
-        var sites = app.Device.BlockingSites.DistinctBy(site => site.Origin).ToList();
+        var sites = Sites(app.Device).ToList();
         bool searchable = sites.Count > SearchThreshold;
         string text = searchable ? Search.Trim() : "";
         List<BlockingSiteRow> matches = [];

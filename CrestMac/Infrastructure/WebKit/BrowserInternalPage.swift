@@ -36,7 +36,7 @@ struct BrowserInternalPage: View {
     // MARK: - Types
 
     enum Message: String {
-        case edit, preview, position, check, request, more, icon, tidy
+        case edit, preview, position, check, request, surface
         case query, open, menu, add, scan, retry, choose, leave
     }
 
@@ -59,7 +59,7 @@ struct BrowserInternalPage: View {
 
         var messages: [Message] {
             switch self {
-            case .settings: [.edit, .preview, .position, .more, .icon, .tidy]
+            case .settings: [.edit, .preview, .query, .position, .surface, .open, .check, .request]
             default:
                 [.edit, .check, .request, .query, .open, .menu, .add, .scan, .retry, .choose, .leave]
             }
@@ -89,7 +89,8 @@ struct BrowserInternalPage: View {
         }
     }
 
-    /// A sidebar hover can start one empty document. No session or message handler exists until selection.
+    /// Start an empty document during Settings layout or a deliberate sidebar hover.
+    /// Only a mounted page gets a session and message handlers.
     @MainActor
     final class Preparation {
         private var pending: Shell?
@@ -102,7 +103,14 @@ struct BrowserInternalPage: View {
             delay = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(65))
                 guard !Task.isCancelled else { return }
-                self?.pending = Shell()
+                self?.start()
+            }
+        }
+
+        func start() {
+            guard pending == nil else { return }
+            pending = Shell()
+            delay = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2))
                 if !Task.isCancelled { self?.pending = nil }
             }
@@ -214,7 +222,7 @@ struct BrowserInternalPage: View {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             webView.configuration.userContentController.removeAllUserScripts()
             view = webView
-            subscribe()
+            refresh()
         }
 
         func webView(
@@ -240,12 +248,7 @@ struct BrowserInternalPage: View {
             last = nil
             generation += 1
             subscription = NSObject()
-            if view != nil { subscribe() }
-        }
-
-        private func subscribe() {
-            guard let host else { return }
-            host.page.follow(owner: subscription) { [weak self, weak subscription] in
+            next.page.follow(owner: subscription) { [weak self, weak subscription] in
                 if subscription != nil { self?.refresh() }
             }
             refresh()

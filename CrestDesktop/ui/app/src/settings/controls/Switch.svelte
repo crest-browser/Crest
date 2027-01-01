@@ -46,7 +46,7 @@
     class={[classes, checked && "on"]}
     onclick={() => onChange(!checked)}
     {@attach ChromeButtonPress.surface}
-    {@attach CommandTooltip.of(() => ({ command, title: title ?? (command && label) }))}
+    {@attach command || title ? CommandTooltip.of(() => ({ command, title: title ?? (command && label) })) : undefined}
 >
     <span bind:this={knob} class={knobClass}></span>
 </button>

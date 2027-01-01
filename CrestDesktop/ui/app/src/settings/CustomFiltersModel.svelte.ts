@@ -2,7 +2,7 @@ import { SetCustomFilters, SettingsLabel, ShortcutModifiers } from "@crest/contr
 import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
-import type { Session } from "../Session";
+import type { FilterSettingsSource } from "./FilterListsModel";
 
 /**
  * The person's own filter rules editor, with Revert and Save, as the Mac's
@@ -21,7 +21,7 @@ export class CustomFiltersModel {
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly session: FilterSettingsSource;
     private draft = $state<string | null>(null);
 
     /** Verbatim example filter rules shown while the editor is empty. */
@@ -53,7 +53,7 @@ export class CustomFiltersModel {
     // #region Constructors
 
     /** Creates the custom filters editor model for `session`. */
-    public constructor(session: Session) {
+    public constructor(session: FilterSettingsSource) {
         this.session = session;
     }
 

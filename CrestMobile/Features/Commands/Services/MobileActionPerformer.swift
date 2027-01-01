@@ -55,6 +55,9 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
 
     // MARK: - Actions - Windows
 
+    /// Setup belongs to the application, which owns its presentation across all scenes.
+    func presentSetup(_ value: PresentSetup) { neverAsked(value) }
+
     func openNormalWindow(_ value: OpenNormalWindow) {
         content?.openWindow(value: MobileWindowRequest())
     }

@@ -23,7 +23,7 @@
         [DocumentPage.space]: SpacePageConnection,
         [DocumentPage.home]: HomePageConnection,
     };
-    const source = untrack(() => new sources[page]());
+    export const source = untrack(() => new sources[page]());
 </script>
 
 <div class="setup-window">

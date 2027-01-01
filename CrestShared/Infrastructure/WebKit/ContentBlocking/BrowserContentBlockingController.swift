@@ -58,7 +58,7 @@ final class BrowserContentBlockingController {
     /// reconciliation.
     func reconcile(in workspace: WorkspaceModel?, policy: ContentBlockingPolicy) async -> BrowserContentBlockingUpdate {
         let state = BrowserContentBlockingSessionState(workspace: workspace, policy: policy)
-        if state.policiesBySpaceID.values.contains(where: \.blocksContent) {
+        if state.policy.blocksContent {
             await prepare()
         }
         let update = BrowserContentBlockingUpdate(state: state, previousState: reconciledState)

@@ -1,4 +1,4 @@
-import type { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
+import type { DefaultBrowserStatus } from "./DefaultBrowserCheck.svelte";
 import type { SettingsRowFootnote } from "./SettingsControlView";
 
 /**
@@ -8,7 +8,7 @@ import type { SettingsRowFootnote } from "./SettingsControlView";
 export class DefaultBrowserFootnote implements SettingsRowFootnote {
     // #region Variables
 
-    private readonly check: DefaultBrowserCheck;
+    private readonly check: DefaultBrowserStatus;
 
     public get text(): string | null {
         return this.check.detail;
@@ -18,7 +18,7 @@ export class DefaultBrowserFootnote implements SettingsRowFootnote {
 
     // #region Constructors
 
-    public constructor(check: DefaultBrowserCheck) {
+    public constructor(check: DefaultBrowserStatus) {
         this.check = check;
     }
 

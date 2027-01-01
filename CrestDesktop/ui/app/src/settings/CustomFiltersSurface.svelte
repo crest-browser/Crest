@@ -3,12 +3,12 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
-    import type { Session } from "../Session";
     import { Button } from "./controls";
     import { CustomFiltersModel } from "./CustomFiltersModel.svelte";
+    import type { FilterSettingsSource } from "./FilterListsModel";
 
     /** The person's own filter rules editor (`SettingsSurface.customFilters`), as the Mac's BrowserCustomFiltersSettingsSection. */
-    let { row, session }: { row: SettingsRow; session: Session } = $props();
+    let { row, session }: { row: SettingsRow; session: FilterSettingsSource } = $props();
 
     const filters = new CustomFiltersModel(untrack(() => session));
     const typing = { autocorrect: "off" };

@@ -2,12 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Search settings, as the Mac's `BrowserSearchSettingsPane` shows them: the
-/// default search and the one private windows follow, suggestions and how
-/// Tab and Space reach a provider; how the command palette arranges and ranks
-/// its results, its sections, the kinds that join them, and how it treats
-/// typing and what it learned; then every search provider, the longest list,
-/// last.
+/// Search defaults, command palette preferences and the provider editor.
 internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 

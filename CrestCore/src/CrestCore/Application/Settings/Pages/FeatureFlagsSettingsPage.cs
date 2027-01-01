@@ -2,12 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// Feature Flags settings, as the Mac's `BrowserWebKitFeatureFlagSettingsPane`
-/// and `BrowserChromiumFeatureFlagSettingsPane` show them: WebKit's performance
-/// controls (background tab activity and Allow 120 FPS) where the platform and
-/// default engine offer them, followed by the default engine's flag surface
-/// (WebKit's flag list on the Mac, Chromium's embedded flags page on Mac and
-/// Windows).
+/// The default engine supplies the flag editor and determines which performance controls apply.
 internal sealed class FeatureFlagsSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 
