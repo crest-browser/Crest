@@ -288,7 +288,8 @@
     {
       "id": "localized-shared-desktop-forms",
       "category": "improved",
-      "message": "More of Settings and setup is available in Arabic, with right-to-left controls on desktop."
+      "message": "More of Settings and setup is available in Arabic, with right-to-left controls.",
+      "platforms": ["mac"]
     },
     {
       "id": "shared-desktop-general-privacy-and-updates",
@@ -338,7 +339,7 @@
       "id": "localized-settings-confirmations",
       "category": "fixed",
       "message": "Space privacy settings now open correctly in Arabic, including confirmations for shorter history retention.",
-      "platforms": ["mac", "windows", "linux"]
+      "platforms": ["mac"]
     },
     {
       "id": "webkit-changed-flags-count",
