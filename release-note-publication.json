@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "steady-search-provider-suggestions",
+    "development": "selected-address-keeps-completion-mac",
     "nightly": "detached-inspector-closes-with-command-w"
   }
 }
