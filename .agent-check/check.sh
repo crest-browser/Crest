@@ -83,7 +83,9 @@ if [ -f CrestSmoke.zip ] && [ -f "$here/../product/CrestAgentHelper/AgentHelperE
   file_of() { lsof -p "$turning" -Fni 2>/dev/null | grep -B1 'crest-browser$' | tr '\n' ' '; echo; }
   asks swap-before; file_of; quit; mv "$app" swapped-out.app; ditto signed-2/CrestNativeCore.app "$app"; isolated swap-2
   asks swap-after; asks swap-again; file_of; shot swap-answered
-  kill -TERM "$turning"; sleep 2; kill -0 "$turning" 2>/dev/null && ended=no || ended=yes
+  echo "before the stop request: $(ps -o stat=,command= -p "$turning")"; kill -TERM "$turning"; sleep 2
+  # The made-up agent doesn't collect an ended helper, which then stays listed as Z.
+  state=$(ps -o stat= -p "$turning"); echo "after the stop request: ${state:-gone}"; case "$state" in ""|Z*) ended=yes ;; *) ended=no ;; esac
 fi
 echo "--- agent"; cat agent.txt; echo "--- checks"; cat verify.txt
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null
