@@ -6,6 +6,33 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.14.144</title>
+            <pubDate>Fri, 01 Jan 2027 18:24:37 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>2208</sparkle:version>
+            <sparkle:shortVersionString>0.14.144</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+### Fixed
+
+- Crest no longer freezes when you switch Spaces while typing in the Start Page or Settings with a Chinese, Japanese, or Korean keyboard.
+- Random with Symbols always includes a symbol in the password it offers, even on a site that allows only a few. Thanks to Govardhan Damam (@Govardhandamam).
+- Option-Command-I brings Web Inspector or Chromium DevTools forward when it is open in a window of its own behind the page, instead of closing it. Pressed in the inspector's own window, it closes it. Thanks to Dmitriy Markovskiy (@Markovskiy).
+- Command-W closes a Web Inspector or Chromium DevTools window of its own when that window has the keyboard. Thanks to Dmitriy Markovskiy (@Markovskiy).
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.14.144/) · [View all changes](https://github.com/crest-browser/Crest/compare/7bec94de4b825060d71efd393045a165d4f6c1d1...890311dcc67bd6bd3e914854163e2d66078599d0) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.14.144-2027-01-01-2208-r1208.1/Installer-Crest-0.14.144-nightly-2027-01-01-890311d.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.14.144-2027-01-01-2208-r1208.1/Installer-Crest-0.14.144-nightly-2027-01-01-890311d.dmg" length="446249455" type="application/octet-stream" sparkle:edSignature="LaLc9axEi+USkj6PukalukH7SvKZn5Hb+FdQ6ZiK29qzP0lT9+aR7ukKxNl1HhJEMBSbnTYxZoxS7Ep3Z4M5DA=="/>
+        </item>
+        <item>
             <title>0.14.139</title>
             <pubDate>Thu, 31 Dec 2026 16:46:54 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1634,6 +1661,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: FQbckwvDbgDyp839n3poYZmqq1l/0tp8l8i/ubTkHZzFNy2piezEiKcWZoOSN4jtu35k1K/15kGJPQ6hYtXXCw==
-length: 152083
+edSignature: 8rhFk1dnl6hbHn7FTHBk6zIIdJLlfrR9jvfABpOqbHsKc6ZCA6WSv+jvugcFW23GGPo32wtOuwfr1L7QSE0yBw==
+length: 154295
 -->

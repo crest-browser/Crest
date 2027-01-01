@@ -3,6 +3,6 @@
   "channels": {
     "stable": "reopen-tabs-off-by-default",
     "development": "detached-inspector-closes-with-command-w",
-    "nightly": "reopen-tabs-off-by-default"
+    "nightly": "detached-inspector-closes-with-command-w"
   }
 }
