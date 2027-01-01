@@ -26,5 +26,5 @@ use before; launch before; shot first; open_tab a; next; next; open_tab b; open_
 use after; launch updated; files "first launch"; shows updated; shot updated; click "Page a3"; sleep 4; shows "a, expect a3"; back; shows "a back, expect a2"; back; shows "a back, expect a1"; forward; shows "a forward, expect a2"
 click "Page c2"; sleep 4; shows "c, expect c2"; back; shows "c back, expect c1"; next; next; shows "c on, expect c3"; quit; files "after quit"
 launch restarted; click "Page c3"; sleep 4; shows "c, expect c3"; back; shows "c back, expect c2"; next; next; shows "c on, expect c4"; sleep 3; kill -9 "$pid"; sleep 3; files "forced end"
-launch forced; shot forced; click "Page c4"; sleep 4; shows "c, expect c4"; back; shows "c back, expect c3"; click "Page b1"; sleep 4; shows "b, expect b1"; shot end; quit
+launch forced; shot forced; osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to click (first button of window 1 whose name is "Reopen")'; sleep 12; ./ax "$pid" find Reopen | head -3; shot reopened; click "Page c4"; sleep 4; shows "c, expect c4"; back; shows "c back, expect c3"; click "Page b1"; sleep 4; shows "b, expect b1"; shot end; quit
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null; exit 0
