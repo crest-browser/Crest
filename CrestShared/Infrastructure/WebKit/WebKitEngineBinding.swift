@@ -109,6 +109,14 @@ final class WebKitEngineBinding: EngineBinding {
     /// The page this binding built for each offer the core adopted, until the
     /// page that offered it hands it to WebKit.
     var adoptedOffers: [UUID: WebKitEnginePage] = [:]
+    /// The page built ahead for the next page the core opens in its profile,
+    /// until one takes it or the binding lets it go.
+    private var readyPage: WebKitReadyPage?
+    /// Hears that the core had this binding clear what sites kept in a
+    /// profile: those of the hosts named, or any of them where none are. An
+    /// iPhone or iPad forgets the pictures of those tabs' pages then; the Mac
+    /// keeps none and sets nothing here.
+    var siteDataCleared: (@MainActor (_ profileID: UUID, _ hosts: [String]?) -> Void)?
 
     // MARK: - Initializers
 
@@ -220,8 +228,11 @@ final class WebKitEngineBinding: EngineBinding {
     // MARK: - Actions - Offered pages
 
     /// Offers the core `popup`, the page WebKit made for `opener`'s document
-    /// to load `request`, as `PageOffered` from its opener, and answers the
-    /// page the core adopted it as, or nil when the core refused it. The core
+    /// to load `request`, as `PageOffered` from its opener, and answers the web
+    /// view WebKit loads it in: the page's the core adopted it as, or nil when
+    /// the core refused it. A window with no address from a Quick Window or
+    /// Peek, which gets no page, may still be about to download a file, so it
+    /// waits for that out of sight (see `WebKitDownloadWindow`). The core
     /// decides where the page shows, and it runs on WebKit, its opener's
     /// engine; one the core keeps in the opener instead, as a Quick Window or
     /// Peek keeps what it opens, loads `request` there. A window asked for
@@ -234,7 +245,7 @@ final class WebKitEngineBinding: EngineBinding {
     /// navigations, before WebKit starts the first one.
     func offer(
         _ popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest, foreground: Bool
-    ) -> WebKitEnginePage? {
+    ) -> WKWebView? {
         guard let engines else { return nil }
         let offerID = UUID()
         let source = engines.core.state.pages[opener.id]
@@ -252,15 +263,40 @@ final class WebKitEngineBinding: EngineBinding {
         report(
             PageOffered(
                 offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: window,
-                url: url, foreground: foreground))
+                url: url, foreground: foreground, placesAsNewTab: false))
         guard let page = adoptedOffers.removeValue(forKey: offerID) else {
+            if url == "about:blank", window == nil, let source, source.tabID == nil, let space, !space.isLocked {
+                return downloads.openWindow(
+                    popup, from: opener,
+                    showsPage: { [weak self, weak opener] request in
+                        guard let self, let opener else { return }
+                        offerAddress(of: popup, from: opener, for: request)
+                    })
+            }
             DiagnosticLog.popups.notice(
                 "The core gave the window page \(opener.id) asked for no page of its own "
                     + "(window: \(popup.wantsWindow))")
             return nil
         }
         engines.core.drain()
-        return page
+        return page.webView
+    }
+
+    /// Offers the core the address `popup`, a window it gave `opener` no page
+    /// for, went on to, which the core has `opener` load itself, as it does for
+    /// a window that opens on its address. One the person kept as a tab since
+    /// keeps the page it shows.
+    private func offerAddress(of popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest) {
+        guard let source = engines?.core.state.pages[opener.id], source.tabID == nil, let url = request.url else {
+            return
+        }
+        let offerID = UUID()
+        offers[offerID] = Offer(popup: popup, space: nil, sourcePageID: opener.id, request: request)
+        defer { offers[offerID] = nil }
+        report(
+            PageOffered(
+                offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: nil,
+                url: url.absoluteString, foreground: true, placesAsNewTab: false))
     }
 
     // MARK: - Actions - Pages
@@ -276,33 +312,24 @@ final class WebKitEngineBinding: EngineBinding {
 
     /// The page for `creation` in `space`: a popup's with the configuration
     /// WebKit derived from its opener's, as `popup` gives it, and any other's
-    /// assembled for its profile's store and the device's content rules with
-    /// the platform's own settings, telling the binding when its media starts
-    /// or stops. A page the core asked to bring back restores what it kept
-    /// once its host attaches.
+    /// the page built ahead for its profile, or one of the binding's own. A
+    /// page the core asked to bring back restores what it kept once its host
+    /// attaches.
     func build(_ creation: CreatePage, in space: SpaceModel?, popup: WebKitPopup?) -> WebKitEnginePage {
         let contentRuleLists =
             space == nil ? [] : contentRules.ruleLists(for: core?.state.contentBlockingPolicy ?? .off)
+        // A popup shares its opener's configuration, whose controller already
+        // runs the media bridge and posts through the opener's handler.
+        let ready = popup == nil ? takeReadyPage(serving: creation, applying: contentRuleLists) : nil
         let configuration =
-            popup?.configuration
-            ?? BrowserPageConfiguration.make(
-                forProfile: creation.profileID,
-                websiteDataStore: store(for: creation),
-                contentRuleLists: contentRuleLists,
-                preferredContentMode: BrowserPlatformWebKit.preferredContentMode,
-                decorate: BrowserPlatformWebKit.decorate)
-        if popup == nil {
-            // A popup shares its opener's controller, whose bridge already
-            // runs in it and posts through the opener's handler.
-            _ = WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
-                self?.mediaActivityMayHaveChanged(in: message.webView)
-            }
-        }
+            popup?.configuration ?? ready?.configuration
+            ?? ownConfiguration(
+                forProfile: creation.profileID, isPrivate: creation.isPrivate, applying: contentRuleLists)
         let spaceID = space?.id
         return WebKitEnginePage(
             id: creation.pageID,
             profileID: creation.profileID,
-            webView: BrowserPlatformWebKit.makeWebView(configuration: configuration),
+            webView: ready?.webView ?? BrowserPlatformWebKit.makeWebView(configuration: configuration),
             contentRuleLists: contentRuleLists,
             blocksSite: { [weak self] url in
                 guard let spaceID, let core = self?.core else { return true }
@@ -312,6 +339,25 @@ final class WebKitEngineBinding: EngineBinding {
             ownsUserContentController: popup == nil,
             isPrivate: creation.isPrivate,
             restoring: creation.restoreState)
+    }
+
+    /// A configuration of the binding's own for a page of `profileID`,
+    /// private when `isPrivate`: assembled for the profile's store and
+    /// `contentRuleLists` with the platform's own settings, telling the
+    /// binding when its media starts or stops.
+    private func ownConfiguration(
+        forProfile profileID: UUID, isPrivate: Bool, applying contentRuleLists: [WKContentRuleList]
+    ) -> WKWebViewConfiguration {
+        let configuration = BrowserPageConfiguration.make(
+            forProfile: profileID,
+            websiteDataStore: store(forProfile: profileID, isPrivate: isPrivate),
+            contentRuleLists: contentRuleLists,
+            preferredContentMode: BrowserPlatformWebKit.preferredContentMode,
+            decorate: BrowserPlatformWebKit.decorate)
+        WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
+            self?.mediaActivityMayHaveChanged(in: message.webView)
+        }
+        return configuration
     }
 
     /// Media in the page whose web view is `webView` started or stopped, so
@@ -327,14 +373,13 @@ final class WebKitEngineBinding: EngineBinding {
         pages.values.lazy.compactMap(\.value).first { $0.webView === webView }
     }
 
-    /// The website data store the page `creation` asks for browses in: its
+    /// The website data store a page of `profileID` browses in: the
     /// profile's store in memory when the page is private or the launch keeps
     /// nothing on disk, made the first time a page of the profile asks for
     /// it; otherwise the profile's store on disk, which its pages share while
     /// one holds it.
-    private func store(for creation: CreatePage) -> WKWebsiteDataStore {
-        let profileID = creation.profileID
-        if creation.isPrivate || keepsProfilesInMemory {
+    private func store(forProfile profileID: UUID, isPrivate: Bool) -> WKWebsiteDataStore {
+        if isPrivate || keepsProfilesInMemory {
             if let store = memoryStores[profileID] { return store }
             let store = WKWebsiteDataStore.nonPersistent()
             memoryStores[profileID] = store
@@ -345,6 +390,42 @@ final class WebKitEngineBinding: EngineBinding {
         let store = BrowserWebsiteDataStore.persistent(forProfile: profileID)
         liveStores[profileID] = WeakStore(value: store)
         return store
+    }
+
+    // MARK: - Actions - Ready page
+
+    /// Builds a page ahead for the next page the core opens in `profileID`'s
+    /// store, private when `isPrivate`, so that page loads without waiting
+    /// for WebKit to launch its process, which starts as the page is built.
+    /// Keeps a page already built for the profile; lets go of one built for
+    /// another.
+    func keepPageReady(forProfile profileID: UUID, isPrivate: Bool) {
+        if readyPage?.serves(profile: profileID, isPrivate: isPrivate) == true { return }
+        let contentRuleLists = contentRules.ruleLists(for: core?.state.contentBlockingPolicy ?? .off)
+        let configuration = ownConfiguration(forProfile: profileID, isPrivate: isPrivate, applying: contentRuleLists)
+        readyPage = WebKitReadyPage(
+            profileID: profileID,
+            isPrivate: isPrivate,
+            contentRuleLists: contentRuleLists,
+            configuration: configuration,
+            webView: BrowserPlatformWebKit.makeWebView(configuration: configuration))
+    }
+
+    /// Lets go of the page built ahead, and its process: any page, or only
+    /// one built for `profileID`.
+    func dropReadyPage(forProfile profileID: UUID? = nil) {
+        guard let readyPage, profileID == nil || readyPage.profileID == profileID else { return }
+        self.readyPage = nil
+    }
+
+    /// The page built ahead, applying `contentRuleLists`, which the page
+    /// `creation` asks for takes when it browses where the page was built to.
+    private func takeReadyPage(
+        serving creation: CreatePage, applying contentRuleLists: [WKContentRuleList]
+    ) -> WebKitReadyPage? {
+        guard let readyPage, readyPage.serves(creation) else { return nil }
+        self.readyPage = nil
+        return readyPage.applying(contentRuleLists)
     }
 
     // MARK: - Actions - Data

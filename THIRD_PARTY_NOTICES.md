@@ -5,7 +5,7 @@ Crest ships these third-party runtime components:
 | Component | Version | Use | License |
 | --- | --- | --- | --- |
 | [Sparkle](https://github.com/sparkle-project/Sparkle) | 2.9.6 | Signed software updates on macOS | MIT-style license with bundled BSD, MIT, and zlib-style notices |
-| [.NET runtime](https://github.com/dotnet/runtime) (Native AOT) | 10.0.5 | Crest's core, compiled ahead of time into every app | MIT, with bundled third-party notices |
+| [.NET runtime](https://github.com/dotnet/runtime) (Native AOT) | 11.0.1 | Crest's core, compiled ahead of time into every app | MIT, with bundled third-party notices |
 | [adblock-rust](https://github.com/brave/adblock-rust), Brave's ad-block engine | 0.13.5 | Crest's content filter, compiled into the core on every platform | MPL-2.0, built from MIT, Apache-2.0, Unicode-3.0 and Unlicense Rust crates |
 | [Chromium](https://www.chromium.org/), with Crest's patches, some adapted from [ungoogled-chromium](https://github.com/ungoogled-software/ungoogled-chromium) | 156.0.8078.80 | The Chromium engine in Crest's Chromium build for macOS | BSD-3-Clause, with bundled third-party licenses |
 | [Allo](https://allo.joshpuckett.me) by Josh Puckett, built from [Inter](https://github.com/rsms/inter) | 1.0.3 | Crest's display type for headings, buttons and labels, in the app and on its website | SIL Open Font License 1.1 |
@@ -27,7 +27,7 @@ Chromium build lists every one of them, with its license text, at
 Crest's content filter downloads, as data and at runtime, the scriptlets and
 redirect resources of [uBlock Origin](https://github.com/gorhill/uBlock), which
 are licensed under the GNU General Public License v3.0. They are converted from
-the uBlock Origin release `Scripts/control-plane/ublock-resources` pins and
+the uBlock Origin release `CrestCore/native/ContentFilter/ublock-resources.lock.json` pins and
 published as a release of this repository with uBlock Origin's license; they are
 not compiled into or shipped with Crest. Filter lists are downloaded the same
 way, from their maintainers, under their own licenses.
@@ -50,7 +50,8 @@ LocalAuthentication, Security, SwiftUI, and WebKit.
 ## Development and release tooling
 
 Crest's source tree is generated with MIT-licensed
-[XcodeGen](https://github.com/yonaskolb/XcodeGen). The optional dead-code audit
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), and contributors and CI
+install the pinned toolchain with MIT-licensed [mise](https://mise.jdx.dev). The optional dead-code audit
 uses MIT-licensed [Periphery](https://github.com/peripheryapp/periphery). The
 content filter is compiled with the MIT- and Apache-2.0-licensed
 [Rust](https://www.rust-lang.org/) toolchain its crate pins; contributors and
@@ -58,8 +59,9 @@ release builds download the prebuilt library instead, and need the toolchain
 only when the crate's sources differ from its published lock. These tools are not linked into or
 redistributed with Crest.
 
-The GitHub workflows use pinned MIT-licensed actions from `actions/*`,
-including `actions/setup-dotnet` for the core, and the MIT-licensed source in
+The GitHub workflows use pinned MIT-licensed actions from `actions/*`, the
+MIT-licensed `jdx/mise-action` for the pinned toolchain, and the MIT-licensed
+source in
 `github/codeql-action`. The CodeQL CLI downloaded by that action is
 subject to GitHub's CodeQL terms and is used only as a hosted source-analysis
 service; it is not part of Crest's distributed app or source. The license audit

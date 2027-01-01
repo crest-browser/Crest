@@ -3,13 +3,18 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+[Collection(nameof(WallClockStorage))]
+public sealed class CloudSyncIntentTests {
     #region Static Variables
 
     /// The device that wrote the records a test receives from the cloud.
@@ -33,7 +38,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, held => held.Id == tab);
         Assert.Contains(drained, change => change is TabsChanged changed && changed.Updated.Any(updated => updated.Id == tab));
         Assert.IsType<SyncJournalChanged>(drained[^1]);
-        var parts = StoredParts(directory.File);
+        var parts = StoredParts(directory);
         Assert.True(parts["core"].AsSpan().SequenceEqual(stored.Session.Checkpoint().Read("core")));
         Assert.True(parts["journal"].AsSpan().SequenceEqual(stored.Sync.Snapshot.Read()));
         Assert.Contains(JsonNode.Parse(parts["journal"])!["records"]!.AsArray(),
@@ -45,15 +50,15 @@ public sealed partial class BrowserContractsTests {
         using var directory = new StorageDirectory();
         var fixture = SavedSession();
         using var stored = StoredSyncing(directory, fixture.Document);
-        var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
-        RefuseWrites(directory.File, "journal");
+        var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
+        RefuseWrites(directory, "journal");
 
         var refused = Assert.Throws<Rejected>(() => stored.App.Send(new MergeSyncRecords([CloudTab(Guid.NewGuid(), fixture.Space, clock: 5)])));
 
         Assert.IsType<SaveFailed>(refused.Rejection);
         Assert.Same(session, stored.Session.Current);
         Assert.Same(journal, stored.Sync.Snapshot);
-        AssertSameParts(parts, StoredParts(directory.File));
+        AssertSameParts(parts, StoredParts(directory));
     }
 
     /// A merge computes holding nothing the host's intents wait for, so an
@@ -92,6 +97,185 @@ public sealed partial class BrowserContractsTests {
         stored.Dispose();
     }
 
+    /// An edit made while a merge computes is carried onto the merge, and the
+    /// stage the edit queued stages the merged state: the edit stays, and so
+    /// does what the merge brought. A stage of the state the edit made, from
+    /// before the merge, would bring back the Spaces another device deleted.
+    [Fact]
+    public async Task AnEditMadeWhileAMergeComputesStaysAndItsStageKeepsWhatTheMergeBrought() {
+        var session = SessionOf(SpaceOf(Fixed(100), Fixed(101), tabs: [TabOf(Fixed(102))]),
+            SpaceOf(Fixed(200), Fixed(201), "Other", "book", tabs: [TabOf(Fixed(202))]));
+        using var directory = new StorageDirectory();
+        var ids = new PausingIds();
+        // Disposed only once both calls finished: a core that deadlocked never lets go of its lock.
+        var stored = StoredSyncing(directory, new JsonObject { ["session"] = Canonical(session) }, ids: ids);
+        var merging = Task.Run(() => {
+            ids.PauseNextDraw();
+            // Another device deleted both Spaces, so the merge draws the identities of the Space that
+            // stands in for them as it computes.
+            stored.App.Send(new MergeSyncRecords([Tombstone(SyncRecordKind.Space, Fixed(100), Fixed(100), clock: 5),
+                Tombstone(SyncRecordKind.Space, Fixed(200), Fixed(200), clock: 5)]));
+        });
+        Assert.True(await FinishesSoon(ids.Paused), "The merge never drew an identity as it computed.");
+
+        var renaming = Task.Run(() => stored.App.Send(new RenameTab(stored.Workspace, Fixed(100), Fixed(102), "Renamed")));
+        bool renamed = await FinishesSoon(renaming);
+        ids.Resume();
+        Assert.True(renamed, "The edit waited for the merge to compute.");
+        Assert.True(await FinishesSoon(merging), "The merge never committed after the edit.");
+        stored.Sync.Flush();
+
+        var current = stored.Session.Current;
+        Assert.Equal("Renamed", Assert.Single(current.Spaces.Single(space => space.Id == Fixed(100)).Tabs).CustomTitle);
+        Assert.Contains(current.SpaceDeletions, deletion => deletion.SpaceId == Fixed(100));
+        Assert.Contains(current.SpaceDeletions, deletion => deletion.SpaceId == Fixed(200));
+        var records = JsonNode.Parse(stored.Sync.Snapshot.Read())!["records"]!.AsArray();
+        bool Deleted(Guid space) => records.Single(record => record!["id"]!["kind"]!.GetValue<string>() == "space"
+            && Guid.Parse(record["id"]!["value"]!.GetValue<string>()) == space)!["tombstone"] is not null;
+        Assert.True(Deleted(Fixed(100)) && Deleted(Fixed(200)), "A stage from before the merge brought back the deleted Spaces.");
+        stored.Dispose();
+    }
+
+    /// A merge that meets an edit it cannot carry each time it computes, as one that reorders the Spaces, computes a
+    /// last time holding the locks the host's intents take, so it still commits, keeping the edits and what it brought.
+    [Fact]
+    public async Task AMergeThatKeepsMeetingEditsItCannotCarryComputesOnceMoreHoldingTheLocks() {
+        var session = SessionOf(SpaceOf(Fixed(100), Fixed(101), tabs: [TabOf(Fixed(102))]),
+            SpaceOf(Fixed(200), Fixed(201), "Other", "book", tabs: [TabOf(Fixed(202))]));
+        using var directory = new StorageDirectory();
+        var ids = new PausingIds();
+        using var stored = StoredSyncing(directory, new JsonObject { ["session"] = Canonical(session) }, ids: ids);
+        int merging = -1, reorders = 0, lockedDraws = 0;
+        Guid[] order = [Fixed(100), Fixed(200)];
+        ids.Drawing = () => {
+            if (Environment.CurrentManagedThreadId != Volatile.Read(ref merging)) return;
+            if (Monitor.IsEntered(NativeSessionAuthority.Gate)) {
+                lockedDraws++;
+                return;
+            }
+            // Another thread reorders the Spaces while the merge computes, which no merge carries, and first
+            // renames a tab, which the merge keeps.
+            order = [order[1], order[0]];
+            bool renames = reorders++ == 0;
+            Task.Run(() => {
+                if (renames) stored.App.Send(new RenameTab(stored.Workspace, Fixed(100), Fixed(102), "Renamed"));
+                stored.App.Send(new ReorderSpaces(stored.Workspace, order));
+            }).Wait();
+        };
+
+        // Another device deleted both Spaces, so the merge draws the identities of the Space that stands in for them.
+        var merge = Task.Run(() => {
+            Volatile.Write(ref merging, Environment.CurrentManagedThreadId);
+            stored.App.Send(new MergeSyncRecords([Tombstone(SyncRecordKind.Space, Fixed(100), Fixed(100), clock: 5),
+                Tombstone(SyncRecordKind.Space, Fixed(200), Fixed(200), clock: 5)]));
+        });
+
+        Assert.True(await FinishesSoon(merge), "The merge never committed.");
+        Assert.True(reorders >= 3, "The merge carried an edit that reordered the Spaces.");
+        Assert.True(lockedDraws > 0, "The merge never computed holding the locks.");
+        var current = stored.Session.Current;
+        Assert.Equal("Renamed", Assert.Single(current.Spaces.Single(space => space.Id == Fixed(100)).Tabs).CustomTitle);
+        Assert.Contains(current.SpaceDeletions, deletion => deletion.SpaceId == Fixed(100));
+        Assert.Contains(current.SpaceDeletions, deletion => deletion.SpaceId == Fixed(200));
+    }
+
+    /// A merge whose save fails after an intent edited the session keeps what it brought, since taking the merge back
+    /// would take the edit with it, and the stage the edit queued records both. Only the merge's own write fails.
+    [Fact]
+    public async Task AMergeWhoseSaveFailsAfterAnEditKeepsBothAndTheNextStageRecordsThem() {
+        using var directory = new StorageDirectory();
+        var fixture = SavedSession();
+        using var stored = StoredSyncing(directory, fixture.Document);
+        var tab = Guid.NewGuid();
+        Task merging;
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
+            // The file stays locked, so the merge waits to save once it published what it accepted, for as long as
+            // storage's busy timeout.
+            holding.Execute("BEGIN IMMEDIATE");
+            merging = Task.Run(() => stored.App.Send(new MergeSyncRecords([CloudTab(tab, fixture.Space, clock: 5)])));
+            Assert.True(HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == tab)),
+                "The merge never published what it accepted.");
+            stored.App.Send(new RenameTab(stored.Workspace, fixture.Space, fixture.Tab, "Renamed"));
+            RefuseWrites(holding, SessionRows);
+            holding.Execute("COMMIT");
+        }
+
+        Assert.IsType<SaveFailed>((await Assert.ThrowsAsync<Rejected>(() => merging)).Rejection);
+        var tabs = stored.Session.Current.Spaces.Single().Tabs;
+        Assert.Contains(tabs, held => held.Id == tab);
+        Assert.Equal("Renamed", tabs.Single(held => held.Id == fixture.Tab).CustomTitle);
+        AcceptWrites(directory, LibraryFile.Spaces);
+        stored.Sync.Flush();
+        Assert.True(Recorded(JsonNode.Parse(stored.Sync.Snapshot.Read())!, tab), "No stage recorded what the merge brought.");
+    }
+
+    /// A merge that arrives while another saves waits for that save and commits on top of it, so the session, the
+    /// journal and the file hold what both brought.
+    [Fact]
+    public async Task AMergeThatArrivesWhileAnotherSavesCommitsOnTopOfIt() {
+        using var directory = new StorageDirectory();
+        var fixture = SavedSession();
+        using var stored = StoredSyncing(directory, fixture.Document);
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        Task merging, following;
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
+            // The file stays locked, so the first merge waits to save once it published what it accepted, for as long
+            // as storage's busy timeout.
+            holding.Execute("BEGIN IMMEDIATE");
+            merging = Task.Run(() => stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, clock: 5)])));
+            Assert.True(HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == first)),
+                "The first merge never published what it accepted.");
+            following = Task.Run(() => stored.App.Send(new MergeSyncRecords([CloudTab(second, fixture.Space, clock: 6)])));
+            Assert.False(SpinWait.SpinUntil(() => following.IsCompleted, TimeSpan.FromMilliseconds(200)),
+                "The second merge committed while the first saved.");
+            holding.Execute("COMMIT");
+        }
+
+        Assert.True(await FinishesSoon(merging), "The first merge never saved.");
+        Assert.True(await FinishesSoon(following), "The second merge never committed.");
+        var tabs = stored.Session.Current.Spaces.Single().Tabs;
+        Assert.Contains(tabs, held => held.Id == first);
+        Assert.Contains(tabs, held => held.Id == second);
+        var parts = StoredParts(directory);
+        Assert.True(parts["core"].AsSpan().SequenceEqual(stored.Session.Checkpoint().Read("core")));
+        Assert.True(parts["journal"].AsSpan().SequenceEqual(stored.Sync.Snapshot.Read()));
+        var journal = JsonNode.Parse(parts["journal"])!;
+        Assert.True(Recorded(journal, first) && Recorded(journal, second), "The journal lost what one of the merges brought.");
+    }
+
+    /// A merge that deletes a Space another workspace borrows leaves that workspace open until the merge is saved: a
+    /// failed save takes the deletion back, and the borrower stays, while a merge that saves closes it.
+    [Fact]
+    public async Task ABorrowedSpaceTheCloudDeletedClosesOnlyOnceTheMergeIsSaved() {
+        var session = SessionOf(SpaceOf(Fixed(100), Fixed(101), tabs: [TabOf(Fixed(102))]),
+            SpaceOf(Fixed(200), Fixed(201), "Other", "book", tabs: [TabOf(Fixed(202))]));
+        using var directory = new StorageDirectory();
+        using var stored = StoredSyncing(directory, new JsonObject { ["session"] = Canonical(session) });
+        var borrower = stored.App.Workspace(TestWorkspaces.Opened(stored.App.Send(new BorrowSpace(stored.Workspace, Fixed(200), Fixed(201)))));
+        Task Deleting() => Task.Run(() => stored.App.Send(new MergeSyncRecords([Tombstone(SyncRecordKind.Space, Fixed(200), Fixed(200), clock: 5)])));
+        bool Deleted() => stored.Session.Current is var current && (current.Space(Fixed(200)) is null || current.PendingDeletion(Fixed(200)) is not null);
+        bool PublishesDeletion(IReadOnlyList<Change> changes) => changes.OfType<WorkspaceChanged>()
+            .Any(changed => changed.WorkspaceId == stored.Workspace && changed.SpaceDeletions.Any(deletion => deletion.SpaceId == Fixed(200)));
+        Task merging;
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
+            // The file stays locked, so the merge publishes the deletion, then waits to save. The feed keeps what it
+            // published even once its save gives up on the locked file and takes the deletion back.
+            holding.Execute("BEGIN IMMEDIATE");
+            merging = Deleting();
+            _ = DrainUntil(stored.App, PublishesDeletion);
+            Assert.False(borrower.IsReleased, "The borrower closed before the merge was saved.");
+            RefuseWrites(holding, SessionRows);
+            holding.Execute("COMMIT");
+        }
+
+        Assert.IsType<SaveFailed>((await Assert.ThrowsAsync<Rejected>(() => merging)).Rejection);
+        Assert.False(Deleted());
+        Assert.False(borrower.IsReleased, "A merge that was taken back closed the borrower.");
+        AcceptWrites(directory, LibraryFile.Spaces);
+        await Deleting();
+        Assert.True(borrower.IsReleased, "The borrower stayed open once the deletion was saved.");
+    }
+
     /// Records no client of this build's schema reads, and records a newer
     /// build wrote, are left out of a merge and counted in its receipt, and a
     /// merge of nothing else changes nothing. A snapshot that holds one is
@@ -108,35 +292,37 @@ public sealed partial class BrowserContractsTests {
             return record with { Body = Bytes(body) };
         }
         var cases = new Dictionary<string, (SyncRecord Record, SyncRecordsSkipped Receipt)> {
-            ["a body that is no JSON"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, new(1, 0)),
-            ["a body that is no object"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "[1,2]"u8.ToArray() }, new(1, 0)),
-            ["a payload of another kind"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["type"] = "folder"), new(1, 0)),
+            ["a body that is no JSON"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, new(1, 0, [])),
+            ["a body that is no object"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "[1,2]"u8.ToArray() }, new(1, 0, [])),
+            ["a payload of another kind"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["type"] = "folder"), new(1, 0, [])),
             ["a payload naming another tab"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5),
-                body => body["value"]!["id"] = SwiftId(Guid.NewGuid())), new(1, 0)),
+                body => body["value"]!["id"] = SwiftId(Guid.NewGuid())), new(1, 0, [])),
             ["a payload with no identity"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5),
-                body => body["value"]!.AsObject().Remove("id")), new(1, 0)),
-            ["a Space record naming another Space"] = (CloudSpace(Guid.NewGuid(), Guid.NewGuid(), 5) with { SpaceId = Guid.NewGuid() }, new(1, 0)),
-            ["an empty identity"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Id = Guid.Empty }, new(1, 0)),
-            ["a tombstone for no known reason"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, reason: "forgotten"), new(1, 0)),
-            ["a tombstone deleted at no date"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, deletedAt: "soon"), new(1, 0)),
+                body => body["value"]!.AsObject().Remove("id")), new(1, 0, [])),
+            ["a Space record naming another Space"] = (CloudSpace(Guid.NewGuid(), Guid.NewGuid(), 5) with { SpaceId = Guid.NewGuid() }, new(1, 0, [])),
+            ["an empty identity"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Id = Guid.Empty }, new(1, 0, [])),
+            ["a tombstone for no known reason"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, reason: "forgotten"), new(1, 0, [])),
+            ["a tombstone deleted at no date"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, deletedAt: "soon"), new(1, 0, [])),
             ["a placement no build knows"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["value"]!["placement"] = "sideways"),
-                new(1, 0)),
+                new(1, 0, [])),
             ["an order token no client reads"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["value"]!["orderToken"] = "zz"),
-                new(1, 0)),
-            ["a schema before the first"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 0 }, new(1, 0)),
-            ["a schema a newer build wrote"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 4 }, new(0, 1)),
+                new(1, 0, [])),
+            ["a schema before the first"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 0 }, new(1, 0, [])),
+            ["a schema a newer build wrote"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 4 }, new(0, 1, [])),
         };
         foreach (var (name, (record, receipt)) in cases) {
-            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
+            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
 
             var answer = stored.App.Send(new MergeSyncRecords([record]));
             var refused = Assert.Throws<Rejected>(() => stored.App.Send(new MergeCloudSnapshot([record, CloudTab(Guid.NewGuid(), fixture.Space, 5)])));
 
-            Assert.Equal([receipt], answer);
+            var skipped = Assert.IsType<SyncRecordsSkipped>(Assert.Single(answer));
+            Assert.Equal((receipt.Unreadable, receipt.FromNewerBuild), (skipped.Unreadable, skipped.FromNewerBuild));
+            Assert.Equal([new SyncRecordReference(record.Kind, record.Id)], skipped.Records);
             Assert.True(Same(Invalid(SyncRecordFlaw.UnreadablePayload), refused.Rejection), $"{name}: {refused.Rejection}");
             Assert.Same(session, stored.Session.Current);
             Assert.Same(journal, stored.Sync.Snapshot);
-            AssertSameParts(parts, StoredParts(directory.File));
+            AssertSameParts(parts, StoredParts(directory));
         }
     }
 
@@ -150,10 +336,10 @@ public sealed partial class BrowserContractsTests {
         using var stored = StoredSyncing(directory, fixture.Document);
         var (first, last) = (Guid.NewGuid(), Guid.NewGuid());
 
-        var answer = stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, 5),
-            CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, CloudTab(last, fixture.Space, 5)]));
+        var unreadable = CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() };
+        var answer = stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, 5), unreadable, CloudTab(last, fixture.Space, 5)]));
 
-        Assert.Equal([new SyncRecordsSkipped(1, 0)], answer);
+        Assert.Equal([new SyncRecordReference(SyncRecordKind.Tab, unreadable.Id)], Assert.IsType<SyncRecordsSkipped>(Assert.Single(answer)).Records);
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, tab => tab.Id == first);
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, tab => tab.Id == last);
     }
@@ -225,14 +411,14 @@ public sealed partial class BrowserContractsTests {
                 new SyncStagingRefused(SyncStagingFailure.ClockExhausted)),
         };
         foreach (var (name, (records, expected)) in cases) {
-            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
+            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
 
             var refused = Record.Exception(() => stored.App.Send(new MergeSyncRecords(records)));
 
             Assert.True(refused is Rejected rejected && Same(expected, rejected.Rejection), $"{name}: {refused}");
             Assert.Same(session, stored.Session.Current);
             Assert.Same(journal, stored.Sync.Snapshot);
-            AssertSameParts(parts, StoredParts(directory.File));
+            AssertSameParts(parts, StoredParts(directory));
         }
     }
 
@@ -375,28 +561,14 @@ public sealed partial class BrowserContractsTests {
             .Single(record => record!["id"]!["kind"]!.GetValue<string>() == "folder"
                 && Guid.Parse(record["id"]!["value"]!.GetValue<string>()) == folder)!["tombstone"]?["reason"]?.GetValue<string>();
 
-    /// A core keeping `document` in its file, with `journal` when there is one
-    /// and without its seed marker unless it `keepsSeed`, opened as a launch
-    /// opens it once its launch stage settled.
-    private sealed record StoredSync(CrestApp App, Guid Workspace, NativeSessionAuthority Session, NativeSyncAuthority Sync)
-        : IDisposable {
-        public void Dispose() => App.Dispose();
-    }
+    /// Whether `condition` holds within ten seconds, watched on the test's own thread. A merge's save waits for a
+    /// file the test holds only as long as storage's busy timeout, then takes the merge back, and a test that awaited
+    /// here would go on only once the runner had a thread free, which a busy runner may not have for that long.
+    private static bool HoldsSoon(Func<bool> condition) => SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10));
 
-    private static StoredSync StoredSyncing(StorageDirectory directory, JsonObject document, bool keepsSeed = false,
-        JsonObject? journal = null, IClock? clock = null, IIdSource? ids = null) {
-        var session = document["session"]!.AsObject();
-        if (!keepsSeed) session.Remove("disposableSeedMarker");
-        var configuration = new AppConfiguration(directory.Path, DevicePlatform.Desktop);
-        var app = clock is null && ids is null ? new CrestApp(configuration)
-            : new CrestApp(configuration, clock ?? new SystemClock(), ids ?? new TestIds());
-        var answered = app.Send(Adoption(session, journal));
-        var (workspace, opened) = TestWorkspaces.OpenStored(app);
-        var sync = app.StoredSync!;
-        sync.Flush();
-        _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(), [.. answered, .. opened]);
-        return new(app, workspace, app.Workspace(workspace), sync);
-    }
+    /// Whether `journal` holds a record of the item `id` names.
+    private static bool Recorded(JsonNode journal, Guid id) => journal["records"]!.AsArray()
+        .Any(record => record!["id"]!["value"]!.GetValue<string>() == id.ToString("D").ToUpperInvariant());
 
     /// Whether `task` finishes within ten seconds; what it threw is thrown here.
     private static async Task<bool> FinishesSoon(Task task) {

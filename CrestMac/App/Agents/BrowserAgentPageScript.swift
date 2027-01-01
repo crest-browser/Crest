@@ -20,11 +20,19 @@ struct BrowserAgentPageScript {
         };
         """#
 
+    /// Reads a property of an element. A form answers a control's name before
+    /// its own properties, so a search field named "title" would stand for the
+    /// form's title; a form's are read past its controls.
+    private static let property = #"""
+        const property = (node, name) => node instanceof HTMLFormElement ? Reflect.get(HTMLElement.prototype, name, node) : node[name];
+        """#
+
     /// The page as an accessibility outline: each meaningful element's role,
     /// name and state with a uid, and the text between them, within a bound.
     /// A password field's value is never part of it.
     static let snapshot = Self(
-        source: state + #"""
+        source: state + "\n" + property + #"""
+
             const limit = 60000;
             const lines = [];
             let size = 0;
@@ -59,16 +67,21 @@ struct BrowserAgentPageScript {
               // A label's own words, not those of a control inside it, such as a menu's options.
               const own = (label) => [...label.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE ||
                 (child.nodeType === Node.ELEMENT_NODE && !child.matches("input, select, textarea, button"))).map((child) => child.textContent).join(" ");
-              if (node.labels?.length) return clean([...node.labels].map(own).join(" "));
-              if (node.alt) return clean(node.alt);
+              const labels = property(node, "labels");
+              if (labels?.length) return clean([...labels].map(own).join(" "));
+              const alt = property(node, "alt");
+              if (alt) return clean(alt);
               if (["link", "button", "heading", "option", "tab", "menuitem", "cell", "columnheader", "listitem", "treeitem"].includes(role))
                 return clean(node.innerText ?? node.textContent);
-              return clean(node.title || node.placeholder || "");
+              return clean(property(node, "title") || property(node, "placeholder") || "");
             };
             const hidden = (node) => {
-              if (node.getAttribute("aria-hidden") === "true" || node.hidden) return true;
-              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
+              if (node.getAttribute("aria-hidden") === "true" || property(node, "hidden")) return true;
               const style = getComputedStyle(node);
+              // A display: contents wrapper has no box of its own, so only the visibility it
+              // passes down hides what it holds.
+              if (style.display === "contents") return style.visibility !== "visible";
+              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               return style.display === "none" || style.visibility === "hidden";
             };
             const uidOf = (node) => {
@@ -92,10 +105,10 @@ struct BrowserAgentPageScript {
               if (name) parts.push(JSON.stringify(name));
               parts.push(`[uid=${uidOf(node)}]`);
               if (role === "heading") parts.push(`[level=${node.tagName.slice(1) || node.getAttribute("aria-level") || 2}]`);
-              if (node.disabled || node.getAttribute("aria-disabled") === "true") parts.push("[disabled]");
-              if (node.checked || node.getAttribute("aria-checked") === "true") parts.push("[checked]");
+              if (property(node, "disabled") || node.getAttribute("aria-disabled") === "true") parts.push("[disabled]");
+              if (property(node, "checked") || node.getAttribute("aria-checked") === "true") parts.push("[checked]");
               if (node.getAttribute("aria-expanded")) parts.push(`[expanded=${node.getAttribute("aria-expanded")}]`);
-              if (node.selected || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
+              if (property(node, "selected") || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
               if (node === document.activeElement) parts.push("[focused]");
               if (node.tagName === "A" && node.href) parts.push(`[href=${node.href.slice(0, 300)}]`);
               if (node.tagName === "INPUT" && node.type === "password") parts.push("[password]");
@@ -114,6 +127,8 @@ struct BrowserAgentPageScript {
                 if (child.nodeType !== Node.ELEMENT_NODE) continue;
                 if (["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "HEAD", "META", "LINK"].includes(child.tagName.toUpperCase())) continue;
                 if (hidden(child)) continue;
+                // A slot the page has filled shows that, never its own default words.
+                if (child.tagName === "SLOT" && child.assignedNodes().length) continue;
                 const role = roleOf(child);
                 if (role && (interactive.has(role) || landmarks.has(role))) {
                   emit(depth, describe(child, role));
@@ -143,8 +158,19 @@ struct BrowserAgentPageScript {
             source: state + """
                 const target = element(\(json(uid)));
                 if (!target) return { error: "unknown" };
-                target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-                const box = target.getBoundingClientRect();
+                // A display: contents element has no box of its own, so it is where the first
+                // thing it holds is.
+                const boxless = getComputedStyle(target).display === "contents";
+                const shown = boxless
+                  ? [...target.querySelectorAll("*")].find((node) => node.getClientRects().length) ?? target.parentElement
+                  : target;
+                shown?.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+                const held = document.createRange();
+                held.selectNodeContents(target);
+                const box = boxless
+                  ? [...held.getClientRects()].find((rect) => rect.width && rect.height)
+                  : target.getBoundingClientRect();
+                if (!box) return { error: "unknown" };
                 return { x: box.left + box.width / 2, y: box.top + box.height / 2, left: box.left, top: box.top,
                   width: box.width, height: box.height, viewportWidth: innerWidth, viewportHeight: innerHeight,
                   tag: target.tagName.toLowerCase(), editable: target.isContentEditable || ["INPUT", "TEXTAREA"].includes(target.tagName),
@@ -197,7 +223,8 @@ struct BrowserAgentPageScript {
     /// all.
     static func readText(limit: Int) -> Self {
         Self(
-            source: """
+            source: property + """
+
                 const limit = \(limit);
                 const skipped = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "CANVAS", "IFRAME", "INPUT",
                   "TEXTAREA", "SELECT", "OPTION"]);
@@ -212,7 +239,7 @@ struct BrowserAgentPageScript {
                   out.push(text); size += text.length;
                 };
                 const hidden = (node) => {
-                  if (node.hidden || node.getAttribute("aria-hidden") === "true") return true;
+                  if (property(node, "hidden") || node.getAttribute("aria-hidden") === "true") return true;
                   if (!node.checkVisibility) return false;
                   // A display: contents wrapper has no box of its own, so only the visibility it
                   // passes down, its own or an ancestor's, hides what it holds.

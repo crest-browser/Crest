@@ -3,22 +3,24 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// A server a page loads from asked for a user name and password; the load
-/// waits for the core's `SettleAuthentication`.
+/// waits for the core's `SettleAuthentication`. An engine that ends the load
+/// the server refused before it asks reports that as a failure first, which
+/// the question then stands for.
 public sealed record AuthenticationChallenged(Guid PromptId, Guid PageId, AuthenticationQuestion Question) : PromptEvent(PromptId) {
     #region Actions - Prompts
 
-    internal override void Apply(Prompts prompts, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Prompts prompts, Engine engine, CoreTurn turn) {
         var decline = new SettleAuthentication(PromptId, Credential: null);
-        if (prompts.Raised(engine, PromptId, PageId, Question, decline, issue, SignIn))
-            changes.Publish(new AuthenticationAsked(PromptId, PageId, Question));
+        if (!prompts.Raised(engine, PromptId, PageId, Question, decline, turn, SignIn)) return;
+        if (Uri.TryCreate(Question.Url, UriKind.Absolute, out var server)) prompts.ResumeRefusedLoad(PageId, server, turn.Changes);
+        turn.Changes.Publish(new AuthenticationAsked(PromptId, PageId, Question));
     }
 
     #endregion
 
     #region Actions - Describing
 
-    /// The sign-in as `BrowserDialogPresenter.presentHTTPAuthentication` shows
-    /// it: headed by the server, then its realm where it named one, whose
+    /// The sign-in as its window shows it: headed by the server, then its realm where it named one, whose
     /// Space the sign-in belongs to, whether the server refused an earlier
     /// answer, and a warning over a connection that is not secure, which
     /// draws the whole question as a warning. Sign In sends the fields and is

@@ -4,6 +4,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Pages an engine opens by itself, links it asks the core about, and links it
@@ -11,27 +16,104 @@ namespace CrestCore.Tests;
 /// goes and refuses what a Space may not take, answers what a link does by
 /// the link rules, and routes a staged link only to a page of its source's
 /// engine and profile.
-public sealed partial class BrowserContractsTests {
-    /// A current tab showing `url`, opened and shown in `window`, with a live
-    /// page of its own there.
-    private static (Guid Tab, Guid Page) LiveTab(CrestApp app, Engine engine, Guid workspace, Guid window, Guid space,
-        string url = "https://source.example/") {
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
-        app.Send(new OpenTab(workspace, window, space, tab, new TabContent(url, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true));
-        app.Send(new OpenPage(page, workspace, space, tab, window));
-        app.Report(engine, new PageCreated(page));
-        return (tab, page);
+public sealed class OfferedPageTests {
+    [Theory]
+    [InlineData("top", null, true)]
+    [InlineData("bottom", null, false)]
+    [InlineData("afterCurrent", null, false)]
+    [InlineData("bottom", "afterCurrent", false)]
+    [InlineData("afterCurrent", "top", false)]
+    public void TabsAPageOpensFollowTheLinkPositionOrElseTheNewTabPositionAndKeepTheirOpener(string newTabs, string? links,
+        bool foreground) {
+        var (space, profile, otherSpace) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (head, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var session = SessionOf(
+            SpaceOf(space, profile, "Work", tabs: [TabOf(head), TabOf(sourceTab), TabOf(tail)]),
+            SpaceOf(otherSpace, Guid.NewGuid(), "Personal"));
+        var (app, engine, binding, workspace, window) = PageHost(session, engineKind: EngineKind.Chromium);
+        using var disposal = app;
+        app.Send(new SetAppPreferences(workspace, AppPreferences.Default with {
+            NewTabPosition = NewTabPosition.Named(newTabs)!,
+            LinkTabPosition = NewTabPosition.Named(links)
+        }));
+        app.Send(new ShowTab(window, space, sourceTab));
+        var source = HostedPage(app, workspace, space, sourceTab, window);
+        app.Report(engine, new PageCreated(source));
+        app.Drain();
+        var otherTabs = CurrentTabs(app, workspace, otherSpace);
+
+        var offer = Guid.NewGuid();
+        app.Report(engine, new PageOffered(offer, profile, source, window, SpaceId: null,
+            "https://link.example/", foreground, PlacesAsNewTab: true));
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal((window, space), (adopted.WindowId, adopted.SpaceId));
+        Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.Equal(sourceTab, app.Pages.Hosted(adopted.PageId)?.OpenerTabId);
+        Assert.Equal(foreground ? adopted.TabId : sourceTab, app.Device.Snapshot(workspace, window)?.Tab(space));
+        Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
+        Guid[] expected = new Dictionary<string, Guid[]> {
+            ["top"] = [adopted.TabId, head, sourceTab, tail],
+            ["bottom"] = [head, sourceTab, tail, adopted.TabId],
+            ["afterCurrent"] = [head, sourceTab, adopted.TabId, tail]
+        }[links ?? newTabs];
+        Assert.Equal(expected, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
+        Assert.Equal(otherTabs, CurrentTabs(app, workspace, otherSpace));
+
+        // A tab the page opens by itself goes there too, in the order they
+        // opened while links open after the current tab.
+        app.Report(engine, new PageOffered(Guid.NewGuid(), profile, source, window, SpaceId: null,
+            "https://page-offer.example/", Foreground: false));
+        var pageOffer = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        expected = new Dictionary<string, Guid[]> {
+            ["top"] = [pageOffer.TabId, .. expected],
+            ["bottom"] = [.. expected, pageOffer.TabId],
+            ["afterCurrent"] = [head, sourceTab, adopted.TabId, pageOffer.TabId, tail]
+        }[links ?? newTabs];
+        Assert.Equal(expected, CurrentTabs(app, workspace, space).Select(tab => tab.Id));
     }
 
-    /// The current tabs of a Space, in order.
-    private static List<TabState> CurrentTabs(CrestApp app, Guid workspace, Guid space) =>
-        [.. app.Workspace(workspace).Current.Spaces.Single(held => held.Id == space).Tabs.Where(tab => tab.Placement == TabPlacement.Current)];
+    /// A link picked from a page's own menu goes where links open, whether or
+    /// not the person chose a place for them, also when its engine names no
+    /// page for it. A page opens a picked link once: a tab offered later for
+    /// the same address with no page named, as an extension's is, goes beside
+    /// the tab the window shows.
+    [Theory]
+    [InlineData("top", null, new[] { 3, 2, 1, 0, 4 })]
+    [InlineData("bottom", null, new[] { 0, 4, 1, 2, 3 })]
+    [InlineData("top", "bottom", new[] { 0, 4, 1, 2, 3 })]
+    [InlineData("top", "afterCurrent", new[] { 0, 1, 2, 3, 4 })]
+    [InlineData("afterCurrent", null, new[] { 0, 1, 2, 3, 4 })]
+    public void LinksPickedFromAPageMenuGoWhereLinksOpen(string newTabs, string? links, int[] expected) {
+        var (space, profile, sourceTab, tail) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, engine, _, workspace, window) = PageHost(
+            SessionOf(SpaceOf(space, profile, "Work", tabs: [TabOf(sourceTab), TabOf(tail)])));
+        using var disposal = app;
+        app.Send(new SetAppPreferences(workspace, AppPreferences.Default with {
+            NewTabPosition = NewTabPosition.Named(newTabs)!,
+            LinkTabPosition = NewTabPosition.Named(links)
+        }));
+        app.Send(new ShowTab(window, space, sourceTab));
+        var source = HostedPage(app, workspace, space, sourceTab, window);
+        app.Report(engine, new PageCreated(source));
+        app.Drain();
+        Guid Offered(string url, bool namesSource = true) {
+            app.Report(engine, new PageOffered(Guid.NewGuid(), profile, namesSource ? source : null, window, SpaceId: null, url,
+                Foreground: false));
+            return Assert.Single(app.Drain().OfType<OfferedPageAdopted>()).TabId;
+        }
+        // An engine may name no page for a link picked from its menu.
+        Guid Picked(int link) {
+            app.Send(new PickMenuLink(source, $"https://menu.example/{link}"));
+            return Offered($"https://menu.example/{link}", namesSource: link != 2);
+        }
 
-    /// The tab `window` shows in `space`, as the last window change says.
-    private static Guid? ShownTab(IReadOnlyList<Change> changes, Guid window, Guid space) =>
-        changes.OfType<WindowChanged>().Last(change => change.Window.Id == window).Window.ShownTabs
-            .SingleOrDefault(shown => shown.SpaceId == space)?.TabId;
+        List<Guid> tabs = [sourceTab, Picked(1), Picked(2), Picked(3), tail];
+        Assert.Equal(expected.Select(index => tabs[index]), CurrentTabs(app, workspace, space).Select(tab => tab.Id));
+
+        var unnamed = Offered("https://menu.example/3", namesSource: false);
+        var row = CurrentTabs(app, workspace, space).Select(tab => tab.Id).ToList();
+        Assert.Equal(unnamed, row[row.IndexOf(sourceTab) + 1]);
+    }
 
     /// A pinned tab a group shares keeps one page, which the Space its window
     /// shows uses: what the page opens goes to that Space while it shows the
@@ -45,9 +127,8 @@ public sealed partial class BrowserContractsTests {
             SpaceOf(personal, Guid.NewGuid(), "Personal"));
         var (app, engine, binding, workspace, window) = PageHost(session);
         using var disposal = app;
-        var source = Guid.NewGuid();
         app.Send(new ShowTab(window, work, pin));
-        app.Send(new OpenPage(source, workspace, work, pin, window));
+        var source = HostedPage(app, workspace, work, pin, window);
         app.Report(engine, new PageCreated(source));
         app.Send(new ShowSpace(window, client));
         app.Send(new ShowTab(window, client, pin));
@@ -94,7 +175,7 @@ public sealed partial class BrowserContractsTests {
         const string address = "https://restored.example/";
         var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true));
+            TabPlacement.Current, AfterTabId: null, Shows: false, TabOpening.Beside));
         app.Send(new RestoreTabPage(page, workspace, space, tab, window));
 
         Assert.Equal(page, Assert.IsType<CreatePage>(binding.Commands[^2]).PageId);
@@ -104,26 +185,120 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void RestoringASharedPinLoadsItsAddressInTheViewingSpace() {
         const string address = "https://shared-pin.example/";
-        var (work, client, profile, pin, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (work, client, profile, pin) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var session = SessionOf(
             SpaceOf(work, profile, "Work", tabs: [TabOf(pin, url: address, placement: "pinned")]),
             Joined(SpaceOf(client, Guid.NewGuid(), "Client"), work, profile, at: 100));
         var (app, _, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
         using var disposal = app;
         app.Send(new ShowSpace(window, client));
+        // The Space the window started in had opened the pin's page.
+        app.Send(new ReleasePage(Assert.Single(app.Pages.All, page => page.TabId == pin).Id, KeepsState: false));
         app.Send(new ShowTab(window, client, pin));
 
-        app.Send(new RestoreTabPage(page, workspace, client, pin, window));
-
-        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+        var page = Assert.Single(app.Pages.All, page => page.TabId == pin);
+        Assert.Equal(client, page.SpaceId);
+        Assert.Equal(new LoadPage(page.Id, address), binding.Commands[^1]);
     }
 
     [Fact]
-    public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
+    public void ChromiumPageSourceOpensAsTheOfferedForegroundTab() {
+        const string address = "view-source:https://example.com/path?q=1";
+        var (space, profile, tab) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, _, _, workspace, window) = PageHost(SessionOf(SpaceOf(space, profile, "Work", tabs: [TabOf(tab)])));
+        using var disposal = app;
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            EngineCapability.Required, IsDefault: false), binding.Run);
+        app.Send(new ShowTab(window, space, tab));
+        var offer = Guid.NewGuid();
+
+        var offered = new PageOffered(offer, profile, null, window, null, address, Foreground: true);
+        app.Report(engine, offered with { Url = "view-source:javascript:alert(1)" });
+        Assert.Equal(new RejectOfferedPage(offer), binding.Commands[^1]);
+        offer = Guid.NewGuid();
+        app.Report(engine, offered with { OfferId = offer });
+
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.False(adopted.FromQuickWindow);
+        Assert.Equal(adopted.TabId, app.Device.Snapshot(workspace, window)?.Tab(space));
+        Assert.Equal(address, CurrentTabs(app, workspace, space).Single(held => held.Id == adopted.TabId).Url);
+    }
+
+    [Fact]
+    public void PageSourceFromAQuickWindowOpensInItsOwnSpace() {
+        var (space, profile, other, frame, quick) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, engine, binding, workspace, window) = PageHost(
+            SessionOf(SpaceOf(other, Guid.NewGuid(), "Work"), SpaceOf(space, profile, "Personal")), engineKind: EngineKind.Chromium);
+        using var disposal = app;
+        app.Send(new ShowSpace(window, other));
+        app.Send(new OpenPage(quick, workspace, space, null, window, TransientPresentation.QuickWindow));
+        app.Report(engine, new PageCreated(quick));
+        app.Report(engine, new NavigationCommitted(quick, "https://example.com/", SameDocument: false));
+        app.Send(new RegisterQuickWindowSurface(quick, frame));
+        app.Drain();
+
+        var offer = new PageOffered(Guid.NewGuid(), profile, null, frame, null, "view-source:https://example.com/", Foreground: true);
+        app.Report(engine, offer);
+
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer.OfferId, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.True(adopted.FromQuickWindow);
+        Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
+        Assert.Equal(adopted.TabId, app.Device.Snapshot(workspace, window)?.Tab(space));
+        Assert.Equal("https://example.com/", app.Pages.Known(quick).DocumentAddress);
+        Assert.Null(app.Pages.Known(quick).TabId);
+    }
+
+    [Fact]
+    public void ASourceTabRestoresInChromiumWithWebKitAsDefault() {
+        const string address = "view-source:https://example.com/path?q=1";
+        var (space, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, _, webKit, workspace, window) = PageHost(
+            SessionOf(SpaceOf(space, Guid.NewGuid(), "Work", tabs: [TabOf(tab, url: address)])));
+        using var disposal = app;
+        var chromium = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            [.. EngineCapability.Required, EngineCapability.Translation], IsDefault: false), chromium.Run);
+        app.Send(new ChooseSiteEngine(space, new SiteOrigin("https", "example.com", 443), EngineKind.WebKit));
+
+        app.Send(new RestoreTabPage(page, workspace, space, tab, window));
+
+        Assert.Equal(new LoadPage(page, address), chromium.Commands[^1]);
+        app.Report(engine, new PageCreated(page));
+        app.Report(engine, new NavigationStarted(page, "https://example.com/path?q=1", SameDocument: false));
+        Assert.Empty(webKit.Commands);
+        Assert.Same(engine, app.Pages.Hosted(page)?.Engine);
+
+        app.Report(engine, new NavigationCommitted(page, address, SameDocument: false));
+        var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight, PageFacts: new(HasDocument: true));
+        Assert.False(app.Query(new AppMenuReadings(context)).Single(row => row.Action == AppMenuAction.TranslatePage).CanChoose);
+        var subject = new CommandMenuSubject(new(app, context));
+        Assert.IsType<TranslationUnavailableForSource>(subject.Place.Obstacle(BrowserCommand.ToggleTranslationToolbar));
+        Assert.False(Assert.IsType<MenuActionRow>(Assert.Single(OpenInEngineChoice.Rows(subject))).IsEnabled);
+        Assert.True(SiteControlAction.OpenInOtherEngine.IsOffered(app, app.Pages.Known(page)));
+        Assert.False(SiteControlAction.OpenInOtherEngine.IsAvailable(subject.Place));
+        int commands = chromium.Commands.Count;
+        app.Send(new RehostPage(page, EngineKind.WebKit));
+        Assert.Equal(commands, chromium.Commands.Count);
+        Assert.Empty(webKit.Commands);
+
+        app.Send(new Navigate(page, "https://example.com/path?q=1"));
+        Assert.Equal(new CheckBeforeUnload(page), chromium.Commands[^1]);
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Equal(page, Assert.IsType<CreatePage>(webKit.Commands[^1]).PageId);
+    }
+
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void AnOfferedExternalApplicationTargetIsDiscardedWithoutOpeningATab(string platform) {
         var session = SavedSession().Document["session"]!;
         var spaceState = session["spaces"]![0]!;
         var space = SpaceId(spaceState);
-        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Named(platform),
+            engineKind: EngineKind.Chromium);
         using var disposal = app;
         var (tab, source) = LiveTab(app, engine, workspace, window, space);
         var tabs = CurrentTabs(app, workspace, space).Select(held => held.Id).ToArray();
@@ -185,13 +360,13 @@ public sealed partial class BrowserContractsTests {
         var space = SpaceId(spaceState);
         var origin = new SiteOrigin("https", "source.example", 443);
         app.Send(new ChooseSiteEngine(space, origin, EngineKind.Chromium));
-        var (_, source) = LiveTab(app, other, workspace, window, space);
+        var (sourceTab, source) = LiveTab(app, other, workspace, window, space);
         app.Report(other, new PageOffered(Guid.NewGuid(), ProfileId(spaceState), source, WindowId: null,
             SpaceId: space, "https://popup.example/", Foreground: true));
         var popup = Assert.Single(app.Drain().OfType<OfferedWindowAdopted>());
         Assert.Contains(EngineCapability.Inspector, app.PublishedEngines.Offered);
 
-        var changes = app.Send(new ReleasePage(source, KeepsState: false));
+        var changes = app.Send(new CloseTab(workspace, window, space, sourceTab));
         Assert.Contains(new PageRemoved(popup.PageId), changes);
         Assert.DoesNotContain(EngineCapability.Inspector, Assert.Single(changes.OfType<EnginesChanged>()).Roster.Offered);
         Assert.DoesNotContain(EngineCapability.Inspector,

@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Queries
@@ -15,9 +17,8 @@ public sealed record PageLoadingPresented(bool WaitsForPaint, bool RevealsDocume
 /// The entries a page can go back and forward to, nearest first.
 public sealed record PageHistoryList(IReadOnlyList<PageHistoryEntry> Back, IReadOnlyList<PageHistoryEntry> Forward);
 
-/// A page's back and forward history as its tab's archive keeps it, opaque
-/// to the platform, or null for none.
-public sealed record PageHistoryArchive(byte[]? Archive);
+/// Whether the tabs' back and forward histories are all on disk.
+public sealed record TabHistoriesSaved(bool AreSaved);
 
 /// The HTTP(S) host whose zoom a page's address follows, and the zoom its
 /// profile keeps for that host, or null while the host follows the device's
@@ -33,14 +34,22 @@ public sealed record SiteZoomPreference(string? Host, double? Factor);
 /// tab that owns the page, when it has one, shows the address and the page's
 /// title, and the Space's history holds a visit when the address is one
 /// history keeps. A Quick Window or Peek page has no tab.
-public sealed record NavigationRecorded(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, string Url) : Change;
+public sealed record NavigationRecorded(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, string Url) : Change {
+    #region Actions - Queueing
+
+    /// Keeps a Quick Window in use from archiving itself.
+    internal override void Queued(CrestApp app) => app.TransientWindows.PageMoved(PageId, app.Clock.Now);
+
+    #endregion
+}
 
 /// The core adopted a page its engine opened by itself as the page `PageId`
 /// names, owned by the tab `TabId` it opened in `SpaceId` of the workspace
 /// `WorkspaceId`. The window `WindowId` names hosts the page, and shows the
-/// tab when `Shows`.
-public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool Shows)
-    : Change;
+/// tab when `Shows`. `FromQuickWindow` says the person asked for the tab in a
+/// Quick Window, so a browser window has to come forward to show it.
+public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool Shows,
+    bool FromQuickWindow) : Change;
 
 /// The core adopted a window the page `SourcePageId` names asked for, which
 /// its engine opened by itself, as the Quick Window page `PageId` names, in
@@ -51,16 +60,18 @@ public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid Wind
 public sealed record OfferedWindowAdopted(Guid PageId, Guid SourcePageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId,
     string Url, bool SourceIsQuickWindow = false, Guid? ShellWindowId = null) : Change;
 
-/// A page moved to another owner, or its engine created, failed or closed it.
-public sealed record PageChanged(PageState Page) : Change;
-
 /// One page this device hosts: the workspace and Space it belongs to, the tab
 /// and window that own it, the engine that hosts it, where it stands there and its live
 /// state. A page without a tab belongs to a transient request: a Quick Window,
 /// a Peek, or one of its engine's own pages that Settings shows.
+/// `MediaDocument` is the identity the core issued for the document the page
+/// last committed, or null before it committed one: the platform asks the
+/// engine for that document's media session with `ActivateMediaSession`, and
+/// passes on what it reports with `ReportMediaSession`.
 [Observed]
 public sealed record PageState(Guid Id, Guid WorkspaceId, Guid SpaceId, Guid? TabId, EngineKind Engine, PagePhase Phase,
-    PageLiveState Live, SiteControlDocument? SiteControlDocument = null, Guid? WindowId = null);
+    PageLiveState Live, SiteControlDocument? SiteControlDocument = null, Guid? WindowId = null,
+    string? MediaDocument = null);
 
 /// A page opened, and its engine is creating it.
 public sealed record PageOpened(PageState Page) : Change;
@@ -80,6 +91,12 @@ public sealed record PageRemoved(Guid PageId) : Change;
 /// `PageRemoved` also says.
 public sealed record PageUnloaded(Guid PageId, Guid WorkspaceId, Guid TabId) : Change;
 
+/// The page showing the site `Origin` in window `WindowId` asked for protected
+/// media its engine cannot play, and `Engine` can. The page stays unless the
+/// person takes the offer. Published at most once for each site a page shows,
+/// and never for a site with a chosen engine.
+public sealed record ProtectedMediaOffered(Guid PageId, Guid SpaceId, Guid WindowId, SiteOrigin Origin, EngineKind Engine) : Change;
+
 /// A live, shown page asked for a protected-media key system `KeySystem` that
 /// no registered engine on this device can play. Published at most once per
 /// document.
@@ -95,6 +112,11 @@ public sealed record SiteZoomChanged(Guid ProfileId, string Host, double? Factor
 /// engine closed it on its own authority. Whatever shows it closes, keeping
 /// nothing of it, and lets the page go.
 public sealed record TransientPageClosed(Guid PageId, Guid WorkspaceId) : Change;
+
+/// The engine found an icon for the document the Quick Window's or Peek's
+/// page `PageId` names shows, or a sharper one. Whatever shows the page, such
+/// as the tab a Peek opened from, wears the image the page's engine holds.
+public sealed record TransientPageIconFound(Guid PageId, Guid WorkspaceId) : Change;
 
 #endregion
 

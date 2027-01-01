@@ -14,6 +14,7 @@ struct BrowserQuickWindowUnlockedContent: View {
     @Namespace private var commandSurfaceNamespace
 
     @Environment(BrowserChromeState.self) private var chrome: BrowserChromeState?
+    @Environment(\.browserMacWindows) private var windows
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -27,7 +28,7 @@ struct BrowserQuickWindowUnlockedContent: View {
         self.dismiss = dismiss
         self.openBrowserWindow = openBrowserWindow
         _addressText = State(
-            initialValue: model.presentedRequest.initialURL?.absoluteString
+            initialValue: model.request.initialURL?.absoluteString
                 ?? ""
         )
     }
@@ -44,17 +45,19 @@ struct BrowserQuickWindowUnlockedContent: View {
                         browserChromeOwnsFocus: isAddressEditing || isPaletteShown, pageChromeOwnsFocus: false)
                 )
             if let downloadCenter = model.pages?.downloadCenter {
-                BrowserMacDownloadTrayLayer(tray: model.downloadTray, downloadCenter: downloadCenter)
-                    .padding(.top, BrowserQuickWindowLayout.toolbarHeight)
-                    // Keeps the cards inside the page surface's frame.
-                    .padding([.horizontal, .bottom], BrowserQuickWindowLayout.horizontalPadding)
+                BrowserMacDownloadTrayLayer(
+                    tray: model.downloadTray, downloadCenter: downloadCenter,
+                    accent: model.spaceModel?.settings.paint.primary.color ?? CrestBrandTheme.accent
+                )
+                .padding(.top, BrowserQuickWindowLayout.toolbarHeight)
+                // Keeps the cards inside the page surface's frame.
+                .padding([.horizontal, .bottom], BrowserQuickWindowLayout.horizontalPadding)
             }
             BrowserQuickWindowToolbar(
                 model: model,
                 addressText: $addressText,
                 isAddressEditing: $isAddressEditing,
                 addressFocusRequest: addressFocusRequest,
-                commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: commandPaletteHandoff,
                 promote: promote
             )
@@ -67,7 +70,8 @@ struct BrowserQuickWindowUnlockedContent: View {
                         chrome: chrome,
                         fieldFrame: anchor.map { proxy[$0] },
                         morphNamespace: commandSurfaceNamespace,
-                        openBrowserWindow: openBrowserWindow
+                        openBrowserWindow: openBrowserWindow,
+                        closeWindow: dismiss
                     )
                 }
             }
@@ -75,8 +79,7 @@ struct BrowserQuickWindowUnlockedContent: View {
         .modifier(
             BrowserQuickWindowActivityLifecycleModifier(
                 model: model,
-                spaceAccess: spaceAccess,
-                dismiss: dismiss
+                spaceAccess: spaceAccess
             )
         )
         .modifier(
@@ -111,7 +114,7 @@ struct BrowserQuickWindowUnlockedContent: View {
     /// An empty Quick Window opens its palette, as a new tab does, or
     /// without one selects its address field.
     private func requestInitialAddressFocus() async {
-        guard model.presentedRequest.initialURL == nil else { return }
+        guard model.request.initialURL == nil else { return }
         try? await Task.sleep(
             for: BrowserQuickWindowLayout.initialAddressFocusDelay
         )
@@ -123,8 +126,6 @@ struct BrowserQuickWindowUnlockedContent: View {
     }
 
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
-        guard model.promote(to: assignment) else { return }
-        openBrowserWindow()
-        dismiss()
+        windows?.promoteQuickWindow(model.request.id, to: assignment)
     }
 }

@@ -86,11 +86,17 @@ struct BrowserSidebarPresentation: Hashable, Sendable {
         sidebarWidth + (floatingCardInset * 2)
     }
 
-    func reservedWidth(
-        for sidebarWidth: CGFloat,
-        whileApproachingDock: Bool = false
-    ) -> CGFloat {
-        reservesSidebarWidth || whileApproachingDock ? sidebarWidth : 0
+    /// The corner of a floating card in a window whose own corner has
+    /// `windowCornerRadius`: concentric with it, so the gap around the card
+    /// keeps its width around the corner. Without a window corner to follow,
+    /// as before macOS 26 and on touch, the card keeps Crest's own radius.
+    static func floatingCardCornerRadius(inWindowCornerRadius windowCornerRadius: CGFloat?) -> CGFloat {
+        guard let windowCornerRadius else { return floatingCardCornerRadius }
+        return max(0, windowCornerRadius - floatingCardInset)
+    }
+
+    func reservedWidth(for sidebarWidth: CGFloat) -> CGFloat {
+        reservesSidebarWidth ? sidebarWidth : 0
     }
 
     // MARK: - Actions - Toggle

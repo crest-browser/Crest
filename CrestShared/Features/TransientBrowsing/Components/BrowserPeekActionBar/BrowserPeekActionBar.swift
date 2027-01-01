@@ -17,12 +17,14 @@ struct BrowserPeekActionBar: View {
 
     // MARK: - Variables
 
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpaceID: UUID
-    let closeAccessibilityLabel: LocalizedStringKey
-    let closeHelp: LocalizedStringKey
+    let closeAccessibilityLabel: LocalizedStringResource
     let dismiss: () -> Void
     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
+    /// What holding Open In does; no hold without one.
+    var openInSpaceInBackground: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil
+    var heldKeysOpenInBackground: (() -> Bool)? = nil
     /// Opens the card's link menu; no "…" without one.
     var showLinkMenu: (() -> Void)? = nil
 
@@ -33,14 +35,15 @@ struct BrowserPeekActionBar: View {
             HStack(spacing: Self.controlSpacing) {
                 BrowserPeekCloseButton(
                     accessibilityLabel: closeAccessibilityLabel,
-                    help: closeHelp,
                     dismiss: dismiss
                 )
 
                 BrowserPeekDestinationControl(
-                    spaces: spaces,
+                    browser: browser,
                     selectedSpaceID: selectedSpaceID,
-                    openInSpace: openInSpace
+                    openInSpace: openInSpace,
+                    openInSpaceInBackground: openInSpaceInBackground,
+                    heldKeysOpenInBackground: heldKeysOpenInBackground
                 )
 
                 if let showLinkMenu {

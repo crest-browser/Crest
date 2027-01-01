@@ -7,12 +7,12 @@ struct MobileBrowserTransientOverlay: View {
 
     init(
         request: any MobileBrowserTransientRequest,
+        window: BrowserTransientWindow,
         presentationPhase: BrowserPeekPresentationPhase,
         browser: BrowserStore,
         pages: MobileBrowserPageStore,
         coordinator: BrowserTransientBrowsingCoordinator,
-        spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
-        preferences: BrowserTransientBrowsingPreferences? = nil,
+        spaceAccess: BrowserSpaceAccessController,
         didPromote: @escaping () -> Void = {}
     ) {
         self.presentationPhase = presentationPhase
@@ -20,24 +20,13 @@ struct MobileBrowserTransientOverlay: View {
         _model = State(
             initialValue: MobileBrowserTransientOverlayModel(
                 request: request,
+                window: window,
                 browser: browser,
                 pages: pages,
                 coordinator: coordinator,
-                spaceAccess: spaceAccess,
-                preferences: preferences ?? .production(core: browser.core),
                 didPromote: didPromote
             )
         )
-    }
-
-    init(
-        model: MobileBrowserTransientOverlayModel,
-        presentationPhase: BrowserPeekPresentationPhase,
-        spaceAccess: BrowserSpaceAccessController
-    ) {
-        self.presentationPhase = presentationPhase
-        self.spaceAccess = spaceAccess
-        _model = State(initialValue: model)
     }
 
     var body: some View {

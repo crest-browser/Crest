@@ -5,9 +5,15 @@ slug: /command-palette
 keywords: [command palette, address bar, search, commands, tabs, history, top hit, recent tabs, search providers, site search, AI assistant, Tab, autocomplete, scopes, calculator]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Use the command palette
 
-Click the address display or press **Command-L**. The same palette can resolve a web address, search query, open tab, saved page, history entry, Space, settings page, or Crest command.
+<HelpVideo id="JpABmoLVZCo" title="Walkthrough: Use the command palette" />
+
+Click the address display or press **Command-L**. On a page, the palette opens with the page's address selected, so what you type replaces it. Press **Command-L** again to select everything in the field, or **Escape** to close it. The same palette can resolve a web address, search query, open tab, saved page, history entry, Space, settings page, or Crest command.
+
+On Mac, if your [layout](../spaces/customize-layout.md) has the address field in a bar along the top or bottom of the window, the palette opens right at the field: its results drop below a field at the top, and rise above one at the bottom. New Tab opens the palette in the middle of the window. To have it open at the field too, choose **View → Layout → Customize Layout…**, click the address field, and set **New Tab Palette** to **At the Field**.
 
 In a Quick Window on Mac, the palette opens from the Quick Window's address field: the address stays where it was, ready to edit, and the results drop below it. What you choose opens in the Quick Window, and a tab opens in the browser window. On iPhone, tap the address bar: the palette rises from the bar, with the best match just above it.
 
@@ -17,11 +23,11 @@ The first row is what **Return** does. When one result clearly fits what you typ
 
 Below it, the palette lists tabs, pinned and saved tabs, history, actions, and other Spaces from the current Space under their own headers, then search suggestions last. Pages you visit often and recently, and open tabs you used recently, rank higher. A page that is open shows once, as its tab. Set the order, how many results each section shows, and whether results blend into one list in **Settings → Search**.
 
-Before you type, the palette shows **Recent Tabs**, the tabs you used most recently, and a few actions, in the order you set in **Settings → Search**. With Recent Tabs first, **Return** goes straight back to the tab you were on before.
+While the field is empty, the palette shows **Recent Tabs**, the tabs you used most recently, and a few actions, in the order you set in **Settings → Search**. On a page, delete the address to see them. With Recent Tabs first, **Return** goes straight back to the tab you were on before.
 
 ## Complete addresses
 
-As you type the start of a site you've typed or opened before, or one a tab shows, the palette fills in the rest of its address in gray. It completes the site name, without `www.`, and once you type a `/`, the next part of the path. **Return** opens what the field shows. Press **Tab**, **Right Arrow**, or **End** to accept the completion and keep typing, or **Escape** or **Delete** to reject it, which makes **Return** run what you typed.
+As you type the start of a site you've typed or opened before, or one a tab shows, the palette fills in the rest of its address in gray. It completes the site name, without `www.`, and once you type a `/`, the next part of the path. **Return** opens what the field shows. Press **Tab**, **Right Arrow**, or **End** to accept the completion and keep typing, or **Escape** or **Delete** to reject it, which makes **Return** run what you typed. While you edit an address in a field at the top of the window, **Escape** puts the page's address back instead, and pressing it again stops editing.
 
 ## Search a site or ask an assistant
 

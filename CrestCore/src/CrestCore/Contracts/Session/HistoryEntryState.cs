@@ -40,8 +40,9 @@ public sealed record HistoryEntryState(Guid Id, string Url, string Title, DateTi
             if (visited.Count == limit) dropped.Add(entry);
             else visited.Add(entry);
         }
-        AddressIndex.Visited(history, visited, visit, previous, dropped);
-        return visited;
+        var owned = SpaceState.Adopt([.. visited]);
+        AddressIndex.Visited(history, owned, visit, previous, dropped);
+        return owned;
     }
 
     /// The history with the newest entry for `url` titled `title`, in its
@@ -52,9 +53,14 @@ public sealed record HistoryEntryState(Guid Id, string Url, string Title, DateTi
         if (string.IsNullOrEmpty(title) || new WebAddress(url).Normalized is not { } normalized
             || AddressIndex.Of(history).Entry(normalized) is not { } entry || entry.Title == title) return null;
         var retitled = entry with { Title = title };
-        var edited = history.Select(existing => existing.Id == entry.Id ? retitled : existing).ToList();
-        AddressIndex.Visited(history, edited, retitled, entry, []);
-        return edited;
+        var edited = new HistoryEntryState[history.Count];
+        for (int index = 0; index < history.Count; index++) {
+            var existing = history[index];
+            edited[index] = existing.Id == entry.Id ? retitled : existing;
+        }
+        var owned = SpaceState.Adopt(edited);
+        AddressIndex.Visited(history, owned, retitled, entry, []);
+        return owned;
     }
 
     /// The entry a visit to `normalizedUrl` titled `title` leaves: `previous`
@@ -66,7 +72,7 @@ public sealed record HistoryEntryState(Guid Id, string Url, string Title, DateTi
         if (new WebAddress(normalizedUrl).Normalized != normalizedUrl || newId == Guid.Empty
             || previous is not null && previous.Url != normalizedUrl)
             throw new ArgumentException("A visit is to an address in its normal form, with a new identity or the address's own entry.");
-        string resolvedTitle = !string.IsNullOrEmpty(title) ? title : previous?.Title ?? new Uri(normalizedUrl).Host;
+        string resolvedTitle = !string.IsNullOrEmpty(title) ? title : previous?.Title ?? new WebAddress(normalizedUrl).HostTitle;
         if (resolvedTitle.Length == 0) resolvedTitle = normalizedUrl;
         return previous is null ? new(newId, normalizedUrl, resolvedTitle, now, now, 1)
             : previous with { Title = resolvedTitle, LastVisitedAt = now, VisitCount = checked(previous.VisitCount + 1) };

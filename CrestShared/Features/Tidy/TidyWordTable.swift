@@ -64,7 +64,7 @@ final class TidyWordTable {
     private var generation = 0
 
     /// Where the table is kept: the installed app's storage, or a named
-    /// isolated launch's own, as `BrowserTabStateArchive` keeps tab state.
+    /// isolated launch's own, as `SavedTabStates` kept tab state.
     /// Nil for any other isolated launch, so it never reads or deletes the
     /// installed app's copy.
     private let directory: URL?

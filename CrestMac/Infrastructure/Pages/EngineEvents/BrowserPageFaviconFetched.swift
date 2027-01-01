@@ -12,9 +12,9 @@ struct BrowserPageFaviconFetched: BrowserPageEngineEvent {
 
     func apply(to page: BrowserPage) {
         if let source {
-            guard let url = page.pageEngine.currentURL,
-                SamePage.restoresArchivedState(archivedURL: source, tabURL: url)
-            else { return }
+            let shown = page.pageEngine.currentURL?.absoluteString ?? ""
+            let match = try? CrestCore.answer(SamePage(first: source.absoluteString, second: shown))
+            guard match?.isSamePage == true else { return }
         }
         page.faviconData = data
     }

@@ -9,6 +9,7 @@ import {
 
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+import { WindowExtensionPanels } from "./WindowExtensionPanels.svelte";
 
 /**
  * The menu of an extension's action, right-clicked on its button, as the
@@ -57,6 +58,7 @@ export class ExtensionActionMenus {
                 extensionId: action.id,
                 isPinned: action.pinned,
                 offersSidePanel,
+                showsSidePanel: !!pageId && !!WindowExtensionPanels.of(this.session)?.shows(action.id, pageId),
             }),
             {
                 get isCurrent() {
@@ -67,8 +69,8 @@ export class ExtensionActionMenus {
     }
 
     private async offersSidePanel(pageId: string | null, extensionId: string): Promise<boolean> {
-        const { core, platform, quick, shell } = this.session;
-        if (!pageId || !shell || quick || !platform.supportsExtensionSidePanels) return false;
+        const { core, quick, shell } = this.session;
+        if (!pageId || !shell || quick) return false;
         const scope = await core.request(HasSidePanel({ pageId, extensionId })).catch(() => SidePanelScope.Unavailable);
         return scope !== SidePanelScope.Unavailable;
     }

@@ -6,10 +6,12 @@ struct BrowserAgentFailure: Error, Sendable {
     // MARK: - Static Variables
 
     static let notAttached = Self("The helper has not introduced the agent yet.")
-    static let unidentified = Self("Crest couldn’t tell which program this agent is.")
+    static let unidentified = Self(
+        "Crest couldn’t confirm which program this agent is. Ask the person to restart the agent and try again.")
     static let declined = Self("The person didn’t allow this agent to use Crest.")
     static let historyKept = Self("The person kept this history.")
     static let windowDeclined = Self("The person didn’t let this agent open a window.")
+    static let commandDeclined = Self("The person didn’t let this agent use that command.")
     static let busy = Self("Crest is already asking the person about agents. Try again shortly.")
     static let noWindow = Self(
         "Crest could not open a browser window.")
@@ -43,6 +45,10 @@ struct BrowserAgentFailure: Error, Sendable {
 
     static func unknownTool(_ name: String) -> Self {
         Self("Crest has no tool named \(name).")
+    }
+
+    static func unknownCommand(_ name: String) -> Self {
+        Self("Crest has no command \(name) an agent may run. Use a name from list_commands.")
     }
 
     static func invalidArguments(_ detail: String) -> Self {

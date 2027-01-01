@@ -199,6 +199,7 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* FrameForBrowser(const Browser* browser) const;
   // The widget of that window, or nullptr.
   views::Widget* WidgetForBrowser(const Browser* browser) const;
+  void BrowserReady(DesktopFrame& frame);
   void FrameClosed(DesktopFrame* frame);
   // Asks `frame`'s interface to close its window, telling it whether it is
   // the last one and how the windows stack, front first. Answers false when
@@ -206,6 +207,10 @@ class DesktopHost : public EngineBinding::Shell {
   bool RequestClose(DesktopFrame* frame);
   // Tells `frame`'s interface what its window buttons now draw from.
   void FrameStateChanged(DesktopFrame* frame, const base::DictValue& state);
+  // Tells `frame`'s interface about the pointer over its caption, or a move
+  // of the window. Neither says the window was left, so its sign-in offers
+  // stay.
+  void FrameInputChanged(DesktopFrame* frame, const base::DictValue& state);
   // Brings `frame` in front of the others, restored, as a launch does.
   void BringForward(DesktopFrame* frame);
   // Brings every Crest window in front of other apps' windows, keeping their
@@ -396,8 +401,9 @@ class DesktopHost : public EngineBinding::Shell {
   void ShowAppMenu(DesktopFrame* frame);
 
   // EngineBinding::Shell:
+  bool CanHostBrowser(const std::string& profile) override;
   std::optional<EngineBinding::WindowPlacement> ReserveWindow(const std::string& profile, bool own_window) override;
-  void PresentWindow(const EngineBinding::WindowPlacement& placement, bool focused) override;
+  bool PresentWindow(const EngineBinding::WindowPlacement& placement, bool focused) override;
   void ReleasePage(const std::string& page) override;
   void DockInspector(const std::string& page, content::WebContents* frontend) override;
   void ReleaseProfile(const std::string& profile) override;
@@ -563,6 +569,7 @@ class DesktopHost : public EngineBinding::Shell {
   std::string login_source_;
   std::atomic<bool> drain_posted_{false};
   std::vector<std::unique_ptr<DesktopFrame>> frames_;
+  std::set<std::string> pending_engine_windows_;
   std::set<raw_ptr<DesktopBridge>> bridges_;
   std::optional<KeptPress> kept_press_;
   // A kept press whose second press already ran its command, should the page

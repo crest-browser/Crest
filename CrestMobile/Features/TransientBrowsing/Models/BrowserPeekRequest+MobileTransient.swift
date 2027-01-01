@@ -4,7 +4,7 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
     // MARK: - Variables
 
     var isQuickWindow: Bool { false }
-    var accessibilityLabel: String { "Peek from \(sourceTitle)" }
+    var accessibilityLabel: LocalizedStringResource { "Peek from \(sourceTitle)" }
     var accessibilityIdentifier: String { BrowserMobileAccessibilityID.peekOverlay }
     var previewSystemImage: String { "eye" }
 
@@ -16,16 +16,24 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
         coordinator.motionState(for: self)
     }
 
-    func isPresented(by coordinator: BrowserTransientBrowsingCoordinator) -> Bool {
-        coordinator.isPresentingPeek(self)
+    func makeIconFollower(for overlay: MobileBrowserTransientOverlayModel) -> BrowserPeekIconFollower? {
+        BrowserPeekIconFollower(
+            request: self, browser: overlay.browser, coordinator: overlay.coordinator,
+            page: { [weak overlay] in overlay?.page?.corePage })
+    }
+
+    func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator) {
+        coordinator.turnBackIcon(of: self)
     }
 
     func dismiss(from coordinator: BrowserTransientBrowsingCoordinator) {
         coordinator.dismissPeek(self)
     }
 
-    func close(on overlay: MobileBrowserTransientOverlayModel) {
-        overlay.coordinator.dismissPeek(self)
+    func close(
+        intoLanding landingPoint: @MainActor () -> CGPoint?, in coordinator: BrowserTransientBrowsingCoordinator
+    ) async {
+        await coordinator.closePeek(self, intoLanding: landingPoint)
     }
 
     func selectLockedSpace(
@@ -33,7 +41,7 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
         on overlay: MobileBrowserTransientOverlayModel
     ) {
         guard let candidate = overlay.browser.spaceModel(matching: assignment),
-            !overlay.spaceAccess.isLocked(candidate),
+            !candidate.isLocked,
             overlay.coordinator.dismissPeek(self)
         else { return }
         overlay.browser.selectSpace(assignment.spaceID)
@@ -42,32 +50,11 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
     // MARK: - Actions - Page
 
     func makePageLease(
-        for overlay: MobileBrowserTransientOverlayModel,
-        from pages: MobileBrowserPageStore,
-        in space: SpaceModel
+        at url: URL, in space: SpaceModel, from pages: MobileBrowserPageStore, for window: BrowserTransientWindow,
+        shownBy coordinator: BrowserTransientBrowsingCoordinator
     ) -> MobileBrowserTransientPageLease? {
         pages.makePeekPageLease(
             request: self, in: space,
-            onDownloadOnlyNavigation: { [weak coordinator = overlay.coordinator] in
-                coordinator?.dismissPeek(self)
-            })
-    }
-
-    func rememberKeeping(
-        _ page: MobileBrowserPage,
-        in destinationAssignment: BrowserSpaceRuntimeAssignment,
-        preferences: BrowserTransientBrowsingPreferences
-    ) {}
-
-    func release(_ lease: MobileBrowserTransientPageLease, on overlay: MobileBrowserTransientOverlayModel) {
-        lease.release()
-    }
-
-    func disappear(from overlay: MobileBrowserTransientOverlayModel) {
-        if overlay.isCurrentRequest {
-            overlay.pageLease?.setActive(false)
-        } else {
-            overlay.pageLease?.release()
-        }
+            onDownloadOnlyNavigation: { [weak coordinator] in coordinator?.dismissPeek(self) })
     }
 }

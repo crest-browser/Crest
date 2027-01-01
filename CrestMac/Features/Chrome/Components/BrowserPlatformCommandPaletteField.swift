@@ -20,13 +20,11 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
     let presentation: BrowserCommandPalettePresentation
     let identifier: String
     let focused: Bool
+    @Environment(\.browserAddressEdit) private var edit
 
-    func makeNSView(context: Context) -> NSTextField {
-        makeField(coordinator: context.coordinator)
-    }
-
-    func makeField(coordinator: Coordinator) -> NSTextField {
-        let field = NSTextField(string: model.query)
+    func makeNSView(context: Context) -> Field {
+        let coordinator = context.coordinator
+        let field = Field(string: model.query)
         field.isBordered = false
         field.drawsBackground = false
         field.font = .preferredFont(forTextStyle: presentation.input.platformTextStyle)
@@ -37,7 +35,8 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         field.cell?.isScrollable = true
         field.focusRingType = .none
         field.delegate = coordinator
-        field.setAccessibilityLabel(String(localized: "Command Palette"))
+        field.setAccessibilityLabel(
+            edit == nil ? String(localized: "Command Palette") : String(localized: "Address and search"))
         field.setAccessibilityIdentifier(identifier)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         // The palette opens in place of an address field under the window's
@@ -48,47 +47,90 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         titleBarArea.autoresizingMask = [.width, .height]
         field.addSubview(titleBarArea)
         coordinator.field = field
+        coordinator.edit = edit
         model.applyCompletion = { [weak coordinator = coordinator] text, range in
             coordinator?.insert(text, replacementRange: range)
         }
         model.replaceText = { [weak coordinator = coordinator] text in
             coordinator?.replaceText(text)
         }
+        model.selectsAddress = { [weak coordinator = coordinator] in
+            coordinator?.selectsAddress == true
+        }
+        model.selectAddress = { [weak coordinator = coordinator] in
+            coordinator?.selectAddress()
+        }
+        model.selectForEditing = { [weak coordinator = coordinator] in
+            coordinator?.selectForEditing()
+        }
         return field
     }
 
-    func updateNSView(_ field: NSTextField, context: Context) {
+    func updateNSView(_ field: Field, context: Context) {
         let canFocus = context.environment.isEnabled && context.environment.spaceContentIsInteractive
         field.isEditable = canFocus
         field.isSelectable = canFocus
         if !canFocus, let editor = field.currentEditor(), field.window?.firstResponder === editor {
             field.window?.makeFirstResponder(nil)
         }
-        if !focused || !canFocus { context.coordinator.didRequestFocus = false }
         if field.currentEditor() == nil, field.stringValue != model.query {
             field.stringValue = model.query
         }
         context.coordinator.refreshSuffix()
-        if focused, canFocus, !context.coordinator.didRequestFocus {
-            context.coordinator.didRequestFocus = true
-            DispatchQueue.main.async { [weak field, weak coordinator = context.coordinator] in
-                guard let field, let coordinator, coordinator.field === field else { return }
-                coordinator.takeKeyboard()
-            }
-        }
+        field.wantsKeyboard = canFocus && (context.environment.commandPaletteFocusesOnShow || focused)
     }
 
-    static func dismantleNSView(_ field: NSTextField, coordinator: Coordinator) {
+    static func dismantleNSView(_ field: Field, coordinator: Coordinator) {
+        if let window = field.window as? BrowserMacWindow, window.topAddressEditor === field {
+            window.topAddressEditor = nil
+        }
+        field.wantsKeyboard = false
         coordinator.dismantle(field)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, presentation: presentation) }
+
+    /// An eligible field takes the keyboard when it joins its window, even
+    /// when SwiftUI hasn't moved focus yet, as with Full Keyboard Access.
+    final class Field: NSTextField {
+        var wantsKeyboard = false {
+            didSet {
+                if wantsKeyboard != oldValue { takeKeyboardIfNeeded() }
+            }
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            takeKeyboardIfNeeded()
+        }
+
+        /// Whether a field that may have the keyboard is being typed in.
+        static func holdsKeyboard(in window: NSWindow?) -> Bool {
+            let editor = window?.firstResponder as? NSTextView
+            return (editor?.delegate as? Field)?.wantsKeyboard == true
+        }
+
+        private func takeKeyboardIfNeeded() {
+            guard wantsKeyboard, let window else { return }
+            if currentEditor() == nil || window.firstResponder !== currentEditor() {
+                guard window.makeFirstResponder(self) else { return }
+                currentEditor()?.selectAll(nil)
+            }
+            guard let editor = currentEditor(), window.firstResponder === editor else { return }
+            if (delegate as? Coordinator)?.edit != nil {
+                (window as? BrowserMacWindow)?.topAddressEditor = self
+            }
+            BrowserCommandPaletteTypeahead.handOver(in: window)
+        }
+    }
 
     @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate {
         let model: BrowserCommandPaletteModel
         let presentation: BrowserCommandPalettePresentation
         weak var field: NSTextField?
+        weak var edit: BrowserAddressEdit?
+        private var hidesResults: Bool { edit != nil && !model.requestedResults }
         private var suffixLabelStorage: CompletionLabel?
         var suffixLabel: CompletionLabel {
             if let suffixLabelStorage { return suffixLabelStorage }
@@ -99,7 +141,6 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             suffixLabelStorage = label
             return label
         }
-        var didRequestFocus = false
         /// Watches the modifier keys and modified Returns while the field edits.
         private var keyMonitor: Any?
 
@@ -107,19 +148,6 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             self.model = model
             self.presentation = presentation
             super.init()
-        }
-
-        /// Gives the field the keyboard with its text selected, so typing
-        /// replaces it, then hands it the keys typed while the palette was on
-        /// its way. A field SwiftUI's focus already gave the keyboard keeps
-        /// its selection, so nothing typed is selected and replaced.
-        func takeKeyboard() {
-            guard let field, field.isEditable, let window = field.window else { return }
-            if field.currentEditor() == nil || window.firstResponder !== field.currentEditor() {
-                window.makeFirstResponder(field)
-                field.currentEditor()?.selectAll(nil)
-            }
-            BrowserCommandPaletteTypeahead.handOver(in: window)
         }
 
         func controlTextDidBeginEditing(_ notification: Notification) {
@@ -145,18 +173,22 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                 guard let self, let editor = field?.currentEditor(), event.window === field?.window,
                     event.window?.firstResponder === editor
                 else { return event }
+                if let edit, edit.isOpening, BrowserCommandPaletteTypeahead.isEditingKey(event) {
+                    edit.finishOpening(model)
+                }
                 model.updateHeldModifiers(EventModifiers(event.modifierFlags))
-                guard event.type == .keyDown, Self.returnKeys.contains(event.keyCode),
+                guard event.type == .keyDown,
+                    BrowserShortcutHardwareKeyCode(rawValue: event.keyCode).map(Self.returnKeys.contains) == true,
                     !event.modifierFlags.intersection([.command, .shift, .option]).isEmpty,
                     (editor as? NSTextView)?.hasMarkedText() != true
                 else { return event }
-                model.pressReturn(modifiers: EventModifiers(event.modifierFlags))
+                model.pressReturn(modifiers: EventModifiers(event.modifierFlags), locationOnly: hidesResults)
                 return nil
             }
         }
 
         /// Return and the keypad's Enter.
-        private static let returnKeys: Set<UInt16> = [36, 76]
+        private static let returnKeys: Set<BrowserShortcutHardwareKeyCode> = [.returnKey, .keypadEnter]
 
         private func stopWatchingKeys() {
             if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
@@ -164,7 +196,22 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             model.updateHeldModifiers([])
         }
 
-        @objc private func selectionChanged(_ notification: Notification) { editingChanged() }
+        @objc private func selectionChanged(_ notification: Notification) {
+            if !keepsCompletionSelected() { editingChanged() }
+        }
+
+        /// Selecting everything, as Command-A does, takes the completion the
+        /// field shows with it. Accepting it needs the caret back at the end,
+        /// and that change and the ones after it report themselves.
+        private func keepsCompletionSelected() -> Bool {
+            guard model.urlCompletion != nil, let editor = field?.currentEditor() as? NSTextView,
+                !editor.string.isEmpty, selectsAddress
+            else { return false }
+            editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+            model.acceptURLCompletion()
+            selectAddress()
+            return true
+        }
 
         func controlTextDidChange(_ notification: Notification) { editingChanged() }
 
@@ -179,7 +226,6 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             detachSuffix()
             if field.delegate === self { field.delegate = nil }
             if self.field === field { self.field = nil }
-            didRequestFocus = false
         }
 
         private func detachSuffix() {
@@ -195,6 +241,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
 
         func editingChanged() {
             guard let editor = field?.currentEditor() as? NSTextView else { return }
+            if let edit, edit.isOpening, editor.hasMarkedText() || editor.string != model.query {
+                edit.finishOpening(model)
+            }
             model.updateCompletionEditing(
                 text: editor.string, selection: editor.selectedRange(), isComposing: editor.hasMarkedText(),
                 suppressesCompletion: editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true)
@@ -246,6 +295,15 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
 
         func replaceText(_ text: String) {
             guard let field else { return }
+            if let editor = field.currentEditor() as? NSTextView {
+                let fullRange = NSRange(location: 0, length: editor.string.utf16.count)
+                editor.breakUndoCoalescing()
+                editor.insertText(text, replacementRange: fullRange)
+                editor.breakUndoCoalescing()
+                editor.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
+                editingChanged()
+                return
+            }
             field.stringValue = text
             field.window?.makeFirstResponder(field)
             if let editor = field.currentEditor() as? NSTextView {
@@ -256,8 +314,48 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             }
         }
 
+        /// AppKit reports editing only from the first change to the text, so a
+        /// caret placed before it is read from the editor. A field that
+        /// doesn't edit yet selects its whole text once it does.
+        var selectsAddress: Bool {
+            guard let editor = field?.currentEditor() as? NSTextView else { return true }
+            return !editor.hasMarkedText()
+                && editor.selectedRange() == NSRange(location: 0, length: editor.string.utf16.count)
+        }
+
+        /// Replacing a long address leaves the field scrolled to its end.
+        func selectAddress() {
+            guard let editor = field?.currentEditor() as? NSTextView else { return }
+            editor.selectAll(nil)
+            editor.scrollRangeToVisible(NSRange(location: 0, length: 0))
+            refreshSuffix()
+        }
+
+        /// A field that already edits keeps its session, and text an input
+        /// method is still composing stays as it is. A completion it shows is
+        /// selected with the text.
+        func selectForEditing() {
+            guard let field, field.isEditable, let window = field.window else { return }
+            if field.currentEditor() == nil || window.firstResponder !== field.currentEditor() {
+                guard window.makeFirstResponder(field) else { return }
+            }
+            guard (field.currentEditor() as? NSTextView)?.hasMarkedText() == false else { return }
+            selectAddress()
+        }
+
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             perform(selector, in: textView, modifiers: NSApp.currentEvent?.modifierFlags ?? [])
+        }
+
+        /// The first navigation key opens the list without skipping the best match.
+        private func navigateResults(_ move: () -> Void) -> Bool {
+            if hidesResults {
+                model.revealResults()
+            } else {
+                move()
+                refreshSuffix()
+            }
+            return true
         }
 
         /// Runs the palette's part of an editing command the field received
@@ -270,47 +368,49 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             let controlHeld = modifiers.contains(.control)
             switch selector {
             case #selector(NSResponder.insertTab(_:)):
+                guard !hidesResults else { return true }
                 model.pressTab()
                 refreshSuffix()
                 return true
             case #selector(NSResponder.insertBacktab(_:)):
+                guard !hidesResults else { return true }
                 model.pressBacktab()
                 refreshSuffix()
                 return true
-            case #selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveToEndOfLine(_:)),
-                #selector(NSResponder.moveToEndOfDocument(_:)):
+            case #selector(NSResponder.moveRight(_:)):
+                guard !hidesResults else { return false }
+                let handled = model.acceptURLCompletion() || model.fillSelectedRowAddress()
+                if handled { refreshSuffix() }
+                return handled
+            case #selector(NSResponder.moveToEndOfLine(_:)), #selector(NSResponder.moveToEndOfDocument(_:)):
                 return model.acceptURLCompletion()
             case #selector(NSResponder.deleteBackward(_:)), #selector(NSResponder.deleteForward(_:)):
-                if shifted, model.forgetSelectedRow() { return true }
+                if !hidesResults, shifted, model.forgetSelectedRow() { return true }
                 guard selector == #selector(NSResponder.deleteBackward(_:)), textView.string.isEmpty else {
                     return false
                 }
                 return model.leaveScope()
             case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
-                model.pressReturn(modifiers: EventModifiers(modifiers))
+                model.pressReturn(modifiers: EventModifiers(modifiers), locationOnly: hidesResults)
                 return true
-            case #selector(NSResponder.moveDown(_:)):
-                if presentation.listsUpward { model.moveSelection(by: -1) } else { model.pressDown() }
-                refreshSuffix()
-                return true
-            case #selector(NSResponder.moveUp(_:)):
-                if presentation.listsUpward { model.pressDown() } else { model.moveSelection(by: -1) }
-                refreshSuffix()
-                return true
-            case #selector(NSResponder.moveToEndOfParagraph(_:)):
-                // Control-E is the line end: it accepts a completion as Right
-                // Arrow does, or AppKit moves there.
-                if controlHeld { return model.acceptURLCompletion() }
-                model.moveSection(by: 1)
-                refreshSuffix()
-                return true
-            case #selector(NSResponder.moveToBeginningOfParagraph(_:)):
-                // Control-A is the line start, which AppKit moves to.
-                if controlHeld { return false }
-                model.moveSection(by: -1)
-                refreshSuffix()
-                return true
+            case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
+                return navigateResults {
+                    let down = selector == #selector(NSResponder.moveDown(_:))
+                    if down == presentation.listsUpward { model.moveSelection(by: -1) } else { model.pressDown() }
+                }
+            case #selector(NSResponder.moveToEndOfParagraph(_:)), #selector(NSResponder.moveToBeginningOfParagraph(_:)):
+                let forward = selector == #selector(NSResponder.moveToEndOfParagraph(_:))
+                // Control-A and Control-E are line commands, even with the list hidden.
+                if controlHeld { return forward && model.acceptURLCompletion() }
+                return navigateResults { model.moveSection(by: forward ? 1 : -1) }
             case #selector(NSResponder.cancelOperation(_:)):
+                if let edit {
+                    edit.escape(model)
+                    if !edit.isClosing {
+                        selectAddress()
+                    }
+                    return true
+                }
                 if model.leaveScope() {
                     refreshSuffix()
                     return true
@@ -320,7 +420,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                     refreshSuffix()
                     return true
                 }
-                return false
+                guard presentation.closesOnExit else { return false }
+                model.dismiss()
+                return true
             default:
                 return false
             }

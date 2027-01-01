@@ -29,19 +29,19 @@ public sealed record ExternalApplicationHandoff(Guid WindowId, Guid PageId, Guid
 
     internal override ExternalApplicationPlan Answer(CrestApp app) {
         if (!app.Device.Platform.Prompts.HandlesExternalApplications || Choice is { Grants: false } ||
-            !Origin.IsValid || !Uri.TryCreate(Destination, UriKind.Absolute, out var url) ||
-            UrlScheme.DispositionOf(url.Scheme, isAppInitiated: false) != ExternalSchemeDisposition.HandOff ||
+            !Origin.IsValid || UrlScheme.SpelledIn(Destination) is not { } scheme ||
+            UrlScheme.DispositionOf(scheme, isAppInitiated: false) != ExternalSchemeDisposition.HandOff ||
             app.Prompts.Asking(PageId) is not { } page || page.SpaceId != SpaceId || !Shows(app, page) ||
             PromptContext.AccessibleSpace(app.Device, page.WorkspaceId, SpaceId) is not { } space)
             return Declined;
 
         var permission = SitePermission.ExternalApplications;
-        var decision = app.Device.Answer(new SiteDecision(SpaceId, Origin, permission, url.Scheme)).Decision;
+        var decision = app.Device.Answer(new SiteDecision(SpaceId, Origin, permission, scheme)).Decision;
         if (decision.Denies) return Declined;
         if (decision.Grants) return new(Opens: true, Prompt: null, Remember: null);
-        if (Choice is null) return new(Opens: false, Describe(url, space.Settings.Name), Remember: null);
+        if (Choice is null) return new(Opens: false, ExternalApplicationQuestion.Describe(Origin, scheme, Destination, space.Settings.Name), Remember: null);
         var remember = Choice.Remembers
-            ? new DecideSitePermission(SpaceId, Origin, permission, url.Scheme, SitePermissionDecision.GrantPersistently)
+            ? new DecideSitePermission(SpaceId, Origin, permission, scheme, SitePermissionDecision.GrantPersistently)
             : null;
         return new(Opens: true, Prompt: null, remember);
     }
@@ -52,28 +52,6 @@ public sealed record ExternalApplicationHandoff(Guid WindowId, Guid PageId, Guid
         page.QuickWindowFrameId is { } quick ? WindowId == quick
             : app.Device.OnScreen(WindowId) is { } screen && screen.WorkspaceId == page.WorkspaceId &&
                 (page.TabId is { } tab ? screen.TabIds.Contains(tab) : page.WindowId == WindowId);
-
-    /// As in BrowserDialogPresenter, a host stands for a hierarchical URL and
-    /// a hostless destination shows its path without the query or fragment.
-    private ExternalApplicationPrompt Describe(Uri url, string spaceName) {
-        var path = Destination[(Destination.IndexOf(':') + 1)..];
-        var suffix = path.AsSpan().IndexOfAny('?', '#');
-        if (suffix >= 0) path = path[..suffix];
-        var destination = path.StartsWith("//", StringComparison.Ordinal) && url.Host.Length > 0
-            ? $"{url.Scheme}://{url.IdnHost}" : $"{url.Scheme}:{path}";
-        var space = new PromptLiteralText(spaceName);
-        return new(
-            PromptLabel.ExternalApplicationQuestion.Naming(PromptLiteral.Origin.Text(url.Scheme)),
-            PromptLabel.ExternalApplicationScope.Pairing(
-                PromptLabel.ExternalApplicationDestination.Pairing(PromptLiteral.Host.Text(Origin.Host), PromptLiteral.Host.Text(destination)),
-                space),
-            [
-                new(PromptLabel.OpenExternalApplication.Plain(), ExternalApplicationChoice.Open, IsDefault: true, AnswersEscape: false),
-                new(PromptLabel.RememberExternalApplication.Naming(space), ExternalApplicationChoice.AlwaysAllow, IsDefault: false,
-                    AnswersEscape: false),
-                new(PromptLabel.Cancel.Plain(), ExternalApplicationChoice.Cancel, IsDefault: false, AnswersEscape: true)
-            ]);
-    }
 
     #endregion
 }

@@ -5,7 +5,11 @@ slug: /localhost-developer-tools
 keywords: [localhost, developer mode, viewport, responsive, Web Inspector, DevTools, Chromium, console, network, capture]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Localhost and developer tools
+
+<HelpVideo id="12obSFsVibg" title="Walkthrough: Localhost and developer tools" />
 
 On Mac, Crest automatically shows its developer toolbar for local development addresses. This includes `localhost`, loopback and private-network addresses, single-label hosts, common local suffixes such as `.local` and `.test`, and file URLs.
 
@@ -29,7 +33,7 @@ Automatic localhost tools follow the focused address. The manual toolbar toggle 
 
 ## Open the inspector directly
 
-Use **Option-Command-I**, the menu, or the command palette; the same shortcut closes it again. A Chromium page opens Chromium DevTools in the window, and a WebKit page opens Web Inspector. The inspector follows the focused page, including the focused card inside Split View.
+Use **Option-Command-I**, the menu, or the command palette; the same shortcut closes it again, or brings it forward when it is in a window of its own, where the shortcut or **Command-W** closes it. A Chromium page opens Chromium DevTools in the window, and a WebKit page opens Web Inspector. The inspector follows the focused page, including the focused card inside Split View.
 
 ## Security boundary
 

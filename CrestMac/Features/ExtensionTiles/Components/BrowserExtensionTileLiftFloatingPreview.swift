@@ -16,6 +16,7 @@ struct BrowserExtensionTileLiftFloatingPreview: View {
     /// What the preview window draws for a carried tile.
     struct Content: Equatable {
         let lift: BrowserExtensionTileLiftState.Lift
+        let pointer: CGPoint
         /// Passed in rather than read from the environment: the preview is
         /// hosted in a window of its own, which inherits nothing from the
         /// browser's.
@@ -25,7 +26,7 @@ struct BrowserExtensionTileLiftFloatingPreview: View {
         /// tile, risen and shadowed, from the pointer to its landing slot.
         var drawingBounds: CGRect {
             let size = lift.originFrame.size
-            let carried = CGRect(origin: lift.origin, size: size)
+            let carried = CGRect(origin: lift.origin(for: pointer), size: size)
             return carried.union(lift.landing?.frame ?? carried)
                 .insetBy(dx: -size.width * (BrowserSidebarReorderVisuals.liftScale - 1) - 48, dy: -48)
         }
@@ -59,6 +60,8 @@ struct BrowserExtensionTileLiftFloatingPreview: View {
                     value: isRevealing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The tile's place counts from the window's left edge in every language.
+        .environment(\.layoutDirection, .leftToRight)
         // The window behind this is transparent and click-through; this makes
         // certain nothing in the preview claims a hit test of its own.
         .allowsHitTesting(false)
@@ -87,7 +90,7 @@ struct BrowserExtensionTileLiftFloatingPreview: View {
     }
 
     private var position: CGPoint {
-        lift.landing?.frame.origin ?? lift.origin
+        lift.landing?.frame.origin ?? lift.origin(for: content.pointer)
     }
 
     private var scale: CGFloat {

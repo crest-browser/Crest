@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import LightweightCodeRequirements
 import Security
 
 /// The program at the other end of an agent connection, as macOS vouches for
@@ -42,6 +43,55 @@ struct BrowserAgentPeer: Sendable {
         }
     }
 
+    /// What a program above the helper is to Crest.
+    private enum Ancestor {
+        /// One of the system's own, such as a shell, which Crest looks past.
+        case system
+        case program(Program)
+    }
+
+    /// A process as the kernel knows it now, and what started it. A process
+    /// keeps its number when it becomes another program, but its version
+    /// changes.
+    private struct Lineage {
+        // `proc_uniqidentifierinfo`, which the SDK leaves out: the number that
+        // asks for it, its size, and where its two versions are.
+        private static let recordKind: Int32 = 17
+        private static let recordSize = 56
+        private static let versionOffset = 32
+        private static let starterVersionOffset = 36
+
+        let parent: pid_t
+        let version: Int32
+        /// The version of the process that started this one, as it was then,
+        /// or nil before macOS 15.4, which does not keep it.
+        private let starterVersion: Int32?
+
+        init?(of processID: pid_t) {
+            var info = proc_bsdinfo()
+            let infoSize = Int32(MemoryLayout<proc_bsdinfo>.size)
+            var record = [UInt8](repeating: 0, count: Self.recordSize)
+            guard proc_pidinfo(processID, PROC_PIDTBSDINFO, 0, &info, infoSize) == infoSize,
+                proc_pidinfo(processID, Self.recordKind, 0, &record, Int32(Self.recordSize)) == Self.recordSize
+            else { return nil }
+            parent = pid_t(info.pbi_ppid)
+            version = record.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: Self.versionOffset, as: Int32.self) }
+            if #available(macOS 15.4, *) {
+                starterVersion = record.withUnsafeBytes {
+                    $0.loadUnaligned(fromByteOffset: Self.starterVersionOffset, as: Int32.self)
+                }
+            } else {
+                starterVersion = nil
+            }
+        }
+
+        /// Whether `parent`, this process's parent, is the program that started
+        /// it, as far as this macOS keeps it.
+        func wasStarted(by parent: Self) -> Bool {
+            starterVersion.map { $0 == parent.version } ?? true
+        }
+    }
+
     // MARK: - Static Variables
 
     /// Executables that run code they are handed rather than code of their
@@ -74,37 +124,33 @@ struct BrowserAgentPeer: Sendable {
             helper.isSatisfied(by: token)
         else { return nil }
         // The audit token keeps the process's number in its sixth word, which
-        // `audit_token_to_pid` reads.
+        // `audit_token_to_pid` reads, and its version in its eighth.
         let processID = pid_t(bitPattern: token.val.5)
-        return Self(helperProcessID: processID, agent: agent(above: processID))
+        let version = Int32(bitPattern: token.val.7)
+        return Self(helperProcessID: processID, agent: agent(above: processID, version: version))
     }
 
     // MARK: - Actions - Agents
 
-    /// The agent that started process `processID`: its nearest ancestor that
-    /// is not a shell or another program of the system's own.
-    private static func agent(above processID: pid_t) -> Program? {
+    /// The agent that started process `processID` of `version`: its nearest
+    /// ancestor that is not a shell or another program of the system's own.
+    /// Nil when macOS can't confirm every program on the way, since then
+    /// nothing says who the agent is.
+    private static func agent(above processID: pid_t, version: Int32) -> Program? {
         var current = processID
+        guard var child = Lineage(of: current), child.version == version else { return nil }
         for _ in 0..<maximumAncestry {
-            guard let (parent, started) = parent(of: current), parent > 1,
-                let code = code(of: parent), self.parent(of: current)?.1 == started
+            guard child.parent > 1, let parent = Lineage(of: child.parent), child.wasStarted(by: parent),
+                let code = code(of: child.parent), let ancestor = ancestor(code),
+                // Still the same two processes, now that the code was read.
+                Lineage(of: child.parent)?.version == parent.version,
+                let still = Lineage(of: current), still.version == child.version, still.parent == child.parent
             else { return nil }
-            guard let program = program(code) else {
-                current = parent
-                continue
-            }
-            return program
+            if case .program(let program) = ancestor { return program }
+            current = child.parent
+            child = parent
         }
         return nil
-    }
-
-    /// The parent of `processID` and when the process started, which tells a
-    /// process from one that took its number later.
-    private static func parent(of processID: pid_t) -> (pid_t, UInt64)? {
-        var info = proc_bsdinfo()
-        let size = proc_pidinfo(processID, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size))
-        guard size == Int32(MemoryLayout<proc_bsdinfo>.size) else { return nil }
-        return (pid_t(info.pbi_ppid), info.pbi_start_tvsec &* 1_000_000 &+ info.pbi_start_tvusec)
     }
 
     /// The running code of process `processID`.
@@ -115,9 +161,8 @@ struct BrowserAgentPeer: Sendable {
         return code
     }
 
-    /// The program `code` runs, or nil for one of the system's own, such as a
-    /// shell, which Crest looks past.
-    private static func program(_ code: SecCode) -> Program? {
+    /// What `code` runs, or nil when macOS can't say.
+    private static func ancestor(_ code: SecCode) -> Ancestor? {
         var staticCode: SecStaticCode?
         var location: CFURL?
         var info: CFDictionary?
@@ -131,8 +176,9 @@ struct BrowserAgentPeer: Sendable {
         let isInterpreter = isInterpreter(executable.lastPathComponent)
         // A program of the system's own is looked past, unless it runs code it
         // is handed, as osascript and the system's Ruby do.
+        // A program counts as the system's only when macOS finds it valid.
         let isPlatform = (signing[kSecCodeInfoPlatformIdentifier as String] as? Int ?? 0) != 0
-        if isPlatform && !isInterpreter { return nil }
+        if isPlatform && !isInterpreter && isValid(code, team: nil) { return .system }
         let team = (signing[kSecCodeInfoTeamIdentifier as String] as? String).flatMap(teamID)
         let signingID = signing[kSecCodeInfoIdentifier as String] as? String
         // What the signature says counts only when macOS finds it valid and
@@ -168,8 +214,9 @@ struct BrowserAgentPeer: Sendable {
             } else {
                 AgentIdentity(teamID: nil, signingID: nil, path: executable.path, client: nil)
             }
-        return Program(
-            identity: identity, name: name, signer: signer, path: executable.path, isInterpreter: isInterpreter)
+        return .program(
+            Program(
+                identity: identity, name: name, signer: signer, path: executable.path, isInterpreter: isInterpreter))
     }
 
     /// Whether the running `code` is valid and signed through Apple: by Apple
@@ -200,12 +247,17 @@ struct BrowserAgentPeer: Sendable {
 
 /// What the program at the other end of the agent socket must be: this
 /// Crest's own bundled helper, by the designated requirement of the copy
-/// inside this app, whatever signed it.
+/// inside this app, whatever signed it, or the released helper of a Crest an
+/// update replaced, which agents keep running.
 struct BrowserAgentHelperRequirement: @unchecked Sendable {
     // MARK: - Variables
 
     let path: String
     private let requirement: SecRequirement
+    /// What macOS must say of a helper whose file an update moved or deleted,
+    /// or nil when no developer signed the copy inside this app, as in a local
+    /// build.
+    private let replaced: ProcessCodeRequirement?
 
     // MARK: - Initializers
 
@@ -221,13 +273,40 @@ struct BrowserAgentHelperRequirement: @unchecked Sendable {
         else { return nil }
         path = helper.path
         self.requirement = requirement
+        replaced = Self.released(code)
+    }
+
+    /// The requirement a running helper meets when a Developer ID certificate
+    /// of the team that signed `code` signed it under the same identifier, or
+    /// nil when no team signed `code`.
+    private static func released(_ code: SecStaticCode) -> ProcessCodeRequirement? {
+        var info: CFDictionary?
+        guard
+            SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+                == errSecSuccess,
+            let signing = info as? [String: Any],
+            let team = signing[kSecCodeInfoTeamIdentifier as String] as? String,
+            let identifier = signing[kSecCodeInfoIdentifier as String] as? String
+        else { return nil }
+        return try? ProcessCodeRequirement.allOf {
+            SigningIdentifier(identifier)
+            TeamIdentifier(team)
+            ValidationCategory(.developerID)
+            ProcessCodeSigningFlags.isSuperset(of: [.isDynamicallyValid, .isHardenedRuntimeEnforced])
+        }
     }
 
     // MARK: - Actions - Verification
 
+    /// Whether the process `token` names runs the helper this requirement
+    /// describes: the one inside this app, or one an update replaced.
+    func isSatisfied(by token: audit_token_t) -> Bool {
+        isInsideApp(token) || isReplaced(token)
+    }
+
     /// Whether the process `token` names runs, unchanged since it started, the
     /// helper this requirement describes, from inside this app.
-    func isSatisfied(by token: audit_token_t) -> Bool {
+    private func isInsideApp(_ token: audit_token_t) -> Bool {
         var token = token
         let data = withUnsafeBytes(of: &token) { Data($0) }
         var code: SecCode?
@@ -241,5 +320,41 @@ struct BrowserAgentHelperRequirement: @unchecked Sendable {
             SecCodeCopyPath(staticCode, [], &location) == errSecSuccess, let url = location as URL?
         else { return false }
         return url.resolvingSymlinksInPath().path == path
+    }
+
+    /// Whether the process `token` names is a helper an update left running:
+    /// a released one that started before this Crest did, wherever its file is
+    /// now. An update moves the old app aside and deletes it while agents keep
+    /// its helper running, so this asks the kernel about the running code and
+    /// reads nothing from disk.
+    private func isReplaced(_ token: audit_token_t) -> Bool {
+        isReleased(token) && startedBeforeCrest(token)
+    }
+
+    /// Whether the process `token` names runs the code `replaced` describes.
+    private func isReleased(_ token: audit_token_t) -> Bool {
+        guard let replaced, let task = SecTaskCreateWithAuditToken(nil, token) else { return false }
+        return (try? SecTaskValidateForRequirement(task: task, requirement: replaced)) ?? false
+    }
+
+    /// Whether the process `token` names started before this Crest, as every
+    /// helper an update left running did. The signature is what keeps other
+    /// programs out; this only turns away released copies started since.
+    private func startedBeforeCrest(_ token: audit_token_t) -> Bool {
+        guard let helper = Self.started(pid_t(bitPattern: token.val.5)), let crest = Self.started(getpid())
+        else { return false }
+        return helper < crest
+    }
+
+    /// When process `processID` started, on the Mac's own clock since it
+    /// booted, which setting the time does not move.
+    private static func started(_ processID: pid_t) -> UInt64? {
+        var usage = rusage_info_v0()
+        let result = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(processID, RUSAGE_INFO_V0, $0)
+            }
+        }
+        return result == 0 ? usage.ri_proc_start_abstime : nil
     }
 }

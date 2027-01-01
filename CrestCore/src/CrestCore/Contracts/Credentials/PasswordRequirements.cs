@@ -100,6 +100,9 @@ public sealed record PasswordRequirements(int? MinLength, int? MaxLength, string
         var groups = Drawable(rules.Allowed);
         var required = Essential(rules.Required).Select(set => string.Concat(Drawable(set))).ToList();
         if (required.Count > length) throw new Rejected(Unmakeable);
+        string symbols = Symbols(groups);
+        if (style.IncludesSymbol && symbols.Length > 0 && required.Count < length
+            && !required.Any(group => group.All(symbols.Contains))) required.Add(symbols);
         return StrongPasswordRecipe.Random(length, groups, required, maxConsecutive);
     }
 
@@ -127,6 +130,10 @@ public sealed record PasswordRequirements(int? MinLength, int? MaxLength, string
         string[] kinds = [Lowercase, Uppercase, Digits, Specials, new([.. set.Where(character => !named.Contains(character)).Order()])];
         return [.. kinds.Select(kind => Unambiguous(new string([.. kind.Where(set.Contains)]))).Where(group => group.Length > 0)];
     }
+
+    /// The characters of `groups` that are neither letters nor digits.
+    private static string Symbols(IReadOnlyList<string> groups) =>
+        new([.. string.Concat(groups).Where(character => !char.IsAsciiLetterOrDigit(character))]);
 
     /// `characters` without the ambiguous ones, while at least two remain, so a
     /// limit on repeats can still be met.

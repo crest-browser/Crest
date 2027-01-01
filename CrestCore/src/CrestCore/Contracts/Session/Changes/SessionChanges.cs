@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 #region Workspaces
@@ -7,6 +9,9 @@ namespace CrestCore.Contracts;
 /// deletions under way on this device.
 public sealed record WorkspaceChanged(Guid WorkspaceId, Guid? DefaultSpaceId, bool IsDisposableSeed,
     IReadOnlyList<SpaceDeletionState> SpaceDeletions) : Change;
+
+/// The groups a workspace's Spaces form now read as these, in order.
+public sealed record SpaceGroupsChanged(Guid WorkspaceId, IReadOnlyList<SpaceGroupState> Groups) : Change;
 
 /// A workspace left this device, and its windows with it.
 public sealed record WorkspaceClosed(Guid WorkspaceId) : Change;
@@ -48,8 +53,16 @@ public sealed record SharedPinsChanged(Guid WorkspaceId, Guid SpaceId, SharedPin
 #region Tabs
 
 /// A command made <see cref="CopyTabId"/> as a copy of <see cref="SourceTabId"/>,
-/// so the copy shows the image the platform keeps for its source.
-public sealed record TabCopied(Guid WorkspaceId, Guid SourceTabId, Guid CopyTabId) : Change;
+/// so the copy shows the image the platform keeps for its source. The copy's
+/// page takes on the source's back and forward history as it was then.
+public sealed record TabCopied(Guid WorkspaceId, Guid SourceTabId, Guid CopyTabId) : Change {
+    #region Actions - Queueing
+
+    /// Gives the copy the back and forward history of its source.
+    internal override void Queued(CrestApp app) => app.Pages.KeepCopy(this);
+
+    #endregion
+}
 
 /// The core decided which image a tab shows. When <see cref="Adopts"/> it
 /// wears the image <see cref="PageId"/> reported, or with no page the one the
@@ -77,12 +90,6 @@ public enum TabSavedImageChange {
 /// it never wears the page it left. The platform keeps the image with the tab's
 /// own and never syncs it.
 public sealed record TabSavedImageChanged(Guid WorkspaceId, Guid TabId, TabSavedImageChange Change, string? FaviconUrl) : Change;
-
-/// The saved or pinned tab `TabId` put its page away, as window `WindowId`
-/// asked. The platform that hosts the tab's page for that window lets it go,
-/// keeping what brings it back when `KeepsState`; otherwise the tab returned
-/// to its saved address and nothing of its page is kept.
-public sealed record TabPagePutAway(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool KeepsState) : Change;
 
 /// An import placed these tabs, open or archived, each from a tab of the Spaces
 /// it brought, so each wears the image its importer holds for the tab it came

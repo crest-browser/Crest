@@ -3,11 +3,18 @@ import SwiftUI
 /// A row the palette leads with or runs as typed: the best match, the
 /// address or search for the text, a search provider, a calculation or a pasted
 /// address. It shows larger, and its end says where Return opens it.
-struct BrowserCommandPaletteIntentRow: View {
+struct BrowserCommandPaletteIntentRow: View, Equatable {
     let model: BrowserCommandPaletteModel
     let item: BrowserCommandPaletteItem
+    var isSelected = false
+    var selectedOpening: PaletteOpening = .here
 
-    private var isSelected: Bool { model.selectedResultIndex == item.index }
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.model === rhs.model
+            && lhs.item == rhs.item
+            && lhs.isSelected == rhs.isSelected
+            && lhs.selectedOpening == rhs.selectedOpening
+    }
 
     var body: some View {
         Button {
@@ -59,9 +66,10 @@ struct BrowserCommandPaletteIntentRow: View {
 
                 Spacer(minLength: CrestSpacing.medium)
 
-                BrowserCommandPaletteRowTrailing(model: model, row: item.row, isSelected: isSelected)
+                BrowserCommandPaletteRowTrailing(
+                    model: model, row: item.row, isSelected: isSelected, selectedOpening: selectedOpening)
 
-                Image(systemName: isSelected ? model.selectedOpening.symbol : "arrow.turn.down.left")
+                Image(systemName: isSelected ? selectedOpening.symbol : "arrow.turn.down.left")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .contentTransition(.symbolEffect(.replace))
@@ -73,10 +81,17 @@ struct BrowserCommandPaletteIntentRow: View {
             )
         )
         .accessibilityLabel(Text(verbatim: item.row.title))
-        .accessibilityValue(Text(verbatim: item.row.subtitle))
+        .accessibilityValue(Text(verbatim: spokenValue))
         .accessibilityHint(item.row.reason.map { Text($0.text) } ?? Text(verbatim: ""))
         .accessibilityIdentifier("command-palette-primary-action")
         .browserCommandPaletteHoverSelection(model: model, index: item.index)
+    }
+
+    /// The row's second line and, for a command that has them, its keys,
+    /// which the row's own label would otherwise leave out.
+    private var spokenValue: String {
+        [item.row.subtitle, model.keyCaps(for: item.row)?.spokenDescription() ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 

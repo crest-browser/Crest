@@ -9,12 +9,13 @@ public sealed class TransientPresentation {
 
     /// A link a Peek opens in a new tab comes to the front, since the Peek is
     /// what the person is looking at.
-    public static readonly TransientPresentation Peek = new(name: "peek", opensNewTabsInFront: true, presentsOwnPopups: false);
+    public static readonly TransientPresentation Peek = new(name: "peek", opensNewTabsInFront: true, presentsOwnPopups: false,
+        unloadsWithSourceTab: true);
 
     /// A link a Quick Window opens in a new tab follows the person's link
     /// preferences.
     public static readonly TransientPresentation QuickWindow = new(name: "quickWindow", opensNewTabsInFront: false,
-        presentsOwnPopups: true);
+        presentsOwnPopups: true, archives: true);
 
     /// A link an engine's own page in Settings opens in a new tab follows the
     /// person's link preferences.
@@ -35,14 +36,24 @@ public sealed class TransientPresentation {
     /// The page's own desktop frame presents the popups it opens.
     internal bool PresentsOwnPopups { get; }
 
+    /// It closes by itself once nobody uses it, and leaves its page in the
+    /// archive as it closes.
+    internal bool Archives { get; }
+
+    /// Unloading the source tab also releases this transient page.
+    internal bool UnloadsWithSourceTab { get; }
+
     #endregion
 
     #region Constructors
 
-    private TransientPresentation(string name, bool opensNewTabsInFront, bool presentsOwnPopups) {
+    private TransientPresentation(string name, bool opensNewTabsInFront, bool presentsOwnPopups, bool unloadsWithSourceTab = false,
+        bool archives = false) {
         Name = name;
         OpensNewTabsInFront = opensNewTabsInFront;
         PresentsOwnPopups = presentsOwnPopups;
+        UnloadsWithSourceTab = unloadsWithSourceTab;
+        Archives = archives;
     }
 
     #endregion

@@ -13,6 +13,15 @@ internal sealed record PageIcon(string Url, TabIconAccent? Accent);
 /// records. The workspace's session applies each as one revision, or, while a
 /// transaction holds the session, once it ends, in the order they arrived.
 internal abstract record PageEdit(Guid PageId, Guid SpaceId, DateTimeOffset At) {
+    #region Variables
+
+    /// When the edit must be on disk: deferred for what a page says of the
+    /// document it already shows, as often as it likes, and sooner for what a
+    /// load brings.
+    public abstract Durability Durability { get; }
+
+    #endregion
+
     #region Abstract Methods
 
     /// The Space after the edit, stamped `now`, which is `At` as the session
@@ -57,12 +66,21 @@ internal abstract record PageEdit(Guid PageId, Guid SpaceId, DateTimeOffset At) 
     #endregion
 }
 
-/// A page's document finished loading at `Url`, titled `Title`. The page's tab,
+/// A page's document finished loading at `Url`, titled `Title`, or, when
+/// `SameDocument`, moved there within the document it shows. The page's tab,
 /// when it has one, shows the address and title and wears the document's icon
 /// when its icon follows the page; the Space's history holds a visit, which
-/// takes `VisitId` when the address has no entry yet.
+/// takes `VisitId` when the address has no entry yet. Without a `Visit`, an
+/// entry the address has takes the title and stays where it is.
 internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid? TabId, string Url, string Title,
-    PageIcon? Icon, Guid VisitId) : PageEdit(PageId, SpaceId, At) {
+    PageIcon? Icon, Guid VisitId, bool SameDocument = false, bool Visit = true) : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// A feed moves within its document with every post it shows.
+    public override Durability Durability => SameDocument ? Durability.Deferred : Durability.WriteBehind;
+
+    #endregion
+
     #region Actions - Editing
 
     public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
@@ -85,11 +103,41 @@ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffse
         return (space, favicon, saved);
     }
 
-    /// The history holds a visit.
+    /// The history holds the visit, if it is one.
     public override IReadOnlyList<HistoryEntryState>? Recorded(IReadOnlyList<HistoryEntryState> history, DateTimeOffset now) =>
-        HistoryEntryState.Visit(history, Url, Title, now, VisitId);
+        Visit ? HistoryEntryState.Visit(history, Url, Title, now, VisitId) : HistoryEntryState.Retitle(history, Url, Title);
 
     public override IEnumerable<Change> Announced(Guid workspaceId) => [new NavigationRecorded(PageId, workspaceId, SpaceId, TabId, Url)];
+
+    #endregion
+}
+
+/// A page a Start Page keeps behind it began loading `Url`, which a palette
+/// pick on that Start Page chose. The tab, while it still shows no web page,
+/// takes the address, titled by its host, so the window shows the page loading.
+internal sealed record StartPageAddressRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, string Url)
+    : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// The person chose the address.
+    public override Durability Durability => Durability.WriteBehind;
+
+    #endregion
+
+    #region Actions - Editing
+
+    public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
+        DateTimeOffset now) {
+        var index = IndexOf(space, TabId);
+        if (index < 0) return null;
+        var tab = BrowserTab.Restore(space.Tabs[index]);
+        if (tab.Content.IsWebPage || !Uri.TryCreate(Url, UriKind.Absolute, out _)) return (space, null, null);
+        tab.ObserveAppearance(Url, new WebAddress(Url).HostTitle);
+        tab.BelongToShownAddressIfNone();
+        return (Replacing(space, index, tab), null, null);
+    }
+
+    public override IEnumerable<Change> Announced(Guid workspaceId) => [];
 
     #endregion
 }
@@ -99,6 +147,13 @@ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffse
 /// does the address's history entry when `Visit`, without another visit.
 internal sealed record TitleRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid? TabId, string Url, string Title, bool Visit)
     : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// A page may count in its title every second.
+    public override Durability Durability => Durability.Deferred;
+
+    #endregion
+
     #region Actions - Editing
 
     public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
@@ -125,10 +180,45 @@ internal sealed record TitleRecord(Guid PageId, Guid SpaceId, DateTimeOffset At,
     #endregion
 }
 
+/// A page stayed on its recorded document at `Url`, titled `Title`, after its
+/// tab was sent elsewhere. The tab shows that page again, with its icon where
+/// it follows the page. Nobody visited it anew.
+internal sealed record StayRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, string Url, string Title, PageIcon? Icon)
+    : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    public override Durability Durability => Durability.WriteBehind;
+
+    #endregion
+
+    #region Actions - Editing
+
+    public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
+        DateTimeOffset now) {
+        var index = IndexOf(space, TabId);
+        if (index < 0) return null;
+        var tab = BrowserTab.Restore(space.Tabs[index]);
+        tab.StayAt(Url, Title);
+        SessionFaviconUpdate? favicon = Icon is { } icon && tab.WearPageIcon(Url, icon.Accent) ? new(TabId, Adopts: true, PageId) : null;
+        return (Replacing(space, index, tab), favicon, null);
+    }
+
+    public override IEnumerable<Change> Announced(Guid workspaceId) => [];
+
+    #endregion
+}
+
 /// A page whose document is recorded reported an icon for it, which its tab
 /// wears while it shows that page and its icon follows the page.
 internal sealed record IconAdoption(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, PageIcon Icon)
     : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// A page may badge its icon as often as it counts in its title.
+    public override Durability Durability => Durability.Deferred;
+
+    #endregion
+
     #region Actions - Editing
 
     public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,

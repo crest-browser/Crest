@@ -44,6 +44,7 @@ actor AgentHelperEndpoint {
     // MARK: - Variables
 
     private let output: AgentLineChannel
+    private var executable = AgentHelperExecutable()
     private let link: AgentAppLink
     private let serverInfo: AgentJSON
     /// The legacy revision `initialize` agreed on, which holds for the
@@ -99,6 +100,18 @@ actor AgentHelperEndpoint {
 
     // MARK: - Actions - Lifecycle
 
+    func resumeSession() {
+        guard let session = AgentHelperExecutable.takeSession() else { return }
+        client = session.client
+        legacy = MCPProtocolVersion.named(session.protocolVersion)
+        announceToolChange()
+    }
+
+    func checkForUpdate() {
+        guard calls.isEmpty else { return }
+        executable?.replaceIfUpdated(session: .init(protocolVersion: legacy?.name, client: client))
+    }
+
     func initialize(_ params: AgentJSON, id: AgentJSON) {
         let requested = MCPProtocolVersion.named(params["protocolVersion"]?.string)
         let version = requested.flatMap { $0.isModern ? nil : $0 } ?? MCPProtocolVersion.newestLegacy
@@ -128,6 +141,12 @@ actor AgentHelperEndpoint {
             send(error: .invalidParams, id: id)
             return
         }
+        // Let the old link drain. A new call sent through it could leave
+        // the agent unsure whether the tool ran before Crest quit.
+        if !calls.isEmpty, let message = executable?.updateMessage {
+            send(result: AgentJSON.encoded(AgentToolResult.error(message)), id: id, modern: modern)
+            return
+        }
         let arguments = params["arguments"] ?? .object([:])
         let client = client
         let key = Self.key(id)
@@ -136,7 +155,7 @@ actor AgentHelperEndpoint {
             do {
                 result = try await link.call(name, arguments: arguments, client: client)
             } catch let failure as AgentAppLink.Failure {
-                result = .error(failure.message)
+                result = .error(failure.message(afterUpdate: executable?.updateMessage))
             } catch {
                 result = .error("Crest could not run the tool.")
             }
@@ -158,12 +177,14 @@ actor AgentHelperEndpoint {
         // a legacy agent hears the list changed.
         if let tools = await link.tools, tools != announcedTools {
             announcedTools = tools
-            if legacy != nil {
-                output.send(
-                    Self.json(
-                        .object(["jsonrpc": .string("2.0"), "method": .string("notifications/tools/list_changed")])))
-            }
+            announceToolChange()
         }
+    }
+
+    private func announceToolChange() {
+        guard legacy != nil else { return }
+        output.send(
+            Self.json(.object(["jsonrpc": .string("2.0"), "method": .string("notifications/tools/list_changed")])))
     }
 
     // MARK: - Mutators

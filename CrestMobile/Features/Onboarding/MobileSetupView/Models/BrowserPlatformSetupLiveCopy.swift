@@ -11,15 +11,17 @@ struct BrowserPlatformSetupLiveCopy: Identifiable {
     let pages: MobileBrowserPageStore
     let navigation = MobileBrowserNavigationState(
         regularSidebarIsPresented: true, initiallyShowsCompactPage: false, allowsCompactFloatingSidebar: false)
-    let transientBrowsing = BrowserTransientBrowsingCoordinator()
+    let transientBrowsing: BrowserTransientBrowsingCoordinator
 
     // MARK: - Initializers
 
-    /// A copy over `store`, whose pages keep no website data.
+    /// A copy over `store`, whose pages keep no website data and whose bar and
+    /// layout are Crest's own.
     init(store: BrowserStore) {
         self.store = store
+        transientBrowsing = BrowserTransientBrowsingCoordinator(browser: store)
+        _ = try? store.core.send(AdoptBarLayout())
+        _ = try? store.core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.folds))
         pages = MobileBrowserPageStore(browser: store, usesEphemeralWebsiteDataStores: true)
-        store.tabLinkProvider = pages
-        store.tabCopying = pages
     }
 }

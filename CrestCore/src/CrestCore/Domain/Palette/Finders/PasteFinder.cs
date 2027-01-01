@@ -25,7 +25,7 @@ internal sealed class PasteFinder : PaletteFinder {
         if (question.Pasteboard is not { Length: <= MaximumLength } pasteboard) yield break;
         AddressResolution? resolution;
         try {
-            resolution = AddressResolution.Resolve(pasteboard.Trim(), context.Search, context.AllowsInternalPages);
+            resolution = AddressResolution.Resolve(pasteboard.Trim(), context.Search, context.NavigationCapabilities);
         } catch (Rejected refused) when (refused.Rejection is UnsupportedAddress) {
             yield break;
         }

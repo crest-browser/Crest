@@ -31,6 +31,14 @@ final class CorePage {
     /// The core's model of the page, until the page is gone.
     var state: PageStateModel? { core?.state.pages[id] }
 
+    /// Whether the page can ask the person something: not once it's released,
+    /// and as the core published its Space.
+    var canAskQuestions: Bool {
+        guard !isReleased else { return false }
+        guard let core, let state else { return true }
+        return core.state.space(state.spaceID, in: state.workspaceID)?.isLocked != true
+    }
+
     /// What the page shows now as the core holds it: its engine's latest
     /// report and why its latest navigation failed. Blank until the core
     /// holds the page.
@@ -76,7 +84,7 @@ final class CorePage {
     /// Calls `handler` with each site zoom a profile keeps that changed, for
     /// as long as `owner` lives.
     func followSiteZoom(_ owner: AnyObject, _ handler: @escaping @MainActor (SiteZoomChanged) -> Void) {
-        core?.followSiteZoom(owner, handler)
+        core?.follow(SiteZoomChanged.self, owner: owner, handler)
     }
 
     // MARK: - Actions - Engines
@@ -203,19 +211,29 @@ final class CorePage {
         _ = try? core?.send(DiscardStagedLink(sourcePageID: id, stagedLinkID: link.linkID))
     }
 
+    /// Tells the core the person picked the row of the engine's menu that opens
+    /// the link to `url` in a new tab, so the tab the engine opens for it goes
+    /// where links open even when the engine doesn't name this page for it.
+    func pickMenuLink(_ url: URL) {
+        _ = try? core?.send(PickMenuLink(pageID: id, url: url.absoluteString))
+    }
+
     /// How this page's still-waiting question is presented.
     func promptSurface(for promptID: UUID) -> PromptSurface? {
         guard !isReleased else { return nil }
         return try? core?.query(PreparedPagePrompt(pageID: id, promptID: promptID))
     }
 
-    func scriptDialogDisplay(for promptID: UUID) -> PromptDisplay? {
-        guard let surface = promptSurface(for: promptID) else { return nil }
-        switch surface {
-        case .buttonPrompt(let prompt): return prompt.display
-        case .scriptTextPrompt(let prompt): return prompt.display
-        case .signInPrompt, .anchoredPermissionPrompt, .fileDestinationPrompt, .extensionConsentPrompt: return nil
-        }
+    /// Shows the questions the core asks, or nil once the core is gone.
+    var questions: BrowserQuestionLine? { core?.questions }
+
+    /// What the page asks before it opens `destination` in another app.
+    func externalApplicationQuestion(
+        _ destination: URL, from origin: SiteOrigin, in spaceName: String
+    ) -> ExternalApplicationPrompt? {
+        try? core?.query(
+            ExternalApplicationQuestion(
+                origin: origin, destination: destination.absoluteString, spaceName: spaceName))
     }
 
     /// Sends the person's answer to a question the core asked about the page.
@@ -230,10 +248,19 @@ final class CorePage {
         (try? core?.query(PageHistoryEntries(pageID: id))) ?? PageHistoryList(back: [], forward: [])
     }
 
-    /// The page's back and forward history as its tab's archive keeps it
-    /// across a relaunch, opaque here; nil for none.
-    var archivedHistory: Data? {
-        (try? core?.query(ArchivedPageHistory(pageID: id)))?.archive
+    /// Has the core keep `state`, the page's history as its engine keeps it
+    /// now, with the page's tab, so a relaunch restores it even when the page
+    /// never closed.
+    func keepState(_ state: Data) {
+        guard !isReleased else { return }
+        _ = try? core?.send(KeepPageState(pageID: id, state: state))
+    }
+
+    /// Has the first page of `copyID`, a copy of the page's tab, start from
+    /// `state`, the page's history as its engine keeps it now.
+    func keepState(_ state: Data, forCopy copyID: UUID) {
+        guard !isReleased else { return }
+        _ = try? core?.send(KeepCopiedPageState(pageID: id, copyTabID: copyID, state: state))
     }
 
     /// Moves the page `offset` entries through its history: back when
@@ -243,14 +270,6 @@ final class CorePage {
         let interval = Self.historySignposter.beginInterval("Step History")
         defer { Self.historySignposter.endInterval("Step History", interval) }
         _ = try? core.send(StepHistory(pageID: id, offset: offset))
-    }
-
-    /// Moves the page to the history entry `entryID` names, as a menu offered it.
-    func showHistoryEntry(_ entryID: UUID) {
-        guard !isReleased, let core else { return }
-        let interval = Self.historySignposter.beginInterval("Show History Entry")
-        defer { Self.historySignposter.endInterval("Show History Entry", interval) }
-        _ = try? core.send(ShowHistoryEntry(pageID: id, entryID: entryID))
     }
 
     // MARK: - Actions - Engines
@@ -290,6 +309,11 @@ final class CorePage {
     func returnPictureInPictureToSource() {
         guard !isReleased, let core else { return }
         _ = try? core.send(FocusPictureInPictureSource(pageID: id))
+    }
+
+    func hidePictureInPicture() {
+        guard !isReleased, let core else { return }
+        _ = try? core.send(HidePictureInPicture(pageID: id))
     }
 
     // MARK: - Actions - Reports

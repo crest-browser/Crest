@@ -89,6 +89,8 @@ final class WebKitDownloads: NSObject {
     private var byDownload: [ObjectIdentifier: Transfer] = [:]
     private var destinations: [UUID: CheckedContinuation<String?, Never>] = [:]
     private var automaticAllowances: [AutomaticScope: Bool] = [:]
+    /// The empty window each page has open for a download, by that page.
+    private var windows: [UUID: WebKitDownloadWindow] = [:]
 
     // MARK: - Initializers
 
@@ -116,9 +118,30 @@ final class WebKitDownloads: NSObject {
         report(transfer, .preparing)
     }
 
+    /// The web view of an empty window `page`'s document opened that the core
+    /// gave no place, which waits out of sight for a download. A page has one
+    /// at a time: another takes its place. `showsPage` takes the request for a
+    /// page the window would have shown.
+    func openWindow(
+        _ popup: WebKitPopup, from page: WebKitEnginePage, showsPage: @escaping @MainActor (URLRequest) -> Void
+    ) -> WKWebView {
+        let pageID = page.id
+        windows[pageID]?.end()
+        let window = WebKitDownloadWindow(
+            popup, from: page, showsPage: showsPage,
+            ended: { [weak self] window in
+                guard let self, windows[pageID] === window else { return }
+                windows[pageID] = nil
+            })
+        windows[pageID] = window
+        return window.webView
+    }
+
     /// Starts a new automatic-download sequence for page `pageID`, once its
-    /// document is replaced or the page goes away.
+    /// document is replaced or the page goes away, and ends the window that
+    /// document had open for a download.
     func resetAutomaticSequence(of pageID: UUID) {
+        windows[pageID]?.end()
         automaticAllowances = automaticAllowances.filter { $0.key.pageID != pageID }
     }
 
@@ -163,7 +186,7 @@ final class WebKitDownloads: NSObject {
         // ends with the move, as canceled, so the core and the folder agree.
         guard !transfer.isMovingIn else { return }
         if let download = transfer.download {
-            download.cancel { _ in }
+            download.cancel { [weak self] _ in self?.canceled(download) }
         } else {
             end(transfer, .canceled)
         }
@@ -229,7 +252,7 @@ final class WebKitDownloads: NSObject {
         }
         let destination = URL(fileURLWithPath: path)
         do {
-            let staging = try Self.stagingDirectory()
+            let staging = try BrowserDownloadTransfer.stagingDirectory
             try FileManager.default.createDirectory(
                 at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             transfer.staging = BrowserDownloadTransfer.stagingURL(
@@ -315,6 +338,15 @@ final class WebKitDownloads: NSObject {
         }
     }
 
+    /// WebKit finished cancelling `download`, which it does not tell the
+    /// delegate: the download ends as canceled, and its staged file goes. A
+    /// quit waits for that end before it lets Crest go.
+    private func canceled(_ download: WKDownload) {
+        guard let transfer = byDownload[ObjectIdentifier(download)] else { return }
+        forget(download, of: transfer)
+        end(transfer, .canceled)
+    }
+
     /// Lets go of the WebKit download `transfer` ran, which ended or stopped.
     private func forget(_ download: WKDownload, of transfer: Transfer) {
         byDownload[ObjectIdentifier(download)] = nil
@@ -397,17 +429,6 @@ final class WebKitDownloads: NSObject {
         } else {
             false
         }
-    }
-
-    /// Crest's own folder for files still downloading.
-    private static func stagingDirectory() throws -> URL {
-        let directory = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        )
-        .appendingPathComponent(ProductIdentity.storageDirectoryName, isDirectory: true)
-        .appendingPathComponent("Download Staging", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
     }
 
     /// What stopped a download, as the core names it.

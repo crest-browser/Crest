@@ -114,17 +114,11 @@ export class WindowSpaceState {
     /** The current tab’s page. */
     public readonly page = $derived(this.pages.find((candidate) => candidate.tabId === this.shownTabId) ?? null);
 
-    /** The tabs whose cards are asking for a live page. */
-    public readonly opening = new Set<string>();
-
     /** The current Space’s focused tab state. */
     private readonly tab = $derived(this.space?.tabs.find((candidate) => candidate.id === this.shownTabId));
 
     /** The previous Space reached by the window. */
     private enteredSpace: string | null = null;
-
-    /** The Space whose Start Page is opening on entry. */
-    public readonly enteringSpace: { current: string | null } = { current: null };
 
     /** Split widths and interaction for this window. */
     public readonly splitColumns: WindowSplitColumns;
@@ -215,21 +209,22 @@ export class WindowSpaceState {
 
     // #region Actions - Space entry
 
-    /** Shows a Start Page on entry instead of opening a remembered unloaded web tab. */
+    /**
+     * Shows a Start Page on entry instead of opening a remembered unloaded web
+     * tab. A tab the window came to the Space for opens.
+     */
     private enter(entered: string | null): void {
         const { space, session } = this;
         const previous = this.enteredSpace;
         this.enteredSpace = entered;
         if (!space || previous === null || previous === space.id) return;
-        if (this.tab?.surface !== TabSurface.webPage || this.page) return;
-        const spaceId = space.id;
-        this.enteringSpace.current = spaceId;
+        if (this.window?.cameForTab || this.tab?.surface !== TabSurface.webPage || this.page) return;
         void session.core
             .send(
                 ShowStartPage({
                     workspaceId: session.workspaceId,
                     windowId: session.windowId,
-                    spaceId,
+                    spaceId: space.id,
                     tabId: crypto.randomUUID(),
                     outsideSplits: true,
                     placesAsNewTab: false,
@@ -237,10 +232,6 @@ export class WindowSpaceState {
             )
             .catch((error: unknown) => {
                 if (!(error instanceof CoreRejection)) throw error;
-            })
-            .finally(() => {
-                if (this.enteringSpace.current === spaceId) this.enteringSpace.current = null;
-                this.contents.entered();
             });
     }
 

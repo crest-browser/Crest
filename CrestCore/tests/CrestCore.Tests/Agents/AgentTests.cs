@@ -5,6 +5,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Agent preferences are device state: off until the person turns them on,
@@ -12,8 +15,8 @@ namespace CrestCore.Tests;
 /// memory only. An agent reaches only the Spaces the person allowed of their
 /// own session, never a private window's, one being deleted, a locked Space's
 /// tabs or Crest's own views, and lets go of any tab it may no longer use.
-public sealed partial class BrowserContractsTests {
-    private static readonly AgentIdentity Claude = new("Q6L2SF6YDW", "com.anthropic.claude-code", null, null);
+public sealed class AgentTests {
+    internal static readonly AgentIdentity Claude = new("Q6L2SF6YDW", "com.anthropic.claude-code", null, null);
 
     private static AgentPreferences AgentPreferencesIn(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<AgentPreferencesChanged>()).Preferences;
@@ -99,16 +102,16 @@ public sealed partial class BrowserContractsTests {
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var (page, blank, settings) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, first, page, new TabContent("https://example.com/", null, "Example"),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         app.Send(new OpenTab(workspace, window, first, blank, new TabContent("about:blank", null, null),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         app.Send(new OpenTab(workspace, window, first, settings, new TabContent(null, NativeView.Settings, null),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         var internals = new[] { "chrome://settings/", "chrome-extension://abcdefghijklmnop/options.html", "file:///etc/hosts" }
             .Select(address => {
                 var tab = Guid.NewGuid();
                 app.Send(new OpenTab(workspace, window, first, tab, new TabContent(address, null, null), TabPlacement.Current,
-                    null, Shows: false));
+                    null, Shows: false, TabOpening.Beside));
                 return tab;
             }).ToArray();
         var reached = Assert.Single(app.Query(new AgentReach(agent)).Spaces);
@@ -241,5 +244,60 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new BrandColor(0.85, 0.47, 0.34), named.Color);
         Assert.Equal(new BrandColor(1, 0, 0), Assert.Single(AgentSessionsIn(app.Send(new IdentifyAgent(agent, null,
             new BrandColor(4, -1, 0))))).Color);
+    }
+
+    /// An agent runs a command only on a tab it uses, only when the command
+    /// is offered to agents, and only once the person agreed where it asks;
+    /// it hears why one would do nothing, and what a window shows stays.
+    [Fact]
+    public void AnAgentRunsOnlyOfferedCommandsOnATabItUsesAndNeverMovesWhatThePersonSees() {
+        using var app = new CrestApp();
+        var session = TwoSpaceSession();
+        var (first, second) = (SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!));
+        var workspace = TestWorkspaces.Open(app, session);
+        app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), _ => { });
+        var agent = ConnectClaude(app, first);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, second, [], RestoresTabs: true));
+        var tab = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, first, tab, new TabContent("https://example.com/", null, "Example"),
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
+        var context = new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight);
+        SpaceState Held() => app.Workspace(workspace).Current.Spaces.Single(space => space.Id == first);
+        IReadOnlyList<Change> Run(BrowserCommand command, bool agreed = false) =>
+            app.Send(new PerformAgentCommand(agent, tab, command, context, agreed));
+        Rejection Refused(BrowserCommand command, bool agreed = false) => Assert.Throws<Rejected>(() => Run(command, agreed)).Rejection;
+
+        // A tab the agent hasn't claimed, though it reaches it, shows the
+        // person nothing of the agent yet.
+        Assert.Equal(new AgentTabUnavailable(tab), Refused(BrowserCommand.ToggleSelectedTabPinned));
+        app.Send(new ClaimAgentTab(agent, tab));
+
+        Assert.Equal(new AgentCommandUnavailable(BrowserCommand.OpenSettings), Refused(BrowserCommand.OpenSettings, agreed: true));
+        Assert.Equal(new AgentCommandNeedsPerson(BrowserCommand.ClearAllTabs), Refused(BrowserCommand.ClearAllTabs));
+        Assert.IsType<NothingToGoBackTo>(Refused(BrowserCommand.Back));
+
+        var listed = app.Query(new AgentCommands(agent, tab, context));
+        Assert.Equal(BrowserCommand.All.Where(command => command.Agents.IsOffered), listed.Select(entry => entry.Command));
+        Assert.Null(listed.Single(entry => entry.Command == BrowserCommand.ToggleSelectedTabPinned).Obstacle);
+        Assert.IsType<NothingToGoBackTo>(listed.Single(entry => entry.Command == BrowserCommand.Back).Obstacle);
+
+        // The window shows the other Space, so its own tab is never the one
+        // an agent's command acts on, and a copy opens behind.
+        Run(BrowserCommand.ToggleSelectedTabPinned);
+        Assert.True(Held().Tabs.Single(candidate => candidate.Id == tab).IsPinned);
+        int count = Held().Tabs.Count;
+        var changes = Run(BrowserCommand.DuplicateTab);
+        Assert.Equal(count + 1, Held().Tabs.Count);
+        Assert.DoesNotContain(changes.OfType<WindowChanged>(), change => change.Window.ShownSpaceId != second);
+
+        // With every window closed the agent's command still runs.
+        app.Send(new CloseWindow(window));
+        Run(BrowserCommand.ToggleSelectedTabPinned);
+        Assert.False(Held().Tabs.Single(candidate => candidate.Id == tab).IsPinned);
+        Assert.Contains(Run(BrowserCommand.NewWindow, agreed: true).OfType<PlatformActionRequested>(),
+            asked => asked is { WindowId: null, Action: OpenNormalWindow });
+        Run(BrowserCommand.ClearAllTabs, agreed: true);
+        Assert.Equal(new AgentTabUnavailable(tab), Refused(BrowserCommand.DuplicateTab));
     }
 }

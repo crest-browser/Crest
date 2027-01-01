@@ -4,13 +4,11 @@ import SwiftUI
 /// The words one transient overlay uses for itself.
 ///
 /// The surface is one thing; what it is called is not. A macOS window calls it
-/// a Peek, an iPhone calls the same card a Quick Window when it was opened
-/// from a lookup, and help text mentioning a keyboard shortcut only belongs
-/// where there is a keyboard. So the strings arrive as input, written at the
-/// shell that knows which name applies, rather than being chosen here.
+/// a Peek, and an iPhone calls the same card a Quick Window when it was opened
+/// from a lookup. So the strings arrive as input, written at the shell that
+/// knows which name applies, rather than being chosen here.
 struct BrowserTransientOverlayVocabulary {
-    let closeAccessibilityLabel: LocalizedStringKey
-    let closeHelp: LocalizedStringKey
+    let closeAccessibilityLabel: LocalizedStringResource
 
     /// Shown while the page behind the card is still being built.
     let loadingTitle: LocalizedStringKey
@@ -27,7 +25,6 @@ struct BrowserTransientOverlayVocabulary {
     static var peek: Self {
         Self(
             closeAccessibilityLabel: "Close Peek",
-            closeHelp: "Close Peek (Esc or ⌘W)",
             loadingTitle: "Opening Peek…",
             releasedTitle: "Peek Released",
             releasedDescription: "Crest released this temporary page to reduce memory use.",
@@ -39,7 +36,6 @@ struct BrowserTransientOverlayVocabulary {
     static var quickWindow: Self {
         Self(
             closeAccessibilityLabel: "Close Quick Window",
-            closeHelp: "Close Quick Window (Esc or ⌘W)",
             loadingTitle: "Opening Quick Window…",
             releasedTitle: "Quick Window Released",
             releasedDescription: "Crest released this temporary page to reduce memory use.",
@@ -79,6 +75,13 @@ struct BrowserTransientCardActions {
     let dismiss: () -> Void
     let promote: (BrowserSpaceRuntimeAssignment) -> Void
 
+    /// Keeps the page behind the one on screen when Open In is held; none
+    /// where the shell offers no hold.
+    var promoteInBackground: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil
+
+    /// None where the shell reads no modifier keys or middle clicks.
+    var heldKeysOpenInBackground: (() -> Bool)? = nil
+
     /// Rebuilds a page released under memory pressure.
     let restore: () -> Void
 
@@ -110,12 +113,4 @@ struct BrowserPeekLinkMenuPresentation {
     let menu: BrowserPeekLinkMenu
     let request: Int
     let didEnd: () -> Void
-}
-
-struct BrowserTransientPageSnapshot: Equatable, Sendable {
-    let assignment: BrowserSpaceRuntimeAssignment
-    let url: URL
-    let title: String?
-    /// The core page that last showed it, which may be gone.
-    let pageID: UUID
 }

@@ -9,11 +9,12 @@ namespace CrestCore.Contracts;
 public sealed record OpenQuickWindowPage(Guid ShellWindowId, Guid WorkspaceId, Guid SpaceId, Guid? WindowId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         if (pages.Hosted(ShellWindowId) is { QuickWindowFrameId: { } frame } && frame == ShellWindowId) return;
         new OpenPage(ShellWindowId, WorkspaceId, SpaceId, TabId: null,
             WindowId ?? ShellWindowId, TransientPresentation.QuickWindow)
             .Create(pages, turn, ShellWindowId, standalone: WindowId is null);
+        turn.App.TransientWindows.Present(pages.Known(ShellWindowId), ShellWindowId, turn);
     }
 
     #endregion

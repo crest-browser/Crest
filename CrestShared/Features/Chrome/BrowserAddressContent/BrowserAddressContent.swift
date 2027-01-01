@@ -19,18 +19,25 @@ struct BrowserAddressContent: View {
     var editorAccessibilityIdentifier = "address-field"
     var summaryAccessibilityIdentifier = "address-display"
     var prompt: LocalizedStringKey = "Search or enter website"
+    /// The symbol that stands for the prompt where there is no room for the
+    /// whole of it, or nil to cut the prompt short.
+    var promptSymbol: String?
     /// The field the address centers its text in, when controls on one side
     /// of the address outweigh those on the other. Without it the text centers
     /// between the controls beside it.
-    var centeringField: NamedCoordinateSpace?
+    var centeringField: String?
     /// What the shown address swaps on, such as the Space it belongs to.
     /// Another value pops the shown address out and the new one in; an
     /// address being edited stays.
     var swapID: UUID?
     /// How much of the address shows while it is not being edited.
-    var display = BrowserAddressAppearance.Display.twoLines
+    var display = AddressDisplay.twoLines
+    var editorExtension: CGFloat = 0
     let submit: () -> Void
 
+    @Environment(\.browserAddressEdit) private var edit
+    @Namespace private var slot
+    @State private var domainFrame: CGRect = .zero
     @FocusState private var isFocused: Bool
     @State private var selection: TextSelection?
     /// How much farther the field reaches past the address's leading edge
@@ -44,19 +51,34 @@ struct BrowserAddressContent: View {
             if isEditing || isFocused {
                 addressEditor
             } else {
-                BrowserAddressSwap(swapID: swapID) { addressSummary }
+                #if os(macOS)
+                    if let edit {
+                        BrowserTopAddressEditor(
+                            edit: edit, address: text, domain: presentation.domain, domainFrame: domainFrame,
+                            stacked: display.stacksPath && presentation.route != nil
+                        ) { hidesDomain in
+                            BrowserAddressSwap(swapID: swapID) { addressSummary(hidingDomain: hidesDomain) }
+                                .coordinateSpace(name: slot)
+                                .padding(.trailing, editorExtension)
+                        }
+                    } else {
+                        BrowserAddressSwap(swapID: swapID) { addressSummary() }
+                    }
+                #else
+                    BrowserAddressSwap(swapID: swapID) { addressSummary() }
+                #endif
             }
         }
         .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            guard let centeringField, let field = proxy.bounds(of: centeringField) else { return 0 }
+        .onGeometryChange(for: CGFloat.self) { [centeringField] proxy in
+            guard let centeringField, let field = proxy.bounds(of: .named(centeringField)) else { return 0 }
             return proxy.size.width - field.minX - field.maxX
         } action: {
             fieldImbalance = $0
         }
         // Only an address that centers in a field measures itself; the others
         // keep their layout free of width and text-width state.
-        .onGeometryChange(for: CGFloat.self) { proxy in
+        .onGeometryChange(for: CGFloat.self) { [centeringField] proxy in
             centeringField == nil ? 0 : proxy.size.width
         } action: {
             width = $0
@@ -121,14 +143,15 @@ struct BrowserAddressContent: View {
         .accessibilityIdentifier(editorAccessibilityIdentifier)
     }
 
-    private var addressSummary: some View {
-        let presentation =
-            (text.isEmpty ? nil : displayAddress).map(BrowserAddressPresentation.init)
+    private var presentation: BrowserAddressPresentation {
+        (text.isEmpty ? nil : displayAddress).map(BrowserAddressPresentation.init)
             ?? BrowserAddressPresentation(text)
+    }
 
-        return Group {
+    private func addressSummary(hidingDomain: Bool = false) -> some View {
+        Group {
             if let longPressAction {
-                addressSummaryButton(presentation)
+                addressSummaryButton(presentation, hidingDomain: hidingDomain)
                     .buttonStyle(
                         BrowserAddressLongPressButtonStyle(
                             action: longPressAction
@@ -136,10 +159,11 @@ struct BrowserAddressContent: View {
                     )
                     .accessibilityAction(named: "New Tab", longPressAction)
             } else {
-                addressSummaryButton(presentation)
+                addressSummaryButton(presentation, hidingDomain: hidingDomain)
                     .buttonStyle(.plain)
             }
         }
+        .modifier(BrowserAddressHelp(opensPalette: activate != nil))
         .accessibilityLabel(
             text.isEmpty ? "Address and search" : "Address, \(text)"
         )
@@ -155,7 +179,7 @@ struct BrowserAddressContent: View {
     // MARK: - Actions - Address summary
 
     private func addressSummaryButton(
-        _ presentation: BrowserAddressPresentation
+        _ presentation: BrowserAddressPresentation, hidingDomain: Bool
     ) -> some View {
         Button {
             if let activate {
@@ -166,23 +190,28 @@ struct BrowserAddressContent: View {
             }
         } label: {
             centeredInField(
-                addressSummaryLabel(presentation),
-                measuring: addressSummaryLabel(presentation)
+                addressSummaryLabel(presentation, hidingDomain: hidingDomain),
+                measuring: addressSummaryLabel(presentation, hidingDomain: hidingDomain)
             )
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: edit?.alignsLeft == true ? .leading : .center)
             .contentShape(.rect)
         }
     }
 
     @ViewBuilder
     private func addressSummaryLabel(
-        _ presentation: BrowserAddressPresentation
+        _ presentation: BrowserAddressPresentation, hidingDomain: Bool
     ) -> some View {
-        switch display {
-        case .twoLines:
-            VStack(spacing: -1) {
-                domainLabel(presentation)
-                    .truncationMode(.middle)
+        if text.isEmpty, let promptSymbol {
+            ViewThatFits(in: .horizontal) {
+                domainLabel(presentation, hidingDomain: hidingDomain)
+                Image(systemName: promptSymbol)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        } else if display.stacksPath {
+            VStack(alignment: edit?.alignsLeft == true ? .leading : .center, spacing: -1) {
+                domainLabel(presentation, hidingDomain: hidingDomain)
 
                 if let route = presentation.route {
                     Text(route)
@@ -192,12 +221,16 @@ struct BrowserAddressContent: View {
                         .truncationMode(.middle)
                 }
             }
-        case .oneLine:
+            .onGeometryChange(for: CGRect.self) { [measures = edit != nil && presentation.route != nil, slot] proxy in
+                measures ? proxy.frame(in: .named(slot)) : .zero
+            } action: { frame in
+                if !frame.isEmpty { domainFrame = frame }
+            }
+        } else if display.showsPath {
             // The site keeps its room and the path gives way first; a site
             // too long for the field is cut short in its middle.
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                domainLabel(presentation)
-                    .truncationMode(.middle)
+                domainLabel(presentation, hidingDomain: hidingDomain)
                     .layoutPriority(1)
                 if let route = presentation.route {
                     Text(route)
@@ -207,16 +240,25 @@ struct BrowserAddressContent: View {
                         .truncationMode(.tail)
                 }
             }
-        case .siteOnly:
-            domainLabel(presentation)
-                .truncationMode(.middle)
+        } else {
+            domainLabel(presentation, hidingDomain: hidingDomain)
         }
     }
 
-    private func domainLabel(_ presentation: BrowserAddressPresentation) -> some View {
+    /// The site, cut short in its middle where the field is too narrow, or
+    /// the field's prompt, cut short at its end.
+    private func domainLabel(_ presentation: BrowserAddressPresentation, hidingDomain: Bool) -> some View {
         domainText(presentation)
+            .opacity(hidingDomain ? 0 : 1)
             .font(.callout)
+            .onGeometryChange(for: CGRect.self) {
+                [measures = edit != nil && !(display.stacksPath && presentation.route != nil), slot] proxy in
+                !measures ? .zero : proxy.frame(in: .named(slot))
+            } action: {
+                if !$0.isEmpty { domainFrame = $0 }
+            }
             .lineLimit(1)
+            .truncationMode(text.isEmpty ? .tail : .middle)
     }
 
     private func domainText(_ presentation: BrowserAddressPresentation) -> Text {
@@ -282,6 +324,21 @@ struct BrowserAddressContent: View {
     private func selectAll() {
         guard !text.isEmpty else { return }
         selection = TextSelection(range: text.startIndex..<text.endIndex)
+    }
+}
+
+/// Names the shown address as Open Location, with its keys, where it opens the
+/// command palette as they do.
+private struct BrowserAddressHelp: ViewModifier {
+    let opensPalette: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if opensPalette {
+            content.commandHelp(.openLocation)
+        } else {
+            content
+        }
     }
 }
 

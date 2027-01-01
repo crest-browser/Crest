@@ -16,10 +16,10 @@ public sealed partial class NativeSessionAuthority {
 
     /// What `input` loads with `provider`: no address when it names nothing a
     /// page can load.
-    internal static ResolvedAddress Resolved(string input, SearchProvider provider, bool allowsInternalPages) {
+    internal static ResolvedAddress Resolved(string input, SearchProvider provider, NavigationCapabilities capabilities) {
         AddressResolution? resolution;
         try {
-            resolution = AddressResolution.Resolve(input, provider, allowsInternalPages);
+            resolution = AddressResolution.Resolve(input, provider, capabilities);
         } catch (Rejected refused) when (refused.Rejection is UnsupportedAddress) {
             return new(Url: null, SearchQuery: null);
         }

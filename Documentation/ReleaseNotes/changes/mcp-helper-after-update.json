@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mcp-helper-after-update",
+      "category": "fixed",
+      "message": "Coding agents keep working when Crest updates. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac"]
+    }
+  ]
+}

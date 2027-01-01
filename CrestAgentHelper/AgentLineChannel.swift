@@ -2,14 +2,9 @@ import Darwin
 import Foundation
 
 /// Newline-delimited messages over one file descriptor: the agent's standard
-/// streams or the socket to Crest. Lines are read on a thread of their own and
-/// handed out in order; writes go out whole, one at a time. A line longer than
-/// `maximumLineLength` ends the channel.
+/// streams or the socket to Crest. Each descriptor has one reader.
+/// Writes go out whole, one at a time.
 final class AgentLineChannel: @unchecked Sendable {
-    // MARK: - Static Variables
-
-    static let maximumLineLength = 8 << 20
-
     // MARK: - Variables
 
     private let input: Int32
@@ -31,22 +26,24 @@ final class AgentLineChannel: @unchecked Sendable {
         let input = input
         return AsyncStream { continuation in
             Thread.detachNewThread {
-                var pending = Data()
-                var buffer = [UInt8](repeating: 0, count: 64 * 1024)
-                while true {
-                    let count = read(input, &buffer, buffer.count)
-                    if count < 0, errno == EINTR { continue }
-                    guard count > 0 else { break }
-                    pending.append(contentsOf: buffer[0..<count])
-                    while let newline = pending.firstIndex(of: 0x0A) {
-                        let line = pending[pending.startIndex..<newline]
-                        pending.removeSubrange(pending.startIndex...newline)
-                        if !line.isEmpty { continuation.yield(Data(line)) }
-                    }
-                    if pending.count > Self.maximumLineLength { break }
+                var reader = AgentLineReader(input: input)
+                while let lines = reader.readLines() {
+                    for line in lines { continuation.yield(line) }
                 }
                 continuation.finish()
             }
+        }
+    }
+
+    /// Wait for input before checking for an update. At a message boundary
+    /// all unread bytes still belong to the pipe and survive exec.
+    @MainActor func serve(_ endpoint: AgentHelperEndpoint) async {
+        var reader = AgentLineReader(input: input)
+        await endpoint.resumeSession()
+        while reader.waitForInput() {
+            if reader.isAtMessageBoundary { await endpoint.checkForUpdate() }
+            guard let lines = reader.readLines() else { return }
+            for line in lines { await endpoint.receive(line) }
         }
     }
 

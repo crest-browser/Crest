@@ -30,12 +30,17 @@ public sealed partial class BrowserTabCollection {
         if (before == id) throw new Rejected(new InvalidFolderPlacement());
         bool Matches(BrowserTab tab) => tab.Placement == placement && tab.FolderId == folder;
         int insertion = before is { } anchor ? destination.tabs.FindIndex(t => t.Id == anchor && Matches(t)) : -1;
+        HashSet<Guid> foldersBefore = [];
+        if (insertion < 0 && folder is { } empty
+            && StandingPlace(new FolderTree(destination.folders), empty, destination.tabs) is var (standing, earlier))
+            (insertion, foldersBefore) = (standing, earlier);
         if (insertion < 0) {
             int last = destination.tabs.FindLastIndex(Matches);
             insertion = last >= 0 ? last + 1 : NextSection(destination.tabs, placement);
         }
         if (afterSelection && destination.tabs.FindIndex(t => t.Id == destinationSelection) is var origin && origin >= 0) {
             insertion = origin + 1;
+            foldersBefore = [];
             if (destination.tabs[origin].SplitGroupId is { } group)
                 while (insertion < destination.tabs.Count && destination.tabs[insertion].SplitGroupId == group) insertion++;
         }
@@ -43,12 +48,34 @@ public sealed partial class BrowserTabCollection {
         tabs.Remove(tab); folders.Clear(); folders.AddRange(ordered);
         tab.Place(placement, folder, now); tab.SetSplit(null); tab.MarkPosition(now);
         destination.tabs.Insert(insertion, tab);
+        var standingFolders = Standing(destination.folders, foldersBefore, id);
+        destination.folders.Clear(); destination.folders.AddRange(standingFolders);
         // Cross-Space organization retains a singleton's stored membership,
         // as checkpoint repair does for incomplete sync batches. A window
         // transfer explicitly detaches and normalizes its source run.
         if (afterSelection) NormalizeSplits(now); else RepairSplitMembership();
         destination.RepairSplitMembership();
         return selected == id ? fallback is { } next && tabs.Any(t => t.Id == next) ? next : null : selected;
+    }
+
+    /// Moves the open tab `id` back to `home`, the place it left when a move
+    /// took it to another workspace: into its folder there, or to the end of
+    /// its section once that folder is gone, before the nearest row that
+    /// followed it and is still there, or last. A pinned tab whose section
+    /// filled up meanwhile goes where that section overflows to.
+    internal void ReturnTo(TabHome home, Guid id, DateTimeOffset now) {
+        var placement = home.Tab.Placement.Fitting(tabs.Count(tab => tab.Placement == home.Tab.Placement) + 1);
+        var folder = folders.FirstOrDefault(kept => kept.Id == home.Tab.FolderId && kept.Location == placement)?.Id;
+        SidebarRow? next = null;
+        if (placement == home.Tab.Placement && folder == home.Tab.FolderId) {
+            var rows = SidebarOutline.Of(TabStates, folders).Lists.First(list => list.Section == placement && list.FolderId == folder).Rows;
+            next = home.Following.Select(following => rows.FirstOrDefault(row => row.Listed.Contains(following))).FirstOrDefault(row => row is not null);
+        }
+        Tab(id).Belong(home);
+        var before = next is { Kind.OpensList: false } ? next.Members[0] : (Guid?)null;
+        if (placement.HoldsFolders)
+            FileTabs([id], placement, folder, now, before, next is { Kind.OpensList: true } ? next.Id : null, detachSplitMembers: true);
+        else MoveTab(id, placement, folder, before, detachSplit: true, now);
     }
 
     /// Moves the folder `id`, with every folder and tab inside it however

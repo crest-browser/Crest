@@ -57,7 +57,7 @@ struct ChromiumExtensionsPage: View {
     private func presentMenu(_ action: BrowserExtensionActionPresentation, anchor: BrowserExtensionPopupAnchor?) {
         store.presentMenu(
             action, space: space.identity, anchor: anchor,
-            openSidePanel: BrowserExtensionSidePanelHost.opener(action, page: page, host: sidePanel),
+            sidePanel: BrowserExtensionSidePanelHost.menuOffer(action, page: page, host: sidePanel),
             closeSource: dismiss)
     }
 
@@ -101,6 +101,7 @@ private struct ChromiumExtensionsPageRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .opacity(action.isEnabled ? 1 : CrestOpacity.disabledGlyph)
                 .frame(minHeight: metrics.rowHeight - metrics.rowInset * 2)
                 .padding(.vertical, metrics.rowInset)
                 .contentShape(.rect)

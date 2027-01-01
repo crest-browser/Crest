@@ -41,11 +41,13 @@ public sealed class BrowserTab {
 
     #region Actions - Persistence
 
-    /// A stored tab, with a blank rename read as no rename. A web page needs an
+    /// A stored tab, with a blank rename read as no rename. One whose rename
+    /// needs no repair keeps the `state` it was given. A web page needs an
     /// address and nothing else may have one, and a native view names its
     /// kind. Refused with `InvalidTabContent` otherwise.
     public static BrowserTab Restore(TabState state) {
-        var restored = state with { CustomTitle = string.IsNullOrWhiteSpace(state.CustomTitle) ? null : state.CustomTitle.Trim() };
+        var custom = string.IsNullOrWhiteSpace(state.CustomTitle) ? null : state.CustomTitle.Trim();
+        var restored = custom == state.CustomTitle ? state : state with { CustomTitle = custom };
         if (restored.NativeContent is { } native && (string.IsNullOrWhiteSpace(native.Kind) || restored.Url is not null))
             throw new Rejected(new InvalidTabContent(restored.Id));
         return new(restored);
@@ -64,9 +66,9 @@ public sealed class BrowserTab {
     /// A page reporting where it landed and what it is called. A URL entered
     /// while a native view is shown replaces that view with a web page, since
     /// persisting both is an impossible tab. A blank title is the page saying
-    /// nothing rather than clearing the name, except on arriving back at the
-    /// saved address, where the page before's title would be kept as the saved
-    /// page's: the tab shows the title kept for that page, or its host. Answers
+    /// nothing rather than clearing the name. Returning to the saved address
+    /// restores its saved title or host. Chromium's untitled source viewer
+    /// takes its address so it never keeps the previous page's name. Answers
     /// whether the tab left its saved address for `url`, keeping the title and
     /// favicon address of the page it showed there as its saved page's.
     public bool ObserveAppearance(string? url, string? title) {
@@ -76,13 +78,15 @@ public sealed class BrowserTab {
         if (leaves) State = State.KeepingSavedAppearance();
         if (url is not null) State = State with { NativeContent = null, Url = url };
         if (!string.IsNullOrEmpty(title)) State = State with { Title = title };
-        else if (arrives) State = State with { Title = State.SavedTitle ?? HostTitle(url!) };
+        else if (arrives) State = State with { Title = State.SavedTitle ?? new WebAddress(url!).HostTitle };
+        else if (url is not null && AddressResolution.IsViewSource(url)) State = State with { Title = url };
         return leaves;
     }
 
-    /// The name of a page that names itself nothing: its host.
-    private static string HostTitle(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var address) && address.Host.Length > 0 ? address.Host : url;
+    /// The tab was sent to another address, and its page stayed at `url`
+    /// titled `title`. Its saved page's own title and icon stay as kept.
+    public void StayAt(string url, string title) =>
+        State = State with { Url = url, Title = title.Length == 0 ? new WebAddress(url).HostTitle : title };
 
     /// A closed saved tab reopens at the address it was saved with, showing
     /// that page's title and favicon meanwhile where it knows them.
@@ -106,6 +110,21 @@ public sealed class BrowserTab {
     public void ReplaceSavedAddress() {
         _ = RequiredSavedAddress();
         if (State.IsAwayFromSavedAddress) State = State.SavedAt(Url);
+    }
+
+    /// Makes `url` the address the tab belongs to, whose title and favicon it
+    /// learns from the page there. A loaded page stays where it is. A tab at
+    /// its saved address whose page is not loaded goes with it, so it loads
+    /// there next, named by that address's host until its page says more.
+    /// Refused with `NoSavedAddress` for a tab that belongs nowhere.
+    public void EditSavedAddress(string url, bool isLoaded) {
+        _ = RequiredSavedAddress();
+        var follows = !isLoaded && !State.IsAwayFromSavedAddress;
+        State = State.SavedAt(url);
+        if (!follows) return;
+        // The page it showed is not the one it goes to, so its title is not either.
+        if (State.IsAwayFromSavedAddress) State = State with { Title = new WebAddress(url).HostTitle };
+        State = State.ReturnedTo(url);
     }
 
     /// Returns the tab to the address it belongs to, which its page then
@@ -164,9 +183,16 @@ public sealed class BrowserTab {
 
     public void SetResidency(bool keepLoaded) => State = State with { KeepsPageLoaded = keepLoaded };
 
-    internal void SetSplit(Guid? id) => State = State with { SplitGroupId = id };
+    /// Puts the tab in the split `id`, or in none. The split it already has
+    /// changes nothing.
+    internal void SetSplit(Guid? id) {
+        if (id != SplitGroupId) State = State with { SplitGroupId = id };
+    }
 
     internal void MarkPosition(DateTimeOffset now) => State = State with { PositionModifiedAt = BrowserEditTimestamp.Normalize(now) };
+
+    /// The tab belongs again to the address it was saved at, as `home` keeps it.
+    internal void Belong(TabHome home) => State = home.Belonging(State);
 
     public void Place(TabPlacement placement, Guid? folder, DateTimeOffset? now = null, bool preservesSplit = false) {
         if (Placement == placement && FolderId == folder) return;

@@ -8,7 +8,6 @@ struct MobileBrowserWindowScene: View {
 
     private let onboardingProgress: BrowserOnboardingProgressStore
     private let automaticallyPresentsOnboarding: Bool
-    private let sidebarWidgets: BrowserSidebarWidgetRuntime
     private let memoryPressure: BrowserMemoryPressureMonitor
     @Bindable private var onboardingCoordinator: BrowserOnboardingCoordinator
 
@@ -23,7 +22,8 @@ struct MobileBrowserWindowScene: View {
         permissionCenter: BrowserSitePermissionCenter,
         pageStoreRegistry: MobileBrowserPageStoreRegistry,
         spaceAccess: BrowserSpaceAccessController,
-        tabStateArchive: (any BrowserTabStateArchiving)?,
+        cloudSyncLifecycle: MobileCloudSyncLifecycle,
+        tabPictureArchive: MobileTabPictureArchive?,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
         memoryPressure: BrowserMemoryPressureMonitor,
@@ -33,13 +33,11 @@ struct MobileBrowserWindowScene: View {
         automaticallyPresentsOnboarding: Bool,
         mediaSessions: BrowserMediaSessionStore,
         downloads: MobileBrowserDownloads,
-        privateDownloads: MobileBrowserDownloads,
-        sidebarWidgets: BrowserSidebarWidgetRuntime
+        privateDownloads: MobileBrowserDownloads
     ) {
         self.onboardingProgress = onboardingProgress
         self.onboardingCoordinator = onboardingCoordinator
         self.automaticallyPresentsOnboarding = automaticallyPresentsOnboarding
-        self.sidebarWidgets = sidebarWidgets
         self.memoryPressure = memoryPressure
         makeModel = {
             MobileBrowserWindowSceneModel(
@@ -48,7 +46,8 @@ struct MobileBrowserWindowScene: View {
                 permissionCenter: permissionCenter,
                 pageStoreRegistry: pageStoreRegistry,
                 spaceAccess: spaceAccess,
-                tabStateArchive: tabStateArchive,
+                cloudSyncLifecycle: cloudSyncLifecycle,
+                tabPictureArchive: tabPictureArchive,
                 windowLayouts: windowLayouts,
                 startupBehavior: startupBehavior,
                 usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
@@ -101,6 +100,8 @@ struct MobileBrowserWindowScene: View {
                 guard scenePhase == .active else { return }
                 await model.sweepExpiredTabsWhileActive()
             }
+            .environment(\.mobileWindowAnchor, model.windowAnchor)
+            .background(MobileWindowAnchor.Marker(anchor: model.windowAnchor))
             .onAppear(perform: activateWindow)
             .onDisappear(perform: closeWindowRuntime)
             .onOpenURL(perform: openExternalURL)
@@ -120,13 +121,10 @@ struct MobileBrowserWindowScene: View {
                 case .active:
                     activateWindow()
                 case .inactive:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForInactiveScene()
                 case .background:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 @unknown default:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 }
             }
@@ -139,14 +137,10 @@ struct MobileBrowserWindowScene: View {
 
     private func activateWindow() {
         model.activateWindow()
-        sidebarWidgets.activateHost(
-            id: model.windowState.id,
-            capabilities: [.mediaSessions]
-        )
+        MobileHardwareKeyboard.shared.watch()
     }
 
     private func closeWindowRuntime() {
-        sidebarWidgets.removeHost(id: model.windowState.id)
         model.closeWindowRuntime()
     }
 
@@ -162,8 +156,12 @@ struct MobileBrowserWindowScene: View {
                     .allowsHitTesting(!onboardingCoordinator.isMobilePresented)
                     .accessibilityHidden(onboardingCoordinator.isMobilePresented)
                     // Under setup, the Start Page's search leaves the keyboard
-                    // to setup.
-                    .environment(\.commandPaletteFocusesOnShow, !onboardingCoordinator.isMobilePresented)
+                    // to setup, and while Crest opens it waits for the person.
+                    .environment(
+                        \.commandPaletteFocusesOnShow,
+                        !onboardingCoordinator.isMobilePresented && !model.openingKeyboard.holdsKeyboard
+                    )
+                    .environment(model.openingKeyboard)
             }
 
             if showsAutomaticLaunchGate || onboardingCoordinator.isMobilePresented {

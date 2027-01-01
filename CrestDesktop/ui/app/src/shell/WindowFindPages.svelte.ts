@@ -12,6 +12,7 @@ import {
 
 import type { Session } from "../Session";
 import { PageFindSession } from "./PageFindSession.svelte";
+import { WindowFrameState } from "./WindowFrameState";
 
 /** The find sessions of the pages this window has opened a find bar on. */
 export class WindowFindPages extends EnginePresentationResponder {
@@ -33,14 +34,16 @@ export class WindowFindPages extends EnginePresentationResponder {
             void session.coreVersion;
             untrack(() => this.reconcile());
         });
+        // A search from before a page fills the screen would lie over it unasked.
+        const { shell } = session;
+        const filling = $derived(shell ? WindowFrameState.frameOf(shell).fullscreenPageId : undefined);
         $effect(() => {
-            const fixture = session.engine?.findFixture;
-            fixture?.attach(this);
-            return () => {
-                fixture?.detach(this);
-                for (const page of this.pages.values()) page.reset();
-                this.pages.clear();
-            };
+            const pageId = filling;
+            if (pageId) untrack(() => this.pages.get(pageId)?.dismiss());
+        });
+        $effect(() => () => {
+            for (const page of this.pages.values()) page.reset();
+            this.pages.clear();
         });
     }
 
@@ -113,11 +116,6 @@ export class WindowFindPages extends EnginePresentationResponder {
 
     /** Delivers the native completion to the page that issued the search. */
     public override findFinished(report: FindFinished): void {
-        this.finished(report);
-    }
-
-    /** Delivers a completion to the page which issued the search. */
-    public finished(report: FindFinished): void {
         if (this.hosted(report.pageId)) this.pages.get(report.pageId)?.finished(report);
     }
 

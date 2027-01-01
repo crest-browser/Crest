@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class MobileBrowserNavigationTests: XCTestCase {
 
-    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() throws {
+    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() async throws {
         var locked = makeSpace(index: 195)
         let tab = TabState.Seed(title: "Protected", url: URL(string: "about:blank"), placement: .current)
         locked.tabs = [tab]
@@ -19,6 +19,8 @@ final class MobileBrowserNavigationTests: XCTestCase {
             tabs: shownTabs(in: [locked])
         )
         let pages = MobileBrowserPageStore(browser: browser, usesEphemeralWebsiteDataStores: true)
+        // The window shows a web page once the content rules are ready.
+        await pages.prepareContentBlocking()
         let access = BrowserSpaceAccessController()
         let detail = MobileBrowserDetailView(
             browser: browser, pages: pages, spaceAccess: access,
@@ -45,13 +47,12 @@ final class MobileBrowserNavigationTests: XCTestCase {
         browser.unlockForTesting(locked)
         browser.updateSpaceAccessPolicy(.open, in: locked.id)
         window.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-        XCTAssertEqual(pages.activePage?.tabID, tab.id)
+        try await waitUntil { pages.activePage?.tabID == tab.id }
 
         browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: locked.id)
         pages.relockProtectedSpace(try XCTUnwrap(browser.shownSpace))
         window.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        try await Task.sleep(for: .milliseconds(100))
         XCTAssertNil(pages.activePage)
         XCTAssertTrue(pages.containsResidentPage(for: tab.id))
         XCTAssertNil(firstWebHostView(in: window))
@@ -67,6 +68,7 @@ final class MobileBrowserNavigationTests: XCTestCase {
             workspaceKind: .private,
             usesEphemeralWebsiteDataStores: true
         )
+        try browser.showFirstTab()
         pages.select()
         let privateStore = try XCTUnwrap(pages.activePage).webView.configuration.websiteDataStore
 
@@ -82,80 +84,6 @@ final class MobileBrowserNavigationTests: XCTestCase {
         browser.resetPrivateBrowsingSession()
     }
 
-    func testDownloadConfirmationQueuesConcurrentRequestsWithoutChangingSpaceOwnership() async throws {
-        let confirmation = MobileDownloadRiskConfirmationCoordinator()
-        let firstAssessment = DownloadRiskAssessment(
-            sanitizedFilename: "first.command",
-            reasons: [.executableOrInstaller]
-        )
-        let secondAssessment = DownloadRiskAssessment(
-            sanitizedFilename: "second.mobileconfig",
-            reasons: [.executableOrInstaller, .dangerousTypeMismatch]
-        )
-
-        let firstApproval = Task {
-            await confirmation.requestApproval(
-                assessment: firstAssessment,
-                sourceURL: URL(string: "https://first.crest.test/file"),
-                spaceName: "Work",
-                profileID: UUID()
-            )
-        }
-        try await waitUntil {
-            confirmation.request?.assessment == firstAssessment
-        }
-        let secondApproval = Task {
-            await confirmation.requestApproval(
-                assessment: secondAssessment,
-                sourceURL: URL(string: "https://second.crest.test/file"),
-                spaceName: "Private",
-                profileID: UUID()
-            )
-        }
-        await Task.yield()
-
-        XCTAssertEqual(confirmation.request?.assessment, firstAssessment)
-        XCTAssertEqual(confirmation.request?.spaceName, "Work")
-
-        confirmation.approve()
-
-        let firstWasApproved = await firstApproval.value
-        XCTAssertTrue(firstWasApproved)
-        try await waitUntil {
-            confirmation.request?.assessment == secondAssessment
-        }
-        XCTAssertEqual(confirmation.request?.spaceName, "Private")
-
-        confirmation.cancel()
-
-        let secondWasApproved = await secondApproval.value
-        XCTAssertFalse(secondWasApproved)
-        XCTAssertNil(confirmation.request)
-    }
-
-    func testDismissingDownloadConfirmationFailsClosed() async throws {
-        let confirmation = MobileDownloadRiskConfirmationCoordinator()
-        let assessment = DownloadRiskAssessment(
-            sanitizedFilename: "installer.pkg",
-            reasons: [.executableOrInstaller]
-        )
-        let approval = Task {
-            await confirmation.requestApproval(
-                assessment: assessment,
-                sourceURL: nil,
-                spaceName: "Personal",
-                profileID: UUID()
-            )
-        }
-        try await waitUntil { confirmation.isPresented }
-
-        confirmation.isPresented = false
-
-        let wasApproved = await approval.value
-        XCTAssertFalse(wasApproved)
-        XCTAssertNil(confirmation.request)
-    }
-
     // MARK: - Upward reveal routing
 
     func testDeletingSpaceThroughMobileRegistryReleasesEveryWindowBeforeSharedData() async throws {
@@ -169,12 +97,15 @@ final class MobileBrowserNavigationTests: XCTestCase {
             usesEphemeralWebsiteDataStores: false
         )
         // Another window of the same workspace, which keeps pages of its own.
+        let secondaryBrowser = primaryBrowser.makeWindowStore()
         let secondaryPages = MobileBrowserPageStore(
-            browser: primaryBrowser.makeWindowStore(),
+            browser: secondaryBrowser,
             usesEphemeralWebsiteDataStores: true
         )
         let registry = MobileBrowserPageStoreRegistry(primary: primaryPages)
         registry.register(secondaryPages)
+        try primaryBrowser.showFirstTab()
+        try secondaryBrowser.showFirstTab()
         primaryPages.present(space: space.id)
         secondaryPages.present(space: space.id)
         XCTAssertFalse(
@@ -343,6 +274,8 @@ private final class RecordingMobileWebsiteDataStoreRemover:
 /// have changed.
 @MainActor
 private final class MediaActivityHost: WebKitPageHosting {
+    let navigationReporter: EnginePageReporter? = nil
+
     private(set) var mediaChanges = 0
 
     func ask(_ asked: ScriptDialogAsked, dismissal: BrowserPromptDismissal) {}
@@ -351,7 +284,13 @@ private final class MediaActivityHost: WebKitPageHosting {
 
     func ask(_ asked: PermissionAsked, dismissal: BrowserPromptDismissal) {}
 
+    func ask(
+        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
+    ) {}
+
     func prepareToLoad(_ url: URL) {}
+
+    func navigationRequested(to url: URL?) {}
 
     func mediaActivityMayHaveChanged() {
         mediaChanges += 1

@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import {
+    type CloseExtensionSidePanel,
     EnginePresentationResponder,
     ExtensionSidePanelStep,
     HasSidePanel,
@@ -37,6 +38,9 @@ export class WindowExtensionPanels extends EnginePresentationResponder {
 
     private static readonly enablementRetryDelays = [100, 250, 600];
 
+    /** Each window's panels, by the session it is open over. */
+    private static readonly windows = new WeakMap<Session, WindowExtensionPanels>();
+
     // #endregion
 
     // #region Variables
@@ -70,18 +74,19 @@ export class WindowExtensionPanels extends EnginePresentationResponder {
 
     public constructor(session: Session, contents: WindowContents) {
         super();
+        WindowExtensionPanels.windows.set(session, this);
         this.session = session;
         this.contents = contents;
         $effect(() => {
-            const { shell, platform } = session;
-            if (!shell || !platform.supportsExtensionSidePanels) return;
+            const { shell } = session;
+            if (!shell) return;
             shell.onSidePanelsChanged = () => (this.revision += 1);
             return () => {
                 shell.onSidePanelsChanged = undefined;
             };
         });
         $effect(() => {
-            if (!session.shell || !session.platform.supportsExtensionSidePanels) return;
+            if (!session.shell) return;
             const pageId = this.focusedPage?.id;
             this.revision;
             if (!pageId) return;
@@ -103,11 +108,30 @@ export class WindowExtensionPanels extends EnginePresentationResponder {
 
     // #endregion
 
+    // #region Actions - Lookup
+
+    /** The panels of the window open over `session`, or undefined in a window that shows none. */
+    public static of(session: Session): WindowExtensionPanels | undefined {
+        return WindowExtensionPanels.windows.get(session);
+    }
+
+    /** Whether the window shows `extensionId`'s panel beside `pageId`. */
+    public shows(extensionId: string, pageId: string): boolean {
+        return this.focusedPage?.id === pageId && this.panel?.extensionId === extensionId;
+    }
+
+    // #endregion
+
     // #region Actions - Requests
 
     public open(action: OpenExtensionSidePanel): void {
         const page = this.focusedPage;
         if (page?.spaceId === action.spaceId) this.enqueue(page.id, action.extensionId, SidePanelRequest.Open);
+    }
+
+    public closeFromMenu(action: CloseExtensionSidePanel): void {
+        const page = this.focusedPage;
+        if (page?.spaceId === action.spaceId) this.enqueue(page.id, action.extensionId, SidePanelRequest.Close);
     }
 
     public override sidePanelRequested(report: SidePanelRequested): void {
@@ -121,7 +145,6 @@ export class WindowExtensionPanels extends EnginePresentationResponder {
     }
 
     private enqueue(pageId: string, extensionId: string, request: SidePanelRequest): void {
-        if (!this.session.platform.supportsExtensionSidePanels) return;
         this.pending = this.pending.then(() => this.take(pageId, extensionId, request)).catch(() => undefined);
     }
 

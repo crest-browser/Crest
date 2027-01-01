@@ -1,4 +1,4 @@
-import type { ShortcutCommand } from "@crest/contracts";
+import type { BrowserCommand } from "@crest/contracts";
 
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { ShortcutKeys } from "../core/ShortcutKeys";
@@ -96,7 +96,7 @@ export class RecentTabHold {
      * hold a modifier and the person shows recent tabs. Answers whether it
      * took the press, which otherwise runs the command.
      */
-    public press(command: ShortcutCommand, keys: ShortcutKeys | null): boolean {
+    public press(command: BrowserCommand, keys: ShortcutKeys | null): boolean {
         const direction = command.recentTabDirection;
         if (!direction) return false;
         const step = direction.step < 0 ? -1 : 1;
@@ -117,9 +117,13 @@ export class RecentTabHold {
             lost: false,
         };
         this.start = start;
-        this.keys?.focus();
         this.held = { start, key: Date.now() };
         return true;
+    }
+
+    /** Takes the keyboard for the switcher, so it hears its keys let go from the first press on. */
+    public takeKeys(): void {
+        this.keys?.focus();
     }
 
     /** The switcher drew, and takes what the window hears from here. */

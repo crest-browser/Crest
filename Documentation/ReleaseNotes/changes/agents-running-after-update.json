@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "agents-running-after-update",
+      "category": "fixed",
+      "message": "Agents that are already running keep working through this update too.",
+      "platforms": ["mac"]
+    }
+  ]
+}

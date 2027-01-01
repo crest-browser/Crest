@@ -1,10 +1,11 @@
-import type { Snippet } from "svelte";
+import { type Snippet, untrack } from "svelte";
 
 import { entranceScale, motion } from "@crest/design";
 
 import type { PresenceOptions } from "../../animation/MotionTypes";
 import { Timed } from "../../animation/Timed";
 import { SpecialKey } from "../../core/SpecialKey";
+import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
 import { Portal } from "../../Portal";
 import { SurfaceFocus } from "../SurfaceFocus";
 import { PopoverEdge } from "./PopoverEdge";
@@ -20,6 +21,8 @@ export interface PopoverProps {
     readonly edge?: string;
     readonly ignore?: Element | null;
     readonly className?: string;
+    /** What gets the keyboard as it opens, rather than the panel. */
+    readonly initialFocus?: string;
     onClose(): void;
 }
 
@@ -28,6 +31,9 @@ export interface PopoverProps {
 /** Measures and dismisses a floating panel in the window, as the Mac's crestPopover does. */
 export class PopoverModel {
     // #region Static Variables
+
+    /** The popovers that are open, one of which can hang from a control in another. */
+    private static readonly open = new Set<PopoverModel>();
 
     /** The anchored appearance shared by popovers whose native timing is system-owned. */
     public static get presence(): PresenceOptions {
@@ -93,6 +99,11 @@ export class PopoverModel {
             )(panel);
         $effect(() => this.align());
         $effect(() => this.listen());
+        const palette = PaletteMorph.withinWindow();
+        $effect(() => {
+            // The palette would open under the popover.
+            if (palette?.overlayPresent) untrack(() => this.presentation.onClose());
+        });
     }
 
     // #endregion
@@ -121,13 +132,21 @@ export class PopoverModel {
 
     // #region Actions - Dismissing
 
+    /** Whether `target` is in this popover, or in one that hangs from a control in it. */
+    private holds(target: Node): boolean {
+        if (this.panel?.contains(target)) return true;
+        return [...PopoverModel.open].some((other) => {
+            const { ignore } = other.presentation;
+            return other !== this && ignore && this.panel?.contains(ignore) && other.holds(target);
+        });
+    }
+
     private listen(): () => void {
         const close = this.presentation.onClose;
         const ignore = this.presentation.ignore;
         const away = (event: PointerEvent): void => {
             if (!this.panel || this.panel.inert) return;
-            if (event.target instanceof Node && (this.panel.contains(event.target) || ignore?.contains(event.target)))
-                return;
+            if (event.target instanceof Node && (this.holds(event.target) || ignore?.contains(event.target))) return;
             close();
         };
         const escape = (event: KeyboardEvent): void => {
@@ -143,9 +162,11 @@ export class PopoverModel {
             event.stopPropagation();
             close();
         };
+        PopoverModel.open.add(this);
         window.addEventListener("pointerdown", away, true);
         window.addEventListener("keydown", escape);
         return () => {
+            PopoverModel.open.delete(this);
             window.removeEventListener("pointerdown", away, true);
             window.removeEventListener("keydown", escape);
         };

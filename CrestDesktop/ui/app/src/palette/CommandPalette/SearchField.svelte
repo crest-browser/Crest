@@ -4,7 +4,9 @@
     import { PaletteLabel, type PaletteScope, type SearchProvider, SidebarChromeLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { AddressEdit } from "../AddressEdit.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import type { PaletteListView } from "./PaletteListView";
     import { type PaletteOffer, PaletteOfferViews } from "./PaletteOfferViews";
@@ -17,13 +19,14 @@
         embedded: boolean;
         inline?: boolean;
         takesFocus?: boolean;
+        edit?: AddressEdit;
     } = $props();
 
     const view = new SearchFieldModel(untrack(() => props));
     const offers = new PaletteOfferViews({ provider: providerOffer, scope: scopeOffer, completion: completionOffer });
     const model = $derived(props.model);
     const field = $derived(view.field);
-    const offer = $derived(offers.present(model.tab));
+    const offer = $derived(props.edit && !props.edit.revealed ? null : offers.present(model.tab));
 </script>
 
 {#snippet tabHint()}
@@ -37,8 +40,8 @@
         type="button"
         class="palette-chip-close"
         onclick={() => model.leaveScope()}
-        title={model.fieldText.leaveSearchTitle ?? undefined}
         aria-label={model.fieldText.leaveSearchLabel ?? undefined}
+        {@attach CommandTooltip.of(() => ({ title: model.fieldText.leaveSearchTitle ?? undefined }))}
     >
         <SymbolIcon name="xmark" size={glyphs.badge.size} />
     </button>
@@ -62,7 +65,7 @@
 
 {#snippet providerOffer(view: PaletteOffer)}
     {#if view.provider}
-        <span class="palette-offer" title={view.provider.tabHint}>
+        <span class="palette-offer" {@attach CommandTooltip.of(() => ({ title: view.provider?.tabHint }))}>
             {@render providerPill(view.provider.provider, false)}
             {@render tabHint()}
         </span>
@@ -82,10 +85,10 @@
     <button
         type="button"
         class="palette-offer"
-        title={PaletteLabel.acceptCompletionHelp.text}
         aria-label={PaletteLabel.acceptCompletion.text}
         onmousedown={(event) => event.preventDefault()}
         onclick={() => model.acceptCompletion()}
+        {@attach CommandTooltip.of(() => ({ title: PaletteLabel.acceptCompletionHelp.text }))}
     >
         {@render tabHint()}
     </button>
@@ -107,8 +110,7 @@
             placeholder={model.fieldText.placeholder}
             spellcheck={false}
             autocomplete="off"
-            oninput={() => field.report()}
-            onselect={() => field.selectionMoved()}
+            oninput={() => field.input()}
             onkeydown={(event) => field.keydown(event)}
             onkeyup={() => field.selectionMoved()}
             onmouseup={() => field.selectionMoved()}
@@ -129,9 +131,9 @@
         <button
             type="button"
             class="palette-close"
-            title={PaletteLabel.close.text}
             aria-label={PaletteLabel.close.text}
             onclick={() => model.dismiss()}
+            {@attach CommandTooltip.of(() => ({ title: PaletteLabel.close.text }))}
         >
             <SymbolIcon name="xmark" size={glyphs.menu.size} />
         </button>

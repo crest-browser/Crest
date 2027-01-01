@@ -4,8 +4,7 @@ namespace CrestCore.Domain;
 
 /// The Space's newest history entries that match, ranked by how well they
 /// match and how often and recently their page was visited. One that starts
-/// with the text and was used enough may lead. Each names the tabs whose icon
-/// it may wear for its site.
+/// with the text and was used enough may lead.
 internal sealed class HistoryFinder : PaletteFinder {
     #region Static Variables
 
@@ -27,12 +26,17 @@ internal sealed class HistoryFinder : PaletteFinder {
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
         PaletteRankingInput question, bool narrowed) {
         if (context.Space is not { } space) yield break;
-        foreach (var entry in space.History.Take(Scan)) {
+        var places = context.History?.ScanPlaces(Scan);
+        int count = Math.Min(Scan, space.History.Count);
+        for (int i = 0; i < count; i++) {
+            var entry = space.History[i];
+            string? place = places is not null && i < places.Count ? places[i] : PaletteMemory.Place(entry.Url);
             string title = entry.Title.Length > 0 ? entry.Title : PaletteContext.Host(entry.Url) ?? entry.Url;
+            if (context.MatchPlace(query, title, entry.Url, precomputedPlace: place, hasPrecomputedPlace: true) is not { } matched)
+                continue;
             var row = PaletteRow.Of(PaletteRowKind.History, title, entry.Url, subject: entry.Id, address: entry.Url);
-            if (context.Evidence(query, row, title, entry.Url, entry: entry) is not { } evidence) continue;
-            yield return Scored(context, source, row with { IconTabIds = context.IconTabs(entry.Url) }, evidence,
-                PaletteMemory.Place(entry.Url), Matching(evidence));
+            var evidence = context.Evidence(query, row, title, entry.Url, matched, entry: entry);
+            yield return Scored(context, source, row, evidence, matched.Place, Matching(evidence));
         }
     }
 

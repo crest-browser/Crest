@@ -7,12 +7,19 @@ import type { ShellPageMenuParams } from "./ShellModels";
  * A row with no role shows as Chromium describes it, with `unknownSymbol`.
  * A row that copies an address names the address, which leaves Crest
  * through Super Copy (the core's `PreparedCopiedLink`) instead of Chromium.
+ * A row that opens a link in a new tab names the link, so the core places it.
  */
 export class ShellPageMenuRole {
     // #region Static Variables
 
     public static readonly spellingSuggestion = new ShellPageMenuRole("spellingSuggestion", "pencil");
-    public static readonly openLinkInNewTab = new ShellPageMenuRole("openLinkInNewTab", "plus.square.on.square");
+    public static readonly openLinkInNewTab = new ShellPageMenuRole(
+        "openLinkInNewTab",
+        "plus.square.on.square",
+        null,
+        (params) => params.linkUrl,
+        (params) => params.linkUrl,
+    );
     public static readonly saveLinkAs = new ShellPageMenuRole("saveLinkAs", "square.and.arrow.down");
     public static readonly copyLinkAddress = new ShellPageMenuRole(
         "copyLinkAddress",
@@ -20,7 +27,13 @@ export class ShellPageMenuRole {
         (params) => params.linkUrl,
     );
     public static readonly copyLinkText = new ShellPageMenuRole("copyLinkText", "doc.on.doc");
-    public static readonly openImageInNewTab = new ShellPageMenuRole("openImageInNewTab", "photo");
+    public static readonly openImageInNewTab = new ShellPageMenuRole(
+        "openImageInNewTab",
+        "photo",
+        null,
+        null,
+        (params) => params.srcUrl,
+    );
     public static readonly saveImageAs = new ShellPageMenuRole("saveImageAs", "square.and.arrow.down");
     public static readonly copyImage = new ShellPageMenuRole("copyImage", "doc.on.clipboard");
     public static readonly copyImageAddress = new ShellPageMenuRole(
@@ -29,7 +42,13 @@ export class ShellPageMenuRole {
         (params) => params.srcUrl,
     );
     public static readonly searchImage = new ShellPageMenuRole("searchImage", "text.magnifyingglass");
-    public static readonly openMediaInNewTab = new ShellPageMenuRole("openMediaInNewTab", "plus.square.on.square");
+    public static readonly openMediaInNewTab = new ShellPageMenuRole(
+        "openMediaInNewTab",
+        "plus.square.on.square",
+        null,
+        null,
+        (params) => params.srcUrl,
+    );
     public static readonly saveMediaAs = new ShellPageMenuRole("saveMediaAs", "square.and.arrow.down");
     public static readonly copyMediaAddress = new ShellPageMenuRole(
         "copyMediaAddress",
@@ -132,14 +151,28 @@ export class ShellPageMenuRole {
     /** The address the row copies, from what the menu was opened on, or null for a row that copies none. */
     public readonly copies: ((params: ShellPageMenuParams) => string) | null;
 
+    /** The link the row opens in a new tab, from what the menu was opened on, or null for a row that opens none. */
+    public readonly opensLink: ((params: ShellPageMenuParams) => string) | null;
+
+    /** The address of the link, image or media the row opens in a new tab, or null for a row that opens no tab. */
+    public readonly opensTab: ((params: ShellPageMenuParams) => string) | null;
+
     // #endregion
 
     // #region Constructors
 
-    private constructor(name: string, symbol: string, copies: ((params: ShellPageMenuParams) => string) | null = null) {
+    private constructor(
+        name: string,
+        symbol: string,
+        copies: ((params: ShellPageMenuParams) => string) | null = null,
+        opensLink: ((params: ShellPageMenuParams) => string) | null = null,
+        opensTab: ((params: ShellPageMenuParams) => string) | null = null,
+    ) {
         this.name = name;
         this.symbol = symbol;
         this.copies = copies;
+        this.opensLink = opensLink;
+        this.opensTab = opensTab;
     }
 
     // #endregion

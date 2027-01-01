@@ -122,12 +122,31 @@ public sealed class AppPreferenceSwitch {
         isOn: preferences => !preferences.HidesNowPlaying,
         setting: (preferences, on) => preferences with { HidesNowPlaying = !on });
 
+    /// Closing the Picture in Picture window pauses the video instead of
+    /// leaving it playing in its tab.
+    public static readonly AppPreferenceSwitch PausesVideoOnPictureInPictureClose = new(
+        name: "pausesVideoOnPictureInPictureClose", isOn: preferences => preferences.PausesVideoOnPictureInPictureClose,
+        setting: (preferences, on) => preferences with { PausesVideoOnPictureInPictureClose = on });
+
+    /// A launch loads again the tabs that were loaded when Crest ended, and
+    /// returns to the one the person was on.
+    public static readonly AppPreferenceSwitch ReopensLoadedTabs = new(name: "reopensLoadedTabs",
+        isOn: preferences => preferences.ReopensLoadedTabs,
+        setting: (preferences, on) => preferences with { ReopensLoadedTabs = on });
+
+    /// The first window of a launch that follows an update opens the
+    /// release's notes, on a platform that opens them.
+    public static readonly AppPreferenceSwitch OpensReleaseNotesAfterUpdate = new(name: "opensReleaseNotesAfterUpdate",
+        isOn: preferences => preferences.OpensReleaseNotesAfterUpdate,
+        setting: (preferences, on) => preferences with { OpensReleaseNotesAfterUpdate = on });
+
     public static IReadOnlyList<AppPreferenceSwitch> All { get; } = [
         OffersTranslation, AutomaticallyTranslates, ChecksSpelling, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch,
         FloatsVideoOnDesktopSwitch, FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit,
         NewTabsJoinFolder, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl, SplitFocusFollowsMouse, ShowsRecentTabs,
         SearchesSitesWithTab, ShowsPaletteTopHit, PrefersOpenTabs, ShowsPaletteReasons, PrefersSitesOverSearch, CompletesInline,
-        LearnsPaletteChoices, ShowsNowPlaying
+        LearnsPaletteChoices, ShowsNowPlaying, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
+        OpensReleaseNotesAfterUpdate
     ];
 
     #endregion

@@ -21,7 +21,7 @@ internal sealed partial class LoginPageSession {
         var primary = Guid.NewGuid();
         var choices = new Dictionary<Guid, StrongPasswordRecipe> { [primary] = recipe };
         var suggestions = new List<LoginSuggestion> { new(primary, "Use Strong Password", "") };
-        if (recipe.HasRandomAlternative && OfferRecipe(target, PasswordStyle.Random, requireSymbol: true) is { } random) {
+        if (recipe.HasRandomAlternative && OfferRecipe(target, PasswordStyle.Random) is { } random) {
             var alternative = Guid.NewGuid();
             choices.Add(alternative, random);
             suggestions.Add(new(alternative, "Random with Symbols", ""));
@@ -31,15 +31,9 @@ internal sealed partial class LoginPageSession {
         return LoginVaultStatus.Success;
     }
 
-    private static StrongPasswordRecipe? OfferRecipe(LoginGenerationFields target, PasswordStyle style, bool requireSymbol = false) {
+    private static StrongPasswordRecipe? OfferRecipe(LoginGenerationFields target, PasswordStyle style) {
         try {
             var recipe = PasswordRequirements.RecipeFor(target.Requirements, style);
-            if (requireSymbol) {
-                string symbols = new([.. recipe.Groups.SelectMany(group => group).Distinct().Where(character => !char.IsAsciiLetterOrDigit(character))]);
-                if (symbols.Length == 0) return null;
-                if (!recipe.Required.Any(group => group.All(symbols.Contains)))
-                    recipe = recipe with { Required = [.. recipe.Required, symbols] };
-            }
             int limit = Math.Min(recipe.SiteMaxLength ?? StrongPasswordRecipe.MaximumLength, StrongPasswordRecipe.MaximumLength);
             while (recipe.Required.Count > recipe.Segments * recipe.SegmentLength || !StrongPasswordGenerator.MeetsOfferStrength(recipe)) {
                 if (recipe.Separator.Length > 0 || recipe.Length >= limit) return null;

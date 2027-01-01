@@ -11,10 +11,13 @@ final class WebKitShellHost: BrowserMacEngineHost {
     /// The system WebKit's version, which the build runs pages in.
     var aboutCredits: String? { WebKitEngineBinding.version }
     var importedExtensionInstaller: (any BrowserImportedExtensionInstalling)? { nil }
+    var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { nil }
 
     // MARK: - Actions - Windows
 
     func windowClosed(_ windowID: UUID, releasingProfiles profileIDs: [UUID]) {}
+
+    func extensionWindowClosed(_ windowID: UUID) {}
 
     // MARK: - Actions - Shortcuts
 

@@ -10,10 +10,10 @@ struct BrowserQuickWindowToolbar: View {
     @Binding var addressText: String
     @Binding var isAddressEditing: Bool
     let addressFocusRequest: Int
-    let commandSurfaceNamespace: Namespace.ID
     let commandPaletteHandoff: BrowserCommandPaletteHandoff
     let promote: (BrowserSpaceRuntimeAssignment) -> Void
 
+    @Environment(BrowserChromeState.self) private var chrome: BrowserChromeState?
     @Environment(\.browserMacWindows) private var windows
 
     var body: some View {
@@ -21,14 +21,13 @@ struct BrowserQuickWindowToolbar: View {
             metrics: .quickWindow,
             windowControlsClearance: BrowserQuickWindowLayout.windowControlClearance,
             port: port,
-            branding: model.spaceModel?.settings.look
+            space: model.spaceModel
         ) {
             BrowserQuickWindowAddressControl(
                 model: model,
                 addressText: $addressText,
                 isAddressEditing: $isAddressEditing,
                 addressFocusRequest: addressFocusRequest,
-                commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: commandPaletteHandoff
             )
         } extensions: {
@@ -39,8 +38,8 @@ struct BrowserQuickWindowToolbar: View {
             // Names the Space while there is room, and is cut short before
             // the address field gives up its minimum.
             BrowserPeekDestinationControl(
-                spaces: model.availableSpaceModels.map(\.identity),
-                selectedSpaceID: model.selectedAssignment.spaceID,
+                browser: model.browser,
+                selectedSpaceID: model.assignment.spaceID,
                 style: .toolbar,
                 openInSpace: promote
             )
@@ -50,7 +49,9 @@ struct BrowserQuickWindowToolbar: View {
     private var port: BrowserSidebarNavigationPort {
         BrowserSidebarNavigationPort(
             page: { [model] in model.page },
-            recordActivity: { [model] in model.recordUserActivity() },
+            commands: { [model, chrome, windows] in model.commands(chrome: chrome, windows: windows) },
+            browser: model.browser, windowID: nil,
+            recordActivity: { [model] in model.window.useWhileActive() },
             showHistory: showHistory
         )
     }

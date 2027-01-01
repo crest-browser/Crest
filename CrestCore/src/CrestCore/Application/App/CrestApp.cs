@@ -22,13 +22,20 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
 
     private readonly Lock gate = new();
     internal Lock Gate => gate;
-    private readonly Downloads downloads = new();
+    private readonly Downloads downloads;
     /// This device's windows and what each shows.
     private readonly Device device;
     /// The pages this device hosts, and the engines that host them.
     private readonly Pages pages;
+    /// The files that keep tabs' histories across a relaunch, where this core
+    /// opens and releases its tabs' pages itself and has a storage directory.
+    private readonly TabHistoryFolder? tabHistories;
+    /// What the pages' documents play.
+    private readonly MediaSessions mediaSessions;
     /// The questions the pages and engines ask the person.
     private readonly Prompts prompts;
+    /// The Quick Windows and Peeks this device shows.
+    private readonly TransientWindows transientWindows;
     /// The extensions of the person's Spaces, and the installs under way.
     private readonly Extensions extensions;
     /// The downloads engines run, in the download ledger.
@@ -63,7 +70,9 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal Device Device => device;
     internal FilterLibrary Filters => filters;
     internal Pages Pages => pages;
+    internal MediaSessions MediaSessions => mediaSessions;
     internal Prompts Prompts => prompts;
+    internal TransientWindows TransientWindows => transientWindows;
     internal Extensions Extensions => extensions;
     internal EngineDownloads EngineDownloads => engineDownloads;
     internal ClosePreparations ClosePreparations => closePreparations;
@@ -96,33 +105,40 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         this.clock = clock;
         this.ids = ids;
         portability = new(configuration.ImportNames, clock, ids, installedImports ?? InstalledImportFolders.For(configuration));
-        dataDeletions = new(engines, ids, clock);
-        siteDataReads = new(engines, ids);
+        dataDeletions = new(engines);
+        siteDataReads = new(engines);
         // One grant authority for the process: every session the device shows
         // consults it, so a borrowed workspace unlocks with its source.
         var grants = new SpaceAccessAuthority();
         StoredSession? loaded = null;
+        IReadOnlyList<LibraryFile> mended = [];
         if (configuration.StorageDirectory is { } directory) {
-            storage = SessionStorage.Open(directory, Announce, out loaded);
+            storage = SessionStorage.Open(directory, configuration.Platform.WindowButtons, Announce, out loaded, out mended);
         }
         device = new(configuration.Platform, storage, storage?.Device ?? DeviceRecords.Empty, grants, Announce, RequestTurn,
-            CloseBorrower, clock);
+            CloseBorrower, clock) { OpensSeveralWindows = configuration.OpensSeveralWindows };
+        if (mended.Count > 0) device.SayInNextWindow(ToastNotice.LibraryRestored);
+        downloads = new(device, clock.Now);
         filters = new(configuration.StorageDirectory, configuration.Platform, configuration.Languages, () => device.FilterChoices,
             Announce, clock, configuration.FilterResourcesUrl);
         engines.Prefer(device.DefaultEngine);
-        pages = new(device, engines, clock, ids);
+        if (configuration.StorageDirectory is { } histories) tabHistories = new(histories);
+        pages = new(device, engines, clock, ids, tabHistories);
+        mediaSessions = new(device, pages);
         prompts = new(device, pages);
+        transientWindows = new(device, pages);
         extensions = new(device, engines, prompts);
-        engineDownloads = new(downloads, device, pages, ids);
-        closePreparations = new(device, pages, prompts, downloads, dataDeletions, ids);
+        engineDownloads = new(downloads, device, pages);
+        closePreparations = new(device, pages, prompts, downloads, engineDownloads, dataDeletions);
         access = new(device, grants);
-        cloudTransport = new(storage, device);
+        cloudTransport = new(storage, device, clock, Handle);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
         if (storage is null) return;
         try {
-            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection);
+            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection, loaded.SyncedFieldsVersion, loaded.Older);
         } catch (Exception error) {
             storage.Dispose();
+            tabHistories?.Dispose();
             if (error is Rejected) throw;
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }
@@ -150,12 +166,11 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
 
     /// Publishes the page's placement once the desktop host has moved it.
     internal IReadOnlyList<Change> CommitShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) =>
-        Turn(changes => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
-            .Apply(pages, new PageTurn(changes, Issue, closePreparations)));
+        Turn(turn => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
+            .Apply(pages, turn));
 
-    /// Runs `apply` in one turn under the core's lock, with the feed it
-    /// publishes to, and answers the changes still pending and then those it
-    /// published. Afterwards each engine tab group follows the folder that
+    /// Runs `apply` in one turn under the core's lock, and answers the changes
+    /// still pending and then those the turn published. Afterwards each engine tab group follows the folder that
     /// shows it, the pages windows show are stamped, and one shown
     /// again or of a Space this process may not show ends its Picture in
     /// Picture; closed tabs let go of what they kept, a saved or pinned tab's
@@ -166,30 +181,44 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     /// whose page moved to another window or Space is refused to the engine
     /// that still waits for it; a download's question whose window closed
     /// goes to the window its workspace returns to.
-    internal IReadOnlyList<Change> Turn(Action<ChangeFeed> apply) {
+    internal IReadOnlyList<Change> Turn(Action<CoreTurn> apply) {
         IReadOnlyList<Change> published;
         storedSync?.RequireNoTransactionHeldHere();
         lock (gate) {
             var changes = new ChangeFeed();
-            apply(changes);
-            pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
+            var turn = new CoreTurn(this, changes);
+            apply(turn);
+            pages.PruneQuickWindowHandoffs(turn);
+            // The tabs a launch loads again, a few at a time.
+            pages.Reopening.Continue(turn);
+            // Every card a window shows now has its page.
+            pages.OpenShown(turn);
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
-            pages.ReconcileGroups(Issue);
+            pages.ReconcileGroups(turn);
             // Which pages windows show now, ending the Picture in Picture of
             // one shown again or of a locked Space, what closed tabs no longer
             // keep, and the openers of tabs saved or pinned since.
-            pages.Stamp(clock.Now, Issue);
+            pages.Stamp(turn);
             pages.PruneRestoreStates();
             pages.PruneOpeners(changes);
             // What a page that went had asked no longer waits.
-            prompts.Prune(changes, Issue);
+            prompts.Prune(turn);
             // A download's question whose window closed goes to another.
             engineDownloads.Reattach();
-            closePreparations.Prune(changes, Issue);
-            extensions.Prune(changes, Issue);
+            closePreparations.Prune(turn);
+            extensions.Prune(turn);
+            // Quick Windows and Peeks follow the archive choice, and go with
+            // the window they cover, their Space or their tab.
+            transientWindows.Follow(turn);
+            transientWindows.FollowWindows(turn);
+            transientWindows.Prune(changes.Publish);
             // Agents let go of the tabs they may no longer use.
             device.PruneAgents(changes);
+            // A Space that locked takes its media sessions with it.
+            mediaSessions.Publish(changes.Publish);
+            // The tabs' files follow their histories, and go with their tabs.
+            pages.Histories?.Follow(turn);
             // What the turn asked, or settled, for a read model that starts later.
             foreach (var change in changes.Published) asked.Follow(change);
             published = [.. TakePending(), .. changes.Published];
@@ -198,10 +227,6 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         WakeForRequestedTurn();
         return published;
     }
-
-    /// What a device intent reads in a turn that publishes to `changes`: the
-    /// core's time and identity source, and the pages the windows host.
-    internal DeviceTurn DeviceTurn(ChangeFeed changes) => new(changes, clock.Now, ids, pages);
 
     #endregion
 
@@ -238,8 +263,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     internal IReadOnlyList<Change> ChangeFilters(Func<bool> change) {
         ArgumentNullException.ThrowIfNull(change);
         bool changed = change();
-        return Turn(changes => {
-            if (changed) changes.Publish(new FilterListsChanged(filters.States()));
+        return Turn(turn => {
+            if (changed) turn.Changes.Publish(new FilterListsChanged(filters.States()));
         });
     }
 
@@ -247,16 +272,28 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
 
     #region Actions - Lifetime
 
+    /// Writes the tabs' histories not on disk yet and waits for them, and
+    /// answers whether each reached it, which none does where the core keeps
+    /// nothing on disk. The caller holds no lock.
+    internal bool FinishTabHistories() {
+        lock (gate) pages.Histories?.Save(pages.All);
+        return pages.Histories?.Finish() ?? false;
+    }
+
     /// Stages and saves any accepted revision still pending and closes the
-    /// session file, then waits for the filter lists' conversions under way,
-    /// so none is left running and nothing writes in the storage directory
-    /// once this returns. The stored session accepts no edits afterwards, and
+    /// session file, writes the tabs' histories not on disk yet, then waits
+    /// for the filter lists' conversions under way, so none is left running and
+    /// nothing writes in the storage directory once this returns. The stored session accepts no edits afterwards, and
     /// no engine binding hears from the core again.
     public void Dispose() {
-        lock (gate) engines.Clear();
+        lock (gate) {
+            engines.Clear();
+            pages.Histories?.Save(pages.All);
+        }
         storedSync?.Stop();
         storedSession?.Close();
         storage?.Dispose();
+        tabHistories?.Dispose();
         filters.Stop();
     }
 

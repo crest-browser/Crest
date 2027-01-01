@@ -2,6 +2,7 @@ import { type Snippet, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
 import type { SpaceState } from "@crest/contracts";
+import { motion as tokens } from "@crest/design";
 
 import { Timed } from "../../animation/Timed";
 import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
@@ -46,6 +47,7 @@ export class SpaceContentStripModel {
     private readonly pager: SpacePager;
     private readonly frame = $derived.by(() => this.pager.read());
     private readonly pages = new Map<string, HTMLDivElement>();
+    private readonly edges = new Map<string, HTMLDivElement>();
     private readonly warming = new Map<string, HTMLDivElement>();
     private readonly cardAttachments = new Map<string, Attachment<HTMLDivElement>>();
     private wasMoving = false;
@@ -104,7 +106,7 @@ export class SpaceContentStripModel {
             this.dissolving = next;
             const timer = setTimeout(() => {
                 if (this.dissolving?.generation === next.generation) this.dissolving = null;
-            }, 280);
+            }, tokens.spacePager.duration * 1000);
             return () => clearTimeout(timer);
         });
 
@@ -164,6 +166,16 @@ export class SpaceContentStripModel {
             this.cardAttachments.set(id, attachment);
         }
         return attachment;
+    }
+
+    /** Keeps the edge drawn around a Space's frame, to show as much of it as of the Space. */
+    public edge(id: string): Attachment<HTMLDivElement> {
+        return (element) => {
+            this.edges.set(id, element);
+            return () => {
+                if (this.edges.get(id) === element) this.edges.delete(id);
+            };
+        };
     }
 
     private warm(id: string, element: HTMLDivElement): void {
@@ -255,7 +267,8 @@ export class SpaceContentStripModel {
             return {
                 transform: offset === 0 ? "" : `translateX(${offset * 100}%)`,
                 opacity: "",
-                zIndex: "",
+                // Over every frame's edge, whose shadow would otherwise fall on a taller neighbor.
+                zIndex: "1",
                 willChange,
             };
         }
@@ -264,13 +277,26 @@ export class SpaceContentStripModel {
             transform: "",
             hidden: !(opacity > 0),
             opacity: `${opacity}`,
-            zIndex: `${Math.round(strip.stacking(index, frame.position, restingIndex) * 100)}`,
+            zIndex: `${1 + Math.round(strip.stacking(index, frame.position, restingIndex) * 100)}`,
             willChange,
         };
     }
 
     /**
-     * Places each card. A slide's settle runs on the compositor, as the cards
+     * How much of the edge around a Space's frame shows: all of it where the
+     * Space stands, less the farther it is, so one frame's edge gives way to the
+     * next. Only opacity changes, which repaints no shadow.
+     */
+    private edgeStyle(id: string, frame: PagerFrame, strip: ContentStripOrder, liveId: string): LeafStyle {
+        const index = strip.ids.indexOf(id);
+        if (frame.phase.isAtRest || index < 0) return { opacity: id === (frame.originId ?? liveId) ? "" : "0" };
+        const shares = strip.yieldsPlace(index, strip.ids.indexOf(liveId));
+        const distance = shares ? 1 : Math.abs(strip.offset(index, frame.position));
+        return { opacity: `${Math.max(0, 1 - distance)}`, willChange: "opacity" };
+    }
+
+    /**
+     * Places each card and its frame's edge. A slide's settle runs on the compositor, as the cards
      * hold the window's pages and shadows, which repainting each frame costs more
      * than an integrated GPU has; a swipe, a fade and rest are written each frame.
      * A card still warming, or the one a dissolve leaves, keeps its own style.
@@ -291,6 +317,14 @@ export class SpaceContentStripModel {
             }
             this.pager.leaves.stop(element);
             this.pager.leaves.apply(element, this.cardStyle(id, frame, strip, liveId, slides, leaving, warming));
+        }
+        for (const [id, element] of this.edges) {
+            if (settle) {
+                this.pager.leaves.animate(element, settle, (at) => this.edgeStyle(id, at, strip, liveId));
+                continue;
+            }
+            this.pager.leaves.stop(element);
+            this.pager.leaves.apply(element, this.edgeStyle(id, frame, strip, liveId));
         }
     }
 

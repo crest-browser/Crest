@@ -6,14 +6,16 @@ namespace CrestCore.Contracts;
 /// agrees to stop the downloads still in progress. Refused with
 /// `SpaceDeletionUnderway` while the engines are erasing the profile data of
 /// a Space being deleted, which a quit would interrupt. A deletion that is
-/// not erasing holds nothing back; the next launch resumes it.
+/// not erasing holds nothing back; the next launch resumes it. Where only
+/// windows answer, `RequestId` is the window that quits, which asks about the
+/// downloads.
 public sealed record PrepareToQuit(Guid RequestId) : CloseIntent(RequestId) {
     #region Actions - Closing
 
-    internal override void Apply(ClosePreparations preparations, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(ClosePreparations preparations, CoreTurn turn) {
         var deleting = preparations.Device.SpacesBeingDeleted(preparations.DataDeletions.Erasing);
         if (deleting.Count > 0) throw new Rejected(new SpaceDeletionUnderway(deleting));
-        preparations.Start(RequestId, quits: true, preparations.Pages.All.Select(page => page.Id), changes, issue);
+        preparations.Start(RequestId, quits: true, preparations.Pages.All.Select(page => page.Id), turn);
     }
 
     #endregion

@@ -99,7 +99,7 @@ class EnginePage final : public content::WebContentsObserver,
   bool is_private() const { return is_private_; }
   // The Crest window whose Browser holds the page.
   const std::string& window() const { return window_; }
-  void set_window(std::string window) { window_ = std::move(window); }
+  void set_window(std::string window);
   Phase phase() const { return phase_; }
   // How many documents the page has committed and started, which a link
   // followed in it compares to tell whether the page still shows the document
@@ -139,6 +139,10 @@ class EnginePage final : public content::WebContentsObserver,
   // Takes the document the page already shows as committed, for a page the
   // engine opened and loaded by itself before the core adopted it.
   void AdoptCommittedDocument();
+  // The core adopted the page before the platform watches it. A document it
+  // commits until then reaches the platform when it first shows the page, as
+  // one committed before the adoption does.
+  void AwaitPlatform();
   // The token of the link staged for the page, which a closing page drops.
   std::optional<std::string> TakeStagedToken();
 
@@ -172,6 +176,9 @@ class EnginePage final : public content::WebContentsObserver,
   engine::PageIconImage Answer(const engine::PageIcon&) const { return {.image = icon()}; }
   engine::PageMediaState Answer(const engine::PageMedia&) const { return {.activity = MediaActivity()}; }
   bool Answer(const engine::EnterPictureInPicture& request);
+  bool EnterPictureInPicture(
+      bool includes_muted,
+      const std::vector<content::MediaPlayerId>& hidden_players);
   bool Answer(const engine::ActivateMediaSession& request);
   bool Answer(const engine::PerformMediaAction& request);
   bool Answer(const engine::MuteMediaSession& request);
@@ -261,6 +268,7 @@ class EnginePage final : public content::WebContentsObserver,
   };
 
   // content::WebContentsObserver:
+  void OnVisibilityWillChange(content::Visibility visibility) override;
   void DidStartNavigation(content::NavigationHandle* navigation) override;
   void DidRedirectNavigation(content::NavigationHandle* navigation) override;
   void ReadyToCommitNavigation(content::NavigationHandle* navigation) override;
@@ -377,6 +385,9 @@ class EnginePage final : public content::WebContentsObserver,
   // The page was adopted with a committed document the platform has not
   // heard of, which it hears when it first shows the page.
   bool presents_adopted_commit_ = false;
+  // The core adopted the page and the platform does not watch it yet, so what
+  // the page presents reaches no page there.
+  bool awaits_platform_ = false;
   // The core asked whether the page may go and waits for the answer.
   bool checks_before_unload_ = false;
   // The document that agreed to go when the core last asked.

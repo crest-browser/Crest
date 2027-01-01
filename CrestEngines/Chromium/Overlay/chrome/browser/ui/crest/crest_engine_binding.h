@@ -92,15 +92,22 @@ class EngineBinding {
   class Shell {
    public:
     virtual ~Shell() = default;
+    // Checks placement eligibility without opening a platform window.
+    virtual bool CanHostBrowser(const std::string& profile) = 0;
     // Reserves the Crest window a Browser the engine created for itself in
     // `profile` belongs in, and names the Space its tabs join. Crest is one
     // window: only a Browser `chrome.windows.create` asked for (`own_window`)
     // gets another, and any other joins the window the person is using. None
     // when no Space can host the profile's tabs.
     virtual std::optional<WindowPlacement> ReserveWindow(const std::string& profile, bool own_window) = 0;
-    // Opens the window reserved as `placement`, showing its Space, just before
-    // its first tab is offered; in front when `focused`.
-    virtual void PresentWindow(const WindowPlacement& placement, bool focused) = 0;
+    // Presents the reserved window before its first tab is offered. Returns
+    // false while the platform is still registering it with the core.
+    virtual bool PresentWindow(const WindowPlacement& placement, bool focused) = 0;
+    // The Browser a normal window `chrome.windows.create` asked for in
+    // `window` closed: the platform closes that window if it opened it for
+    // that Browser. A window it did not open for it, as the private window,
+    // stays. A platform that leaves the window open does nothing.
+    virtual void CloseWindow(const std::string& window) {}
     // Drops the views the shell hosts beside `page`, whose WebContents the
     // binding destroys next.
     virtual void ReleasePage(const std::string& page) = 0;
@@ -143,7 +150,7 @@ class EngineBinding {
   // `contents`, which Chromium verified: the core decides whether it opens a
   // tab in front or behind, Peek, or a routed Space. Answers whether the
   // binding took the link.
-  bool FollowModifiedLink(content::WebContents* contents, content::OpenURLParams& params);
+  bool FollowModifiedLink(content::WebContents* contents, content::OpenURLParams& params, bool& opens_link_tab);
   // Holds `navigation`, the first of a window a link opened without an
   // opener from the page it was in, as target="_blank" does, before its
   // request goes out, until the core adopts the window, when `resume` lets it

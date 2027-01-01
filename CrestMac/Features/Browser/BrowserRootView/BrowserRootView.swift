@@ -18,8 +18,7 @@ struct BrowserRootView: View {
         transientBrowsing: BrowserTransientBrowsingCoordinator,
         spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
         windowState: BrowserWindowStateStore? = nil,
-        spaceSettingsPresentation: BrowserSpaceSettingsPresentationState =
-            BrowserSpaceSettingsPresentationState(),
+        spaceSettingsPresentation: BrowserSpaceSettingsPresentationState,
         startupBehavior: StartupBehavior = .showStartPage,
         shortcuts: BrowserShortcutStore? = nil,
         initialSidebarWidth: Double? = nil,
@@ -75,6 +74,7 @@ struct BrowserRootView: View {
         // window publishes the host that owns its row.
         .modifier(BrowserExtensionSidePanelRegistration(host: model.extensionSidePanel, pages: model.pages))
         .modifier(BrowserPopupWindowPresentation(pages: model.pages))
+        .modifier(BrowserRootLiftEscape(model: model))
         .modifier(BrowserRootWindowTitle(model: model))
         .modifier(BrowserRootWindowCommands(model: model, shortcuts: shortcuts))
     }
@@ -89,16 +89,19 @@ private struct BrowserRootWindowCommands: ViewModifier {
     @Environment(\.layoutDirection) private var layoutDirection
 
     func body(content: Content) -> some View {
-        content.environment(
-            \.browserWindowCommands,
-            BrowserWindowCommands(
-                actions: model.commandActions(windows: windows, layoutDirection: layoutDirection), shortcuts: shortcuts)
-        )
+        let actions = model.commandActions(windows: windows, layoutDirection: layoutDirection)
+        content
+            .environment(\.browserWindowCommands, BrowserWindowCommands(actions: actions, shortcuts: shortcuts))
+            .environment(\.browserCommandRunner, actions)
     }
 }
 
 /// Page titles update the window without rebuilding its browser shell. A
 /// view shown inside another window leaves that window's title alone.
+///
+/// The title bar never draws the title, which the Window menu and Mission
+/// Control show. SwiftUI sets whether it does with each new title, as the
+/// window had it when SwiftUI took the window over, so it is told here too.
 private struct BrowserRootWindowTitle: ViewModifier {
     let model: BrowserRootModel
     @Environment(\.browserRootStylesWindow) private var stylesWindow
@@ -106,7 +109,9 @@ private struct BrowserRootWindowTitle: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if stylesWindow {
-            content.navigationTitle(Text(verbatim: model.windowTitle))
+            content
+                .navigationTitle(Text(verbatim: model.windowTitle))
+                .toolbar(removing: .title)
         } else {
             content
         }
@@ -120,10 +125,11 @@ private struct BrowserRootWindowTitle: ViewModifier {
             browser: browser,
             pages: BrowserPagePool(browser: browser),
             chrome: BrowserRootPreviewFixture.makeChrome(state: .docked),
-            transientBrowsing: BrowserTransientBrowsingCoordinator(),
+            transientBrowsing: BrowserTransientBrowsingCoordinator(browser: browser),
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )
@@ -138,10 +144,11 @@ private struct BrowserRootWindowTitle: ViewModifier {
             browser: browser,
             pages: BrowserPagePool(browser: browser),
             chrome: BrowserRootPreviewFixture.makeChrome(state: .collapsed),
-            transientBrowsing: BrowserTransientBrowsingCoordinator(),
+            transientBrowsing: BrowserTransientBrowsingCoordinator(browser: browser),
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )
@@ -156,10 +163,11 @@ private struct BrowserRootWindowTitle: ViewModifier {
             browser: browser,
             pages: BrowserPagePool(browser: browser),
             chrome: BrowserRootPreviewFixture.makeChrome(state: .commandPalette),
-            transientBrowsing: BrowserTransientBrowsingCoordinator(),
+            transientBrowsing: BrowserTransientBrowsingCoordinator(browser: browser),
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )

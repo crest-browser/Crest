@@ -1,7 +1,8 @@
+using System.Buffers;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 using static CrestCore.Application.ContentFilterLibrary;
 
@@ -47,11 +48,12 @@ internal sealed class ContentFilter : IDisposable {
     /// One network request a page makes, from the document at `SourceUrl`.
     public sealed record Request(string Url, string SourceUrl, RequestKind Kind, RequestMethod Method = RequestMethod.Get);
 
-    /// Filter lists as WebKit content rules, each rule its JSON text: the rules
-    /// that block or hide, and the `ignore-previous-rules` exceptions that must
-    /// follow them in every compiled list they are split into, since an
-    /// exception in one list never reaches another.
-    public sealed record ContentRules(IReadOnlyList<string> Rules, IReadOnlyList<string> Exceptions);
+    /// Filter lists as WebKit content rules, each rule its JSON text in UTF-8,
+    /// a part of the one buffer they all share: the rules that block or hide,
+    /// and the `ignore-previous-rules` exceptions that must follow them in
+    /// every compiled list they are split into, since an exception in one list
+    /// never reaches another.
+    public sealed record ContentRules(IReadOnlyList<ReadOnlyMemory<byte>> Rules, IReadOnlyList<ReadOnlyMemory<byte>> Exceptions);
 
     /// What a page hides by the filter's site rules: selectors to hide, the
     /// generic selectors those rules exempt, whether the site turns generic
@@ -68,7 +70,10 @@ internal sealed class ContentFilter : IDisposable {
 
     #region Variables
 
+    private const int MaximumCachedPageResources = 64;
+
     internal FilterHandle Handle { get; }
+    private readonly ConcurrentDictionary<string, PageResources> pageResourcesCache = new(StringComparer.Ordinal);
 
     #endregion
 
@@ -96,7 +101,7 @@ internal sealed class ContentFilter : IDisposable {
         ArgumentNullException.ThrowIfNull(added);
         RequireCompatibleLibrary();
         FilterHandle handle = null!;
-        Lend([.. chosen, .. added], (texts, count) => LendText(resources ?? "", resourceText => {
+        Lend([.. chosen.Concat(added).Select(Encoding.UTF8.GetBytes)], (texts, count) => LendText(resources ?? "", resourceText => {
             Require(crest_content_filter_build_with_resources(texts, count, (nuint)chosen.Count, resourceText, out handle),
                 "compile its lists");
             return 0;
@@ -135,8 +140,9 @@ internal sealed class ContentFilter : IDisposable {
         return Take(ref buffer);
     }
 
-    /// `lists` converted to WebKit content rules.
-    public static unsafe ContentRules ContentRulesFor(IReadOnlyList<string> lists) {
+    /// `lists`, each a filter list's text in UTF-8, converted to WebKit
+    /// content rules.
+    public static unsafe ContentRules ContentRulesFor(IReadOnlyList<byte[]> lists) {
         ArgumentNullException.ThrowIfNull(lists);
         RequireCompatibleLibrary();
         byte[] json = [];
@@ -145,21 +151,28 @@ internal sealed class ContentFilter : IDisposable {
             Require(crest_content_filter_content_rules(texts, count, &buffer), "convert its lists to content rules");
             json = Take(ref buffer);
         });
-        using var converted = JsonDocument.Parse(json);
-        return new ContentRules(Texts(converted.RootElement, "rules"), Texts(converted.RootElement, "exceptions"));
+        List<ReadOnlyMemory<byte>> rules = [], exceptions = [];
+        var reader = new Utf8JsonReader(json);
+        reader.Read();
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName) {
+            var elements = reader.ValueTextEquals("exceptions"u8) ? exceptions : rules;
+            reader.Read();
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) {
+                int start = (int)reader.TokenStartIndex;
+                reader.Skip();
+                elements.Add(json.AsMemory(start, (int)reader.BytesConsumed - start));
+            }
+        }
+        return new ContentRules(rules, exceptions);
     }
 
-    private static IReadOnlyList<string> Texts(JsonElement rules, string name) =>
-        [.. rules.GetProperty(name).EnumerateArray().Select(rule => rule.GetRawText())];
-
-    /// Lends `lists` to the library as UTF-8 texts for the call `use` makes.
-    private static unsafe void Lend(IReadOnlyList<string> lists, LentTexts use) {
-        var encoded = lists.Select(Encoding.UTF8.GetBytes).ToArray();
-        var pins = encoded.Select(bytes => GCHandle.Alloc(bytes, GCHandleType.Pinned)).ToArray();
+    /// Lends `lists`, UTF-8 texts, to the library for the call `use` makes.
+    private static unsafe void Lend(IReadOnlyList<byte[]> lists, LentTexts use) {
+        var pins = lists.Select(bytes => GCHandle.Alloc(bytes, GCHandleType.Pinned)).ToArray();
         try {
-            var texts = new Text[encoded.Length];
-            for (int index = 0; index < encoded.Length; index++)
-                texts[index] = new Text { Bytes = (byte*)pins[index].AddrOfPinnedObject(), Length = (nuint)encoded[index].Length };
+            var texts = new Text[lists.Count];
+            for (int index = 0; index < lists.Count; index++)
+                texts[index] = new Text { Bytes = (byte*)pins[index].AddrOfPinnedObject(), Length = (nuint)lists[index].Length };
             fixed (Text* lent = texts) use(lent, (nuint)texts.Length);
         } finally {
             foreach (var pin in pins) pin.Free();
@@ -193,9 +206,12 @@ internal sealed class ContentFilter : IDisposable {
 
     #region Actions - Hiding
 
-    /// What a page at `url` hides by the filter's site rules.
+    /// What a page at `url` hides by the filter's site rules. Cached per
+    /// immutable filter so incremental DOM mutation batches and scriptlet
+    /// lookups for the same URL avoid repeating Rust FFI and JSON parsing.
     public unsafe PageResources ResourcesFor(string url) {
         ArgumentNullException.ThrowIfNull(url);
+        if (pageResourcesCache.TryGetValue(url, out var cached)) return cached;
         var json = LendText(url, text => {
             Allocation buffer = default;
             Require(crest_content_filter_page_resources(Handle, text, &buffer), "describe a page");
@@ -203,33 +219,45 @@ internal sealed class ContentFilter : IDisposable {
         });
         using var resources = JsonDocument.Parse(json);
         var root = resources.RootElement;
-        return new PageResources(Strings(root.GetProperty("hide_selectors")), Strings(root.GetProperty("exceptions")),
+        var parsed = new PageResources(Strings(root.GetProperty("hide_selectors")), Strings(root.GetProperty("exceptions")),
             root.GetProperty("generichide").GetBoolean(), Strings(root.GetProperty("procedural_actions")),
             root.GetProperty("injected_script").GetString() ?? "");
+        if (pageResourcesCache.Count >= MaximumCachedPageResources) pageResourcesCache.Clear();
+        pageResourcesCache[url] = parsed;
+        return parsed;
     }
 
     /// The generic hide selectors for a page that shows `classes` and `ids`,
     /// leaving out what the page's `exceptions` exempt.
     public unsafe IReadOnlyList<string> HiddenSelectors(IEnumerable<string> classes, IEnumerable<string> ids,
         IEnumerable<string> exceptions) {
-        var query = new JsonObject {
-            ["classes"] = Array(classes),
-            ["ids"] = Array(ids),
-            ["exceptions"] = Array(exceptions)
-        }.ToJsonString();
-        var json = LendText(query, text => {
-            Allocation buffer = default;
-            Require(crest_content_filter_hidden_selectors(Handle, text, &buffer), "find a page's hidden selectors");
-            return Take(ref buffer);
-        });
+        var buffer = new ArrayBufferWriter<byte>(256);
+        using (var writer = new Utf8JsonWriter(buffer)) {
+            writer.WriteStartObject();
+            WriteStrings(writer, "classes", classes);
+            WriteStrings(writer, "ids", ids);
+            WriteStrings(writer, "exceptions", exceptions);
+            writer.WriteEndObject();
+        }
+        byte[] json;
+        fixed (byte* bytes = buffer.WrittenSpan) {
+            var lent = new Text { Bytes = bytes, Length = (nuint)buffer.WrittenCount };
+            Allocation reply = default;
+            Require(crest_content_filter_hidden_selectors(Handle, lent, &reply), "find a page's hidden selectors");
+            json = Take(ref reply);
+        }
         using var selectors = JsonDocument.Parse(json);
         return Strings(selectors.RootElement);
     }
 
+    private static void WriteStrings(Utf8JsonWriter writer, string propertyName, IEnumerable<string> names) {
+        writer.WriteStartArray(propertyName);
+        foreach (var name in names) writer.WriteStringValue(name);
+        writer.WriteEndArray();
+    }
+
     private static IReadOnlyList<string> Strings(JsonElement array) =>
         [.. array.EnumerateArray().Select(item => item.GetString() ?? "")];
-
-    private static JsonArray Array(IEnumerable<string> names) => [.. names.Select(name => (JsonNode?)name)];
 
     #endregion
 

@@ -29,7 +29,8 @@ struct BrowserRootDragPreviewLayer: View {
             return .sidebarLift(sidebar)
         }
         if let lift = model.extensionTileLift.lift {
-            return .extensionTileLift(.init(lift: lift, reduceMotion: reduceMotion))
+            return .extensionTileLift(
+                .init(lift: lift, pointer: model.extensionTileLift.pointer, reduceMotion: reduceMotion))
         }
         return nil
     }
@@ -93,9 +94,9 @@ struct BrowserRootDragPreviewLayer: View {
         if item.selection != nil, let lift = reorder.liftPreview {
             let rows = BrowserSidebarSelectionPreviewRow.resolve(
                 lift.previewRows, in: space,
-                contentIndent: { reorder.contentIndent(of: $0.section, in: $0.space) },
+                contentIndent: { reorder.geometry.contentIndent(of: $0.section, in: $0.space) },
                 folderRows: { folderID in
-                    reorder.folderPreviewRows(
+                    reorder.geometry.folderPreviewRows(
                         for: .folder(
                             BrowserFolderDragItem(
                                 folderID: folderID, spaceID: space.id, profileID: space.profileID)))

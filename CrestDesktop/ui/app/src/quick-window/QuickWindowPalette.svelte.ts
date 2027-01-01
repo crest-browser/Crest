@@ -1,9 +1,9 @@
 import {
+    type BrowserCommand,
     Navigate,
     type PaletteNativeOpenMove,
     type PaletteSpaceMove,
     PaletteSurface,
-    type ShortcutCommand,
     ShortcutModifiers,
 } from "@crest/contracts";
 
@@ -54,13 +54,13 @@ export class QuickWindowPalette implements PaletteHost {
 
     // #region Actions - Opening
 
-    /** Opens the palette on the page's address, or puts away the one that shows, as Open Location does. */
-    public toggle(): void {
+    /** Opens the palette on the page's address, or selects everything in the one that shows, as Open Location does. */
+    public editLocation(): void {
         if (this.model) {
-            this.dismiss();
+            this.model.selectForEditing();
             return;
         }
-        this.window.recordActivity();
+        if (this.window.isLocked || this.window.questions.current) return;
         this.model = new PaletteInteraction(
             this,
             {
@@ -102,7 +102,7 @@ export class QuickWindowPalette implements PaletteHost {
     }
 
     /** The detached palette lists no commands. */
-    public runCommand(_command: ShortcutCommand): Promise<boolean> {
+    public runCommand(_command: BrowserCommand): Promise<boolean> {
         return Promise.resolve(false);
     }
 
@@ -124,7 +124,6 @@ export class QuickWindowPalette implements PaletteHost {
     public async openNatively(move: PaletteNativeOpenMove): Promise<boolean> {
         const pageId = this.window.pageId;
         if (!pageId) return false;
-        this.window.recordActivity();
         return this.session.core.sendQuietly(Navigate({ pageId, input: move.address })).catch(() => false);
     }
 

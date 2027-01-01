@@ -2,11 +2,10 @@
     import { SidebarLabel, SpacePickerLabel } from "@crest/contracts";
 
     import { Presence } from "../animation/Presence";
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { RovingFocus } from "../shell/RovingFocus";
-    import SymbolIcon from "../SymbolIcon.svelte";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
     import { SpacePager } from "./SpacePager";
-    import { SpacePickerOverflow } from "./SpacePickerOverflow";
     import { SpaceSwitcherModel, type SpaceSwitcherProps } from "./SpaceSwitcherModel.svelte";
 
     const props: SpaceSwitcherProps = $props();
@@ -20,21 +19,6 @@
     );
 </script>
 
-{#snippet overflowButton(direction: SpacePickerOverflow)}
-    {@const title = direction.label.text}
-    <button
-        class="space-picker-overflow"
-        style:width="{SpaceSwitcherModel.overflowButtonWidth}px"
-        style:height="{model.style.height}px"
-        disabled={!model.canReveal(direction)}
-        {title}
-        aria-label={title}
-        onclick={() => model.reveal(direction)}
-    >
-        <SymbolIcon name={direction.symbol} size={11} strokeWidth={2.5} />
-    </button>
-{/snippet}
-
 <div bind:this={model.strip} class="space-strip" role="group" aria-label={SidebarLabel.spaces.text}>
     <div class="space-strip-utilities">
         {@render props.leading?.()}
@@ -42,16 +26,16 @@
         {@render props.trailing?.()}
     </div>
     <div class="space-picker" style:width="{model.viewport}px">
-        {#if model.overflows}
-            {@render overflowButton(SpacePickerOverflow.previous)}
-        {/if}
         <div
             bind:this={model.lane}
             class={["space-picker-lane", model.overflows && "overflows", model.reordering.isDragging && "reordering"]}
-            style:width="{model.laneWidth}px"
+            style:width="{model.viewport}px"
+            style:--lane-fade-start="{model.fadeStart}px"
+            style:--lane-fade-end="{model.fadeEnd}px"
             style:height="{model.style.height}px"
             style:border-radius="{model.style.wellRadius}px"
             onscroll={(event) => model.scrolled(event.currentTarget)}
+            {@attach model.wheel()}
         >
             <div
                 role="tablist"
@@ -94,7 +78,7 @@
                         style:background={selection.background}
                     ></span>
                 {/if}
-                {#each props.spaces as space (space.id)}
+                {#each props.spaces as space, index (space.id)}
                     {@const { name, look, paint, symbol, requiresAuthentication: locked } = space.settings}
                     {@const selected = model.isSelected(space)}
                     {@const lifted = model.reordering.isLifted(space.id)}
@@ -108,8 +92,8 @@
                         ]}
                         style:width="{model.style.segmentWidth}px"
                         style:height="{model.style.segmentHeight}px"
+                        style:border-radius="{model.style.cornerRadius}px"
                         style:transform={model.reordering.transformOf(space.id)}
-                        title={name}
                         aria-label={name}
                         {...{ "aria-description": model.description(locked, selected) }}
                         role="tab"
@@ -120,6 +104,7 @@
                         onpointerdown={(event) => model.reordering.press(space, event)}
                         oncontextmenu={(event) => model.contextMenu(space, event)}
                         onclick={() => model.select(space)}
+                        {@attach CommandTooltip.of(() => ({ command: model.selecting(index), title: name }))}
                     >
                         {#if model.showsDots}
                             <span
@@ -160,8 +145,5 @@
                 {/each}
             </div>
         </div>
-        {#if model.overflows}
-            {@render overflowButton(SpacePickerOverflow.next)}
-        {/if}
     </div>
 </div>

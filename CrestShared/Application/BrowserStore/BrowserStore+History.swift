@@ -3,18 +3,6 @@ import Foundation
 // MARK: - History and Cleanup
 
 extension BrowserStore {
-    /// Keeps a Quick Window's page, `pageID`, in the archive of the Space it
-    /// lived in, at the address and title the core holds for it, and answers
-    /// whether the core kept it. The page may already be gone, as one memory
-    /// pressure took back is; the core keeps what it showed last.
-    @discardableResult
-    func archiveTransientPage(_ pageID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        let archive = ArchiveTransientPage(workspaceID: family.workspaceID, pageID: pageID, spaceID: assignment.spaceID)
-        // The core archives a page once, and never one kept as a tab.
-        guard spaceModel(matching: assignment) != nil, family.canSend(archive, from: self) else { return false }
-        return family.perform(archive, from: self) != nil
-    }
-
     func clearHistory() {
         guard shownSpace != nil else { return }
         clearHistory(in: selectedSpaceID)
@@ -36,12 +24,6 @@ extension BrowserStore {
         guard spaceModel(matching: assignment) != nil else { return false }
         TabTidying.shared.forgetDescriptions()
         return sendRecords(ClearHistory(workspaceID: family.workspaceID, spaceID: assignment.spaceID, range: .allTime))
-    }
-
-    /// Removes `address` from a Space's history, every visit to it.
-    @discardableResult
-    func removeHistoryAddress(_ address: String, in spaceID: UUID) -> Bool {
-        sendRecords(RemoveHistoryAddress(workspaceID: family.workspaceID, spaceID: spaceID, address: address))
     }
 
     /// Applies every Space's tab, stored-record and download retention
@@ -107,38 +89,10 @@ extension BrowserStore {
                 tabID: id))
     }
 
-    /// Reopens the tab the Space this window shows archived last, which the
-    /// core chooses, and shows it here. False when it keeps none.
-    @discardableResult
-    func reopenClosedTab() -> Bool {
-        guard let space = shownSpace else { return false }
-        return sendRecords(ReopenClosedTab(workspaceID: family.workspaceID, windowID: windowID, spaceID: space.id))
-    }
-
     /// Runs a history, archive or retention intent from this window, and
     /// answers whether it changed the session.
     @discardableResult
     private func sendRecords(_ intent: some Intent) -> Bool {
         family.send(intent, from: self)
-    }
-}
-
-// MARK: - Data Retention
-
-extension BrowserStore {
-    /// Sets how long a Space keeps what it browses. The core sweeps the Space
-    /// under the new retention as it accepts it, so a changed retention is
-    /// never held back by the last sweep.
-    func updateDataRetentionPreferences(
-        _ retention: DataRetentionPreferences,
-        in spaceID: UUID
-    ) {
-        guard var preferences = spaceModel(spaceID)?.settings.browsingPreferences,
-            preferences.dataRetention != retention
-        else {
-            return
-        }
-        preferences.dataRetention = retention
-        updateBrowsingPreferences(preferences, in: spaceID)
     }
 }

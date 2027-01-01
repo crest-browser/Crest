@@ -15,11 +15,7 @@ struct BrowserQuickWindowPaletteDestination: BrowserPaletteDestination {
     /// did.
     let showTab: (BrowserTabRuntimeAssignment) -> Bool
 
-    /// The Quick Window's page is none of the window's tabs: its palette
-    /// speaks for the Quick Window's Space.
-    var paletteSpaceID: UUID? { source.spaceID }
-
-    var isAvailable: Bool { model.selectedAssignment == source && model.spaceModel != nil }
+    var isAvailable: Bool { model.assignment == source && model.spaceModel != nil }
 
     // MARK: - Initializers
 
@@ -28,7 +24,7 @@ struct BrowserQuickWindowPaletteDestination: BrowserPaletteDestination {
         showTab: @escaping (BrowserTabRuntimeAssignment) -> Bool
     ) {
         self.model = model
-        source = model.selectedAssignment
+        source = model.assignment
         self.isActive = isActive
         self.showTab = showTab
     }

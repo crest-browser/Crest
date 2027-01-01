@@ -5,13 +5,19 @@ slug: /peek-and-quick-window
 keywords: [Peek, Quick Window, preview, external links, transient browsing]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Use Peek and Quick Window
+
+<HelpVideo id="3WoDRDiVziI" title="Walkthrough: Use Peek and Quick Window" />
 
 Peek and Quick Window are transient browsing surfaces. Both use a real Crest Space profile so the page can access the right signed-in session and Crest Passwords, but neither has to become a durable tab.
 
 ## Peek
 
 Peek opens a link above the source page. Close it to return immediately, or choose the primary action to promote it into a full tab. **Command-W** closes an open Peek and **Command-O** promotes it.
+
+To keep a Peek for later and stay on the page you're reading, open it in the background. On Mac, **Command-click** or middle-click **Open In**, as you would a link; it says **Open in Background** while you hold the key. With **Switch to tabs opened from links** on, it opens in front instead. On iPhone and iPad, touch and hold **Open In** until it says **Open in Background**, then let go.
 
 In **Settings → Links**, you can automatically open cross-site links from pinned and saved tabs in Peek. You can also choose whether **Option-click**, **Command-click** or **Shift-click** explicitly opens Peek. **Command-click** opens the link in a new tab, or **Option-click** when Command opens Peek.
 
@@ -25,11 +31,11 @@ Choose this behavior in **Settings → Links → Drag links to Peek**. Hold **Op
 
 On Mac, Peek dims only the page behind it by default. Turn off **Settings → Links → Dim the page behind Peek** to keep that page at full brightness. **Peek size** sets how much of the window Peek uses, and **Test Peek** opens a sample to try it.
 
-On iPhone and iPad, touch and hold a link to open it in Peek, which grows from the link. Peek's **…** offers **Open in New Tab**, **Copy Link**, **Share…** and **Download Linked File**. Touch and hold an image for image actions such as saving it.
+On iPhone and iPad, touch and hold a link to open it in Peek, which grows from the link. Peek's **…** offers **Open in Background**, **Open in New Tab**, **Copy Link**, **Share…** and **Download Linked File**. Touch and hold an image for image actions such as saving it.
 
 ## Quick Window
 
-Quick Window handles a link from another app without dropping it immediately into the durable sidebar. It uses the configured Space’s cookies and passwords. When the page matters, move it into a normal window and choose the right Space.
+Quick Window handles a link from another app without dropping it immediately into the durable sidebar. It uses the configured Space’s cookies and passwords. When the page matters, choose **Open in** to keep it as a tab. On Mac, if a window already shows the chosen Space, Crest opens the tab there without switching Spaces in another window.
 
 To see a link under another account on Mac, right-click it and choose a Space from **Open Link in**: it opens in a Quick Window with that Space's sign-ins, and **Open in** moves it into that Space. **Open This Page in** in Site Controls does the same for the current page.
 

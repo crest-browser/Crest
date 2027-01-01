@@ -62,11 +62,30 @@ final class ChromiumExtensionStore {
         }
     }
 
+    /// Where a kept answer about popups holds: until the extensions change, or
+    /// another page or document is in front.
+    private struct PopupPlace: Equatable {
+        let profileID: UUID
+        let pageID: UUID?
+        let documentURL: URL?
+        let revision: Int
+        let profileRevision: Int
+    }
+
+    private struct PopupReading {
+        let place: PopupPlace
+        let opensPopup: Bool
+    }
+
     // MARK: - Variables
 
     /// Advances for a change that reaches every Space's rows.
     var revision = 0
     @ObservationIgnored private var profileRevisions: [UUID: ProfileExtensionRevision] = [:]
+    /// Whether an extension's popup can open where the commands last acted, so
+    /// asking about a command doesn't ask the engine for every action and its
+    /// icon again.
+    @ObservationIgnored private var popupReading: PopupReading?
     /// Spaces whose extensions changed while a refresh was too recent,
     /// refreshed together when the interval ends.
     @ObservationIgnored private var pendingRefreshes: Set<UUID> = []
@@ -74,6 +93,8 @@ final class ChromiumExtensionStore {
     private(set) var installation: ChromiumExtensionInstallation?
     /// Each profile's extension icons, as the engine last answered them.
     @ObservationIgnored private var icons: [UUID: [String: NSImage]] = [:]
+    /// Each profile's pinned actions, as the engine last answered them.
+    @ObservationIgnored private var pins: [UUID: [ExtensionAction]] = [:]
     /// The extensions an import brought that still wait to install.
     @ObservationIgnored private var pendingImports: [ImportExtensionInstall] = []
     @ObservationIgnored private var importsTask: Task<Void, Never>?
@@ -86,6 +107,9 @@ final class ChromiumExtensionStore {
     /// Chrome Web Store listing that started it uses this to restate its own
     /// button instead of leaving it in the progress label.
     @ObservationIgnored private var installCompletion: (@MainActor () -> Void)?
+    /// Opens the side panel of the extension whose menu opened last, beside
+    /// the page it opened on.
+    @ObservationIgnored private var menuSidePanel: ChromiumExtensionSidePanelOffer?
 
     /// The person's own Spaces, which the extension views name.
     var spaces: [BrowserSpaceIdentity] { ChromiumComposition.personSpaces.map(\.identity) }
@@ -142,6 +166,7 @@ final class ChromiumExtensionStore {
     func refresh() {
         revision &+= 1
         icons = [:]
+        pins = [:]
     }
     /// The engine changed something `profileID`'s Space shows. Refreshes only
     /// that Space, at once when it was last refreshed longer ago than
@@ -168,8 +193,12 @@ final class ChromiumExtensionStore {
         if icons.keys.contains(where: { !profiles.contains($0) }) {
             icons = icons.filter { profiles.contains($0.key) }
         }
+        if pins.keys.contains(where: { !profiles.contains($0) }) {
+            pins = pins.filter { profiles.contains($0.key) }
+        }
         for profileID in due {
             icons[profileID] = nil
+            pins[profileID] = nil
             profileRevision(profileID).value &+= 1
         }
         refreshWindow = Task { [weak self] in
@@ -235,22 +264,35 @@ final class ChromiumExtensionStore {
     func pinnedActions(
         for space: BrowserSpaceIdentity, page: ChromiumNativePage?
     ) -> [BrowserExtensionActionPresentation] {
-        observeChanges(of: space.profileID)
-        guard ChromiumComposition.engineHost != nil, let pages = ChromiumComposition.chromiumEngine?.pages else {
-            return []
-        }
+        let listed = pinned(in: space)
+        guard !listed.isEmpty else { return [] }
         let live = Dictionary(
             page?.extensions.map { ($0.id, $0) } ?? [],
             uniquingKeysWith: { first, _ in first })
-        return pages.request(PinnedExtensions(profileID: space.profileID)).actions
-            .map { action -> BrowserExtensionActionPresentation in
-                if let tab = live[action.id] {
-                    return BrowserExtensionActionPresentation(
-                        id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
-                        isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
-                }
-                return BrowserExtensionActionPresentation(action)
+        return listed.map { action -> BrowserExtensionActionPresentation in
+            if let tab = live[action.id] {
+                return BrowserExtensionActionPresentation(
+                    id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
+                    isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
             }
+            return BrowserExtensionActionPresentation(action)
+        }
+    }
+    /// How many actions `space` has pinned, the same on every page.
+    func pinCount(in space: BrowserSpaceIdentity) -> Int { pinned(in: space).count }
+    /// The actions `space`'s profile has pinned, with their icons, which the
+    /// engine is asked for once until the extensions change.
+    private func pinned(in space: BrowserSpaceIdentity) -> [ExtensionAction] {
+        observeChanges(of: space.profileID)
+        if let kept = pins[space.profileID] { return kept }
+        guard ChromiumComposition.engineHost != nil, let pages = ChromiumComposition.chromiumEngine?.pages else {
+            return []
+        }
+        let actions = pages.request(PinnedExtensions(profileID: space.profileID)).actions
+        // A profile the engine hasn't loaded yet lists nothing, and says so
+        // nowhere once it does.
+        if !actions.isEmpty { pins[space.profileID] = actions }
+        return actions
     }
     /// Moves the pinned action `extensionID` to just before the pinned action
     /// `beforeID`, or to the end with none, in every Space of `space`'s
@@ -294,10 +336,26 @@ final class ChromiumExtensionStore {
     /// the page offers, each only while running it opens its popup. A pin a
     /// policy keeps is not in the strip, so it comes with the others.
     func popupCycle(for space: BrowserSpaceIdentity, page: ChromiumNativePage?) -> BrowserExtensionPopupCycle {
-        let opensPopup: (BrowserExtensionActionPresentation) -> Bool = { $0.isEnabled && $0.hasPopup && !$0.isLoading }
-        return BrowserExtensionPopupCycle(
-            pinned: pinnedActions(for: space, page: page).filter(opensPopup).map(\.id),
-            others: page.map { actions(for: $0).filter(opensPopup).map(\.id) } ?? [])
+        BrowserExtensionPopupCycle(
+            pinned: pinnedActions(for: space, page: page).filter(\.opensPopup).map(\.id),
+            others: page.map { actions(for: $0).filter(\.opensPopup).map(\.id) } ?? [])
+    }
+
+    /// Whether `popupCycle` has an extension to open. Every question about a
+    /// command asks it, so the engine is asked once until the extensions, the
+    /// page or its document change.
+    func opensPopup(in space: BrowserSpaceIdentity, page: ChromiumNativePage?, documentURL: URL?) -> Bool {
+        observeChanges(of: space.profileID)
+        let place = PopupPlace(
+            profileID: space.profileID, pageID: page?.pageID, documentURL: documentURL, revision: revision,
+            profileRevision: profileRevision(space.profileID).value)
+        if let popupReading, popupReading.place == place { return popupReading.opensPopup }
+        let offered = page.map { actions(for: $0) } ?? []
+        let opensPopup = offered.contains(where: \.opensPopup) || !popupCycle(for: space, page: page).isEmpty
+        // A page the engine hasn't created yet lists nothing, and says so
+        // nowhere once it does.
+        if page == nil || !offered.isEmpty { popupReading = PopupReading(place: place, opensPopup: opensPopup) }
+        return opensPopup
     }
 
     /// Opens the popup of the action after the one whose popup shows in
@@ -386,88 +444,47 @@ final class ChromiumExtensionStore {
 
     // MARK: - Actions - Menus
 
-    /// - Parameter openSidePanel: Supplied only when the extension has a side
+    /// Opens the core's menu of `action`.
+    ///
+    /// - Parameter sidePanel: Supplied only when the extension has a side
     ///   panel entry for the page the action was presented on. The caller owns
     ///   the window the panel would mount into, so it also owns the check.
     /// - Parameter closeSource: Closes the surface the menu opened over, such
     ///   as Site Controls, before an item that leads somewhere else runs. The
     ///   surface stays open while the menu shows and when it is dismissed.
+    /// - Parameter mayAct: Asked again when an item is chosen, which can be
+    ///   long after the menu opened: an item runs only while it says so.
     func presentMenu(
         _ action: BrowserExtensionActionPresentation, space: BrowserSpaceIdentity,
         anchor: BrowserExtensionPopupAnchor?,
-        openSidePanel: (@MainActor () -> Void)? = nil,
-        closeSource: (() -> Void)? = nil
+        sidePanel: ChromiumExtensionSidePanelOffer? = nil,
+        closeSource: (() -> Void)? = nil,
+        mayAct: @escaping () -> Bool = { true }
     ) {
-        let menu = NSMenu(title: action.displayName)
-        menu.autoenablesItems = false
-        let handler = ExtensionMenuHandler(closeSource: closeSource)
-        let record = installedRecord(action.id, in: space)
-        // The core decides whether the Space's extensions may change: a
-        // private window's never do, so only the navigation verbs are offered
-        // from one. An extension a policy manages offers no change either.
-        let spaceChanges = mayChange(space)
-        let opensSettings = spaceChanges && (record.map { !$0.options.isEmpty && $0.enabled } ?? true)
-        let changeable = spaceChanges && (record?.changeable ?? true)
-        if let openSidePanel {
-            menu.addItem(
-                handler.item(String(localized: "Open Side Panel"), symbol: "sidebar.right") { openSidePanel() })
-            menu.addItem(.separator())
-        }
-        if opensSettings {
-            menu.addItem(
-                handler.item(String(localized: "Extension Settings…"), symbol: "gearshape") { [weak self] in
-                    self?.command(.options, extensionID: action.id, space: space)
-                })
-        }
-        if changeable {
-            menu.addItem(
-                handler.item(
-                    action.isPinned
-                        ? String(localized: "Unpin from Toolbar") : String(localized: "Pin to Toolbar"),
-                    symbol: action.isPinned ? "pin.slash" : "pin",
-                    keepsSource: true
-                ) { [weak self] in
-                    self?.togglePin(action, space: space)
-                })
-            if let record {
-                menu.addItem(
-                    handler.item(
-                        record.enabled
-                            ? String(localized: "Disable Extension") : String(localized: "Enable Extension"),
-                        symbol: record.enabled ? "nosign" : "checkmark.circle"
-                    ) { [weak self] in
-                        self?.command(record.enabled ? .disable : .enable, extensionID: action.id, space: space)
-                    })
+        let source = anchor?.presentationSource(fallbackWindow: ChromiumComposition.activeNativeWindow)
+        guard let core, let windowID = ChromiumComposition.menuWindowID(of: source?.view.window),
+            let rows = try? core.query(
+                ExtensionActionMenu(
+                    windowID: windowID, spaceID: space.id, engine: .chromium, extensionID: action.id,
+                    isPinned: action.isPinned, offersSidePanel: sidePanel != nil,
+                    showsSidePanel: sidePanel?.isShowing == true)
+            ).rows, !rows.isEmpty
+        else { return }
+        menuSidePanel = sidePanel
+        let menu = CoreAppKitMenu(rows: rows) { choice in
+            guard mayAct() else { return }
+            guard let closeSource, !choice.keepsExtensionList else { return core.choose(choice, in: windowID) }
+            closeSource()
+            Task { @MainActor in
+                await Task.yield()
+                core.choose(choice, in: windowID)
             }
-        }
-        if opensSettings || changeable { menu.addItem(.separator()) }
-        menu.addItem(
-            handler.item(String(localized: "Manage Extension…"), symbol: "slider.horizontal.3") { [weak self] in
-                self?.command(.details, extensionID: action.id, space: space)
-            })
-        menu.addItem(
-            handler.item(String(localized: "Manage Extensions…"), symbol: "puzzlepiece.extension") { [weak self] in
-                self?.command(.manage, space: space)
-            })
-        if record?.webStore ?? false {
-            menu.addItem(
-                handler.item(String(localized: "View on Chrome Web Store"), symbol: "bag") { [weak self] in
-                    self?.command(.store, extensionID: action.id, space: space)
-                })
-        }
-        if changeable, let record {
-            menu.addItem(.separator())
-            menu.addItem(
-                handler.item(String(localized: "Remove Extension…"), symbol: "trash") { [weak self] in
-                    self?.confirmRemoval(record, space: space)
-                })
-        }
-        if let source = anchor?.presentationSource(fallbackWindow: ChromiumComposition.activeNativeWindow) {
+        }.make()
+        if let source {
             menu.popUp(positioning: nil, at: NSPoint(x: source.rect.minX, y: source.rect.minY), in: source.view)
         } else {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }
-        withExtendedLifetime(handler) {}
     }
     /// Removal asked for by identifier — the Chrome Web Store listing for an
     /// extension already installed in this Space. The confirmation and the
@@ -732,43 +749,29 @@ final class ChromiumExtensionStore {
 
 extension ChromiumExtensionStore: BrowserImportedExtensionInstalling {}
 
-/// Owns the menu item closures; `NSMenuItem.target` is weak, so this has to
-/// outlive the menu's tracking loop.
-@MainActor private final class ExtensionMenuHandler: NSObject {
-    private let closeSource: (() -> Void)?
-    private var handlers: [() -> Void] = []
-
-    init(closeSource: (() -> Void)?) {
-        self.closeSource = closeSource
+extension ChromiumExtensionStore: BrowserExtensionMenuAnswering {
+    func confirmRemoval(of extensionID: String, spaceID: UUID) {
+        guard let space = space(spaceID) else { return }
+        confirmRemoval(extensionID, in: space)
     }
 
-    /// - Parameter symbol: The SF Symbol the row shows beside its title.
-    /// - Parameter keepsSource: The item changes something the source surface
-    ///   shows, so the surface stays open after it runs.
-    func item(
-        _ title: String, symbol: String, keepsSource: Bool = false, perform: @escaping () -> Void
-    ) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: #selector(invoke(_:)), keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        item.target = self
-        item.isEnabled = true
-        item.tag = handlers.count
-        if keepsSource || closeSource == nil {
-            handlers.append(perform)
-        } else {
-            handlers.append { [closeSource] in
-                closeSource?()
-                Task { @MainActor in
-                    await Task.yield()
-                    perform()
-                }
-            }
-        }
-        return item
+    func openMenuSidePanel() {
+        menuSidePanel?.open()
+        menuSidePanel = nil
     }
-    @objc private func invoke(_ sender: NSMenuItem) {
-        guard handlers.indices.contains(sender.tag) else { return }
-        handlers[sender.tag]()
+
+    func closeMenuSidePanel() {
+        menuSidePanel?.close()
+        menuSidePanel = nil
+    }
+}
+
+extension MenuChoice {
+    /// Whether the row changes something the surface its extension's menu
+    /// opened over shows, so that the surface stays open.
+    fileprivate var keepsExtensionList: Bool {
+        guard case .extensionMenuChoice(let choice) = self else { return false }
+        return choice.action == .pinToToolbar || choice.action == .unpinFromToolbar
     }
 }
 
