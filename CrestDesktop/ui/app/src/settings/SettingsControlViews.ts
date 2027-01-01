@@ -268,6 +268,14 @@ export abstract class SettingsControlViews
         return this.unavailable(SettingsSurface.windowLayout);
     }
 
+    public touchLayout(): SettingsControlView {
+        return this.unavailable(SettingsSurface.touchLayout);
+    }
+
+    public openTabsLook(): SettingsControlView {
+        return this.unavailable(SettingsSurface.openTabsLook);
+    }
+
     public spaceExtensions(): SettingsControlView {
         return this.unavailable(SettingsSurface.spaceExtensions);
     }

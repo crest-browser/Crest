@@ -4,13 +4,12 @@ extension BrowserAboutBuildInformation {
     // MARK: - Actions - About
 
     /// Only the host knows this build and the icon the person chose on this Mac.
-    @MainActor func encode(into writer: inout WireWriter) {
+    @MainActor var reading: AppIdentitySettingsReading {
         let icon = ImageRenderer(content: BrowserPlatformCurrentAppIcon().frame(width: 56, height: 56))
         icon.scale = 2
         let png = icon.cgImage.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
-        AboutPageSnapshot(
-            version: version, build: build, identifier: bundleIdentifier, icon: png?.base64EncodedString() ?? ""
-        ).encode(into: &writer)
+        return AppIdentitySettingsReading(
+            version: version, build: build, identifier: bundleIdentifier, icon: png?.base64EncodedString() ?? "")
     }
 }
 

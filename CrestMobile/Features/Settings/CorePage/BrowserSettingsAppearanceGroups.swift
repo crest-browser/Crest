@@ -11,12 +11,13 @@ struct BrowserSettingsAppearanceGroups: View {
 
     @State private var primary: BrowserSettingsPagePresenter
     @State private var more: BrowserSettingsPagePresenter
-    @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
-    @Environment(\.browserTabPreviewHosting) private var previewHosting
 
     // MARK: - Initializers
 
-    init(browser: BrowserStore, space: BrowserSpaceAppearance?, showsInlinePreviews: Bool, showsMore: Binding<Bool>) {
+    init(
+        browser: BrowserStore, space: BrowserSpaceAppearance?, coversWindow: Bool, showsInlinePreviews: Bool,
+        showsMore: Binding<Bool>
+    ) {
         core = browser.core
         self.space = space
         self.showsInlinePreviews = showsInlinePreviews
@@ -26,7 +27,7 @@ struct BrowserSettingsAppearanceGroups: View {
                 core: browser.core,
                 question: SettingsPageContent(
                     destination: .lookAndFeel, workspaceID: browser.family.workspaceID,
-                    systemFeatures: [], windowID: browser.windowID
+                    systemFeatures: [], windowID: browser.windowID, coversWindow: coversWindow
                 )
             ))
         _more = State(
@@ -34,62 +35,36 @@ struct BrowserSettingsAppearanceGroups: View {
                 core: browser.core,
                 question: SettingsPageContent(
                     destination: .moreCustomization, workspaceID: browser.family.workspaceID,
-                    systemFeatures: [], windowID: browser.windowID
+                    systemFeatures: [], windowID: browser.windowID, coversWindow: coversWindow
                 )
             ))
     }
 
     // MARK: - Actions - Drawing
 
+    /// The groups in the core's order. Those that only this system can draw
+    /// whole supply their own frame.
     var body: some View {
-        BrowserPlatformLayoutSettingsSection(core: core)
-        ForEach(primarySections, id: \.section) { section in
-            primaryGroup(section)
-        }
-        if showsMore {
-            ForEach(more.content?.sections ?? [], id: \.section) { section in
-                group(section, presenter: more)
+        ForEach(primary.content?.sections ?? [], id: \.section) { section in
+            switch section.section {
+            case .layout:
+                BrowserPlatformLayoutSettingsSection(core: core)
+            case .appIcon:
+                BrowserPlatformAppIconSettingsSection()
+            case .moreCustomization:
+                BrowserMoreCustomizationHeader(isExpanded: $showsMore)
+                if showsMore {
+                    ForEach(more.content?.sections ?? [], id: \.section) { section in
+                        group(section, presenter: more)
+                    }
+                }
+            case .lookAndFeelReset:
+                BrowserPlatformLookAndFeelResetSection(resetAppearance: {
+                    primary.send(ResetDeviceAppearance())
+                })
+            default:
+                group(section, presenter: primary)
             }
-        }
-        if primary.content?.sections.contains(where: { $0.section == .lookAndFeelReset }) == true {
-            BrowserPlatformLookAndFeelResetSection(resetAppearance: {
-                primary.send(ResetDeviceAppearance())
-            })
-        }
-    }
-
-    private var primarySections: [SettingsPageSection] {
-        var sections = (primary.content?.sections ?? []).filter {
-            ![SettingsSection.lookAndFeelPreview, .lookAndFeelReset, .addressBar].contains($0.section)
-        }
-        if !usesLiveSidebar,
-            let pageIndex = sections.firstIndex(where: { $0.section == .page }),
-            let windowIndex = sections.firstIndex(where: { $0.section == .window }),
-            pageIndex > windowIndex
-        {
-            let page = sections.remove(at: pageIndex)
-            sections.insert(page, at: windowIndex + 1)
-        }
-        if previewHosting == nil {
-            sections.removeAll { [.hoverPreviews, .holdPreviews].contains($0.section) }
-        }
-        return sections
-    }
-
-    @ViewBuilder
-    private func primaryGroup(_ section: SettingsPageSection) -> some View {
-        switch section.section {
-        case .tabsAndPins:
-            BrowserPlatformOpenTabsSettingsSection(paint: space?.look.paint)
-            group(section, presenter: primary)
-        case .spaceIcons:
-            BrowserSpaceIconsAppearanceGroup()
-        case .appIcon:
-            BrowserPlatformAppIconSettingsSection()
-        case .moreCustomization:
-            BrowserMoreCustomizationHeader(isExpanded: $showsMore)
-        default:
-            group(section, presenter: primary)
         }
     }
 
@@ -111,7 +86,7 @@ struct BrowserSettingsAppearanceGroups: View {
             ForEach(section.rows, id: \.item) { row in
                 BrowserSettingsControlView(
                     row: row, presenter: presenter,
-                    surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent)
+                    surfaces: BrowserSettingsSurfaceViews(paint: space?.look.paint, appearanceAccentView: accent)
                 )
             }
         }

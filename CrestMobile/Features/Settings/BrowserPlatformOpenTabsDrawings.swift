@@ -2,7 +2,7 @@ import SwiftUI
 
 /// How every Space's open tabs show on this device, as one small drawing for
 /// each look. A sidebar beside the settings changes with the choice.
-struct BrowserPlatformOpenTabsSettingsSection: View {
+struct BrowserPlatformOpenTabsDrawings: View {
     // MARK: - Static Variables
 
     private static let columnSpacing: CGFloat = CrestSpacing.extraSmall
@@ -34,18 +34,12 @@ struct BrowserPlatformOpenTabsSettingsSection: View {
     // MARK: - Body
 
     var body: some View {
-        let standard = DeviceAppearance.default.openTabsLook
-        let resettable = CrestResettableSetting(title: "Open Tabs", isDefault: appearance.openTabsLook == standard) {
-            choose(standard)
+        LazyVGrid(columns: columns, spacing: CrestSpacing.large) {
+            ForEach(OpenTabsLook.all, id: \.self, content: choice)
         }
-        CrestSettingsGroup("Open Tabs", settings: [resettable]) {
-            LazyVGrid(columns: columns, spacing: CrestSpacing.large) {
-                ForEach(OpenTabsLook.all, id: \.self, content: choice)
-            }
-            .padding(.vertical, CrestSpacing.small)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("open-tabs-look")
-        }
+        .padding(.vertical, CrestSpacing.small)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("open-tabs-look")
     }
 
     private func choice(_ look: OpenTabsLook) -> some View {

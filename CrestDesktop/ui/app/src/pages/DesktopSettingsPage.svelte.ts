@@ -1,32 +1,28 @@
 import { tick } from "svelte";
 
 import {
-    type AboutPageSnapshot,
+    type AppearanceAccentSettingsReading,
+    type AppIdentitySettingsReading,
     type BrandColor,
-    type GeneralPageSnapshot,
+    type DefaultBrowserSettingsReading,
     type PalettePreferences,
-    readAboutPageSnapshot,
-    readAccentPageSnapshot,
-    readGeneralPageSnapshot,
-    readSearchPageSnapshot,
+    performSettingsReading,
+    type PictureInPictureSettingsReading,
     readSearchProvider,
     readSettingsDestination,
     readSettingsPageContentAnswer,
-    readSettingsSpaceTab,
-    readSpaceBrowsingSnapshot,
-    readSpacePrivacySnapshot,
-    readTidyPageSnapshot,
+    readSettingsPageReadings,
     type SearchCatalogChanged,
     type SearchProvider,
     type SearchProviderPreview,
+    type SearchSettingsReading,
     SettingsDestination,
     type SettingsPageContentAnswer,
-    SettingsSpaceTab,
+    type SettingsReadingPerformer,
     type SettingsSurface,
-    type SpaceBrowsingSnapshot,
-    type SpacePrivacySnapshot,
-    type TidyPageSnapshot,
-    type WireReader,
+    type SpaceDownloadsSettingsReading,
+    type SpacePrivacySettingsReading,
+    type TabTidyingSettingsReading,
     WireWriter,
     writeSearchProviderPreview,
     writeSettingsDestination,
@@ -41,20 +37,23 @@ import { DefaultBrowserConnection } from "./DefaultBrowserConnection.svelte";
 import { DesktopSettingsControls } from "./DesktopSettingsControls";
 import { ShortcutsPage } from "./ShortcutsPage.svelte";
 
-export class DesktopSettingsPage extends DefaultBrowserConnection implements SettingsPageModel {
+export class DesktopSettingsPage
+    extends DefaultBrowserConnection
+    implements SettingsPageModel, SettingsReadingPerformer
+{
     // #region Variables
 
-    public about?: AboutPageSnapshot;
+    public about?: AppIdentitySettingsReading;
     public blocking?: AdBlockingPage;
-    public browsing = $state.raw<SpaceBrowsingSnapshot>();
-    public privacy = $state.raw<SpacePrivacySnapshot>();
+    public downloads = $state.raw<SpaceDownloadsSettingsReading>();
+    public privacy = $state.raw<SpacePrivacySettingsReading>();
     public shortcuts?: ShortcutsPage;
-    public picture = $state.raw<GeneralPageSnapshot>();
+    public picture = $state.raw<PictureInPictureSettingsReading>();
     private catalog = $state.raw<SearchCatalogChanged | null>(null);
     public palette = $state.raw<PalettePreferences>();
     public nextID = "";
     public spaceAccent = $state.raw<BrandColor>();
-    public tidy = $state.raw<TidyPageSnapshot>();
+    public tidy = $state.raw<TabTidyingSettingsReading>();
     public customAccent = $state.raw<BrandColor | null>(null);
     public readonly appearance = this;
     public workspaceId = "";
@@ -72,35 +71,19 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
         this.receive((reader, top, id) => {
             this.nextID = id;
             const destination = readSettingsDestination(reader);
-            if (destination === SettingsDestination.about) this.about = readAboutPageSnapshot(reader);
             if (destination === SettingsDestination.adBlocking) {
                 this.blocking ??= new AdBlockingPage(this);
                 this.blocking.read(reader, id);
             }
-            if (destination === SettingsDestination.spaces) this.readSpace(reader);
             if (destination === SettingsDestination.shortcuts) {
                 this.shortcuts ??= new ShortcutsPage(this, top);
                 this.shortcuts.read(reader);
             }
-            let revealPicture = false;
-            if (destination === SettingsDestination.general) {
-                const picture = readGeneralPageSnapshot(reader);
-                revealPicture = picture.revision > (this.picture?.revision ?? 0);
-                this.status = picture.status;
-                this.picture = picture;
-            }
-            if (destination === SettingsDestination.search) {
-                const search = readSearchPageSnapshot(reader);
-                this.workspaceId = search.workspaceId;
-                this.palette = search.palette;
-                this.catalog = search.catalog;
-            }
-            if (destination === SettingsDestination.lookAndFeel) {
-                const accent = readAccentPageSnapshot(reader);
-                this.spaceAccent = accent.space;
-                this.customAccent = accent.custom;
-            }
-            if (destination === SettingsDestination.tabs) this.tidy = readTidyPageSnapshot(reader);
+            const shownPicture = this.picture?.revision ?? 0;
+            this.downloads = undefined;
+            this.privacy = undefined;
+            for (const reading of readSettingsPageReadings(reader).readings) performSettingsReading(reading, this);
+            const revealPicture = (this.picture?.revision ?? 0) > shownPicture;
             const first = !this.content;
             this.content = readSettingsPageContentAnswer(reader);
             if (revealPicture) {
@@ -116,19 +99,46 @@ export class DesktopSettingsPage extends DefaultBrowserConnection implements Set
 
     // #endregion
 
-    // #region Actions - Content
+    // #region Actions - Readings
 
-    private readSpace(reader: WireReader): void {
-        const tab = readSettingsSpaceTab(reader);
-        if (tab === SettingsSpaceTab.browsing) {
-            this.privacy = undefined;
-            this.browsing = readSpaceBrowsingSnapshot(reader);
-            return;
-        }
-        if (tab !== SettingsSpaceTab.privacy) throw new Error("Unavailable Space settings tab.");
-        this.browsing = undefined;
-        this.privacy = readSpacePrivacySnapshot(reader);
+    public defaultBrowserSettingsReading(reading: DefaultBrowserSettingsReading): void {
+        this.status = reading.status;
     }
+
+    public pictureInPictureSettingsReading(reading: PictureInPictureSettingsReading): void {
+        this.picture = reading;
+    }
+
+    public appIdentitySettingsReading(reading: AppIdentitySettingsReading): void {
+        this.about = reading;
+    }
+
+    public appearanceAccentSettingsReading(reading: AppearanceAccentSettingsReading): void {
+        this.spaceAccent = reading.space;
+        this.customAccent = reading.custom;
+    }
+
+    public tabTidyingSettingsReading(reading: TabTidyingSettingsReading): void {
+        this.tidy = reading;
+    }
+
+    public searchSettingsReading(reading: SearchSettingsReading): void {
+        this.workspaceId = reading.workspaceId;
+        this.palette = reading.palette;
+        this.catalog = reading.catalog;
+    }
+
+    public spaceDownloadsSettingsReading(reading: SpaceDownloadsSettingsReading): void {
+        this.downloads = reading;
+    }
+
+    public spacePrivacySettingsReading(reading: SpacePrivacySettingsReading): void {
+        this.privacy = reading;
+    }
+
+    // #endregion
+
+    // #region Actions - Content
 
     public searchCatalog(): SearchCatalogChanged | null {
         return this.catalog;

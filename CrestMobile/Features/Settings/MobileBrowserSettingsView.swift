@@ -36,7 +36,6 @@ struct MobileBrowserSettingsView: View {
             dataDeleter: dataDeleter,
             state: state
         )
-        .environment(\.browserTabPreviewHosting, .hoverAndHold)
         .environment(\.browserSettingsIsTab, isInTab)
         .environment(\.browserSettingsSelectLiveSpace, liveSpaceSelection)
     }

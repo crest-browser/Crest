@@ -65,21 +65,22 @@ final class BrowserSpaceSettingsSession: BrowserPageSession {
         guard let space = current else { throw WireError.malformed("Unavailable Space") }
         var writer = WireWriter()
         SettingsDestination.spaces.encode(into: &writer)
-        question.tab.encode(into: &writer)
+        let reading: SettingsReading
         switch question.tab {
         case .browsing:
             downloads.refresh(for: space.id)
-            SpaceBrowsingSnapshot(
-                spaceID: space.id, folderName: downloads.chosenDirectoryName, folderError: downloads.errorMessage
-            ).encode(into: &writer)
+            reading = .spaceDownloadsSettingsReading(
+                SpaceDownloadsSettingsReading(
+                    spaceID: space.id, folderName: downloads.chosenDirectoryName, folderError: downloads.errorMessage))
         case .privacy:
-            SpacePrivacySnapshot(
-                lockTitle: String(localized: BrowserSpaceLockMethod.current.toggleTitle),
-                requiresAuthentication: space.settings.requiresAuthentication, updating: updating,
-                records: core.state.offers(.permissions) ? permissions.records(in: space.id) : []
-            ).encode(into: &writer)
+            reading = .spacePrivacySettingsReading(
+                SpacePrivacySettingsReading(
+                    lockTitle: String(localized: BrowserSpaceLockMethod.current.toggleTitle),
+                    requiresAuthentication: space.settings.requiresAuthentication, updating: updating,
+                    records: core.state.offers(.permissions) ? permissions.records(in: space.id) : []))
         default: throw WireError.malformed("Unavailable Space tab")
         }
+        SettingsPageReadings(readings: [reading]).encode(into: &writer)
         return try writer.payload(appending: core.encodedAnswer(question))
     }
 

@@ -89,6 +89,9 @@ internal sealed class SettingsPageContext {
     /// The Space shown in the window asking for its page, where one was named.
     internal Guid? SelectedSpaceId { get; }
 
+    /// Whether the page covers the window its choices change, as a sheet does.
+    internal bool CoversWindow { get; }
+
     /// The Space whose page's tab is shown. Only a tab of a Space's page reads
     /// it; any other page asking for it is a programming error.
     internal SpaceState Space => space ?? throw new InvalidOperationException("Only a tab of a Space's page has a Space.");
@@ -123,13 +126,14 @@ internal sealed class SettingsPageContext {
     #region Constructors
 
     private SettingsPageContext(CrestApp app, NativeSessionAuthority workspace, SessionState session,
-        IReadOnlyList<OperatingSystemFeature> systemFeatures, SpaceState? space, Guid? selectedSpaceId) {
+        IReadOnlyList<OperatingSystemFeature> systemFeatures, SpaceState? space, Guid? selectedSpaceId, bool coversWindow) {
         this.app = app;
         this.space = space;
         this.systemFeatures = [.. systemFeatures];
         Workspace = workspace;
         Session = session;
         SelectedSpaceId = selectedSpaceId;
+        CoversWindow = coversWindow;
     }
 
     #endregion
@@ -141,14 +145,14 @@ internal sealed class SettingsPageContext {
     /// the Space `spaceId` names, or `UnknownSpace` for one the workspace
     /// does not hold.
     internal static SettingsPageContext Create(CrestApp app, Guid workspaceId, IReadOnlyList<OperatingSystemFeature> systemFeatures,
-        Guid? spaceId = null, Guid? windowId = null) {
+        Guid? spaceId = null, Guid? windowId = null, bool coversWindow = false) {
         ArgumentNullException.ThrowIfNull(systemFeatures);
         var device = app.Device;
         var workspace = device.Workspace(workspaceId);
         var session = workspace.Current;
         var space = spaceId is { } id ? session.Space(id) ?? throw new Rejected(new UnknownSpace(id)) : null;
         var window = windowId is { } requestingWindow ? device.OpenWindow(requestingWindow) : null;
-        return new(app, workspace, session, systemFeatures, space, window?.WorkspaceId == workspaceId ? window.ShownSpaceId : null);
+        return new(app, workspace, session, systemFeatures, space, window?.WorkspaceId == workspaceId ? window.ShownSpaceId : null, coversWindow);
     }
 
     #endregion

@@ -125,17 +125,17 @@ export class DesktopSettingsControls extends SettingsControlViews {
     // #region Actions - Space
 
     public downloadLocation(): SettingsControlView {
-        const space = this.host.browsing ?? this.unavailable(SettingsSurface.downloadLocation);
+        const space = this.host.downloads ?? this.unavailable(SettingsSurface.downloadLocation);
         this.location ??= new SpaceDownloadFolder(
             this.host.commits,
             () => space.spaceId,
-            () => this.host.browsing?.folderName ?? null,
+            () => this.host.downloads?.folderName ?? null,
             () => this.host.present(SettingsSurface.downloadLocation),
         );
         return SettingsControlView.row(
             DownloadLocationSurface,
             { location: this.location },
-            () => this.host.browsing?.folderError ?? null,
+            () => this.host.downloads?.folderError ?? null,
         );
     }
 

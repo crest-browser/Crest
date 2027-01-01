@@ -16,15 +16,6 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     internal static readonly Func<SettingsPageContext, bool> SelectionLiesOnPaper = context =>
         context.Appearance.Tabs.SelectedTabStyle.LiesOnPaper;
 
-    /// Where the windows show a page's address, which the Address bar's cards
-    /// choose and its Reset puts back.
-    private static readonly SettingsRowDescription AddressBarCards =
-        new SurfaceRowDescription(SettingsItem.AddressBarPlacement, SettingsSurface.AddressBarPlacement) {
-            Reset = new SettingsRowReset(
-                isDefault: context => context.Appearance.AddressBarPlacement == DeviceAppearance.Default.AddressBarPlacement,
-                restoring: _ => new ChooseAddressBarPlacement(DeviceAppearance.Default.AddressBarPlacement))
-        };
-
     /// How the window lays out its chrome, which the layout's cards choose;
     /// its Reset wears the layout a device starts with again.
     private static readonly SettingsRowDescription LayoutCards =
@@ -41,6 +32,14 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             enabled: context => !context.Layout.IsReadOnly) {
             Reset = new SettingsRowReset(isDefault: context => !context.Layout.Region(LayoutEdge.Top).AutoHides,
                 restoring: _ => new SetTitleBarHides(Hides: false))
+        };
+
+    /// How a touch device shows open tabs, which the drawings choose.
+    private static readonly SettingsRowDescription OpenTabsDrawings =
+        new SurfaceRowDescription(SettingsItem.OpenTabsLook, SettingsSurface.OpenTabsLook) {
+            Reset = new SettingsRowReset(
+                isDefault: context => context.Appearance.OpenTabsLook == DeviceAppearance.Default.OpenTabsLook,
+                restoring: _ => new ChooseOpenTabsLook(DeviceAppearance.Default.OpenTabsLook))
         };
 
     /// How the Space switcher shows Spaces, which the Space icons' cards
@@ -76,8 +75,10 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         // offers the starting layouts beside it where there is no menu bar.
         new(SettingsSection.Layout, [LayoutCards],
             offered: context => context.Platform.ChoosesLayoutInSettings && !context.Layout.IsReadOnly, offersReset: true),
-        new(SettingsSection.AddressBar, [AddressBarCards],
-            offered: context => !context.Platform.SupportsLayoutEditor, offersReset: true),
+        // By touch a person arranges the bar and the window in editors of their
+        // own, whose changes those undo.
+        new(SettingsSection.Layout, [new SurfaceRowDescription(SettingsItem.WindowLayout, SettingsSurface.TouchLayout)],
+            offered: context => context.Platform.ArrangesByTouch),
         new(SettingsSection.SpaceIcons, [SpaceIconCards], offered: context => !context.Platform.SupportsLayoutEditor,
             offersReset: true),
         new(SettingsSection.Window, [
@@ -99,6 +100,8 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             Switch(SettingsItem.RevealsSidebarOnSpaceShortcut, AppearanceSwitch.RevealsSidebarOnSpaceShortcut,
                 offered: context => context.Platform.Sidebar.RevealsOnSpaceShortcut)
         ], offersReset: true),
+        PageZoom(offered: context => context.CoversWindow),
+        new(SettingsSection.OpenTabs, [OpenTabsDrawings], offered: context => context.Platform.ArrangesByTouch, offersReset: true),
         new(SettingsSection.TabsAndPins, [
             CornerRadiusPresets(),
             new NumberRowDescription(SettingsItem.TabSize, AppearanceNumber.TabSize, SettingsReadout.TabSize),
@@ -142,8 +145,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         ], offersReset: true),
         new(SettingsSection.HoverPreviews, PreviewRows, offered: context => !context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
         new(SettingsSection.HoldPreviews, PreviewRows, offered: context => context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
-        new(SettingsSection.Page, [DefaultPageZoom()],
-            offersReset: true),
+        PageZoom(offered: context => !context.CoversWindow),
         new(SettingsSection.AppIcon, [new SurfaceRowDescription(SettingsItem.AppIcon, SettingsSurface.AppIcon)],
             offered: context => context.Platform.Appearance.ChangesAppIcon),
         new(SettingsSection.MoreCustomization, [
@@ -160,6 +162,12 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     #endregion
 
     #region Actions - Rows
+
+    /// The Page group. It follows Window while the page covers the window it
+    /// changes, since both then draw that window in their previews, and waits
+    /// until after the sidebar's groups otherwise.
+    private static SettingsSectionDescription PageZoom(Func<SettingsPageContext, bool> offered) =>
+        new(SettingsSection.Page, [DefaultPageZoom()], offered: offered, offersReset: true);
 
     /// The switch of one of the device's appearance choices, which resets to
     /// its standard, as the Mac's `CrestSettingRow` does.

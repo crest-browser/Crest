@@ -33,7 +33,7 @@ final class BrowserSettingsPageSession: BrowserPageSession {
         question = SettingsPageContent(
             destination: destination, workspaceID: browser.family.workspaceID,
             systemFeatures: BrowserPageTranslation.canTranslateAutomatically ? [.automaticTranslation] : [],
-            windowID: browser.windowID)
+            windowID: browser.windowID, coversWindow: false)
         filters = destination == .adBlocking ? BrowserAdBlockingPage(core: browser.core, updater: updater) : nil
         shortcuts = destination == .shortcuts ? BrowserShortcutsPage(core: browser.core, tab: tab) : nil
         self.tab = tab
@@ -50,24 +50,20 @@ final class BrowserSettingsPageSession: BrowserPageSession {
     func follow(owner: AnyObject, refresh: @escaping @MainActor () -> Void) {
         if question.destination == .search, core.state.searchCatalog == nil { BrowserSearchCatalog.restore(into: core) }
         if question.destination == .general { system.refreshStatus() }
-        if question.destination == .tabs || question.destination == .general { observeSystem(refresh) }
+        observeReadings(refresh)
         filters?.refresh = refresh
         if let shortcuts { return shortcuts.follow(owner: owner, refresh: refresh) }
         core.follow(question, owner: owner, refresh: refresh)
     }
 
-    private func observeSystem(_ refresh: @escaping @MainActor () -> Void) {
+    /// Asks for the page again once anything its readings took changed.
+    private func observeReadings(_ refresh: @escaping @MainActor () -> Void) {
         withObservationTracking {
-            if question.destination == .general {
-                _ = (system.reading, system.message, system.isWorking, tab?.consumedRouteRevision)
-                _ = (previewSpace?.shown, BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance)
-            } else {
-                _ = (TabTidying.shared.isOn, TabTidying.shared.settingsFootnote)
-            }
+            if let content = try? core.query(question) { _ = readings(for: content) }
         } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
-                self.observeSystem(refresh)
+                guard let self, self.confirm != nil else { return }
+                self.observeReadings(refresh)
                 refresh()
             }
         }
@@ -84,46 +80,80 @@ final class BrowserSettingsPageSession: BrowserPageSession {
     }
 
     func snapshot() throws -> Data {
+        let answer = try core.encodedAnswer(question)
+        let readings = readings(for: try WireReader.payload(Data(answer), SettingsPageContentAnswer.init(from:)))
         var writer = WireWriter()
         question.destination.encode(into: &writer)
         try filters?.encode(into: &writer)
         try shortcuts?.encode(into: &writer)
-        switch question.destination {
-        case .about:
-            BrowserAboutBuildInformation.current.encode(into: &writer)
-        case .general:
-            let frame = BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance
-            let revision = tab?.requestedSection == .pictureInPicture ? tab?.consumedRouteRevision ?? 0 : 0
-            GeneralPageSnapshot(
-                status: system.pageStatus, border: frame.borderWidth, radius: frame.cornerRadius,
-                space: previewSpace?.shown, revision: revision
-            ).encode(into: &writer)
-            if revision != 0 {
-                Task { @MainActor [weak tab] in
-                    if tab?.consumedRouteRevision == revision { tab?.requestedSection = nil }
-                }
+        SettingsPageReadings(readings: readings).encode(into: &writer)
+        let revision = pictureRevision
+        if revision != 0 {
+            Task { @MainActor [weak tab] in
+                if tab?.consumedRouteRevision == revision { tab?.requestedSection = nil }
             }
-        case .lookAndFeel:
-            let appearance = BrowserDeviceAppearanceStore.shared
-            let custom = appearance.tabs.color ?? appearance.address.color
-            AccentPageSnapshot(
-                space: browser.shownSpace?.identity.look.paint.primary ?? SpaceBranding.fallbackColor, custom: custom
-            ).encode(into: &writer)
-        case .tabs:
-            let tidy = TabTidying.shared
-            TidyPageSnapshot(
-                checked: tidy.isOn, enabled: tidy.canToggle, text: String(localized: tidy.settingsFootnote)
-            ).encode(into: &writer)
-        case .search:
-            guard let catalog = core.state.searchCatalog else { throw WireError.truncated }
-            let preferences = BrowserAppPreferenceStore.shared
-            SearchPageSnapshot(
-                workspaceID: preferences.workspaceID ?? question.workspaceID, palette: preferences.palette,
-                catalog: catalog
-            ).encode(into: &writer)
-        default: break
         }
-        return try writer.payload(appending: core.encodedAnswer(question))
+        return writer.payload(appending: answer)
+    }
+
+    /// What this Mac reads for the rows `content` shows that the host draws,
+    /// each thing once however many of the rows need it.
+    private func readings(for content: SettingsPageContentAnswer) -> [SettingsReading] {
+        var readings: [SettingsReading] = []
+        for row in content.sections.flatMap(\.rows) {
+            guard case .settingsSurfaceControl(let control) = row.control, let reading = reading(for: control.surface),
+                !readings.contains(reading)
+            else { continue }
+            readings.append(reading)
+        }
+        return readings
+    }
+
+    /// What `surface` shows that only this Mac knows, or nil where the core's
+    /// answer or the surface's own session holds it all.
+    private func reading(for surface: SettingsSurface) -> SettingsReading? {
+        switch surface.member {
+        case .defaultBrowser:
+            return .defaultBrowserSettingsReading(DefaultBrowserSettingsReading(status: system.pageStatus))
+        case .pictureInPicturePreview:
+            let frame = BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance
+            return .pictureInPictureSettingsReading(
+                PictureInPictureSettingsReading(
+                    border: frame.borderWidth, radius: frame.cornerRadius, space: previewSpace?.shown,
+                    revision: pictureRevision))
+        case .appIdentity, .releaseNotes:
+            return .appIdentitySettingsReading(BrowserAboutBuildInformation.current.reading)
+        case .appearanceAccent:
+            let appearance = BrowserDeviceAppearanceStore.shared
+            return .appearanceAccentSettingsReading(
+                AppearanceAccentSettingsReading(
+                    space: browser.shownSpace?.identity.look.paint.primary ?? SpaceBranding.fallbackColor,
+                    custom: appearance.tabs.color ?? appearance.address.color))
+        case .tabTidying:
+            let tidy = TabTidying.shared
+            return .tabTidyingSettingsReading(
+                TabTidyingSettingsReading(
+                    checked: tidy.isOn, enabled: tidy.canToggle, text: String(localized: tidy.settingsFootnote)))
+        case .paletteSections, .searchProviders:
+            guard let catalog = core.state.searchCatalog else { return nil }
+            let preferences = BrowserAppPreferenceStore.shared
+            return .searchSettingsReading(
+                SearchSettingsReading(
+                    workspaceID: preferences.workspaceID ?? question.workspaceID, palette: preferences.palette,
+                    catalog: catalog))
+        case .translationLanguages, .linkRoutes, .softwareUpdates, .dataPortability, .adsAndTrackersFilterLists,
+            .regionalFilterLists, .annoyancesFilterLists, .filterListUpdates, .customFilterLists, .customFilters,
+            .blockingSites, .shortcuts, .engineFeatureFlags, .lookAndFeelPreview, .addressBarPlacement,
+            .spaceIconDisplay, .appIcon, .downloadLocation, .spaceLock, .systemPermissions, .chosenSpacePrivacy,
+            .spaceExtensions, .savedSitePermissions, .websiteData, .clearBrowsingData, .windowLayout, .touchLayout,
+            .openTabsLook:
+            return nil
+        }
+    }
+
+    /// The link that asked for the picture-in-picture preview, or 0 for none.
+    private var pictureRevision: Int {
+        tab?.requestedSection == .pictureInPicture ? tab?.consumedRouteRevision ?? 0 : 0
     }
 
     // MARK: - Actions - Editing

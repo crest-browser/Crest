@@ -115,6 +115,14 @@ public sealed class SettingsSurface {
     /// device would wear it, the one it wears marked, each choosing it.
     public static readonly SettingsSurface WindowLayout = new(name: "windowLayout");
 
+    /// The layouts a touch device keeps, each opening its editor, where its
+    /// bar stands and whether the bar leaves while a page scrolls.
+    public static readonly SettingsSurface TouchLayout = new(name: "touchLayout");
+
+    /// One small drawing for each way a touch device shows open tabs, the
+    /// chosen one marked, each choosing its way.
+    public static readonly SettingsSurface OpenTabsLook = new(name: "openTabsLook");
+
     /// One preview card for each way the Space switcher shows Spaces, the
     /// chosen one marked, each choosing its way.
     public static readonly SettingsSurface SpaceIconDisplay = new(name: "spaceIconDisplay");
@@ -170,7 +178,7 @@ public sealed class SettingsSurface {
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
         AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
-        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData, WindowLayout
+        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData, WindowLayout, TouchLayout, OpenTabsLook
     ];
 
     #endregion

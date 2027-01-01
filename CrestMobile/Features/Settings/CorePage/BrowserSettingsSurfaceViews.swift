@@ -7,6 +7,8 @@ struct BrowserSettingsSurfaceViews {
 
     var browser: BrowserStore?
     var space: SpaceModel?
+    /// The colors Appearance's drawings lie on.
+    var paint: SpacePaint?
     var dismissKeyboard: (@MainActor () -> Void)?
     var contentBlockingErrorDescription: String?
     var appIdentityView: BrowserAboutSettingsPane.AppIdentity?
@@ -50,9 +52,11 @@ extension SettingsSurface {
     ) -> some View {
         switch member {
         case .systemPermissions, .softwareUpdates, .pictureInPicturePreview, .engineFeatureFlags, .lookAndFeelPreview,
-            .addressBarPlacement, .spaceIconDisplay, .appIcon, .windowLayout, .chosenSpacePrivacy, .spaceExtensions,
-            .shortcuts, .downloadLocation:
+            .addressBarPlacement, .appIcon, .windowLayout, .chosenSpacePrivacy, .spaceExtensions,
+            .shortcuts, .downloadLocation, .touchLayout:
             EmptyView()
+        case .openTabsLook: BrowserPlatformOpenTabsDrawings(paint: drawer.paint)
+        case .spaceIconDisplay: BrowserSpaceIconsAppearanceCards()
         case .translationLanguages: BrowserTranslationLanguagesSettingsSection()
         case .defaultBrowser: BrowserDefaultBrowserSection()
         case .dataPortability:

@@ -103,7 +103,7 @@ private struct BrowserWebKitPerformanceSettings: View {
                 question: SettingsPageContent(
                     destination: .featureFlags, workspaceID: browser.family.workspaceID,
                     systemFeatures: store.canConfigureAllow120FPS ? [.highFrameRateFeatureFlag] : [],
-                    windowID: browser.windowID
+                    windowID: browser.windowID, coversWindow: false
                 )
             ))
     }

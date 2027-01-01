@@ -2,7 +2,7 @@ import SwiftUI
 
 /// How the Space switcher shows every Space, as a preview button for icons
 /// and one for dots.
-struct BrowserSpaceIconsAppearanceGroup: View {
+struct BrowserSpaceIconsAppearanceCards: View {
     // MARK: - Variables
 
     private let appearance = BrowserDeviceAppearanceStore.shared
@@ -12,15 +12,13 @@ struct BrowserSpaceIconsAppearanceGroup: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        CrestSettingsGroup("Space icons", settings: [display]) {
-            if sizeClass == .compact {
+        if sizeClass == .compact {
+            choices(faceSize: CrestPreviewButtonMetrics.compactFace)
+        } else {
+            // A page beside a sidebar can be as narrow as a phone's.
+            ViewThatFits(in: .horizontal) {
+                choices(faceSize: CrestPreviewButtonMetrics.regularFace)
                 choices(faceSize: CrestPreviewButtonMetrics.compactFace)
-            } else {
-                // A page beside a sidebar can be as narrow as a phone's.
-                ViewThatFits(in: .horizontal) {
-                    choices(faceSize: CrestPreviewButtonMetrics.regularFace)
-                    choices(faceSize: CrestPreviewButtonMetrics.compactFace)
-                }
             }
         }
     }
@@ -57,16 +55,8 @@ struct BrowserSpaceIconsAppearanceGroup: View {
         .padding(.vertical, CrestSpacing.medium)
     }
 
-    // MARK: - Actions - Settings
-
     /// The look the previews wear: a house's, as a new Space's is.
     private var look: SetupLook { .heraldic }
-
-    private var display: CrestResettableSetting {
-        CrestResettableSetting(title: "Space icons", isDefault: appearance.spaceIcons == nil) {
-            appearance.send(RestoreSpaceIconDisplay())
-        }
-    }
 }
 
 enum BrowserSpaceIconsAppearanceMetrics {

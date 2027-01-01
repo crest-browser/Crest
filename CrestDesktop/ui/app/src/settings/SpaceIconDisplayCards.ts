@@ -13,7 +13,7 @@ export interface SpaceIconCard extends AppearanceCard {
 
 // #endregion
 
-/** How the Space switcher shows Spaces, as the Mac's `BrowserSpaceIconsAppearanceGroup` draws its cards. */
+/** How the Space switcher shows Spaces, as the Mac's `BrowserSpaceIconsAppearanceCards` draws its cards. */
 export class SpaceIconDisplayCards extends AppearanceCards<SpaceIconCard> {
     // #region Static Variables
 

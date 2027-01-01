@@ -96,7 +96,7 @@ export class WindowSettingsPage implements SettingsPageModel {
     public static destinationQuestion(session: Session, destination: SettingsDestination): SettingsPageContent {
         const { workspaceId, windowId } = session;
         const systemFeatures = WindowSettingsPage.systemFeatures;
-        return SettingsPageContent({ destination, workspaceId, windowId, systemFeatures });
+        return SettingsPageContent({ destination, workspaceId, windowId, systemFeatures, coversWindow: false });
     }
 
     public static spaceTabQuestion(session: Session, tab: SettingsSpaceTab, spaceId: string): SettingsSpaceTabContent {

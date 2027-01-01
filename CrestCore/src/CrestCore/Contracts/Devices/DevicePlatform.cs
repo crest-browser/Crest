@@ -179,7 +179,7 @@ public sealed class DevicePlatform {
         supportsCollapsibleToolbar: true,
         supportsSpaceManager: false,
         supportsLayoutEditor: false,
-        hostsAppearancePreview: false,
+        hostsAppearancePreview: true,
         drawsWindowLayout: false,
         arrangesByTouch: true,
         windowButtons: WindowButtonsRule.System,
@@ -521,7 +521,7 @@ public sealed class DevicePlatform {
     /// describes it, so what only a layout stands somewhere can show there.
     internal bool DrawsWindowLayout { get; }
 
-    /// The window supplies a live preview outside the form.
+    /// The window supplies a live preview outside the core's form.
     internal bool HostsAppearancePreview { get; }
 
     /// Whether a person arranges this platform's bar and window by touch.

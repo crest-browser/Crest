@@ -8,21 +8,6 @@ public sealed record HomePageSnapshot(DefaultBrowserStatusPage Status, SearchPro
     IReadOnlyList<SearchProvider> DefaultChoices, ContentBlockingLevel Level, bool IsCustomized);
 
 [PagePayload]
-public sealed record GeneralPageSnapshot(DefaultBrowserStatusPage Status, double Border, double Radius, PaintedLook? Space, int Revision);
-
-[PagePayload]
-public sealed record AboutPageSnapshot(string Version, string Build, string Identifier, string Icon);
-
-[PagePayload]
-public sealed record AccentPageSnapshot(BrandColor Space, BrandColor? Custom);
-
-[PagePayload]
-public sealed record TidyPageSnapshot(bool Checked, bool Enabled, string Text);
-
-[PagePayload]
-public sealed record SearchPageSnapshot(Guid WorkspaceId, PalettePreferences Palette, SearchCatalogChanged Catalog);
-
-[PagePayload]
 public sealed record FiltersPageSnapshot(FilterLists Lists, BlockingSiteList Sites, bool Updating);
 
 [PagePayload]

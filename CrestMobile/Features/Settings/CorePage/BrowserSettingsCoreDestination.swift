@@ -18,7 +18,7 @@ struct BrowserSettingsCoreDestination: View {
             core: browser.core,
             question: SettingsPageContent(
                 destination: destination, workspaceID: browser.family.workspaceID, systemFeatures: systemFeatures,
-                windowID: browser.windowID
+                windowID: browser.windowID, coversWindow: false
             ),
             surfaces: surfaces
         )

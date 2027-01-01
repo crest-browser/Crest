@@ -335,6 +335,9 @@ public sealed class SettingsItem {
     /// How the window lays out its sidebar, tabs and buttons, as one preview card for each layout.
     public static readonly SettingsItem WindowLayout = new(name: "windowLayout", title: "Layout");
 
+    /// How open tabs show on a touch device, as one small drawing for each look.
+    public static readonly SettingsItem OpenTabsLook = new(name: "openTabsLook", title: "Open Tabs");
+
     /// Whether the title bar hides until the pointer reaches the window's top edge.
     public static readonly SettingsItem HidesTitleBar = new(name: "hidesTitleBar", title: "Hide title bar",
         subtitle: "Point at the top of the window to show it.");
@@ -638,7 +641,7 @@ public sealed class SettingsItem {
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
         WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
-        OpensReleaseNotesAfterUpdate
+        OpensReleaseNotesAfterUpdate, OpenTabsLook
     ];
 
     #endregion
