@@ -1,6 +1,7 @@
 import {
     AdoptDeviceAppearance,
     AdoptDeviceLayout,
+    AdoptLinkPreferences,
     type AppConfiguration,
     CatchUp,
     DevicePlatform,
@@ -99,6 +100,7 @@ export class BrowserBoot {
         const core = await this.preparation.during(() => host.startCore(this.configuration));
         const openedWorkspaceId = await this.openWorkspace(host, core);
         const appearance = await this.adoptAppearance(core);
+        await this.adoptLinkPreferences(core);
         // The default ← and → keys go the way the window reads.
         await core.send(ReportLayoutDirection({ direction: ReadingDirection.current }));
         if (host.restoresSearchCatalog) await this.restoreSearchCatalog(core);
@@ -155,6 +157,14 @@ export class BrowserBoot {
         await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));
         await core.send(AdoptDeviceLayout());
         return new WindowAppearance(core);
+    }
+
+    /**
+     * Receives the device's link preferences from the core, which publishes them once asked. A window follows them from
+     * its first moment: whether a dragged link opens in Peek, and whether the page behind a Peek dims.
+     */
+    private async adoptLinkPreferences(core: CrestCore): Promise<void> {
+        await core.send(AdoptLinkPreferences({ preferences: null }));
     }
 
     /**
