@@ -52,7 +52,9 @@ final class MobileBrowserInteropTests: XCTestCase {
         }
 
         try await waitUntil(timeout: .seconds(5)) {
+            // The core holds the question a moment before the app hears of the download's new phase.
             (try? browser.core.query(WaitingQuestions()))?.questions.isEmpty == false
+                && pages.downloadCenter.items.first?.phase == .awaitingApproval
         }
         let question = try XCTUnwrap(browser.core.query(WaitingQuestions()).questions.first)
         XCTAssertEqual(question.windowID, browser.windowID)
