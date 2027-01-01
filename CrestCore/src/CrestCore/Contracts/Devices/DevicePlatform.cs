@@ -25,6 +25,7 @@ public sealed class DevicePlatform {
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
         supportsBlankWindows: true,
+        opensQuickWindowsOverFullScreenApps: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: true,
         supportsSavedAddressEditing: true,
@@ -154,6 +155,7 @@ public sealed class DevicePlatform {
         downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
         primaryDownloadDestination: DownloadDestination.QuickLook,
         supportsBlankWindows: false,
+        opensQuickWindowsOverFullScreenApps: false,
         supportsTaskbarIntegration: false,
         supportsTabSharing: false,
         supportsSavedAddressEditing: true,
@@ -279,6 +281,7 @@ public sealed class DevicePlatform {
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer, DownloadDestination.Share],
         primaryDownloadDestination: DownloadDestination.Open,
         supportsBlankWindows: true,
+        opensQuickWindowsOverFullScreenApps: false,
         supportsTaskbarIntegration: true,
         supportsTabSharing: true,
         supportsSavedAddressEditing: false,
@@ -438,6 +441,9 @@ public sealed class DevicePlatform {
 
     /// Whether the platform opens temporary blank windows.
     internal bool SupportsBlankWindows { get; }
+
+    /// Whether a Quick Window can open over another app's full-screen Space.
+    internal bool OpensQuickWindowsOverFullScreenApps { get; }
 
     /// Whether the shell integrates with the Windows taskbar and caption.
     public bool SupportsTaskbarIntegration { get; }
@@ -637,7 +643,7 @@ public sealed class DevicePlatform {
         Func<LaunchEnvironment, bool> forcesSetup, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
-        bool supportsBlankWindows, bool supportsTaskbarIntegration,
+        bool supportsBlankWindows, bool opensQuickWindowsOverFullScreenApps, bool supportsTaskbarIntegration,
         bool supportsTabSharing, bool supportsSavedAddressEditing,
         bool supportsTabTidying, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsCompactHeaderActions, bool browsesPrivatelyInPlace, bool supportsDeveloperTools,
@@ -683,6 +689,7 @@ public sealed class DevicePlatform {
         DownloadDestinations = downloadDestinations;
         PrimaryDownloadDestination = primaryDownloadDestination;
         SupportsBlankWindows = supportsBlankWindows;
+        OpensQuickWindowsOverFullScreenApps = opensQuickWindowsOverFullScreenApps;
         SupportsTaskbarIntegration = supportsTaskbarIntegration;
         SupportsTabSharing = supportsTabSharing;
         SupportsSavedAddressEditing = supportsSavedAddressEditing;

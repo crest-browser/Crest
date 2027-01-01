@@ -7,6 +7,16 @@ struct BrowserMacWindowActivation {
 
     /// The window becomes key and comes to the front.
     static let key = BrowserMacWindowActivation { window in window.makeKeyAndOrderFront(nil) }
+    /// As `key`, except for a panel over another app while Crest is not
+    /// active: it comes to the front, and that app keeps the keyboard until
+    /// the person clicks the panel.
+    static let keyWhenActive = BrowserMacWindowActivation { window in
+        if window.styleMask.contains(.nonactivatingPanel), !NSApp.isActive {
+            window.orderFrontRegardless()
+        } else {
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
     /// The window comes forward just behind the key window, which stays key,
     /// and the app stays active or inactive as it was: a window an extension
     /// opened without focus, or one a launch restores behind the front one.

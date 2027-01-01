@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-over-full-screen",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "On Mac, turn on Open over full-screen apps in Links settings to open a link from an app in full screen in a Quick Window over that app, instead of switching to another desktop. Thanks to alachmaier (@alachmaier)."
+    }
+  ]
+}

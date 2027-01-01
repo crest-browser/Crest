@@ -131,6 +131,10 @@ public sealed class SettingsItem {
     public static readonly SettingsItem RemembersSpaceBySite = new(name: "remembersSpaceBySite",
         title: "Remember the chosen Space for each site");
 
+    /// Whether a Quick Window opens over the full-screen app a link came from.
+    public static readonly SettingsItem OpensQuickWindowsOverFullScreenApps = new(name: "opensQuickWindowsOverFullScreenApps",
+        title: "Open over full-screen apps", accessibilityIdentifier: "quick-window-over-full-screen-toggle");
+
     public static readonly SettingsItem OpensPeekAutomatically = new(name: "opensPeekAutomatically",
         title: "Open cross-site links from pinned and saved tabs in Peek", accessibilityIdentifier: "automatic-peek");
 
@@ -637,7 +641,7 @@ public sealed class SettingsItem {
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
         WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
-        OpensReleaseNotesAfterUpdate
+        OpensReleaseNotesAfterUpdate, OpensQuickWindowsOverFullScreenApps
     ];
 
     #endregion
