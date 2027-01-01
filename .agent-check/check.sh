@@ -62,6 +62,29 @@ if [ -f CrestSmoke.zip ]; then
   start --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=fixed --env CREST_USE_IN_MEMORY_CREDENTIALS=1; allow_agents fixed; ask fixed; ask fixed-again; where fixed; shot fixed-answered
   fresh new-helper-fixed
 fi
+# With a helper that turns into the new one: two copies of the test app signed by one made-up developer, the second put in the first's place while an agent runs.
+swapped=no
+if [ -f CrestSmoke.zip ] && [ -f "$here/../product/CrestAgentHelper/AgentHelperExecutable.swift" ]; then
+  quit; swapped=yes
+  printf '[req]\ndistinguished_name=d\nx509_extensions=e\nprompt=no\n[d]\nCN=Made-up developer\n[e]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' > cert.conf
+  /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 5 -config cert.conf -keyout cert.key -out cert.pem 2>/dev/null; /usr/bin/openssl pkcs12 -export -inkey cert.key -in cert.pem -out cert.p12 -passout pass:made-up
+  security create-keychain -p made-up check.keychain; security unlock-keychain -p made-up check.keychain; security import cert.p12 -k check.keychain -P made-up -T /usr/bin/codesign >/dev/null
+  security set-key-partition-list -S apple-tool:,apple: -s -k made-up check.keychain >/dev/null 2>&1; security list-keychains -d user -s check.keychain $(security list-keychains -d user | tr -d '"')
+  identity=$(security find-identity -p codesigning check.keychain | awk '/Made-up developer/ { print $2; exit }')
+  for n in 1 2; do
+    mkdir "signed-$n"; ditto -x -k CrestSmoke.zip "signed-$n"; a="signed-$n/CrestNativeCore.app"; xattr -cr "$a"; /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 90$n" "$a/Contents/Info.plist"
+    codesign --force --sign "$identity" --identifier com.pauldavis.crest.browser-helper "$a/Contents/Helpers/crest-browser" 2>/dev/null; codesign --force --sign "$identity" "$a" 2>/dev/null; codesign --verify "$a" && codesign -d -r- "$a/Contents/Helpers/crest-browser" 2>&1 | grep designated
+  done
+  isolated() { start --env CREST_ISOLATED_SESSION=1 --env CREST_ISOLATED_PERSISTENCE_ID=swap --env CREST_USE_IN_MEMORY_CREDENTIALS=1; [ -S "$HOME/Library/Application Support/Crest/Agents/$bid.sock" ] || allow_agents "$1"; }
+  asks() { echo "list_spaces $1" > swap.pipe; for _ in $(seq 45); do grep -q "ANSWER $1:" swap.txt && break; sleep 1; ./ax "$pid" find Allow | grep -q . && { shot "question-$1"; click Allow; }; done; cp swap.txt "$1.txt"; grep "ANSWER $1:" swap.txt || echo "ANSWER $1: none"; }
+  defaults write com.pauldavis.crest.isolated.swap crest.onboarding.completed -bool YES
+  mv "$app" before-swap.app; ditto signed-1/CrestNativeCore.app "$app"; isolated swap-1
+  mkfifo swap.pipe; python3 "$here/client.py" "$helper" swap.pipe > swap.txt 2>&1 & sleep 3; turning=$(awk '/^helper/ { print $2 }' swap.txt)
+  file_of() { lsof -p "$turning" -Fni 2>/dev/null | grep -B1 'crest-browser$' | tr '\n' ' '; echo; }
+  asks swap-before; file_of; quit; mv "$app" swapped-out.app; ditto signed-2/CrestNativeCore.app "$app"; isolated swap-2
+  asks swap-after; asks swap-again; file_of; shot swap-answered
+  kill -TERM "$turning"; sleep 2; kill -0 "$turning" 2>/dev/null && ended=no || ended=yes
+fi
 echo "--- agent"; cat agent.txt; echo "--- checks"; cat verify.txt
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null
 answered before OK && echo "PASS the agent works before the update" || echo "FAIL before the update"
@@ -71,3 +94,7 @@ answered new-helper OK && echo "PASS a new helper works after the update" || ech
 answered after-update ERROR && echo "PASS the old helper is refused after the update" || echo "NOTE the old helper is not refused"
 answered fixed OK && answered fixed-again OK && echo "PASS the old helper works with the fix" || echo "FAIL the old helper with the fix"
 answered new-helper-fixed OK && echo "PASS a new helper works with the fix" || echo "FAIL a new helper with the fix"
+if [ $swapped = yes ]; then
+  answered swap-before OK && answered swap-after OK && answered swap-again OK && echo "PASS a helper turned into the new one and kept working" || echo "FAIL a helper after the app was replaced"
+  [ $ended = yes ] && echo "PASS a stop request ends it after that" || echo "FAIL it ignores a stop request after that"
+fi
