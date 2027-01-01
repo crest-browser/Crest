@@ -5321,8 +5321,8 @@ embed.page-frame {
     -webkit-app-region: initial;
 }
 
-/* A question asked over the command palette comes after it, and leaves the
-   window's caption buttons in front as the palette does. */
+/* A question asked over the command palette or the layout editor comes after
+   it, and leaves the window's caption buttons in front as they do. */
 .window-dialog-layer.over-palette {
     z-index: 10;
 }

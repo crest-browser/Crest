@@ -50,7 +50,10 @@ final class WebKitEnginePage: EngineHostedPage {
         return EnginePage(
             id: id, pages: pages, historyFamily: .webKit,
             historyVersion: { BrowserEngineInteractionState.webKitVersion },
-            inspectorPanels: Set(InspectorPanel.allCases), findExecutor: webView)
+            inspectorPanels: Set(InspectorPanel.allCases),
+            inspectorStandsApart: { [weak pages, id] in pages?.inspectorWindow(id) != nil },
+            inspectorOccupies: { [weak pages, id] window in pages?.inspectorWindow(id) === window },
+            findExecutor: webView)
     }
 
     // MARK: - Initializers
