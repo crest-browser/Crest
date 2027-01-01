@@ -2158,13 +2158,27 @@
 
     },
     "All Categories" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الفئات"
+          }
+        }
+      }
     },
     "All Extensions" : {
 
     },
     "All Statuses" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الحالات"
+          }
+        }
+      }
     },
     "All tabs" : {
       "localizations" : {
@@ -2203,7 +2217,14 @@
 
     },
     "Allow 120 FPS" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السماح بعرض ١٢٠ إطارًا في الثانية"
+          }
+        }
+      }
     },
     "Allow Access" : {
 
@@ -3056,7 +3077,14 @@
       }
     },
     "Back to %@" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرجوع إلى %1$@"
+          }
+        }
+      }
     },
     "Back to Appearance" : {
 
@@ -3072,7 +3100,14 @@
       }
     },
     "Background tab activity" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نشاط علامات التبويب في الخلفية"
+          }
+        }
+      }
     },
     "backslash" : {
       "localizations" : {
@@ -3724,7 +3759,14 @@
       }
     },
     "Category" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الفئة"
+          }
+        }
+      }
     },
     "Center" : {
 
@@ -3784,7 +3826,14 @@
 
     },
     "Changed Only" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المعدّلة فقط"
+          }
+        }
+      }
     },
     "Changes couldn’t be saved for sync." : {
 
@@ -4986,6 +5035,16 @@
     "Copy Code" : {
 
     },
+    "Copy Flag Key" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخ مفتاح الميزة"
+          }
+        }
+      }
+    },
     "Copy Full Page Capture" : {
 
     },
@@ -5787,8 +5846,15 @@
         }
       }
     },
-    "Crest will restore its performance defaults and stop overriding every other WebKit feature." : {
-
+    "Crest will remove your WebKit feature overrides. Your performance settings will stay the same." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيلغي Crest تعديلاتك على ميزات WebKit. ستبقى إعدادات الأداء كما هي."
+          }
+        }
+      }
     },
     "Crest will upload this device’s Spaces and browser content over the current iCloud copy. Other devices will receive this version on their next sync." : {
       "localizations" : {
@@ -6562,7 +6628,14 @@
 
     },
     "Disabled" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معطّل"
+          }
+        }
+      }
     },
     "Disabled and selected" : {
 
@@ -7754,7 +7827,14 @@
       }
     },
     "Feature Flags Unavailable" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الميزات التجريبية غير متاحة"
+          }
+        }
+      }
     },
     "Feature state" : {
 
@@ -11176,7 +11256,14 @@
 
     },
     "No Matching Feature Flags" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد ميزات تجريبية مطابقة"
+          }
+        }
+      }
     },
     "No other Spaces are available. Unlock a Space to include it; Spaces that already have this extension are excluded." : {
 
@@ -14615,7 +14702,14 @@
       }
     },
     "Reset All Feature Flags" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تعيين كل الميزات التجريبية"
+          }
+        }
+      }
     },
     "Reset all Look and Feel settings?" : {
 
@@ -14644,7 +14738,14 @@
       }
     },
     "Reset every WebKit feature flag?" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد إعادة تعيين كل ميزات WebKit التجريبية؟"
+          }
+        }
+      }
     },
     "Reset Filters" : {
 
@@ -14727,7 +14828,14 @@
 
     },
     "Restart Crest to apply these changes." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أعِد تشغيل Crest لتطبيق هذه التغييرات."
+          }
+        }
+      }
     },
     "Restart setup from the welcome screen" : {
 
@@ -15607,7 +15715,14 @@
       }
     },
     "Search feature flags" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث في الميزات التجريبية"
+          }
+        }
+      }
     },
     "Search For" : {
 
@@ -16683,6 +16798,16 @@
     "Show…" : {
 
     },
+    "Showing %lld of %lld flags · %lld changed" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض %1$lld من %2$lld من الميزات التجريبية · عُدلت %3$lld"
+          }
+        }
+      }
+    },
     "Shows" : {
 
     },
@@ -17616,7 +17741,14 @@
       }
     },
     "State for %@" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حالة %1$@"
+          }
+        }
+      }
     },
     "State or region" : {
 
@@ -17890,7 +18022,14 @@
 
     },
     "Suspend" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعليق"
+          }
+        }
+      }
     },
     "Swipe between Spaces" : {
       "localizations" : {
@@ -19281,6 +19420,16 @@
     "This type of file can change your computer. Keep it only if you trust its source." : {
 
     },
+    "This version of WebKit does not expose a compatible feature registry." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوفّر هذا الإصدار من WebKit سجل ميزات متوافقًا."
+          }
+        }
+      }
+    },
     "This website doesn’t use an encrypted connection." : {
 
     },
@@ -19305,10 +19454,24 @@
 
     },
     "Throttle" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقييد"
+          }
+        }
+      }
     },
     "Throttle keeps background tabs working and uses more power. Applies to new tabs." : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُبقي خيار «تقييد» علامات التبويب في الخلفية قيد التشغيل ويستهلك طاقة أكبر. ينطبق ذلك على علامات التبويب الجديدة."
+          }
+        }
+      }
     },
     "Tide" : {
 

@@ -11,85 +11,40 @@ extension BackgroundPageActivity {
 @MainActor
 @Observable
 final class BrowserWebKitFeatureFlagStore {
+    // MARK: - Static Variables
+
     nonisolated static let preferPageRenderingUpdatesNear60FPSKey =
         "PreferPageRenderingUpdatesNear60FPSEnabled"
 
-    private static let performanceDefaults: [String: BrowserWebKitFeatureFlagOverride] = [
-        // Prefer WebKit's usual page-rendering cadence. Native scrolling can
-        // still use a higher refresh rate independently of page animation work.
-        preferPageRenderingUpdatesNear60FPSKey: .enabled
-    ]
+    private static var launch: (core: CrestCore, isolated: Bool)?
+    private static var configured: BrowserWebKitFeatureFlagStore?
 
-    /// The store pages read their WebKit preferences from: the launch's once
-    /// the launch configures it, and before that one over a memory-only core
-    /// of its own, made on first use, as previews and tests use.
+    /// Resolve the WebKit registry only for a WebKit page or its editor.
     static var active: BrowserWebKitFeatureFlagStore {
         if let configured { return configured }
         let store = BrowserWebKitFeatureFlagStore(
             registry: BrowserWebKitFeatureFlagRegistry(),
-            persistence: InMemoryBrowserWebKitFeatureFlagPersistence(),
-            core: CrestCore()
+            persistence: launch?.isolated == false
+                ? UserDefaultsBrowserWebKitFeatureFlagPersistence()
+                : InMemoryBrowserWebKitFeatureFlagPersistence(),
+            core: launch?.core ?? CrestCore()
         )
         configured = store
         return store
     }
 
-    /// The store `active` answers, once there is one.
-    private static var configured: BrowserWebKitFeatureFlagStore?
+    // MARK: - Variables
 
-    let features: [BrowserWebKitFeatureFlag]
-    let availabilityFailure: String?
-
+    let registry: BrowserWebKitFeatureFlagRegistry
     private(set) var overrides: [String: BrowserWebKitFeatureFlagOverride]
     private(set) var requiresRestart = false
 
-    @ObservationIgnored
-    private let crestDefaultOverrides: [String: BrowserWebKitFeatureFlagOverride]
-
-    @ObservationIgnored
-    private let registry: BrowserWebKitFeatureFlagRegistry
     @ObservationIgnored
     private let persistence: any BrowserWebKitFeatureFlagPersisting
     /// The core whose device store keeps what a page out of sight keeps doing
     /// and whether pages may draw faster than 60 frames a second.
     @ObservationIgnored
     private let core: CrestCore
-
-    init(
-        registry: BrowserWebKitFeatureFlagRegistry,
-        persistence: any BrowserWebKitFeatureFlagPersisting,
-        core: CrestCore
-    ) {
-        self.registry = registry
-        self.persistence = persistence
-        self.core = core
-        features = registry.features
-        availabilityFailure = registry.availabilityFailure
-        let availableKeys = Set(features.map(\.key))
-        crestDefaultOverrides = Self.performanceDefaults.filter {
-            availableKeys.contains($0.key)
-        }
-        overrides = crestDefaultOverrides.merging(persistence.load()) {
-            _, persistedOverride in persistedOverride
-        }
-        if crestDefaultOverrides[Self.preferPageRenderingUpdatesNear60FPSKey] != nil {
-            overrides[Self.preferPageRenderingUpdatesNear60FPSKey] =
-                core.state.pagePreferences.allowsHighFrameRate ? .disabled : .enabled
-        }
-    }
-
-    /// The store pages read their WebKit preferences from, over the launch's
-    /// `core`, which keeps the page preferences, and the flags this device
-    /// overrode, which an isolated launch keeps in memory.
-    static func configureForLaunch(usesIsolatedLaunch: Bool, core: CrestCore) {
-        configured = BrowserWebKitFeatureFlagStore(
-            registry: BrowserWebKitFeatureFlagRegistry(),
-            persistence: usesIsolatedLaunch
-                ? InMemoryBrowserWebKitFeatureFlagPersistence()
-                : UserDefaultsBrowserWebKitFeatureFlagPersistence(),
-            core: core
-        )
-    }
 
     /// What a page in a tab out of sight keeps doing, as the core keeps it.
     var backgroundActivity: BackgroundPageActivity {
@@ -99,29 +54,17 @@ final class BrowserWebKitFeatureFlagStore {
     /// Whether this device overrode a flag. The 60 frames a second flag is the
     /// page preference the core keeps, so it never counts.
     var hasOverrides: Bool {
-        flagOverrides != crestDefaultOverrides.filter { $0.key != Self.preferPageRenderingUpdatesNear60FPSKey }
+        overrides.keys.contains { isChanged($0) }
     }
 
     /// How many of the flags WebKit offers this device overrode, leaving out
     /// the 60 frames a second flag.
     var activeOverrideCount: Int {
-        let availableKeys = Set(features.map(\.key))
-        return flagOverrides.lazy.filter { key, override in
-            availableKeys.contains(key)
-                && self.crestDefaultOverrides[key] != override
-        }.count
-    }
-
-    /// The flags this device overrode, without the 60 frames a second flag,
-    /// which is the page preference the core keeps.
-    private var flagOverrides: [String: BrowserWebKitFeatureFlagOverride] {
-        overrides.filter { $0.key != Self.preferPageRenderingUpdatesNear60FPSKey }
+        overrides.keys.count { isChanged($0) && registry.contains($0) }
     }
 
     var canConfigureAllow120FPS: Bool {
-        crestDefaultOverrides[
-            Self.preferPageRenderingUpdatesNear60FPSKey
-        ] != nil
+        registry.contains(Self.preferPageRenderingUpdatesNear60FPSKey)
     }
 
     /// Whether pages may draw faster than 60 frames a second, as the core
@@ -129,47 +72,58 @@ final class BrowserWebKitFeatureFlagStore {
     var allows120FPS: Bool {
         get { core.state.pagePreferences.allowsHighFrameRate }
         set {
-            let key = Self.preferPageRenderingUpdatesNear60FPSKey
             guard canConfigureAllow120FPS, newValue != allows120FPS else { return }
-            _ = try? core.send(SetHighFrameRate(allowed: newValue))
-            overrides[key] = newValue ? .disabled : .enabled
-            requiresRestart = true
+            do {
+                try core.send(SetHighFrameRate(allowed: newValue))
+                performancePreferencesChanged()
+            } catch { return }
         }
     }
 
-    var availableStatuses: [BrowserWebKitFeatureStatus] {
-        Array(Set(features.map(\.status))).sorted { $0.rawValue < $1.rawValue }
+    // MARK: - Initializers
+
+    init(
+        registry: BrowserWebKitFeatureFlagRegistry,
+        persistence: any BrowserWebKitFeatureFlagPersisting,
+        core: CrestCore
+    ) {
+        self.registry = registry
+        self.persistence = persistence
+        self.core = core
+        overrides = persistence.load()
+        applyFrameRate()
     }
 
-    var availableCategories: [BrowserWebKitFeatureCategory] {
-        Array(Set(features.map(\.category))).sorted {
-            $0.title.localizedStandardCompare($1.title) == .orderedAscending
-        }
+    static func configureForLaunch(usesIsolatedLaunch: Bool, core: CrestCore) {
+        launch = (core, usesIsolatedLaunch)
+        configured = nil
+    }
+
+    // MARK: - Actions - Preferences
+
+    func isChanged(_ key: String) -> Bool {
+        key != Self.preferPageRenderingUpdatesNear60FPSKey && overrides[key] != nil
     }
 
     func setOverride(
         _ override: BrowserWebKitFeatureFlagOverride?,
         for flag: BrowserWebKitFeatureFlag
     ) {
-        let resolvedOverride = override ?? crestDefaultOverrides[flag.key]
         // The 60 frames a second flag is the page preference the core keeps.
         if flag.key == Self.preferPageRenderingUpdatesNear60FPSKey {
-            allows120FPS = resolvedOverride == .disabled
+            allows120FPS = override == .disabled
             return
         }
-        guard overrides[flag.key] != resolvedOverride else { return }
-        overrides[flag.key] = resolvedOverride
+        guard overrides[flag.key] != override else { return }
+        overrides[flag.key] = override
         persistChange()
     }
 
     /// Drops every flag this device overrode, keeping the 60 frames a second
     /// flag the core's page preference sets.
     func resetAll() {
-        let key = Self.preferPageRenderingUpdatesNear60FPSKey
-        var reset = crestDefaultOverrides
-        if reset[key] != nil { reset[key] = overrides[key] }
-        guard overrides != reset else { return }
-        overrides = reset
+        guard hasOverrides else { return }
+        overrides = overrides.filter { $0.key == Self.preferPageRenderingUpdatesNear60FPSKey }
         persistChange()
     }
 
@@ -180,16 +134,21 @@ final class BrowserWebKitFeatureFlagStore {
 
     /// Keeps the live WebKit override and restart notice in step with the core's preferences.
     func performancePreferencesChanged() {
-        if canConfigureAllow120FPS {
-            overrides[Self.preferPageRenderingUpdatesNear60FPSKey] = allows120FPS ? .disabled : .enabled
-        }
+        applyFrameRate()
         requiresRestart = true
+    }
+
+    private func applyFrameRate() {
+        guard canConfigureAllow120FPS else { return }
+        let key = Self.preferPageRenderingUpdatesNear60FPSKey
+        let value: BrowserWebKitFeatureFlagOverride = allows120FPS ? .disabled : .enabled
+        if overrides[key] != value { overrides[key] = value }
     }
 
     /// Saves the flags this device overrode, leaving out the 60 frames a
     /// second flag, which the core keeps as a page preference.
     private func persistChange() {
-        persistence.save(flagOverrides)
+        persistence.save(overrides.filter { $0.key != Self.preferPageRenderingUpdatesNear60FPSKey })
         requiresRestart = true
     }
 }

@@ -339,6 +339,12 @@
       "category": "fixed",
       "message": "Space privacy settings now open correctly in Arabic, including confirmations for shorter history retention.",
       "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "webkit-changed-flags-count",
+      "category": "fixed",
+      "message": "Changed Only in WebKit Feature Flags now matches the count and excludes the separate frame-rate setting.",
+      "platforms": ["mac"]
     }
   ]
 }
