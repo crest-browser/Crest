@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "reopen-tabs-off-by-default",
-    "development": "mcp-helper-after-update",
+    "development": "agent-identity-check",
     "nightly": "detached-inspector-closes-with-command-w"
   }
 }
