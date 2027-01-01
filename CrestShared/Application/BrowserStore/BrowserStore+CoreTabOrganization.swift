@@ -13,35 +13,4 @@ extension BrowserStore {
                 folderID: folderID, beforeTabID: anchor, leavesSplit: false, windowID: windowID),
             from: self)
     }
-
-    /// The core has accepted each copy's identity and visible URL/title. The
-    /// page owner now prepares its engine state before pages mount, from each
-    /// source as it was before the intent.
-    func prepareAcceptedCopies(_ copies: [TabCopied], from sources: BrowserTabCopySources) {
-        for pair in copies {
-            guard let source = sources.tabs[pair.sourceTabID] else { continue }
-            tabCopying?.prepareTabCopy(from: source, copyID: pair.copyTabID, in: sources.space)
-        }
-    }
-
-    /// Runs an intent the window issued in a Space that copies tabs, and
-    /// prepares the pages of the copies it made from their sources as they
-    /// were. Answers the copies, or nil when the core refused it.
-    @discardableResult
-    func sendCopying(_ intent: some Intent, in spaceID: UUID) -> [TabCopied]? {
-        guard let space = spaceModel(spaceID) else { return nil }
-        return try? commitCopying(intent, in: space)
-    }
-
-    /// Runs an intent as `sendCopying` does in `space`, and answers the copies
-    /// or throws the rule that refused it.
-    @discardableResult
-    func commitCopying(_ intent: some Intent, in space: SpaceModel) throws(Rejection) -> [TabCopied] {
-        let sources = BrowserTabCopySources(space)
-        let copies = try family.commit(intent, from: self).compactMap(\.tabCopied).filter {
-            $0.workspaceID == family.workspaceID
-        }
-        prepareAcceptedCopies(copies, from: sources)
-        return copies
-    }
 }

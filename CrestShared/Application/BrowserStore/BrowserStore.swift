@@ -30,7 +30,6 @@ final class BrowserStore {
     @ObservationIgnored let passwords: BrowserPasswords
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
-    @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
     /// Whether a performer does what the core asks of this window, as every
     /// window a person browses in has one. A preview's store has none, so its
     /// menus do what they can themselves.

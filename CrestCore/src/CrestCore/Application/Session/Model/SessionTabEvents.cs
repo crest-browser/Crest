@@ -2,10 +2,10 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-internal sealed record SessionTabCopy(Guid Source, Guid Copy) {
+internal sealed record SessionTabCopy(Guid Source, Guid Copy, TabCopyPage? Page = null) {
     #region Actions - Publishing
 
-    public TabCopied Copied(Guid workspaceId) => new(workspaceId, Source, Copy);
+    public TabCopied Copied(Guid workspaceId) => new(workspaceId, Source, Copy, Page);
 
     #endregion
 }

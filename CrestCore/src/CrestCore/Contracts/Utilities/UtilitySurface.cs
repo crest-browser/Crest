@@ -20,7 +20,7 @@ public sealed class UtilitySurface {
         noResultsFormat: "No archived tabs in this Space match “%@”.",
         filterLabel: "Filter Archive",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Reason],
-        collect: (context, text, entries) => entries.AddRange(UtilityEntry.FromArchive(context.Space, text)),
+        collect: (context, text, entries) => entries.AddRange(UtilityEntry.FromArchive(context.Space, text, context.ArchiveLimit)),
         websites: context => UtilityEntry.ArchivedPages(context.Space).Select(entry => UtilityEntry.HostOf(entry.Tab.Url)));
 
     public static readonly UtilitySurface History = new(

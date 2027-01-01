@@ -1,15 +1,15 @@
 namespace CrestCore.Contracts;
 
 /// The Library stacks unseen finished files above the latest other arrivals.
-/// The badge counts the unseen records left outside that stack.
+/// CountsByStackSize gives the badge for each possible number of files
+/// still on disk and visible to this window, starting with none.
 public sealed record DownloadBadgeState(
     int TotalCount,
     int NewCount,
-    int DisplayedCount,
+    IReadOnlyList<int> CountsByStackSize,
     Guid? NewestUnacknowledgedId,
     IReadOnlyList<Guid> StackedIds,
     IReadOnlyList<Guid> ListedIds,
-    int LibraryBadgeCount,
     bool IsTransferring,
     bool HasLive,
     bool NeedsAttention,
@@ -35,71 +35,91 @@ public sealed record DownloadBadgeState(
 
     /// Ledger IDs are unique. Arrival order and creation time may differ
     /// when the engine restores earlier downloads.
-    internal static DownloadBadgeState Of(IEnumerable<DownloadState> downloads) {
+    internal static DownloadBadgeState Of(IEnumerable<DownloadState> downloads, IReadOnlySet<Guid>? unseen) {
         List<DownloadState> stack = [with(capacity: MaximumStackedCount)];
         List<DownloadState> latest = [with(capacity: MaximumListedCount)];
-        int totalCount = 0, newCount = 0;
-        bool isTransferring = false, hasLive = false, needsAttention = false;
+        int totalCount = 0, newCount = unseen?.Count ?? 0;
+        DownloadTotals totals = default;
+        bool needsAttention = false;
         Guid? newest = null;
         foreach (var item in downloads) {
             totalCount++;
-            isTransferring |= item.Phase.IsTransferring;
-            hasLive |= item.Phase.IsLive;
+            totals.Include(item);
             needsAttention |= item.Phase.NeedsAttention;
             Include(latest, item, MaximumListedCount);
-            if (item.IsAcknowledged) continue;
-            newCount++;
-            newest ??= item.Id;
-            if (item.Phase.IsComplete && item.Destination is not null) Include(stack, item, MaximumStackedCount);
+            if (unseen is null) continue;
+            if (newest is null && unseen.Contains(item.Id)) newest = item.Id;
+            if (item.Destination is not null && item.Phase.IsComplete) Include(stack, item, MaximumStackedCount, unseen);
         }
 
         List<Guid> stacked = [.. stack.Select(item => item.Id)];
+        int[] counts = new int[stacked.Count + 1];
+        for (int shown = 0; shown < counts.Length; shown++) counts[shown] = Math.Min(newCount - shown, MaximumDisplayedCount);
         List<Guid> listed = [with(capacity: MaximumListedCount), .. stacked];
         foreach (var item in latest) {
             if (listed.Count >= MaximumListedCount) break;
             if (!stacked.Contains(item.Id)) listed.Add(item.Id);
         }
-        string fanSymbol = needsAttention ? AttentionSymbol : hasLive ? LiveSymbol : IdleSymbol;
-        IReadOnlyList<UtilityText> unseen = newCount > 0
+        string fanSymbol = needsAttention ? AttentionSymbol : totals.LiveCount > 0 ? LiveSymbol : IdleSymbol;
+        IReadOnlyList<UtilityText> labels = newCount > 0
             ? [new UtilityCountText(UtilityLabel.NewDownloadsCount, newCount)]
             : [];
 
         return new(
             totalCount,
             newCount,
-            Math.Min(newCount, MaximumDisplayedCount),
+            counts,
             newest,
             stacked,
             listed,
-            Math.Min(newCount - stacked.Count, MaximumDisplayedCount),
-            isTransferring,
-            hasLive,
+            totals.IsTransferring,
+            totals.LiveCount > 0,
             needsAttention,
-            isTransferring ? AggregateProgress(downloads) : null,
+            totals.Progress,
             UsesDangerTint: needsAttention,
             fanSymbol,
             new UtilityCountText(UtilityLabel.DownloadsCount, totalCount),
-            UnseenAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma, unseen));
+            UnseenAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma, labels));
     }
 
-    private static void Include(List<DownloadState> newest, DownloadState item, int limit) {
+    private static void Include(List<DownloadState> newest, DownloadState item, int limit, IReadOnlySet<Guid>? unseen = null) {
         int position = newest.Count;
         while (position > 0 && newest[position - 1].CreatedAt < item.CreatedAt) position--;
-        if (position == limit) return;
+        if (position == limit || unseen?.Contains(item.Id) is false) return;
         if (newest.Count == limit) newest.RemoveAt(limit - 1);
         newest.Insert(position, item);
     }
 
-    internal static double? AggregateProgress(IEnumerable<DownloadState> items) {
-        double received = 0, total = 0;
-        foreach (var item in items) {
-            if (!item.Phase.IsTransferring) continue;
-            if (item.Telemetry.TotalBytes is not { } size) return null;
-            total += size;
-            received += item.Telemetry.BytesReceived;
-        }
-        return total > 0 ? Math.Round(received / total * 100.0, MidpointRounding.AwayFromZero) / 100.0 : null;
+    #endregion
+}
+
+/// The same weighted progress for one profile and for the whole app.
+internal struct DownloadTotals {
+    #region Variables
+
+    private double received;
+    private double total;
+    private bool unknown;
+
+    internal int LiveCount { get; private set; }
+    internal bool IsTransferring { get; private set; }
+    internal readonly double? Progress => unknown ? null : Fraction(received, total);
+
+    #endregion
+
+    #region Actions - Transfers
+
+    internal void Include(DownloadState item) {
+        if (item.Phase.IsLive) LiveCount++;
+        if (!item.Phase.IsTransferring) return;
+        IsTransferring = true;
+        if (item.Telemetry.TotalBytes is not { } size) unknown = true;
+        else total += size;
+        received += item.Telemetry.BytesReceived;
     }
+
+    internal static double? Fraction(double received, double total) =>
+        total > 0 ? Math.Round(received / total * 100, MidpointRounding.AwayFromZero) / 100 : null;
 
     #endregion
 }

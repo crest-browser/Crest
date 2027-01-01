@@ -2,9 +2,58 @@ using System.Globalization;
 
 namespace CrestCore.Contracts;
 
-/// A collected entry's search and filter facts. A visit needs a presentation
-/// only if it matches and is not folded into an archived tab.
-internal sealed class UtilityEntry {
+/// Keep source records in the index. Only the rows on screen need presentation.
+internal abstract class UtilityEntry {
+    #region Types
+
+    internal sealed class ArchivedPage(ArchivedTabState archive, SyncedTabRestore? restore) : UtilityEntry {
+        internal ArchivedTabState Archive => archive;
+        public override Guid Id => archive.Tab.Id;
+        public override DateTimeOffset Date => Latest is { } visit && visit.LastVisitedAt > archive.ArchivedAt
+            ? visit.LastVisitedAt : archive.ArchivedAt;
+        public override string? Address => archive.Tab.Url;
+        protected override string Title => archive.Tab.DisplayTitle;
+        public override ArchiveFilterGroup? ArchiveFilterGroup => archive.Reason.FilterGroup;
+        public override UtilityListRow Row => row ??= ArchiveRow(archive, restore, Date, Latest);
+
+        private ArchiveUtilityRow? row;
+        private List<LibraryRecord>? visits;
+        internal HistoryEntryState? Latest { get; private set; }
+        internal IReadOnlyList<LibraryRecord> Visits => visits ?? (Latest is { } visit ? [Record(visit)] : []);
+
+        /// Keep the common single visit without allocating a collection.
+        internal void IncludeVisit(HistoryEntryState visit) {
+            if (Latest is { } previous) {
+                (visits ??= [Record(previous)]).Add(Record(visit));
+                if (previous.LastVisitedAt >= visit.LastVisitedAt) return;
+            }
+            Latest = visit;
+        }
+
+        private static LibraryRecord Record(HistoryEntryState visit) => new(visit.Id, visit.LastVisitedAt);
+    }
+
+    private sealed class Visit(HistoryEntryState visit) : UtilityEntry {
+        public override Guid Id => visit.Id;
+        public override DateTimeOffset Date => visit.LastVisitedAt;
+        public override string Address => visit.Url;
+        protected override string Title => visit.Title;
+        public override HistoryEntryState History => visit;
+        public override UtilityListRow Row => HistoryRow(visit);
+    }
+
+    private sealed class File(DownloadState download) : UtilityEntry {
+        public override Guid Id => download.Id;
+        public override DateTimeOffset Date => download.CreatedAt;
+        protected override string Title => download.Filename;
+        protected override string? Host => download.SourceHost;
+        public override DownloadPhase DownloadPhase => download.Phase;
+        public override UtilityListRow Row => row ??= new DownloadUtilityRow(Id, Date, download.Phase == DownloadPhase.Downloading);
+        private DownloadUtilityRow? row;
+    }
+
+    #endregion
+
     #region Static Variables
 
     private const CompareOptions SearchOptions =
@@ -14,35 +63,15 @@ internal sealed class UtilityEntry {
 
     #region Variables
 
-    private UtilityListRow? row;
-
-    public UtilityListRow Row => row ?? HistoryRow(History!);
-    public Guid Id => History?.Id ?? Row.Id;
-    public HistoryEntryState? History { get; }
-    private string? Host { get; }
-    public string? Address => DownloadPhase is null ? secondarySearchText : null;
-    public DateTimeOffset Date => History?.LastVisitedAt ?? Row.Date;
-    public ArchiveFilterGroup? ArchiveFilterGroup { get; }
-    public DownloadPhase? DownloadPhase { get; }
-
-    private readonly string primarySearchText;
-    private readonly string? secondarySearchText;
-
-    #endregion
-
-    #region Constructors
-
-    private UtilityEntry(UtilityListRow? row, string primarySearchText, string? secondarySearchText,
-        ArchiveFilterGroup? archiveFilterGroup = null, DownloadPhase? downloadPhase = null,
-        HistoryEntryState? history = null, string? host = null) {
-        this.row = row;
-        History = history;
-        Host = host;
-        this.primarySearchText = primarySearchText;
-        this.secondarySearchText = secondarySearchText;
-        ArchiveFilterGroup = archiveFilterGroup;
-        DownloadPhase = downloadPhase;
-    }
+    public abstract Guid Id { get; }
+    public abstract DateTimeOffset Date { get; }
+    public abstract UtilityListRow Row { get; }
+    protected abstract string Title { get; }
+    protected virtual string? Host => HostOf(Address);
+    public virtual string? Address => null;
+    public virtual HistoryEntryState? History => null;
+    public virtual ArchiveFilterGroup? ArchiveFilterGroup => null;
+    public virtual DownloadPhase? DownloadPhase => null;
 
     #endregion
 
@@ -51,33 +80,28 @@ internal sealed class UtilityEntry {
     internal static IEnumerable<ArchivedTabState> ArchivedPages(SpaceState space) =>
         space.ArchivedTabs.Where(entry => entry.Tab.Surface != TabSurface.StartPage);
 
-    public static IEnumerable<UtilityEntry> FromArchive(SpaceState space, string text = "") {
+    public static IEnumerable<UtilityEntry> FromArchive(SpaceState space, string text = "", int? limit = null) {
         var counts = SyncedTabRestore.Counts(space);
-        foreach (var entry in ArchivedPages(space)) {
-            var host = HostOf(entry.Tab.Url);
-            if (Matches(text, entry.Tab.DisplayTitle, entry.Tab.Url, host))
-                yield return FromArchive(entry, SyncedTabRestore.Of(entry, counts), host);
+        var pages = ArchivedPages(space);
+        if (limit is { } size && space.ArchivedTabs.Count > size)
+            pages = pages.OrderByDescending(static entry => entry.ArchivedAt).Take(size);
+        foreach (var entry in pages) {
+            if (text.Length == 0 || Matches(text, entry.Tab.DisplayTitle, entry.Tab.Url, HostOf(entry.Tab.Url)))
+                yield return new ArchivedPage(entry, SyncedTabRestore.Of(entry, counts));
         }
     }
 
-    private static UtilityEntry FromArchive(ArchivedTabState archived, SyncedTabRestore? restoreGroup, string? host) {
-        UtilityText reasonText = new UtilityArchiveReasonText(archived.Reason);
-        UtilityText subtitle = host is not null
-            ? new UtilityJoinedText(TextJoinStyle.MiddleDot, [reasonText, new UtilityLiteralText(host)])
-            : reasonText;
-        var row = new ArchiveUtilityRow(
-            archived.Tab.Id,
-            archived.ArchivedAt,
-            archived.Tab.DisplayTitle,
-            subtitle,
-            archived.Reason.Symbol,
-            archived.Reason.Tone,
-            new UtilityFormattedText(UtilityLabel.RestoreTab, ArchiveTitle(archived.Tab)),
-            "arrow.uturn.backward",
-            archived,
-            restoreGroup,
-            TileSubtitleOf(reasonText, archived.ArchivedAt));
-        return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup, host: host);
+    private static ArchiveUtilityRow ArchiveRow(ArchivedTabState archived, SyncedTabRestore? restore, DateTimeOffset date,
+        HistoryEntryState? visit) {
+        var reason = new UtilityArchiveReasonText(archived.Reason);
+        UtilityText? detail = visit is not null
+            ? HistorySubtitle(visit, new UtilityLiteralText(HostOf(visit.Url) ?? visit.Url))
+            : HostOf(archived.Tab.Url) is { } host ? new UtilityLiteralText(host) : null;
+        return new(archived.Tab.Id, date, archived.Tab.DisplayTitle,
+            detail is null ? reason : new UtilityJoinedText(TextJoinStyle.MiddleDot, [reason, detail]),
+            archived.Reason.Symbol, archived.Reason.Tone,
+            new UtilityFormattedText(visit is null ? UtilityLabel.RestoreTab : UtilityLabel.RestoreTabInHistory, ArchiveTitle(archived.Tab)),
+            "arrow.uturn.backward", archived, restore, TileSubtitleOf(reason, date), HasHistory: visit is not null);
     }
 
     private static UtilityText ArchiveTitle(TabState tab) =>
@@ -94,7 +118,7 @@ internal sealed class UtilityEntry {
             var visit = history[i];
             if (text.Length > 0 && !ContainsFolded(visit.Title, text) && !ContainsFolded(visit.Url, text)
                 && !ContainsFolded(HistoryHost(visit), text)) continue;
-            entries.Add(new(null, visit.Title, visit.Url, history: visit));
+            entries.Add(new Visit(visit));
         }
     }
 
@@ -115,11 +139,13 @@ internal sealed class UtilityEntry {
     }
 
     internal static void CollectDownloads(UtilityListContext context, string text, List<UtilityEntry> entries) {
-        foreach (var download in context.Downloads) {
-            var status = DownloadRowPresentation.SearchedStatusOf(download);
-            if (!Matches(text, download.Filename, status, download.SourceHost)) continue;
-            var row = new DownloadUtilityRow(download.Id, download.CreatedAt, download.Phase == DownloadPhase.Downloading);
-            entries.Add(new(row, download.Filename, status, downloadPhase: download.Phase, host: download.SourceHost));
+        var downloads = context.Downloads;
+        if (text.Length == 0) entries.EnsureCapacity(entries.Count + downloads.Count);
+        for (int i = 0; i < downloads.Count; i++) {
+            var download = downloads[i];
+            if (text.Length > 0 && !Matches(text, download.Filename, DownloadRowPresentation.SearchedStatusOf(download), download.SourceHost))
+                continue;
+            entries.Add(new File(download));
         }
     }
 
@@ -139,36 +165,12 @@ internal sealed class UtilityEntry {
         ? HistoryHost(visit) is { IsEmpty: false } host && host.Equals(value, StringComparison.OrdinalIgnoreCase)
         : string.Equals(Host, value, StringComparison.OrdinalIgnoreCase);
 
-    public bool TitleContains(string value) => ContainsFolded(primarySearchText, value);
+    public bool TitleContains(string value) => ContainsFolded(Title, value);
 
     public bool AddressContains(string value) => ContainsFolded(Address, value);
 
     public bool ExtensionMatches(string value) => DownloadPhase is not null
-        && string.Equals(Path.GetExtension(primarySearchText).TrimStart('.'), value.TrimStart('.'), StringComparison.OrdinalIgnoreCase);
-
-    /// A visit record joins the most recent matching archived tab. Its row
-    /// keeps the record of every visit that joined it, which its menu removes,
-    /// and shows the latest.
-    public void IncludeVisit(HistoryEntryState visit) {
-        if (row is not ArchiveUtilityRow archived) return;
-        // Only this query builds the collection. The finished row exposes
-        // the visits after grouping, so each append need not copy the prefix.
-        var visits = archived.Visits as List<LibraryRecord> ?? [];
-        visits.Add(new(visit.Id, visit.LastVisitedAt));
-        if (archived.History?.LastVisitedAt >= visit.LastVisitedAt) return;
-        var latest = visit.LastVisitedAt > archived.Date ? visit.LastVisitedAt : archived.Date;
-        var reason = new UtilityArchiveReasonText(archived.ArchivedTab.Reason);
-        var host = new UtilityLiteralText(HostOf(visit.Url) ?? visit.Url);
-        row = archived with {
-            Visits = visits,
-            HasHistory = true,
-            History = visit,
-            Date = latest,
-            Subtitle = new UtilityJoinedText(TextJoinStyle.MiddleDot, [reason, HistorySubtitle(visit, host)]),
-            AccessibilityLabel = new UtilityFormattedText(UtilityLabel.RestoreTabInHistory, ArchiveTitle(archived.ArchivedTab.Tab)),
-            TileSubtitle = TileSubtitleOf(reason, latest)
-        };
-    }
+        && string.Equals(Path.GetExtension(Title).TrimStart('.'), value.TrimStart('.'), StringComparison.OrdinalIgnoreCase);
 
     internal static bool ContainsFolded(string? text, string query) =>
         ContainsFolded(text.AsSpan(), query);

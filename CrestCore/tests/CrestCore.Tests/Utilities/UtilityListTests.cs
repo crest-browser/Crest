@@ -39,6 +39,9 @@ public sealed class UtilityListTests {
         }
         CheckPages(first, restoring: false);
         var same = next with { Page = null };
+        var preview = Sections(app.Query(same with { Visit = null }));
+        Assert.Equal(first.Sections.Single().Rows.Select(row => row.Id), preview.Sections.Single().Rows.Select(row => row.Id));
+        Assert.Null(preview.Next);
         Assert.Equal(first.Next, Sections(app.Query(same)).Next);
         var refresh = Sections(app.Query(same with { Now = Now.AddSeconds(1) }));
         Assert.True(first.FitsPreview);
@@ -148,6 +151,7 @@ public sealed class UtilityListTests {
         var canceled = app.Send(new CancelDownload(ownedId, "Canceled."));
         Assert.True(Assert.Single(canceled.OfType<DownloadUpdated>()).RefreshesLibrary);
         app.Send(new RemoveDownload(ownedId));
+        Assert.Equal(0, app.Query(new DownloadBadge(space.ProfileId)).NewCount);
 
         var afterRemoval = app.Query(new UtilityList(opened.WorkspaceId, space.Id, UtilitySurface.Downloads,
             Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0, Visit: null));
@@ -454,12 +458,17 @@ public sealed class UtilityListTests {
         var opened = app.Send(new OpenWorkspace(WorkspaceKind.Practice, null)).OfType<WorkspaceOpened>().Single();
         var profileId = opened.Session.Spaces[0].ProfileId;
         app.Send(new BeginDownload(Guid.NewGuid(), profileId, "Seen.pdf", Now, IsAcknowledged: true));
-        app.Send(new BeginDownload(Guid.NewGuid(), profileId, "Unseen.pdf", Now, IsAcknowledged: false));
-        app.Send(new BeginDownload(Guid.NewGuid(), Guid.NewGuid(), "Foreign.pdf", Now, IsAcknowledged: false));
+        var finished = Guid.NewGuid();
+        app.Send(new BeginDownload(finished, profileId, "Unseen.pdf", Now, IsAcknowledged: false));
+        app.Send(new SetDownloadDestination(finished, Path.Combine(Path.GetTempPath(), "Unseen.pdf"), "Unseen.pdf"));
+        app.Send(new FinishDownload(finished, 1));
+        var other = Guid.NewGuid();
+        app.Send(new BeginDownload(Guid.NewGuid(), other, "Foreign.pdf", Now, IsAcknowledged: false));
 
         var badge = app.Query(new DownloadBadge(profileId));
 
         Assert.Equal((2, 1), (badge.TotalCount, badge.NewCount));
+        Assert.Equal([1, 0], badge.CountsByStackSize);
 
         var space = opened.Session.Spaces[0].Id;
         var visit = Present(app, opened.WorkspaceId, space, UtilitySurface.Downloads, "", []);
@@ -469,8 +478,14 @@ public sealed class UtilityListTests {
         Assert.Empty(app.Send(new AcknowledgeDownloads(history)));
         var current = app.Send(new ShowWindowLibrary(visit.WindowId, space, profileId, UtilitySurface.Library))
             .OfType<LibraryDraftChanged>().Single().Draft.Visit;
-        var row = Assert.Single(app.Send(new AcknowledgeDownloads(current)).OfType<DownloadUpdated>());
-        Assert.Equal((1, profileId, true, false), (row.Position, row.Row.Download.ProfileId, row.Row.Download.IsAcknowledged, row.RefreshesLibrary));
+        var single = Guid.NewGuid();
+        app.Send(new BeginDownload(single, profileId, "Single.pdf", Now, IsAcknowledged: false));
+        Assert.Equal(new DownloadsAcknowledged(profileId), Assert.Single(app.Send(new AcknowledgeDownload(single))));
+        Assert.Equal(1, app.Query(new DownloadBadge(profileId)).NewCount);
+        app.Send(new BeginDownload(Guid.NewGuid(), profileId, "Another.pdf", Now, IsAcknowledged: false));
+        Assert.Equal(new DownloadsAcknowledged(profileId), Assert.Single(app.Send(new AcknowledgeDownloads(current))));
+        Assert.Empty(app.Send(new AcknowledgeDownloads(current)));
+        Assert.Equal(1, app.Query(new DownloadBadge(other)).NewCount);
         Assert.Equal(0, app.Query(new DownloadBadge(profileId)).NewCount);
     }
 

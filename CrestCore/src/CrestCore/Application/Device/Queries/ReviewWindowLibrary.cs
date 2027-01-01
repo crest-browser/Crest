@@ -17,8 +17,8 @@ public sealed record ReviewWindowLibrary(LibraryVisit Visit) : Query<LibraryConf
             foreach (var entry in pages.Entries) {
                 if (entry.History is { } visit) history.Add(new(visit.Id, visit.LastVisitedAt));
                 if (entry.DownloadPhase is { IsLive: false }) files.Add(new(entry.Id, entry.Date));
-                if (entry.ArchiveFilterGroup is not null && entry.Row is ArchiveUtilityRow row) {
-                    archive.Add(new(row.Id, row.ArchivedTab.ArchivedAt));
+                if (entry is UtilityEntry.ArchivedPage row) {
+                    archive.Add(new(row.Id, row.Archive.ArchivedAt));
                     history.AddRange(row.Visits);
                 }
             }

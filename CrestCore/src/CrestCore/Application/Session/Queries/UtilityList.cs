@@ -107,7 +107,7 @@ public sealed record UtilityList(
         IReadOnlyList<LibraryChip> chips, int depth, out Pages? index) {
         index = null;
         var matched = new List<UtilityEntry>();
-        Surface.Collect(context, trimmed, matched);
+        Surface.Collect(Visit is null ? context.Preview(Surface, PageSize) : context, trimmed, matched);
         // Time can change membership only for entries matching the text.
         // Compute expiry before dropping rows outside the selected dates.
         var refreshesAt = RefreshMoment(matched, calendar, chips);
@@ -124,12 +124,12 @@ public sealed record UtilityList(
         }
 
         int count = 0;
-        Dictionary<string, UtilityEntry> byAddress = [with(StringComparer.Ordinal)];
+        Dictionary<string, UtilityEntry.ArchivedPage> byAddress = [with(StringComparer.Ordinal)];
         foreach (var entry in matched) {
             if (entry.DownloadPhase is not { IsLive: true }) count++;
-            if (entry.ArchiveFilterGroup is null) continue;
-            if (Surface.GathersLists && entry.Address is { } url && new WebAddress(url).Normalized is { } address
-                && (!byAddress.TryGetValue(address, out var existing) || existing.Date < entry.Date)) byAddress[address] = entry;
+            if (Surface.GathersLists && entry is UtilityEntry.ArchivedPage { Address: { } url } page
+                && new WebAddress(url).Normalized is { } address &&
+                (!byAddress.TryGetValue(address, out var existing) || existing.Date < page.Date)) byAddress[address] = page;
         }
         // Filter first. A matching archive cannot hide an unrelated visit or
         // admit a nonmatching visit into the deletion preview. Every matching

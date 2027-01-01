@@ -248,8 +248,6 @@ final class BrowserMacApplication {
             },
             transientBrowsing: privateTransientBrowsing
         )
-        browser.tabCopying = pages
-        privateBrowser.tabCopying = privatePages
         let windowLayouts = BrowserWindowLayouts(defaults: sidebarDefaults)
         // The device store keeps whether setup was completed here, carried
         // once from what an older release kept in its defaults.

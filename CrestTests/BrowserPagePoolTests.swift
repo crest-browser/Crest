@@ -270,6 +270,31 @@ final class BrowserPagePoolTests: XCTestCase {
 
     // MARK: - Archived tab state
 
+    func testDuplicateFromTabMenuKeepsTheSourcePagesBackList() async throws {
+        let tab = TabState.Seed(title: "Original", url: nil, placement: .current)
+        let space = makeSpace(tabs: [tab], selectedTabID: tab.id)
+        let browser = hosting(space)
+        let pool = BrowserPagePool(browser: browser)
+        defer { pool.reconcile(validTabIDs: []) }
+        present(pool, tab: tab.id, in: space.id)
+        let source = try XCTUnwrap(pool.activePage)
+        let first = try XCTUnwrap(URL(string: "https://state.crest.test/one"))
+        let second = try XCTUnwrap(URL(string: "https://state.crest.test/two"))
+        try await load(first, in: source)
+        try await load(second, in: source)
+
+        let assignment = BrowserSpaceRuntimeAssignment(space: try XCTUnwrap(browser.spaceModel(space.id)))
+        let choice = TabMenuChoice(
+            workspaceID: browser.family.workspaceID, spaceID: space.id, tabID: tab.id, action: .duplicate,
+            isNativeResident: false, profileID: assignment.profileID)
+        browser.choose(.tabMenuChoice(choice), matching: assignment)
+        pool.select()
+        let copy = try XCTUnwrap(pool.activePage)
+        XCTAssertFalse(copy === source)
+        XCTAssertEqual(copy.webView.url, second)
+        XCTAssertEqual(copy.webView.backForwardList.backList.map(\.url), [first])
+    }
+
     func testAFreshPoolOnTheSameArchiveRestoresWhatTheOldPoolLeft() async throws {
         let archive = try makeTabStateArchive()
         let url = try XCTUnwrap(URL(string: "https://state.crest.test/one"))

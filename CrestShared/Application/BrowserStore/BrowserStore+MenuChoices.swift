@@ -15,15 +15,13 @@ extension BrowserStore {
         _ choice: MenuChoice, matching assignment: BrowserSpaceRuntimeAssignment,
         direction: InterfaceLayoutDirection = .leftToRight, surface: SidebarMenuSurface? = nil
     ) -> [MenuReply] {
-        guard let space = spaceModel(matching: assignment) else { return [] }
+        guard spaceModel(matching: assignment) != nil else { return [] }
         let context = CommandContext(
             windowID: windowID, pageID: nil, layoutDirection: direction, pageFacts: nil,
             selectionRevision: tabMultiSelection.interactionRevision,
             folderTitles: NewFolderTitles(folder: Self.newFolderTitle, group: Self.newGroupTitle),
             fromKeys: false)
-        let subSpaces = spaceModels.filter(isSubSpace).count
-        let changes = run(ChooseMenuEntry(choice: choice, context: context, surface: surface), in: space)
-        if spaceModels.filter(isSubSpace).count > subSpaces { BrowserSpaceGroupUpdateNotice.showIfDue() }
+        let changes = run(ChooseMenuEntry(choice: choice, context: context, surface: surface))
         // A preview has no window performer to copy its prepared links.
         if !hasActionPerformer {
             for case .copyLinkURLs(let links) in changes.compactMap({ $0.platformActionRequested?.action }) {
@@ -32,6 +30,11 @@ extension BrowserStore {
         }
         return changes.compactMap { change in
             guard let answer = change.menuReplied, answer.windowID == windowID else { return nil }
+            if case .beginSpaceRename(let made) = answer.reply, made.opensAppearance,
+                let space = spaceModel(made.spaceID), isSubSpace(space)
+            {
+                BrowserSpaceGroupUpdateNotice.showIfDue()
+            }
             return answer.reply
         }
     }
@@ -44,7 +47,7 @@ extension BrowserStore {
         choose(.savedAddressChoice(choice), matching: assignment)
     }
 
-    /// A choice that names its own source and needs no tab snapshot or sidebar selection.
+    /// A choice that names its own source and needs no sidebar selection.
     func chooseInWindow(_ choice: MenuChoice) {
         choose(choice, in: CommandContext(windowID: windowID, layoutDirection: .leftToRight, fromKeys: false))
     }
@@ -52,7 +55,7 @@ extension BrowserStore {
     /// Runs the menu bar's row `choice` where `context` says: in this window,
     /// or where no browser window has the keyboard.
     func choose(_ choice: MenuChoice, in context: CommandContext) {
-        _ = run(ChooseMenuEntry(choice: choice, context: context, surface: nil), in: nil)
+        _ = run(ChooseMenuEntry(choice: choice, context: context, surface: nil))
     }
 
     /// Runs `command` in this window through the core, behind what `inFront`
@@ -77,27 +80,19 @@ extension BrowserStore {
     @discardableResult
     func perform(_ command: BrowserCommand, in context: CommandContext) -> [PlatformAction] {
         guard context.windowID == windowID else {
-            return run(PerformCommand(command: command, context: context), in: nil)
+            return run(PerformCommand(command: command, context: context))
                 .compactMap { $0.platformActionRequested?.action }
         }
         let shown = window
         let origin = selectedSpaceID
-        let actions = run(PerformCommand(command: command, context: context), in: command.copiesTabs ? shownSpace : nil)
+        let actions = run(PerformCommand(command: command, context: context))
         if window != shown { showsAnew() }
         if selectedSpaceID != origin { followSpaceMove(from: origin, direction: command.spaceDirection) }
         return actions.compactMap { $0.platformActionRequested?.action }
     }
 
-    /// Runs `intent`, a row or a command chosen in `space`, and prepares the
-    /// pages of the copies it made there.
-    private func run(_ intent: some Intent, in space: SpaceModel?) -> [Change] {
-        let sources = space.map { BrowserTabCopySources($0) }
-        guard let changes = family.perform(intent, from: self)?.changes else { return [] }
-        if let sources {
-            prepareAcceptedCopies(
-                changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }, from: sources)
-        }
-        return changes
+    private func run(_ intent: some Intent) -> [Change] {
+        family.perform(intent, from: self)?.changes ?? []
     }
 
     /// Runs `action` of the selection's menu on `request`, as its key does.

@@ -104,7 +104,6 @@ final class MobileBrowserWindowSceneModel {
             mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
             tabPictureArchive: tabPictureArchive, transientBrowsing: transientBrowsing,
             windowAnchor: windowAnchor)
-        browser.tabCopying = pages
         self.browser = browser
         self.navigation = navigation
         self.pages = pages
@@ -275,7 +274,6 @@ final class MobileBrowserWindowSceneModel {
             windowAnchor: windowAnchor
         )
 
-        privateBrowser.tabCopying = privatePages
         return PrivateBrowsingRuntime(
             browser: privateBrowser, pages: privatePages, navigation: privateNavigation,
             transientBrowsing: privateTransientBrowsing)

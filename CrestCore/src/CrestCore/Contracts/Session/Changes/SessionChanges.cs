@@ -51,8 +51,12 @@ public sealed record SharedPinsChanged(Guid WorkspaceId, Guid SpaceId, SharedPin
 #region Tabs
 
 /// A command made <see cref="CopyTabId"/> as a copy of <see cref="SourceTabId"/>,
-/// so the copy shows the image the platform keeps for its source.
-public sealed record TabCopied(Guid WorkspaceId, Guid SourceTabId, Guid CopyTabId) : Change;
+/// so the copy shows its source's image. Imports and repairs copy only the image.
+public sealed record TabCopied(Guid WorkspaceId, Guid SourceTabId, Guid CopyTabId, TabCopyPage? Page = null) : Change;
+
+/// The issuing window can also copy native history and interaction state.
+/// Check archived state against the original address, before a live page overrides it.
+public sealed record TabCopyPage(Guid WindowId, Guid SpaceId, Guid ProfileId, string? Url);
 
 /// The core decided which image a tab shows. When <see cref="Adopts"/> it
 /// wears the image <see cref="PageId"/> reported, or with no page the one the

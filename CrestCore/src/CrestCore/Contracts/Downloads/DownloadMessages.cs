@@ -39,7 +39,10 @@ public sealed record DownloadUpdated(DownloadRowPresentation Row, int Position, 
 /// other phase.
 public sealed record DownloadState(Guid Id, Guid ProfileId, DateTimeOffset CreatedAt, string Filename, string? Destination,
     double Progress, DownloadTelemetry Telemetry, DownloadPhase Phase, DownloadFailure? Failure, string? Message,
-    DownloadRiskAssessment? Risk, bool IsAcknowledged, bool CanPause = false, bool CanResume = false, string? SourceHost = null);
+    DownloadRiskAssessment? Risk, bool CanPause = false, bool CanResume = false, string? SourceHost = null);
+
+/// Only the badge and Site Controls count unseen files. No download row changed.
+public sealed record DownloadsAcknowledged(Guid ProfileId) : Change;
 
 /// Download records that were cleared, expired or removed with their profile.
 public sealed record DownloadsRemoved(IReadOnlyList<Guid> DownloadIds, IReadOnlyList<Guid> ProfileIds) : Change;

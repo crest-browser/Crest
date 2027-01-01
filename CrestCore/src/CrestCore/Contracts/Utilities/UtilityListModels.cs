@@ -41,11 +41,7 @@ public sealed record ArchiveUtilityRow(
     ArchivedTabState ArchivedTab,
     SyncedTabRestore? RestoreGroup,
     UtilityText TileSubtitle,
-    bool HasHistory = false) : UtilityListRow(Id, Date) {
-    // Paired records stay with the window's index until Clear or a row menu needs them.
-    internal HistoryEntryState? History { get; init; }
-    internal IReadOnlyList<LibraryRecord> Visits { get; init; } = [];
-}
+    bool HasHistory = false) : UtilityListRow(Id, Date);
 
 /// A visit in the History list or the Library, which opens its page in a new
 /// tab: its title, and its host with how often it was visited. As a Library

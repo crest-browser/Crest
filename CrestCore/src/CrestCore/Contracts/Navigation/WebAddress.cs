@@ -61,7 +61,9 @@ public readonly record struct WebAddress(string Spelling) {
     /// The address history keeps for the page: an http or https address
     /// without its fragment, or null for one history does not keep.
     public string? Normalized => Uri.TryCreate(Spelling, UriKind.Absolute, out var value)
-        && WebScheme.Named(value.Scheme) is not null ? Spelling.Split('#', 2)[0] : null;
+        && WebScheme.Named(value.Scheme) is not null ? WithoutFragment() : null;
+
+    private string WithoutFragment() => Spelling.IndexOf('#') is >= 0 and var fragment ? Spelling[..fragment] : Spelling;
 
     /// The host the address names, as `Uri` reads it: in lower case, but with an
     /// international name as spelled, in Unicode or in ASCII. Null when it

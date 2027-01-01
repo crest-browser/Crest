@@ -8,8 +8,7 @@ struct BrowserSidebarDropReceipt {
     let rows: Set<BrowserSidebarReorderItemID>
 }
 
-/// Hands the core its measured destination and keeps the images of the
-/// copies it made. The receipt names the new rows and which roots stay picked.
+/// The core places the lift and names the new rows and which roots stay picked.
 @MainActor
 struct BrowserSidebarDropCommit {
     // MARK: - Variables
@@ -21,13 +20,12 @@ struct BrowserSidebarDropCommit {
     @discardableResult
     func commit(_ drop: BrowserSidebarReorderDrop) -> BrowserSidebarDropReceipt? {
         let assignment = drop.item.spaceAssignment
-        guard let space = browser.spaceModel(assignment.spaceID), space.profileID == assignment.profileID
-        else { return nil }
+        guard browser.spaceModel(matching: assignment) != nil else { return nil }
         let workspaceID = browser.family.workspaceID
         let intent = PlaceSidebarLift(
-            workspaceID: workspaceID, windowID: browser.windowID, spaceID: space.id, selection: drop.plan.selection,
+            workspaceID: workspaceID, windowID: browser.windowID, spaceID: assignment.spaceID,
+            selection: drop.plan.selection,
             destination: drop.place, source: drop.plan.source, picking: browser.tabMultiSelection.isPicking)
-        let sources = BrowserTabCopySources(space)
         let changes: [Change]
         do {
             changes = try browser.family.commit(intent, from: browser)
@@ -36,11 +34,9 @@ struct BrowserSidebarDropCommit {
             browser.shakePins(refusing: error, in: browser.spaceModel(drop.destinationSpaceID))
             return nil
         }
-        browser.prepareAcceptedCopies(
-            changes.compactMap(\.tabCopied).filter { $0.workspaceID == workspaceID }, from: sources)
         guard
-            let placed = changes.compactMap(\.sidebarLiftPlaced).first(where: {
-                $0.workspaceID == workspaceID && $0.windowID == browser.windowID
+            let placed = changes.lazy.compactMap(\.sidebarLiftPlaced).first(where: {
+                $0.workspaceID == workspaceID && $0.windowID == self.browser.windowID
             })
         else { return nil }
         let selection = browser.tabMultiSelection

@@ -55,7 +55,7 @@ public sealed partial class BrowserCommand {
         });
 
     public static readonly BrowserCommand DuplicateTab = new(Kinds.DuplicateTab, name: "duplicateTab", CommandSection.Tabs,
-        title: "Duplicate Tab", symbol: "plus.square.on.square", copiesTabs: true,
+        title: "Duplicate Tab", symbol: "plus.square.on.square",
         needs: [CommandNeed.PageTab],
         agents: AgentAccess.Offered,
         perform: turn => {

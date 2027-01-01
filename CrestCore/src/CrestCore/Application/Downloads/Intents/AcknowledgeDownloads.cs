@@ -11,8 +11,8 @@ public sealed record AcknowledgeDownloads(LibraryVisit Visit) : TurnIntent {
         var app = turn.App;
         if (Visit.Current(app.Device) is not { } view || !view.Draft.Surface.ReadsDownloads ||
             MenuSpace.Shown(app, view.WorkspaceId, Visit.WindowId, view.Draft.SpaceId, view.Draft.ProfileId) is null) return;
-        foreach (var (download, position) in app.Downloads.Ledger.AcknowledgeProfile(view.Draft.ProfileId))
-            turn.Changes.Publish(app.Downloads.Published(download, position, refreshesLibrary: false));
+        if (app.Downloads.Ledger.AcknowledgeProfile(view.Draft.ProfileId))
+            turn.Changes.Publish(new DownloadsAcknowledged(view.Draft.ProfileId));
     }
 
     #endregion

@@ -5,7 +5,7 @@ import Foundation
 /// the same way lives here, over the host and the window's read model; each
 /// platform keeps only presentation and what its windowing needs.
 @MainActor
-protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeleting {
+protocol BrowserPageOwner: AnyObject, BrowserSpaceDataDeleting {
     /// The window whose read model the owner follows.
     var browser: BrowserStore { get }
     /// The pages the owner's workspace keeps.
@@ -177,6 +177,12 @@ extension BrowserPageOwner {
     /// shows, or else the last one opened. A tab opened in another Space is
     /// never revealed when that Space appears later.
     func followOpenedTabs() {
+        browser.core.follow(TabCopied.self, owner: self) { [weak self] copy in
+            guard let self, let page = copy.page, browser.isOpen(as: page.windowID),
+                copy.workspaceID == browser.window.workspaceID
+            else { return }
+            host.prepareTabCopy(copy, from: page)
+        }
         browser.core.follow(TabsOpened.self, owner: self) { [weak self] in self?.tabsOpened($0) }
     }
 
@@ -366,10 +372,6 @@ extension BrowserPageOwner {
         for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
     ) async -> (data: Data, iconAccent: TabIconAccent?)? {
         await host.pullFavicon(for: tabID, matching: assignment)
-    }
-
-    func prepareTabCopy(from source: TabState, copyID: UUID, in space: BrowserSpaceRuntimeAssignment) {
-        host.prepareTabCopy(from: source, copyID: copyID, in: space)
     }
 }
 

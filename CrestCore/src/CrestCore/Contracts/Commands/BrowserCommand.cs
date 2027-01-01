@@ -267,9 +267,6 @@ public sealed partial class BrowserCommand {
     /// every other command puts an open palette away before it runs.
     public bool ManagesPalette { get; }
 
-    /// The host keeps source page state across commands that may copy tabs.
-    public bool CopiesTabs { get; }
-
     /// Whether the command closes what stands in front of the tab before the
     /// tab itself, so a window knows all that does before it runs.
     public bool ClosesFront { get; }
@@ -338,7 +335,7 @@ public sealed partial class BrowserCommand {
         Func<DevicePlatform, bool>? supportedOn = null,
         IReadOnlyList<CommandNeed>? needs = null, Func<CommandPlace, CommandFace?>? faced = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
-        bool actsOnPage = false, bool managesPalette = false, bool copiesTabs = false, bool closesFront = false,
+        bool actsOnPage = false, bool managesPalette = false, bool closesFront = false,
         bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, CommandReach? withoutWindow = null,
         Func<DevicePlatform, CommandPageFacts?, Page?, CommandPageToggle?>? pageToggle = null,
@@ -376,7 +373,6 @@ public sealed partial class BrowserCommand {
         DefaultPreference = reservedFromPages ? ShortcutPreference.PreferCrest : whenPageUsesKeys ?? ShortcutPreference.PreferWebsite;
         ActsOnPage = actsOnPage;
         ManagesPalette = managesPalette;
-        CopiesTabs = copiesTabs;
         ClosesFront = closesFront;
         WaitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable;
         RecentTabDirection = recentTabDirection;

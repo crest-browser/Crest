@@ -1,6 +1,6 @@
 import Foundation
 
-extension TabCopied {
+extension TabCopied: FollowedChange {
     @MainActor func apply(to state: CoreState) {
         if state.workspaces[workspaceID]?.holdsOpen(tabID: copyTabID) == true {
             state.favicons.copy(sourceTabID, to: copyTabID, in: workspaceID)

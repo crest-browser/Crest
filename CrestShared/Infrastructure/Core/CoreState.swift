@@ -14,6 +14,20 @@ import Observation
 @MainActor
 @Observable
 final class CoreState {
+    // MARK: - Types
+
+    /// A badge is shared by all the controls showing one profile. Forget it
+    /// before notifying its readers, so a redraw can ask the core again.
+    @MainActor
+    @Observable
+    final class DownloadBadgeSnapshot {
+        var value: DownloadBadgeState?
+
+        init(_ value: DownloadBadgeState) {
+            self.value = value
+        }
+    }
+
     // MARK: - Variables
 
     var settingsCatalog: SettingsCatalogAnswer?
@@ -60,6 +74,7 @@ final class CoreState {
         observed(\.downloadRowsStorage, as: \.downloadRows)
     }
     @ObservationIgnored var downloadRowsStorage: [DownloadRowPresentation] = []
+    @ObservationIgnored var downloadBadges: [UUID: DownloadBadgeSnapshot] = [:]
     @ObservationIgnored var downloadPositions: [UUID: Int]?
     /// Each profile's list changes independently of transfer telemetry.
     var downloadListRevisions: [UUID: UInt64] {

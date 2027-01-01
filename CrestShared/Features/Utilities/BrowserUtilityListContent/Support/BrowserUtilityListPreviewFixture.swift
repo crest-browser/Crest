@@ -64,49 +64,24 @@ enum BrowserUtilityListPreviewFixture {
         )
     }
 
-    static let activeDownload = download(
-        id: identifier(0x52),
-        filename: "Crest.dmg",
-        progress: 0.64,
-        phase: .downloading
-    )
-
-    static let finishedDownload = download(
-        id: identifier(0x53),
-        filename: "Crest.dmg",
-        progress: 1,
-        phase: .finished
-    )
-
-    static let failedDownload = download(
-        id: identifier(0x54),
-        filename: "Crest.dmg",
-        phase: .failed,
-        message: "The connection was interrupted."
-    )
-
-    private static func download(
-        id: UUID,
-        filename: String,
-        progress: Double = 0,
-        phase: DownloadPhase,
-        message: String? = nil
-    ) -> DownloadState {
-        DownloadState(
-            id: id,
-            profileID: assignment.profileID,
-            createdAt: referenceDate,
-            filename: filename,
-            destination: URL(filePath: "/crest-preview/\(filename)").absoluteString,
-            progress: progress,
-            telemetry: DownloadTelemetry(
-                bytesReceived: 0, totalBytes: nil, bytesPerSecond: nil, estimatedTimeRemaining: nil, isPaused: false),
-            phase: phase,
-            failure: nil,
-            message: message,
-            risk: nil,
-            isAcknowledged: false, canPause: false, canResume: false, sourceHost: nil
-        )
+    @MainActor
+    static var downloadBadges: [DownloadBadgeState] {
+        let center = BrowserDownloadCenter()
+        let active = center.begin(profileID: assignment.profileID, filename: "Crest.dmg")
+        center.setDestination(.temporaryDirectory.appending(path: "Crest.dmg"), for: active)
+        center.send(
+            RecordDownloadTransfer(
+                downloadID: active,
+                telemetry: DownloadTelemetry(
+                    bytesReceived: 64, totalBytes: 100, bytesPerSecond: 12, estimatedTimeRemaining: 3, isPaused: false),
+                progress: 0.64))
+        let running = center.badge(for: assignment.profileID)
+        center.acknowledge(active)
+        let seen = center.badge(for: assignment.profileID)
+        center.send(FailDownload(downloadID: active, reason: .fileAccess, message: nil))
+        let failed = center.begin(profileID: assignment.profileID, filename: "Notes.pdf")
+        center.send(FailDownload(downloadID: failed, reason: .fileAccess, message: nil))
+        return [running, seen, center.badge(for: assignment.profileID)].compactMap { $0 }
     }
 
     private static func identifier(_ finalByte: UInt8) -> UUID {

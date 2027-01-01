@@ -454,6 +454,7 @@ final class CrestCore {
         tell(batch.take(QuitConfirmationAsked.self))
         tell(batch.take(DownloadUpdated.self))
         tell(batch.take(DownloadStarted.self))
+        tell(batch.take(TabCopied.self))
         tell(batch.take(PageUnloaded.self))
         tell(batch.take(TabPagePutAway.self))
         tell(batch.take(TabPagesUnloadRequested.self))

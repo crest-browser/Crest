@@ -137,12 +137,12 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
 
     private static SiteControlDownloads DownloadsFor(CrestApp app, Page page, SpaceState? space) {
         const int limit = 6;
-        int transferring = 0, unseen = 0;
+        int transferring = 0;
+        int unseen = app.Downloads.Ledger.Unseen(page.ProfileId)?.Count ?? 0;
         List<SiteControlDownloadReading> recent = [with(capacity: limit)];
         foreach (var item in app.Downloads.Ledger.Items) {
             if (item.ProfileId != page.ProfileId) continue;
             if (item.Phase.IsTransferring) transferring++;
-            if (!item.IsAcknowledged) unseen++;
             if (recent.Count < limit) recent.Add(new(item.Id, item.Filename, item.Phase,
                 item.Phase.IsTransferring ? (int)Math.Round(100 * item.Progress) : null));
         }

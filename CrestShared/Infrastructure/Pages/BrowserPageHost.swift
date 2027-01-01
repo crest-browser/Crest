@@ -248,12 +248,10 @@ final class BrowserPageHost {
 
     // MARK: - Actions - Tab copies
 
-    /// Gives the copy `copyID` of `source`, a tab of the Space `space` names,
-    /// the engine state its page keeps for the copy's first page, with its
-    /// back and forward history: what the source's resident page shows now,
-    /// or the state the source left.
-    func prepareTabCopy(from source: TabState, copyID: UUID, in space: BrowserSpaceRuntimeAssignment) {
-        let sourceAssignment = BrowserTabRuntimeAssignment(tabID: source.id, in: space)
+    /// A resident page can have moved on since the session recorded its address.
+    func prepareTabCopy(_ copy: TabCopied, from source: TabCopyPage) {
+        let space = BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID)
+        let sourceAssignment = BrowserTabRuntimeAssignment(tabID: copy.sourceTabID, in: space)
         let sourceURL = source.url.flatMap(URL.init(address:))
         let url: URL?
         let state: Data?
@@ -269,7 +267,7 @@ final class BrowserPageHost {
             history = kept?.history
         }
         tabState.prepareCopy(
-            state, url: url, history: history, for: BrowserTabRuntimeAssignment(tabID: copyID, in: space))
+            state, url: url, history: history, for: BrowserTabRuntimeAssignment(tabID: copy.copyTabID, in: space))
     }
 
     // MARK: - Actions - Unloading

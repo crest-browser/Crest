@@ -24,6 +24,8 @@ final class CoreReadModelTests: XCTestCase {
             )
         }
         try begin(active, in: work)
+        let center = BrowserDownloadCenter(core: core)
+        center.setDestination(.temporaryDirectory.appending(path: "Notes.txt"), for: active)
         let revision = try XCTUnwrap(state.downloadListRevisions[work])
         XCTAssertEqual(state.downloadRow(active)?.download.profileID, work)
         try begin(other, in: UUID())
@@ -37,6 +39,16 @@ final class CoreReadModelTests: XCTestCase {
                 progress: 0.5))
         XCTAssertEqual(state.downloadRow(active)?.download.progress, 0.5)
         XCTAssertEqual(state.downloadListRevisions[work], revision)
+
+        assertTold(
+            ["badge"],
+            of: [
+                "badge": { _ = center.badge(for: work) },
+                "rows": { _ = state.downloadRows },
+                "list": { _ = state.downloadListRevisions },
+            ], after: { center.acknowledge(active) })
+        XCTAssertEqual(center.badge(for: work)?.newCount, 0)
+        XCTAssertEqual(center.badge(for: work)?.progress, 0.5)
 
         _ = try core.send(CancelDownload(downloadID: other, message: "Canceled."))
         _ = try core.send(RemoveDownload(downloadID: other))

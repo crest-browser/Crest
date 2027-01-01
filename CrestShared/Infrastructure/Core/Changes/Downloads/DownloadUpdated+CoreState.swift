@@ -15,6 +15,7 @@ extension DownloadUpdated: FollowedChange {
             state.downloadPositions = nil
             state.downloadRowsStorage.insert(row, at: min(max(position, 0), state.downloadRowsStorage.count))
         }
+        state.downloadBadges.removeValue(forKey: row.download.profileID)?.value = nil
         let revises = refreshesLibrary || index == nil
         if revises { state.downloadListRevisionsStorage[row.download.profileID, default: 0] &+= 1 }
         state.withMutation(keyPath: \.downloadRows) {}

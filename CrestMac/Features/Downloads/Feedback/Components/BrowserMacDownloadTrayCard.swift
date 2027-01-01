@@ -110,7 +110,8 @@ struct BrowserMacDownloadTrayCard: View {
                     .foregroundStyle(.secondary)
                 if download.phase.isLive {
                     BrowserDownloadProgressRing(
-                        fraction: [download].notificationProgress, tint: [download].badgeTint(otherwise: accent),
+                        fraction: row.transferProgress,
+                        tint: download.phase.needsAttention ? CrestColor.danger : accent,
                         lineWidth: Self.progressLineWidth)
                 }
             }

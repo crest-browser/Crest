@@ -13,6 +13,7 @@ import {
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
     type DownloadPreferencesChanged,
+    type DownloadsAcknowledged,
     type DownloadsRemoved,
     type DownloadState,
     type DownloadUpdated,
@@ -461,7 +462,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.downloadDestinationPrompts.delete(change.promptId);
     }
 
-    /** Copy the ordered list once per batch, including a multi-file acknowledgement. */
+    public downloadsAcknowledged(_change: DownloadsAcknowledged, application: ChangeApplication): void {
+        application.updatesWindow = false;
+    }
+
+    /** Copy the ordered list once per batch. */
     public downloadUpdated(change: DownloadUpdated, application: ChangeApplication): void {
         application.updatesWindow = false;
         const updated = change.row.download;

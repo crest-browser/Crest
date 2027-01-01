@@ -12,10 +12,10 @@ public sealed record LibraryRowMenu(LibraryVisit Visit, Guid RowId, bool IsArchi
     internal override MenuAnswer Answer(CrestApp app) {
         if (new LibraryPageChoice(Visit, RowId, IsArchive).Current(app) is not { } page) return new([]);
         var (scope, draft, entry) = page;
-        var paired = IsArchive ? (ArchiveUtilityRow)entry.Row : null;
+        var paired = entry as UtilityEntry.ArchivedPage;
         var archive = paired is null ? null : scope.Space.ArchivedTabs.FirstOrDefault(item => item.Tab.Id == RowId);
         IReadOnlyList<LibraryRecord> records = paired?.Visits ?? [new(entry.Id, entry.Date)];
-        var history = (entry.History ?? paired?.History) is { } visit
+        var history = (entry.History ?? paired?.Latest) is { } visit
             ? scope.Session.GroupHistory(scope.Space).FirstOrDefault(item => item.Id == visit.Id) : null;
         var menu = new MenuBuilder();
         if (archive is not null && SyncedTabRestore.Of(archive, SyncedTabRestore.Counts(scope.Space)) is { } restore) {
@@ -26,7 +26,7 @@ public sealed record LibraryRowMenu(LibraryVisit Visit, Guid RowId, bool IsArchi
         menu.Separator();
         if (archive is not null && paired is not null) {
             menu.Add(new MenuActionRow(MenuLabel.RemoveArchivedTab.Plain(), new SymbolMenuIcon(UtilitySurface.Archive.Symbol),
-                new RemoveLibraryRecord(draft.Visit, new(scope.Space.ProfileId, [], [new(RowId, paired.ArchivedTab.ArchivedAt)], [])), IsDestructive: true));
+                new RemoveLibraryRecord(draft.Visit, new(scope.Space.ProfileId, [], [new(RowId, paired.Archive.ArchivedAt)], [])), IsDestructive: true));
         }
         if (history is not null) {
             menu.Add(new MenuActionRow(MenuLabel.RemoveHistoryEntry.Plain(), new SymbolMenuIcon(UtilitySurface.History.Symbol),

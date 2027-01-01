@@ -25,13 +25,13 @@ public sealed class DownloadLedgerTests {
         app.Send(new SetDownloadDestination(personal, Path.Combine(Path.GetTempPath(), "personal.pdf"), "personal.pdf"));
         app.Send(new RecordDownloadTransfer(work, new(50, 100, null, null, false), 0.5));
 
-        Assert.Equal(new TaskbarDownloadProgress(true, null), app.Query(new TaskbarDownloads()));
+        Assert.Equal(new TaskbarDownloadProgress(2, true, null), app.Query(new TaskbarDownloads()));
         app.Send(new RecordDownloadTransfer(personal, new(50, 300, null, null, false), 1.0 / 6));
-        Assert.Equal(new TaskbarDownloadProgress(true, 0.25), app.Query(new TaskbarDownloads()));
+        Assert.Equal(new TaskbarDownloadProgress(2, true, 0.25), app.Query(new TaskbarDownloads()));
 
         app.Send(new FinishDownload(work, 100));
         app.Send(new CancelDownload(personal, "Canceled."));
-        Assert.Equal(new TaskbarDownloadProgress(false, null), app.Query(new TaskbarDownloads()));
+        Assert.Equal(new TaskbarDownloadProgress(0, false, null), app.Query(new TaskbarDownloads()));
     }
 
     [Fact]

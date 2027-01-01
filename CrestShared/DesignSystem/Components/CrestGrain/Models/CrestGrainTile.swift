@@ -50,8 +50,12 @@ enum CrestGrainTile {
             let y = generator.nextUnit() * side
             let diameter = 0.85 + generator.nextUnit() * 1.5
             let path = index.isMultiple(of: 2) ? light : dark
-            for speck in wrapped(CGRect(x: x, y: y, width: diameter, height: diameter)) {
-                path.addEllipse(in: speck)
+            let speck = CGRect(x: x, y: y, width: diameter, height: diameter)
+            path.addEllipse(in: speck)
+            if speck.maxY > side { path.addEllipse(in: speck.offsetBy(dx: 0, dy: -side)) }
+            if speck.maxX > side {
+                path.addEllipse(in: speck.offsetBy(dx: -side, dy: 0))
+                if speck.maxY > side { path.addEllipse(in: speck.offsetBy(dx: -side, dy: -side)) }
             }
         }
         context.addPath(light)
@@ -61,12 +65,5 @@ enum CrestGrainTile {
         context.setFillColor(CGColor(gray: 0, alpha: 0.38))
         context.fillPath()
         return context.makeImage()
-    }
-
-    /// `speck`, and its copies across the edges it crosses.
-    private static func wrapped(_ speck: CGRect) -> [CGRect] {
-        let shiftsX: [CGFloat] = speck.maxX > side ? [0, -side] : [0]
-        let shiftsY: [CGFloat] = speck.maxY > side ? [0, -side] : [0]
-        return shiftsX.flatMap { dx in shiftsY.map { dy in speck.offsetBy(dx: dx, dy: dy) } }
     }
 }

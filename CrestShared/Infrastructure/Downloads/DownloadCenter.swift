@@ -78,16 +78,6 @@ final class BrowserDownloadCenter: NSObject {
 
     // MARK: - Actions - Records
 
-    func items(for profileID: UUID) -> [DownloadState] {
-        core.state.downloadRows.compactMap { $0.download.profileID == profileID ? $0.download : nil }
-    }
-
-    func unacknowledgedItems(for profileID: UUID) -> [DownloadState] {
-        core.state.downloadRows.compactMap {
-            $0.download.profileID == profileID && !$0.download.isAcknowledged ? $0.download : nil
-        }
-    }
-
     func item(_ itemID: UUID) -> DownloadState? {
         row(itemID)?.download
     }
@@ -161,7 +151,11 @@ final class BrowserDownloadCenter: NSObject {
     /// What the Library button shows of `profileID`'s downloads: the new
     /// files it stacks, newest on top, and the downloads its list shows.
     func badge(for profileID: UUID) -> DownloadBadgeState? {
-        try? core.query(DownloadBadge(profileID: profileID))
+        if let cached = core.state.downloadBadges[profileID] { return cached.value }
+        guard let answer = try? core.query(DownloadBadge(profileID: profileID)) else { return nil }
+        let snapshot = CoreState.DownloadBadgeSnapshot(answer)
+        core.state.downloadBadges[profileID] = snapshot
+        return snapshot.value
     }
 
     /// Deletes the records of the Space `deletion` names. The core cancels and

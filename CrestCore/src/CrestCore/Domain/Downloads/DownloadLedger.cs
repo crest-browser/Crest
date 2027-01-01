@@ -22,6 +22,7 @@ public sealed class DownloadLedger {
     #region Variables
 
     private readonly List<DownloadState> items = [];
+    private readonly Dictionary<Guid, HashSet<Guid>> unseen = [];
 
     public IReadOnlyList<DownloadState> Items => items;
 
@@ -54,7 +55,8 @@ public sealed class DownloadLedger {
         if (IndexOf(id) >= 0) throw new Rejected(new DuplicateDownload());
         if (items.Count >= MaximumItems) throw new Rejected(new DownloadLimitReached(MaximumItems));
         var item = new DownloadState(id, profileId, createdAt, filename, null, 0, DownloadTelemetry.Empty,
-            DownloadPhase.Preparing, null, null, null, isAcknowledged);
+            DownloadPhase.Preparing, null, null, null);
+        if (!isAcknowledged) MarkNew(item);
         items.Insert(0, item);
         libraryItems.Remove(profileId);
         return item;
@@ -152,8 +154,8 @@ public sealed class DownloadLedger {
 
     /// Retrying a blocked automatic download starts the same record again from
     /// nothing and counts as news for the downloads badge.
-    public DownloadState? Restart(Guid id) =>
-        Update(id, item => item.Phase.CanRetry, item => item with {
+    public DownloadState? Restart(Guid id) {
+        var restarted = Update(id, item => item.Phase.CanRetry, item => item with {
             Destination = null,
             Progress = 0,
             Telemetry = DownloadTelemetry.Empty,
@@ -161,32 +163,32 @@ public sealed class DownloadLedger {
             Failure = null,
             Message = null,
             Risk = null,
-            IsAcknowledged = false,
             CanPause = false,
             CanResume = false
         });
+        if (restarted is not null) MarkNew(restarted);
+        return restarted;
+    }
 
     #endregion
 
     #region Actions - Acknowledgement
 
-    /// The position travels with each acknowledged record so the publisher
-    /// does not have to look it up again.
-    internal IEnumerable<(DownloadState Download, int Position)> AcknowledgeProfile(Guid profileId) {
-        for (int index = 0; index < items.Count; index++) {
-            if (items[index].ProfileId != profileId || items[index].IsAcknowledged) continue;
-            items[index] = items[index] with { IsAcknowledged = true };
-            yield return (items[index], index);
-        }
+    internal IReadOnlySet<Guid>? Unseen(Guid profileId) => unseen.GetValueOrDefault(profileId);
+
+    private void MarkNew(DownloadState item) {
+        if (!unseen.TryGetValue(item.ProfileId, out var files)) unseen[item.ProfileId] = files = [];
+        files.Add(item.Id);
     }
 
-    /// Opening or dragging one download's file away acknowledges that record
-    /// alone. Answers null when it is unknown or already acknowledged.
-    public DownloadState? Acknowledge(Guid id) {
-        int index = IndexOf(id);
-        if (index < 0 || items[index].IsAcknowledged) return null;
-        items[index] = items[index] with { IsAcknowledged = true };
-        return items[index];
+    internal bool AcknowledgeProfile(Guid profileId) => unseen.Remove(profileId);
+
+    internal Guid? Acknowledge(Guid id) => IndexOf(id) is >= 0 and var index ? Acknowledge(items[index]) : null;
+
+    private Guid? Acknowledge(DownloadState item) {
+        if (!unseen.TryGetValue(item.ProfileId, out var files) || !files.Remove(item.Id)) return null;
+        if (files.Count == 0) unseen.Remove(item.ProfileId);
+        return item.ProfileId;
     }
 
     #endregion
@@ -200,6 +202,7 @@ public sealed class DownloadLedger {
         if (index < 0) return null;
         var removed = items[index];
         items.RemoveAt(index);
+        Acknowledge(removed);
         libraryItems.Remove(removed.ProfileId);
         return removed;
     }
@@ -232,6 +235,7 @@ public sealed class DownloadLedger {
         items.RemoveAll(item => {
             if (!predicate(item)) return false;
             libraryItems.Remove(item.ProfileId);
+            Acknowledge(item);
             removed.Add(item);
             return true;
         });
